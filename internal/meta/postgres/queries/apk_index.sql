@@ -67,6 +67,14 @@ SELECT dir, name, version, package_arch, format, identity, size, installed_size,
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND state = 'live'
  ORDER BY name, version;
 
+-- name: ApkDirIdentities :many
+-- The live packages of a directory by name, version and identity: what a virtual repository's merge compares with the index of a remote
+-- member its caller may not fill (R-APK-018).
+SELECT name, version, identity
+  FROM apk_packages
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND state = 'live'
+ ORDER BY name, version;
+
 -- name: ApkApplyBuild :execrows
 -- Records a published pair of indexes while built_seq is still below the change_seq the build read and the generation is the one it
 -- started from: a slower build of an older snapshot changes nothing (R-REPO-081). A full build of rows that did not change (a reindex)
@@ -89,12 +97,11 @@ UPDATE apk_index_dirs SET state = 'failed', reason = left(sqlc.arg(reason)::text
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND built_seq < sqlc.arg(read_seq)::bigint;
 
 -- name: ApkDirStates :many
--- The directories of a repository with their state: the index state of R-API-090, with the live packages each holds (Q-REPO-673).
+-- The directories of a repository with their state: the index state of R-API-090, with the live packages each holds,
+-- which its row counts (Q-REPO-673, Q-APK-1591).
 SELECT dir, change_seq, built_seq, generation,
        COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_us, state,
-       COALESCE(reason, '')::text AS reason, signed_by,
-       (SELECT count(*) FROM apk_packages p
-         WHERE p.repo_id = apk_index_dirs.repo_id AND p.dir = apk_index_dirs.dir AND p.state = 'live')::bigint AS packages
+       COALESCE(reason, '')::text AS reason, signed_by, packages
   FROM apk_index_dirs
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND (sqlc.narg(dir)::text IS NULL OR dir = sqlc.narg(dir)::text)
  ORDER BY dir;

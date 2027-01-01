@@ -205,16 +205,24 @@ func (t *twin) Signers(context.Context, int64) ([]dirindex.Signer, error) {
 	return []dirindex.Signer{{KeyName: "apk-virtual-00000000.rsa.pub", Key: otherKey()}}, nil
 }
 
-func (t *twin) DirPackages(_ context.Context, repoID int64, dir string) ([]rows.Package, error) {
+func (t *twin) DirIdentities(_ context.Context, repoID int64, dir string) ([]rows.Identity, error) {
+	var out []rows.Identity
+	for _, p := range t.dirPackages(repoID, dir) {
+		out = append(out, rows.Identity{Name: p.Name, Version: p.Version, Identity: p.Identity})
+	}
+	return out, nil
+}
+
+// dirPackages are the live rows of a directory: what the job apk-index builds from.
+func (t *twin) dirPackages(repoID int64, dir string) (out []rows.Package) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	var out []rows.Package
 	for _, id := range t.order {
 		if p := t.rows[id]; p.RepoID == repoID && p.Dir == dir && p.State == rows.StateLive {
 			out = append(out, p)
 		}
 	}
-	return out, nil
+	return out
 }
 
 func (t *twin) RecordPublished(_ context.Context, _ formats.Tx, p rows.Published) error {

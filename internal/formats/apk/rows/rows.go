@@ -54,6 +54,12 @@ type Package struct {
 	Takes Entries
 }
 
+// Identity names a stored package of a directory by what an index names it by: its name, its version and Package.Identity.
+type Identity struct {
+	Name, Version string
+	Identity      []byte
+}
+
 // Entries is what packages take of the two indexes of their directory (R-APK-009): their entries' bytes in each, and what reading each
 // builds beside them. A directory's row keeps the sum of its live packages'.
 type Entries struct {

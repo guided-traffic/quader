@@ -126,6 +126,46 @@ func (q *Queries) ApkDatabaseNow(ctx context.Context) (int64, error) {
 	return column_1, err
 }
 
+const apkDirIdentities = `-- name: ApkDirIdentities :many
+SELECT name, version, identity
+  FROM apk_packages
+ WHERE repo_id = $1::bigint AND dir = $2::text AND state = 'live'
+ ORDER BY name, version
+`
+
+type ApkDirIdentitiesParams struct {
+	RepoID int64
+	Dir    string
+}
+
+type ApkDirIdentitiesRow struct {
+	Name     string
+	Version  string
+	Identity []byte
+}
+
+// The live packages of a directory by name, version and identity: what a virtual repository's merge compares with the index of a remote
+// member its caller may not fill (R-APK-018).
+func (q *Queries) ApkDirIdentities(ctx context.Context, arg ApkDirIdentitiesParams) ([]ApkDirIdentitiesRow, error) {
+	rows, err := q.db.Query(ctx, apkDirIdentities, arg.RepoID, arg.Dir)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ApkDirIdentitiesRow{}
+	for rows.Next() {
+		var i ApkDirIdentitiesRow
+		if err := rows.Scan(&i.Name, &i.Version, &i.Identity); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const apkDirPackages = `-- name: ApkDirPackages :many
 SELECT dir, name, version, package_arch, format, identity, size, installed_size, description, url, license, origin, maintainer,
        commit, build_time, provider_priority, depends, provides, install_if, replaces
@@ -207,9 +247,7 @@ func (q *Queries) ApkDirPackages(ctx context.Context, arg ApkDirPackagesParams) 
 const apkDirStates = `-- name: ApkDirStates :many
 SELECT dir, change_seq, built_seq, generation,
        COALESCE((extract(epoch FROM published_at) * 1000000)::bigint, 0)::bigint AS published_us, state,
-       COALESCE(reason, '')::text AS reason, signed_by,
-       (SELECT count(*) FROM apk_packages p
-         WHERE p.repo_id = apk_index_dirs.repo_id AND p.dir = apk_index_dirs.dir AND p.state = 'live')::bigint AS packages
+       COALESCE(reason, '')::text AS reason, signed_by, packages
   FROM apk_index_dirs
  WHERE repo_id = $1::bigint AND ($2::text IS NULL OR dir = $2::text)
  ORDER BY dir
@@ -232,7 +270,8 @@ type ApkDirStatesRow struct {
 	Packages    int64
 }
 
-// The directories of a repository with their state: the index state of R-API-090, with the live packages each holds (Q-REPO-673).
+// The directories of a repository with their state: the index state of R-API-090, with the live packages each holds,
+// which its row counts (Q-REPO-673, Q-APK-1591).
 func (q *Queries) ApkDirStates(ctx context.Context, arg ApkDirStatesParams) ([]ApkDirStatesRow, error) {
 	rows, err := q.db.Query(ctx, apkDirStates, arg.RepoID, arg.Dir)
 	if err != nil {

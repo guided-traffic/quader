@@ -170,15 +170,15 @@ func (s *Store) signers(ctx context.Context, repoID int64) ([]dirindex.Signer, [
 	return out, fps, nil
 }
 
-// DirPackages are the live package rows of a repository's directory, by name and version: what a remote member a caller may not fill
-// has stored of a directory (R-APK-018).
-func (s *Store) DirPackages(ctx context.Context, repoID int64, dir string) ([]rows.Package, error) {
-	var out []rows.Package
+// DirIdentities are the live packages of a repository's directory, by name and version: what a remote member a caller may not fill has
+// stored of a directory (R-APK-018).
+func (s *Store) DirIdentities(ctx context.Context, repoID int64, dir string) ([]rows.Identity, error) {
+	var out []rows.Identity
 	err := s.run(ctx, nil, func(qs *q.Queries) error {
-		rs, err := qs.ApkDirPackages(ctx, q.ApkDirPackagesParams{RepoID: repoID, Dir: dir})
-		out = make([]rows.Package, 0, len(rs))
+		rs, err := qs.ApkDirIdentities(ctx, q.ApkDirIdentitiesParams{RepoID: repoID, Dir: dir})
+		out = make([]rows.Identity, 0, len(rs))
 		for _, r := range rs {
-			out = append(out, packageOf(r))
+			out = append(out, rows.Identity(r))
 		}
 		return err
 	})

@@ -497,7 +497,7 @@ func (vf *vfile) take(doc *formats.RemoteDocument) {
 
 // storedOf reads what a remote member stored of the directory, for a caller who may not fill it: its part lists those packages alone.
 func (vm *vmerge) storedOf(ctx context.Context, m *vmember) error {
-	pkgs, err := vm.st.DirPackages(ctx, m.pm.Member.ID, vm.dir)
+	pkgs, err := vm.st.DirIdentities(ctx, m.pm.Member.ID, vm.dir)
 	if err != nil {
 		return err
 	}

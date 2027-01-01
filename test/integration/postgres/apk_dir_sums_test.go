@@ -3,10 +3,15 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
 	"io/fs"
 	"testing"
+	"time"
 
+	apkdata "github.com/guided-traffic/quader/internal/formatdata/apk"
+	"github.com/guided-traffic/quader/internal/formats/apk/rows"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
@@ -55,5 +60,83 @@ func TestR_APK_009_TheStepThatAddsADirectorysSums(t *testing.T) {
 	}
 	if n := scalar[int64](t, admin, `SELECT sum(v2_bytes + v3_bytes) FROM apk_packages WHERE repo_id = $1`, remote); n != 0 {
 		t.Errorf("a remote's package counts %d bytes", n)
+	}
+}
+
+// TestR_APK_009_ADirectorysStateCountsItsLivePackages: after an upload, a move to the trash and a restore the state of a directory names as
+// many packages as it has live rows (Q-REPO-673), and its identities are those of the live ones, by name and version (R-APK-018). Two rows
+// of a few bytes written through the data port, under a second.
+func TestR_APK_009_ADirectorysStateCountsItsLivePackages(t *testing.T) {
+	st := getStack(t)
+	cfg, _, admin := migrated(t, st)
+	db, err := postgres.Open(ctxT(t, 30*time.Second), cfg, "it-apk-dir-state", meta.RoleWeb, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	s, err := apkdata.New(apkdata.Options{DB: db})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newM2Fixture(t, admin)
+	repo, blob := f.repo("apk-a", "apk", "local"), f.blob()
+	const dir = "v3.25/main/x86_64"
+	takes := rows.Entries{Packages: 1, V2Bytes: 5, V2Decoded: 6, V3Bytes: 7, V3Decoded: 8}
+	items := map[string]int64{}
+	upload := func(name string) func(ctx context.Context, tx meta.Tx) error {
+		path := dir + "/" + name + "-1.apk"
+		items[name] = f.item(repo, path, blob)
+		return func(ctx context.Context, tx meta.Tx) error {
+			p := rows.Package{
+				ItemID: items[name], RepoID: repo, Path: path, Dir: dir, Arch: "x86_64", Name: name, Version: "1", PackageArch: "x86_64",
+				Format: rows.FormatV2, Identity: blob[:20], DataHash: blob, SHA256: [32]byte(blob), Size: 9, Takes: takes,
+			}
+			if err := s.PutPackage(ctx, tx, p); err != nil {
+				return err
+			}
+			return s.DirGains(ctx, tx, repo, dir, takes, nil)
+		}
+	}
+	for _, act := range []struct {
+		name string
+		do   func(ctx context.Context, tx meta.Tx) error
+		want string
+	}{
+		{"an upload", upload("one"), "one"},
+		{"a second upload", upload("two"), "one two"},
+		{"a move to the trash", func(ctx context.Context, tx meta.Tx) error {
+			if _, err := s.TrashPackage(ctx, tx, repo, items["one"]); err != nil {
+				return err
+			}
+			return s.DirsLose(ctx, tx, repo, []string{dir})
+		}, "two"},
+		{"a restore", func(ctx context.Context, tx meta.Tx) error {
+			back, _, err := s.RestorePackage(ctx, tx, repo, items["one"])
+			if err != nil {
+				return err
+			}
+			return s.DirGains(ctx, tx, repo, dir, back, nil)
+		}, "one two"},
+	} {
+		if err := db.InTx(t.Context(), func(tx meta.Tx) error { return act.do(t.Context(), tx) }); err != nil {
+			t.Fatalf("%s: %v", act.name, err)
+		}
+		ids, err := s.DirIdentities(t.Context(), repo, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, id := range ids {
+			if got += " " + id.Name; id.Version != "1" || !bytes.Equal(id.Identity, blob[:20]) {
+				t.Errorf("after %s the directory names %+v", act.name, id)
+			}
+		}
+		if got != " "+act.want {
+			t.Errorf("after %s the directory's identities are%s, want %s", act.name, got, act.want)
+		}
+		live := scalar[int64](t, admin, `SELECT count(*) FROM quader.apk_packages WHERE repo_id = $1 AND dir = $2 AND state = 'live'`, repo, dir)
+		if dirs, err := s.Dirs(t.Context(), repo); err != nil || len(dirs) != 1 || dirs[0].Packages != live || live != int64(len(ids)) {
+			t.Errorf("after %s the state is %+v, %v, want %d packages", act.name, dirs, err, live)
+		}
 	}
 }

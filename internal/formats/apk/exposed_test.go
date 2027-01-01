@@ -28,15 +28,11 @@ func indexed(dir string) func(h *formattest.Host) error {
 	return func(h *formattest.Host) error {
 		ctx := context.Background()
 		tw := twinOf(h)
-		pkgs, err := tw.DirPackages(ctx, h.Ref().ID, dir)
-		if err != nil {
-			return err
-		}
 		signers, err := tw.Signers(ctx, h.Ref().ID)
 		if err != nil {
 			return err
 		}
-		ix, err := dirindex.Render(dirindex.Description(h.Repo().Name.String(), dir), dir, pkgs, signers)
+		ix, err := dirindex.Render(dirindex.Description(h.Repo().Name.String(), dir), dir, tw.dirPackages(h.Ref().ID, dir), signers)
 		if err != nil {
 			return err
 		}

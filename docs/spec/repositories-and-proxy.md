@@ -16052,14 +16052,15 @@ R-REPO-016 reindexes ([Q-REPO-603](#q-repo-603--r-ops-022-is-merged-into-r-repo-
 Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the
 owner objects. Built: `ApkDirStates` of [apk_index.sql](../../internal/meta/postgres/queries/apk_index.sql), `ApkUnitFacts` of
 [index_state.go](../../internal/api/v1/index_state.go), `ApkIndexUnit` of [openapi.yaml](../../api/openapi.yaml). Tests: the index case of
-`TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys` (integration, `apklocal`).
+`TestR_APK_006_R_APK_009_R_APK_011_R_APK_012_TheIndexesFollowTheRowsAndTheKeys` (integration, `apklocal`),
+`TestR_APK_009_ADirectorysStateCountsItsLivePackages` (integration, `postgres`).
 
 Context: R-APK-022 lists an apk repository's architecture directories with their package counts. The index state names each unit, and what
 only a format has goes into a member named after it (Q-REPO-645).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The unit's member `apk` with `packages`, the live rows of the directory, counted in the state's query by the index `apk_packages_dir` (chosen) | The shape of Q-REPO-645; one query; the count the indexes list | A count per directory in every read and every `waitFor` poll |
+| (a) The unit's member `apk` with `packages`, the live packages of the directory as its row counts them ([Q-APK-1591](formats/alpine.md#q-apk-1591--the-sums-of-a-directory-are-written-in-the-pre-commit-step-a-removal-recounts)) (chosen) | The shape of Q-REPO-645; one query that reads no package, also at every `waitFor` poll; the count the indexes list | None found |
 | (b) A shared `packages` beside the unit's fields | One field for every format that counts | A field of the shared shape that most formats leave out; Q-REPO-645's rule |
 | (c) The count from the published index | What a client sees | Unknown until the first build; a read of a stored item per directory |
 

@@ -13465,3 +13465,13 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, area `condavirtual` | the first uploads of `TestR_CONDA_017_AVirtualRepositoryTakesEachNameFromOneMember` ask the stub for five subdirs more | 35 small requests more | `404` and `403` answers | none measurable |
 
 With 25 formats the same: the platforms are Conda's alone.
+
+## 856. What the live packages of an Alpine directory's state add (SRF-APKSTOREDOF-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `postgres` | `TestR_APK_009_ADirectorysStateCountsItsLivePackages`, on a clone of its own | with the step's test beside it 2.9 s, the clones included | two rows of a few bytes | `integration` under 2 s |
+
+With 25 formats the same: the rows are Alpine's.

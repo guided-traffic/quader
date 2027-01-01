@@ -59,9 +59,9 @@ type Store interface {
 	// R-APK-012); none when the repository has no primary key. A virtual repository signs its merged indexes with them (R-APK-018). Each
 	// Key signs and shows its public part and is no key type (Q-ARCH-1503): the format's code never holds a private key.
 	Signers(ctx context.Context, repoID int64) ([]dirindex.Signer, error)
-	// DirPackages are the live package rows of a directory: what a remote member stored of it, for a caller who may not fill the member
+	// DirIdentities are the live packages of a directory: what a remote member stored of it, for a caller who may not fill the member
 	// (R-APK-018).
-	DirPackages(ctx context.Context, repoID int64, dir string) ([]rows.Package, error)
+	DirIdentities(ctx context.Context, repoID int64, dir string) ([]rows.Identity, error)
 	// ViewRows are the live package rows of the versions, by version id, each version's by path: what the package screens show of them
 	// (R-APK-022).
 	ViewRows(ctx context.Context, versionIDs []int64) (map[int64][]rows.Package, error)
