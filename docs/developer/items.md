@@ -154,9 +154,11 @@ hook and the audit row do not.
 items of a job-built index, for a local and for a virtual repository. It spools every file's body, then calls `blob.CommitAll`, so the objects
 are written first, outside any transaction, and one link transaction holds the share lock of every blob row. Its link function is the
 publication: `linkGenerated` per file (ancestor folders, then insert / touch / replace of the item with `generated` set and `modified_at` from
-`GeneratedFile.ModifiedAt`), `DeleteGeneratedItem` per path in `remove` with `sweepAncestors`, then the caller's `commit(ctx, tx)` for its own
+`GeneratedFile.ModifiedAt`), `removeGenerated` for the paths in `remove` (`DeleteGeneratedItem` and
+`sweepAncestors` per path, the links of the removed files revoked at once, R-STOR-112), then the caller's `commit(ctx, tx)` for its own
 rows. `commit` may run again (a restarted transaction), like every link function. `ErrSuperseded` (or any error) from `commit` rolls everything
-back, and the failed commit queues the written digests for collection. It writes no audit event and runs no storage hook. A quota check is not
+back, and the failed commit queues the written digests for collection. It writes no audit event but
+`file.link.revoked` and runs no storage hook. A quota check is not
 part of the store, so there is none. Writing into a virtual repository is allowed here; the rule that only the port may do it is the virtual
 class's (T-17 WP8).
 

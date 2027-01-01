@@ -24,6 +24,9 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
 )
 
@@ -259,6 +262,11 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 		linksArePaged(t, a, maint)
 	})
 
+	t.Run("R-STOR-112 a generated file's links end when Quader removes it", func(t *testing.T) {
+		a := a.at(t)
+		generatedFilesLinkEnds(t, a, maint)
+	})
+
 	// R-REPO-004: a disabled repository takes no part in download; its link answers as an unknown link does.
 	g := a.get("admin", "/api/v1/projects/it/repositories/generic-local")
 	if res := a.do("admin", http.MethodPatch, "/api/v1/projects/it/repositories/generic-local", strings.NewReader(`{"disabled":true}`),
@@ -323,5 +331,59 @@ func linksArePaged(t *testing.T, a *replica, session []string) {
 	}
 	if res := a.get("maint", ofFile+"&limit=2&cursor="+url.QueryEscape(cursor)); res.status != http.StatusBadRequest || !strings.Contains(res.text(), `"invalid_cursor"`) {
 		t.Errorf("the repository's cursor on the file's list: %d %s, want 400 invalid_cursor", res.status, res.body)
+	}
+}
+
+// generatedFilesLinkEnds: of two links to two files the publication port wrote (Q-STOR-182), the newer one's file is removed by the port:
+// the link is revoked as file_deleted by the system, journaled, and stands behind the older, working one.
+func generatedFilesLinkEnds(t *testing.T, a *replica, session []string) {
+	ctx := context.Background()
+	repo, err := a.reader.ByName(ctx, qname.Repo{Project: "it", Key: "generic-other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	publish := func(files []string, remove ...string) {
+		t.Helper()
+		var gen []items.GeneratedFile
+		for _, p := range files {
+			gen = append(gen, items.GeneratedFile{Path: repository.Cleaned{Path: p}, Body: strings.NewReader("index"), Size: 5, MediaType: "text/plain"})
+		}
+		var gone []repository.Cleaned
+		for _, p := range remove {
+			gone = append(gone, repository.Cleaned{Path: p})
+		}
+		if err := a.items.Publish(ctx, items.RepoOf(repo), gen, gone, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publish([]string{"index/kept", "index/old"})
+	const links = "/api/v1/projects/it/repositories/generic-other/links"
+	var ids []string
+	for _, p := range []string{"index/kept", "index/old"} {
+		res := a.do("maint", http.MethodPost, links+"?path="+p, nil, session...)
+		if res.status != http.StatusCreated {
+			t.Fatalf("a link to the generated %s: %d %s", p, res.status, res.body)
+		}
+		ids = append(ids, res.json(t)["id"].(string))
+	}
+	before := len(a.rec.ofType(audit.EventFileLinkRevoked))
+	publish(nil, "index/old", "index/never")
+
+	list := a.get("maint", links).json(t)["items"].([]any)
+	at := func(id string) (int, map[string]any) {
+		i := slices.IndexFunc(list, func(l any) bool { return l.(map[string]any)["id"] == id })
+		if i < 0 {
+			t.Fatalf("link %s is not listed: %v", id, list)
+		}
+		return i, list[i].(map[string]any)
+	}
+	kept, working := at(ids[0])
+	gone, ended := at(ids[1])
+	if working["state"] != "active" || ended["state"] != "fileDeleted" || ended["revokedAt"] == nil || gone < kept {
+		t.Fatalf("the working link at %d: %v; the ended one at %d: %v, want it revoked and behind", kept, working, gone, ended)
+	}
+	revoked := a.rec.ofType(audit.EventFileLinkRevoked)[before:]
+	if len(revoked) != 1 || revoked[0].Reason != filelinks.ReasonFileDeleted || revoked[0].Actor.Kind != "system" || len(revoked[0].Journal) == 0 {
+		t.Fatalf("revocation events %+v", revoked)
 	}
 }

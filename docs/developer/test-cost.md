@@ -14627,3 +14627,13 @@ With 25 formats the same: one template draws every format's signatures.
 | Unit, `internal/signatures` | `TestR_SIG_005_ADomainComponentAndAnEMailAddressAreNamedInWords` (12 names), `TestR_SIG_005_ANamesWordsReadAsNoOtherNames` (six pairs) | below 0.01 s [V] | names of a few bytes | none measurable |
 
 With 25 formats the same: a name is read by one function for every scheme.
+
+## 962. What the end of a generated file's links adds (SRF-LINKDELETEDORDER-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `files` | a case of `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`: two generated files with a link each, one removed by the publication port | 0.05 s | two files of 5 bytes | none measurable |
+
+With 25 formats the same: the port is every format's.

@@ -387,7 +387,7 @@ func (s *Service) ResolveLink(ctx context.Context, hash [32]byte, req token.Requ
 	case f.Revoked:
 		return fail(token.ErrRevoked)
 	case f.Path == "":
-		return fail(token.ErrUnknown) // the file is gone by a removal that did not revoke (a generated file)
+		return fail(token.ErrUnknown)
 	}
 	return f, nil
 }

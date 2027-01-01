@@ -7528,7 +7528,8 @@ Priority: **P1** · Covers: quader-only
 [00173_file_links.sql](../../internal/meta/postgres/migrations/00173_file_links.sql), its list's order by the indexes of
 [00393_file_link_order.sql](../../internal/meta/postgres/migrations/00393_file_link_order.sql), the decisions in
 [files/links.go](../../internal/files/links.go), the operations in [file_links_api.go](../../internal/api/v1/file_links_api.go), the
-revocation of a removed file's links in [items/delete.go](../../internal/items/delete.go), the events in
+revocation of a removed file's links in [items/delete.go](../../internal/items/delete.go) and, for a generated file, in
+[items/publish.go](../../internal/items/publish.go), the events in
 [events_file_links.go](../../internal/audit/events_file_links.go)).
 
 - **The link** is a token of the type `lnk` in the format of R-AUTH-022 ([identity-and-authentication.md](identity-and-authentication.md)):
@@ -7539,7 +7540,9 @@ revocation of a removed file's links in [items/delete.go](../../internal/items/d
   the ring reseals it with every sealed column (`secrets-reencrypt`); the lookup never needs the ring, so a link keeps working through any rotation. A revoke drops the sealed copy.
 - **What a link opens** ([Q-STOR-536](#q-stor-536--a-link-follows-its-item-and-a-delete-ends-it)): the item it was created for. An overwrite
   in place keeps the item, so the link serves the new bytes; the delete of the file revokes its links for good in the removing transaction
-  (reason `file_deleted`), and a later upload to the path is a new item that opens none of them.
+  (reason `file_deleted`), and a later upload to the path is a new item that opens none of them. A file that Quader generated and
+  removes again ends its links the same way, by the system
+  ([Q-STOR-115255](#q-stor-115255--the-links-of-a-generated-file-end-with-it)).
 - **Where links exist** ([Q-STOR-538](#q-stor-538--links-exist-for-the-stored-files-of-local-repositories-not-for-images)): for a stored file
   of a local repository of every format but OCI, which `/files/` serves. An image is a unit of a manifest and its layers, not a file; a
   remote repository's cache and a virtual repository's view change without their publisher. Both are refused with `422 not_applicable`
@@ -13441,8 +13444,7 @@ Status: **Decided by the development agent** (package L1, 2026-12-01), the resea
 Options: follow the path (an overwrite serves the new bytes); pin the content (a stored digest, a second kind of link). Chosen: **the item**:
 an overwrite in place keeps the item's row (R-STOR-005), so the link serves the new bytes as the file's own address does; the delete of the
 file revokes the link in the removing transaction, journaled, and a later upload to the path is a new row, which no old link names. A
-removal that does not tell the items' hooks (a generated file, a deleted repository's rows) leaves a link whose item is gone, which opens
-nothing either. **Applied in the spec:** R-STOR-112.
+removal that tells no hook of the items (a deleted repository's rows) leaves a link whose item is gone, which opens nothing either. **Applied in the spec:** R-STOR-112.
 
 ### Q-STOR-537 · Every refusal of a link is one answer
 
@@ -17605,6 +17607,23 @@ Context: no action implies another ([authorization.md](authorization.md) R-AUTHZ
 **Choice:** (a). A creator who loses `read` pauses the link (`creatorWithoutAccess`), and it opens again with the right (Q-STOR-647). List
 and revoke ask `deploy` alone, so who may no longer read still ends a link. **Applied in the spec:** R-STOR-112, R-STOR-113, R-API-088,
 [authorization.md](authorization.md) R-AUTHZ-044, R-UI-278.
+
+### Q-STOR-115255 · The links of a generated file end with it
+
+Status: **Decided by the development agent** (package SRF-LINKDELETEDORDER-1) — selected from the options below; it stands until the owner
+objects. **Built:** `removeGenerated` of [publish.go](../../internal/items/publish.go). Test: a case of
+`TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted` (area `files`).
+
+Context: the publication port removes the files of an index it replaces by a statement of its own. A list of links puts first what nobody
+revoked, by an index (R-API-088).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The port revokes the links of what it removed, in its transaction, as the system (chosen) | One rule for every file; the list, its state and a Bastion's answers follow from the revocation | An event per publication that ends a link |
+| (b) The list orders by whether the file is there | No write | The order is no index's any more, and a Bastion learns nothing |
+| (c) No links to generated files | Nothing to end | A link to an index file a person shares today is refused |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-112.
 
 ### Q-STOR-90170 · One run of a copy asks for the checks of at most 100 files
 

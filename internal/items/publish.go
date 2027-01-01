@@ -7,7 +7,9 @@ import (
 	"io"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -60,7 +62,8 @@ const maxPublishFiles = 20000
 // Publish implements [Publisher] (Q-STOR-182). The blobs go to the object store by the commit protocol of every other write
 // (blob.CommitAll: objects first, then one link transaction that holds the share lock of every blob row), and the link function is
 // the publication: ancestor folders, one generated item per file, the removals, and the caller's own writes. Nothing in it is audited
-// or handed to a storage hook: a generation is not a client's write, and a hook would see its own index files as uploads.
+// but the end of a removed file's links, or handed to a storage hook: a generation is not a client's write, and a hook would see its own
+// index files as uploads.
 //
 // An identical file at a path changes nothing but modified_at; a path that holds a client's file or other generated content takes
 // the new content and becomes generated. A path in remove that holds a client's file is left alone.
@@ -101,16 +104,8 @@ func (s *Store) Publish(ctx context.Context, repo RepoRef, files []GeneratedFile
 				return err
 			}
 		}
-		for _, p := range remove {
-			ids, err := qs.DeleteGeneratedItem(ctx, q.DeleteGeneratedItemParams{RepoID: repo.ID, Path: p.Path})
-			if err != nil {
-				return err
-			}
-			if len(ids) > 0 {
-				if err := s.sweepAncestors(ctx, tx, qs, repo.ID, ParentOf(p.Path)); err != nil {
-					return err
-				}
-			}
+		if err := s.removeGenerated(ctx, tx, qs, repo, remove); err != nil {
+			return err
 		}
 		if commit == nil {
 			return nil
@@ -129,6 +124,26 @@ func (s *Store) Publish(ctx context.Context, repo RepoRef, files []GeneratedFile
 	}
 	s.touch(repo.ID)
 	return nil
+}
+
+// removeGenerated removes the generated files at the paths and revokes their links, as every other removal of a file does (R-STOR-112); the
+// system ends them, since no caller removed the file.
+func (s *Store) removeGenerated(ctx context.Context, tx meta.Tx, qs *q.Queries, repo RepoRef, paths []repository.Cleaned) error {
+	var removed []int64
+	for _, p := range paths {
+		ids, err := qs.DeleteGeneratedItem(ctx, q.DeleteGeneratedItemParams{RepoID: repo.ID, Path: p.Path})
+		if err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		if err := s.sweepAncestors(ctx, tx, qs, repo.ID, ParentOf(p.Path)); err != nil {
+			return err
+		}
+		removed = append(removed, ids...)
+	}
+	return filelinks.RevokeRemoved(ctx, tx, s.rec, audit.Actor{Kind: "system", Name: "publication"}, audit.Source{}, "", repo.ID, repo.Name, removed)
 }
 
 func checkPublication(files []GeneratedFile, remove []repository.Cleaned) error {
