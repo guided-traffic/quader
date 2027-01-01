@@ -79,6 +79,13 @@ test('R-UI-276 R-OPS-003 with numbers masked, a dependency without the time of i
   expect(comparable(maskAria(card('1 of 1 replica fails'), shot), shot)).not.toBe(committed);
 });
 
+test('R-UI-276 with numbers masked, a count compares as one of any length: the snapshot quotes 987 and not 1,013', () => {
+  const shot = { maskNumbers: true };
+  const row = (count: string) => comparable(maskAria(`- term: Not checked yet\n- definition: ${count}`, shot), shot);
+  expect(row('1,013')).toBe(row('"987"'));
+  expect(row('none')).not.toBe(row('"987"'));
+});
+
 test('R-UI-276 a docs picture is a lossless WebP with the pixels of its capture', async ({ page }) => {
   await page.setContent('<p style="font:16px sans-serif;color:#c2410c">A picture of <b>text</b></p>');
   const capture = await page.screenshot({ type: 'webp', clip: { x: 0, y: 0, width: 240, height: 60 } });

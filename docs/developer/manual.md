@@ -154,7 +154,7 @@ ages, a day beside a clock time one `<time>` so a shot does not change with the 
 have a letter among their hex digits, unlike a size in bytes, token hints, the instance's ports; with `maskNumbers` every number, with a shot's own
 `masks` what the seed or earlier passes decide: the count of repositories, a project's or a remote's stored size; and `comparable` leaves a finding's "EPSS n%" out of the comparison, because findings of one severity stand in the order their scans wrote
 them, another on each machine, and only the advisories with a CVE have a probability, and the time of a dependency's check beside "Connected" on the dashboard,
-because a replica reports none for Valkey after one failed probe); what a shot shows must not depend on
+because a replica reports none for Valkey after one failed probe, and the quotes the snapshot sets around a count below 1,000); what a shot shows must not depend on
 the screens rendered before it, on the instance's scanners (a quader that runs them is refused,
 [Q-UI-2570](../spec/api-and-ui.md#q-ui-2570--the-renders-and-the-docs-shots-are-of-a-quader-without-scanners-one-with-them-is-refused))
 or on the instance's age, so a state it needs is the seed's own, written by the global setup (the
