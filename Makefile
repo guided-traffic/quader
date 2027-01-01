@@ -208,7 +208,7 @@ shellcheck: $(SHELLCHECK_BIN) ## shellcheck (pinned, never the copy on PATH) ove
 
 .PHONY: actionlint
 actionlint: $(SHELLCHECK_BIN) ## actionlint (ACTIONLINT_VERSION, on PATH: go install at the pin) over .github/workflows, with the pinned shellcheck over their run scripts (CI: workflows)
-	@v="$$(actionlint -version | head -1)"; [ "$$v" = "$(ACTIONLINT_VERSION)" ] || { echo "actionlint on PATH is $$v, tools/versions.env pins $(ACTIONLINT_VERSION)"; exit 1; }
+	@v="$$(actionlint -version | head -1)"; [ "v$${v#v}" = "$(ACTIONLINT_VERSION)" ] || { echo "actionlint on PATH is $$v, tools/versions.env pins $(ACTIONLINT_VERSION)"; exit 1; }
 	actionlint -shellcheck=$(SHELLCHECK_BIN)
 
 .PHONY: web-lint
