@@ -2663,15 +2663,15 @@ objects. **Built:** [kept.go](../../../internal/formats/rubygems/kept.go), `filt
 [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go). Tests: unit `TestR_GEMS_015_AFilteredFileIsKeptPerReadSet`,
 `TestR_GEMS_015_AKeptFileGrowsAtItsEnd`, `TestR_GEMS_015_AFilteredFileThatIsNotHeldIsStreamed`,
 `TestR_GEMS_020_AnOldBuildListsNoLineOfAMemberTheCallerMayNotRead`,
-`TestR_GEMS_020_AFilteredFileOfABuildIsKeptPerReadsOfTheMembers`, `TestR_GEMS_026_AKeptFileIsOfItsEndpointAndExposure`; integration
-`rubygemsremote`, `rubygemsvirtual`.
+`TestR_GEMS_020_AFilteredFileOfABuildIsKeptPerReadsOfTheMembers`, `TestR_GEMS_026_AKeptFileIsOfItsEndpointAndExposure`,
+`TestR_CONDA_018_R_GEMS_015_AFilteredIndexIsHeldUpToWhatTheCacheKeeps`; integration `rubygemsremote`, `rubygemsvirtual`.
 
 Context: by Q-GEMS-43 and Q-GEMS-52 a caller from whom names are hidden got both files filtered while they were sent, without a validator
 and without a range. The read scope now states such a read as a value a key can carry ([Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)).
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The filtered file kept in the replica's rendition cache under the caller's read; past 32 MiB, or where the memory guard has no room, streamed with the same `ETag` (chosen)** | An unchanged file is `304` without a read of the store; a remote's grown file is completed by its tail | A file per read set in the replica's cache |
+| **(a) The filtered file kept in the replica's rendition cache under the caller's read; past what the cache keeps of one document or 32 MiB, or where the memory guard has no room, streamed with the same `ETag` (chosen)** | An unchanged file is `304` without a read of the store; a remote's grown file is completed by its tail | A file per read set in the replica's cache |
 | (b) An `ETag` alone, the file filtered at each download | No memory | No length, no digest and no range |
 | (c) A build per read set | A build appends, so a virtual's file has a tail too | A job, a row and blobs per read set |
 
@@ -2689,10 +2689,10 @@ change is served as Q-GEMS-53 has it, without the gems of a member that has left
 member of it that the caller reads nothing of has no mark, and callers of the same marks are shown the same of it. The `ETag` is a hash of the key: a change of a gem the caller is not
 shown moves it, and the caller asks once more.
 
-**What bounds it:** a request holds at most 32 MiB of a file, and the cache keeps a file of at most an eighth of `cache.rendition_bytes`
-(default 256 MiB); a file between the two, where the cache is smaller or 0, is rendered at every download. Where the memory guard has no room
-for a rendering, or the file passes 32 MiB, it is streamed, and the cache notes that for at most an hour (H-4238). Nothing is kept where a read has no read set or the host seals no mark; that file has no
-validator (H-4238).
+**What bounds it:** a request holds a file up to the size the rendition cache keeps, an eighth of `cache.rendition_bytes` (default 256 MiB),
+at most 32 MiB, its SHA-256 counted in (`boundKeptIndexes` of [wire_formats.go](../../../internal/app/wire_formats.go)). A larger file, and
+one the memory guard has no room for, is streamed, and the cache notes that for at most an hour; where the cache keeps nothing, every file is
+streamed (H-4238). Nothing is kept where a read has no read set or the host seals no mark; that file has no validator (H-4238).
 
 **Applied in the spec:** R-GEMS-015, R-GEMS-020, R-GEMS-026, Q-GEMS-43, Q-GEMS-52; H-4238.
 
@@ -2951,9 +2951,8 @@ Component: the filtered `versions` and `names` (R-GEMS-015, R-GEMS-020, Q-GEMS-2
 |---|---|
 | A caller from whom a virtual, or a remote with delivery rules, hides names; a client of an endpoint that exposes a part of one | `304` while the build is the same; after each new build the file is fetched whole, since its `state` is in the names' order |
 | A caller without a read set: one on an endpoint whose exposure rule has a version range or leaves pre-releases out | The file is filtered while it is sent, without `ETag`, `Repr-Digest` or `Range`, and fetched whole on every run |
-| A filtered file of more than 32 MiB | Kept by no replica: `304` while it is unchanged, else streamed whole, without a length and a `Repr-Digest` |
-| A smaller file above an eighth of `cache.rendition_bytes`: where that is set below 256 MiB, or to 0 | Rendered at every download; `ETag`, `304`, the length and the digest stay |
-| The callers of one read set, after the memory guard had no room for one rendering of their file | For at most an hour, a cache entry's life, streamed as a file of more than 32 MiB is, on that replica |
+| A filtered file above an eighth of `cache.rendition_bytes` (32 MiB by default), or above 32 MiB | Kept by no replica: `304` while it is unchanged, else streamed whole, without a length and a `Repr-Digest` |
+| The callers of one read set, after the memory guard had no room for one rendering of their file | For at most an hour, a cache entry's life, streamed as a larger file is, on that replica |
 
 The client certificate's subject and a download link's have no read set either, and read no list of this format: the one reads ClamAV's
 repository alone, the other one file.

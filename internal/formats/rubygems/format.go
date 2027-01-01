@@ -43,16 +43,33 @@ const mediaGem = "application/octet-stream"
 type Format struct {
 	formats.Base
 	routes []formats.Route
+	// keptIndex is what the replica's rendition cache keeps at most of one document, 0 for nothing ([Format.SetKeptIndex]).
+	keptIndex int
 }
 
 var _ formats.Format = (*Format)(nil)
 
 // New creates the format.
 func New() *Format {
-	f := &Format{}
+	f := &Format{keptIndex: maxHeldBytes}
 	f.routes = f.buildRoutes()
 	return f
 }
+
+// SetKeptIndex tells the format, before it serves, how large a document the replica's rendition cache keeps, 0 for none. Replicas of one
+// process share the format, so the value it has is not written again.
+func (f *Format) SetKeptIndex(n int) {
+	if f.keptIndex != n {
+		f.keptIndex = n
+	}
+}
+
+// KeptIndex is the value of [Format.SetKeptIndex].
+func (f *Format) KeptIndex() int { return f.keptIndex }
+
+// heldFiltered is what a request holds at most of a filtered versions or names with its checksum: no more than the cache keeps of it, so that
+// no file is made to be held at every request (Q-GEMS-28260).
+func (f *Format) heldFiltered() int { return min(maxHeldBytes, f.keptIndex) }
 
 // Descriptor returns the catalog entry of R-GEMS-001 for the classes local, remote (remoteFacts) and virtual (virtualFacts).
 func (f *Format) Descriptor() formats.Descriptor {

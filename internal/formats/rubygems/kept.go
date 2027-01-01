@@ -20,7 +20,7 @@ import (
 //
 //	key ─ If-None-Match names it? 304, nothing opened
 //	    ├ a kept file?          ─▶ sent with its length and Repr-Digest; a remote's also by one range, since it grows at its end
-//	    ├ marked as too large?  ─▶ streamed while it is written, with the key's ETag
+//	    ├ marked as too large, or a cache that keeps nothing? ─▶ streamed while it is written, with the key's ETag
 //	    └ else rendered once per key in flight into a hold
 //	        ├ fits ─▶ kept and sent
 //	        └ passes the bound, or no room for the hold ─▶ marked, streamed
@@ -30,9 +30,9 @@ import (
 // filteredRenderVersion is part of the key of a kept file: a change of what a filter writes of the same source raises it.
 const filteredRenderVersion = 1
 
-// maxHeldBytes is the most of a filtered file a request holds: an eighth of the default cache.rendition_bytes, past which the cache keeps
-// nothing. A variable so that a unit test passes it with a small file.
-var maxHeldBytes = 32 << 20
+// maxHeldBytes is the most a request holds of a filtered file with its SHA-256 (hold), however much more the cache keeps of one document
+// ([Format.SetKeptIndex]): an eighth of the default cache.rendition_bytes.
+const maxHeldBytes = 32 << 20
 
 // readMark names in a key what a caller reads: "" for every gem. ok is false for a read no read set states, whose file is kept for no one
 // (Q-ARCH-80570). It is asked for a keyed answer alone (R-BAS-081).
@@ -74,8 +74,9 @@ func filteredETag(k formats.RenditionKey) string {
 	return `"` + hex.EncodeToString(h.Sum(nil)) + `"`
 }
 
-// serve answers the request of the file.
-func (x filteredFile) serve(ctx context.Context, w http.ResponseWriter, rq *formats.Request) error {
+// serve answers the request of the file. An answer that renders it holds at most limit bytes of it with its SHA-256; at 0 the file is
+// streamed at once.
+func (x filteredFile) serve(ctx context.Context, w http.ResponseWriter, rq *formats.Request, limit int) error {
 	key, ok := x.key(rq)
 	if !ok {
 		return x.stream(ctx, w, rq, "")
@@ -91,14 +92,14 @@ func (x filteredFile) serve(ctx context.Context, w http.ResponseWriter, rq *form
 	tooLarge.Variant += "#streamed"
 	kept, ok := renditions.Get(key)
 	if !ok {
-		if _, marked := renditions.Get(tooLarge); marked || rq.Method == http.MethodHead {
+		if _, marked := renditions.Get(tooLarge); marked || limit == 0 || rq.Method == http.MethodHead {
 			return x.stream(ctx, w, rq, etag)
 		}
 		work := readMeter(ctx)
 		defer work.Release() // the hold stays charged until the answer that made it ends
 		var err error
 		// The callers of the key share what is read of the store; the upstream was asked by each of them before (Q-CONDA-44240).
-		kept, err = renditions.Load(ctx, key, func(ctx context.Context) ([]byte, error) { return x.hold(ctx, work) })
+		kept, err = renditions.Load(ctx, key, func(ctx context.Context) ([]byte, error) { return x.hold(ctx, work, limit) })
 		if errors.Is(err, errNotHeld) {
 			renditions.Put(tooLarge, []byte{1})
 			return x.stream(ctx, w, rq, etag)
@@ -153,15 +154,14 @@ func (x filteredFile) writeTo(ctx context.Context, src io.Reader, w io.Writer) e
 // errNotHeld ends a rendering that is not held whole: each request of it streams its own, so none waits for another's client.
 var errNotHeld = errors.New("rubygems: the filtered file is not held")
 
-// hold renders the file behind the place of its SHA-256; errNotHeld says that it passes maxHeldBytes or that the memory guard has no room
-// for it.
-func (x filteredFile) hold(ctx context.Context, work *workmem.Meter) ([]byte, error) {
+// hold renders the file behind the place of its SHA-256; errNotHeld says that both pass limit or that the memory guard has no room for it.
+func (x filteredFile) hold(ctx context.Context, work *workmem.Meter, limit int) ([]byte, error) {
 	src, err := x.open(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = src.Close() }()
-	h := &held{work: work, buf: make([]byte, sha256.Size, 4<<10)}
+	h := &held{work: work, limit: limit, buf: make([]byte, sha256.Size, 4<<10)}
 	if err := x.writeTo(ctx, src, h); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -175,19 +175,19 @@ func (x filteredFile) hold(ctx context.Context, work *workmem.Meter) ([]byte, er
 
 // held is what hold writes into.
 type held struct {
-	work *workmem.Meter
-	buf  []byte
+	work  *workmem.Meter
+	limit int
+	buf   []byte
 }
 
 // Write implements io.Writer.
 func (h *held) Write(p []byte) (int, error) {
-	limit := sha256.Size + maxHeldBytes
 	need := len(h.buf) + len(p)
-	if need > limit || h.work.Add(int64(len(p))) != nil {
+	if need > h.limit || h.work.Add(int64(len(p))) != nil {
 		return 0, errNotHeld
 	}
 	if need > cap(h.buf) { // doubled as append would, but never past the limit
-		h.buf = append(make([]byte, 0, min(max(need, 2*cap(h.buf)), limit)), h.buf...)
+		h.buf = append(make([]byte, 0, min(max(need, 2*cap(h.buf)), h.limit)), h.buf...)
 	}
 	h.buf = append(h.buf, p...)
 	return len(p), nil

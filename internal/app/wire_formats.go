@@ -906,6 +906,18 @@ func (a *App) wireFormats(_ context.Context, in infra, fp formatPortsArea, vr vi
 // session (formathost.SourceRouter).
 var _ formathost.SourceRouter = (*repository.Routing)(nil)
 
+// boundKeptIndexes tells the formats that hold a filtered index for its callers, Conda and RubyGems, how large a document the rendition cache
+// of the budget keeps, so that they hold none the cache would drop (formats/conda.md Q-CONDA-78090, formats/rubygems.md Q-GEMS-28260).
+func boundKeptIndexes(budget int64) {
+	for _, id := range []formats.ID{condaformat.ID, rubygemsformat.ID} {
+		if f, ok := formats.Lookup(string(id)); ok {
+			if x, ok := f.(interface{ SetKeptIndex(largest int) }); ok {
+				x.SetKeptIndex(int(formathost.LargestRendition(budget)))
+			}
+		}
+	}
+}
+
 // wireFormatHost builds the Host and the dispatcher on the item store and the
 // decision point.
 func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo repositoryArea, ex exposureArea, fa filesArea, eng proxyEngineArea, ve virtualEngineArea, vz vulnArea, mw malwareArea, sg signaturesArea, dl downloadLinksArea) (formatHostArea, error) {
@@ -922,7 +934,7 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 	if err != nil {
 		return formatHostArea{}, err
 	}
-	boundCondaIndexes(int64(a.cfg.Cache.RenditionBytes))
+	boundKeptIndexes(int64(a.cfg.Cache.RenditionBytes))
 	// The virtual engine is the Host's Resolver (virtual resolution as a format meets it).
 	resolver, err := formathost.NewResolver(ve.engine, a.readScoper(), nil, in.readSets)
 	if err != nil {

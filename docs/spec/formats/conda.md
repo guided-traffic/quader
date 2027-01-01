@@ -1004,7 +1004,7 @@ Status: **Built** (CONDA-5: the merge, [merge.go](../../../internal/formats/cond
 `TestR_CONDA_018_AMergePastTheBoundIsStreamed`. SRF-CONDABUILTCHOICE-1: who gets the build, unit
 `TestR_CONDA_018_TheBuildIsServedOnlyToACallerWhoReadsEveryMemberWhole`. SRF-CONDAMERGEPACE-1, Q-CONDA-78090: unit
 `TestR_CONDA_018_AReplicaMakesABoundedNumberOfFilteredIndexesAtOnce`, `TestR_CONDA_018_ARenderingGivesItsPlaceBack`,
-`TestR_CONDA_018_AnIndexTheCacheDoesNotKeepIsHeldAtMostOnce`, `TestR_CONDA_018_AFilteredIndexIsHeldUpToWhatTheCacheKeeps`).
+`TestR_CONDA_018_AnIndexTheCacheDoesNotKeepIsHeldAtMostOnce`, `TestR_CONDA_018_R_GEMS_015_AFilteredIndexIsHeldUpToWhatTheCacheKeeps`).
 
 A virtual over a remote of conda-forge would render half a gigabyte of JSON at a request; a remote with rules would filter as much. This is
 Q-ARCH-12's exception (option d): the index misses the bound of a request at its reference size, so it is built by a job (Q-CONDA-15):
@@ -3618,10 +3618,10 @@ function of the name.
 
 Status: **Decided by the development agent on 2026-12-30** (package SRF-CONDAMERGEPACE-1) — selected from the options below; it stands
 until the owner objects. **Built:** `maxMerges` and `holdInTurn` of [kept.go](../../../internal/formats/conda/kept.go), `heldFiltered` of
-[format.go](../../../internal/formats/conda/format.go), `boundCondaIndexes` of
-[wire_conda_index.go](../../../internal/app/wire_conda_index.go). Tests:
+[format.go](../../../internal/formats/conda/format.go), `boundKeptIndexes` of
+[wire_formats.go](../../../internal/app/wire_formats.go). Tests:
 `TestR_CONDA_018_AReplicaMakesABoundedNumberOfFilteredIndexesAtOnce`, `TestR_CONDA_018_AnIndexTheCacheDoesNotKeepIsHeldAtMostOnce`,
-`TestR_CONDA_018_AFilteredIndexIsHeldUpToWhatTheCacheKeeps` (unit).
+`TestR_CONDA_018_R_GEMS_015_AFilteredIndexIsHeldUpToWhatTheCacheKeeps` (unit).
 
 Context: requests of one index share its rendering (Q-ARCH-1360), but those of different read sets ran side by side without a bound.
 

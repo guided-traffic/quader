@@ -61,13 +61,17 @@ const keptVersions = upHeader + "acme 1.0 " + upMD5 + "\nrack 3.0 " + upMD5 + "\
 
 // keptRemote is a remote of three gems for the caller who holds at the request.
 func keptRemote(who *formattest.Reader) (*formattest.Host, *watchedRemote) {
+	return keptRemoteOf(New(), who)
+}
+
+func keptRemoteOf(f *Format, who *formattest.Reader) (*formattest.Host, *watchedRemote) {
 	up := &watchedRemote{MemRemote: &formattest.MemRemote{Docs: map[string][]byte{
 		pathVersions: []byte(keptVersions), pathNames: []byte("---\nacme\nrack\nsinatra\n"),
 	}}}
 	o := hostOptions()
 	o.Class, o.RemoteURL, o.Remote = formats.Remote, kitUpstream, up
 	o.Reader = func() formattest.Reader { return *who }
-	return formattest.NewHost(New(), o), up
+	return formattest.NewHost(f, o), up
 }
 
 func among(names ...string) func(string) bool {
@@ -205,9 +209,9 @@ type noRoom struct{}
 
 func (noRoom) ChargeWork(context.Context, int64) (func(), error) { return nil, errors.New("no room") }
 
-// TestR_GEMS_015_AFilteredFileThatIsNotHeldIsStreamed: a filtered file past the bound, or one the memory guard has no room to hold, is sent
-// while it is written, without a length or a range, with the ETag and the bytes a kept one has; the next request of it opens the stored
-// file once, as it does not try to hold it.
+// TestR_GEMS_015_AFilteredFileThatIsNotHeldIsStreamed: a filtered file larger than what the rendition cache keeps of one document, or one
+// the memory guard has no room to hold, is sent while it is written, without a length or a range, with the ETag and the bytes a kept one
+// has; the next request of it opens the stored file once, as it does not try to hold it. Where the cache keeps nothing, no request tries.
 func TestR_GEMS_015_AFilteredFileThatIsNotHeldIsStreamed(t *testing.T) {
 	who := formattest.Reader{Reads: among("acme"), Set: "acme"}
 	h, _ := keptRemote(&who)
@@ -216,16 +220,19 @@ func TestR_GEMS_015_AFilteredFileThatIsNotHeldIsStreamed(t *testing.T) {
 		why   string
 		bound int
 		ctx   context.Context
+		opens []int // the stored file, after each request
 	}{
-		{"past the bound", kept.Body.Len() - 1, t.Context()},
-		{"no room", kept.Body.Len(), workmem.With(t.Context(), noRoom{})},
+		{"past the bound", sha256.Size + kept.Body.Len() - 1, t.Context(), []int{2, 3}},
+		{"a cache that keeps nothing", 0, t.Context(), []int{1, 2}},
+		{"no room", sha256.Size + kept.Body.Len(), workmem.With(t.Context(), noRoom{}), []int{2, 3}},
 	} {
 		t.Run(c.why, func(t *testing.T) {
-			set(t, &maxHeldBytes, c.bound)
-			h, up := keptRemote(&who)
+			f := New()
+			f.SetKeptIndex(c.bound)
+			h, up := keptRemoteOf(f, &who)
 			opened := 0
 			up.opened = func() error { opened++; return nil }
-			for i, want := range []int{2, 3} {
+			for i, want := range c.opens {
 				r, err := h.Serve(c.ctx, http.MethodGet, pathVersions, nil, false, with("Range", "bytes=-5"))
 				if err != nil || r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), kept.Body.Bytes()) {
 					t.Fatalf("request %d: %v %v", i, r, err)
@@ -241,8 +248,9 @@ func TestR_GEMS_015_AFilteredFileThatIsNotHeldIsStreamed(t *testing.T) {
 		})
 	}
 	t.Run("at the bound", func(t *testing.T) {
-		set(t, &maxHeldBytes, kept.Body.Len())
-		h, _ := keptRemote(&who)
+		f := New()
+		f.SetKeptIndex(sha256.Size + kept.Body.Len())
+		h, _ := keptRemoteOf(f, &who)
 		if r := answered(t, h, pathVersions, http.StatusOK); r.Header().Get("Content-Length") == "" {
 			t.Errorf("a file of the bound was not held: %v", r.Header())
 		}

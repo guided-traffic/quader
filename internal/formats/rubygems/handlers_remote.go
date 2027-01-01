@@ -92,7 +92,7 @@ func (f *Format) handleRemoteIndex(ctx context.Context, rq *formats.Request, w h
 	if keep == nil {
 		return serveStored(ctx, w, rq, doc, contentType)
 	}
-	return filteredDocument(rq, doc, keep, mark).serve(ctx, w, rq)
+	return filteredDocument(rq, doc, keep, mark).serve(ctx, w, rq, f.heldFiltered())
 }
 
 // serveStored answers a stored document as it is (R-GEMS-016): its ETag, the hex of its SHA-256, and its Repr-Digest, 304 to an

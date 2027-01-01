@@ -68,7 +68,7 @@ func (f *Format) handleBuilt(ctx context.Context, rq *formats.Request, w http.Re
 		if !ok {
 			return notFound("file " + file)
 		}
-		return x.serve(ctx, w, rq)
+		return x.serve(ctx, w, rq, f.heldFiltered())
 	}
 	blob, ok := b.Files[file]
 	if !ok {

@@ -13767,3 +13767,14 @@ Derived from the case's index delay of 1 s and the workers' poll of 200 ms.
 | Integration, `rpmlocal` | one more step of `TestR_RPM_002_AChangeOfTheFolderDepth`: a build that fails beside a folder to retire | about 2 s | the case's own five packages of a few hundred bytes | about 2 s, its own area |
 
 With 25 formats the same: only RPM retires a folder.
+
+## 884. What the bound of a kept RubyGems index adds (SRF-RUBYGEMSKEPT-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/rubygems` | one more case of `TestR_GEMS_015_AFilteredFileThatIsNotHeldIsStreamed`: a cache that keeps nothing | under 0.1 s | a file of a few hundred bytes | none measurable |
+| Unit, `internal/app` | RubyGems' line in `TestR_CONDA_018_R_GEMS_015_AFilteredIndexIsHeldUpToWhatTheCacheKeeps` | none measurable | none | none |
+
+With 25 formats the same: only Conda and RubyGems hold a filtered index.
