@@ -14243,3 +14243,13 @@ Measured on the development machines (`darwin/arm64`) [V].
 | Integration, area `bastioniface` | `TestR_BAS_016_ABatchSentAgainIsCountedOnce`, `TestR_BAS_016_ABatchWhoseNumberIsStoredIsCountedWhole`, one environment each | 0.5 s | four events, four usage rows | `integration` 0.5 s |
 
 With 25 formats the same: a batch knows no format.
+
+## 929. What the hint of a refused Bastion token adds (SRF-ROTATEHINT-1, 2027-01-01)
+
+Measured on the development machines (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/link`, `internal/bastion/mainclient` | `TestR_BAS_006_TheLogNamesTheTokenOfTheRequestItSpeaksOf`; four calls more in `TestR_BAS_006_ARefusedTokenAndAMismatchAreTypedErrors` | under 0.1 s | none | none measurable |
+
+With 25 formats the same: a token knows no format.

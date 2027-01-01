@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1052,6 +1053,44 @@ func TestR_BAS_006_TheTokenLifetimeIsExportedAndWarnedOnceADay(t *testing.T) {
 	long.connect()
 	if n := long.logs.count("bastion token expires soon"); n != 0 {
 		t.Errorf("a token with 40 days left was warned about")
+	}
+}
+
+// TestR_BAS_006_TheLogNamesTheTokenOfTheRequestItSpeaksOf: a token that is replaced while a request is on its way is the one the
+// refusal names, on the link's own handshake and on a request of the flow; the warning about an expiry names the token the handshake
+// told the expiry of, also while the handshake with the next one has no answer.
+func TestR_BAS_006_TheLogNamesTheTokenOfTheRequestItSpeaksOf(t *testing.T) {
+	const refused, expires = "the main installation refused the Bastion token", "bastion token expires soon"
+	for name, request := range map[string]func(*rig){
+		"handshake": func(r *rig) {
+			r.l.RequestHandshake()
+			r.tick()
+		},
+		"check": func(r *rig) {
+			_, _ = r.l.Guard(r.c).Check(context.Background(), mainclient.Authenticated, iface.CheckRequest{Repository: "web/npm-all"})
+		},
+	} {
+		r := newRig(t, rigOpts{})
+		r.connect()
+		r.main.Revoke(r.token)
+		next := r.faulty.Next
+		r.faulty.Next = roundTrip(func(req *http.Request) (*http.Response, error) {
+			r.newToken()
+			return next.RoundTrip(req)
+		})
+		request(r)
+		if got := r.logs.hints(refused); !slices.Equal(got, []string{r.token[:12]}) {
+			t.Errorf("%s: the refusals name %q, want the token that was sent, %q", name, got, r.token[:12])
+		}
+	}
+	r := newRig(t, rigOpts{expires: 20 * 24 * time.Hour})
+	r.connect()
+	r.newToken()
+	r.l.TokenChanged()
+	r.faulty.SetDown(true)
+	r.tick()
+	if got := r.logs.hints(expires); !slices.Equal(got, []string{r.token[:12], r.token[:12]}) {
+		t.Errorf("the warnings name %q, want twice the token whose expiry they tell, %q", got, r.token[:12])
 	}
 }
 

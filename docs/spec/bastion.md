@@ -480,11 +480,12 @@ The renewal is manual (owner, [Q-BAS-19](#q-bas-19--the-bastion-token-is-renewed
    (handshake, feed, check, download batch) and treats the main installation as unreachable (R-BAS-027; the same answer to a forward is not
    that statement,
    [Q-BAS-121](#q-bas-121--a-path-is-classified-as-the-main-installations-router-will-read-it-and-a-token-refusal-on-a-forward-is-no-statement-about-the-bastions-token)),
-   `quader_bastion_main_token_refused` is 1 and `QuaderBastionTokenRefused` fires (R-BAS-041).
+   `quader_bastion_main_token_refused` is 1, `QuaderBastionTokenRefused` fires (R-BAS-041), and the replica logs an error
+   with the hint of the token that was sent, also when another one is in use by then.
 
 - **Remaining lifetime.** The handshake returns the expiry of the token in use (R-BAS-010). The Bastion exports
   `quader_bastion_token_remaining_seconds` and logs a warning at start and then once a day while the remaining lifetime is below
-  `bastion.token.warn_before`, naming the registration, the token hint and the expiry. The PrometheusRule warns from the same
+  `bastion.token.warn_before`, naming the registration, the hint of the token whose expiry it is and the expiry. The PrometheusRule warns from the same
   threshold, read from the gauge `quader_bastion_token_warn_before_seconds` (R-BAS-041).
 - An unreadable or malformed token file (wrong prefix, failed checksum) keeps the previous token in use, logs an error and
   counts `quader_bastion_token_reloads_total{outcome="refused"}`; at start it stops startup.

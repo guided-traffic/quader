@@ -255,6 +255,8 @@ type ifaceCall struct {
 	// header are further request headers of the call: the contact headers of the handshake.
 	header http.Header
 	in     any
+	// sent is the token the request carries; interfaceCall sets it, and a refusal names it.
+	sent Token
 	// out is the body to decode on a 200; nil means any 2xx is success and the body is ignored.
 	out any
 	// catalogue marks a read of the public catalogue (R-BAS-109): its body is paced in the throughput's catalogue class, and the
@@ -296,6 +298,7 @@ func (c *HTTPClient) interfaceCall(ctx context.Context, call ifaceCall) error {
 		return errors.New("mainclient: no Bastion token in use")
 	}
 	req.Header.Set("Authorization", iface.BearerScheme+" "+tok.Value)
+	call.sent = tok
 	req.Header.Set("Accept", iface.MediaType)
 	if body != nil {
 		req.Header.Set("Content-Type", iface.MediaType)
@@ -412,24 +415,24 @@ func readProblem(body io.Reader) (problem, []byte) {
 	return p, buf
 }
 
-// classify turns an answer that refuses the Bastion into its typed error; nil means it does not. own is true for
-// the Bastion's own calls of the interface (handshake, feed, check, downloads) and false for a forward: the
+// classify turns an answer that refuses the Bastion into its typed error; nil means it does not. sent is the token of one of
+// the Bastion's own calls of the interface (handshake, feed, check, downloads) and nil for a forward: the
 // Bastion's token is refused only when the answer to a call it made itself says so. A forward carries a path the
 // caller chose, which can name a route of the interface or of the management API, so a 401 bastion_token_invalid
 // on it is no statement about the Bastion's token: it is an [AnswerError] that answers the caller 502
 // bad_gateway (R-BAS-006, R-BAS-021, Q-BAS-121).
-func (c *HTTPClient) classify(status int, p problem, own bool) error {
+func (c *HTTPClient) classify(status int, p problem, sent *Token) error {
 	switch {
 	case status == http.StatusBadRequest && p.Code == iface.CodeInterfaceMismatch:
 		return &MismatchError{Main: p.InterfaceVersion}
 	case status == http.StatusServiceUnavailable && p.Code == iface.CodeDisabled:
 		return ErrDisabled
 	case status == http.StatusUnauthorized && p.Code == iface.CodeTokenInvalid:
-		if !own {
+		if sent == nil {
 			return &AnswerError{Status: status, Code: p.Code}
 		}
 		c.o.Metrics.MainTokenRefused.Set(1)
-		return ErrTokenRefused
+		return &TokenRefusedError{Hint: sent.Hint}
 	}
 	return nil
 }
@@ -455,7 +458,7 @@ func (c *HTTPClient) decode(resp *http.Response, call ifaceCall) error {
 		return nil
 	}
 	p, _ := readProblem(resp.Body)
-	if err := c.classify(resp.StatusCode, p, true); err != nil {
+	if err := c.classify(resp.StatusCode, p, &call.sent); err != nil {
 		return err
 	}
 	if resp.StatusCode >= 500 {
@@ -561,7 +564,7 @@ func (c *HTTPClient) accept(resp *http.Response, release func(), offered bool) (
 		(resp.StatusCode == http.StatusServiceUnavailable && !marked)) &&
 		strings.HasPrefix(resp.Header.Get("Content-Type"), iface.ProblemMediaType) {
 		p, buf := readProblem(body)
-		if err := c.classify(resp.StatusCode, p, false); err != nil {
+		if err := c.classify(resp.StatusCode, p, nil); err != nil {
 			return nil, err
 		}
 		body = &prefixed{Reader: io.MultiReader(bytes.NewReader(buf), resp.Body), Closer: resp.Body}

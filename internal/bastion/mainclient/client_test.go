@@ -388,7 +388,15 @@ func TestR_BAS_021_AForwardedBodyIsStreamedAndTheMarkingIsStripped(t *testing.T)
 func TestR_BAS_006_ARefusedTokenAndAMismatchAreTypedErrors(t *testing.T) {
 	ctx := context.Background()
 	t.Run("token", func(t *testing.T) {
-		r := newRig(t, nil)
+		onSend := func() {}
+		r := newRig(t, func(o *mainclient.Options) {
+			o.WrapTransport = func(rt http.RoundTripper) http.RoundTripper {
+				return roundTrip(func(req *http.Request) (*http.Response, error) {
+					onSend()
+					return rt.RoundTrip(req)
+				})
+			}
+		})
 		if _, err := r.c.Handshake(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -413,6 +421,17 @@ func TestR_BAS_006_ARefusedTokenAndAMismatchAreTypedErrors(t *testing.T) {
 		if v := maintest.Value(r.m.MainTokenRefused); v != 1 {
 			t.Errorf("quader_bastion_main_token_refused = %v", v)
 		}
+		// The error names the token the request carried, also when another one is in use by the time of the answer.
+		onSend = func() { r.holder.Set(mainclient.Token{Value: r.main.NewToken(), Hint: "the next"}) }
+		for name, call := range calls {
+			sent, _ := mainclient.ParseToken(r.token)
+			r.holder.Set(sent)
+			var refused *mainclient.TokenRefusedError
+			if err := call(); !errors.As(err, &refused) || refused.Hint != sent.Hint {
+				t.Errorf("%s: %#v, want the hint of the token that was sent", name, err)
+			}
+		}
+		onSend = func() {}
 		// A token the main installation accepts again clears it.
 		fresh, _ := mainclient.ParseToken(r.main.NewToken())
 		r.holder.Set(fresh)
@@ -877,3 +896,8 @@ func TestR_BAS_044_ForwardsGoToThePackagesURLAndTheInterfaceToTheMainURL(t *test
 		}
 	})
 }
+
+// roundTrip is a transport in a function.
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

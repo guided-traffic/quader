@@ -78,7 +78,7 @@ var (
 	// ErrTokenRefused: 401 bastion_token_invalid in the answer to a call of the interface's own (handshake,
 	// feed, check, downloads). The link treats the main installation as unreachable and the client sets
 	// quader_bastion_main_token_refused (R-BAS-006). On a forward the same answer is an *AnswerError: the path of
-	// a forward is the caller's (Q-BAS-121).
+	// a forward is the caller's (Q-BAS-121). The wrapping error is *TokenRefusedError.
 	ErrTokenRefused = errors.New("mainclient: the main installation refused the Bastion token")
 	// ErrDisabled: 503 bastion_disabled in the answer to a forward or a call of the interface (R-BAS-133): an administrator
 	// disabled the registration, and the request raced its handshake. The link handshakes at once; the engine answers the caller
@@ -158,6 +158,16 @@ type Pacing interface {
 	Waiting() bool
 	Waited() time.Duration
 }
+
+// TokenRefusedError carries the hint of the token the refused request was sent with: the token in use may be another one by the time
+// the answer arrives (R-BAS-006).
+type TokenRefusedError struct{ Hint string }
+
+// Error implements error.
+func (e *TokenRefusedError) Error() string { return ErrTokenRefused.Error() }
+
+// Is matches [ErrTokenRefused].
+func (e *TokenRefusedError) Is(target error) bool { return target == ErrTokenRefused }
 
 // MismatchError carries the version the main installation spoke, when it said (the problem member
 // interfaceVersion, or the answer header); 0 when it did not.

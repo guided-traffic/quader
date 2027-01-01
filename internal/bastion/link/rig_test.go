@@ -3,6 +3,7 @@ package link_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -67,6 +68,23 @@ func (s *logSink) String() string {
 func (s *logSink) count(sub string) int {
 	return strings.Count(s.String(), sub)
 }
+
+// hints returns the hint of every line with the message msg, in order.
+func (s *logSink) hints(msg string) []string {
+	var out []string
+	for line := range strings.Lines(s.String()) {
+		var l struct{ Msg, Hint string }
+		if json.Unmarshal([]byte(line), &l) == nil && l.Msg == msg {
+			out = append(out, l.Hint)
+		}
+	}
+	return out
+}
+
+// roundTrip is a transport in a function.
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // recSink records what the link asks the request flow to delete.
 type recSink struct {

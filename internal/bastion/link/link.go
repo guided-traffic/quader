@@ -99,7 +99,7 @@ type Options struct {
 	Feed    *answers.FeedLog
 	Metrics *metrics.Metrics
 	Log     *slog.Logger
-	// Tokens is the token in use, for its hint in the log.
+	// Tokens is the token in use, for its hint in the warning about its expiry.
 	Tokens mainclient.TokenSource
 	// Sink deletes answers; nil deletes nothing. The request flow, which holds the answers, sets it with
 	// [Link.SetSink] when it is built.
@@ -170,10 +170,12 @@ type Link struct {
 	// none is owed (Q-BAS-96630).
 	unansweredSince time.Time
 	lastWarn        time.Time
-	watchers        []func(State)
-	feedHooks       []func([]iface.FeedEntry)
-	failLog         map[string]time.Time
-	mainVersion     int
+	// tokenHint is the hint of the token whose handshake brought the registration, the token ID and the expiry of st.
+	tokenHint   string
+	watchers    []func(State)
+	feedHooks   []func([]iface.FeedEntry)
+	failLog     map[string]time.Time
+	mainVersion int
 }
 
 // New returns a link in the state a replica starts in: unreachable since now, no history, no handshake.
@@ -364,6 +366,8 @@ func (l *Link) takeHandshakeDue() bool {
 // handshake calls the main installation and applies the answer.
 func (l *Link) handshake(ctx context.Context) {
 	sent := l.now()
+	// A token that replaces this one before the request is built asks for a handshake of its own (TokenChanged).
+	hint := l.hint()
 	ctx, cancel := l.callContext(ctx)
 	defer cancel()
 	hs, err := l.o.Client.Handshake(ctx)
@@ -398,6 +402,7 @@ func (l *Link) handshake(ctx context.Context) {
 	l.st.Handshaken = true
 	l.st.AnonymousReads, l.st.RecordDownloads = hs.AnonymousReads, hs.RecordDownloads
 	l.st.Registration, l.st.TokenID, l.st.TokenExpiresAt = hs.Bastion.Name, hs.Bastion.TokenID, hs.Bastion.TokenExpiresAt
+	l.tokenHint = hint
 	l.st.Installation = hs.Installation
 	l.st.Formats, l.st.BoundRepository, l.st.BoundFormat = hs.Formats, hs.BoundRepository, hs.BoundFormat
 	l.st.Handover = hs.Configuration.Switches.Handover
@@ -592,13 +597,14 @@ func (l *Link) fail(what string, err error) {
 		return // the replica is stopping; that says nothing about the main installation
 	}
 	var mm *mainclient.MismatchError
+	var refused *mainclient.TokenRefusedError
 	why, unreachable := what, what == "handshake" && !unanswered(err)
 	switch {
 	case errors.As(err, &mm):
 		l.mismatch(mm.Main)
 		unreachable = true
-	case errors.Is(err, mainclient.ErrTokenRefused):
-		l.logEvery("token_refused", slog.LevelError, "the main installation refused the Bastion token", "request", what, "hint", l.hint())
+	case errors.As(err, &refused):
+		l.logEvery("token_refused", slog.LevelError, "the main installation refused the Bastion token", "request", what, "hint", refused.Hint)
 		unreachable = true
 	default:
 		l.logEvery(what, slog.LevelWarn, "request to the main installation failed", "request", what, "error", err)
@@ -630,6 +636,7 @@ func (l *Link) handshakeOverdue() string {
 // (R-BAS-027). A 503 bastion_disabled asks for the handshake that brings the disable (R-BAS-133).
 func (l *Link) Note(err error) {
 	var mm *mainclient.MismatchError
+	var refused *mainclient.TokenRefusedError
 	switch {
 	case errors.Is(err, mainclient.ErrDisabled):
 		// The request raced a disable (R-BAS-133): the handshake brings it at once; the main installation stays reachable.
@@ -637,8 +644,8 @@ func (l *Link) Note(err error) {
 		return
 	case errors.As(err, &mm):
 		l.mismatch(mm.Main)
-	case errors.Is(err, mainclient.ErrTokenRefused):
-		l.logEvery("token_refused", slog.LevelError, "the main installation refused the Bastion token", "request", "forward", "hint", l.hint())
+	case errors.As(err, &refused):
+		l.logEvery("token_refused", slog.LevelError, "the main installation refused the Bastion token", "request", "forward", "hint", refused.Hint)
 	default:
 		return
 	}
@@ -725,7 +732,7 @@ func (l *Link) markReachable(now time.Time) {
 func (l *Link) updateToken() {
 	now := l.now()
 	l.mu.Lock()
-	st := l.st
+	st, hint := l.st, l.tokenHint
 	warn := false
 	if st.Handshaken && !st.TokenExpiresAt.IsZero() && st.TokenExpiresAt.Sub(now) < l.cfg.WarnBefore &&
 		(l.lastWarn.IsZero() || now.Sub(l.lastWarn) >= warnEvery) {
@@ -741,7 +748,7 @@ func (l *Link) updateToken() {
 		l.o.Metrics.TokenRemaining.Set(st.TokenExpiresAt.Sub(now).Seconds())
 	}
 	if warn {
-		l.log.Warn("bastion token expires soon", "registration", st.Registration, "token_id", st.TokenID, "hint", l.hint(),
+		l.log.Warn("bastion token expires soon", "registration", st.Registration, "token_id", st.TokenID, "hint", hint,
 			"expiresAt", st.TokenExpiresAt.UTC().Format(time.RFC3339), "remaining", st.TokenExpiresAt.Sub(now).Round(time.Second).String())
 	}
 }

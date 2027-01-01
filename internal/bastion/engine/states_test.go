@@ -113,7 +113,7 @@ func TestR_BAS_028_AMismatchOrARefusedTokenOnARequestMakesTheReplicaUnreachable(
 		{"a mismatch on a forward", mismatch, false},
 		{"a mismatch on a check", mismatch, true},
 		// A refused token counts on the Bastion's own calls only; on a forward it does not (Q-BAS-121).
-		{"a refused token on a check", mainclient.ErrTokenRefused, true},
+		{"a refused token on a check", &mainclient.TokenRefusedError{}, true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s := newSiteHarness(t, options{})
@@ -159,7 +159,7 @@ func TestR_BAS_006_R_BAS_021_ARefusalOfTheTokenOnAForwardDoesNotMakeTheReplicaUn
 		status int
 		code   string
 	}{
-		"the typed refusal": {mainclient.ErrTokenRefused, 503, "unavailable"},
+		"the typed refusal": {&mainclient.TokenRefusedError{}, 503, "unavailable"},
 		"the bad answer":    {&mainclient.AnswerError{Status: 401, Code: iface.CodeTokenInvalid}, 502, "bad_gateway"},
 	} {
 		t.Run(name, func(t *testing.T) {
