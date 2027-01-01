@@ -137,7 +137,15 @@ func (h *Hooks) formatCopied(ctx context.Context, tx meta.Tx, f formats.Format, 
 // format without a property namespace.
 func (d Deps) unreadKey(format string) string {
 	f, ok := d.lookup(format)
-	if !ok || f.Descriptor().PropertyPrefix == "" {
+	if !ok {
+		return ""
+	}
+	return unreadKeyOf(f)
+}
+
+// unreadKeyOf is the key of the mark a remote of f leaves at a file it could not read: a commit hook's, or a job's as npm's.
+func unreadKeyOf(f formats.Format) string {
+	if f.Descriptor().PropertyPrefix == "" {
 		return ""
 	}
 	return f.Descriptor().PropertyPrefix + formats.PropertyUnread

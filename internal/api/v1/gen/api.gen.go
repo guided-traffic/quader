@@ -26147,6 +26147,11 @@ type PackageFile struct {
 
 	// StoredAt When the file was stored, by an upload or a remote's fill; a PyPI version's **Files** shows it as the upload time (Q-UI-2017).
 	StoredAt time.Time `json:"storedAt"`
+
+	// Unread A remote repository stored the file and Quader could not read it: the code an upload of it would be refused with, for a Helm
+	// chart `too-large` or `invalid`. What stands in the file is missing among the version's facts; it is served as it is, and the
+	// version is not copied into another repository (storage.md Q-STOR-2210). Absent for every other file.
+	Unread *string `json:"unread,omitempty"`
 }
 
 // PackageFileEntry defines model for PackageFileEntry.

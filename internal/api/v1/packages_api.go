@@ -931,10 +931,14 @@ func versionOf(bases addressBases, d view.VersionDetail) gen.PackageVersion {
 		})
 	}
 	for _, f := range d.Files {
+		var unread *string
+		if f.Unread != "" {
+			unread = &f.Unread
+		}
 		out.Files = append(out.Files, gen.PackageFile{
 			Path: f.Path, SizeBytes: f.SizeBytes, Sha256: f.SHA256, Sha1: f.SHA1, DownloadUrl: downloadURL(bases, d.Format, f.Repo, f.Path),
 			// f.Path is the path of the file item in f.Repo, the repository that holds it (PackageViewFiles).
-			ContentUrl: edge.ContentPath(f.Repo, f.Path), Lead: &f.Lead, StoredAt: f.StoredAt,
+			ContentUrl: edge.ContentPath(f.Repo, f.Path), Lead: &f.Lead, StoredAt: f.StoredAt, Unread: unread,
 		})
 	}
 	return out

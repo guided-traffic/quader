@@ -15061,3 +15061,16 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Render | the screen `ansible-doc-role-refused` | the time of one screen | one role of the seed | none: renders run locally |
 
 With 25 formats the same: Ansible's roles alone have argument specs.
+
+## 1002. What a version with a file Quader could not read adds (SRF-NOFACTS-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/helm` | one check more of `TestR_HELM_012_AnArchiveAnUploadWouldRefuseStaysInTheRemote` | below 0.01 s | what the case has | none measurable |
+| Web unit | two cases of `version-unread.spec.ts` | milliseconds | none | none measurable |
+| Integration, `npm` | three requests more of `TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied` | three requests | what the case has | its own area |
+| Render | the screens `package-version-unread` and `package-version-unread-several` | the time of two screens | the seed's rows | none: renders run locally |
+
+With 25 formats the same: the platform reads the mark once for every format.

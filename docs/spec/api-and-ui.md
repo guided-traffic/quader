@@ -1917,7 +1917,8 @@ remain as their owners define them.)
   format-specific object whose schema the format page owns), `repositories`
   (`[{"key", "class", "publishedAt", "arrivedBy"}]`, `key` as `<project>/<repository>`; for a globally claimed name a remote stored, a
   virtual repository without a pin rule that leaves the name to the remote is not among them,
-  [Q-REPO-18850](repositories-and-proxy.md#q-repo-18850--the-package-screens-show-a-claimed-name-of-a-remote-to-who-manages-it-and-where-a-pin-rule-serves-it)), `arrivedBy` and `files` (`[{"path", "sizeBytes", "storedAt", "sha256", "sha1", "downloadUrl"}]`;
+  [Q-REPO-18850](repositories-and-proxy.md#q-repo-18850--the-package-screens-show-a-claimed-name-of-a-remote-to-who-manages-it-and-where-a-pin-rule-serves-it)), `arrivedBy` and `files` (`[{"path", "sizeBytes", "storedAt", "sha256", "sha1", "downloadUrl", "unread"}]`;
+  `unread` is the code of a file a remote stored and Quader could not read, [storage.md](storage.md) Q-STOR-2210, absent for every other;
   `storedAt` is when the file was stored in its repository, a PyPI file's upload time, [pypi.md](formats/pypi.md) R-PYPI-021; `sha1` is
   the blob's, computed at ingest for every file of every format, [storage.md](storage.md) R-STOR-002).
   The members of npm's `metadata` that the UI reads are `distTags`, `dependencies`, `devDependencies`,
@@ -13155,6 +13156,8 @@ section **Package details**.
 - **The links** stand in one row under the facts line in every format (homepage, documentation or the docs site, source repository, issue
   tracker), each opening the other site; an address that is not http or https is its label and the text. A licence's address is no
   link of the row: the licence on the facts line is its link.
+- **A version with a file Quader could not read** says so on its page, with what is missing, and that the file is still served. The file
+  and the code stand under Technical details (`files[].unread`, `<quader-version-unread>`).
 - **What a version runs** where it is installed or built is said under the links, one note per kind, from the member `runs` (R-API-029): the
   kind's sentence and the files, scripts or tools it is about, as text. The server says it from what it holds of the version and runs
   none of it. A version whose files are not read yet has no `runs`, no note and no word that it runs nothing; nor has a Maven version

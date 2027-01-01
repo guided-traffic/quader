@@ -201,7 +201,8 @@ func (r *renv) claims(repo, pattern string) int64 {
 
 // TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied: a remote serves a tarball the reader of a publish refuses, here by the
 // installation's bound of one entry, the job npm-remote-describe marks it beside the version's row, and a copy into a local repository, a
-// dry run too, is refused with upload_would_be_refused and the publish's reason and stores nothing (Q-STOR-8750). A worker with other bounds
+// dry run too, is refused with upload_would_be_refused and the publish's reason and stores nothing (Q-STOR-8750); the version's API answer
+// names the code at the file, files[].unread, as long as the mark stands (Q-STOR-2210). A worker with other bounds
 // reads the stored tarball again when it starts: the version gets the tarball's facts, the mark and its stamp go, the upstream is not
 // asked for it, and the copy stores it. One web and two worker replicas one after the other, one tarball of about 5 KB, about 4 s past the stack.
 func TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied(t *testing.T) {
@@ -221,6 +222,19 @@ func TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied(t *testing.T) {
 	testenv.WaitFor(t, "the mark of the cached tarball", 30*time.Second, func() bool {
 		return r.st.Number(`SELECT count(*) FROM item_properties WHERE key = 'npm.unread' AND value = 'npm_too_large'`) == 1
 	})
+	id, _ := r.st.Do(rep, http.MethodGet, "/api/v1/packages/lookup?format=npm&name=acme-unread", r.tokA, nil).JSON(t)["id"].(string)
+	said := func(when string, want any) {
+		t.Helper()
+		a := r.st.Do(rep, http.MethodGet, "/api/v1/packages/"+id+"/versions/1.0.0", r.tokA, nil)
+		files, _ := a.JSON(t)["files"].([]any)
+		if len(files) != 1 {
+			t.Fatalf("%s: the version %d %s, want its one file", when, a.Status, a.Body)
+		}
+		if f, _ := files[0].(map[string]any); f["unread"] != want {
+			t.Errorf("%s: files[0].unread is %v, want %v", when, f["unread"], want)
+		}
+	}
+	said("the marked tarball", "npm_too_large")
 	for _, dry := range []bool{true, false} {
 		a, res := r.copyVersion(rep, r.tokA, rRemote, "acme-unread", "1.0.0", rLocal3, dry)
 		if codes := errorCodes(res); len(codes) != 1 || codes[0] != "upload_would_be_refused" || len(res.Versions) != 1 || res.Versions[0].Outcome != "refused" ||
@@ -259,6 +273,7 @@ func TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied(t *testing.T) {
 	if n := fetches(); n != asked {
 		t.Errorf("the second read asked the upstream for the tarball %d times", n-asked)
 	}
+	said("the tarball read again", nil)
 	if a, res := r.copyVersion(rep, r.tokA, rRemote, "acme-unread", "1.0.0", rLocal3, false); a.Status != http.StatusOK || res.Files != 1 || r.versions(rLocal3, "acme-unread") != 1 {
 		t.Errorf("the copy after the second read: %d %s", a.Status, a.Body)
 	}

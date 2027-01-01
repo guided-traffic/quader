@@ -267,8 +267,8 @@ func TestR_HELM_012_ACopyOutOfARemoteStatesWhatTheArchiveSays(t *testing.T) {
 }
 
 // TestR_HELM_012_AnArchiveAnUploadWouldRefuseStaysInTheRemote: a remote stores an archive that is another chart, one that is no chart and
-// one that holds an entry below one of its links as they came, with the facts of its index's entry, and its row says that the archive was
-// not taken; their copy is refused with upload_would_be_refused, the file and the reason, and the target gets no row (Q-HELM-901).
+// one that holds an entry below one of its links as they came, with the facts of its index's entry, and its row and its version's view say
+// that the archive was not taken; their copy is refused with upload_would_be_refused, the file and the reason, and the target gets no row (Q-HELM-901).
 // Milliseconds; archives of a few hundred bytes.
 func TestR_HELM_012_AnArchiveAnUploadWouldRefuseStaysInTheRemote(t *testing.T) {
 	linked := linkedChart(t, kitChart, kitKept)
@@ -283,6 +283,9 @@ func TestR_HELM_012_AnArchiveAnUploadWouldRefuseStaysInTheRemote(t *testing.T) {
 		docs, read := rowDocs(t, twinOf(src), src.Ref().ID, kitChart, kitKept)
 		if !ok || !strings.Contains(string(v.Attributes), "A chart of the kit") || !read || docs.Unreadable != chartarchive.UnreadableInvalid {
 			t.Errorf("%s: the remote's version %v %s, its row %v %+v; want the entry's facts and invalid", name, ok, v.Attributes, read, docs)
+		}
+		if d := viewOf(t, src, kitChart, kitKept, formats.ViewFacts); d.UnreadFile != chartarchive.UnreadableInvalid {
+			t.Errorf("%s: the version's view gives %q for its archive, want invalid", name, d.UnreadFile)
 		}
 		err := copyChart(t, src, dst, kitChart, kitKept)
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeUploadWouldBeRefused ||

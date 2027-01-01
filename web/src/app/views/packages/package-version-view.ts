@@ -101,6 +101,7 @@ import { LayerFiles, listsFiles } from './layer-files';
 import { UsedBy } from './used-by';
 import { PackageTags } from './package-tags';
 import { VersionSize } from './version-size';
+import { VersionUnread } from './version-unread';
 import { NoValue } from '../../shared/ui/no-value';
 import { MalwareMark, malwareColumn } from '../../shared/malware/malware-mark';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
@@ -382,6 +383,7 @@ interface TabEntry {
     TerraformPlatforms,
     AnsibleRoleReadmeNote,
     DeliveryNote,
+    VersionUnread,
     VsxExtensionView,
     AnsibleContents,
     AnsibleDocs,

@@ -1162,6 +1162,7 @@ formats.ViewData: field ReadmeHTML bool
 formats.ViewData: field ReadmeText bool
 formats.ViewData: field Runs []Run
 formats.ViewData: field Unlisted bool
+formats.ViewData: field UnreadFile string
 formats.ViewData: field WikiMetadata []string
 formats.ViewData: field Yanked *Yank
 formats.ViewEmbedder: method ViewEmbedded(context.Context, DataPorts, ViewVersion, string) ([]byte, bool, error)

@@ -3844,6 +3844,7 @@ type (
 		ReadmeBase  string // the canonical path the README's relative images resolve against, among the version's stored files the reader may read (a model card's commit, formats/huggingface.md R-HF-018, Q-ARCH-1261)
 		ContentKey  string // the content of this copy of the version, a digest of its bytes: copies with equal keys hold the same files (a Hugging Face commit, a crate's cksum, an npm tarball's or an Ollama manifest's SHA-256; api-and-ui.md R-API-029, Q-UI-2411, ADR-803)
 		Incomplete  bool   // the copy lacks what its kind of copy shows, so the core takes it from the oldest complete copy of the same ContentKey (a remote's crate, an npm version without its row, an Ollama tag without its blobs; api-and-ui.md Q-UI-2413, ADR-805)
+		UnreadFile  string // why Quader could not read the version's lead file, for a format that keeps the reason with its row and not in the property PropertyUnread (Helm), files[].unread of the API; "" for a file it read (Q-STOR-2210)
 	}
 	ViewFields uint8
 )

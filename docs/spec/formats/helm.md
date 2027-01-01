@@ -589,7 +589,7 @@ sequenceDiagram
 - **A stored archive is read once, at its fill** ([Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)), as an upload reads it, while its first client gets it streamed. The
   version and Quader's index then state the archive's own `Chart.yaml` instead of the upstream's entry, and keep the entry's `deprecated:
   true`; the README and values are kept with the row. An archive an upload would refuse is stored and served as it came: its version has the
-  entry's facts, its data say why the archive was not read (`chartFiles.unreadable`), and it is not copied into a local repository.
+  entry's facts, `files[].unread` says why the archive was not read (`too-large`, `invalid`), and it is not copied into a local repository.
 - **Quader's index of the remote** is rendered from the rows as R-HELM-006 renders a local one (relative URLs, the streaming writer, a
   rendition per revision of the rows), without `serverInfo`. A version the upstream no longer lists stays in it while its archive is
   stored (R-REPO-029). A stored archive is served as stored, and its entry states the stored archive's digest. A caller whose grants name
@@ -888,7 +888,7 @@ By the owner's "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-
 - **The version's data** (Q-HELM-31): `metadata` holds `kind: "helm-chart"`, `chart` (the facts of `Chart.yaml` in the field names of an
   OCI chart's `chart`, R-OCI-042, the annotations a list of `name` and `value`), `digest` (`sha256:<hex>` of the archive), `size` (its bytes), `homepage`,
   `repositoryUrl` (the first source), `images` (`list` of `name` and `image`, `omitted`, `invalid`) and `chartFiles` (`hasValues`, `values`,
-  `valuesCut`, `readmeCut`, `unreadable`), the last with the README for a details read only, read from the row: an upload's one walk of
+  `valuesCut`, `readmeCut`), the last with the README for a details read only, read from the row: an upload's one walk of
   the archive reads them beside `Chart.yaml` and keeps them with the version (`helm_versions.chart_files`), a remote's fill reads them the
   same way ([Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)), and a copy carries them; a view never opens the archive
   ([Q-HELM-42](#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row)).

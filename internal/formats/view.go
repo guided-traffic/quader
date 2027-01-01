@@ -267,6 +267,9 @@ type ViewData struct {
 	// Q-SIG-2240): each replaces the member of the same name for a caller who is not internal at the main installation's own door, and a
 	// nil value leaves the member out.
 	OutsideMetadata map[string]any
+	// UnreadFile says why Quader could not read the version's lead file, for a format that keeps the reason with its own row and not in the
+	// property [PropertyUnread] (Helm, formats/helm.md Q-HELM-901): files[].unread of the API. "" for a file it read. Read with ViewFacts.
+	UnreadFile string
 	// Runs says what code of the package runs on the machine that installs the version or builds a project with it (R-UI-221), read with
 	// ViewDetails from what this copy's repository holds. nil says that it is not known, or that the format says nothing of it; an empty
 	// list that nothing runs.

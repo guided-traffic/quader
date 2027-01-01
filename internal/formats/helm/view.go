@@ -267,9 +267,7 @@ func chartFiles(d *formats.ViewData, r rows.ViewVersion, want formats.ViewFields
 	if files.ReadmeCut {
 		docs["readmeCut"] = true
 	}
-	if files.Unreadable != "" {
-		docs["unreadable"] = files.Unreadable
-	}
+	d.UnreadFile = files.Unreadable
 	d.Metadata[memberChartFiles] = docs
 	d.ContentMetadata = append(d.ContentMetadata, memberChartFiles)
 	d.ContentPaths = append(d.ContentPaths, r.Path)

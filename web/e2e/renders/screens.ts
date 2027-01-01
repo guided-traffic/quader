@@ -1821,6 +1821,22 @@ async function* unreadNote(page: Page): AsyncGenerator<string> {
   yield 'details';
 }
 
+/**
+ * A version with files a remote stored and could not read (storage.md Q-STOR-2210): its answer with the code at the files `codes` names by
+ * their place, and without the README and the dependencies such a file leaves out. The seed's upstream serves no damaged file.
+ */
+function versionUnread(version: string, codes: Readonly<Record<number, string>>): (page: Page) => AsyncGenerator<string> {
+  return async function* (page) {
+    await reloadWith<'PackageVersion'>(page, `**/api/v1/packages/*/versions/${version}`, (b) => ({
+      ...b,
+      hasReadme: false,
+      metadata: {},
+      files: b.files.map((f, i) => ({ ...f, unread: codes[i] })),
+    }));
+    yield* unreadNote(page);
+  };
+}
+
 /** An entry opened at the anchor of a suboption: the row marked and in view below the page's head (R-ANS-048). */
 async function* docAnchor(page: Page): AsyncGenerator<string> {
   await expect(page.locator('tr.is-target')).toBeInViewport();
@@ -8385,6 +8401,14 @@ export const screens: readonly Screen[] = [
   // A version the remote's upstream no longer offers (R-REPO-079, Q-UI-2196): its mark in the table of versions, the mark and the
   // sentence on its page, and the mark of the remote's entry on Details.
   { id: 'package-npm-upstream-gone', path: table(P, goneNpm), kinds: ['plain'], de: true, tables: versionList },
+  { id: 'package-version-unread', path: ver(P, cachedNpm, cachedNpm.version), kinds: ['plain'], walk: versionUnread(cachedNpm.version, { 0: 'npm_too_large' }), de: true },
+  {
+    id: 'package-version-unread-several',
+    path: ver(P, pypiProject, pypiProject.version),
+    kinds: ['plain'],
+    walk: versionUnread(pypiProject.version, { 1: 'invalid_filename', 6: 'invalid_distribution' }),
+    de: true,
+  },
   { id: 'package-version-npm-upstream-gone', path: ver(P, goneNpm, goneNpm.gone), kinds: ['plain'], de: true },
   { id: 'package-version-npm-upstream-gone-details', path: `${ver(P, goneNpm, goneNpm.gone)}?tab=details`, kinds: ['plain'], de: true },
   { id: 'package-version-deb-cached', path: ver(P, cachedDeb, cachedDeb.version), kinds: ['plain'], de: true, expected: debRelationLookups },

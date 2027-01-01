@@ -16726,6 +16726,7 @@ about a request, "The file crosses a bound of Quader's reader." Only a refusal o
 store that fails marks nothing and fails the fill or the job. A file the reader did not get through in time is marked `read_timed_out`,
 since its upload does not pass either ([Q-ARCH-159670](architecture.md#q-arch-159670--the-time-of-a-reader-is-a-bound-and-travels-as-its-refusal)). A whole version is refused for one marked file. A file cached before the marks existed carries none
 until it is fetched again. When the mark ends is [Q-STOR-8750](#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed).
+The version's page and `files[].unread` of the API say it.
 
 **Applied in the spec:** R-STOR-019, Q-STOR-741, R-ARCH-008, R-NPM-050, R-PYPI-012, R-PYPI-013, R-MVN-014, R-MVN-025, R-CONAN-015.
 

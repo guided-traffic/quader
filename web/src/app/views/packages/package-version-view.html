@@ -221,6 +221,8 @@
         <span class="material-icons inline" aria-hidden="true">cloud</span>{{ note }}
       </p>
     }
+    <!-- A file of the version Quader could not read (Q-STOR-2210), so that the facts it leaves out are not taken for a version without them. -->
+    <quader-version-unread [files]="d.files" />
     <!-- What the version runs on the machine that installs it or builds with it, where a person decides to install it (R-UI-221): one note
          per kind, the kind's sentence and the files, scripts or tools it is about, as text. -->
     @for (r of runs(); track r.kind) {

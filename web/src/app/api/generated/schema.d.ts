@@ -22823,6 +22823,13 @@ export interface components {
              *     properties are the version's (storage.md R-STOR-020, Q-STOR-621, Q-STOR-799); false for every other file.
              */
             lead?: boolean;
+            /**
+             * @description A remote repository stored the file and Quader could not read it: the code an upload of it would be refused with, for a Helm
+             *     chart `too-large` or `invalid`. What stands in the file is missing among the version's facts; it is served as it is, and the
+             *     version is not copied into another repository (storage.md Q-STOR-2210). Absent for every other file.
+             * @example npm_too_large
+             */
+            unread?: string;
             malware?: components["schemas"]["MalwareStatus"];
             signatures?: components["schemas"]["SignatureStatus"];
         };

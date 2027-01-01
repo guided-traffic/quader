@@ -49,6 +49,7 @@ func NewViewAdapters(fs []formats.Format, ports formats.DataPorts) *ViewAdapters
 				latest: formats.CapabilitiesOf(f).ViewLatest, wiki: formats.CapabilitiesOf(f).ViewWikiFinder,
 				marks: formats.CapabilitiesOf(f).ViewHolderMarks, current: formats.CapabilitiesOf(f).ViewCurrent,
 				flags: f.Descriptor().PrereleaseFlag != "", refs: formats.CapabilitiesOf(f).ReferenceReader, speller: formats.CapabilitiesOf(f).NameSpeller,
+				unread: unreadKeyOf(f),
 			}
 			v.bridges[id] = b
 			v.by[id] = b
@@ -137,6 +138,8 @@ type viewBridge struct {
 	// names; speller names the canonical spelling of a name in a remote (formats.NameSpeller), nil for a format whose names have one.
 	refs    formats.ReferenceReader
 	speller formats.NameSpeller
+	// unread is the key of the mark of a remote's file Quader could not read (formats.PropertyUnread), "" for a format without properties.
+	unread string
 }
 
 var (
@@ -148,7 +151,11 @@ var (
 	_ view.HolderMarker    = viewBridge{}
 	_ view.Currenter       = viewBridge{}
 	_ view.Flagger         = viewBridge{}
+	_ view.UnreadMarker    = viewBridge{}
 )
+
+// UnreadKey is the key of the mark of a file Quader could not read (storage.md Q-STOR-2210).
+func (b viewBridge) UnreadKey() string { return b.unread }
 
 // FlagsPrereleases reports whether the format's data marks a pre-release beside its number (catalog.Facts.PrereleaseFlag): the view then
 // reads the stored flag of its version rows (Q-ARCH-1507).
@@ -348,7 +355,7 @@ func (b viewBridge) Describe(ctx context.Context, vs []view.Version, want view.F
 			Metadata: d.Metadata, WikiMetadata: d.WikiMetadata, ContentMetadata: d.ContentMetadata, ContentPaths: d.ContentPaths,
 			OutsideMetadata: d.OutsideMetadata, Runs: runsOf(d.Runs),
 			Readme: d.Readme, ReadmeFile: d.ReadmeFile, ReadmeHTML: d.ReadmeHTML, ReadmeText: d.ReadmeText, ReadmeBase: d.ReadmeBase,
-			ContentKey: d.ContentKey, Incomplete: d.Incomplete,
+			ContentKey: d.ContentKey, Incomplete: d.Incomplete, UnreadFile: d.UnreadFile,
 		}
 	}
 	return out, nil

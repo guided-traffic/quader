@@ -1141,15 +1141,17 @@ SELECT i.blob_sha256::bytea AS digest, COALESCE(sum(st.downloads), 0)::bigint AS
 -- properties are the version's (storage.md R-STOR-020, Q-STOR-621): a remote tag's is that manifest's item, so its properties are its
 -- manifest's, which every tag of the same digest shares (Q-STOR-799). `created_at` is when the item was
 -- stored, the upload time of a PyPI file's row (formats/pypi.md Q-UI-2017). `sha1` is the blob's, computed at ingest for every file
--- (storage.md R-STOR-002), never over the bytes at this read.
+-- (storage.md R-STOR-002), never over the bytes at this read. `unread` is the value of the property unread_key (formats.PropertyUnread of
+-- the format, '' for a format without one), the code of a file the remote could not read (storage.md Q-STOR-2210), '' for every other.
 SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256, encode(b.sha1, 'hex')::text AS sha1,
        COALESCE(i.id = (SELECT pv.lead_item_id FROM package_versions pv WHERE pv.id = sqlc.arg(version_id)::bigint), false)::boolean AS lead,
-       i.created_at
+       i.created_at,
+       COALESCE((SELECT m.value FROM item_properties m WHERE m.item_id = i.id AND m.key = sqlc.arg(unread_key)::text LIMIT 1), '')::text AS unread
   FROM items i
   JOIN blobs b ON b.sha256 = i.blob_sha256
  WHERE i.version_id = sqlc.arg(version_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
 UNION ALL
-SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256, encode(b.sha1, 'hex')::text AS sha1, true AS lead, i.created_at
+SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256, encode(b.sha1, 'hex')::text AS sha1, true AS lead, i.created_at, '' AS unread
   FROM remote_cache_entries e
   JOIN items i ON i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
               AND i.kind = 'file' AND i.trashed_at IS NULL

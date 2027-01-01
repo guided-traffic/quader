@@ -93,6 +93,12 @@ type Flagger interface {
 	FlagsPrereleases() bool
 }
 
+// UnreadMarker is the optional part of an Adapter whose format's remotes mark a file Quader could not read (formats.PropertyUnread,
+// storage.md Q-STOR-2210): UnreadKey is the key of the mark, whose value is the code why, "" for a format without properties.
+type UnreadMarker interface {
+	UnreadKey() string
+}
+
 // Repo names a repository for the adapter.
 type Repo struct {
 	ID    int64
@@ -221,6 +227,8 @@ type Data struct {
 	// Incomplete: the copy lacks what its kind of copy shows, which another copy of the same ContentKey may hold
 	// (formats.ViewData.Incomplete).
 	Incomplete bool
+	// UnreadFile: why Quader could not read the version's lead file (formats.ViewData.UnreadFile), "" for one it read.
+	UnreadFile string
 }
 
 // Run is one kind of code of a package that runs when a version is installed or built (formats.Run), with the files, scripts or tools it
@@ -448,6 +456,8 @@ type File struct {
 	Lead bool
 	// StoredAt is when the file was stored: an upload's time, or a remote's fill (api-and-ui.md Q-UI-2017).
 	StoredAt time.Time
+	// Unread is the code of a file a remote stored and could not read (storage.md Q-STOR-2210), "" for every other.
+	Unread string
 }
 
 // VersionDetail is a version with everything the details page shows.

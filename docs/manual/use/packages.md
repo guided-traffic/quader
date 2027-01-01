@@ -68,11 +68,13 @@ repeating helps.
 |---|---|
 | **README** | The README without anything runnable or invisible direction marks; images only from allowed sites; long ones shortened |
 | **Vulnerabilities** | Per repository, the grade card and the open findings, worst first ([Vulnerabilities](../security/vulnerabilities.md)) |
-| **Files** | Each file with size, SHA-256 and SHA-1 behind the fingerprint button, malware scan state and **Download**. **Show files** opens an image's uncompressed tar layer; most are compressed |
+| **Files** | Each file with size, SHA-256 and SHA-1 behind the fingerprint button, malware scan state and **Download**. **Show files** opens an image's uncompressed tar layer |
 | **Signatures** | Its signatures and whether they verify ([Signatures](../security/signatures.md)) |
 | **Details** | Description, keywords, dependencies, **Used by**, an image's platforms, the format's own facts, authors, repositories |
 
-An invisible mark that would reorder a text shows as a sign, such as `[RLO]`; copy buttons keep it. A Debian package's
+A file Quader cannot read, such as a damaged archive, is still served; the page says what is missing.
+
+Invisible marks that reorder text show as signs, such as `[RLO]`; copy buttons keep them. A Debian package's
 changelog, copyright file and paths omit such marks and say so.
 
 **Used by** ([which formats](../reference/formats.md#packages-and-versions)) lists the packages you may read that depend on it, each by its newest version
@@ -91,8 +93,7 @@ versions alone. To keep the upstream's, publish under a name of your own, copy t
 1. Select **Install** (**Pull** for an image) in the head, or the terminal sign at a row.
 2. Under **Repository**, choose where to install from: those that deliver the version, a virtual one
    preselected. Under **From**, choose this installation or a Bastion with the repository.
-3. Choose your client's tab (such as **npm**, **pnpm**, **Yarn Berry**; **.NET CLI**, **Visual Studio**; **Docker**, **Podman**), then
-   copy.
+3. Choose your client's tab, then copy.
 
 The command holds no token: **Set up client** adds it ([how](../formats/client-setup.md)). When a remote's rules withhold the version, a
 note names the repository, reason and tab **Upstream**.

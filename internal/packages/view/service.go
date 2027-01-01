@@ -2079,6 +2079,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 	if err != nil {
 		return VersionDetail{}, false, err
 	}
+	unreadLead := got[pri.VersionID].UnreadFile
 	if data, ok := got[pri.VersionID]; ok {
 		d.Deprecation, d.Unlisted, d.Yanked = data.Deprecation, data.Unlisted, data.Yanked
 		// The README and the members of the metadata that are wiki content go to a caller who may read the wiki of the repository
@@ -2123,10 +2124,14 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 		}
 	}
 	err = s.read(ctx, func(qs *q.Queries) error {
-		files, err := qs.PackageViewFiles(ctx, pri.VersionID)
+		files, err := qs.PackageViewFiles(ctx, q.PackageViewFilesParams{VersionID: pri.VersionID, UnreadKey: unreadKey(a)})
 		for _, f := range files {
+			if f.Lead && unreadLead != "" {
+				f.Unread = unreadLead
+			}
 			d.Files = append(d.Files, File{
-				Path: f.Path, SizeBytes: f.Size.Int64, SHA256: f.Sha256, SHA1: f.Sha1, Repo: sc.topo.Name(pri.RepoID), Lead: f.Lead, StoredAt: f.CreatedAt.Time,
+				Path: f.Path, SizeBytes: f.Size.Int64, SHA256: f.Sha256, SHA1: f.Sha1, Repo: sc.topo.Name(pri.RepoID), Lead: f.Lead,
+				StoredAt: f.CreatedAt.Time, Unread: f.Unread,
 			})
 		}
 		return err
@@ -2141,6 +2146,14 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 		d.Repositories = []RepositoryEntry{}
 	}
 	return d, true, nil
+}
+
+// unreadKey is the key of the mark of a file Quader could not read, "" for a format without it.
+func unreadKey(a Adapter) string {
+	if m, ok := a.(UnreadMarker); ok {
+		return m.UnreadKey()
+	}
+	return ""
 }
 
 // otherVersions are the visible versions of the package, other than version, that name the content the version's metadata names
@@ -2295,7 +2308,7 @@ func (s *Service) ReadmeOf(ctx context.Context, sc Scope, format, name, version 
 		repo := sc.topo.Name(src.RepoID)
 		rd.Linked = map[string]File{}
 		err = s.read(ctx, func(qs *q.Queries) error {
-			files, err := qs.PackageViewFiles(ctx, src.VersionID)
+			files, err := qs.PackageViewFiles(ctx, q.PackageViewFilesParams{VersionID: src.VersionID})
 			for _, f := range files {
 				rel, below := strings.CutPrefix(f.Path, data.ReadmeBase)
 				if below && rel != "" && sc.MayReadPath(repo, src.Name, version, f.Path) {

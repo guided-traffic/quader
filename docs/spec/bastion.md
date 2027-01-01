@@ -8683,7 +8683,7 @@ The priority is the one of R-BAS-101 to R-BAS-120.
   renders every document again (W-35's D1). A package's fingerprint reads the documentation built for each version (its generator, its
   entries and its bytes), so a rebuild that changes the search words renders the package again; a Terraform version's documentation
   unit reads its provider's set (source, pages, listed and ignored pages, licence and build) and its module's views (Q-BAS-586). The
-  builder's revision is `catalogue/15`; it rises with what the builder makes of an answer, which no stored fact shows, such as a quoted
+  builder's revision is `catalogue/16`; it rises with what the builder makes of an answer, which no stored fact shows, such as a quoted
   text's marks (R-BAS-107).
 
 *Built on 2026-11-26 (W-35's P11):* `publicWiki`, `withoutWiki`, `TreeWithSearchWords` and `SearchWords` of
