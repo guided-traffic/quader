@@ -216,7 +216,6 @@ describe('Upload collection (R-ANS-061)', () => {
       'ansible_version_tombstoned',
       'ansible_sha256_mismatch',
       'ansible_invalid_request',
-      'shadows_remote_package',
       'signature_invalid',
       'signature_limit_reached',
     ]) {

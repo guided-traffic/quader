@@ -128,7 +128,7 @@ func (d *Dispatcher) matchRegistry(r *http.Request) (matched, error) {
 	// From here on an error is written in the shape of the format whose route the request seeks: the bound format's on its host.
 	shaped := matched{format: m.format}
 	if strings.HasPrefix(rest, "/") || strings.HasPrefix(rest, "v2//") {
-		return shaped, errs.E(errs.Invalid, errs.CodeInvalidPath, "the path has an empty segment")
+		return shaped, repository.InvalidPath(repository.PathEmptySegment, "the path has an empty segment")
 	}
 	cleaned, err := repository.CleanPath(rest)
 	if err != nil {

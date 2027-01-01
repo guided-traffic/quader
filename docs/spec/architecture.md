@@ -1153,7 +1153,8 @@ authorization declarations are looked up by the matched `http.Request.Pattern`
   (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069: they display a name in another order than its characters
   have, so `invoice<U+202E>fdp.exe` would list as `invoiceexe.pdf`) ([authorization.md](authorization.md)). ServeMux's own cleaning does not cover escaped dots
   (`%2e%2e`), so Quader does not rely on it. A path above 2,048 bytes and a segment above 255 are refused as well
-  ([formats/generic.md](formats/generic.md) R-GENERIC-002).
+  ([formats/generic.md](formats/generic.md) R-GENERIC-002). The problem's member `rule` names the fault
+  ([Q-ARCH-219560](#q-arch-219560--a-refused-path-names-the-rule-it-breaks)).
 - **The same rules hold for every path that is written.** The item store asks `repository.CheckPath` for each file and folder it writes a
   new row for, whoever built the path: a format from a body's name and version, a remote's fill, an index build. A path that breaks a
   rule answers `400 invalid_path` before an object or a row is written; a removal is not held to it
@@ -21810,6 +21811,38 @@ row and the removal after it. And so it does for a removal for good of an npm ve
 row of work, which goes with the file, before the package's.
 
 **Applied in the spec:** [storage.md](storage.md) R-STOR-018, [formats/pypi.md](formats/pypi.md) Q-PYPI-60.
+
+### Q-ARCH-219560 · A refused path names the rule it breaks
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-PATHWORDS-1) — it stands until the owner objects. Built: `PathRule`
+and `InvalidPath` of [path.go](../../internal/repository/path.go), `refusedPath` of
+[problem-messages.ts](../../web/src/app/core/http/problem-messages.ts). Tests:
+`TestR_ARCH_005_ARefusedPathNamesTheRuleItBreaks`, `TestR_API_004_ARefusedItemPathNamesTheRuleItBreaks`.
+
+Context: `400 invalid_path` stands for seven faults. A screen words a refusal by its code and in its reader's language
+([R-UI-042](api-and-ui.md)); an English `detail` is not read by it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One code, and the member `rule` with a closed list (chosen)** | A client that knows the code keeps it; each fault has its sentence | One member more |
+| (b) A code per fault | The code says it alone | Seven codes for one answer: a path that is not valid |
+| (c) One sentence that lists every fault | Nothing to build | The reader looks for the fault in their path, and one of them is invisible |
+
+**Choice:** (a).
+
+| `rule` | The fault |
+|---|---|
+| `too_long`, `segment_too_long` | above 2,048 bytes, or a segment above 255 |
+| `empty_segment` | two slashes in a row, or one at the start or the end |
+| `dot_segment` | a segment `.` or `..` |
+| `forbidden_character` | a backslash, NUL or a control character |
+| `bidirectional_control` | a character that changes the direction of the text |
+| `encoding` | a malformed percent-escape, or bytes that are no UTF-8 |
+
+A format's own refusal of a path (a path outside Maven's layout) has the code without `rule`, and so has a missing path: the sentence is
+then the general one.
+
+**Applied in the spec:** R-ARCH-005, [api-and-ui.md](api-and-ui.md) R-API-009.
 
 ### Q-ARCH-1570 · npm's exchange is recognised at its two places, and the router runs no handler for an unserved family
 

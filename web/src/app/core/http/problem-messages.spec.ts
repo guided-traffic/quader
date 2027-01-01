@@ -115,6 +115,26 @@ describe('describeProblem', () => {
     });
   });
 
+  it('R-ARCH-005 R-UI-042 a refused path says which rule it breaks, and the general sentence stands for an answer that names none', () => {
+    const sentence = (rule?: string) => describeProblem(new ApiError(400, { code: 'invalid_path', detail: 'In English.', ...(rule && { rule }) }, 'rid-1'));
+    const sentences: Record<string, string> = {
+      too_long: 'The path is too long: at most 2,048\u00a0bytes.',
+      segment_too_long: 'One folder or file name of the path is longer than 255\u00a0bytes.',
+      empty_segment: 'The path has two slashes in a row, or one at its start or end.',
+      dot_segment: 'The path has a folder named . or ..',
+      forbidden_character: 'The path has a backslash or a control character.',
+      bidirectional_control: 'The path has an invisible character that changes the direction of the text.',
+      encoding: 'The path is not valid UTF-8.',
+    };
+    for (const [rule, text] of Object.entries(sentences)) expect(sentence(rule), rule).toEqual({ text, known: true });
+    const general = sentence();
+    expect(general.known).toBe(true);
+    expect(general.text).toContain('changes the direction of the text');
+    expect(general.text).toContain('not valid UTF-8');
+    expect(sentence('a_rule_of_a_later_server')).toEqual(general);
+    expect(sentence('constructor')).toEqual(general);
+  });
+
   it('R-UI-042 a wait for another change and each state of the installation say what happened and what helps, never that the server may be starting', () => {
     const sentences: Record<string, string> = {
       change_in_progress: 'Another change was still being saved and did not end in time. Nothing was stored. Try again in a moment.',
@@ -130,7 +150,7 @@ describe('describeProblem', () => {
       upstream_rate_limited: 'The upstream asked Quader to wait before it sends more requests. Try again later.',
       fetch_queue_timeout: 'Quader is fetching as much from upstreams as it may at the same time, so this request got no turn. Try again in a moment.',
       shadow_check_unavailable:
-        'Quader could not find out whether a remote repository serves this package name as well, so nothing was changed. Try again in a moment.',
+        'Whether a remote repository serves this package name could not be checked, so nothing was stored. Try again later. If it stays so, someone who may manage the repository uploads it or claims the name.',
     };
     for (const [code, text] of Object.entries(sentences)) {
       expect(describeProblem(new ApiError(503, { code, detail: 'The server says more.' }, 'rid-1', 1))).toEqual({ text, known: true });

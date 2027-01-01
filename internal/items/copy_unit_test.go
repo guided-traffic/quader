@@ -130,7 +130,8 @@ func TestR_STOR_019_ACopyWhoseTargetIsTooLongIsRefusedWhole(t *testing.T) {
 	refused := func(what string, err error, names, length string) {
 		t.Helper()
 		e, ok := errs.As(err)
-		if !ok || e.Status() != 400 || e.Code != errs.CodeInvalidPath || !strings.Contains(e.Detail, names) || !strings.HasSuffix(e.Detail, "it has "+length) {
+		if !ok || e.Status() != 400 || e.Code != errs.CodeInvalidPath || !strings.Contains(e.Detail, names) || !strings.HasSuffix(e.Detail, "it has "+length) ||
+			e.Extensions[repository.PathRuleMember] != string(repository.PathTooLong) {
 			t.Errorf("%s: %v", what, err)
 		}
 	}

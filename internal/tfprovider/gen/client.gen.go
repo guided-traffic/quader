@@ -1110,6 +1110,39 @@ func (e NugetSettingsVulnerabilityInfo) Valid() bool {
 	}
 }
 
+// Defines values for PathRule.
+const (
+	BidirectionalControl PathRule = "bidirectional_control"
+	DotSegment           PathRule = "dot_segment"
+	EmptySegment         PathRule = "empty_segment"
+	Encoding             PathRule = "encoding"
+	ForbiddenCharacter   PathRule = "forbidden_character"
+	SegmentTooLong       PathRule = "segment_too_long"
+	TooLong              PathRule = "too_long"
+)
+
+// Valid indicates whether the value is a known member of the PathRule enum.
+func (e PathRule) Valid() bool {
+	switch e {
+	case BidirectionalControl:
+		return true
+	case DotSegment:
+		return true
+	case EmptySegment:
+		return true
+	case Encoding:
+		return true
+	case ForbiddenCharacter:
+		return true
+	case SegmentTooLong:
+		return true
+	case TooLong:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionPolicyResourceType.
 const (
 	PermissionPolicyResourceTypeRepository PermissionPolicyResourceType = "repository"
@@ -3217,6 +3250,13 @@ type PackageDocReturnValue struct {
 	VersionAddedCollection *string     `json:"versionAddedCollection,omitempty"`
 }
 
+// PathRule Extension of `invalid_path`: the rule of a path the refused one breaks (R-ARCH-005, Q-ARCH-219560). `too_long`: more than 2,048
+// bytes; `segment_too_long`: a folder or file name of more than 255 bytes; `empty_segment`: two slashes in a row, or one at its
+// start or end; `dot_segment`: a segment `.` or `..`; `forbidden_character`: a backslash or a control character;
+// `bidirectional_control`: a character that changes the direction of the text; `encoding`: a malformed percent-escape or invalid
+// UTF-8. Absent where a format refuses the path by a rule of its own.
+type PathRule string
+
 // PatternLists The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
 type PatternLists struct {
 	Exclude *[]string `json:"exclude,omitempty"`
@@ -3321,7 +3361,8 @@ type PolicyResources struct {
 	Repositories *[]string `json:"repositories,omitempty"`
 }
 
-// Problem RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// Problem RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type Problem struct {
 	// Code Stable snake_case identifier; clients match on it.
 	Code string `json:"code"`
@@ -3340,8 +3381,15 @@ type Problem struct {
 
 	// RequestId Equals the `X-Request-Id` response header.
 	RequestId *string `json:"requestId,omitempty"`
-	Status    int     `json:"status"`
-	Title     string  `json:"title"`
+
+	// Rule Extension of `invalid_path`: the rule of a path the refused one breaks (R-ARCH-005, Q-ARCH-219560). `too_long`: more than 2,048
+	// bytes; `segment_too_long`: a folder or file name of more than 255 bytes; `empty_segment`: two slashes in a row, or one at its
+	// start or end; `dot_segment`: a segment `.` or `..`; `forbidden_character`: a backslash or a control character;
+	// `bidirectional_control`: a character that changes the direction of the text; `encoding`: a malformed percent-escape or invalid
+	// UTF-8. Absent where a format refuses the path by a rule of its own.
+	Rule   *PathRule `json:"rule,omitempty"`
+	Status int       `json:"status"`
+	Title  string    `json:"title"`
 
 	// Type The relative URI `/api/v1/problems/<code>`; `about:blank` on a problem a Bastion answers or one rendered for a forward
 	// of a Bastion (bastion.md R-BAS-099).
@@ -4690,43 +4738,56 @@ type TerraformFingerprint = string
 // UpstreamRepositoryKey defines model for UpstreamRepositoryKey.
 type UpstreamRepositoryKey = string
 
-// BadRequest RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// BadRequest RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type BadRequest = Problem
 
-// Conflict RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// Conflict RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type Conflict = Problem
 
-// Forbidden RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// Forbidden RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type Forbidden = Problem
 
-// Internal RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// Internal RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type Internal = Problem
 
-// NotFound RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// NotFound RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type NotFound = Problem
 
-// PayloadTooLarge RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// PayloadTooLarge RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type PayloadTooLarge = Problem
 
-// PreconditionFailed RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// PreconditionFailed RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type PreconditionFailed = Problem
 
-// PreconditionRequired RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// PreconditionRequired RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type PreconditionRequired = Problem
 
-// TooManyRequests RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// TooManyRequests RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type TooManyRequests = Problem
 
-// Unauthenticated RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// Unauthenticated RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type Unauthenticated = Problem
 
-// Unavailable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// Unavailable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type Unavailable = Problem
 
-// Unprocessable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// Unprocessable RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type Unprocessable = Problem
 
-// UnsupportedMediaType RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+// UnsupportedMediaType RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+// `references`.
 type UnsupportedMediaType = Problem
 
 // CreateCiMappingParams defines parameters for CreateCiMapping.

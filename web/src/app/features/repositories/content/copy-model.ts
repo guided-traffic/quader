@@ -304,7 +304,7 @@ export function copyRefusals(): Record<CopyCode, string> {
     content_unavailable: $localize`:@@copy.refusal.content-unavailable:No stored copy of it can be read now. Out of a remote repository, download it once and copy again; otherwise an administrator finds the reason on the storage page.`,
     blob_unreadable: $localize`:@@copy.refusal.blob-unreadable:Every stored copy of it is damaged. A remote repository fetches it again when it is downloaded; otherwise an administrator has to restore it.`,
     shadows_remote_package: $localize`:@@copy.refusal.shadows:A remote repository beside the target serves this package name.`,
-    shadow_check_unavailable: $localize`:@@copy.refusal.shadow-check:Whether a remote repository serves this package name could not be checked; try again later.`,
+    shadow_check_unavailable: $localize`:@@copy.refusal.shadow-check:Whether a remote repository serves this package name could not be checked. Try again later. If it stays so, someone who may manage the target copies it or claims the name.`,
     generated_item: $localize`:@@copy.refusal.generated:The target builds this file itself; a copy never replaces it.`,
     not_in_a_version: $localize`:@@copy.refusal.not-in-a-version:It belongs to no version, so a repository of this format does not take it.`,
     kept_in_source: $localize`:@@copy.refusal.kept-in-source:Another version in the source still uses it, so the move copied it and left it there too.`,

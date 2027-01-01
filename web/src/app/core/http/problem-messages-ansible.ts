@@ -17,8 +17,6 @@ export function describeAnsibleProblem(code: string | null): string | null {
     case 'invalid_query':
       // The search in a version's documentation (R-ANS-036): its field holds the bound, so only an address made by hand asks this.
       return $localize`:@@problem.invalid_query:The search text must have 2\u00a0to\u00a0512\u00a0characters.`;
-    case 'shadows_remote_package':
-      return $localize`:@@problem.shadows_remote_package:A remote repository serves a package of this name to the same clients. A version published here is served to them in front of the remote repository's; that needs someone who manages the repository.`;
     case 'signature_invalid':
       return $localize`:@@problem.signature_invalid:The file is not a signature of this version: Quader takes one ASCII-armored OpenPGP signature of the collection's MANIFEST.json.`;
     case 'signature_limit_reached':

@@ -15323,3 +15323,15 @@ With 25 formats a format adds the lines of its own tables and at most one insert
 | Integration, `repokeys` | `TestR_REPO_080_ABatchAndASetMakeTheirKeysInOnePlace`: three RSA keys through batch-create and quick-setup | 1.6 s with its stack and replica | rows | 1.6 s in the shard of `repokeys` |
 
 With 25 formats the same: the wait is the custody's, whatever format declares a costly key.
+
+## 1025. What the named rule of a refused path adds (SRF-PATHWORDS-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository`, `internal/api/v1` | `TestR_ARCH_005_ARefusedPathNamesTheRuleItBreaks`, `TestR_API_004_ARefusedItemPathNamesTheRuleItBreaks`; one list more in `TestR_API_009_TheFieldWordsOfTheAPIAreTheCodes` | under 0.01 s | strings of at most 2 KB | none measurable |
+| Unit, `web` | a sentence per rule, the general one without a rule | 0.05 s | literals | none measurable |
+| Dialog states | `ansible-upload-refused-unchecked` in two windows and two languages | 3 s on a loaded machine | the fakes | the job `ui-layout-fixtures` 1 to 3 s |
+
+With 25 formats the same: the rule of paths is every format's.

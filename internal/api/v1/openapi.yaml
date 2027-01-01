@@ -36372,7 +36372,8 @@ components:
     Problem:
       type: object
       description: |
-        RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`.
+        RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+        `references`.
       required: [type, title, status, code]
       properties:
         type:
@@ -36410,6 +36411,8 @@ components:
           type: string
           description: "Extension of `change_in_progress`: what the change waited for, for example `project`, `endpoint_rules`, `virtual_membership`, `auto_claims`, or the kind of a setting, a rule, a key or a registration such as `signature_settings`; more values may follow (Q-ARCH-48850, Q-ARCH-219790)."
           example: virtual_membership
+        rule:
+          $ref: "#/components/schemas/PathRule"
         job:
           $ref: "#/components/schemas/JobReference"
         references:
@@ -36417,6 +36420,15 @@ components:
           description: "Extension of `repository_in_use` (409 of a move): the objects of the source project that name the repository, and for an Owner without `repositories:write-config` the global policies that name it by key (R-REPO-060, Q-REPO-232)."
           items:
             $ref: "#/components/schemas/RepositoryReference"
+    PathRule:
+      type: string
+      description: |
+        Extension of `invalid_path`: the rule of a path the refused one breaks (R-ARCH-005, Q-ARCH-219560). `too_long`: more than 2,048
+        bytes; `segment_too_long`: a folder or file name of more than 255 bytes; `empty_segment`: two slashes in a row, or one at its
+        start or end; `dot_segment`: a segment `.` or `..`; `forbidden_character`: a backslash or a control character;
+        `bidirectional_control`: a character that changes the direction of the text; `encoding`: a malformed percent-escape or invalid
+        UTF-8. Absent where a format refuses the path by a rule of its own.
+      enum: [too_long, segment_too_long, empty_segment, dot_segment, forbidden_character, bidirectional_control, encoding]
     RepositoryReference:
       type: object
       additionalProperties: false

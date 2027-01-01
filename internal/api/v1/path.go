@@ -32,48 +32,49 @@ type PathOptions struct {
 // path means the same in the items API as under /files/ (R-API-004,
 // R-GENERIC-002): empty segments, "." and "..", NUL, a backslash, control
 // characters, bidirectional controls, invalid UTF-8, more than repository.MaxPathBytes and a segment of
-// more than 255 bytes answer 400 invalid_path. The length is checked first, so
-// an oversized path costs no further work. It returns the path as it was given.
+// more than 255 bytes answer 400 invalid_path, whose member rule names the
+// fault; a missing path has none. The length is checked first, so an oversized
+// path costs no further work. It returns the path as it was given.
 func CheckItemPath(p string, o PathOptions) (string, error) {
-	bad := func(why string) error {
-		return errs.E(errs.Invalid, codeInvalidPath, fmt.Sprintf("The path is not valid: %s.", why))
+	bad := func(rule repository.PathRule, why string) error {
+		return repository.InvalidPath(rule, "The path is not valid: "+why+".")
 	}
 	if p == "" {
 		if o.AllowRoot {
 			return p, nil
 		}
-		return "", bad("it is empty")
+		return "", errs.E(errs.Invalid, codeInvalidPath, "The path is not valid: it is empty.")
 	}
 	body := p
 	if o.AllowTrailingSlash {
 		body = strings.TrimSuffix(body, "/")
 		if body == "" {
-			return "", bad("it has an empty segment")
+			return "", bad(repository.PathEmptySegment, "it has an empty segment")
 		}
 	}
 	if err := repository.CheckPathLength(body); err != nil {
 		return "", err
 	}
 	if !utf8.ValidString(p) {
-		return "", bad("it is not valid UTF-8")
+		return "", bad(repository.PathEncoding, "it is not valid UTF-8")
 	}
 	for _, r := range p {
 		if r == 0 || r == '\\' || unicode.IsControl(r) {
-			return "", bad("it contains a backslash or a control character")
+			return "", bad(repository.PathForbiddenCharacter, "it contains a backslash or a control character")
 		}
 		if bidi.IsControl(r) {
-			return "", bad("it contains a bidirectional control, which displays the name in another order than its characters have")
+			return "", bad(repository.PathBidirectionalControl, "it contains a bidirectional control, which displays the name in another order than its characters have")
 		}
 	}
 	for seg := range strings.SplitSeq(body, "/") {
 		switch seg {
 		case "":
-			return "", bad("it has an empty segment")
+			return "", bad(repository.PathEmptySegment, "it has an empty segment")
 		case ".", "..":
-			return "", bad("it has a segment " + seg)
+			return "", bad(repository.PathDotSegment, "it has a segment "+seg)
 		}
 		if len(seg) > repository.MaxSegmentBytes {
-			return "", bad("a segment is longer than 255 bytes")
+			return "", bad(repository.PathSegmentTooLong, "a segment is longer than 255 bytes")
 		}
 	}
 	return p, nil

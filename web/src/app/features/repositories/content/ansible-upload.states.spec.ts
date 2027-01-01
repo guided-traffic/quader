@@ -115,6 +115,15 @@ const states: Readonly<Record<string, readonly [(api: FakeAnsibleApi) => void, {
       )),
     { upload: true },
   ],
+  'ansible-upload-refused-unchecked': [
+    (api) =>
+      void (api.published = refusal(
+        503,
+        'shadow_check_unavailable',
+        'Whether a remote repository serves platform_engineering.kubernetes_infrastructure_operators could not be determined: the upstream of platform-engineering/ansible-galaxy refused the request.',
+      )),
+    { upload: true },
+  ],
   'ansible-upload-refused-exists': [
     (api) =>
       void (api.published = refusal(409, 'ansible_version_exists', 'platform_engineering.kubernetes_infrastructure_operators 18.6.0-rc.12 is stored with other bytes; a version is immutable.')),

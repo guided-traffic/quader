@@ -14411,7 +14411,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `job` and `references`. */
+        /**
+         * @description RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `waitedFor`, `rule`, `job` and
+         *     `references`.
+         */
         Problem: {
             /**
              * @description The relative URI `/api/v1/problems/<code>`; `about:blank` on a problem a Bastion answers or one rendered for a forward
@@ -14439,10 +14442,20 @@ export interface components {
              * @example virtual_membership
              */
             waitedFor?: string;
+            rule?: components["schemas"]["PathRule"];
             job?: components["schemas"]["JobReference"];
             /** @description Extension of `repository_in_use` (409 of a move): the objects of the source project that name the repository, and for an Owner without `repositories:write-config` the global policies that name it by key (R-REPO-060, Q-REPO-232). */
             references?: components["schemas"]["RepositoryReference"][];
         };
+        /**
+         * @description Extension of `invalid_path`: the rule of a path the refused one breaks (R-ARCH-005, Q-ARCH-219560). `too_long`: more than 2,048
+         *     bytes; `segment_too_long`: a folder or file name of more than 255 bytes; `empty_segment`: two slashes in a row, or one at its
+         *     start or end; `dot_segment`: a segment `.` or `..`; `forbidden_character`: a backslash or a control character;
+         *     `bidirectional_control`: a character that changes the direction of the text; `encoding`: a malformed percent-escape or invalid
+         *     UTF-8. Absent where a format refuses the path by a rule of its own.
+         * @enum {string}
+         */
+        PathRule: "too_long" | "segment_too_long" | "empty_segment" | "dot_segment" | "forbidden_character" | "bidirectional_control" | "encoding";
         RepositoryReference: {
             /** @enum {string} */
             kind: "virtual_member" | "pin_rule" | "virtual_deployment_target" | "policy" | "ci_mapping" | "member" | "deployment_target" | "global_policy";

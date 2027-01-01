@@ -118,3 +118,36 @@ func TestR_GENERIC_002_AChecksumFilesEndingIsNotCounted(t *testing.T) {
 		}
 	}
 }
+
+// TestR_ARCH_005_ARefusedPathNamesTheRuleItBreaks: each fault of a path has its own value of the problem's member rule, for a request's
+// path and for one that is stored. Strings of at most 2 KB, microseconds.
+func TestR_ARCH_005_ARefusedPathNamesTheRuleItBreaks(t *testing.T) {
+	rule := func(err error) any {
+		e, ok := errs.As(err)
+		if !ok || e.Code != errs.CodeInvalidPath {
+			t.Fatalf("%v, want invalid_path", err)
+		}
+		return e.Extensions["rule"]
+	}
+	for _, c := range []struct{ name, in, want string }{
+		{"a malformed escape", "a%zzb", "encoding"},
+		{"bytes that are no UTF-8", "a%FFb", "encoding"},
+		{"a path over the bound", strings.Repeat("a/", MaxPathBytes/2) + "b", "too_long"},
+		{"a segment over the bound", "a/" + strings.Repeat("a", MaxSegmentBytes+1), "segment_too_long"},
+		{"two slashes in a row", "a//b", "empty_segment"},
+		{"a slash at the start", "%2fa", "empty_segment"},
+		{"a dot", "a/./b", "dot_segment"},
+		{"two dots", "a/%2e%2e/b", "dot_segment"},
+		{"a backslash", "a%5Cb", "forbidden_character"},
+		{"a control character", "a%0Ab", "forbidden_character"},
+		{"a bidirectional control", "a%E2%80%AEb", "bidirectional_control"},
+	} {
+		_, err := CleanPath(c.in)
+		if got := rule(err); got != c.want {
+			t.Errorf("%s: rule %v, want %s", c.name, got, c.want)
+		}
+	}
+	if got := rule(CheckPath("a\xff")); got != "encoding" {
+		t.Errorf("a stored path that is no UTF-8: rule %v", got)
+	}
+}

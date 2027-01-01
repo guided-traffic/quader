@@ -369,11 +369,14 @@ func planFiles(spec PlanSpec, rows []sourceRow) (CopyPlan, error) {
 }
 
 // checkTarget holds the path a copy writes to the rules of a request's own path, as checkFilePath does a commit's; of names what would be
-// stored there. The target's path and the rest below it are each valid, so what breaks a rule is their length together.
+// stored there. The target's path and the rest below it are each valid, so what breaks a rule is their length together; the problem's
+// member rule stays.
 func checkTarget(of, target string) error {
 	err := repository.CheckPath(target)
 	if e, ok := errs.As(err); ok {
-		return errs.E(errs.Invalid, e.Code, "The target path of "+of+" is not valid: "+e.Detail)
+		refused := *e
+		refused.Detail = "The target path of " + of + " is not valid: " + e.Detail
+		return &refused
 	}
 	return err
 }

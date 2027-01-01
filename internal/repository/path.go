@@ -22,6 +22,37 @@ const (
 	MaxSegmentBytes = 255
 )
 
+// PathRule is the rule a refused path breaks: the member rule of the 400 invalid_path that CleanPath, CheckPath and the items API answer
+// (R-ARCH-005, Q-ARCH-219560), from which a screen words the refusal. The list is closed and is the API's enum PathRule. A format's own
+// refusal of a path, outside its layout for one, has the code and no rule.
+type PathRule string
+
+// The rules of a path, each one's own.
+const (
+	PathTooLong              PathRule = "too_long"
+	PathSegmentTooLong       PathRule = "segment_too_long"
+	PathEmptySegment         PathRule = "empty_segment"
+	PathDotSegment           PathRule = "dot_segment"
+	PathForbiddenCharacter   PathRule = "forbidden_character"
+	PathBidirectionalControl PathRule = "bidirectional_control"
+	PathEncoding             PathRule = "encoding"
+)
+
+// PathRules lists every rule, in the order of the API's enum.
+func PathRules() []PathRule {
+	return []PathRule{
+		PathTooLong, PathSegmentTooLong, PathEmptySegment, PathDotSegment, PathForbiddenCharacter, PathBidirectionalControl, PathEncoding,
+	}
+}
+
+// PathRuleMember is the member of the problem that holds the rule.
+const PathRuleMember = "rule"
+
+// InvalidPath is the 400 invalid_path of a path that breaks rule.
+func InvalidPath(rule PathRule, detail string) *errs.Error {
+	return errs.E(errs.Invalid, errs.CodeInvalidPath, detail, errs.WithExtension(PathRuleMember, string(rule)))
+}
+
 // Cleaned is a canonical repository path.
 type Cleaned struct {
 	// Path is the canonical path: segments separated by "/", no leading or
@@ -49,7 +80,7 @@ type Cleaned struct {
 //     that can be stored has its checksum files (Q-GENERIC-21220). Nothing is
 //     stored at such a path: the item store asks CheckPath, which counts it.
 //
-// One trailing slash is not part of the path; it is reported as Folder.
+// The problem's member rule names the fault ([PathRule]). One trailing slash is not part of the path; it is reported as Folder.
 func CleanPath(escaped string) (Cleaned, error) {
 	s := strings.TrimPrefix(escaped, "/")
 	if s == "" {
@@ -57,10 +88,10 @@ func CleanPath(escaped string) (Cleaned, error) {
 	}
 	dec, err := url.PathUnescape(s)
 	if err != nil {
-		return Cleaned{}, invalidPath("the path contains a malformed percent-escape")
+		return Cleaned{}, InvalidPath(PathEncoding, "the path contains a malformed percent-escape")
 	}
 	if !utf8.ValidString(dec) {
-		return Cleaned{}, invalidPath("the path is not valid UTF-8")
+		return Cleaned{}, InvalidPath(PathEncoding, "the path is not valid UTF-8")
 	}
 	folder := strings.HasSuffix(dec, "/")
 	if folder {
@@ -86,7 +117,7 @@ func CheckPath(dec string) error { return checkPath(dec, 0) }
 // checkPath is CheckPath with the last ending bytes of the path not counted into its two bounds; every other rule holds for the whole path.
 func checkPath(dec string, ending int) error {
 	if !utf8.ValidString(dec) {
-		return invalidPath("the path is not valid UTF-8")
+		return InvalidPath(PathEncoding, "the path is not valid UTF-8")
 	}
 	bounded := dec[:len(dec)-ending]
 	if err := CheckPathLength(bounded); err != nil {
@@ -94,23 +125,23 @@ func checkPath(dec string, ending int) error {
 	}
 	for _, r := range dec {
 		if r == '\\' || unicode.IsControl(r) {
-			return invalidPath("the path contains a backslash or a control character")
+			return InvalidPath(PathForbiddenCharacter, "the path contains a backslash or a control character")
 		}
 		if bidi.IsControl(r) {
-			return invalidPath("the path contains a bidirectional control, which displays the name in another order than its characters have")
+			return InvalidPath(PathBidirectionalControl, "the path contains a bidirectional control, which displays the name in another order than its characters have")
 		}
 	}
 	for seg := range strings.SplitSeq(dec, "/") {
 		switch seg {
 		case "":
-			return invalidPath("the path has an empty segment")
+			return InvalidPath(PathEmptySegment, "the path has an empty segment")
 		case ".", "..":
-			return invalidPath("the path has a . or .. segment")
+			return InvalidPath(PathDotSegment, "the path has a . or .. segment")
 		}
 	}
 	for seg := range strings.SplitSeq(bounded, "/") {
 		if len(seg) > MaxSegmentBytes {
-			return invalidPath("a path segment is longer than 255 bytes")
+			return InvalidPath(PathSegmentTooLong, "a path segment is longer than 255 bytes")
 		}
 	}
 	return nil
@@ -123,9 +154,5 @@ func CheckPathLength(dec string) error {
 	if len(dec) <= MaxPathBytes {
 		return nil
 	}
-	return invalidPath(fmt.Sprintf("the path is longer than %d bytes: it has %d", MaxPathBytes, len(dec)))
-}
-
-func invalidPath(detail string) error {
-	return errs.E(errs.Invalid, errs.CodeInvalidPath, detail)
+	return InvalidPath(PathTooLong, fmt.Sprintf("the path is longer than %d bytes: it has %d", MaxPathBytes, len(dec)))
 }

@@ -44,3 +44,25 @@ func TestR_API_004_AnOverlongItemPathNamesTheBoundAndItsLength(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+// TestR_API_004_ARefusedItemPathNamesTheRuleItBreaks: the management API names the fault of a path as the other routes do, and nothing for a
+// path that is missing, which breaks no rule of a path.
+func TestR_API_004_ARefusedItemPathNamesTheRuleItBreaks(t *testing.T) {
+	for p, want := range map[string]any{
+		"":                         nil,
+		"/":                        "empty_segment",
+		"a//b":                     "empty_segment",
+		"a/../b":                   "dot_segment",
+		`a\b`:                      "forbidden_character",
+		"a\u202eb":                 "bidirectional_control",
+		"a\xff":                    "encoding",
+		strings.Repeat("s", 256):   "segment_too_long",
+		strings.Repeat("a/", 1100): "too_long",
+	} {
+		_, err := CheckItemPath(p, PathOptions{AllowTrailingSlash: true})
+		e, ok := errs.As(err)
+		if !ok || e.Code != codeInvalidPath || e.Extensions["rule"] != want {
+			t.Errorf("a path of %d bytes: %v with rule %v, want %v", len(p), err, e.Extensions["rule"], want)
+		}
+	}
+}

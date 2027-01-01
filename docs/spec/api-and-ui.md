@@ -539,7 +539,7 @@ one violation. The pages name an entry by its rule: the `reason` of an `invalid_
 | Status | `code` | When |
 |---|---|---|
 | 400 | `malformed_request` | The request cannot be read: unparsable JSON, a value of another type than declared (a boolean, a number, a time, a UUID), an unknown or duplicate member or query parameter, a missing body ([architecture.md](architecture.md) Q-ARCH-1518) |
-| 400 | `invalid_path` | Item path violates R-API-004 |
+| 400 | `invalid_path` | Item path violates R-API-004; the member `rule` names the rule it breaks ([Q-ARCH-219560](architecture.md#q-arch-219560--a-refused-path-names-the-rule-it-breaks)) |
 | 400 | `invalid_cursor` | Cursor not issued by the server, or issued for other filters or sort (R-API-010) |
 | 400 | `invalid_header` | A Quader request header with an invalid value, today `Quader-Authz-Min-Epoch` that is not a decimal integer between 1 and 2^63 − 1 (R-API-052, [authorization.md](authorization.md) R-AUTHZ-032); the `detail` names the header |
 | 401 | `unauthenticated` | Missing, invalid, expired or revoked credential |

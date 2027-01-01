@@ -358,7 +358,7 @@ The helpers live in [internal/api/v1](../../internal/api/v1). A handler calls th
 | Rate limits, CORS, response headers, compression, the handler bound (R-API-016, R-API-017, R-API-018) | `NewRateLimit`, `classify` (the class of a request; the three image reads of R-API-055 are `image`), `CORS`, `EdgeStage`, `AnswerStage` | [ratelimit.go](../../internal/api/v1/ratelimit.go), [cors.go](../../internal/api/v1/cors.go), [answer_marks.go](../../internal/api/v1/answer_marks.go) | The chain's stage 7; wired by [wire_api.go](../../internal/app/wire_api.go). |
 | A value set in YAML cannot be changed through the API | `errs.CodeManagedByConfig` (409 `managed_by_config`) | [codes.go](../../internal/errs/codes.go) | R-API-037. M1 has no settings resource of its own; the owner of a settings document uses the code (Q-API-19). |
 
-Problem extensions: `errs.WithExtension(name, value)` adds a member (`currentEtag`, `job`, `tokenId`); `errs.WithBadRequest()`
+Problem extensions: `errs.WithExtension(name, value)` adds a member (`currentEtag`, `job`, `tokenId`, the `rule` of a refused path); `errs.WithBadRequest()`
 keeps a 400 that lists fields; `errs.Unprocessable` (422 without fields) and `errs.PreconditionRequired` (428) are kinds.
 
 A refusal has the status of its kind ([Q-ARCH-1518, Q-ARCH-1519](../spec/architecture.md#q-arch-1518--a-refusal-has-the-status-of-its-kind)):

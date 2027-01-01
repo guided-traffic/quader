@@ -178,7 +178,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 	if strings.HasPrefix(rest, "/") {
 		// "/files/<projectKey>/<repoKey>//x": CleanPath ignores one leading slash, which here is an
 		// empty first segment (R-GENERIC-002).
-		httpserver.Problem(w, r, errs.E(errs.Invalid, errs.CodeInvalidPath, "the path has an empty segment"))
+		httpserver.Problem(w, r, repository.InvalidPath(repository.PathEmptySegment, "the path has an empty segment"))
 		return
 	}
 	p, err := repository.CleanPath(rest)

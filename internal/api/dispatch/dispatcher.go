@@ -393,7 +393,7 @@ func (d *Dispatcher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// The path is cleaned before authorization (R-ARCH-005): an escaped dot is as
 	// dead as a dot, and an invalid path never reaches the decision point.
 	if strings.HasPrefix(rest, "/") { // "/api/npm/key//x": an empty first segment
-		fail(errs.E(errs.Invalid, errs.CodeInvalidPath, "the path has an empty segment"))
+		fail(repository.InvalidPath(repository.PathEmptySegment, "the path has an empty segment"))
 		return
 	}
 	cleaned, err := repository.CleanPath(cleanable(rest))

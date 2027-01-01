@@ -194,7 +194,7 @@ export function restoreRefusalText(code: string): string {
     case 'shadows_remote_package':
       return $localize`:@@trash.refusal.shadows:A remote repository beside it serves this package name now.`;
     case 'shadow_check_unavailable':
-      return $localize`:@@trash.refusal.shadow-check:Whether a remote repository serves this package name could not be checked; try again later.`;
+      return $localize`:@@trash.refusal.shadow-check:Whether a remote repository serves this package name could not be checked. Try again later. If it stays so, someone who may manage the repository restores it or claims the name.`;
     case 'conan_recipe_missing':
       return $localize`:@@trash.refusal.conan-recipe:The recipe revision of this binary is not in the repository: restore that first.`;
     case 'nuget_package_missing':

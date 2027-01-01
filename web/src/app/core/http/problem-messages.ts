@@ -1,4 +1,5 @@
 import { ApiError } from '../../api/problem';
+import type { Schema } from '../../api/types';
 import { formatSize } from '../../features/packages/format-size';
 // >>> M1 ui-b
 import { describeAccessProblem } from './problem-messages-access';
@@ -145,7 +146,9 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'fetch_queue_timeout':
       return known($localize`:@@problem.fetch_queue_timeout:Quader is fetching as much from upstreams as it may at the same time, so this request got no turn. Try again in a moment.`);
     case 'shadow_check_unavailable':
-      return known($localize`:@@problem.shadow_check_unavailable:Quader could not find out whether a remote repository serves this package name as well, so nothing was changed. Try again in a moment.`);
+      return known($localize`:@@problem.shadow_check_unavailable:Whether a remote repository serves this package name could not be checked, so nothing was stored. Try again later. If it stays so, someone who may manage the repository uploads it or claims the name.`);
+    case 'shadows_remote_package':
+      return known($localize`:@@problem.shadows_remote_package:A remote repository serves a package of this name to the same clients. A version published here is served to them in front of the remote repository's; that needs someone who manages the repository.`);
     case 'repository_referenced':
       return known($localize`:@@problem.repository_referenced:Other repositories still include this one.`);
     case 'invalid_certificate':
@@ -159,7 +162,7 @@ export function describeProblem(error: ApiError): ProblemText {
     case 'unsupported_class':
       return known($localize`:@@problem.unsupported_class:This format does not support the chosen class.`);
     case 'invalid_path':
-      return known($localize`:@@problem.invalid_path:The path is not valid: it is too long, or it has an empty, dot or double-dot segment, a backslash or a control character.`);
+      return known(refusedPath(error));
     case 'path_conflict':
       return known($localize`:@@problem.path_conflict:A file and a folder cannot share a path.`);
     case 'not_admitted':
@@ -275,6 +278,27 @@ function condaProblem(error: ApiError): ProblemText | null {
 function vsxProblem(error: ApiError): ProblemText | null {
   const text = describeVsxProblem(error.code);
   return text === null ? null : { text, known: true };
+}
+
+/**
+ * The sentence of each rule a path can break, by the problem's member `rule` (R-ARCH-005, Q-ARCH-219560), typed over the API's closed
+ * list, so that a rule without a sentence does not compile.
+ */
+const pathRules: Record<Schema<'PathRule'>, () => string> = {
+  too_long: () => $localize`:@@problem.invalid_path-too-long:The path is too long: at most 2,048\u00a0bytes.`,
+  segment_too_long: () => $localize`:@@problem.invalid_path-segment-too-long:One folder or file name of the path is longer than 255\u00a0bytes.`,
+  empty_segment: () => $localize`:@@problem.invalid_path-empty-segment:The path has two slashes in a row, or one at its start or end.`,
+  dot_segment: () => $localize`:@@problem.invalid_path-dot-segment:The path has a folder named . or ..`,
+  forbidden_character: () => $localize`:@@problem.invalid_path-forbidden-character:The path has a backslash or a control character.`,
+  bidirectional_control: () => $localize`:@@problem.invalid_path-bidirectional-control:The path has an invisible character that changes the direction of the text.`,
+  encoding: () => $localize`:@@problem.invalid_path-encoding:The path is not valid UTF-8.`,
+};
+
+/** What is wrong with a refused path: the rule it breaks where the answer names it, else every rule; a format's own refusal names none. */
+function refusedPath(error: ApiError): string {
+  const rule = error.problem?.['rule'];
+  if (typeof rule === 'string' && Object.hasOwn(pathRules, rule)) return pathRules[rule as Schema<'PathRule'>]();
+  return $localize`:@@problem.invalid_path:The path is not valid: it is too long, it has an empty, dot or double-dot segment, a backslash, a control character or an invisible character that changes the direction of the text, it is not valid UTF-8, or the repository's format does not take it.`;
 }
 
 /**
