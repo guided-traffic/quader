@@ -349,6 +349,7 @@ jobs:
             ${{ github.workspace }}/guidedtraffic-quader-docs_*.spdx.json
             ${{ github.workspace }}/guidedtraffic-quader-bastion_*.spdx.json
           fail_on_unmatched_files: true
+          make_latest: legacy # the newest version has the mark, whichever release runs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -569,6 +570,7 @@ jobs:
             ${{ github.workspace }}/guidedtraffic-quader-docs-search_*.spdx.json
             ${{ github.workspace }}/guidedtraffic-quader-docs-search-postgres_*.spdx.json
           fail_on_unmatched_files: true
+          make_latest: legacy # the newest version has the mark, whichever release runs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -756,6 +758,7 @@ jobs:
             gh-pages/quader-docs-search-${{ steps.version.outputs.version }}.tgz
             gh-pages/index.yaml
           fail_on_unmatched_files: true
+          make_latest: legacy # the newest version has the mark, whichever release runs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -881,6 +884,7 @@ jobs:
         with:
           files: dist/terraform-provider/terraform-provider-quader_*
           fail_on_unmatched_files: true
+          make_latest: legacy # the newest version has the mark, whichever release runs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

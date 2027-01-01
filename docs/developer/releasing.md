@@ -1392,7 +1392,8 @@ released by the next push.
   the digest it has, and the charts take that digest. A run started again as a whole once its charts are out ends at the first tag that is
   out, with a sentence that names the command above ([Q-HA-77110](../spec/ha-and-helm.md#q-ha-77110--a-releases-tag-of-an-image-is-set-once)).
   Once a newer release is tagged, such a run leaves `latest`, `v<major>` and `v<major>.<minor>` to it, and the log names each tag it left
-  ([Q-HA-91940](../spec/ha-and-helm.md#q-ha-91940--a-moving-tag-of-an-image-stays-on-the-newest-release-of-its-range)).
+  ([Q-HA-91940](../spec/ha-and-helm.md#q-ha-91940--a-moving-tag-of-an-image-stays-on-the-newest-release-of-its-range)), and
+  GitHub's mark "Latest" stays on the newest version (`make_latest: legacy`).
   Where a signal ended the web build (`build-embed: ng build … ended with the signal …`), keep the lines below it: they say what it
   ran on ([Q-ARCH-5540](../spec/architecture.md#q-arch-5540--the-images-web-stage-builds-the-bundle-as-the-job-that-gates-the-release)).
   A `memory.peak` near the pod's limit or an `oom_kill` above 0 means memory; `memory.max max` only that the pod's limit is not visible there.

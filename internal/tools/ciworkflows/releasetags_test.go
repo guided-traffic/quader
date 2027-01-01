@@ -175,3 +175,26 @@ func TestR_HA_047_EveryTagOfTheReleaseIsAskedForFirst(t *testing.T) {
 		t.Errorf("build.yml has %d imagetools create, want the 4 this test knows", creates)
 	}
 }
+
+// TestR_HA_047_ARunOfAnEarlierReleaseLeavesTheMarkLatest: every step that attaches files to a release leaves the mark "Latest" to GitHub's
+// own rule (the newest version), so a run started again for an earlier release does not take it. Unit, milliseconds.
+func TestR_HA_047_ARunOfAnEarlierReleaseLeavesTheMarkLatest(t *testing.T) {
+	t.Parallel()
+	steps := 0
+	for file, w := range loadWorkflows(t) {
+		for name, j := range w.Jobs {
+			for _, s := range j.Steps {
+				if !strings.HasPrefix(s.Uses, "softprops/action-gh-release@") {
+					continue
+				}
+				steps++
+				if s.With["make_latest"] != "legacy" {
+					t.Errorf("%s, job %s, step %q: make_latest %q, want legacy", file, name, s.Name, s.With["make_latest"])
+				}
+			}
+		}
+	}
+	if steps == 0 {
+		t.Error("no workflow attaches files to a release: the check reads them wrong")
+	}
+}
