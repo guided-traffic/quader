@@ -2276,7 +2276,8 @@ type DebSettings struct {
 
 	// AcceptExpiredReleases Remote repositories (R-DEB-019, Q-DEB-23060). For an archive that no longer changes: the remote takes a release whose
 	// `Valid-Until` has passed, so one held back or replayed on the way is not noticed. The signature is still checked. It needs
-	// `upstreamKeys`, and every write of a remote that has it on answers the warning `deb_expired_releases_accepted`.
+	// `upstreamKeys`, and every write of a remote that has it on answers the warning `deb_expired_releases_accepted`. Switching it
+	// off judges the dates of the stored releases: one that has passed is served no more (Q-DEB-91000).
 	AcceptExpiredReleases *bool `json:"acceptExpiredReleases,omitempty"`
 
 	// Architectures Local and virtual. Architectures every suite's indexes are built for; a local repository adds the architectures of its stored files. `all` is not listed, since the files of that architecture are listed under every architecture of the suite.

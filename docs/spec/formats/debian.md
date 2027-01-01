@@ -1049,6 +1049,9 @@ Priority: **P2** · Covers: PKG-DEB-021
   repository's build. The signature, the suite's name and the floor below are checked as before. The repository carries the warning
   `deb_expired_releases_accepted` while it is on; without keys it answers 422 `needs_other` at `/deb/acceptExpiredReleases`
   ([H-5126](../../security/deb-remote.md#h-5126--a-remote-that-takes-releases-past-their-valid-until-does-not-notice-one-held-back-or-replayed)).
+  Switching it off enqueues the remote's `deb-index` job, which judges the stored releases' dates: one that has passed or cannot be read loses its
+  `verified_by`, and its directory answers 502 until a release verifies (R-DEB-020). A release within its date stays as it is
+  ([Q-DEB-91000](#q-deb-91000--switching-acceptexpiredreleases-off-leaves-the-mark-to-the-stored-releases-within-their-date)).
 - **No rollback below a verified release** (`OnFill`, Q-DEB-35, Q-DEB-42): `deb_remote_floors` holds the newest
   `Date` of any release that was ever verified for the directory, and the address it was fetched from, `remote.url`. The floor only
   rises; it stays when `verified_by` is cleared (R-DEB-020), when keys, credentials, headers or extra hosts change, and
@@ -1601,7 +1604,7 @@ Priority: **P2** · Covers: PKG-DEB-023
     stored before the keys existed, or verified by a key the operator removed since, is fetched and verified anew first
     (R-DEB-020);
   - its `Valid-Until`, when it has one, has not passed (else `member_expired: <member>`), unless the member has
-    `deb.acceptExpiredReleases` on (R-DEB-019);
+    `deb.acceptExpiredReleases` on (R-DEB-019); the same reason where the date took its `verified_by` away;
   - its `Date` is not older than the `Date` the previous generation merged for that member, recorded in `deb_suites.inputs`, of the
     address the release was fetched from
     ([Q-DEB-45090](#q-deb-45090--a-rollback-floor-belongs-to-the-address-its-release-was-verified-from)) (else `member_rollback: <member>`). The remote refuses such a release by its own floor (R-DEB-019), which
@@ -6239,8 +6242,9 @@ could be served only by giving up the signature check.
 | (b) Fold it into `acceptExpiredKeys` | One checkbox | Reverses Q-RPM-14501 for one format; who needs one of the two waives both |
 | (c) Read the date for mirrors and virtual repositories alone | No setting | A living suite loses the check that notices a held-back release, and the archive still cannot be mirrored |
 
-**Choice:** (a). Switching it off checks nothing stored again: the pair, a mirror's pass and a virtual repository's build read the date at each
-use, while a stored `InRelease` stays served, as one whose date passes while it is stored does.
+**Choice:** (a). The pair, a mirror's pass and a virtual repository's build read the date at each use. Switching it off has the stored releases
+judged again by the remote's job: one whose date has passed is served no more once the job has run ([Q-DEB-91000](#q-deb-91000--switching-acceptexpiredreleases-off-leaves-the-mark-to-the-stored-releases-within-their-date)).
+A release whose date passes while it is stored, with the setting off, stays served until the upstream answers with another.
 **Applied in the spec:** R-DEB-008, R-DEB-019, R-DEB-020, R-DEB-024, R-DEB-025.
 
 ### Q-DEB-23061 · A member that takes releases past their `Valid-Until` gives the virtual repository no date
@@ -6737,6 +6741,42 @@ Context: the gate of Q-DEB-160 waits for the parse whose rows verify a file that
 **Choice:** (a). A request an offline remote answers counts as no unverified fill. **Applied:** `mayAsk` of
 [remote_reparse.go](../../../internal/formats/deb/remote_reparse.go), `Options.Offline` of
 [port.go](../../../internal/formatdata/deb/port.go). Test: `TestR_DEB_022_ARequestThatMayNotAskTheUpstreamQueuesNoParse` (unit).
+
+### Q-DEB-91000 · Switching `acceptExpiredReleases` off leaves the mark to the stored releases within their date
+
+Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBEXPIREDOFF-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-DEB-019, R-DEB-020, R-DEB-025.
+
+Context: `deb.acceptExpiredReleases` lets a remote serve releases past their `Valid-Until` (Q-DEB-23060). Who switches it off wants the
+date to count again, for what is stored too.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The job judges the date of each stored release first and withdraws the mark of those past it (chosen) | The keys are trusted as before, so only the date is asked; a suite within its date is served throughout | A pass of its own in the job |
+| (b) The update takes the mark of every release, as the removal of every key would, and the job verifies them again | The path of Q-DEB-7390 | Every directory of the remote answers 502 until the job has run |
+| (c) Nothing stored is judged | No work | The setting says off and the releases it let in are served on |
+
+**Choice:** (a). The update enqueues the job in its transaction; the job asks the setting again when it withdraws, so a remote switched on in
+the meantime loses nothing, and a release replaced in the meantime keeps its mark. A fetch that began with the setting on and is recorded
+after it was switched off is judged by the setting its transaction reads. A release whose date passes later, while it is stored with the
+setting off, stays served until the upstream answers with another: an upstream that is away does not end the remote.
+
+A release whose date the job cannot read loses its mark as well, by the digest it is recorded with:
+
+| The stored release | The job |
+|---|---|
+| reads, and its `Valid-Until` has not passed or it has none | leaves the mark |
+| reads, and its `Valid-Until` has passed | takes the mark |
+| cannot be read: the cache holds the document no more, or other bytes than the recorded ones; the text does not read; the repository is disabled, so that the engine refuses every read | takes the mark; the next verification or fetch judges the release |
+| the read fails otherwise, for the store or the database | fails and is attempted again; the mark stays until then, so that an outage withdraws nothing |
+
+Enabling a remote that has keys enqueues the job, which verifies the releases without a mark from the stored bytes: a suite within its date is
+served again without a request to the upstream. It does not judge the dates of the others, since that would end at the enable a release whose
+date passed while it was stored.
+**Applied:** `withdrawExpired` of [housekeeping.go](../../../internal/formatdata/deb/housekeeping.go), `Store.EnqueueReleaseDates` of
+[enqueue.go](../../../internal/formatdata/deb/enqueue.go), `debRepositoryHook` of [wire_deb_virtual.go](../../../internal/app/wire_deb_virtual.go).
+Tests: `TestR_DEB_019_OnlyReleasesWithinTheirDateKeepTheirMark`, `TestR_DEB_019_AnOutageTakesNoMark` (unit),
+`TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil` (integration `debremote`).
 
 ## What this does not cover
 

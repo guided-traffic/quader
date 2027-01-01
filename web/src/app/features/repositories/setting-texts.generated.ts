@@ -54,7 +54,7 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
     },
     '/deb/acceptExpiredReleases': {
       title: $localize`:@@format-setting.deb.acceptExpiredReleases.title:Accept releases past their Valid-Until`,
-      description: $localize`:@@format-setting.deb.acceptExpiredReleases.description:For an archive that no longer changes: a release whose Valid-Until has passed is still served, and its signature is still checked. Leave it off for a repository that is still updated: there a passed date means the upstream, or something between it and Quader, holds an old state back.`,
+      description: $localize`:@@format-setting.deb.acceptExpiredReleases.description:For an archive that no longer changes: a release whose Valid-Until has passed is served until you switch this off, and its signature is still checked. Leave it off for a repository that is still updated: there a passed date means the upstream, or something between it and Quader, holds an old state back.`,
     },
     '/deb/architectures': {
       title: $localize`:@@format-setting.deb.architectures.title:Architectures`,

@@ -240,11 +240,54 @@ func TestR_DEB_018_SigningKeyOfARemoteIsTheKeysOfTheUpstream(t *testing.T) {
 	}
 }
 
+// disabledAtTheSwitch switches deb.acceptExpiredReleases off while the remote is disabled, where no stored release can be read: the run takes
+// every mark and succeeds. Once the remote is enabled its job verifies the stored suite within its date again, without a request to the
+// upstream, and the release past its date is served no more.
+func disabledAtTheSwitch(t *testing.T, e *denv, repo string) {
+	get := func(suite string) int { return e.get(repo, "dists/"+suite+"/InRelease").Status }
+	serve := func(suite, until string) {
+		t.Helper()
+		if err := e.stub.SetMode(debstub.Mode{ValidUntil: until}); err != nil {
+			t.Fatal(err)
+		}
+		eventually(t, 5*time.Second, suite+" served", func() bool { return get(suite) == http.StatusOK })
+	}
+	e.patch(repo, map[string]any{"deb": map[string]any{"acceptExpiredReleases": true}})
+	serve("testing", debstub.ValidUntilSixDays)
+	serve("stable", debstub.ValidUntilPassed)
+	e.patch(repo, map[string]any{"disabled": true})
+	e.patch(repo, map[string]any{"deb": map[string]any{"acceptExpiredReleases": false}})
+	id := e.repoID(repo)
+	done := func() bool {
+		return e.st.Number(`SELECT count(*) FROM job WHERE dedup_key = 'index:' || $1::bigint AND state <> 'succeeded'`, id) == 0
+	}
+	marks := func() string {
+		return e.st.Text(`SELECT coalesce(string_agg(dir, ' ' ORDER BY dir), '') FROM deb_remote_releases WHERE repo_id = $1 AND verified_by IS NOT NULL`, id)
+	}
+	eventually(t, 10*time.Second, "the run over the disabled remote", done)
+	if got := marks(); got != "" {
+		t.Errorf("verified while the remote is disabled: %s", got)
+	}
+	e.stub.Reset()
+	e.patch(repo, map[string]any{"disabled": false})
+	eventually(t, 10*time.Second, "the suite within its date served after the enable", func() bool { return get("testing") == http.StatusOK })
+	if n := e.stub.Counts().Total(); n != 0 {
+		t.Errorf("the enable sent the upstream %d requests: %+v", n, e.stub.Counts().Entries)
+	}
+	if st := get("stable"); st != http.StatusBadGateway {
+		t.Errorf("the release past its date after the enable: %d, want 502", st)
+	}
+	eventually(t, 10*time.Second, "the run after the enable", done)
+	if got := marks(); got != "dists/testing" {
+		t.Errorf("verified after the enable: %q, want the suite within its date alone", got)
+	}
+}
+
 // TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil: a remote with keys refuses a release whose Valid-Until has passed, with
 // the date and the setting that takes it. With deb.acceptExpiredReleases it serves the InRelease and the pair, and the repository carries the
-// warning; a signature that does not verify is refused as before. Without the setting again the pair is refused at its next request, since
-// the date is read there; the InRelease it holds stays, as one whose date passes while it is stored does (Q-DEB-23060). In process, release
-// documents of 6.5 KB, about 1 s past the stack.
+// warning; a signature that does not verify is refused as before. Without the setting again the remote's job judges the dates of what is
+// stored: the release past its date is served no more, the pair of it neither, and a suite within its date is served all the time, with its
+// mark (Q-DEB-91000). In process, release documents of 6.5 KB, about 1 s past the stack.
 func TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil(t *testing.T) {
 	e := newEnv(t)
 	set := func(repo string, on bool) string {
@@ -296,12 +339,45 @@ func TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil(t *testin
 		return a.Status == http.StatusBadGateway && a.Code(t) == "deb_upstream_signature_invalid"
 	})
 
+	// A suite within its date beside the one past it.
+	const current = "dists/testing/"
+	mode(debstub.Mode{ValidUntil: debstub.ValidUntilSixDays})
+	inDate := func(when string) {
+		t.Helper()
+		for _, doc := range []string{"InRelease", "Release"} {
+			if a := e.get(archive, current+doc); a.Status != http.StatusOK {
+				t.Fatalf("%s of the suite within its date, %s: %d %s", doc, when, a.Status, a.Body)
+			}
+		}
+	}
+	inDate("with the setting")
+	mode(debstub.Mode{ValidUntil: debstub.ValidUntilPassed})
+
+	// verified counts the stored documents of a suite that carry the mark of a key.
+	verified := func(dir string) int64 {
+		return e.st.Number(`SELECT count(*) FROM deb_remote_releases WHERE repo_id = $1 AND dir = $2 AND verified_by IS NOT NULL`, e.repoID(archive), dir)
+	}
 	set(archive, false)
-	eventually(t, 5*time.Second, "the pair refused without the setting", func() bool {
-		a := e.get(archive, suitePath+"Release")
-		return a.Status == http.StatusBadGateway && strings.Contains(string(a.Body), "valid_until_passed")
+	eventually(t, 10*time.Second, "the mark gone from the InRelease and the pair past their date", func() bool {
+		inDate("while the job runs")
+		if n := verified("dists/testing"); n != 2 {
+			t.Fatalf("%d documents of the suite within its date are verified, want both", n)
+		}
+		return verified("dists/stable") == 0
 	})
-	if a := e.get(archive, suitePath+"InRelease"); a.Status != http.StatusOK {
-		t.Errorf("the stored InRelease without the setting: %d %s", a.Status, a.Body)
+	inDate("after the job")
+	eventually(t, 5*time.Second, "the release refused without the setting", func() bool {
+		in, pair := e.get(archive, suitePath+"InRelease"), e.get(archive, suitePath+"Release")
+		return in.Status == http.StatusBadGateway && pair.Status == http.StatusBadGateway && strings.Contains(string(pair.Body), "valid_until_passed")
+	})
+	t.Run("a remote that is disabled when the setting goes", func(t *testing.T) {
+		e := e.at(t)
+		disabledAtTheSwitch(t, e, e.fresh(true))
+	})
+
+	// The upstream down, nothing newer comes: the answer says why the stored release is not served.
+	mode(debstub.Mode{Down: debstub.DownUnavailable})
+	if a := e.get(archive, suitePath+"InRelease"); a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "or its Valid-Until has passed") {
+		t.Errorf("the stored release with the upstream down: %d %s", a.Status, a.Body)
 	}
 }

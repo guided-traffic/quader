@@ -289,7 +289,7 @@ func (r *Release) CheckValidUntil(suite string, now time.Time, accept bool) erro
 func (r *Release) Record(repoID int64, dir, document string, sum [32]byte, verifiedBy string, from rows.Upstream) rows.ReleaseRecord {
 	return rows.ReleaseRecord{
 		RepoID: repoID, Dir: dir, Document: document, SHA256: sum, ReleaseDate: r.Date, ByHash: r.ByHash, Upstream: from.URL, KeysSet: from.Keys.Set(),
-		VerifiedBy: verifiedBy, AcceptExpired: from.Keys.AcceptExpired, Files: r.Files,
+		VerifiedBy: verifiedBy, AcceptExpired: from.Keys.AcceptExpired, DateWaived: from.AcceptExpiredReleases && !r.ValidUntil.IsZero(), Files: r.Files,
 	}
 }
 

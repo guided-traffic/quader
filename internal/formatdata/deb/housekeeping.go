@@ -2,9 +2,12 @@ package deb
 
 import (
 	"context"
-	"strconv"
+	"crypto/sha256"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/deb/release"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/items"
@@ -27,14 +30,15 @@ type Remover interface {
 const removalBatch = 200
 
 // RunIndex is the handler of the job deb-index for a remote repository (R-DEB-021, R-DEB-020, Q-DEB-33, Q-DEB-42), under its key
-// index:<repository id>: it verifies again, from the stored bytes, the releases a change of the keys left unverified, and it removes
-// what no release names any more. It deletes nothing the mirror keeps: package files are never touched, only the by-hash files of
+// index:<repository id>: it takes the mark from verified releases past their Valid-Until where the run was asked to (indexjob.Args.Dates,
+// Q-DEB-91000), verifies again, from the stored bytes, the releases a change of the keys left unverified, and removes what no release
+// names any more. It deletes nothing the mirror keeps: package files are never touched, only the by-hash files of
 // index generations that neither the stored release nor a release stored within deb.by_hash_keep names, and the rows that remember
 // those releases.
 func (j *RemoteJobs) RunIndex(ctx context.Context, run *jobs.Run) error {
-	id, err := strconv.ParseInt(run.TargetKey, 10, 64)
+	id, args, err := indexjob.Target(run)
 	if err != nil {
-		return jobs.Permanent(err)
+		return err
 	}
 	info, ok, err := j.repo(ctx, id)
 	if err != nil || !ok {
@@ -48,11 +52,82 @@ func (j *RemoteJobs) RunIndex(ctx context.Context, run *jobs.Run) error {
 		if err != nil {
 			return err
 		}
-		if err := j.reverify(ctx, up, info, id); err != nil {
+		if args.Dates && !info.AcceptExpiredReleases {
+			if err := j.withdrawExpired(ctx, up, j.Store, id); err != nil {
+				return err
+			}
+		}
+		// The engine reads nothing for a disabled repository: its releases stay unverified until the repository is enabled, which enqueues
+		// this job again (debRepositoryHook).
+		if err := j.reverify(ctx, up, info, id); err != nil && !isDisabled(err) {
 			return err
 		}
 	}
 	return j.housekeep(ctx, info, id)
+}
+
+// verifiedReleases are the releases a remote holds as verified; *Store implements it.
+type verifiedReleases interface {
+	Verified(ctx context.Context, repoID int64) ([]rows.Release, error)
+	Unverify(ctx context.Context, repoID int64, dir, document string, sum [32]byte) error
+}
+
+// withdrawExpired takes the mark from the verified releases whose Valid-Until has passed, an InRelease and the Release of a pair alike
+// (R-DEB-019, Q-DEB-91000); one within its date keeps it all the time. The stored bytes are read from the cache; a release whose bytes it
+// cannot read loses its mark as well, and the next verification or fetch judges it. Those are the answers about the release itself: the repository is disabled,
+// so that the engine refuses every read; the cache holds the document no more, or other bytes than the recorded ones; the text does not
+// read. Every other error, of the store or of the database, says nothing about the release: it fails the run, whose next attempt reads
+// again, so that an outage takes no mark.
+//
+// The mark is taken from the recorded bytes, so a release that a fetch replaced meanwhile keeps the mark of its new record. The
+// re-verification that follows meets what was withdrawn and logs why it is refused.
+func (j *RemoteJobs) withdrawExpired(ctx context.Context, up discover.Upstream, st verifiedReleases, repoID int64) error {
+	have, err := st.Verified(ctx, repoID)
+	if err != nil {
+		return err
+	}
+	now := j.now()
+	for _, r := range have {
+		body, found, err := storedDocument(ctx, up, join(r.Dir, r.Document))
+		if err != nil && !isDisabled(err) {
+			return err
+		}
+		if err == nil && found && sha256.Sum256(body) == r.SHA256 && withinDate(r.Document, body, now) {
+			continue
+		}
+		if err := st.Unverify(ctx, repoID, r.Dir, r.Document, r.SHA256); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// isDisabled reports the engine's refusal to read for a repository that is disabled.
+func isDisabled(err error) bool {
+	e, ok := errs.As(err)
+	return ok && e.Code == errs.CodeRepositoryDisabled
+}
+
+// withinDate reports whether a stored release document, whose signature was verified before, reads as a release whose Valid-Until has not
+// passed; one without a Valid-Until is within it.
+func withinDate(doc string, body []byte, now time.Time) bool {
+	rel, err := storedRelease(doc, body, now)
+	return err == nil && rel.CheckValidUntil("", now, false) == nil
+}
+
+// pastDate reports whether it reads as a release whose Valid-Until has passed.
+func pastDate(doc string, body []byte, now time.Time) bool {
+	rel, err := storedRelease(doc, body, now)
+	return err == nil && rel.CheckValidUntil("", now, false) != nil
+}
+
+// storedRelease parses a stored release document without asking who signed it.
+func storedRelease(doc string, body []byte, now time.Time) (*release.Release, error) {
+	if doc == rows.DocInRelease {
+		rel, _, err := release.Signed(body, nil, now)
+		return rel, err
+	}
+	return release.Parse(body)
 }
 
 // reverify verifies the releases that no key verifies now against the keys the remote has now (R-DEB-020, Q-DEB-42). The stored

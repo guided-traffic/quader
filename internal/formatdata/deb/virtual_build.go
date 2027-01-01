@@ -607,7 +607,7 @@ func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMem
 	case ferr != nil:
 		return nil, none, nil, &memberError{reason: ReasonMemberUnavailable, member: m.Name, detail: ferr.Error()}
 	case has:
-		return nil, none, nil, &memberError{reason: ReasonMemberUnverified, member: m.Name}
+		return nil, none, nil, &memberError{reason: x.Remote.unusedReason(ctx, up, info, rel), member: m.Name}
 	default:
 		return nil, none, nil, nil // the upstream has no such suite: the member contributes nothing and is no failure
 	}
@@ -629,6 +629,16 @@ func (x *Indexer) remoteMember(ctx context.Context, vr VirtualRepo, m VirtualMem
 		refs[r.Path] = r
 	}
 	return &memberInput{m: m, rel: rel, dir: dir, refs: refs, up: up}, rec, until, nil
+}
+
+// unusedReason is why the stored release of a member carries no mark of a key: its Valid-Until has passed, for a member that does not take
+// such a release (Q-DEB-91000), or no current key verifies it.
+func (j *RemoteJobs) unusedReason(ctx context.Context, up discover.Upstream, info repoInfo, rel rows.Release) string {
+	body, found, err := storedDocument(ctx, up, join(rel.Dir, rel.Document))
+	if err == nil && found && !info.AcceptExpiredReleases && pastDate(rel.Document, body, j.now()) {
+		return ReasonMemberExpired
+	}
+	return ReasonMemberUnverified
 }
 
 // refusedRelease is why a member whose fill refused the upstream's release is not merged (R-DEB-025): its Valid-Until has passed, it is older

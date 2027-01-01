@@ -113,7 +113,9 @@ type repoInfo struct {
 	NotFoundTTL time.Duration
 }
 
-func (i repoInfo) upstream() rows.Upstream { return rows.Upstream{URL: i.URL, Keys: i.Keys} }
+func (i repoInfo) upstream() rows.Upstream {
+	return rows.Upstream{URL: i.URL, Keys: i.Keys, AcceptExpiredReleases: i.AcceptExpiredReleases}
+}
 
 func (j *RemoteJobs) repo(ctx context.Context, id int64) (repoInfo, bool, error) {
 	var row q.DebRemoteRepoMetaRow

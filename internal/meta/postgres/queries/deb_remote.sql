@@ -54,11 +54,12 @@ SELECT DISTINCT ON (r.dir) r.dir, r.document,
  LIMIT sqlc.arg(lim)::int;
 
 -- name: DebRemoteUpstreamShared :one
--- The address, deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row (R-DEB-019, R-DEB-020,
--- Q-DEB-133, Q-DEB-45090): a fill or a re-verification that is about to record a release waits for a change of them that is not committed
+-- The address, deb.upstreamKeys, deb.acceptExpiredKeys and deb.acceptExpiredReleases of a remote repository under a share lock of its row
+-- (R-DEB-019, R-DEB-020, Q-DEB-133, Q-DEB-45090): a fill or a re-verification that is about to record a release waits for a change of them that is not committed
 -- yet and reads what it committed; a change that starts later waits for the record and clears what it recorded.
 SELECT COALESCE(config -> 'remote' ->> 'url', '')::text AS url, COALESCE(config -> 'deb' ->> 'upstreamKeys', '')::text AS upstream_keys,
-       COALESCE((config -> 'deb' ->> 'acceptExpiredKeys')::boolean, false)::boolean AS accept_expired
+       COALESCE((config -> 'deb' ->> 'acceptExpiredKeys')::boolean, false)::boolean AS accept_expired,
+       COALESCE((config -> 'deb' ->> 'acceptExpiredReleases')::boolean, false)::boolean AS accept_expired_releases
   FROM repositories
  WHERE id = sqlc.arg(repo_id)::bigint
    FOR SHARE;
@@ -111,6 +112,20 @@ DELETE FROM deb_remote_releases WHERE repo_id = sqlc.arg(repo_id)::bigint AND di
 UPDATE deb_remote_releases SET verified_by = NULL
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND verified_by = ANY(sqlc.arg(fingerprints)::text[])
 RETURNING dir, document;
+
+-- name: DebRemoteVerified :many
+-- The stored documents a key verifies now, for the pass over their dates once deb.acceptExpiredReleases is off (Q-DEB-91000).
+SELECT dir, document, sha256
+  FROM deb_remote_releases
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND document <> 'absent' AND verified_by IS NOT NULL
+ ORDER BY dir, document;
+
+-- name: DebRemoteUnverify :exec
+-- Takes the mark from one stored document whose Valid-Until has passed or cannot be read, while the record is still that of the same bytes
+-- (Q-DEB-91000). The caller holds the repository's row shared and read deb.acceptExpiredReleases off. The floor stays.
+UPDATE deb_remote_releases SET verified_by = NULL
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND dir = sqlc.arg(dir)::text AND document = sqlc.arg(document)::text
+   AND sha256 = sqlc.arg(sha256)::bytea;
 
 -- name: DebRemoteUnverified :many
 -- The stored documents that no key verifies now, for the re-verification of a remote that has keys.

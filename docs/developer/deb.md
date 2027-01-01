@@ -471,7 +471,9 @@ read, in `quader_deb_remote_index_parses_total{result}` through `Store.CountInde
 (`deb_remote_entries.source`), and a parse that recorded coordinates of cached files queues `vuln-rescan` of the repository
 (`enqueueVulnRescan`, coalesced): the vulnerability matching reads a file's source package and suites from them
 ([vulnerabilities.md](vulnerabilities.md#debian-keys-instead-of-names-q-deb-149)).
-`deb-index` of a remote (`RunIndex`) re-verifies the unverified releases from the cache (`judgeInRelease`, `judgePair`: the signature, the suite and
+`deb-index` of a remote (`RunIndex`) first judges the stored releases' dates where `debRepositoryHook` asked for it with
+`Store.EnqueueReleaseDates`, after `deb.acceptExpiredReleases` was switched off (`withdrawExpired`, Q-DEB-91000): one that has passed or cannot be read loses its mark, and
+only an outage fails the run. The hook enqueues the job without that request when a remote with keys is enabled. It re-verifies the unverified releases from the cache (`judgeInRelease`, `judgePair`: the signature, the suite and
 the `Valid-Until`, as a fetch does; a refusal that is no signature's is a warning in the log with its reason), forgets the rows `deb.by_hash_keep` has passed and removes
 the by-hash copies, `SHA256` and `SHA512`, whose blob's SHA-256 no remaining row of `deb_remote_files` lists (`DebRemoteOrphanByHash`, Q-DEB-164); the remote part
 of `deb-index-refresh` enqueues it. The runtime is `RemoteJobs`; the composition root wires it as a late value on a replica that claims jobs

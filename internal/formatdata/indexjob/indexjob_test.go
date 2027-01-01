@@ -2,6 +2,7 @@ package indexjob
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -269,3 +271,57 @@ type unitRow struct {
 }
 
 func (u unitRow) facts() (change, built int64, state string) { return u.change, u.built, u.state }
+
+// onceQueued is a queue that holds one waiting job: an enqueue merges its arguments as the kind's coalesce mode does.
+type onceQueued struct{ args json.RawMessage }
+
+func (q *onceQueued) Enqueue(_ context.Context, _ meta.Tx, e jobs.EnqueueSpec) (jobs.Result, error) {
+	if q.args == nil {
+		raw, err := json.Marshal(e.Args)
+		q.args = raw
+		return jobs.Result{Created: true}, err
+	}
+	if e.MergeArgs != nil {
+		if merged, changed := e.MergeArgs(q.args); changed {
+			q.args = merged
+		}
+	}
+	return jobs.Result{}, nil
+}
+
+func (q *onceQueued) Running(context.Context, meta.Tx, string) (jobs.Job, bool, error) {
+	return jobs.Job{}, false, nil
+}
+
+// TestR_DEB_019_TheRequestToJudgeDatesIsKeptByTheJobThatWaits: whatever else asks for the one index job of a repository, before or after it,
+// the job that runs judges the dates of the remote's releases, and a reindex stays one.
+func TestR_DEB_019_TheRequestToJudgeDatesIsKeptByTheJobThatWaits(t *testing.T) {
+	ctx := context.Background()
+	dates := func(q Queue) error { return EnqueueDates(ctx, nil, q, "deb-index", 7) }
+	build := func(q Queue) error { return Enqueue(ctx, nil, q, "deb-index", 7, 0) }
+	reindex := func(q Queue) error { _, _, err := Reindex(ctx, nil, q, "deb-index", 7, ""); return err }
+	for name, c := range map[string]struct {
+		order []func(Queue) error
+		want  Args
+	}{
+		"alone":            {[]func(Queue) error{dates}, Args{Dates: true}},
+		"after a build":    {[]func(Queue) error{build, dates}, Args{Dates: true}},
+		"before a build":   {[]func(Queue) error{dates, build}, Args{Dates: true}},
+		"after a reindex":  {[]func(Queue) error{reindex, dates}, Args{Full: true, Reindex: true, Dates: true}},
+		"before a reindex": {[]func(Queue) error{dates, reindex}, Args{Full: true, Reindex: true, Dates: true}},
+	} {
+		q := &onceQueued{}
+		for _, ask := range c.order {
+			if err := ask(q); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}
+		var got Args
+		if err := json.Unmarshal(q.args, &got); err != nil || got != c.want {
+			t.Errorf("%s: the job waits with %s, want %+v", name, q.args, c.want)
+		}
+	}
+	if err := EnqueueDates(ctx, nil, nil, "deb-index", 7); err != nil {
+		t.Errorf("without a queue: %v", err)
+	}
+}

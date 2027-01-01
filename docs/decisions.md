@@ -21196,10 +21196,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-187 questions on [spec/formats/debian.md](spec/formats/debian.md).
+188 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 187 questions</summary>
+<summary>Q-DEB: 188 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21390,6 +21390,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-76730](spec/formats/debian.md#q-deb-76730--every-writer-of-a-package-files-coordinates-holds-the-packages-row-first) | Every writer of a package file's coordinates holds the package's row first | Decided by the development agent on 2027-01-01 (SRF-DEBREMOVELOCK-1) | (a) The package's row first, on every way; a removal locks the file's row too before it reads the suites, into the trash can as for good | — |
 | [Q-DEB-76740](spec/formats/debian.md#q-deb-76740--a-suite-taken-away-keeps-its-row-while-a-file-in-the-trash-can-names-it) | A suite taken away keeps its row while a file in the trash can names it | Decided by the development agent on 2027-01-01 (SRF-DEBTRASHCOORD-1) | (a) The recalculation deletes the suite's row where no coordinate names it, and else empties it: no generation, not published, nothing due | — |
 | [Q-DEB-76760](spec/formats/debian.md#q-deb-76760--the-gate-of-an-offline-remotes-package-file-waits-for-no-parse) | The gate of an offline remote's package file waits for no parse | Decided by the development agent on 2027-01-01 (SRF-DEBOFFLINEPARSE-1) | (a) The gate asks for no parse while the remote is offline, decided as the remote engine decides it | — |
+| [Q-DEB-91000](spec/formats/debian.md#q-deb-91000--switching-acceptexpiredreleases-off-leaves-the-mark-to-the-stored-releases-within-their-date) | Switching `acceptExpiredReleases` off leaves the mark to the stored releases within their date | Decided by the development agent on 2027-01-01 (SRF-DEBEXPIREDOFF-1) | (a) The job judges the date of each stored release first and withdraws the mark of those past it | — |
 
 </details>
 

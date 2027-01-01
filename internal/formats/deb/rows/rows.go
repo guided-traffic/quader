@@ -334,6 +334,8 @@ func (k UpstreamKeys) Set() bool { return k.Armored != "" }
 type Upstream struct {
 	URL  string
 	Keys UpstreamKeys
+	// AcceptExpiredReleases is deb.acceptExpiredReleases: the Valid-Until of a release is not asked (Q-DEB-23060).
+	AcceptExpiredReleases bool
 }
 
 // ReleaseRecord is a release document a fill stores (R-DEB-019, R-DEB-020): the anti-rollback decision is made on it in OnFill.
@@ -354,6 +356,9 @@ type ReleaseRecord struct {
 	// AcceptExpired says that VerifiedBy was found under deb.acceptExpiredKeys: the record is refused when the setting was switched off
 	// since (Q-DEB-7390).
 	AcceptExpired bool
+	// DateWaived says that the document has a Valid-Until nobody asked, under deb.acceptExpiredReleases: a verification is refused when the
+	// setting was switched off since (Q-DEB-91000).
+	DateWaived bool
 	// Files are the files the release lists with their SHA-256 (the checksum section of the document); they name the index files
 	// the remote serves (R-DEB-021). They are kept only from a document that is usable: verified when KeysSet.
 	Files []ReleaseFile

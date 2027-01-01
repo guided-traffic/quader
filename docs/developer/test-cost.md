@@ -15194,3 +15194,16 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `repository` | `TestR_DEB_020_AMembersLastKeyAndTheSaveOfItsVirtualRepository`: three orders of two changes | 0.4 s | one key, six rows | the area's shard 0.4 s |
 
 With 25 formats the same: the keys of a member are Debian's, and the connection test's file is a fact of a format.
+
+## 1013. What switching off "Accept releases past their Valid-Until" adds (SRF-DEBEXPIREDOFF-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formatdata/deb` | `TestR_DEB_019_OnlyReleasesWithinTheirDateKeepTheirMark`, `TestR_DEB_019_AnOutageTakesNoMark`, and one case more in the test of a release's signer | under 0.01 s | release texts of 200 bytes | none measurable |
+| Unit, `internal/formatdata/indexjob` | `TestR_DEB_019_TheRequestToJudgeDatesIsKeptByTheJobThatWaits` | under 0.01 s | job arguments | none measurable |
+| Unit, `internal/formats/deb` | one case more in the test of a change during a fetch | under 0.01 s | one release of 200 bytes | none measurable |
+| Integration, `debremote` | `TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil`: a second suite, the setting off, and the setting off while the remote is disabled | 4.3 s, about 1.8 s of it new | four releases of 300 bytes, one package of a few bytes | the area's shard 1.8 s |
+
+With 25 formats the same: a release with a date is Debian's.

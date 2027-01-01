@@ -2107,6 +2107,31 @@ func (q *Queries) DebRemoteUnverified(ctx context.Context, repoID int64) ([]DebR
 	return items, nil
 }
 
+const debRemoteUnverify = `-- name: DebRemoteUnverify :exec
+UPDATE deb_remote_releases SET verified_by = NULL
+ WHERE repo_id = $1::bigint AND dir = $2::text AND document = $3::text
+   AND sha256 = $4::bytea
+`
+
+type DebRemoteUnverifyParams struct {
+	RepoID   int64
+	Dir      string
+	Document string
+	Sha256   []byte
+}
+
+// Takes the mark from one stored document whose Valid-Until has passed or cannot be read, while the record is still that of the same bytes
+// (Q-DEB-91000). The caller holds the repository's row shared and read deb.acceptExpiredReleases off. The floor stays.
+func (q *Queries) DebRemoteUnverify(ctx context.Context, arg DebRemoteUnverifyParams) error {
+	_, err := q.db.Exec(ctx, debRemoteUnverify,
+		arg.RepoID,
+		arg.Dir,
+		arg.Document,
+		arg.Sha256,
+	)
+	return err
+}
+
 const debRemoteUpsertAbsent = `-- name: DebRemoteUpsertAbsent :exec
 INSERT INTO deb_remote_releases (repo_id, dir, document, upstream, stored_at)
 VALUES ($1::bigint, $2::text, 'absent', NULLIF($3::text, ''),
@@ -2170,26 +2195,67 @@ func (q *Queries) DebRemoteUpsertRelease(ctx context.Context, arg DebRemoteUpser
 
 const debRemoteUpstreamShared = `-- name: DebRemoteUpstreamShared :one
 SELECT COALESCE(config -> 'remote' ->> 'url', '')::text AS url, COALESCE(config -> 'deb' ->> 'upstreamKeys', '')::text AS upstream_keys,
-       COALESCE((config -> 'deb' ->> 'acceptExpiredKeys')::boolean, false)::boolean AS accept_expired
+       COALESCE((config -> 'deb' ->> 'acceptExpiredKeys')::boolean, false)::boolean AS accept_expired,
+       COALESCE((config -> 'deb' ->> 'acceptExpiredReleases')::boolean, false)::boolean AS accept_expired_releases
   FROM repositories
  WHERE id = $1::bigint
    FOR SHARE
 `
 
 type DebRemoteUpstreamSharedRow struct {
-	Url           string
-	UpstreamKeys  string
-	AcceptExpired bool
+	Url                   string
+	UpstreamKeys          string
+	AcceptExpired         bool
+	AcceptExpiredReleases bool
 }
 
-// The address, deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row (R-DEB-019, R-DEB-020,
-// Q-DEB-133, Q-DEB-45090): a fill or a re-verification that is about to record a release waits for a change of them that is not committed
+// The address, deb.upstreamKeys, deb.acceptExpiredKeys and deb.acceptExpiredReleases of a remote repository under a share lock of its row
+// (R-DEB-019, R-DEB-020, Q-DEB-133, Q-DEB-45090): a fill or a re-verification that is about to record a release waits for a change of them that is not committed
 // yet and reads what it committed; a change that starts later waits for the record and clears what it recorded.
 func (q *Queries) DebRemoteUpstreamShared(ctx context.Context, repoID int64) (DebRemoteUpstreamSharedRow, error) {
 	row := q.db.QueryRow(ctx, debRemoteUpstreamShared, repoID)
 	var i DebRemoteUpstreamSharedRow
-	err := row.Scan(&i.Url, &i.UpstreamKeys, &i.AcceptExpired)
+	err := row.Scan(
+		&i.Url,
+		&i.UpstreamKeys,
+		&i.AcceptExpired,
+		&i.AcceptExpiredReleases,
+	)
 	return i, err
+}
+
+const debRemoteVerified = `-- name: DebRemoteVerified :many
+SELECT dir, document, sha256
+  FROM deb_remote_releases
+ WHERE repo_id = $1::bigint AND document <> 'absent' AND verified_by IS NOT NULL
+ ORDER BY dir, document
+`
+
+type DebRemoteVerifiedRow struct {
+	Dir      string
+	Document string
+	Sha256   []byte
+}
+
+// The stored documents a key verifies now, for the pass over their dates once deb.acceptExpiredReleases is off (Q-DEB-91000).
+func (q *Queries) DebRemoteVerified(ctx context.Context, repoID int64) ([]DebRemoteVerifiedRow, error) {
+	rows, err := q.db.Query(ctx, debRemoteVerified, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebRemoteVerifiedRow{}
+	for rows.Next() {
+		var i DebRemoteVerifiedRow
+		if err := rows.Scan(&i.Dir, &i.Document, &i.Sha256); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const debRemoteVerify = `-- name: DebRemoteVerify :execrows

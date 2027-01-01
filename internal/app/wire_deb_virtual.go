@@ -143,7 +143,9 @@ func (m debMemberIndexes) Open(ctx context.Context, repo items.RepoRef, path str
 // the virtual repositories that list it may merge (its patterns, its upstream keys); none that leaves what the repository serves
 // (repository.ServingChanged). A virtual repository that contains the changed one
 // through nested virtual repositories merges its effective members (R-REPO-018), so it is built as well. A local repository whose indexes
-// the change alters is built after deb.index_delay (R-DEB-008).
+// the change alters is built after deb.index_delay (R-DEB-008). A remote that stops taking releases past their Valid-Until judges the dates
+// of those it holds again, and a remote with keys that is enabled verifies those a run left unverified while the engine refused to read
+// them (Q-DEB-91000).
 type debRepositoryHook struct{}
 
 var _ repository.Hooks = debRepositoryHook{}
@@ -156,6 +158,16 @@ func (debRepositoryHook) OnUpdated(ctx context.Context, tx meta.Tx, _ repository
 	}
 	if after.Class == repository.Local && !sameIndexSettings(debSettings(before.Config), debSettings(after.Config)) {
 		if err := st.IndexSettingsChanged(ctx, tx, after.NumericID()); err != nil {
+			return err
+		}
+	}
+	if after.Class == repository.Remote && debSettings(before.Config).AcceptExpiredReleases && !debSettings(after.Config).AcceptExpiredReleases {
+		if err := st.EnqueueReleaseDates(ctx, tx, after.NumericID()); err != nil {
+			return err
+		}
+	}
+	if after.Class == repository.Remote && before.Disabled && !after.Disabled && debSettings(after.Config).Keys().Set() {
+		if err := st.EnqueueBuild(ctx, tx, after.NumericID(), 0); err != nil {
 			return err
 		}
 	}

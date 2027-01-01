@@ -25,12 +25,13 @@ type keysStore struct {
 	Store
 	url        string
 	keys       rows.UpstreamKeys
+	passed     bool // deb.acceptExpiredReleases
 	rolledBack bool
 	recorded   []rows.ReleaseRecord
 }
 
 func (s *keysStore) UpstreamNow(context.Context, formats.Tx, int64) (rows.Upstream, error) {
-	return rows.Upstream{URL: s.url, Keys: s.keys}, nil
+	return rows.Upstream{URL: s.url, Keys: s.keys, AcceptExpiredReleases: s.passed}, nil
 }
 
 func (s *keysStore) RecordRelease(_ context.Context, _ formats.Tx, in rows.ReleaseRecord) (rows.ReleaseDecision, error) {
@@ -174,7 +175,7 @@ func TestR_DEB_020_AnExpiredKeyVerifiesTheReleaseOfAnArchive(t *testing.T) {
 // TestR_DEB_019_AReleasePastItsValidUntilIsRefusedUnlessTheRemoteTakesIt: a signed release whose Valid-Until has passed is refused with the
 // date, the reason and the setting that takes it; a repository the product declares names no setting. With deb.acceptExpiredReleases it is
 // prepared with its signer, while a release of another suite and one no key signs are refused as ever (Q-DEB-23060). A change of the keys
-// during the fetch judges it by the same setting. Milliseconds, releases of 200 bytes.
+// or of the setting during the fetch judges it by what the fill's transaction reads. Milliseconds, releases of 200 bytes.
 func TestR_DEB_019_AReleasePastItsValidUntilIsRefusedUnlessTheRemoteTakesIt(t *testing.T) {
 	now := time.Now()
 	a, b := newTestKey(t), newTestKey(t)
@@ -214,11 +215,19 @@ func TestR_DEB_019_AReleasePastItsValidUntilIsRefusedUnlessTheRemoteTakesIt(t *t
 	if err != nil {
 		t.Fatalf("with the setting: %v", err)
 	}
-	st := &keysStore{keys: rows.UpstreamKeys{Armored: strings.TrimSpace(b.public)}}
-	if _, err := New().Remote().OnFill(context.Background(), nil, formats.FillEvent{
-		Repo: formats.RepoRef{ID: 7}, Path: formats.Path{Path: inRelease}, Prepared: p, FetchedAt: now, Data: st,
-	}); err != nil || len(st.recorded) != 1 || st.recorded[0].VerifiedBy != b.fpr {
+	fill := func(st *keysStore) error {
+		_, err := New().Remote().OnFill(context.Background(), nil, formats.FillEvent{
+			Repo: formats.RepoRef{ID: 7}, Path: formats.Path{Path: inRelease}, Prepared: p, FetchedAt: now, Data: st,
+		})
+		return err
+	}
+	st := &keysStore{keys: rows.UpstreamKeys{Armored: strings.TrimSpace(b.public)}, passed: true}
+	if err := fill(st); err != nil || len(st.recorded) != 1 || st.recorded[0].VerifiedBy != b.fpr {
 		t.Errorf("the keys changed during the fetch: %v, %+v", err, st.recorded)
+	}
+	st = &keysStore{keys: rows.UpstreamKeys{Armored: strings.TrimSpace(a.public)}}
+	if _, expired := release.Expired(fill(st)); !expired || len(st.recorded) != 0 {
+		t.Errorf("the setting switched off during the fetch: expired %v, %+v", expired, st.recorded)
 	}
 }
 

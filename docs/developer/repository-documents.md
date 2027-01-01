@@ -168,7 +168,8 @@ deb:
 - `deb.upstreamKeys` is checked on save: a block that does not parse (only `PGP PUBLIC KEY BLOCK` armor), holds secret key material, a
   non-signing key, an RSA key above 8192 bits or a signing key of RSA or DSA below 2048 bits, or no key that is valid now answers `422 invalid_value` at `/deb/upstreamKeys`.
   `deb.acceptExpiredKeys` takes a file whose keys have expired and carries the warning `deb_expired_keys_accepted`; `deb.acceptExpiredReleases`
-  takes a release past its `Valid-Until` and carries `deb_expired_releases_accepted`. `rpm.upstreamKeys` and
+  takes a release past its `Valid-Until` and carries `deb_expired_releases_accepted`; switching it off stops serving the stored releases past
+  their date. `rpm.upstreamKeys` and
   `rpm.acceptExpiredKeys` follow the same rules, `rpm.upstreamKeyList` lists the keys as `deb.upstreamKeyList` does. A
   remote without keys carries the warning `deb_upstream_unverified` and cannot be a mirror (`422 deb_upstream_keys_required`). An
   update that removes fingerprints is journaled as the part `upstreamKeysRemoved` of `repository.narrowed`.

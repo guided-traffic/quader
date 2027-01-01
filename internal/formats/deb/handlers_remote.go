@@ -196,8 +196,8 @@ func (f *Format) serveRelease(ctx context.Context, rq *formats.Request, w http.R
 }
 
 // verifiedInRelease fails closed for an InRelease no key of the remote verifies (R-DEB-020): the copy the engine served is answered only
-// while the stored record of those same bytes carries a verifying fingerprint. A key change clears it, and the copy the engine still
-// holds (fresh, or served stale after a refused refresh) answers 502 deb_upstream_signature_invalid until a release verifies again, as
+// while the stored record of those same bytes carries a verifying fingerprint. A key change clears it, and so does the remote's job for a
+// release past its Valid-Until once deb.acceptExpiredReleases is off (Q-DEB-91000), and the copy the engine still holds (fresh, or served stale after a refused refresh) answers 502 deb_upstream_signature_invalid until a release verifies again, as
 // every other file of the directory does.
 func verifiedInRelease(ctx context.Context, st RemoteStore, repoID int64, dir string, sum [32]byte) error {
 	have, err := st.Releases(ctx, repoID, []string{dir})
@@ -209,8 +209,14 @@ func verifiedInRelease(ctx context.Context, st RemoteStore, repoID int64, dir st
 			return nil
 		}
 	}
+	return unverifiedRelease()
+}
+
+// unverifiedRelease is the 502 of a directory whose stored release carries no mark of a key (R-DEB-019, R-DEB-020).
+func unverifiedRelease() error {
 	return errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid,
-		"No key of deb.upstreamKeys verifies the stored release of this directory; nothing is served from it until a release does.")
+		"The stored release of this directory is not verified: no key of deb.upstreamKeys verifies it, or its Valid-Until has passed. "+
+			"Nothing is served from the directory until a release verifies.")
 }
 
 // absentOnMissing answers the 404 of a release document and, where the upstream has neither InRelease nor Release for a dists/
@@ -266,7 +272,8 @@ func (f *Format) verifyPair(ctx context.Context, rq *formats.Request, st RemoteS
 			return nil
 		}
 	}
-	dec, err := st.RecordVerified(ctx, parsed.Record(repoID, dir, rows.DocRelease, rel.sum, signer, rows.Upstream{URL: upstreamURL(rq), Keys: keys}))
+	from := rows.Upstream{URL: upstreamURL(rq), Keys: keys, AcceptExpiredReleases: set.AcceptExpiredReleases}
+	dec, err := st.RecordVerified(ctx, parsed.Record(repoID, dir, rows.DocRelease, rel.sum, signer, from))
 	switch {
 	case err != nil:
 		return err
@@ -277,7 +284,7 @@ func (f *Format) verifyPair(ctx context.Context, rq *formats.Request, st RemoteS
 		return upstreamMoved()
 	case !dec.Stored:
 		return errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid,
-			"The settings that verified the upstream's release, its key in deb.upstreamKeys or deb.acceptExpiredKeys, changed while it was verified.")
+			"The settings that verified the upstream's release, its key in deb.upstreamKeys, deb.acceptExpiredKeys or deb.acceptExpiredReleases, changed while it was verified.")
 	}
 	return nil
 }
@@ -429,8 +436,7 @@ func (f *Format) requireVerified(ctx context.Context, rq *formats.Request, st Re
 	if r, found, err = st.Release(ctx, repoID, dir); err != nil || (found && r.VerifiedBy != "") {
 		return err
 	}
-	return errs.E(errs.UpstreamFailed, errs.CodeDebUpstreamSignatureInvalid,
-		"No key of deb.upstreamKeys verifies the stored release of this directory; nothing is served from it until a release does.")
+	return unverifiedRelease()
 }
 
 // contentTypeOf is the media type of a file of an archive by its name.

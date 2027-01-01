@@ -26,6 +26,10 @@ type Args struct {
 	// Reindex says that the build was requested through the reindex endpoint (R-REPO-016). It implies Full, and it is what a second
 	// request meets as 409 reindex_running while it waits or runs.
 	Reindex bool `json:"reindex,omitempty"`
+	// Dates asks the run over a remote repository to judge again the dates of the upstream documents it holds as verified: Debian's releases
+	// once deb.acceptExpiredReleases is switched off (formats/debian.md Q-DEB-91000). A run without it leaves them, so that a document whose
+	// date passes while it is stored stays served.
+	Dates bool `json:"dates,omitempty"`
 }
 
 // Normalized makes Reindex imply Full.
@@ -69,17 +73,36 @@ func Enqueue(ctx context.Context, tx meta.Tx, q Queue, kind string, repoID int64
 	return err
 }
 
+// EnqueueDates enqueues, in tx and due at once, the run that judges the dates of a remote's verified documents again ([Args].Dates). A job
+// that waits already does it beside what it was asked for. Without a queue it does nothing.
+func EnqueueDates(ctx context.Context, tx meta.Tx, q Queue, kind string, repoID int64) error {
+	if q == nil {
+		return nil
+	}
+	_, err := q.Enqueue(ctx, tx, Spec(kind, repoID, 0, Args{Dates: true}, func(waiting json.RawMessage) (json.RawMessage, bool) {
+		return asked(waiting, func(a *Args) { a.Dates = true })
+	}, ""))
+	return err
+}
+
+// asked is the arguments of a waiting job with what change asks beside them, and whether they differ. Arguments that do not decode are read
+// as an automatic build's.
+func asked(waiting json.RawMessage, change func(*Args)) (json.RawMessage, bool) {
+	var a Args
+	_ = json.Unmarshal(waiting, &a) //nolint:errcheck // arguments we wrote; a malformed one is upgraded like an automatic build
+	was := a
+	if change(&a); a == was {
+		return waiting, false
+	}
+	out, _ := json.Marshal(a) //nolint:errcheck // a struct of booleans marshals
+	return out, true
+}
+
 // EnqueueFull leaves each repository with one waiting full build that is due at once, in tx: a restore's fix-up, which holds no queue
 // (R-BAK-022). A build of the changed units that waits already, from the backup's own jobs, is upgraded; a waiting reindex stays one.
 func EnqueueFull(ctx context.Context, tx meta.Tx, kind jobs.Kind, repos []int64) error {
 	upgrade := func(waiting json.RawMessage) (json.RawMessage, bool) {
-		var a Args
-		_ = json.Unmarshal(waiting, &a) //nolint:errcheck // arguments we wrote; a malformed one is upgraded like an automatic build
-		if a.Normalized().Full {
-			return waiting, false
-		}
-		out, _ := json.Marshal(Args{Full: true}) //nolint:errcheck // a struct of two booleans marshals
-		return out, true
+		return asked(waiting, func(a *Args) { a.Full = true })
 	}
 	for _, id := range repos {
 		// The kind of the row is the declared one.
@@ -107,14 +130,10 @@ func Reindex(ctx context.Context, tx meta.Tx, q Queue, kind string, repoID int64
 	}
 	waitingReindex := false
 	merge := func(waiting json.RawMessage) (json.RawMessage, bool) {
-		var a Args
-		_ = json.Unmarshal(waiting, &a) //nolint:errcheck // arguments we wrote; a malformed one is upgraded like an automatic build
-		if a.Reindex {
-			waitingReindex = true
-			return waiting, false
-		}
-		out, _ := json.Marshal(Args{Full: true, Reindex: true}) //nolint:errcheck // a struct of two booleans marshals
-		return out, true
+		return asked(waiting, func(a *Args) {
+			waitingReindex = a.Reindex
+			a.Full, a.Reindex = true, true
+		})
 	}
 	res, err := q.Enqueue(ctx, tx, Spec(kind, repoID, 0, Args{Reindex: true}, merge, by))
 	if err != nil {

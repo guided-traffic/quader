@@ -419,9 +419,9 @@ func (a remoteAdapter) OnFill(ctx context.Context, tx formats.Tx, ev formats.Fil
 		if now.URL != ev.Upstream {
 			return formats.FillByFetchTime, upstreamMoved()
 		}
-		if now.Keys != rf.checks.keys {
+		if now.Keys != rf.checks.keys || now.AcceptExpiredReleases != rf.checks.acceptExpired {
 			again := rf.checks
-			again.keys = now.Keys
+			again.keys, again.acceptExpired = now.Keys, now.AcceptExpiredReleases
 			if rf, err = checkRelease(rp, rf.body, again); err != nil {
 				return formats.FillByFetchTime, err
 			}

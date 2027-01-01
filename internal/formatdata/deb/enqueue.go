@@ -22,6 +22,15 @@ func (s *Store) EnqueueBuild(ctx context.Context, tx meta.Tx, repoID int64, dela
 	return indexjob.Enqueue(ctx, tx, s.o.Jobs, IndexJobKind, repoID, delay)
 }
 
+// EnqueueReleaseDates enqueues, in the transaction of the update that switches deb.acceptExpiredReleases off, the run of the remote's job that
+// judges the dates of its verified releases again (RemoteJobs.RunIndex, Q-DEB-91000). Without a queue it does nothing.
+func (s *Store) EnqueueReleaseDates(ctx context.Context, tx meta.Tx, repoID int64) error {
+	if s.o.Jobs == nil {
+		return nil
+	}
+	return indexjob.EnqueueDates(ctx, tx, s.o.Jobs, IndexJobKind, repoID)
+}
+
 // EnqueueVirtualBuilds enqueues, in the transaction of an update of the repository or of a claims write, the build of every virtual Debian
 // repository that lists the repository as a member, or of every virtual Debian repository for a change of a global claim (R-REPO-023, R-DEB-025): a claim
 // changes which member may serve a name, so the merged index changes now, not at the next periodic check. The builds coalesce on

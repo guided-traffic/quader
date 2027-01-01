@@ -266,7 +266,7 @@ func (s remoteStore) RecordVerified(ctx context.Context, in rows.ReleaseRecord) 
 			return err
 		}
 		now := upstreamOf(row)
-		if !signerIsCurrent(now.Keys, in) {
+		if !signerIsCurrent(now, in) {
 			return nil
 		}
 		if err := lockDir(ctx, tx, in.RepoID, in.Dir); err != nil {
@@ -299,11 +299,14 @@ func sharedUpstream(ctx context.Context, qs *q.Queries, repoID int64) (row q.Deb
 }
 
 func upstreamOf(row q.DebRemoteUpstreamSharedRow) rows.Upstream {
-	return rows.Upstream{URL: row.Url, Keys: rows.UpstreamKeys{Armored: strings.TrimSpace(row.UpstreamKeys), AcceptExpired: row.AcceptExpired}}
+	return rows.Upstream{
+		URL: row.Url, Keys: rows.UpstreamKeys{Armored: strings.TrimSpace(row.UpstreamKeys), AcceptExpired: row.AcceptExpired},
+		AcceptExpiredReleases: row.AcceptExpiredReleases,
+	}
 }
 
-// UpstreamNow reads remote.url, deb.upstreamKeys and deb.acceptExpiredKeys of a remote repository under a share lock of its row, in the
-// caller's transaction (R-DEB-019, R-DEB-020, Q-DEB-133, Q-DEB-45090): a change of them that has not committed is waited for, and one that
+// UpstreamNow reads remote.url, deb.upstreamKeys, deb.acceptExpiredKeys and deb.acceptExpiredReleases of a remote repository under a share
+// lock of its row, in the caller's transaction (R-DEB-019, R-DEB-020, Q-DEB-133, Q-DEB-45090): a change of them that has not committed is waited for, and one that
 // starts later waits for the caller's commit.
 func (s remoteStore) UpstreamNow(ctx context.Context, tx meta.Tx, repoID int64) (rows.Upstream, error) {
 	var row q.DebRemoteUpstreamSharedRow
@@ -316,12 +319,13 @@ func (s remoteStore) UpstreamNow(ctx context.Context, tx meta.Tx, repoID int64) 
 
 // signerIsCurrent reports whether a recorded verification still holds under a set of upstream keys: a release recorded without a signer
 // always does, one with a signer only while the signer's certificate is in the set (Q-DEB-133), and one verified under
-// deb.acceptExpiredKeys only while the setting is on (Q-DEB-7390).
-func signerIsCurrent(keys rows.UpstreamKeys, in rows.ReleaseRecord) bool {
+// deb.acceptExpiredKeys, or without asking its Valid-Until, only while that setting is on (Q-DEB-7390, Q-DEB-91000).
+func signerIsCurrent(now rows.Upstream, in rows.ReleaseRecord) bool {
 	if in.VerifiedBy == "" {
 		return true
 	}
-	if !keys.Set() || (in.AcceptExpired && !keys.AcceptExpired) {
+	keys := now.Keys
+	if !keys.Set() || (in.AcceptExpired && !keys.AcceptExpired) || (in.DateWaived && !now.AcceptExpiredReleases) {
 		return false
 	}
 	certs, err := openpgp.ParseStoredArchiveKeys([]byte(keys.Armored), openpgp.Limits{}, openpgp.KeyPolicy{})
@@ -494,6 +498,35 @@ func (s remoteStore) ClearVerifiedBy(ctx context.Context, tx meta.Tx, repoID int
 		return err
 	})
 	return n, err
+}
+
+// Verified lists the stored documents of the repository that a key verifies now: each directory and document with its recorded digest.
+func (s remoteStore) Verified(ctx context.Context, repoID int64) ([]rows.Release, error) {
+	var list []q.DebRemoteVerifiedRow
+	err := s.g().read(ctx, nil, func(qs *q.Queries) (err error) {
+		list, err = qs.DebRemoteVerified(ctx, repoID)
+		return err
+	})
+	out := make([]rows.Release, 0, len(list))
+	for _, r := range list {
+		out = append(out, rows.Release{Dir: r.Dir, Document: r.Document, SHA256: sum32(r.Sha256)})
+	}
+	return out, err
+}
+
+// Unverify takes the mark from a stored document whose Valid-Until has passed or cannot be read, while sum is the recorded one and the
+// remote does not take such a release, which is read under the share lock of the repository's row (Q-DEB-91000).
+func (s remoteStore) Unverify(ctx context.Context, repoID int64, dir, document string, sum [32]byte) error {
+	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		if row, err := sharedUpstream(ctx, qs, repoID); err != nil || row.AcceptExpiredReleases {
+			return err
+		}
+		return qs.DebRemoteUnverify(ctx, q.DebRemoteUnverifyParams{RepoID: repoID, Dir: dir, Document: document, Sha256: sum[:]})
+	})
 }
 
 // Unverified lists the stored documents of the repository that no key verifies now: (dir, document) pairs.
