@@ -166,7 +166,9 @@ and, each with a new title, H-5070 and H-5186, and adds none, which left 1,167; 
 amends H-10, H-49, H-1026, H-2927, H-4393, H-4673, H-4841 and H-5145, gives H-5099 a new title and adds H-5276, which left
 1,165; chain 83 removes H-5142 and H-5221, amends H-10, H-1104, H-3062, H-3555, H-5150 and H-5210, gives H-5208 a new title and
 adds H-5277 and H-5278, which left 1,165; chain 84 removes H-1730, narrows H-4137 and, with a new title, H-5231, amends H-14,
-H-526, H-2312, H-2927, H-3555, H-4051 and H-5024 and adds H-5279, which leaves 1,165.
+H-526, H-2312, H-2927, H-3555, H-4051 and H-5024 and adds H-5279, which left 1,165; chain 85 removes H-2275, H-3022, H-4113 and
+H-5177, adds H-5280, narrows H-10, H-299, H-743, H-3233, H-4238, H-4537, H-4986 and H-5204, which has a new title, and amends
+H-322, H-539, H-4130, H-5214 and H-5241, which leaves 1,162.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -278,8 +280,7 @@ counts upstream requests and not pulls
 two mends found on the way are in it: saving one ceiling leaves the other alone, and every change raises the version of both.
 GAP-100 opens
 [H-5114](../../spec/formats/ansible.md#h-5114--the-documentation-search-across-collections-does-not-find-the-entry-points-of-a-role-read-through-a-remote)
-and [H-5177](../../spec/formats/ansible.md#h-5177--a-role-inside-a-collection-read-through-a-remote-shows-no-entry-points),
-which the row SRF-COLLECTIONROLEDOC-1 of [the fix run](security-fixes-plan.md) builds.
+and H-5177, which SRF-COLLECTIONROLEDOC-1 closes with chain 85.
 
 **Built otherwise than planned, with chain 51:** GAP-8 changes no product code. The plan's premise had not held since
 [Q-VULN-130](../../spec/vulnerability-scanning.md#q-vuln-130--every-change-of-the-evaluation-that-sets-a-download-block-records-vulnerabilityfindingstatus_changed-with-block-set-its-cause-and-the-journal-entry):
@@ -330,7 +331,7 @@ corrected sentences the code does not bear. With them the documentation lane is 
 repository's index job and not in a job of its own, so that no build meets a half-moved repository (Q-RPM-35380), and bounds the
 cuts at three per replica (Q-RPM-35381). What H-4182 said of a cut file above the cache's bound is by design and stands in that
 decision. GAP-32 narrows H-3022, where the plan said it closes it: two limits of a remote have a default of the server's that
-may be a number, so the code cannot clear them. A stored secret carries the version its writer gave (Q-TFP-7780), and it opens
+may be a number, so the code cannot clear them; SRF-TFNOPACE-1 closes it with chain 85. A stored secret carries the version its writer gave (Q-TFP-7780), and it opens
 [H-5183](../../spec/terraform-provider.md#h-5183--a-secret-replaced-under-the-same-version-is-no-drift): a secret replaced under the same version shows no drift. The plan had no migration
 for the theme's marker; it has one, 00394.
 
@@ -409,7 +410,7 @@ when a file of it is first asked for (Q-CONDA-28100). H-5015 keeps its title wit
 all formats together, and a part that passes the bound itself, which is dormant. Of GAP-43a the first change landed: the
 RateLimit field of a request that a download limit or a block refuses names no longer a wait than its `Retry-After` on the paths
 of NuGet and Ansible Galaxy. It narrows H-2275 where the plan said that it closes it, since the fields of an upload and of an
-endpoint's class are written elsewhere (SRF-RATELIMITCLASSES-1 of [the fix run](security-fixes-plan.md#the-queue)).
+endpoint's class are written elsewhere; SRF-RATELIMITCLASSES-1 closes it with chain 85.
 
 **Built otherwise than planned, with chain 61:** GAP-51b closes H-4055, and a record of a classic Conda index that does not read
 costs only itself. Its file name still counts for the repository that lists it, so a virtual repository serves no other member's
@@ -439,7 +440,7 @@ with the upload's own folder and those the remote names (Q-APK-8190, Q-APK-8260)
 (Q-REPO-8170), and one that could not be settled is not asked for again for the time the answer named (Q-REPO-8240). A restore
 from the trash hands the check the path of its first file, so it is compared like an upload of that file (Q-STOR-8240). The
 format contract rises to version 40 (ADR-945, ADR-946), which the plan did not say. Three limits have a heading of their own: a
-stored index is not renewed for the check (`H-5204`), and a Conda channel or an Alpine folder that never settles keeps first
+stored index was not renewed for the check until chain 85 (`H-5204`, SRF-SHADOWINDEXAGE-1), and a Conda channel or an Alpine folder that never settles keeps first
 uploads undetermined (`H-5208`, `H-5210`; narrower since SRF-SHADOWFORBIDDEN-1, chain 83). After a restore an Alpine remote
 stays open where its list of folders is not the one a change since the backup set, and the replay reports the list; only a
 mirror that would keep a folder taken off since is disabled (Q-REPO-8300). What is left are rows of
@@ -583,7 +584,7 @@ its own set. All times are estimates [I] until the package has run them.
 | ID | Name | Gaps | Days [I] | Depends on | Not at once with |
 |---|---|---|---|---|---|
 | **B** | **Correctness and availability** | | | | |
-| [GAP-43](#gap-43--bastion-small) | BASTION-SMALL | H-2276 (H-2544 closed and H-2275 narrowed by GAP-43a) | 1.5 | — | — |
+| [GAP-43](#gap-43--bastion-small) | BASTION-SMALL | H-2276 (H-2544 closed by GAP-43a, H-2275 after it) | 1.5 | — | — |
 | **C** | **CI and tests** | | | | |
 | [GAP-64](#gap-64--proofs-and-measurements) | PROOFS-AND-MEASUREMENTS | H-3923 (narrowed), H-2497, H-2264 | 2 | — | — |
 
@@ -599,9 +600,9 @@ All the packages of this tier, GAP-1 to GAP-41, have landed, GAP-22 with its fir
 
 Three small Bastion and limits fixes.
 
-- **Closes:** H-2544 (closed by GAP-43a with chain 62), [H-2276](../../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults). **Narrows:** [H-2275](../../spec/bastion.md#h-2275--the-ratelimit-field-of-the-write-and-endpoint-classes-names-more-than-a-nuget-or-galaxy-clients-longest-wait).
+- **Closes:** H-2544 (closed by GAP-43a with chain 62), [H-2276](../../spec/bastion.md#h-2276--a-dotnet-restore-of-more-than-1000-packages-from-one-address-meets-the-edges-defaults). H-2275, which it narrowed, is closed by SRF-RATELIMITCLASSES-1 with chain 85.
 - **Cut on 2026-12-28:** GAP-43a is the two changes of the code (H-2544, H-2275), GAP-43b the measurement (H-2276).
-- **Landed, the first change of GAP-43a** (R-LIM-020), with chain 60: the `t` of the download limits' RateLimit members, a block's included, is at most the longest wait the path's format declares, as `Retry-After` is. The fields of an upload and of an endpoint's class are left (SRF-RATELIMITCLASSES-1).
+- **Landed, the first change of GAP-43a** (R-LIM-020), with chain 60: the `t` of the download limits' RateLimit members, a block's included, is at most the longest wait the path's format declares, as `Retry-After` is. The fields of an upload and of an endpoint's class followed with chain 85 (SRF-RATELIMITCLASSES-1, Q-LIM-45400).
 - **Landed, the second change of GAP-43a** (Q-OCI-29060), with chain 62, together with SRF-SPELLEDMEMBER-1 and
   SRF-SPELLEDGUARD-1: it closes H-2544. A rule on the virtual repository is read, for each member, in that member's own names,
   and a claim and a pin rule named an image as it is typed until SRF-SPELLEDCLAIM-1 (`H-5198`; `H-5203` is closed with chain
