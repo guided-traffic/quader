@@ -173,6 +173,18 @@ UPDATE signatures u SET due = true, priority = 3, attempts = 0, not_before = now
   FROM held
  WHERE u.id = held.id AND NOT held.due;
 
+-- name: SignatureRecheckAttached :execrows
+-- The signatures of a batch that a remote whose upstream keys their check reads (SignatureKeyRemotes) attaches for the first time, due
+-- again at discovery's priority where no known key verified them or a key refuted them (R-SIG-006, Q-SIG-81550): the next check reads
+-- that remote's keys too. It reads no setting, so it needs no order with a save: a remote without a key costs one check that ends as
+-- before. It runs before the batch's attachments are written; the rows are the batch's, which its insert holds (SignatureInsertRows).
+UPDATE signatures s SET due = true, priority = 3, attempts = 0, not_before = now()
+ WHERE s.id = ANY(sqlc.arg(signature_ids)::bigint[]) AND NOT s.due
+   AND (s.state = 'no_key' OR (s.state = 'invalid' AND s.reason = 'signature_mismatch'))
+   AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = sqlc.arg(repo_id)::bigint AND r.class = 'remote'
+                  AND r.format IN ('deb', 'rpm', 'apk', 'npm', 'terraform', 'vsx'))
+   AND NOT EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = sqlc.arg(repo_id)::bigint);
+
 -- name: SignatureKeyRemotes :many
 -- The remote repositories that attach a signature and whose upstream keys its check reads (SignatureUpstreamKeys), in id order.
 SELECT DISTINCT r.id

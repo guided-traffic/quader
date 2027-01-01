@@ -14328,3 +14328,13 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `terraformremote` | in the existing `TestR_TF_016_TheUpstreamsSignatureIsKeptAsARegistrySignature`: another platform's answer and zip, the signature checked again | under 1 s more | a zip of a few hundred bytes | the `integration` leg under 1 s |
 
 With 25 formats the same, and one unit case more for a format whose remote stores its upstream's keys.
+
+## 936. What the check of a signature a further remote attaches adds (SRF-ATTACHKEYSRECHECK-1, 2027-01-01)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `signatures` | `TestR_SIG_006_AFirstAttachmentInARemoteWithUpstreamKeysHasTheSignatureCheckedAgain` | 4 to 8 s on a loaded machine, most of it the start of the stack | the committed fixtures, 16 KB, rows of bytes | the `integration` leg 3 to 8 s |
+
+With 25 formats the same: the statement is every format's, and the table of formats holds one row per kind of repository.

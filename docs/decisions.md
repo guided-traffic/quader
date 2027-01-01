@@ -24425,10 +24425,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-331 questions on [spec/signatures.md](spec/signatures.md).
+332 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 331 questions</summary>
+<summary>Q-SIG: 332 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24763,6 +24763,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-80730](spec/signatures.md#q-sig-80730--keys-a-remote-stores-with-other-content-have-its-signatures-checked-again) | Keys a remote stores with other content have its signatures checked again | Decided by the development agent on 2027-01-01 (package SRF-STOREDKEYSRECHECK-1) | (a), with the states of [Q-SIG-80720](spec/signatures.md#q-sig-80720--a-change-of-a-remotes-upstream-keys-has-its-signatures-checked-again). | — |
 | [Q-SIG-80740](spec/signatures.md#q-sig-80740--a-line-of-the-replay-names-the-anchor-with-its-scope-or-project-and-prints-the-journaled-state-without-a-certificate-or-a-key) | A line of the replay names the anchor with its scope or project and prints the journaled state without a certificate or a key | Decided by the development agent on 2026-12-29 | — | — |
 | [Q-SIG-80750](spec/signatures.md#q-sig-80750--the-replay-keeps-the-switch-of-a-shipped-anchor-found-by-its-key) | The replay keeps the switch of a shipped anchor, found by its key | Decided by the development agent on 2026-12-29 | (a) The replay finds the anchor by its scope and key and stores the release's, switched off, where none stands | — |
+| [Q-SIG-81550](spec/signatures.md#q-sig-81550--a-first-attachment-in-a-remote-with-upstream-keys-has-the-signature-checked-again) | A first attachment in a remote with upstream keys has the signature checked again | Decided by the development agent on 2027-01-01 (package SRF-ATTACHKEYSRECHECK-1) | (a), at discovery's priority. | — |
 
 </details>
 

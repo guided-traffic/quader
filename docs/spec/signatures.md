@@ -401,7 +401,10 @@ The integrity check runs in the worker with libraries in process (R-SIG-014), on
   key refuted. A `valid` one stays. A verdict is written only under the upstream keys it was checked with
   ([Q-SIG-80720](#q-sig-80720--a-change-of-a-remotes-upstream-keys-has-its-signatures-checked-again)). A keys document of an npm remote, or
   a Terraform remote's download answer, that is stored with other content does the same for the signatures it can decide
-  ([Q-SIG-80730](#q-sig-80730--keys-a-remote-stores-with-other-content-have-its-signatures-checked-again)).
+  ([Q-SIG-80730](#q-sig-80730--keys-a-remote-stores-with-other-content-have-its-signatures-checked-again)). A remote whose upstream keys
+  the check reads and that attaches a signature for the first time has it checked again where it is `no_key` or `invalid` with
+  `signature_mismatch`, with every part of its object; attaching it again changes nothing
+  ([Q-SIG-81550](#q-sig-81550--a-first-attachment-in-a-remote-with-upstream-keys-has-the-signature-checked-again)).
 - **The committed digest is kept** ([Q-SIG-23](#q-sig-23--a-keyless-scheme-keeps-the-digest-its-signature-commits-to)). For a keyless
   scheme the read computes the digest the signature commits to (for OpenPGP the hash of the content and the packet's trailer, for npm the
   hash of the message, for `apk-rsa` the hash of the control member) and stores it in `signed_digest`; an anchor added later checks the signature against it without reading the
@@ -716,7 +719,7 @@ process, no tool binary and no new Deployment. The shape is the malware scanning
   as its commit did and records at priority 3; a file Quader derived is not asked.
 - **Order.** A row is due while `due` is set; the job takes due rows whose `not_before` has passed by `priority` (0: a client's upload,
   whose publisher looks for the badge; 1: a fill, a pass or a background fetch; 2: a subject that arrived after its signature; 3: discovery,
-  the daily retry of `failed` and a signature a change of a remote's upstream keys has checked again, Q-SIG-80720, Q-SIG-80730), then `not_before`, with `signatures.concurrency` (default 4) checks in flight.
+  the daily retry of `failed` and a signature a change of a remote's upstream keys or its first attachment in a remote has checked again, Q-SIG-80720, Q-SIG-80730, Q-SIG-81550), then `not_before`, with `signatures.concurrency` (default 4) checks in flight.
 - **Attempts.** A check that could not run (the object store, a timeout, a layer of an OCI signature manifest or an OCI chart's provenance
   layer not stored yet, [formats/oci.md](formats/oci.md#q-oci-335--a-provenance-layer-not-stored-yet-is-a-check-that-could-not-run)
   Q-OCI-335; an object a format named before it stored it, which the job finds by the object having no bytes of its own and no blob row,
@@ -10566,6 +10569,32 @@ stored keys afterwards (`KeysInForce`); the store of a VS Code extension's key d
 [signatures.sql](../../internal/meta/postgres/queries/signatures.sql), `RecheckStoredKeys` of
 [checks.go](../../internal/signatures/store/checks.go), `KeysStored` of the ports of [npm](../../internal/formats/npm/store.go) and
 [Terraform](../../internal/formats/terraform/port_remote.go), called by their `OnFill`.
+
+### Q-SIG-81550 · A first attachment in a remote with upstream keys has the signature checked again
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-ATTACHKEYSRECHECK-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: a signature is stored once for all repositories (Q-SIG-21), and its check reads the keys of the remotes that attach it.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The first attachment in a remote whose upstream keys the check reads makes `no_key` and `signature_mismatch` due, whatever keys the remote holds (chosen) | The state follows the keys in force whichever way a key reaches a signature; it reads no setting, so it needs no order with a save | One check more at a first attachment, also for a remote without a key |
+| (b) Only where the remote holds a key | No check without a key | The fill would have to share the settings' lock after the signature's row |
+| (c) A verdict per repository | Each remote its own | Q-SIG-21 the other way round |
+
+**Choice:** (a), at discovery's priority.
+
+| Attached by | What is checked again |
+|---|---|
+| a batch of a Debian, RPM, Alpine, npm, Terraform or VS Code extension remote that held none of the signature | the signature |
+| the check of an object's first part, which copies its attachments to the other parts | each other part that remote held none of |
+| the same remote again, a local repository, a remote of another format | nothing |
+
+**Applied in the spec:** R-SIG-006. Built: the queries `SignatureRecheckAttached` of
+[signatures.sql](../../internal/meta/postgres/queries/signatures.sql) and `SignatureCopyPartAttachments` of
+[signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql), called by `Record` of
+[store.go](../../internal/signatures/store/store.go) and `AddParts` of [checks.go](../../internal/signatures/store/checks.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

@@ -311,16 +311,25 @@ ON CONFLICT (object_sha256, part, subject_sha256, subject_name, publisher) DO NO
 
 -- name: SignatureCopyPartAttachments :execrows
 -- The attachments of a part-0 row, made for the rows of the object's other parts against the same subject, subject name and publisher
--- statement.
-INSERT INTO signature_attachments (repo_id, signature_id, location, item_id, source, name)
-SELECT a.repo_id, n.id, a.location, a.item_id, a.source, a.name
-  FROM signatures s
-  JOIN signature_attachments a ON a.signature_id = s.id
-  JOIN signatures n ON n.object_sha256 = s.object_sha256 AND n.subject_sha256 = s.subject_sha256
-                   AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.publisher IS NOT DISTINCT FROM s.publisher
-                   AND n.part BETWEEN 1 AND sqlc.arg(parts)::int - 1
- WHERE s.id = sqlc.arg(id)::bigint
-ON CONFLICT (repo_id, signature_id, location) DO NOTHING;
+-- statement. A part this attaches in a remote whose upstream keys its check reads (SignatureKeyRemotes), and that held none of it, is due
+-- again at discovery's priority where no known key verified it or a key refuted it (R-SIG-006, Q-SIG-81550); it answers the parts made
+-- due. The update reads the attachments as they were before the copy.
+WITH copied AS (
+     INSERT INTO signature_attachments (repo_id, signature_id, location, item_id, source, name)
+     SELECT a.repo_id, n.id, a.location, a.item_id, a.source, a.name
+       FROM signatures s
+       JOIN signature_attachments a ON a.signature_id = s.id
+       JOIN signatures n ON n.object_sha256 = s.object_sha256 AND n.subject_sha256 = s.subject_sha256
+                        AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.publisher IS NOT DISTINCT FROM s.publisher
+                        AND n.part BETWEEN 1 AND sqlc.arg(parts)::int - 1
+      WHERE s.id = sqlc.arg(id)::bigint
+     ON CONFLICT (repo_id, signature_id, location) DO NOTHING
+  RETURNING signature_id, repo_id)
+UPDATE signatures p SET due = true, priority = 3, attempts = 0, not_before = now()
+ WHERE NOT p.due AND (p.state = 'no_key' OR (p.state = 'invalid' AND p.reason = 'signature_mismatch'))
+   AND EXISTS (SELECT 1 FROM copied c JOIN repositories r ON r.id = c.repo_id
+                WHERE c.signature_id = p.id AND r.class = 'remote' AND r.format IN ('deb', 'rpm', 'apk', 'npm', 'terraform', 'vsx')
+                  AND NOT EXISTS (SELECT 1 FROM signature_attachments o WHERE o.signature_id = p.id AND o.repo_id = c.repo_id));
 
 -- name: SignatureInvalidDetails :one
 -- What the event signature.invalid names (R-SIG-039): the object, the subject, the scheme, the role, the reason, the signer, the

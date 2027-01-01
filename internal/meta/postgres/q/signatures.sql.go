@@ -829,6 +829,32 @@ func (q *Queries) SignatureOrigin(ctx context.Context, itemID int64) ([]Signatur
 	return items, nil
 }
 
+const signatureRecheckAttached = `-- name: SignatureRecheckAttached :execrows
+UPDATE signatures s SET due = true, priority = 3, attempts = 0, not_before = now()
+ WHERE s.id = ANY($1::bigint[]) AND NOT s.due
+   AND (s.state = 'no_key' OR (s.state = 'invalid' AND s.reason = 'signature_mismatch'))
+   AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = $2::bigint AND r.class = 'remote'
+                  AND r.format IN ('deb', 'rpm', 'apk', 'npm', 'terraform', 'vsx'))
+   AND NOT EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = $2::bigint)
+`
+
+type SignatureRecheckAttachedParams struct {
+	SignatureIds []int64
+	RepoID       int64
+}
+
+// The signatures of a batch that a remote whose upstream keys their check reads (SignatureKeyRemotes) attaches for the first time, due
+// again at discovery's priority where no known key verified them or a key refuted them (R-SIG-006, Q-SIG-81550): the next check reads
+// that remote's keys too. It reads no setting, so it needs no order with a save: a remote without a key costs one check that ends as
+// before. It runs before the batch's attachments are written; the rows are the batch's, which its insert holds (SignatureInsertRows).
+func (q *Queries) SignatureRecheckAttached(ctx context.Context, arg SignatureRecheckAttachedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, signatureRecheckAttached, arg.SignatureIds, arg.RepoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const signatureRecheckRenamed = `-- name: SignatureRecheckRenamed :many
 UPDATE signatures
    SET state = 'pending', reason = NULL, evidence = NULL, predicate_type = NULL, signer = NULL, key_ids = '{}', claimed_at = NULL,

@@ -598,15 +598,22 @@ func (q *Queries) SignatureBlocks(ctx context.Context, ids []int64) ([]Signature
 }
 
 const signatureCopyPartAttachments = `-- name: SignatureCopyPartAttachments :execrows
-INSERT INTO signature_attachments (repo_id, signature_id, location, item_id, source, name)
-SELECT a.repo_id, n.id, a.location, a.item_id, a.source, a.name
-  FROM signatures s
-  JOIN signature_attachments a ON a.signature_id = s.id
-  JOIN signatures n ON n.object_sha256 = s.object_sha256 AND n.subject_sha256 = s.subject_sha256
-                   AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.publisher IS NOT DISTINCT FROM s.publisher
-                   AND n.part BETWEEN 1 AND $1::int - 1
- WHERE s.id = $2::bigint
-ON CONFLICT (repo_id, signature_id, location) DO NOTHING
+WITH copied AS (
+     INSERT INTO signature_attachments (repo_id, signature_id, location, item_id, source, name)
+     SELECT a.repo_id, n.id, a.location, a.item_id, a.source, a.name
+       FROM signatures s
+       JOIN signature_attachments a ON a.signature_id = s.id
+       JOIN signatures n ON n.object_sha256 = s.object_sha256 AND n.subject_sha256 = s.subject_sha256
+                        AND n.subject_name IS NOT DISTINCT FROM s.subject_name AND n.publisher IS NOT DISTINCT FROM s.publisher
+                        AND n.part BETWEEN 1 AND $1::int - 1
+      WHERE s.id = $2::bigint
+     ON CONFLICT (repo_id, signature_id, location) DO NOTHING
+  RETURNING signature_id, repo_id)
+UPDATE signatures p SET due = true, priority = 3, attempts = 0, not_before = now()
+ WHERE NOT p.due AND (p.state = 'no_key' OR (p.state = 'invalid' AND p.reason = 'signature_mismatch'))
+   AND EXISTS (SELECT 1 FROM copied c JOIN repositories r ON r.id = c.repo_id
+                WHERE c.signature_id = p.id AND r.class = 'remote' AND r.format IN ('deb', 'rpm', 'apk', 'npm', 'terraform', 'vsx')
+                  AND NOT EXISTS (SELECT 1 FROM signature_attachments o WHERE o.signature_id = p.id AND o.repo_id = c.repo_id))
 `
 
 type SignatureCopyPartAttachmentsParams struct {
@@ -615,7 +622,9 @@ type SignatureCopyPartAttachmentsParams struct {
 }
 
 // The attachments of a part-0 row, made for the rows of the object's other parts against the same subject, subject name and publisher
-// statement.
+// statement. A part this attaches in a remote whose upstream keys its check reads (SignatureKeyRemotes), and that held none of it, is due
+// again at discovery's priority where no known key verified it or a key refuted it (R-SIG-006, Q-SIG-81550); it answers the parts made
+// due. The update reads the attachments as they were before the copy.
 func (q *Queries) SignatureCopyPartAttachments(ctx context.Context, arg SignatureCopyPartAttachmentsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, signatureCopyPartAttachments, arg.Parts, arg.ID)
 	if err != nil {
