@@ -14533,3 +14533,19 @@ Measured [V].
 | Unit, `internal/formats/nuget/remote` | one list more in the three tests over every foreign list | under 0.1 s, 1.8 s under the race detector | 1,001 empty entries, and 1 MB of them | 1.8 s |
 
 With 25 formats the same: NuGet's packages alone.
+
+## 954. What the arrays of a joblib file add to the model check's tests (SRF-JOBLIBFOREST-1, 2027-01-01)
+
+Measured [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/malware/modelcheck` | `TestR_MAL_044_AFileMayHoldMoreArraysThanTheWalkHasRoomFor` | 0.02 s, 0.7 s under the race detector | 4,096 arrays of one element, streamed, twice | 0.7 s |
+| Unit, the same | `TestR_MAL_044_WhatAnArrayWasReadByDescribesNoOther` | under 0.01 s | one or two arrays each | none measurable |
+| Unit, the same | `TestR_MAL_044_WhatIsGivenBackIsNotHeld` | 0.01 s, 0.4 s under the race detector | 1,024 arrays, 300 KB | 0.4 s |
+| Unit, the same | the case "joblib's arrays" of `TestR_MAL_044_TheWalkCountsWhatItKeeps` | 0.01 s, 0.4 s under the race detector | 4,096 arrays, streamed | 0.4 s |
+
+Run once by hand, no test: a generated stream of 200,000 arrays of one element and nothing else, no forest and none of a tree's objects
+(11 MB), is `clean` after 0.9 s, both readings together.
+
+With 25 formats the same: the model check's package alone.
