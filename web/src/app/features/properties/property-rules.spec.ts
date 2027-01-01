@@ -33,6 +33,13 @@ describe("The rules of an item's properties in the editor (R-STOR-020)", () => {
     expect(valueProblem('x'.repeat(2401))).toBe('long');
   });
 
+  it('R-STOR-020 counts the characters of a key and of a value as the server does: an emoji is one', () => {
+    for (const n of [200, 255]) expect(keyProblem('🧱'.repeat(n), FAKE_RESERVED, [])).toBeNull();
+    expect(keyProblem('🧱'.repeat(256), FAKE_RESERVED, [])).toBe('long');
+    expect(valueProblem('🧱'.repeat(2400))).toBeNull();
+    expect(valueProblem('🧱'.repeat(2401))).toBe('long');
+  });
+
   it('R-STOR-020 refuses a key for what a reader does not see in it, as the server does (key.cases.json)', () => {
     const problem = { not_displayed: 'character', space: 'space', '': null } as const;
     expect(keyCases.length).toBeGreaterThanOrEqual(30);

@@ -14715,3 +14715,8 @@ Measured [V].
 | Renders | one state of `admin-endpoint` at 1,440 and 390 px, and its German pass | 4 s in English, 7 s the screen in German | one answer made in the browser, 20 names | `ui-layout`: less than those times, in one of its parts |
 
 With 25 formats the same: an endpoint's configuration knows no format.
+
+## 971. What the count of characters in the property editor adds (SRF-KEYLENGTH-1, 2027-01-01)
+
+One web unit case more in `property-rules.spec.ts`, milliseconds, five texts made in the test; no CI leg gains a measurable time. With 25
+formats the same.

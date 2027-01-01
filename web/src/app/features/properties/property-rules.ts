@@ -1,4 +1,5 @@
 import type { PropertiesPatch, PropertyDefinition, RepositoryPropertySet } from '../../api/properties-api';
+import { characters } from '../../shared/ui/search-text';
 
 /*
  * The rules of an item's properties as the editor checks them before the server does (storage.md R-STOR-020): a key of 1 to 255
@@ -72,7 +73,7 @@ export type KeyProblem = 'empty' | 'long' | 'character' | 'space' | 'reserved' |
 
 export function keyProblem(key: string, prefixes: readonly string[], others: readonly string[]): KeyProblem | null {
   if (key === '') return 'empty';
-  if (key.length > KEY_MAX) return 'long';
+  if (characters(key) > KEY_MAX) return 'long';
   if (KEY_FORBIDDEN.test(key) || KEY_HIDDEN.test(key)) return 'character';
   if (KEY_SPACE_AT_END.test(key)) return 'space';
   if (reservedPrefixOf(key, prefixes) !== null) return 'reserved';
@@ -83,7 +84,7 @@ export function keyProblem(key: string, prefixes: readonly string[], others: rea
 export type ValueProblem = 'long' | 'character';
 
 export function valueProblem(value: string): ValueProblem | null {
-  if (value.length > VALUE_MAX) return 'long';
+  if (characters(value) > VALUE_MAX) return 'long';
   if (VALUE_CONTROL.test(value)) return 'character';
   return null;
 }
