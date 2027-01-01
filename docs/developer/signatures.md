@@ -348,7 +348,7 @@ package 2's ([below](#stage-3-package-2-releases-previews-and-the-api-built)); t
 
 | What | Where |
 |---|---|
-| The member: `repository.SignatureSettings.OnlyVerified` and `.Anchors`, the snapshot's `Repository.SignatureGate()`, `validateSignatures` (Debian: 422 with the reason `not_for_kind`; the references' form, at most 32), `checkSignatureAnchors` (a reference a write adds must name an anchor of the scope, `SignatureGateAnchorRefs`), `weakenedSignatures` (`403 signature_weakening_refused` for an Owner, `block: lifted`), the part `signatures` of `repository.narrowed` and its replay | [document.go](../../internal/repository/document.go), [validate.go](../../internal/repository/validate.go), [delegated.go](../../internal/repository/delegated.go), [narrowed.go](../../internal/repository/narrowed.go), [journal_replay.go](../../internal/repository/journal_replay.go) |
+| The member: `repository.SignatureSettings.OnlyVerified` and `.Anchors`, the snapshot's `Repository.SignatureGate()`, `validateSignatures` (Debian: 422 with the reason `not_for_kind`; the references' form, at most 32), `checkSignatureAnchors` (a reference a write adds must name an anchor of the scope that is no timestamping authority, `SignatureGateAnchorRefs`), `weakenedSignatures` (`403 signature_weakening_refused` for an Owner, `block: lifted`), the part `signatures` of `repository.narrowed` and its replay | [document.go](../../internal/repository/document.go), [validate.go](../../internal/repository/validate.go), [delegated.go](../../internal/repository/delegated.go), [narrowed.go](../../internal/repository/narrowed.go), [journal_replay.go](../../internal/repository/journal_replay.go) |
 | The order of a change and the replay's narrower, with no import of the module | [gateset/setting.go](../../internal/signatures/gateset/setting.go) |
 | The decision of one gate (`Judge`), the replica's snapshot and the subtraction of a narrowing (`Snapshot.Subtract`, `Chosen`) | [gate/decide.go](../../internal/signatures/gate/decide.go), [gate/snapshot.go](../../internal/signatures/gate/snapshot.go) |
 | The gate of the serve points: `Applies`, `Decide`, `Refuse`, `Check`, the answers, the event and the list of refused downloads, `WriterRead` (the trace of a writer's read, Q-SIG-240), `Signal`, `Stop`; the wait (`Begin`, `Wait`); the metrics | [gate/gate.go](../../internal/signatures/gate/gate.go), [gate/wait.go](../../internal/signatures/gate/wait.go), [gate/metrics.go](../../internal/signatures/gate/metrics.go) |
@@ -373,13 +373,15 @@ package 2's ([below](#stage-3-package-2-releases-previews-and-the-api-built)); t
 3. **Which gates?** The addressed repository's in its view (itself, or for a virtual repository its members the caller may read) and its
    project's scope, and the holder's in its own; the first refusal names the reason, else any pending one waits.
 4. **The rows.** `SignatureGateRows` reads the counting signatures (publisher, provenance) of the digests attached in the view with their
-   trust row of the scope (the project's, else the installation's) and whether Quader issued the signature itself (`signatures.identity_id`
+   trust row of the scope (the project's, and beside it the installation's as `Row.Installation`; else the installation's) and whether Quader issued the signature itself (`signatures.identity_id`
    set, `Row.Issued`) and is past the end date its signer set (`signature_expired`, `Row.Expired`); `SignatureGateFetches` the state of a remote's background fetch.
    `Snapshot.Subtract` takes from a row the anchors no longer in force or narrowed after it and applies a block created after it;
    `Snapshot.ProofStands` holds a row that would pass while none of the timestamping anchors it names stands (pending); a widening
    waits for the trust job.
 5. **The decision.** `Judge`: a signature Quader issued itself counts for nothing (R-SIG-062); one past its end date is refused as
-   `untrusted`, whatever its trust row says (Q-SIG-28240); one passing signature of one digest passes;
+   `untrusted`, whatever its trust row says (Q-SIG-28240). With chosen anchors a project's row whose time no authority of the installation
+   proves (`Snapshot.InstallationProofStands`) counts for the project's chosen anchors alone. Where the project's row does not
+   pass, the installation's row decides for the installation's chosen anchors, and a missing one waits (Q-SIG-154460). One passing signature of one digest passes;
    a pending check or a due fetch waits; else the first reason of `blocked`, `invalid`, `not_chosen`, `untrusted`, `not_checked`, else
    `missing`.
 

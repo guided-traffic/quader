@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"unicode/utf8"
@@ -370,9 +371,10 @@ func validateSignatures(v *validation, info catalog.Entry, d *Document, na func(
 	}
 }
 
-// checkSignatureAnchors refuses a reference of the member signatures.anchors that names no anchor of the repository's scope (R-SIG-061):
-// 422 invalid_value (reason unknown) at its index. Only the references a write adds are checked: a reference to an anchor removed since it was stored
-// stays and matches nothing (fail closed).
+// checkSignatureAnchors refuses a reference of the member signatures.anchors that names no anchor of the repository's scope, or a
+// timestamping authority, which knows no signer (R-SIG-061): 422 invalid_value (reason unknown, not_for_kind) at its index. Only the
+// references a write adds are checked: a reference to an anchor removed since it was stored, or one that became an authority, stays and
+// matches nothing (fail closed).
 func checkSignatureAnchors(ctx context.Context, qs *q.Queries, v *validation, project string, cur, nd *Document) error {
 	if nd.Signatures == nil || len(nd.Signatures.Anchors) == 0 {
 		return nil
@@ -383,29 +385,38 @@ func checkSignatureAnchors(ctx context.Context, qs *q.Queries, v *validation, pr
 			kept[r] = true
 		}
 	}
-	var known map[string]bool
+	added := map[int]string{}
 	for i, ref := range nd.Signatures.Anchors {
-		if kept[ref] {
-			continue
-		}
-		if _, _, ok := gateset.ParseRef(ref); !ok {
-			continue // refused by validateSignatures
-		}
-		if known == nil {
-			refs, err := qs.SignatureGateAnchorRefs(ctx, project)
-			if err != nil {
-				return err
-			}
-			known = make(map[string]bool, len(refs))
-			for _, r := range refs {
-				known[r] = true
-			}
-		}
-		if !known[ref] {
-			v.put(errs.InvalidValue(fmt.Sprintf("/signatures/anchors/%d", i), errs.ReasonUnknown, "no trust anchor "+ref+" exists in the repository's scope"))
+		if _, _, ok := gateset.ParseRef(ref); ok && !kept[ref] { // another form is refused by validateSignatures
+			added[i] = ref
 		}
 	}
+	if len(added) == 0 {
+		return nil
+	}
+	anchors, err := qs.SignatureGateAnchorRefs(ctx, project)
+	if err != nil {
+		return err
+	}
+	refuseSignatureAnchors(v, added, anchors)
 	return nil
+}
+
+// refuseSignatureAnchors holds the references a write adds, by their index, to the anchors of the repository's scope.
+func refuseSignatureAnchors(v *validation, added map[int]string, anchors []q.SignatureGateAnchorRefsRow) {
+	authority := make(map[string]bool, len(anchors))
+	for _, a := range anchors {
+		authority[a.Ref] = a.Authority
+	}
+	for _, i := range slices.Sorted(maps.Keys(added)) {
+		ref, at := added[i], fmt.Sprintf("/signatures/anchors/%d", i)
+		switch timestamps, known := authority[ref]; {
+		case !known:
+			v.put(errs.InvalidValue(at, errs.ReasonUnknown, "no trust anchor "+ref+" exists in the repository's scope"))
+		case timestamps:
+			v.put(errs.InvalidValue(at, errs.ReasonNotForKind, "the trust anchor "+ref+" is a timestamping authority: it proves a time and knows no signer"))
+		}
+	}
 }
 
 // validateVulnerabilities checks the member `vulnerabilities` (R-VULN-002, Q-VULN-26): it applies to local and remote

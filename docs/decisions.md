@@ -24607,10 +24607,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-347 questions on [spec/signatures.md](spec/signatures.md).
+348 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 347 questions</summary>
+<summary>Q-SIG: 348 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24814,7 +24814,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-219](spec/signatures.md#q-sig-219--a-remotes-version-reads-the-document-it-holds-the-version-as) | A remote's version reads the document it holds the version as | Decided by the development agent | (a). npm's, NuGet's, Ansible's and Debian's remotes hold a version's file as an item and needed no change; the generic format has no remote class; a virtual repository shows the union of its members, a remote member now included. | — |
 | [Q-SIG-223](spec/signatures.md#q-sig-223--the-section-reads-the-preview-when-it-opens-and-learns-from-it-that-the-checks-are-off) | The section reads the preview when it opens and learns from it that the checks are off | Decided by the development agent | (a) The preview is read whenever the section opens, the gate on or off; its `409 signatures_not_enabled` says the checks are off; with the gate off the line reads "Switched on with the stored anchors: …" | — |
 | [Q-SIG-224](spec/signatures.md#q-sig-224--a-writer-who-may-not-weaken-gets-the-narrowings-as-controls-and-the-rest-read-only) | A writer who may not weaken gets the narrowings as controls and the rest read-only | Decided by the development agent | (a), with the sentence "Only an administrator or someone who triages security findings can loosen this." One **Save changes** writes the gate and a remote's fetch; a narrowing whose preview refuses anything asks first. | — |
-| [Q-SIG-225](spec/signatures.md#q-sig-225--the-anchors-offered-are-the-projects-list-and-for-settingsread-the-installations-own) | The anchors offered are the project's list and, for `settings:read`, the installation's own | Decided by the development agent | (a) The project's list for everyone, the installation's own list (switched-off anchors too) for the holder of `settings:read`; a stored reference neither names is **Trust anchor not in use (removed or switched off)** | — |
+| [Q-SIG-225](spec/signatures.md#q-sig-225--the-anchors-offered-are-the-projects-list-and-for-settingsread-the-installations-own) | The anchors offered are the project's list and, for `settings:read`, the installation's own | Decided by the development agent | (a) The project's list for everyone, the installation's own list (switched-off anchors too) for the holder of `settings:read`; a stored reference neither names is **Trust anchor not in use (removed, switched off or a timestamping authority)** | — |
 | [Q-SIG-226](spec/signatures.md#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it) | An image's platforms are said to pass through their index where the answer decides it | Decided by the development agent | (a); the development agent would take (c) when a team asks why a platform passes that the screen does not show. | — |
 | [Q-SIG-227](spec/signatures.md#q-sig-227--the-section-releases-lists-one-repositorys-releases) | The section Releases lists one repository's releases | Decided by the development agent | (a) The section asks for a repository (the view's repository filter by default) and lists its releases; a release's artifact is named where a refused download of the same bytes shows it | — |
 | [Q-SIG-228](spec/signatures.md#q-sig-228--the-client-setups-line-is-read-from-the-full-repository-document) | The client setup's line is read from the full repository document | Decided by the development agent | (a), and since 2026-11-28 (b) for the sentence alone: the reduced view carries `signatureGate`, the effective `onlyVerified`, so every reader setting up a client learns of the gate; the anchors stay the writer's, also in the answers of an artifact's signatures (Q-SIG-2080). | — |
@@ -24961,6 +24961,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-139341](spec/signatures.md#q-sig-139341--a-trust-row-says-what-its-time-rests-on-or-is-not-written) | A trust row says what its time rests on, or is not written | Decided by the development agent on 2027-01-01 | (a) The migration removes every trust row, and the column has no default, so a write that does not name it fails | — |
 | [Q-SIG-139350](spec/signatures.md#q-sig-139350--a-timestamping-authority-counts-the-signatures-whose-time-it-proved) | A timestamping authority counts the signatures whose time it proved | Decided by the development agent on 2027-01-01 | (a) Both read the rows by either list of anchors; where a counted artifact waits for a new judgement the impact is an upper bound | — |
 | [Q-SIG-139600](spec/signatures.md#q-sig-139600--the-words-and-names-in-the-signature-settings-are-told-to-an-internal-caller-only) | The words and names in the signature settings are told to an internal caller only | Decided by the development agent on 2027-01-02 (package SRF-ANCHORNOTE-1) | (a), for `note` and `createdBy` of an installation's anchor, `updatedBy` of the signature settings and `createdBy` of a signing identity. | — |
+| [Q-SIG-154460](spec/signatures.md#q-sig-154460--a-projects-timestamping-authority-counts-for-the-projects-chosen-anchors) | A project's timestamping authority counts for the project's chosen anchors | Decided by the development agent on 2027-01-01 | (b) A project's row whose time only the project proves counts for the project's chosen anchors; the installation's row decides for the others; an authority is no reference | — |
 
 </details>
 

@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -9,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/signatures"
+	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
 	"github.com/guided-traffic/quader/internal/signatures/gateset"
 )
@@ -159,12 +161,11 @@ func (s *Server) gateViewRep(ctx context.Context, sv SignatureServices, repo rep
 }
 
 // gateAnchors renders the references of the repository's member signatures.anchors with the anchors they name in its scope; a reference
-// that names none any more is removed (R-SIG-061).
+// that names none any more, or a timestamping authority, which knows no signer, is removed (R-SIG-061).
 func gateAnchors(ctx context.Context, sv SignatureServices, repo repository.Repository) ([]gen.SignatureGateAnchor, error) {
 	refs := repo.SignatureGate().Anchors
-	out := make([]gen.SignatureGateAnchor, 0, len(refs))
 	if len(refs) == 0 {
-		return out, nil
+		return []gen.SignatureGateAnchor{}, nil
 	}
 	byRef := map[string]signatures.AnchorRecord{}
 	recs, err := sv.Store.Anchors(ctx, signatures.AnchorQuery{})
@@ -184,16 +185,28 @@ func gateAnchors(ctx context.Context, sv SignatureServices, repo repository.Repo
 	for _, a := range recs {
 		byRef[a.Scope+"/"+a.Key] = a
 	}
+	return gateAnchorsOf(refs, byRef), nil
+}
+
+// gateAnchorsOf renders the references with the anchors of their scope.
+func gateAnchorsOf(refs []string, byRef map[string]signatures.AnchorRecord) []gen.SignatureGateAnchor {
+	out := make([]gen.SignatureGateAnchor, 0, len(refs))
 	for _, ref := range refs {
 		scope, _, _ := gateset.ParseRef(ref)
 		e := gen.SignatureGateAnchor{Ref: ref, Scope: gen.SignatureAnchorScope(scope), Removed: true}
-		if a, ok := byRef[ref]; ok {
+		if a, ok := byRef[ref]; ok && !timestampingAuthority(a) {
 			kind := gen.SignatureAnchorKind(a.Kind)
 			e.Title, e.Kind, e.Removed = optionalText(a.Title), &kind, false
 		}
 		out = append(out, e)
 	}
-	return out, nil
+	return out
+}
+
+// timestampingAuthority reports whether the anchor proves times and knows no signer (R-SIG-007).
+func timestampingAuthority(a signatures.AnchorRecord) bool {
+	var m anchors.Material
+	return a.Kind == anchors.KindCA && json.Unmarshal(a.Material, &m) == nil && m.CA != nil && m.CA.Use == anchors.UseTimestamping
 }
 
 // repositoryOf resolves a repository of the snapshot by name; ok is false for one gone since the answer read it.

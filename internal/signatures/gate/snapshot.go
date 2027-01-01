@@ -147,11 +147,34 @@ func (s *Snapshot) Narrowed(r Row) []int64 {
 // anchor, or one of those it names is in force and was not narrowed after the row was computed. Where none stands, the gate cannot tell
 // without cryptography at which time the signer is judged now, so a row that would pass waits for the trust job's new one.
 func (s *Snapshot) ProofStands(r Row) bool {
+	return s.proofStands(r, func(Anchor) bool { return true })
+}
+
+// InstallationProofStands is ProofStands by the installation's timestamping anchors alone: an authority of a project proves a time for
+// the project's own anchors (R-SIG-062).
+func (s *Snapshot) InstallationProofStands(r Row) bool {
+	return s.proofStands(r, func(a Anchor) bool { return a.Scope != ScopeProject })
+}
+
+func (s *Snapshot) proofStands(r Row, counts func(Anchor) bool) bool {
 	if s == nil || len(r.TrustTimeAnchors) == 0 {
 		return true
 	}
 	return slices.ContainsFunc(r.TrustTimeAnchors, func(id int64) bool {
 		a, ok := s.Anchors[id]
-		return ok && s.inForce(a) && a.NarrowedEpoch <= r.TrustEpoch
+		return ok && counts(a) && s.inForce(a) && a.NarrowedEpoch <= r.TrustEpoch
 	})
+}
+
+// split parts the chosen anchors into those of a project and those of the installation's scopes; neither is nil, which would mean any.
+func (s *Snapshot) split(chosen map[int64]bool) (projects, others map[int64]bool) {
+	projects, others = map[int64]bool{}, map[int64]bool{}
+	for id := range chosen {
+		if s.Anchors[id].Scope == ScopeProject {
+			projects[id] = true
+		} else {
+			others[id] = true
+		}
+	}
+	return projects, others
 }

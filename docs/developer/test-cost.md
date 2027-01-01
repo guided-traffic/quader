@@ -16185,3 +16185,15 @@ With 25 formats the same: the key is the custody's, and one preset shows it.
 | Unit, `internal/ci` | `TestR_CI_023_TheListsOfADelegationFitItsAuditEvent` | 0.1 s | five inputs of at most 400 KB, events of at most 4 MB in memory | none measurable |
 
 With 25 formats the same.
+
+## 1098. What a project's time beside chosen anchors adds (2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/gate`, `internal/repository`, `internal/api/v1` | `TestR_SIG_062_AProjectsTimeCountsForTheProjectsAnchors`, `TestR_SIG_061_ATimestampingAuthorityIsNoReference`, `TestR_SIG_061_TheGateNamesTheAnchorsThatKnowSigners` | 0.01 s together | literals | none measurable |
+| Integration, `signatures` | `TestR_SIG_062_AProjectsTimeCountsForTheProjectsAnchors` | 0.2 s, no replica | two signature rows, a few KiB of certificates | the `integration` leg under 1 s |
+| Web unit, `repository-signature-gate.spec.ts` | one case: an authority is no choice | 0.1 s | literals | none measurable |
+
+With 25 formats the same: no test names a format.

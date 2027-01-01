@@ -3726,9 +3726,11 @@ The owner's decision ([Q-SIG-9](#q-sig-9--display-or-gate)): a detail setting pe
 - **`anchors`** names anchors by scope and key ([Q-SIG-77](#q-sig-77--chosen-anchors-are-named-by-scope-and-key-and-the-anchors-own-restrictions-narrow)):
   `shipped/<key>`, `configuration/<key>`, `installation/<key>`, and `project/<key>` for an anchor of the repository's own project. On a
   write each reference must name an anchor that exists in the repository's scope (one of another project, or one that does not exist,
-  answers 422 `invalid_value` at its index); at most 32 references, none twice. `anchors` while `onlyVerified` is false is stored and does
+  answers 422 `invalid_value` at its index); at most 32 references, none twice. A timestamping authority knows no signer and is no
+  reference: a new one answers 422 `invalid_value` at its index. A chosen anchor whose use is changed to `timestamping` matches nothing, and
+  the settings page shows it as not in use. `anchors` while `onlyVerified` is false is stored and does
   nothing. An anchor removed later leaves its reference standing: it matches nothing, so what only that anchor knew is refused (fail
-  closed), and the settings page shows "Trust anchor not in use (removed or switched off)" in its place. A switched-off anchor, and a project anchor while the
+  closed), and the settings page shows "Trust anchor not in use (removed, switched off or a timestamping authority)" in its place. A switched-off anchor, and a project anchor while the
   administrator's switch is off (R-SIG-019), match nothing while they are off.
 - **Any anchor** (`anchors: []`) means every anchor of the repository's scope: the shipped ones that are switched on, those of the Helm
   values, the administrator's and, while project anchors are allowed, the project's own
@@ -3765,7 +3767,7 @@ The owner's decision ([Q-SIG-9](#q-sig-9--display-or-gate)): a detail setting pe
 Built (package 1): the members `onlyVerified` and `anchors` of `repository.SignatureSettings`, read into the replica's snapshot
 (`Repository.SignatureGate`); the order and the replay in [internal/signatures/gateset](../../internal/signatures/gateset/setting.go); the
 validation (`validateSignatures`, `checkSignatureAnchors` against the anchors of the scope in the write's transaction, only for the
-references a write adds), the weakening refusal (`weakenedSignatures`, `403 signature_weakening_refused`), `block: lifted` with
+references a write adds, a timestamping authority with the reason `not_for_kind`), the weakening refusal (`weakenedSignatures`, `403 signature_weakening_refused`), `block: lifted` with
 `signatures` in `weakened`, the part `signatures` of `repository.narrowed` and its replay. On Debian the members answer `422
 not_applicable` only for a value that does something (`onlyVerified: true`, a non-empty list): `false` and `[]` are the defaults a screen
 may send ([Q-SIG-133](#q-sig-133--debian-refuses-only-a-gate-setting-that-would-do-something)). Anchors stored while the gate is off count
@@ -3777,6 +3779,8 @@ Acceptance criteria:
 
 - Unit (`internal/signatures/gate`, milliseconds): the table as a function of the stored and the new member; the replay's narrowing of two
   lists, and the disable for two lists without a common reference.
+- Unit (`internal/repository`, `TestR_SIG_061_ATimestampingAuthorityIsNoReference`, milliseconds): a new reference to an authority is refused
+  at its index, a stored one stays.
 - Integration (area `signatures`, `TestR_SIG_061_…`, about 2 s): the Owner of `web` switches the gate on for `files-internal` (200,
   `repository.narrowed` with `signatures`), adds a reference to the list (403 `signature_weakening_refused`), an administrator adds it (200,
   `block: lifted`); a reference to a project anchor of another project answers 422 `invalid_value`; on `debian` the member answers 422
@@ -3805,6 +3809,12 @@ Priority: **P1** · Covers: BEYOND-019
   | integrity `pending`, or `valid` without a trust row of the scope yet (**Not checked yet**) | pending | pending | — (R-SIG-067) |
   | none at all (**No signature**) | — | — | `missing`; pending while a fetch of the remote is due (R-SIG-067) |
 
+- **A project's time counts for the project's anchors.** With chosen anchors, a chosen anchor of the installation's scopes passes a
+  signature only as the installation judges it: at a time one of the installation's timestamping anchors proves, else at its receipt.
+  A project's row whose time only the project's own timestamping anchors prove counts for the project's chosen anchors alone. Wherever the
+  project's row does not pass, also where it trusts no anchor, the installation's row of the signature decides for the chosen anchors of
+  the installation, and while it is missing the decision is pending. With any anchor the project's row decides
+  ([Q-SIG-154460](#q-sig-154460--a-projects-timestamping-authority-counts-for-the-projects-chosen-anchors)).
 - **One passing signature is enough**, as one decides the badge
   ([Q-SIG-25](#q-sig-25--an-artifacts-state-is-the-best-of-its-signatures-and-an-invalid-one-alone-shows-invalid)): an invalid or a
   blocked signature beside a passing one changes nothing. A release (R-SIG-070) passes the artifact in its repository whatever its signatures
@@ -3821,7 +3831,9 @@ reads a release of the gate's repository (`signature_releases`, R-SIG-070) only 
 reads no more than before ([Q-SIG-205](#q-sig-205--a-release-is-read-only-where-the-signatures-do-not-pass)). The statement reads whether `signatures.identity_id`
 is set (`issued`, stage 2's column), and `Judge` leaves such a row out (`Row.Issued`), so Quader's own signature counts for nothing whatever
 its role or its trust row; the unit table holds one of Quader's own whose chain ends in an anchor (missing), beside a pending one (pending)
-and beside a publisher's (passes).
+and beside a publisher's (passes). The statement answers beside a project's row the installation's (`Row.Installation`), and `judgeRow`
+asks it about the installation's chosen anchors wherever the project's row does not pass; where no authority of the installation proves that
+row's time (`Snapshot.InstallationProofStands`), the row counts for the project's chosen anchors alone.
 
 Acceptance criteria:
 
@@ -3829,6 +3841,13 @@ Acceptance criteria:
   empty; one pending; one valid without a trust row; one internal; one internal past its end date, alone, beside a passing one and blocked;
   one public whose anchor is not chosen; one untrusted and one invalid; one
   blocked beside one internal; one registry signature only; one of Quader's own attestations whose chain ends in an anchor; a release.
+- Unit (`internal/signatures/gate`, `TestR_SIG_062_AProjectsTimeCountsForTheProjectsAnchors`, milliseconds): a project's row whose time the
+  project's authority proves, beside an installation's row that passes, refuses, blocks or is missing; a project's row that knows no signer
+  beside one that passes and beside none; with the project's anchor chosen;
+  with an authority of the installation for the same time, standing and switched off; with any anchor; with project anchors switched off.
+- Integration (area `signatures`, the same name, under a second): with the installation's certificate authority chosen and a timestamp under the
+  project's authority, a certificate expired at the receipt is refused `not_chosen` and one valid then passes; with the
+  installation's row deleted it is pending, and passes after the trust job.
 
 ### R-SIG-063 · What the gate judges: the format names it
 Priority: **P1** · Covers: quader-only
@@ -4170,7 +4189,8 @@ away or adds a block, which needs no cryptography, so the gate applies it itself
   A mark on the anchors of the certificate authorities would hold every download that passes by one of them until the recomputation.
 - **A widening waits for the recomputation:** an anchor added or switched on, a block lifted, the switch turned on reach the gate when the
   trust job has written the rows (R-SIG-012).
-- The gate's statement reads of each trust row `state`, `anchor_ids`, `time_anchor_ids` and `anchor_epoch`, and of its signature `key_ids`, the issuer and the identity
+- The gate's statement reads of each trust row `state`, `anchor_ids`, `time_anchor_ids` and `anchor_epoch`, and beside a project's row the
+  installation's row of the same signature (R-SIG-062); of its signature `key_ids`, the issuer and the identity
   (R-SIG-005); nothing else. `key_ids` holds what the check read and what the trust step learnt of an anchor's key that verified the
   signature (R-SIG-012); until 2026-11-30 the second was missing, and a block of a key only the trust step knew reached the gate only
   with the recomputation (the security read before the beta).
@@ -4698,7 +4718,7 @@ in the main view of a repository; a plain user sees why a download is refused wh
   signature that a trust anchor of this repository knows are refused. A signature says who signed an artifact, not that it is safe."
   Checked, it shows **Accepted trust anchors** with two choices: **Any trust anchor of this repository** (the default),
   with "This includes the public Sigstore, where anyone can sign. Choose anchors to accept only your own signers.", and **These trust
-  anchors**, a list of the scope's anchors with title, kind, scope and fingerprint to tick, a removed or switched-off one shown as **Trust anchor not in use (removed or switched off)**
+  anchors**, a list of the scope's anchors that know signers with title, kind, scope and fingerprint to tick, a stored reference to none of them shown as **Trust anchor not in use (removed, switched off or a timestamping authority)**
   in red. Under them the stored setting's state when the section opens: "<n> of <m> artifacts pass. <k> are refused." (R-SIG-072), with a
   link to the refused downloads on the page Signatures under Security audit for its readers, and under it, always, "It counts only the
   artifacts you may read." ([Q-SIG-506](#q-sig-506--the-preview-says-always-that-it-counts-only-what-the-reader-may-read)).
@@ -7984,7 +8004,7 @@ installation's list with switched-off anchors needs `settings:read`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The project's list for everyone, the installation's own list (switched-off anchors too) for the holder of `settings:read`; a stored reference neither names is **Trust anchor not in use (removed or switched off)** (chosen) | | An Owner sees every anchor that can count in the repository; an administrator sees a switched-off one as such | Without the word for both, an Owner would read a switched-off installation anchor as removed |
+| (a) The project's list for everyone, the installation's own list (switched-off anchors too) for the holder of `settings:read`; a stored reference neither names is **Trust anchor not in use (removed, switched off or a timestamping authority)** (chosen) | | An Owner sees every anchor that can count in the repository; an administrator sees a switched-off one as such | Without the word for both, an Owner would read a switched-off installation anchor as removed |
 | (b) A new operation that resolves the references | | Exact for everyone | An operation more for one word |
 
 **Choice:** (a). The gate treats both alike, it matches nothing (R-SIG-061); the word names both cases (refined on 2026-11-28), so an
@@ -11124,6 +11144,28 @@ identity. An anchor of a project keeps both: its readers are told the project's 
 stay for every reader. A change by who is not told the note keeps it: a `PATCH` changes the members it names, and the screens' only change of
 an anchor is its switch. **Applied in the spec:** R-SIG-021, R-SIG-055. Code: `signatureAnchorRep` and `signatureSettingsRep` of
 [signatures_api.go](../../internal/api/v1/signatures_api.go), `signingIdentityRep` of [signing_api.go](../../internal/api/v1/signing_api.go).
+
+### Q-SIG-154460 · A project's timestamping authority counts for the project's chosen anchors
+
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the owner objects.
+
+Context: a project's trust row holds the installation's anchors and the project's own, all asked at one time: the earliest a timestamping
+anchor of the scope proves. A repository's setting can accept chosen anchors, and who adds one needs more than the role Owner
+(R-SIG-061), while a project's authority is the Owner's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As (b), and a project's authority can be chosen so that its time counts for the installation's anchors | A team keeps its old artifacts under the installation's anchor | The Owner may replace the authority's material, so the choice hands over the time of the installation's anchors; only the authorities of the earliest time stand in the row |
+| (b) A project's row whose time only the project proves counts for the project's chosen anchors; the installation's row decides for the others; an authority is no reference (chosen) | Exact from the two rows there are; no second cryptography; a project's timestamping anchor adds no pass to an anchor of the installation and takes none away | A team that needs its own authority for the installation's anchor asks an administrator to add it there, or chooses an anchor of the project |
+| (c) The trust step asks the installation's anchors at the installation's time in every scope | The badge follows too | One row rests on two times; under any anchor the project's own anchors decide anyway |
+| (d) Refuse wherever only the project proves the time | One row is enough | Refuses a signature the installation trusts at its receipt, so a project's anchor takes away (R-SIG-016) |
+| (e) A project holds no timestamping authority | Nothing to tell apart | Takes the authority from every project |
+
+**Choice:** (b). A missing installation's row holds the download (pending) until the trust job wrote it, as in a repository without a
+project's anchors. **Applied in the spec:** R-SIG-061, R-SIG-062, R-SIG-066, R-SIG-074. Code: `SignatureGateRows` and
+`SignatureGateAnchorRefs` of [signature_gate.sql](../../internal/meta/postgres/queries/signature_gate.sql), `judgeRow` of
+[decide.go](../../internal/signatures/gate/decide.go), `checkSignatureAnchors` of
+[validate.go](../../internal/repository/validate.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

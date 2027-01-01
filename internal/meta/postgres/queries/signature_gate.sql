@@ -5,7 +5,8 @@
 -- The counting signatures (the roles publisher and provenance, R-SIG-062) of the subjects attached in the repositories of a gate's view,
 -- with what the gate judges each by (R-SIG-066): the integrity state, the key IDs, the OIDC issuer and the identity of the signer, and the
 -- trust row of the scope (the project's when one exists, else the installation's) with its anchors, the timestamping anchors its time rests on and the epoch it was computed under;
--- whether Quader issued the signature itself (identity_id, stage 2), which never passes (R-SIG-062), and whether it is past the end date
+-- beside a project's row the installation's of the same signature, which decides for the installation's chosen anchors where only the
+-- project proves the time (R-SIG-062); whether Quader issued the signature itself (identity_id, stage 2), which never passes (R-SIG-062), and whether it is past the end date
 -- its signer set, which never passes either (Q-SIG-28240). The signature's id names what
 -- passed an artifact in the API's member gate (R-SIG-073).
 SELECT s.id, s.subject_sha256, s.state, s.key_ids,
@@ -13,14 +14,18 @@ SELECT s.id, s.subject_sha256, s.state, s.key_ids,
        (s.identity_id IS NOT NULL)::boolean AS issued, signature_expired(s.signer)::boolean AS expired,
        (t.signature_id IS NOT NULL)::boolean AS has_trust, COALESCE(t.state, '')::text AS trust_state,
        COALESCE(t.anchor_ids, '{}')::bigint[] AS trust_anchor_ids, COALESCE(t.time_anchor_ids, '{}')::bigint[] AS trust_time_anchor_ids,
-       COALESCE(t.anchor_epoch, 0)::bigint AS trust_epoch
+       COALESCE(t.anchor_epoch, 0)::bigint AS trust_epoch, (t.project_id IS NOT NULL)::boolean AS of_project,
+       (i.signature_id IS NOT NULL)::boolean AS has_installation, COALESCE(i.state, '')::text AS installation_state,
+       COALESCE(i.anchor_ids, '{}')::bigint[] AS installation_anchor_ids, COALESCE(i.time_anchor_ids, '{}')::bigint[] AS installation_time_anchor_ids,
+       COALESCE(i.anchor_epoch, 0)::bigint AS installation_epoch
   FROM signatures s
-  LEFT JOIN LATERAL (SELECT x.signature_id, x.state, x.anchor_ids, x.time_anchor_ids, x.anchor_epoch
+  LEFT JOIN LATERAL (SELECT x.signature_id, x.project_id, x.state, x.anchor_ids, x.time_anchor_ids, x.anchor_epoch
                        FROM signature_trust x
                       WHERE x.signature_id = s.id
                         AND (x.project_id IS NULL OR x.project_id::text = sqlc.arg(project_id)::text)
                       ORDER BY x.project_id NULLS LAST
                       LIMIT 1) AS t ON true
+  LEFT JOIN signature_trust i ON i.signature_id = s.id AND i.project_id IS NULL AND t.project_id IS NOT NULL
  WHERE s.subject_sha256 = ANY(sqlc.arg(subjects)::bytea[])
    AND s.role IN ('publisher', 'provenance')
    AND EXISTS (SELECT 1 FROM signature_attachments a WHERE NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
@@ -108,8 +113,9 @@ UPDATE signature_blocks SET anchor_epoch = sqlc.arg(epoch)::bigint WHERE id = sq
 
 -- name: SignatureGateAnchorRefs :many
 -- The anchors a repository's member signatures.anchors may name (R-SIG-061): every anchor of the installation's scopes and those of the
--- repository's project (by its key), as "<scope>/<key>".
-SELECT (a.scope || '/' || a.key)::text AS ref
+-- repository's project (by its key), as "<scope>/<key>"; authority says that it is a timestamping authority, which knows no signer and is
+-- no reference.
+SELECT (a.scope || '/' || a.key)::text AS ref, COALESCE(a.material -> 'ca' ->> 'use' = 'timestamping', false)::boolean AS authority
   FROM signature_anchors a
  WHERE a.project_id IS NULL OR a.project_id = (SELECT p.id FROM project p WHERE p.key = sqlc.arg(project_key)::text)
  ORDER BY 1;

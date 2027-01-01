@@ -25,7 +25,7 @@ func digestsOf(ds [][32]byte) [][]byte {
 }
 
 // GateRows implements [gate.Store]: the counting signatures of the subjects attached in the repositories, with their trust row in the
-// scope of the project (the installation's for "").
+// scope of the project (the installation's for ""), and beside a project's row the installation's.
 func (s *Store) GateRows(ctx context.Context, projectID string, repoIDs []int64, subjects [][32]byte) ([]gate.Row, error) {
 	var out []gate.Row
 	if len(repoIDs) == 0 || len(subjects) == 0 {
@@ -41,11 +41,18 @@ func (s *Store) GateRows(ctx context.Context, projectID string, repoIDs []int64,
 			if len(r.SubjectSha256) != 32 {
 				continue
 			}
-			out = append(out, gate.Row{
+			row := gate.Row{
 				ID: r.ID, Subject: [32]byte(r.SubjectSha256), State: signatures.State(r.State), KeyIDs: r.KeyIds, OIDCIssuer: r.OidcIssuer,
 				Identity: r.Identity, Issued: r.Issued, Expired: r.Expired, HasTrust: r.HasTrust, TrustState: r.TrustState, TrustAnchors: r.TrustAnchorIds,
 				TrustTimeAnchors: r.TrustTimeAnchorIds, TrustEpoch: r.TrustEpoch,
-			})
+			}
+			if r.OfProject {
+				row.Installation = &gate.Trust{
+					Exists: r.HasInstallation, State: r.InstallationState, Anchors: r.InstallationAnchorIds,
+					TimeAnchors: r.InstallationTimeAnchorIds, Epoch: r.InstallationEpoch,
+				}
+			}
+			out = append(out, row)
 		}
 		return nil
 	})

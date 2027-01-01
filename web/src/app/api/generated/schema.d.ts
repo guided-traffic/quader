@@ -27449,7 +27449,7 @@ export interface components {
          *     (or `503 signature_check_pending` while the signatures are checked). `anchors`, empty for any anchor of the repository's scope (the
          *     shipped public ones included), names the anchors it accepts as `<scope>/<key>`, the scope one of `shipped`, `configuration`,
          *     `installation` and `project` (the repository's own project); at most 32, none twice, each an anchor of the scope at the write
-         *     (`422 invalid_value` at its index); a reference to an anchor removed later stays and matches nothing. `anchors` while `onlyVerified`
+         *     that knows signers, so no timestamping authority (`422 invalid_value` at its index); a reference to an anchor removed later stays and matches nothing. `anchors` while `onlyVerified`
          *     is false is stored and does nothing. On a Debian repository both answer 422 with the reason `not_for_kind`: no package carries its publisher's
          *     signature. Every writer of the settings may narrow the gate; switching it off, accepting any anchor instead of a list, or adding a
          *     reference needs `repositories:write-config` or `vulnerabilities:triage` (`403 signature_weakening_refused` for a project Owner).
@@ -28361,7 +28361,7 @@ export interface components {
          * @enum {string}
          */
         SignatureGateRefusedReason: "missing" | "untrusted" | "not_chosen" | "invalid" | "blocked" | "not_checked" | "pending";
-        /** @description An anchor a repository's gate accepts, by its reference; `removed` for a reference that names no anchor any more, shown as **Trust anchor not in use (removed or switched off)** (R-SIG-061). */
+        /** @description An anchor a repository's gate accepts, by its reference; `removed` for a reference that names no anchor any more or a timestamping authority, which knows no signer, shown as **Trust anchor not in use (removed, switched off or a timestamping authority)** (R-SIG-061). */
         SignatureGateAnchor: {
             /** @description `<scope>/<key>`. */
             ref: string;

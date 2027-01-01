@@ -42,7 +42,7 @@ The tab **Signatures** names the origin, to your company the uploader and a bloc
 | Terraform | A provider's `SHA256SUMS` signature, the publisher's and the registry's |
 | [VS Code extensions](../formats/vsx.md#signature-advisories-and-malware) | Open VSX's signature |
 | Alpine, CRAN, RPM | The package's signature |
-| Generic | A signature beside the file (`.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`); the file has the badge |
+| Generic | Beside the file: `.asc`, `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig` |
 | Conan | Its plugin checks on the client (**Scheme not supported**) |
 | Every other format ([by format](../reference/formats.md#security-and-access)) | None |
 
@@ -53,11 +53,11 @@ The tab **Signatures** names the origin, to your company the uploader and a bloc
 
 **Settings › Signatures** of a repository holds **Only artifacts with a verified signature can be downloaded from this repository** and the
 **Accepted trust anchors**: any of the repository's, public Sigstore included, or those you tick. A change that refuses
-something asks first, with numbers. Its managers and settings readers see the accepted anchors, every reader the decision.
+something asks first, with numbers. Managers and settings readers see the accepted anchors, every reader the decision.
 
-A refused download gets `signature_not_verified`; the version's page shows why, its tab **Files** says **Refused here**.
-An unsigned Ansible collection offers publishers **Add signature**. An image is decided
-per platform: a passing one is served by digest. During a check the client retries.
+A refused download gets `signature_not_verified`; the version's page shows why, tab **Files** says **Refused here**.
+An unsigned Ansible collection offers publishers **Add signature**. Images are decided
+per platform, a passing one served by digest. During a check the client retries.
 An image's pushers may read it unsigned to sign it, audited. Holders of `vulnerabilities:triage` can
 **Release for this repository** with a reason, valid until withdrawn, even with its signer blocked.
 
@@ -89,7 +89,7 @@ cosign verify-attestation --trusted-root root.json \
   quader.example.com/web/docker-local/app@sha256:<digest>
 ```
 
-It has no log entry or timestamp, hence `--insecure-ignore-…`. Under
+No log entry or timestamp, hence `--insecure-ignore-…`. Under
 [exposure rules](../operate/endpoints.md#exposure-rules), a virtual repository shows it only if a rule names the local one too.
 
 A copied or promoted image gets its own receipt; a move deletes the source's. Verify its origin at the source. Pin
@@ -106,8 +106,8 @@ A copied or promoted image gets its own receipt; a move deletes the source's. Ve
 | From `signatures.anchors` of the Helm values | Read-only |
 | Added by an administrator | Switch off and on, **Remove** |
 
-**Expires** is the next expiry of valid keys or certificates; expired ones stay for older signatures. With none, the
-anchor is **expired**: nothing newer verifies.
+**Expires** is the next expiry of valid keys or certificates; expired ones stay for older signatures. With none it is
+**expired**: nothing newer verifies.
 
 **Add trust anchor** takes a kind, title and public material; badges follow within minutes.
 
@@ -123,7 +123,8 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 
 **Project owners may add trust anchors for their project** (off by default): under
 **Settings › Trust anchors**, at most 32. They judge the project's repositories and its virtual
-repositories' members, from when listed or moved in.
+repositories' members, from when listed or moved in. With chosen anchors, its timestamping authority counts for its
+own anchors only (for others: an administrator's).
 **Block signer** (fingerprint, key ID or issuer and serial as under **Key identifiers**, or identity; with reason) makes its signatures
 **Signed · signer blocked**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off counts refusals first.
 Ending a timestamping authority [holds downloads](../operate/limitations.md#a-timestamping-authority-that-ends) for minutes.
@@ -133,7 +134,7 @@ Ending a timestamping authority [holds downloads](../operate/limitations.md#a-ti
 One key with your CA's code-signing certificate signs local npm versions and receipts.
 In Helm (`signing.identity.existingSecret`, or `certManager`) or here:
 
-1. **Create signing key** with a common name and the installation's address; the key never leaves Quader.
+1. **Create signing key** with a common name and the installation's address; it never leaves Quader.
    **More options** offers P-384; only the default P-256 signs npm packages. Your CA's key may be RSA.
 2. **Copy** or **Download** the **Certificate request**; your CA issues a certificate for `codeSigning`.
 3. **Upload certificate** with its chain, root last.
@@ -141,7 +142,7 @@ In Helm (`signing.identity.existingSecret`, or `certManager`) or here:
 **Import key and certificate** (**More options**) takes your CA's pair. **Replace** starts a new key,
 announced 10 minutes before it signs. **Retire** a previous identity whose key you believe taken ([runbook](../operate/runbook.md#a-signing-key-believed-taken)).
 
-**Pausing:** with [`signing.enabled: false`](../reference/configuration.md#signing) the keys stay served; npm versions published
+**Pausing:** with [`signing.enabled: false`](../reference/configuration.md#signing) keys stay served; npm versions published
 meanwhile stay unsigned until it is on.
 
 The public Sigstore root and npm's keys refresh daily (**Checked**: last success); offline the release's snapshot holds.

@@ -62,7 +62,7 @@ export interface GateSigning {
               @if (a.removed) {
                 <span class="removed" data-testid="gate-anchor-removed"
                   ><span class="material-icons inline" aria-hidden="true">error</span
-                  ><span><span i18n="@@sig.gate.removed">Trust anchor not in use (removed or switched off)</span>&ngsp;<code translate="no">{{ a.ref }}</code></span></span
+                  ><span><span i18n="@@sig.gate.removed">Trust anchor not in use (removed, switched off or a timestamping authority)</span>&ngsp;<code translate="no">{{ a.ref }}</code></span></span
                 >
               } @else {
                 <span translate="no">{{ a.title }}</span>&ngsp;<span class="muted">({{ scopeWords(a.scope) }})</span>

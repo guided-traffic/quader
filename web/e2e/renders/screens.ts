@@ -6468,8 +6468,11 @@ async function* gateSection(page: Page): AsyncGenerator<string> {
   await expect(dialog).toBeVisible();
   yield 'confirm';
   await dialog.getByRole('button', { name: ui('confirm.cancel', locale) }).click();
-  const gateOf = (anchors: readonly string[]) => (b: Schema<'Repository'>): Schema<'Repository'> =>
-    b.signatures ? { ...b, signatures: { ...b.signatures, onlyVerified: true, anchors: [...anchors] } } : b;
+  // A repository of the defaults has no member `signatures`.
+  const gateOf = (anchors: readonly string[]) => (b: Schema<'Repository'>): Schema<'Repository'> => ({
+    ...b,
+    signatures: { fetch: b.signatures?.fetch ?? true, onlyVerified: true, anchors: [...anchors] },
+  });
   await reloadWith<'Repository'>(page, doc, gateOf([]));
   await openGate(page);
   yield 'any';

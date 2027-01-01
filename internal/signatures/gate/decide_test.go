@@ -281,3 +281,102 @@ func TestR_SIG_066_ARowWaitsWhileNoAuthorityOfItsTimeStands(t *testing.T) {
 		}
 	}
 }
+
+// TestR_SIG_062_AProjectsTimeCountsForTheProjectsAnchors: with chosen anchors a project's row whose time only the project's timestamping
+// authority proves counts for the project's chosen anchors alone; the installation's row of the signature decides for the others wherever
+// the project's row does not pass, and the decision waits while that row is missing. A time an authority of the installation proves counts
+// for every chosen anchor, and under any anchor the project's row decides. Unit, milliseconds, rows and snapshots built by the test.
+func TestR_SIG_062_AProjectsTimeCountsForTheProjectsAnchors(t *testing.T) {
+	// 3 is the installation's anchor of the signer, 4 a project's; 7 the installation's timestamping anchor, 9 the project's.
+	with := func(changes ...func(*Snapshot)) *Snapshot {
+		s := snapshotOf()
+		s.Anchors[7] = Anchor{ID: 7, Scope: "installation", Key: "timestamps", Enabled: true}
+		s.Anchors[9] = Anchor{ID: 9, Scope: ScopeProject, ProjectID: "p1", Key: "team-timestamps", Enabled: true}
+		for _, change := range changes {
+			change(s)
+		}
+		return s
+	}
+	off := func(id int64) func(*Snapshot) {
+		return func(s *Snapshot) {
+			a := s.Anchors[id]
+			a.Enabled, a.NarrowedEpoch = false, 11
+			s.Anchors[id] = a
+		}
+	}
+	changed := func(id int64) func(*Snapshot) {
+		return func(s *Snapshot) {
+			a := s.Anchors[id]
+			a.NarrowedEpoch = 11
+			s.Anchors[id] = a
+		}
+	}
+	projectsOff := func(s *Snapshot) { s.ProjectAnchors = false }
+	blocked := func(s *Snapshot) {
+		s.Blocks = []Block{{ID: 1, Kind: signatures.BlockFingerprint, Value: "abcdef0123456789", Epoch: 11}}
+	}
+	// row is a project's row: the anchors that know the signer, the authorities of its time and the installation's row beside it.
+	row := func(beside Trust, state string, anchors []int64, authorities ...int64) Row {
+		r := valid(blobA, state, anchors...)
+		r.TrustTimeAnchors, r.Installation = authorities, &beside
+		return r
+	}
+	trust := func(state string, anchors ...int64) Trust {
+		return Trust{Exists: true, State: state, Anchors: anchors, Epoch: 10}
+	}
+	timed := func(t Trust, authorities ...int64) Trust {
+		t.TimeAnchors = authorities
+		return t
+	}
+	passes, refuses, missing := trust(TrustInternal, 3), trust(TrustUntrusted), Trust{}
+	by3, by34 := []int64{3}, []int64{3, 4}
+	the3, the4, both := map[int64]bool{3: true}, map[int64]bool{4: true}, map[int64]bool{3: true, 4: true}
+	pass, wait := Judgement{Outcome: Pass}, Judgement{Outcome: Pending}
+	refused := func(r Reason) Judgement { return Judgement{Outcome: Refused, Reason: r} }
+	for _, c := range []struct {
+		name   string
+		snap   *Snapshot
+		chosen map[int64]bool
+		row    Row
+		want   Judgement
+	}{
+		{"the installation's row passes", with(), the3, row(passes, TrustInternal, by3, 9), pass},
+		{"the installation's row knows no signer", with(), the3, row(refuses, TrustInternal, by3, 9), refused(ReasonNotChosen)},
+		{"the installation's row is missing", with(), the3, row(missing, TrustInternal, by3, 9), wait},
+		{"missing, and the project's anchor is chosen too", with(), both, row(missing, TrustInternal, by34, 9), pass},
+		{"the project's anchor is chosen and knows the signer", with(), the4, row(refuses, TrustInternal, by34, 9), pass},
+		{"the project's anchor is chosen and does not know the signer", with(), both, row(refuses, TrustInternal, by3, 9), refused(ReasonNotChosen)},
+		{"only the installation's anchor knows the signer, the project's is chosen", with(), the4, row(passes, TrustInternal, by3, 9), refused(ReasonNotChosen)},
+		{"the chosen project's anchor changed after the row", with(changed(4)), the4, row(refuses, TrustInternal, by34, 9), wait},
+		{"the project's authority changed after the row, its anchor chosen", with(changed(9)), the4, row(refuses, TrustInternal, by34, 9), wait},
+		{"the project's authority changed after the row, the installation's row passes", with(changed(9)), the3, row(passes, TrustInternal, by3, 9), pass},
+		{"an authority of the installation proves the time", with(), the3, row(timed(passes, 7), TrustInternal, by3, 7), pass},
+		{"authorities of both prove the time", with(), the3, row(timed(passes, 7), TrustInternal, by3, 7, 9), pass},
+		{"both, the installation's switched off", with(off(7)), the3, row(timed(passes, 7), TrustInternal, by3, 7, 9), wait},
+		{"both, the installation's switched off and its row judged again", with(off(7)), the3, row(refuses, TrustInternal, by3, 7, 9), refused(ReasonNotChosen)},
+		{"no timestamp", with(), the3, row(missing, TrustInternal, by3), pass},
+		{"any anchor", with(), nil, row(refuses, TrustInternal, by3, 9), pass},
+		{"no anchor knows the signer in either row", with(), the3, row(refuses, TrustUntrusted, nil, 9), refused(ReasonUntrusted)},
+		{"the project's row knows no signer, the installation's row passes", with(), the3, row(passes, TrustUntrusted, nil), pass},
+		{"the project's row knows no signer, the installation's row is missing", with(), the3, row(missing, TrustUntrusted, nil), wait},
+		{"no signer known and the installation's row missing, only the project's anchor chosen", with(), the4, row(missing, TrustUntrusted, nil), refused(ReasonUntrusted)},
+		{"the project's row knows a signer not chosen, the installation's row passes", with(), the3, row(passes, TrustInternal, []int64{4}), pass},
+		{"a blocked row of the project", with(), the3, row(passes, TrustBlocked, nil, 9), refused(ReasonBlocked)},
+		{"a blocked row of the installation", with(), the3, row(trust(TrustBlocked), TrustInternal, by3, 9), refused(ReasonBlocked)},
+		{"a block after both rows", with(blocked), the3, row(passes, TrustInternal, by3, 9), refused(ReasonBlocked)},
+		{"past the end date its signer set", with(), the3, expired(row(missing, TrustInternal, by3, 9)), refused(ReasonUntrusted)},
+		{"project anchors switched off", with(projectsOff), the3, row(passes, TrustInternal, by3, 9), pass},
+		{"switched off, the installation's row knows no signer", with(projectsOff), the3, row(refuses, TrustInternal, by3, 9), refused(ReasonNotChosen)},
+		{"no chosen anchor is in force", with(), map[int64]bool{}, row(passes, TrustInternal, by3, 9), refused(ReasonNotChosen)},
+	} {
+		if got := Judge(c.snap, c.chosen, [][32]byte{blobA}, []Row{c.row}, nil, false); got.Outcome != c.want.Outcome || got.Reason != c.want.Reason {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+	// The installation's own row passes by no authority of a project, should it ever name one.
+	own := valid(blobA, TrustInternal, 3)
+	own.TrustTimeAnchors = []int64{9}
+	if got := Judge(with(), the3, [][32]byte{blobA}, []Row{own}, nil, false); got.Outcome != Pending {
+		t.Errorf("an installation's row that names a project's authority: %+v, want pending", got)
+	}
+}

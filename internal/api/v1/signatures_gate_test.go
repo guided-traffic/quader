@@ -2,10 +2,12 @@ package v1
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/formats/oci"
+	"github.com/guided-traffic/quader/internal/signatures"
 	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
 )
 
@@ -133,5 +135,23 @@ func TestR_SIG_073_AnImageIndexsPlatformsAreDecidedApart(t *testing.T) {
 	}
 	if p := ociManifestPath("team/app", d(1)); p != oci.ManifestPath("team/app", "sha256:"+hex.EncodeToString(plats[0].digest[:])) {
 		t.Errorf("the manifest's path %q is not the OCI format's", p)
+	}
+}
+
+// TestR_SIG_061_TheGateNamesTheAnchorsThatKnowSigners: the anchors a repository's gate accepts carry their title and kind; a reference whose
+// anchor is gone and one to a timestamping authority are not in use. Unit, microseconds.
+func TestR_SIG_061_TheGateNamesTheAnchorsThatKnowSigners(t *testing.T) {
+	byRef := map[string]signatures.AnchorRecord{
+		"installation/release-ca": {Title: "Release CA", Kind: "ca", Material: json.RawMessage(`{"ca":{"certificates":"x"}}`)},
+		"installation/timestamps": {Title: "Timestamps", Kind: "ca", Material: json.RawMessage(`{"ca":{"certificates":"x","use":"timestamping"}}`)},
+	}
+	got := gateAnchorsOf([]string{"installation/release-ca", "installation/timestamps", "project/gone"}, byRef)
+	if len(got) != 3 || got[0].Removed || got[0].Title == nil || *got[0].Title != "Release CA" || got[0].Kind == nil {
+		t.Fatalf("the anchors: %+v", got)
+	}
+	for _, a := range got[1:] {
+		if !a.Removed || a.Title != nil || a.Kind != nil {
+			t.Errorf("%s: %+v, want it not in use", a.Ref, a)
+		}
 	}
 }

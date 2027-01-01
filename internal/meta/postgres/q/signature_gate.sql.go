@@ -40,27 +40,33 @@ func (q *Queries) SignatureBlockEpoch(ctx context.Context, arg SignatureBlockEpo
 }
 
 const signatureGateAnchorRefs = `-- name: SignatureGateAnchorRefs :many
-SELECT (a.scope || '/' || a.key)::text AS ref
+SELECT (a.scope || '/' || a.key)::text AS ref, COALESCE(a.material -> 'ca' ->> 'use' = 'timestamping', false)::boolean AS authority
   FROM signature_anchors a
  WHERE a.project_id IS NULL OR a.project_id = (SELECT p.id FROM project p WHERE p.key = $1::text)
  ORDER BY 1
 `
 
+type SignatureGateAnchorRefsRow struct {
+	Ref       string
+	Authority bool
+}
+
 // The anchors a repository's member signatures.anchors may name (R-SIG-061): every anchor of the installation's scopes and those of the
-// repository's project (by its key), as "<scope>/<key>".
-func (q *Queries) SignatureGateAnchorRefs(ctx context.Context, projectKey string) ([]string, error) {
+// repository's project (by its key), as "<scope>/<key>"; authority says that it is a timestamping authority, which knows no signer and is
+// no reference.
+func (q *Queries) SignatureGateAnchorRefs(ctx context.Context, projectKey string) ([]SignatureGateAnchorRefsRow, error) {
 	rows, err := q.db.Query(ctx, signatureGateAnchorRefs, projectKey)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []SignatureGateAnchorRefsRow{}
 	for rows.Next() {
-		var ref string
-		if err := rows.Scan(&ref); err != nil {
+		var i SignatureGateAnchorRefsRow
+		if err := rows.Scan(&i.Ref, &i.Authority); err != nil {
 			return nil, err
 		}
-		items = append(items, ref)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -298,14 +304,18 @@ SELECT s.id, s.subject_sha256, s.state, s.key_ids,
        (s.identity_id IS NOT NULL)::boolean AS issued, signature_expired(s.signer)::boolean AS expired,
        (t.signature_id IS NOT NULL)::boolean AS has_trust, COALESCE(t.state, '')::text AS trust_state,
        COALESCE(t.anchor_ids, '{}')::bigint[] AS trust_anchor_ids, COALESCE(t.time_anchor_ids, '{}')::bigint[] AS trust_time_anchor_ids,
-       COALESCE(t.anchor_epoch, 0)::bigint AS trust_epoch
+       COALESCE(t.anchor_epoch, 0)::bigint AS trust_epoch, (t.project_id IS NOT NULL)::boolean AS of_project,
+       (i.signature_id IS NOT NULL)::boolean AS has_installation, COALESCE(i.state, '')::text AS installation_state,
+       COALESCE(i.anchor_ids, '{}')::bigint[] AS installation_anchor_ids, COALESCE(i.time_anchor_ids, '{}')::bigint[] AS installation_time_anchor_ids,
+       COALESCE(i.anchor_epoch, 0)::bigint AS installation_epoch
   FROM signatures s
-  LEFT JOIN LATERAL (SELECT x.signature_id, x.state, x.anchor_ids, x.time_anchor_ids, x.anchor_epoch
+  LEFT JOIN LATERAL (SELECT x.signature_id, x.project_id, x.state, x.anchor_ids, x.time_anchor_ids, x.anchor_epoch
                        FROM signature_trust x
                       WHERE x.signature_id = s.id
                         AND (x.project_id IS NULL OR x.project_id::text = $1::text)
                       ORDER BY x.project_id NULLS LAST
                       LIMIT 1) AS t ON true
+  LEFT JOIN signature_trust i ON i.signature_id = s.id AND i.project_id IS NULL AND t.project_id IS NOT NULL
  WHERE s.subject_sha256 = ANY($2::bytea[])
    AND s.role IN ('publisher', 'provenance')
    AND EXISTS (SELECT 1 FROM signature_attachments a WHERE NOT EXISTS (SELECT 1 FROM items tc WHERE tc.id = a.item_id AND tc.trashed_at IS NOT NULL)
@@ -320,19 +330,25 @@ type SignatureGateRowsParams struct {
 }
 
 type SignatureGateRowsRow struct {
-	ID                 int64
-	SubjectSha256      []byte
-	State              string
-	KeyIds             []string
-	OidcIssuer         string
-	Identity           string
-	Issued             bool
-	Expired            bool
-	HasTrust           bool
-	TrustState         string
-	TrustAnchorIds     []int64
-	TrustTimeAnchorIds []int64
-	TrustEpoch         int64
+	ID                        int64
+	SubjectSha256             []byte
+	State                     string
+	KeyIds                    []string
+	OidcIssuer                string
+	Identity                  string
+	Issued                    bool
+	Expired                   bool
+	HasTrust                  bool
+	TrustState                string
+	TrustAnchorIds            []int64
+	TrustTimeAnchorIds        []int64
+	TrustEpoch                int64
+	OfProject                 bool
+	HasInstallation           bool
+	InstallationState         string
+	InstallationAnchorIds     []int64
+	InstallationTimeAnchorIds []int64
+	InstallationEpoch         int64
 }
 
 // The statements of the signature gate of a repository, stage 3 of the signatures (signatures.md R-SIG-061 to R-SIG-067, R-SIG-073;
@@ -340,7 +356,8 @@ type SignatureGateRowsRow struct {
 // The counting signatures (the roles publisher and provenance, R-SIG-062) of the subjects attached in the repositories of a gate's view,
 // with what the gate judges each by (R-SIG-066): the integrity state, the key IDs, the OIDC issuer and the identity of the signer, and the
 // trust row of the scope (the project's when one exists, else the installation's) with its anchors, the timestamping anchors its time rests on and the epoch it was computed under;
-// whether Quader issued the signature itself (identity_id, stage 2), which never passes (R-SIG-062), and whether it is past the end date
+// beside a project's row the installation's of the same signature, which decides for the installation's chosen anchors where only the
+// project proves the time (R-SIG-062); whether Quader issued the signature itself (identity_id, stage 2), which never passes (R-SIG-062), and whether it is past the end date
 // its signer set, which never passes either (Q-SIG-28240). The signature's id names what
 // passed an artifact in the API's member gate (R-SIG-073).
 func (q *Queries) SignatureGateRows(ctx context.Context, arg SignatureGateRowsParams) ([]SignatureGateRowsRow, error) {
@@ -366,6 +383,12 @@ func (q *Queries) SignatureGateRows(ctx context.Context, arg SignatureGateRowsPa
 			&i.TrustAnchorIds,
 			&i.TrustTimeAnchorIds,
 			&i.TrustEpoch,
+			&i.OfProject,
+			&i.HasInstallation,
+			&i.InstallationState,
+			&i.InstallationAnchorIds,
+			&i.InstallationTimeAnchorIds,
+			&i.InstallationEpoch,
 		); err != nil {
 			return nil, err
 		}

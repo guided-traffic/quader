@@ -23,7 +23,7 @@ export interface GateAnchorOption {
   readonly facts: string;
   /** It matches nothing now: switched off, or a project anchor while project anchors are switched off. */
   readonly off: boolean;
-  /** A stored reference that names no anchor any more (R-SIG-061): shown as **Trust anchor not in use (removed or switched off)**. */
+  /** A stored reference that names no anchor any more, or a timestamping authority (R-SIG-061): shown as **Trust anchor not in use (removed, switched off or a timestamping authority)**. */
   readonly removed: boolean;
 }
 
@@ -46,7 +46,10 @@ interface GateDraft {
   readonly fetch: boolean;
 }
 
-/** The anchors of the repository's scope, as options; the stored references that name none are removed ones (R-SIG-061). */
+/**
+ * The anchors of the repository's scope that know signers, as options; a stored reference that names none of them is a removed one: its
+ * anchor is gone, or it is a timestamping authority, which proves a time (R-SIG-061).
+ */
 export function anchorOptions(
   installation: readonly SignatureAnchor[],
   project: readonly SignatureAnchor[],
@@ -66,6 +69,7 @@ export function anchorOptions(
   };
   const rank = { shipped: 0, configuration: 1, installation: 2, project: 3 } as const;
   const known = [...installation.filter((a) => a.scope !== 'project'), ...project]
+    .filter((a) => a.ca?.use !== 'timestamping')
     .sort((a, b) => rank[a.scope] - rank[b.scope] || a.title.localeCompare(b.title))
     .map(option);
   const refs = new Set(known.map((o) => o.ref));
@@ -172,7 +176,7 @@ export function anchorOptions(
                           <span class="choice-text">
                             @if (o.removed) {
                               <span class="removed" data-testid="gate-option-removed"
-                                ><span i18n="@@sig.gate.removed">Trust anchor not in use (removed or switched off)</span>&ngsp;<code translate="no">{{ o.ref }}</code></span
+                                ><span i18n="@@sig.gate.removed">Trust anchor not in use (removed, switched off or a timestamping authority)</span>&ngsp;<code translate="no">{{ o.ref }}</code></span
                               >
                             } @else {
                               <span translate="no">{{ o.title }}</span>

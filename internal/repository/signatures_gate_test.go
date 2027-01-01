@@ -3,12 +3,14 @@ package repository
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -69,6 +71,24 @@ func TestR_SIG_061_TheGateMemberIsValidated(t *testing.T) {
 	}
 	if g := signatureGateOf(s.Signatures); !g.OnlyVerified || !slices.Equal(g.Anchors, []string{"shipped/sigstore-public"}) {
 		t.Errorf("snapshot %+v", g)
+	}
+}
+
+// TestR_SIG_061_ATimestampingAuthorityIsNoReference: a reference a write adds to a timestamping authority answers 422 invalid_value at its
+// index, one to an anchor the scope does not hold as well; an anchor that knows signers is taken, and a write that adds no reference asks
+// for no anchor, so a stored reference stays. Unit, milliseconds.
+func TestR_SIG_061_ATimestampingAuthorityIsNoReference(t *testing.T) {
+	anchors := []q.SignatureGateAnchorRefsRow{{Ref: "installation/release-ca"}, {Ref: "installation/timestamps", Authority: true}}
+	var v validation
+	refuseSignatureAnchors(&v, map[int]string{0: "installation/release-ca", 1: "installation/timestamps", 3: "installation/gone"}, anchors)
+	want := map[string]string{"/signatures/anchors/1": errs.ReasonNotForKind.String(), "/signatures/anchors/3": errs.ReasonUnknown.String()}
+	if f := fieldsOf(v.err()); !maps.Equal(f, want) {
+		t.Errorf("refused %v, want %v", f, want)
+	}
+	// The queries are nil: a read would panic.
+	var kept validation
+	if err := checkSignatureAnchors(t.Context(), nil, &kept, "web", gateDoc(true, "installation/timestamps"), gateDoc(true, "installation/timestamps")); err != nil || kept.err() != nil {
+		t.Errorf("a stored reference: %v %v", err, kept.err())
 	}
 }
 

@@ -120,11 +120,28 @@ describe('The gate of a repository in its settings (R-SIG-074, R-SIG-061)', () =
       'Company code signing CA CA certificate · Added by an administrator · Example Code Signing CA',
       'Release key OpenPGP key · Added by an administrator',
       "Team web signing key Public key · Added by the project's Owner · Example Code Signing CA",
-      'Trust anchor not in use (removed or switched off) installation/gone-key',
+      'Trust anchor not in use (removed, switched off or a timestamping authority) installation/gone-key',
     ]);
     const ticked = [...root.querySelectorAll<HTMLInputElement>('[data-testid="gate-anchor-list"] input')].map((i) => i.checked);
     expect(ticked).toEqual([true, false, false, true]);
     expect(root.querySelector('[data-testid="gate-any-warning"]')).toBeNull();
+  });
+
+  it('R-SIG-061 a timestamping authority is no choice, and a stored reference to one is not in use', async () => {
+    const { root } = await section(
+      { onlyVerified: true, anchors: ['installation/company-ca', 'installation/timestamps'] },
+      {
+        setup: (api) => {
+          api.anchorList = [signatureAnchor(), signatureAnchor({ id: 11, key: 'timestamps', title: 'Timestamps of Example', ca: { certificates: '…', use: 'timestamping' } })];
+          api.projectList = { web: [signatureAnchor({ id: 12, scope: 'project', project: 'web', key: 'team-timestamps', title: 'Team timestamps', ca: { certificates: '…', use: 'timestamping' } })] };
+        },
+      },
+    );
+    const rows = [...root.querySelectorAll('[data-testid="gate-anchor-list"] li')].map((li) => [...li.querySelectorAll('.choice-text > span')].map((x) => text(x)).join(' '));
+    expect(rows).toEqual([
+      'Company code signing CA CA certificate · Added by an administrator · Example Code Signing CA',
+      'Trust anchor not in use (removed, switched off or a timestamping authority) installation/timestamps',
+    ]);
   });
 
   it('R-SIG-061 an Owner sees a gate that is on read-only, may narrow it by a reference and may not add one', async () => {

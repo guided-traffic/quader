@@ -60,6 +60,24 @@ type Row struct {
 	// (R-SIG-007).
 	TrustTimeAnchors []int64
 	TrustEpoch       int64
+	// Installation is the installation's trust row of the signature beside a project's, nil where the row read is the installation's own.
+	Installation *Trust
+}
+
+// Trust is the installation's trust row beside a project's; Exists is false while the trust job has it to write.
+type Trust struct {
+	Exists      bool
+	State       string
+	Anchors     []int64
+	TimeAnchors []int64
+	Epoch       int64
+}
+
+// installation is the signature as the installation judges it, for a row that holds a project's.
+func (r Row) installation() Row {
+	t := r.Installation
+	r.HasTrust, r.TrustState, r.TrustAnchors, r.TrustTimeAnchors, r.TrustEpoch, r.Installation = t.Exists, t.State, t.Anchors, t.TimeAnchors, t.Epoch, nil
+	return r
 }
 
 // Fetch is the state of the background fetch of a subject's signatures in a remote repository of a gate's view (R-SIG-067).
@@ -126,7 +144,9 @@ func Judge(snap *Snapshot, chosen map[int64]bool, digests [][32]byte, rows []Row
 	return Judgement{Outcome: Refused, Reason: ReasonMissing}
 }
 
-// judgeRow is one row of the table of R-SIG-062.
+// judgeRow is one row of the table of R-SIG-062. With chosen anchors a project's row whose time no timestamping anchor of the installation
+// proves counts for the project's chosen anchors alone. Wherever the project's row does not pass, the installation's row decides for the
+// chosen anchors of the installation, and holds while it is missing: no anchor of a project takes a pass away.
 func judgeRow(snap *Snapshot, chosen map[int64]bool, r Row) (Outcome, Reason) {
 	switch r.State {
 	case signatures.StatePending:
@@ -139,6 +159,38 @@ func judgeRow(snap *Snapshot, chosen map[int64]bool, r Row) (Outcome, Reason) {
 	default: // unsupported, malformed, failed
 		return Refused, ReasonNotChecked
 	}
+	if chosen == nil {
+		return judgeTrust(snap, nil, r, snap.ProofStands)
+	}
+	if r.Installation == nil {
+		return judgeTrust(snap, chosen, r, snap.InstallationProofStands)
+	}
+	projects, others := snap.split(chosen)
+	counts := projects
+	if snap.InstallationProofStands(r) {
+		counts = chosen
+	}
+	own, reason := judgeTrust(snap, counts, r, snap.ProofStands)
+	if own == Pass || reason == ReasonBlocked || r.Expired || len(others) == 0 {
+		return own, reason
+	}
+	o, other := judgeTrust(snap, others, r.installation(), snap.InstallationProofStands)
+	switch {
+	case o == Pass:
+		return Pass, ""
+	case own == Pending || o == Pending:
+		return Pending, ""
+	case other == ReasonBlocked:
+		return Refused, ReasonBlocked
+	case reason == ReasonNotChosen || other == ReasonNotChosen:
+		return Refused, ReasonNotChosen
+	}
+	return Refused, ReasonUntrusted
+}
+
+// judgeTrust judges the trust row of a valid signature for the chosen anchors, nil for any; proofStands says whether the time the row was
+// judged at still rests on what proved it.
+func judgeTrust(snap *Snapshot, chosen map[int64]bool, r Row, proofStands func(Row) bool) (Outcome, Reason) {
 	if !r.HasTrust {
 		return Pending, ""
 	}
@@ -150,7 +202,7 @@ func judgeRow(snap *Snapshot, chosen map[int64]bool, r Row) (Outcome, Reason) {
 		return Refused, ReasonUntrusted
 	}
 	if accepts(chosen, anchors) {
-		if !snap.ProofStands(r) {
+		if !proofStands(r) {
 			// No authority of the row's time stands as it was: only the trust job can judge the signer at another time (Q-SIG-139340).
 			return Pending, ""
 		}
