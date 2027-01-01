@@ -28,17 +28,44 @@ SELECT nv.version_id,
 -- name: NuGetViewDetails :many
 -- The metadata, the listing state and the declared ID of each given version, with the digest
 -- and the size of the blob of the lead item, from which the README is read when it is asked
--- for. blob_sha256 and blob_size are empty for a version without a stored package.
+-- for. blob_sha256 and blob_size are empty for a version without a stored package. symbols is the state of its live symbol package
+-- (R-NUGET-038), '' without one, symbol_error the index_error of a refused one. Of a served one symbol_files counts the files and
+-- symbol_hidden those an older symbol package of the same package answers for (NuGetSymbolFiles, Q-NUGET-267): an older live file of the
+-- key with the same checksum, or a Windows PDB, which no checksum is compared with. Symbol packages of other packages are not counted.
 SELECT nv.version_id,
        nv.metadata::text AS metadata,
        nv.listed,
        nv.declared_id,
        COALESCE(i.blob_sha256, ''::bytea)::bytea AS blob_sha256,
-       COALESCE(b.size, 0)::bigint AS blob_size
+       COALESCE(b.size, 0)::bigint AS blob_size,
+       COALESCE(sym.state, '')::text AS symbols,
+       COALESCE(sym.index_error, '')::text AS symbol_error,
+       COALESCE(f.files, 0)::bigint AS symbol_files,
+       COALESCE(f.hidden, 0)::bigint AS symbol_hidden
   FROM nuget_version nv
   JOIN package_versions pv ON pv.id = nv.version_id
   LEFT JOIN items i ON i.id = pv.lead_item_id
   LEFT JOIN blobs b ON b.sha256 = i.blob_sha256
+  LEFT JOIN LATERAL (
+       SELECT sp.item_id, sp.index_error,
+              CASE WHEN sp.indexed_at IS NULL THEN 'waiting' WHEN sp.index_error IS NULL THEN 'served' ELSE 'refused' END AS state
+         FROM nuget_symbol_package sp
+         JOIN items si ON si.id = sp.item_id AND si.trashed_at IS NULL
+        WHERE sp.version_id = nv.version_id
+        ORDER BY sp.item_id DESC
+        LIMIT 1) sym ON true
+  LEFT JOIN LATERAL (
+       SELECT count(*) AS files,
+              count(*) FILTER (WHERE EXISTS (
+                  SELECT 1
+                    FROM nuget_symbol_file o
+                    JOIN nuget_symbol_package osp ON osp.item_id = o.package_item_id AND osp.indexed_at IS NOT NULL AND osp.index_error IS NULL
+                    JOIN package_versions opv ON opv.id = osp.version_id AND opv.package_id = pv.package_id AND opv.trashed_at IS NULL
+                    JOIN items oi ON oi.id = o.item_id AND oi.trashed_at IS NULL
+                   WHERE o.repository_id = sf.repository_id AND o.symbol_key = sf.symbol_key AND o.package_item_id < sf.package_item_id
+                     AND (o.pdb_kind = 'windows' OR o.checksum = sf.checksum))) AS hidden
+         FROM nuget_symbol_file sf
+        WHERE sf.package_item_id = sym.item_id AND sym.state = 'served') f ON true
  WHERE nv.version_id = ANY(sqlc.arg(ids)::bigint[])
    AND pv.trashed_at IS NULL;
 

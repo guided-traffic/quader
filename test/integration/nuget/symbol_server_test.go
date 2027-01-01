@@ -230,8 +230,10 @@ func TestR_NUGET_021_ALaterSymbolPackageNeitherReplacesNorHidesAFile(t *testing.
 
 // TestR_NUGET_021_APdbNoAssemblyOfItsPackageNamesIsNotIndexed: a symbol package whose PDB no assembly of its version's .nupkg names is
 // stored and serves nothing: it ends with index_error no_assembly, which the counter names, no file is extracted and the key answers 404.
-// The package whose assembly names the PDB, pushed later, answers the key with its own file (Q-NUGET-34920). One installation, the parser's
-// 8 KB package and one of a few hundred bytes with a PDB of the same key.
+// The package whose assembly names the PDB, pushed later, answers the key with its own file (Q-NUGET-34920). The versions' pages say both,
+// and of a later version with the same file that an earlier symbol package of its package answers for it; the page of a third package with
+// that file says nothing of the others (R-NUGET-038). One installation, the parser's 8 KB package and three of a few hundred bytes with a
+// PDB of the same key.
 func TestR_NUGET_021_APdbNoAssemblyOfItsPackageNamesIsNotIndexed(t *testing.T) {
 	e := newWriteEnv(t)
 	a := e.replica("web-a")
@@ -254,6 +256,10 @@ func TestR_NUGET_021_APdbNoAssemblyOfItsPackageNamesIsNotIndexed(t *testing.T) {
 	if got := e.st.Text(`SELECT COALESCE(index_error, 'indexed') FROM nuget_symbol_package`); got != "no_assembly" {
 		t.Errorf("the symbol package ended with %q, want no_assembly", got)
 	}
+	m := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
+	if got := e.symbolState(m, "Acme.Other", "1.0.0"); got != `{"reason":"no_assembly","state":"refused"}` {
+		t.Errorf("the version's page reads %s of the symbol package", got)
+	}
 	if ans := key(); ans.Status != 404 {
 		t.Errorf("the key of a PDB no assembly of its package names: %d, want 404", ans.Status)
 	}
@@ -271,6 +277,26 @@ func TestR_NUGET_021_APdbNoAssemblyOfItsPackageNamesIsNotIndexed(t *testing.T) {
 	e.indexed()
 	if ans := key(); ans.Status != 200 || !bytes.Equal(ans.Body, pdb) {
 		t.Errorf("the key after the push of its own package: %d, %d bytes", ans.Status, len(ans.Body))
+	}
+
+	later := []struct{ id, version string }{{"Acme.Third", "1.0.0"}, {"Acme.Symbols", "1.1.0"}}
+	for _, p := range later {
+		e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, pkgSpec{id: p.id, version: p.version, entries: map[string]string{
+			"lib/net10.0/Acme.Symbols.dll": assemblyOf(t, pdb),
+		}}))
+		if ans := e.pushSymbols(a, "nuget-local", e.tokDev, snupkg(t, p.id, p.version, "", map[string]string{"lib/net10.0/Acme.Symbols.pdb": string(pdb)})); ans.Status != 201 {
+			t.Fatalf("the symbol push of %s %s: %d %s", p.id, p.version, ans.Status, ans.Body)
+		}
+	}
+	e.indexed()
+	for _, c := range []struct{ id, version, want string }{
+		{"Acme.Symbols", "1.0.0", `{"files":1,"state":"served"}`},
+		{"Acme.Third", "1.0.0", `{"files":1,"state":"served"}`},
+		{"Acme.Symbols", "1.1.0", `{"files":1,"hidden":1,"state":"served"}`},
+	} {
+		if got := e.symbolState(m, c.id, c.version); got != c.want {
+			t.Errorf("%s %s: the version's page reads %s of the symbol package, want %s", c.id, c.version, got, c.want)
+		}
 	}
 }
 

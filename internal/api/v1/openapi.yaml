@@ -48691,7 +48691,10 @@ components:
               `powershell-script`, `powershell-module`; absent for a library, R-NUGET-037, R-NUGET-048), Chocolatey's addresses
               `packageSourceUrl`, `projectSourceUrl`, `docsUrl`, `bugTrackerUrl` and `mailingListUrl` (R-NUGET-049), `repositoryType`, `repositoryBranch`, `repositoryCommit`, `licenseFile` (the path of a licence
               of the type file, served by `…/license`), `licenseFileNotServed` (the path of one outside its limits, not served) and
-              `hasIcon` (served by `…/icon`; both only by the verdict read with the package, R-NUGET-038, Q-NUGET-195), and what Quader read of the
+              `hasIcon` (served by `…/icon`; both only by the verdict read with the package, R-NUGET-038, Q-NUGET-195), `symbols` (what became
+              of the symbol package, absent without one, Q-NUGET-66230: `state` is `waiting`, `served` or `refused`, `reason` of a refused one
+              `no_assembly`, `unparseable` or `too_large`, `files` the number of symbol files of a served one and `hidden` those of them a
+              symbol package of the same package, pushed earlier, answers for, each absent at 0), and what Quader read of the
               package's file list (absent until it was read, R-NUGET-038, R-NUGET-039): `frameworks`, `dependencyFrameworks` (the
               dependency groups' frameworks no folder names), `buildFiles`, `analyzers`, `scripts`, `chocolateyScripts` and
               `contentsMore` (the names past the bound of 20 a list).

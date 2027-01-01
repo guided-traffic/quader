@@ -296,6 +296,15 @@ export function nugetFrameworks(m: Record<string, unknown>): { readonly folders:
 }
 
 /**
+ * What became of a NuGet version's symbol package (`symbols`, formats/nuget.md R-NUGET-038): its state, `served` also where the server
+ * names none, why it is refused, the number of its symbol files and of those an earlier symbol package of its package answers for.
+ */
+export function nugetSymbols(m: Record<string, unknown>): { readonly state: string; readonly reason: string; readonly files: number; readonly hidden: number } {
+  const s = (m['symbols'] ?? {}) as Record<string, unknown>;
+  return { state: text(s['state']) || 'served', reason: text(s['reason']), files: Number(s['files'] ?? 0), hidden: Number(s['hidden'] ?? 0) };
+}
+
+/**
  * The five addresses of a Chocolatey package's `.nuspec` (formats/nuget.md R-NUGET-049) as entries of the version's row of links: the
  * package's source, the software's source, its documentation, its issue tracker and its mailing list; a value that is no http or https
  * address stays text.

@@ -102,6 +102,9 @@ func (s *Store) ViewDetails(ctx context.Context, ids []int64, withReadme bool) (
 	out := make([]rows.ViewDetail, 0, len(found))
 	for _, r := range found {
 		d := rows.ViewDetail{VersionID: r.VersionID, Metadata: []byte(r.Metadata), Listed: r.Listed, DeclaredID: r.DeclaredID}
+		if r.Symbols != "" {
+			d.Symbols = &rows.SymbolState{State: r.Symbols, Reason: r.SymbolError, Files: r.SymbolFiles, Hidden: r.SymbolHidden}
+		}
 		// The object store is read after the transaction ended: a slow range read must not
 		// hold a connection.
 		if withReadme && s.o.Blobs != nil && len(r.BlobSha256) > 0 {

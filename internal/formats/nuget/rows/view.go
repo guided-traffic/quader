@@ -36,4 +36,27 @@ type ViewDetail struct {
 	// when it could not be read within the bounds of R-NUGET-024; ReadmeFile is the
 	// package path of that file. Both are set only when the caller asked for the text.
 	Readme, ReadmeFile string
+	// Symbols is what became of the version's symbol package, nil without one.
+	Symbols *SymbolState
+}
+
+// The states of a version's symbol package (R-NUGET-038).
+const (
+	// SymbolsWaiting: the indexing job has not finished.
+	SymbolsWaiting = "waiting"
+	// SymbolsServed: the symbol server answers its files.
+	SymbolsServed = "served"
+	// SymbolsRefused: it could not be indexed, for SymbolState.Reason.
+	SymbolsRefused = "refused"
+)
+
+// SymbolState is what became of a stored symbol package, as the version's metadata carries it.
+type SymbolState struct {
+	State string `json:"state"`
+	// Reason is the index_error of a refused one (R-NUGET-021).
+	Reason string `json:"reason,omitempty"`
+	// Files and Hidden are, of a served one, the number of its symbol files and of those that a symbol package of the same package, pushed
+	// earlier, answers for.
+	Files  int64 `json:"files,omitempty"`
+	Hidden int64 `json:"hidden,omitempty"`
 }

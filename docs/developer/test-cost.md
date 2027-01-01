@@ -14399,3 +14399,14 @@ Measured (`darwin/arm64`) [V].
 | Unit, `internal/formats/nuget` | `TestR_VULN_032_TheAdvisoriesOfAnIDShareTheOrderOfTheirLists`: comparisons counted for one advisory and for three | 0.01 s | 50 versions of a few bytes, built in the test | none measurable |
 
 No answer changes, so the other formats' existing tests hold theirs. With 25 formats the same.
+
+## 943. What the state of a symbol package adds (SRF-NUGETSYMBOLWHY-1, 2027-01-01)
+
+Measured (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, web | `R-NUGET-038 Symbols says whether the symbol files are served, and why not`, `R-UI-213 the page reads the version again while its symbol package waits` | 0.1 s | literals | none measurable |
+| Integration, `nuget` | in two existing cases: the version's details before and after the job, a third package with the same PDB, and a second version with it | under 1 s beside the two cases, both 15 s together | two packages and two symbol packages of a few KB more | the `integration` leg about 1 s |
+
+With 25 formats the same: only NuGet holds symbol packages.

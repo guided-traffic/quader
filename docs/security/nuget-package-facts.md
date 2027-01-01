@@ -34,6 +34,9 @@ caller who may read the version. The bounds of the archive itself are R-NUGET-00
 
 ## What this does not cover
 
+The fact **Symbols** counts the symbol files that an earlier symbol package of the same package hides over all versions of the package: a
+reader whose grant ends inside one package's versions reads a number that may count a version the grant leaves out.
+
 ### H-2230 · The icon and the licence file on the screen are read without the checks of a download
 
 The flat container's routes of the same files decide the checks of a download of the `.nupkg` (the malware gate, the vulnerability block,

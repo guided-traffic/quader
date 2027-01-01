@@ -5,6 +5,7 @@ package nuget
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -59,6 +60,18 @@ func (e *wenv) symbolPackages(repo string) int64 {
 		JOIN packages p ON p.id = pv.package_id JOIN repositories r ON r.id = p.repo_id WHERE r.key = $1`, repo)
 }
 
+// symbolState is what the version's page reads of its symbol package (R-NUGET-038), as JSON with its members in order; "null" without one.
+func (e *wenv) symbolState(m *testenv.Replica, name, version string) string {
+	e.t.Helper()
+	id, _ := e.st.Do(m, "GET", "/api/v1/packages/lookup?format=nuget&name="+name, e.tokReader, nil).JSON(e.t)["id"].(string)
+	md, _ := e.st.Do(m, "GET", "/api/v1/packages/"+id+"/versions/"+version, e.tokReader, nil).JSON(e.t)["metadata"].(map[string]any)
+	b, err := json.Marshal(md["symbols"])
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return string(b)
+}
+
 func (e *wenv) indexJobs(state string) int64 {
 	e.t.Helper()
 	return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'nuget-symbol-index' AND ($1 = '' OR state::text = $1)`, state)
@@ -67,7 +80,7 @@ func (e *wenv) indexJobs(state string) int64 {
 // TestR_NUGET_020_ASymbolPushIsStoredLinkedAndQueuedForIndexing: after the package, the symbol
 // package answers 201 and is stored byte for byte on its canonical path as an item of the
 // version, with its row; the same transaction queued one indexing job on the index queue,
-// exclusive per symbol package, and no worker has touched the package (Q-NUGET-11).
+// exclusive per symbol package, and no worker has touched the package (Q-NUGET-11), which the version's page says (R-NUGET-038).
 func TestR_NUGET_020_ASymbolPushIsStoredLinkedAndQueuedForIndexing(t *testing.T) {
 	e := newWriteEnv(t)
 	a, b := e.replica("web-a"), e.replica("web-b")
@@ -99,6 +112,10 @@ func TestR_NUGET_020_ASymbolPushIsStoredLinkedAndQueuedForIndexing(t *testing.T)
 	if got := e.st.Text(`SELECT j.queue || '|' || j.dedup_mode || '|' || j.state::text || '|' || (j.dedup_key = 'nuget-symbol-index:' || sp.item_id)::text || '|' || (j.args->>'item_id' = sp.item_id::text)::text
 		FROM job j, nuget_symbol_package sp WHERE j.kind = 'nuget-symbol-index'`); got != "index|exclusive|queued|true|true" {
 		t.Errorf("job = %q", got)
+	}
+	m := e.st.Start(t, testenv.ReplicaOptions{Name: "api-a", Role: "api"})
+	if got := e.symbolState(m, "Acme.Widgets", "1.2.3"); got != `{"state":"waiting"}` {
+		t.Errorf("the version's page reads %s of the symbol package", got)
 	}
 	// R-NUGET-020: the push extracts nothing
 	if got := e.st.Number(`SELECT count(*) FROM nuget_symbol_file`); got != 0 {

@@ -84,6 +84,7 @@ import {
   nugetFacts,
   nugetFrameworks,
   nugetRepository,
+  nugetSymbols,
   revisionLinks,
   runNotes,
   releaseNotes,
@@ -1251,14 +1252,17 @@ export class PackageVersionView {
   /** NuGet's target frameworks, the folders' and the dependency groups' beside them where they differ (R-NUGET-038). */
   protected readonly frameworks = computed(() => (this.format() === 'nuget' ? nugetFrameworks(this.metadata()) : { folders: [], dependencies: [] }));
   /**
-   * The symbol package the version holds (NuGet's `.snupkg`, R-NUGET-020, R-NUGET-038): its file's name and the symbol server of the
-   * repository that holds it, the address a debugger is given as a symbol location (R-NUGET-021), for the fact **Symbols**; null for none.
+   * The symbol package the version holds (NuGet's `.snupkg`, R-NUGET-020, R-NUGET-038): its file's name, the symbol server of the
+   * repository that holds it, the address a debugger is given as a symbol location (R-NUGET-021), and whether its files are served, for
+   * the fact **Symbols**; null for none. No server is named for one that is not served.
    */
   protected readonly symbols = computed(() => {
     const f = this.format() === 'nuget' ? this.detail()?.files.find((x) => x.path.toLowerCase().endsWith('.snupkg')) : undefined;
     if (!f) return null;
     const repository = repositoryOfContent(f.contentUrl);
-    return { file: this.fileName(f.path), server: repository ? `${this.pageOrigin}/api/nuget/${repository}/v3/symbols/` : null };
+    const is = nugetSymbols(this.metadata());
+    const served = is.state === 'served' && (is.hidden === 0 || is.hidden < is.files);
+    return { ...is, file: this.fileName(f.path), server: repository && served ? `${this.pageOrigin}/api/nuget/${repository}/v3/symbols/` : null };
   });
   private readonly pageOrigin = inject(DOCUMENT).location.origin;
   /** The release notes of a NuGet version (R-NUGET-038): a section of their own, their line breaks kept, as text. */
@@ -2182,7 +2186,7 @@ export class PackageVersionView {
   /**
    * Something of the version has not answered yet (R-UI-213): a file's malware scan, a signature check that waits (a failed one,
    * `check_failed`, runs again after a day: every minute is enough), an image's vulnerability
-   * scan, or the read of an image's stored configuration (R-OCI-040). The page reads the version again every few seconds until it has,
+   * scan, the read of an image's stored configuration (R-OCI-040), or the index of a NuGet symbol package (R-NUGET-038). The page reads the version again every few seconds until it has,
    * slower the longer it waits (slowingWhile), and every minute after. A scan waits only while its state passes on its own (R-VULN-039, Q-UI-1122): a file queued for its malware
    * scan, an image queued or being scanned; one that waits for what the installation lacks (no scanner, no database) reads every minute,
    * as a page with nothing in flight, and so does a configuration the repository does not hold. A remote that renews the upstream's page
@@ -2201,6 +2205,7 @@ export class PackageVersionView {
     if (d.files.some((f) => f.malware?.waiting === 'queued' || signaturePending(f.signatures))) return true;
     if (this.parts().some((p) => p.configuration?.state === 'not-read')) return true;
     if (this.downloading()) return true;
+    if (this.symbols()?.state === 'waiting') return true;
     return (this.vulnerabilityReport()?.repositories ?? []).some((r) => checkWaits(r.grade.state));
   });
 

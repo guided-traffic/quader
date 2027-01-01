@@ -441,7 +441,9 @@ generated item at `symbols.FilePath` through the publication port with the spool
 publication locks the row and sets `indexed_at` (`NuGetFinishSymbolIndex`). A PDB that does not parse, that no assembly names
 (Q-NUGET-34920), or that no spool can take, sets
 `index_error` instead, removes what the run published, logs and counts it (`quader_nuget_symbol_index_failures_total`); an object store or
-a spool that is full for now fails the attempt. A key is served only once `indexed_at` is set (`NuGetSymbolFiles`).
+a spool that is full for now fails the attempt. A key is served only once `indexed_at` is set (`NuGetSymbolFiles`). The version's
+metadata says the outcome as `symbols` (`NuGetViewDetails`, `rows.SymbolState`), which the page reads for the fact **Symbols**
+(Q-NUGET-66230).
 
 What else queues an indexing job (Q-NUGET-181):
 

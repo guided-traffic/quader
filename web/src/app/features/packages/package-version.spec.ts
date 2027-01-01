@@ -975,6 +975,43 @@ describe('The page of a version (R-UI-111)', () => {
       await expectAccessible(r.root);
     });
 
+    it('R-NUGET-038 Symbols says whether the symbol files are served, and why not', async () => {
+      const said = async (symbols: Record<string, unknown>): Promise<string> => {
+        const r = await nuget({ tab: 'details' }, withFacts({ symbols }, ['contoso.logging/2.3.1/contoso.logging.2.3.1.snupkg']));
+        return text(r.root.querySelector('[data-testid="symbols"]')!);
+      };
+      const served = /^Symbol package held: contoso\.logging\.2\.3\.1\.snupkg\. The symbol server http\S+ serves its symbols to a debugger\./;
+      const refused = 'Symbol package held: contoso.logging.2.3.1.snupkg. Its symbols are not served: ';
+      expect(await said({ state: 'served', files: 2 })).toMatch(new RegExp(`${served.source}$`));
+      expect(await said({ state: 'waiting' })).toBe('Symbol package held: contoso.logging.2.3.1.snupkg. Quader is reading it; its symbols are served in a moment.');
+      expect(await said({ state: 'refused', reason: 'no_assembly' })).toBe(
+        `${refused}a .pdb in it belongs to no assembly of this package. Build both packages in one run and push a new version.`,
+      );
+      expect(await said({ state: 'refused', reason: 'unparseable' })).toBe(`${refused}a .pdb in it cannot be read.`);
+      expect(await said({ state: 'refused', reason: 'too_large' })).toBe(`${refused}a file of this version is larger than Quader reads for symbols.`);
+      const some = await said({ state: 'served', files: 5, hidden: 3 });
+      expect(some).toMatch(served);
+      expect(some).toContain(' 3 of its 5 symbol files are not served: an earlier symbol package of this package holds the same files.');
+      // All of them hidden: no server is named for the package.
+      expect(await said({ state: 'served', files: 1, hidden: 1 })).toBe(
+        'Symbol package held: contoso.logging.2.3.1.snupkg. Its symbol file is not served: an earlier symbol package of this package holds the same file.',
+      );
+    });
+
+    it('R-UI-213 the page reads the version again while its symbol package waits', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const r = await nuget({ tab: 'details' }, withFacts({ symbols: { state: 'waiting' } }, ['contoso.logging/2.3.1/contoso.logging.2.3.1.snupkg']));
+        expect(text(r.root.querySelector('[data-testid="symbols"]')!)).toContain('Quader is reading it');
+        for (const v of r.fake.versionList) if (v.version === '2.3.1') v.metadata = { ...v.metadata, symbols: { state: 'served', files: 1 } };
+        vi.advanceTimersByTime(LIVE_FAST_MS);
+        await settle(r.fixture);
+        expect(text(r.root.querySelector('[data-testid="symbols"]')!)).toContain('serves its symbols to a debugger.');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('R-NUGET-038 a licence file is the licence\'s link, to its text on this installation, and the icon is read from it too', async () => {
       const r = await nuget({}, withFacts({ licenseFile: 'LICENSE.txt', licenseUrl: undefined, hasIcon: true }, []));
       const link = r.root.querySelector<HTMLAnchorElement>('[data-testid="license-file"]')!;

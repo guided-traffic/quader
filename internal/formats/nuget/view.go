@@ -287,6 +287,9 @@ func describeMetadata(d rows.ViewDetail) (formats.ViewData, error) {
 	}
 	repositoryFacts(md, m.Repository)
 	offeredFiles(md, d.Metadata, m.Within != nil)
+	if d.Symbols != nil {
+		md["symbols"] = d.Symbols
+	}
 	data.Runs = contentFacts(md, m.Contents, m.Groups)
 	if a := authorList(m.Authors); len(a) > 0 {
 		md["authors"] = a

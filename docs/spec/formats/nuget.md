@@ -2032,7 +2032,7 @@ eight bytes. Verified against the assembly and the symbol package a .NET 10 SDK 
     parsed, one that no assembly of the package names, or a file larger than the worker's spool can reserve, sets `index_error`
     (`unparseable`, `no_assembly`, `too_large`) together with `indexed_at`, is logged and counted (R-NUGET-028), and the job
     succeeds; that package's keys answer 404, and the PDBs the run published of it are removed in the transaction that sets
-    `index_error`. `too_large` is a `.pdb`, or an assembly the job has to read, larger than the worker's
+    `index_error`. The version's page says the reason (R-NUGET-038). `too_large` is a `.pdb`, or an assembly the job has to read, larger than the worker's
     spool budget or the installation's largest upload, or a package whose assemblies name more than 131,070 PDBs. Transient
     failures (object storage, a spool reservation that may succeed later) fail the attempt, and R-ARCH-016 retries it with backoff.
     A reindex (R-NUGET-025) clears `index_error` and tries again; a package whose job failed after its attempts is queued again by
@@ -3233,6 +3233,11 @@ notwendigen Metainformationen vorhanden sind, soll sie von uns verwendet und dar
   address of the symbol server of the repository that holds it, `<base>/api/nuget/<projectKey>/<repoKey>/v3/symbols/`, the symbol
   location a debugger is given (R-NUGET-021,
   [Q-NUGET-160](#q-nuget-160--symbols-are-read-from-the-versions-files-and-the-page-says-that-no-debugger-reads-them-yet)).
+  The page says whether the symbol files are served: that Quader still reads the symbol package, that they are served, or why they are
+  not. It also says how many of them an earlier symbol package of the same package hides. A file that a symbol package of another package
+  holds too is not counted: the page says nothing of a package its reader may not see. It names the symbol server only where that answers
+  at least one of them
+  ([Q-NUGET-66230](#q-nuget-66230--the-version-page-says-what-became-of-a-symbol-package-the-push-does-not-refuse-it)).
 - **The repository's branch and commit** of the `.nuspec`'s `repository` element stand in the version's row of links after the source
   ("Branch main", "Commit 4b7e2a9c1d3f"), links where the repository's address is an https address of a host whose addresses of a branch and a commit the page knows (GitHub, GitLab, Bitbucket,
   Azure DevOps), the text elsewhere ([api-and-ui.md](../api-and-ui.md) Q-UI-1362).
@@ -3254,6 +3259,10 @@ Acceptance criteria:
   notice in each (`TestR_NUGET_038_TheLicenceIsNeverLinkedToNuGetsDeprecationNotice`).
 - Web unit (`package-version.spec.ts`): the chips, the branch and the commit in the row of links, the symbols, the release notes as text, the licence
   file's link, the icon and its absence after an error, a licence file outside its limits named in Package details and not linked.
+- Integration (`nuget`, in R-NUGET-020's and R-NUGET-021's cases): the state of a symbol package before its job ran, served, refused with
+  its reason, and with a file an earlier symbol package of the same package holds, or one of another package
+  (`TestR_NUGET_020_ASymbolPushIsStoredLinkedAndQueuedForIndexing`, `TestR_NUGET_021_APdbNoAssemblyOfItsPackageNamesIsNotIndexed`).
+- Web unit (`package-version.spec.ts`): the sentence of each state, and the page that reads the version again while the job has not finished.
 
 ### R-NUGET-039 · What a build, a compile or an install runs of a package is said on its page
 Priority: **P1** · Covers: quader-only
@@ -9127,6 +9136,30 @@ package is served on. Of 53 packages and symbol packages from nuget.org and the 
 [V, 2027-01-01]; none of them has a data descriptor. A file with one costs one read more.
 
 **Applied in the spec:** R-NUGET-005 step 1, [architecture.md](../architecture.md) R-ARCH-028.
+
+### Q-NUGET-66230 · The version page says what became of a symbol package; the push does not refuse it
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-NUGETSYMBOLWHY-1) — selected from the options below; it stands
+until the owner objects. Built: `NuGetViewDetails` of [nuget_view.sql](../../../internal/meta/postgres/queries/nuget_view.sql),
+`describeMetadata` of [view.go](../../../internal/formats/nuget/view.go), the fact **Symbols** of
+[package-version-view.html](../../../web/src/app/views/packages/package-version-view.html). Tests (integration, `nuget`):
+`TestR_NUGET_020_ASymbolPushIsStoredLinkedAndQueuedForIndexing`, `TestR_NUGET_021_APdbNoAssemblyOfItsPackageNamesIsNotIndexed`.
+
+Context: a symbol push answers 201 once the package is stored; a job reads its PDBs afterwards (Q-NUGET-11) and may find one it cannot
+serve, or one that another symbol package of the repository serves already (Q-NUGET-267). Who pushed it learns the outcome somewhere.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The version's metadata carries the outcome, and its page says it (chosen)** | Said where the symbol server's address stands; the page reads again by itself while the job has not finished (R-UI-213) | The client that pushed sees 201 |
+| (b) The push refuses what the job would refuse | The client sees it at once | The push reads every PDB and assembly before it answers, which Q-NUGET-11 keeps out of the request |
+| (c) A notification to who pushed | It reaches the person | Nothing on the page for anyone else who looks for the symbols |
+
+**Choice:** (a). The member `symbols` holds `state` (`waiting`, `served`, `refused`), the `reason` of a refused one (the `index_error`
+of R-NUGET-021), and of a served one `files` and `hidden`, the number of its symbol files and of those a symbol package of the same
+package, pushed earlier, answers for. Symbol packages of other packages are not looked at: who reads this version may not be allowed to
+read them.
+
+**Applied in the spec:** R-NUGET-038, R-NUGET-021.
 
 ## What this does not cover
 

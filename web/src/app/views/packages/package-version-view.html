@@ -1967,6 +1967,20 @@
                         } @else {
                           <ng-container i18n="@@pkg.meta.symbols-held">Symbol package held: <span class="with-stop"><code translate="no">{{ sym.file }}</code>.</span></ng-container>
                         }
+                        <!-- Whether its files are served, and why not (R-NUGET-038): which symbol package hides a file is not said. -->
+                        @if (sym.state === 'waiting') {
+                          &ngsp;<ng-container i18n="@@pkg.meta.symbols-waiting">Quader is reading it; its symbols are served in a moment.</ng-container>
+                        } @else if (sym.reason === 'no_assembly') {
+                          &ngsp;<ng-container i18n="@@pkg.meta.symbols-no-assembly">Its symbols are not served: a .pdb in it belongs to no assembly of this package. Build both packages in one run and push a new version.</ng-container>
+                        } @else if (sym.reason === 'unparseable') {
+                          &ngsp;<ng-container i18n="@@pkg.meta.symbols-unparseable">Its symbols are not served: a .pdb in it cannot be read.</ng-container>
+                        } @else if (sym.reason === 'too_large') {
+                          &ngsp;<ng-container i18n="@@pkg.meta.symbols-too-large">Its symbols are not served: a file of this version is larger than Quader reads for symbols.</ng-container>
+                        } @else if (sym.hidden > 0 && sym.files === 1) {
+                          &ngsp;<ng-container i18n="@@pkg.meta.symbols-hidden-only">Its symbol file is not served: an earlier symbol package of this package holds the same file.</ng-container>
+                        } @else if (sym.hidden > 0) {
+                          &ngsp;<ng-container i18n="@@pkg.meta.symbols-hidden">{sym.hidden, plural, =1 {1&nbsp;of its {{ sym.files | number }}&nbsp;symbol files is not served: an earlier symbol package of this package holds the same file.} other {{{ sym.hidden | number }}&nbsp;of its {{ sym.files | number }}&nbsp;symbol files are not served: an earlier symbol package of this package holds the same files.}}</ng-container>
+                        }
                       </dd>
                     }
                     <!-- The source package lists its binaries: the package list filtered by it (R-DEB-038, Q-DEB-142). -->
