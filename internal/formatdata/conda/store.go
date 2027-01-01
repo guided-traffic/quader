@@ -164,6 +164,20 @@ func (s *Store) CopyRecords(ctx context.Context, tx meta.Tx, from, to int64, fil
 	return slices.DeleteFunc(slices.Clone(files), func(c rows.Copied) bool { return slices.Contains(recorded, c.Target) }), nil
 }
 
+// CopiedRecords implements the port.
+func (s *Store) CopiedRecords(ctx context.Context, tx meta.Tx, repoID int64, items []int64) (map[int64][]byte, error) {
+	var out map[int64][]byte
+	err := s.run(ctx, tx, func(qs *q.Queries) error {
+		rs, err := qs.CondaCopiedRecords(ctx, q.CondaCopiedRecordsParams{ItemIds: items, RepoID: repoID})
+		out = make(map[int64][]byte, len(rs))
+		for _, r := range rs {
+			out[r.ItemID] = r.Record
+		}
+		return err
+	})
+	return out, err
+}
+
 func (s *Store) setState(ctx context.Context, tx meta.Tx, repoID, itemID int64, state string) (rows.Record, bool, error) {
 	var rs []q.CondaSetStateRow
 	err := s.run(ctx, tx, func(qs *q.Queries) (err error) {

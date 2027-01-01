@@ -55,6 +55,8 @@ type twin struct {
 	// reading of link scripts was queued for, as "<repository id>:<name>", in order.
 	hosts      []*formattest.Host
 	scriptJobs []string
+	// asked counts the calls of Record, copied those of CopiedRecords: each is one statement.
+	asked, copied int
 }
 
 // twinVersion is a package version of a repository.
@@ -82,6 +84,7 @@ func newTwin() *twin { return &twin{records: map[int64]rows.Record{}, revs: map[
 func (t *twin) Record(_ context.Context, _ formats.Tx, repoID int64, subdir, file string) (rows.Record, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.asked++
 	for _, r := range t.records {
 		if r.RepoID == repoID && r.Subdir == subdir && r.File == file {
 			return r, true, nil
@@ -128,6 +131,19 @@ func (t *twin) CopyRecords(ctx context.Context, tx formats.Tx, from, to int64, f
 		missing = slices.Delete(missing, i, i+1)
 	}
 	return missing, nil
+}
+
+func (t *twin) CopiedRecords(_ context.Context, _ formats.Tx, repoID int64, items []int64) (map[int64][]byte, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.copied++
+	out := map[int64][]byte{}
+	for _, id := range items {
+		if r, ok := t.records[id]; ok && r.RepoID == repoID {
+			out[id] = r.JSON
+		}
+	}
+	return out, nil
 }
 
 func (t *twin) setState(repoID, itemID int64, state string) (rows.Record, bool, error) {

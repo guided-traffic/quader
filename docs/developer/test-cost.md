@@ -13431,3 +13431,14 @@ Measured on the development machine (`darwin/arm64`) [V].
 | Integration, `condalocal` | the listing's pages in `TestR_CONDA_007_R_CONDA_010_AnIndexPastWhatARequestHolds` | under 0.1 s | the test's own four packages | none measurable |
 
 With 25 formats the same: the filter is Conda's alone.
+
+## 853. What the depth and the `depends` of a Conda record add (SRF-CONDADEPTH-1, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda/condapkg` | `TestR_CONDA_005_ARecordIsNestedAsDeepAsAShardHoldsIt`, the rows of `constrains` read as `depends` too | under 0.01 s | strings of a few hundred bytes | none measurable |
+| Unit, `internal/formats/conda` | `TestR_CONDA_005_ACopyReadsItsRecordsTogether`, one row of `TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs` | under 0.02 s | three packages of a few hundred bytes | none measurable |
+
+With 25 formats the same: the record is Conda's alone.

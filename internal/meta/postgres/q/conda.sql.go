@@ -196,6 +196,41 @@ func (q *Queries) CondaClassicPage(ctx context.Context, arg CondaClassicPagePara
 	return items, nil
 }
 
+const condaCopiedRecords = `-- name: CondaCopiedRecords :many
+SELECT item_id, record FROM conda_records WHERE item_id = ANY($1::bigint[]) AND repo_id = $2::bigint
+`
+
+type CondaCopiedRecordsParams struct {
+	ItemIds []int64
+	RepoID  int64
+}
+
+type CondaCopiedRecordsRow struct {
+	ItemID int64
+	Record []byte
+}
+
+// The records of items of a repository, which a copy has just written: what it holds them to (R-CONDA-005).
+func (q *Queries) CondaCopiedRecords(ctx context.Context, arg CondaCopiedRecordsParams) ([]CondaCopiedRecordsRow, error) {
+	rows, err := q.db.Query(ctx, condaCopiedRecords, arg.ItemIds, arg.RepoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CondaCopiedRecordsRow{}
+	for rows.Next() {
+		var i CondaCopiedRecordsRow
+		if err := rows.Scan(&i.ItemID, &i.Record); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const condaCopyRecords = `-- name: CondaCopyRecords :many
 INSERT INTO conda_records (item_id, repo_id, subdir, file, name, version, build, build_number, sha256, record, facts, stored_at)
 SELECT t.target, $1::bigint, c.subdir, c.file, c.name, c.version, c.build, c.build_number, c.sha256, c.record, c.facts,

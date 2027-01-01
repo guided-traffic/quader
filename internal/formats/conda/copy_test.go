@@ -246,8 +246,8 @@ func versionNamed(h *formattest.Host, version string) formattest.StoredVersion {
 
 // TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs: a copy onto a file the target holds with other bytes or has in the trash is 409
 // conda_file_exists, one into a full name 409 conda_name_full, one of a file the source keeps no live record of 409 conflict, one of a
-// file whose record an upload is refused for 422 upload_would_be_refused with the file and the upload's sentence, and one on a replica
-// without room for the name's records 503 server_busy; each leaves the target without a record, a version, an event or a new shard of
+// file whose record an upload is refused for, for a member's content or for its depth, 422 upload_would_be_refused with the file and the
+// upload's sentence, and one on a replica without room for the name's records 503 server_busy; each leaves the target without a record, a version, an event or a new shard of
 // the unit. Unit tier, the twin, packages of under a kilobyte, milliseconds.
 func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
 	one, two := lib("1.0", "h1_0", "linux-64"), lib("1.0", "h2_0", "linux-64")
@@ -256,13 +256,14 @@ func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
 	for _, c := range []struct {
 		name, code string
 		prepare    func(t *testing.T, dst *formattest.Host, f *Format, tw *twin) context.Context
+		why        string
 	}{
 		{"other bytes at the path of the second file", errs.CodeCondaFileExists, func(t *testing.T, dst *formattest.Host, _ *Format, _ *twin) context.Context {
 			if err := uploaded(other)(dst); err != nil {
 				t.Fatal(err)
 			}
 			return t.Context()
-		}},
+		}, ""},
 		{"the second file in the trash", errs.CodeCondaFileExists, func(t *testing.T, dst *formattest.Host, _ *Format, _ *twin) context.Context {
 			if err := uploaded(two)(dst); err != nil {
 				t.Fatal(err)
@@ -275,11 +276,11 @@ func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
 				t.Fatal(err)
 			}
 			return t.Context()
-		}},
+		}, ""},
 		{"a full name", errs.CodeCondaNameFull, func(t *testing.T, _ *formattest.Host, f *Format, _ *twin) context.Context {
 			f.bounds.Shard = untrusted.Limits{DocumentBytes: 450} // one build fits, two do not
 			return t.Context()
-		}},
+		}, ""},
 		{"a file without a live record in the source", errs.CodeConflict, func(t *testing.T, _ *formattest.Host, _ *Format, tw *twin) context.Context {
 			for id, r := range tw.records {
 				if r.RepoID == 1 && r.File == condatest.FileName(two) {
@@ -287,7 +288,7 @@ func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
 				}
 			}
 			return t.Context()
-		}},
+		}, ""},
 		{"a record an upload is refused for", errs.CodeUploadWouldBeRefused, func(t *testing.T, _ *formattest.Host, _ *Format, tw *twin) context.Context {
 			for id, r := range tw.records {
 				if r.RepoID == 1 && r.File == condatest.FileName(two) {
@@ -296,14 +297,23 @@ func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
 				}
 			}
 			return t.Context()
-		}},
+		}, `the noarch of info/index.json is "Python", not "python".`},
+		{"a record nested deeper than an upload's", errs.CodeUploadWouldBeRefused, func(t *testing.T, _ *formattest.Host, _ *Format, tw *twin) context.Context {
+			for id, r := range tw.records {
+				if r.RepoID == 1 && r.File == condatest.FileName(two) {
+					r.JSON = append([]byte(`{"acme":`+strings.Repeat("[", 62)+"1"+strings.Repeat("]", 62)+","), r.JSON[1:]...)
+					tw.records[id] = r
+				}
+			}
+			return t.Context()
+		}, "its record, info/index.json with info/run_exports.json as a member, is nested deeper than 62 levels."},
 		{"no room for the name's records", errs.CodeServerBusy, func(t *testing.T, _ *formattest.Host, _ *Format, tw *twin) context.Context {
 			files, size, err := tw.NameSize(t.Context(), nil, 1, "linux-64", "acme-lib")
 			if err != nil {
 				t.Fatal(err)
 			}
 			return workmem.With(t.Context(), &chargeLog{refuse: shardCharge(files, size)})
-		}},
+		}, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			src, dst, f, tw := copyHosts(t, one, two)
@@ -313,8 +323,7 @@ func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
 			if e, ok := errs.As(err); !ok || e.Code != c.code {
 				t.Fatalf("the copy answers %v, want %s", err, c.code)
 			}
-			if e, _ := errs.As(err); c.code == errs.CodeUploadWouldBeRefused && e.Detail != "An upload of "+pathOf(two)+
-				` would be refused: The file is not a conda package Quader reads: the noarch of info/index.json is "Python", not "python".` {
+			if e, _ := errs.As(err); c.why != "" && e.Detail != "An upload of "+pathOf(two)+" would be refused: The file is not a conda package Quader reads: "+c.why {
 				t.Errorf("the refusal says %q, want the file and the upload's sentence", e.Detail)
 			}
 			if recordsOf(tw, 2) != had || len(dst.StoredVersions()) != versions || len(tw.published) != events {
@@ -322,6 +331,19 @@ func TestR_CONDA_009_ACopyIsRefusedWhereAnUploadIs(t *testing.T) {
 					len(tw.published), had, versions, events)
 			}
 		})
+	}
+}
+
+// TestR_CONDA_005_ACopyReadsItsRecordsTogether: a version of three files is copied with one read of their records for the upload's check,
+// beside the one question per file whether the target has it. Unit tier, the twin, three packages of under a kilobyte, milliseconds.
+func TestR_CONDA_005_ACopyReadsItsRecordsTogether(t *testing.T) {
+	src, dst, _, tw := copyHosts(t, lib("1.0", "h1_0", "linux-64"), lib("1.0", "h2_0", "linux-64"), lib("1.0", "h1_0", "osx-arm64"))
+	tw.asked = 0
+	if err := copyVersion(t.Context(), t, src, dst, tw, "1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if tw.asked != 3 || tw.copied != 1 || recordsOf(tw, 2) != 3 {
+		t.Errorf("the copy of three files asked for %d paths and read their records %d times, and recorded %d; want 3, 1 and 3", tw.asked, tw.copied, recordsOf(tw, 2))
 	}
 }
 

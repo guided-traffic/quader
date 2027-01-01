@@ -8,14 +8,35 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/formats/conda/version"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
-// CheckContents holds constrains, extra_depends, purls and noarch, whose kinds ParseIndex checked, to what they may hold (R-CONDA-005,
-// Q-CONDA-60790). It runs at an upload and at a copy into a local repository, not at a remote's fill: a remote lists its upstream's own
-// record, whatever the file holds. An entry is refused only when every reading of it fails; a form Quader does not read whole passes
-// (H-4955).
+// maxRecordDepth is how deep a local repository's record is nested at most (R-CONDA-005, Q-CONDA-109740): what a shard is read with, less
+// the two levels of the shard above its records. run_exports.json is a member of the record, so it has one level less.
+var maxRecordDepth = untrusted.DefaultLimits().JSONDepth - 2
+
+// CheckStored holds a record in the form Stored to what a local repository lists: its depth, that it reads, and what its members hold
+// (CheckContents). An upload and a copy into a local repository are held to it, a remote's fill is not: a remote lists its upstream's own
+// record, whatever the file holds.
+func CheckStored(data []byte) error {
+	if err := untrusted.CheckJSON(data, untrusted.Limits{JSONDepth: maxRecordDepth}); untrusted.IsTooLarge(err) {
+		return invalid("its record, info/index.json with info/run_exports.json as a member, is nested deeper than %d levels",
+			maxRecordDepth) // no record within MaxRecordBytes holds more values than the bound
+	}
+	r, err := ParseRecord(data)
+	if err != nil {
+		return err
+	}
+	return r.Index.CheckContents()
+}
+
+// CheckContents holds depends, constrains, extra_depends, purls and noarch, whose kinds ParseIndex checked, to what they may hold
+// (R-CONDA-005, Q-CONDA-60790). An entry is refused only when every reading of it fails; a form Quader does not read whole passes (H-4955).
 func (ix Index) CheckContents() error {
 	const spec = "match spec"
+	if err := checkEntries("depends", spec, ix.Depends, specFault); err != nil {
+		return err
+	}
 	if err := checkEntries("constrains", spec, ix.Constrains, specFault); err != nil {
 		return err
 	}
@@ -64,7 +85,8 @@ func checkEntries(member, what string, entries []string, fault func(string) stri
 
 // specFault says why s is no match spec, "[<channel>::]<name> [<version> [<build>]]", or "" for one. It does not look at what stands in or
 // after brackets, at a condition after ";" or a comment after "#", at a name or a build that is a pattern, nor at a version with a
-// character of a form ParseSpec does not read (H-4150).
+// character of a form ParseSpec does not read (H-4150). The name is what stands before white space or an operator, as conda reads it, whatever
+// its characters.
 func specFault(s string) string {
 	const noName = "it names no package"
 	if i := strings.IndexAny(s, "[;#"); i >= 0 {
@@ -86,18 +108,19 @@ func specFault(s string) string {
 	case s[0] == '*' || s[0] == '^':
 		return ""
 	}
-	d, ok := ParseDepend(s)
-	if !ok {
+	name, rest := splitName(s)
+	if name == "" {
 		return "it does not start with a package name"
 	}
-	if parts(s[len(d.Name):]) > 2 {
+	if parts(rest) > 2 {
 		return "it has more than a name, a version and a build"
 	}
-	if d.Version == "" || len(d.Version) > version.MaxSpecLen || strings.ContainsAny(d.Version, `*-^$:/\`) {
+	v, _ := splitSpec(rest)
+	if v == "" || len(v) > version.MaxSpecLen || strings.ContainsAny(v, `*-^$:/\`) {
 		return ""
 	}
-	if _, err := version.ParseSpec(d.Version); err != nil {
-		return fmt.Sprintf("its version %s does not read", quote(d.Version))
+	if _, err := version.ParseSpec(v); err != nil {
+		return fmt.Sprintf("its version %s does not read", quote(v))
 	}
 	return ""
 }

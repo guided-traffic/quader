@@ -2,7 +2,7 @@ Quader answers a refusal with a problem document; conda, mamba and pixi print th
 
 | Status | Code | Why | What to do |
 |---|---|---|---|
-| 400 | `conda_invalid_package` | The file is no conda package Quader can read, or its `index.json` contradicts its path; or reading it took Quader longer than 30 s, a limit of its own | Build the file again; the detail names the rule. Where it names the time, publish the file again later, or build it with `info/` first in the archive |
+| 400 | `conda_invalid_package` | The file is no conda package Quader can read, or its `index.json` contradicts its path or names a dependency that is no match spec; or reading it took Quader longer than 30 s, a limit of its own | Build the file again; the detail names the rule. Where it names the time, publish the file again later, or build it with `info/` first in the archive |
 | 401 | `credentials_required` | The request carries no credential, and the repository is not open to anonymous readers | Write the `~/.netrc` line of the configure snippets |
 | 401 | `invalid_token` | The token is malformed, unknown, expired or revoked | Create a new token and write the line again |
 | 403 | `forbidden` | The token is valid and lacks the permission: write to publish | Ask for the permission, or use a token whose scope includes it |

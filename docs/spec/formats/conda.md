@@ -341,7 +341,8 @@ Status: **Built** (CONDA-4: the model, [record.go](../../../internal/formats/con
 [about.go](../../../internal/formats/conda/condapkg/about.go), GAP-60: and with the file's row (Q-CONDA-52490), and the dependencies read from
 the records (R-CONDA-023);
 SRF-CONDAPLACE-1: no address at any depth, [address.go](../../../internal/formats/conda/condapkg/address.go); GAP-95: the contents of
-four members, [contents.go](../../../internal/formats/conda/condapkg/contents.go)).
+its members, SRF-CONDADEPTH-1: `depends` among them, and the record's depth,
+[contents.go](../../../internal/formats/conda/condapkg/contents.go)).
 
 The record of a file is what the indexes list for it (CEP-36): the members of `index.json` as the file holds them (`name`, `version`,
 `build`, `build_number`, `depends`, `constrains`, `license`, `license_family`, `noarch`, `subdir`, `timestamp`, `track_features`,
@@ -367,12 +368,13 @@ when `index.json` holds one of these optional members in another kind; one of th
 
 Any other member is kept, whatever its kind (H-4955).
 
-An upload is also refused, with the member, the entry and what is wrong with it, for what four members hold (Q-CONDA-60790). A remote stores
-such a file: its channel lists the upstream's record. A copy of it into a local repository is refused (R-CONDA-001).
+An upload is also refused, with the member, the entry and what is wrong with it, for what five members hold (Q-CONDA-60790, Q-CONDA-109740),
+and for its depth: `index.json` and `run_exports.json` are nested at most as deep as the shard that will hold them can be read: 62 and 61
+levels. A remote stores such a file: its channel lists the upstream's record. A copy of it into a local repository is refused (R-CONDA-001).
 
 | Member | An entry is refused when it |
 |---|---|
-| `constrains`, `extra_depends` | is no match spec, `[<channel>::]<name> [<version> [<build>]]`: it does not start with a name, has more than these parts, does not close its bracket, or names a version that does not read (`>=`, `>=1.0,`, `1..0`) |
+| `depends`, `constrains`, `extra_depends` | is no match spec, `[<channel>::]<name> [<version> [<build>]]`: it does not start with a name, has more than these parts, does not close its bracket, or names a version that does not read (`>=`, `>=1.0,`, `1..0`) |
 | `purls` | is no package URL, `pkg:<type>/<name>`: another scheme, no type or name, a type of other characters |
 | `noarch` | is `python` or `generic` with a capital letter |
 
@@ -397,8 +399,9 @@ Acceptance criteria:
   record and not in the classic one; the same bytes from members in another order; the stored record read back; a record above 64 KiB
   refused; each of the three faults and each kind above refused with the member named; `fn`, a typed `null` and an address at any depth left
   out, in `run_exports.json` too (`TestR_CONDA_005_WhatARecordKeepsAndLeavesOut`, `TestR_CONDA_005_RunExportsNameNoAddress`).
-- Unit (`conda/condapkg`): each fault of the four members refused with the member named, and the forms of public packages taken
-  (`TestR_CONDA_005_AMemberIsHeldToItsContent`, `TestR_CONDA_005_WhatPackagesHoldIsTaken`); (`conda`): a file refused at the upload, with
+- Unit (`conda/condapkg`): each fault of the five members refused with the member named, and the forms of public packages taken
+  (`TestR_CONDA_005_AMemberIsHeldToItsContent`, `TestR_CONDA_005_WhatPackagesHoldIsTaken`); a record at the bound of each file taken and its
+  shard read, one level more refused (`TestR_CONDA_005_ARecordIsNestedAsDeepAsAShardHoldsIt`); (`conda`): a file refused at the upload, with
   nothing listed, that a remote stores (`TestR_CONDA_005_TheContentOfAMemberIsCheckedAtTheUploadAlone`).
 
 ### R-CONDA-006 · The sharded index
@@ -3425,7 +3428,7 @@ transaction (Q-CONDA-20050), and a copier runs only inside one.
   version, so a file the copy left out tells nothing.
 - **A file without a live record in the source**, or one of other bytes, refuses the version (`409 conflict`): what an index would list of
   it is not known.
-- **The record is held to an upload's check** (`checkCopied`): each copied row's members are checked as at the upload (Q-CONDA-60790), and one
+- **The record is held to an upload's check** (`checkCopied`): each copied row is checked as at the upload (Q-CONDA-60790, Q-CONDA-109740), and one
   that fails refuses the version with `422 upload_would_be_refused`, the file's path and the sentence an upload of it is refused with. The row holds all the check reads, so no file is
   read.
 - **The mark `conda.unverified` stays** (Q-CONDA-41). The platform carries a file's `conda.*` properties to the target; nothing checked the
@@ -3511,8 +3514,7 @@ refuses none:
 A copy into a local repository is held to the same check (Q-CONDA-60770): a remote's stored file that an upload would be refused for stays in
 the remote.
 
-`depends` is not held to its content: no entry of `depends` in these records would be refused either (2,457,511 entries), so the check can
-take it in later.
+`depends` is held to the same since Q-CONDA-109740: none of the entries measured is refused.
 
 **Applied in the spec:** R-CONDA-005; narrows H-4955.
 
@@ -3716,6 +3718,28 @@ repository needs no filter and does not meet the bound.
 
 **Applied in the spec:** R-CONDA-010, Q-CONDA-37.
 
+### Q-CONDA-109740 · A record of a local repository is as deep as its shard is read, and its `depends` are match specs
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-CONDADEPTH-1) — selected from the options below; it stands until the
+owner objects. **Built:** `CheckStored` of [contents.go](../../../internal/formats/conda/condapkg/contents.go), `readUpload` of
+[upload.go](../../../internal/formats/conda/upload.go), `checkCopied` of [copy.go](../../../internal/formats/conda/copy.go),
+`CondaCopiedRecords` of [conda.sql](../../../internal/meta/postgres/queries/conda.sql).
+
+Context: a shard holds each record two levels below its own, and `run_exports` as a member of the record. Quader reads a document of 64
+levels. Q-CONDA-60790 holds four members to their content.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The stored record is held to 62 levels at an upload and at a copy, and `depends` to the match spec as `constrains` is (chosen)** | One check of one document for both ways into a local repository; the publisher learns the number or the entry | A remote's stored file can be refused as a copy |
+| (b) The bound in the reader of a package file | One place | A remote's fill reads with it too, and a classic index lists records of 64 levels |
+| (c) Shards are read two levels deeper | Nothing is refused | Other readers of a shard have bounds of their own; the reader's bound is the one every document has |
+
+**Choice:** (a). The check runs on the record as it is stored, so `run_exports.json`, a member of it, has one level less: 61. A copy reads
+the records it wrote with one statement per 50 files. A restore changes a record's state alone, so what it makes live passed the check
+when it was stored.
+
+**Applied in the spec:** R-CONDA-005, Q-CONDA-60770, Q-CONDA-60790; narrows H-4955.
+
 ## What this does not cover
 
 ### H-4041 · A client without shards reads a large remote's classic index whole
@@ -3904,8 +3928,8 @@ Component: the record of a file (R-CONDA-005, Q-CONDA-76, Q-CONDA-60790). Subjec
 later client types. Live. pixi 0.87.0 then reads no record of that package's name [V-run]; the channel's other names, conda and mamba are not
 affected. What makes it real: a client that learns a member before Quader does.
 
-What the upload lets pass unread is live too: an entry of `depends`, and of the members it checks what stands in a match spec's brackets, its
-build, a version in a form Quader does not read (H-4150), and a package URL's encoding and the rules of its type. What makes it real: a
+What the upload lets pass unread is live too: of the members it checks what stands in a match spec's brackets, the characters of its name, its build, a version in a
+form Quader does not read (H-4150), and a package URL's encoding and the rules of its type. What makes it real: a
 hand-written `index.json`.
 
 ### H-5001 · What a channel says of the channels it builds on does not reach a client

@@ -148,12 +148,12 @@ func chargeShard(ctx context.Context, st Store, repoID int64, cp condaPath, rec 
 	return workmem.Charge(ctx, shardCharge(files+1, size+int64(len(rec.JSON()))))
 }
 
-// readUpload is read for an upload, whose record joins the channel's indexes as the file holds it: the members' contents are checked too
-// (R-CONDA-005, Q-CONDA-60790).
+// readUpload is read for an upload, whose record joins the channel's indexes as the file holds it: its depth and its members' contents are
+// checked too (R-CONDA-005, Q-CONDA-60790, Q-CONDA-109740).
 func (f *Format) readUpload(ctx context.Context, sp formats.Spooled, cp condaPath) (*upload, error) {
 	rd, err := f.read(ctx, sp, cp)
 	if err == nil {
-		err = rd.record.Index.CheckContents()
+		err = condapkg.CheckStored(rd.record.JSON())
 	}
 	if err != nil {
 		return nil, err

@@ -178,27 +178,34 @@ func copyRecords(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEve
 	return checkCopied(ctx, tx, st, e.Target.ID, files)
 }
 
+// copiedPage is how many of a unit's records checkCopied reads with one statement and holds at a time, each at most 64 KiB.
+const copiedPage = 50
+
 // checkCopied holds each record the copy wrote to what an upload's is held to (readUpload, R-CONDA-005, Q-CONDA-60790): the first that
 // fails refuses the unit with the sentence an upload of its file is refused with (storage.md Q-STOR-741). The record holds all the check
-// reads, so no file is read; one record is held at a time.
+// reads, so no file is read.
 func checkCopied(ctx context.Context, tx formats.Tx, st Store, repoID int64, files []copiedFile) error {
-	for _, c := range files {
-		r, found, err := st.Record(ctx, tx, repoID, c.cp.subdir, c.cp.file.String())
+	for page := range slices.Chunk(files, copiedPage) {
+		items := make([]int64, len(page))
+		for i, c := range page {
+			items[i] = c.it.Target.ID
+		}
+		recs, err := st.CopiedRecords(ctx, tx, repoID, items)
 		if err != nil {
 			return err
 		}
-		if !found {
-			return errs.E(errs.Internal, errs.CodeInternal, "conda: the copied record of "+c.cp.path()+" is not in its repository")
-		}
-		rec, err := condapkg.ParseRecord(r.JSON)
-		if err == nil {
-			err = rec.Index.CheckContents()
-		}
-		if e, ok := errs.As(err); ok {
-			return untrusted.UploadRefusedBecause(c.cp.path(), e.Detail)
-		}
-		if err != nil {
-			return err
+		for _, c := range page {
+			rec, found := recs[c.it.Target.ID]
+			if !found {
+				return errs.E(errs.Internal, errs.CodeInternal, "conda: the copied record of "+c.cp.path()+" is not in its repository")
+			}
+			err := condapkg.CheckStored(rec)
+			if e, ok := errs.As(err); ok {
+				return untrusted.UploadRefusedBecause(c.cp.path(), e.Detail)
+			}
+			if err != nil {
+				return err
+			}
 		}
 	}
 	return nil

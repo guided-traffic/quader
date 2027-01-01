@@ -46,13 +46,16 @@ func TestR_CONDA_023_AnEntryOfDependsIsItsNameVersionAndBuild(t *testing.T) {
 		"__glibc >=2.17":            {Name: "__glibc", Version: ">=2.17"},
 		"numpy=1.26":                {Name: "numpy", Version: "=1.26"},
 		"  r-base   4.5.*  ":        {Name: "r-base", Version: "4.5.*"},
+		"libsigc++ >=2.10":          {Name: "libsigc++", Version: ">=2.10"},
+		"libsigc++>=2.10,<4":        {Name: "libsigc++", Version: ">=2.10,<4"},
+		"b[version='>=1']":          {Name: "b", Version: "[version='>=1']"},
 	} {
 		got, ok := condapkg.ParseDepend(in)
 		if !ok || got != want {
 			t.Errorf("%q: %+v %v, want %+v", in, got, ok, want)
 		}
 	}
-	for _, bad := range []string{"", "   ", ">=1.2"} {
+	for _, bad := range []string{"", "   ", ">=1.2", "*", "^b-.*$"} {
 		if _, ok := condapkg.ParseDepend(bad); ok {
 			t.Errorf("%q is an entry", bad)
 		}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -78,31 +79,36 @@ type Depend struct {
 	Name, Version, Build string
 }
 
-// ParseDepend splits an entry. The name is the run of name characters it starts with; the rest is the version spec, and a last word
-// after a space is the build unless an operator, a "," or a "|" joins it to the spec (">=1.2, <2" is one spec). An entry that starts
-// with no name is none.
+// ParseDepend splits an entry into its name (splitName) and the version spec; a last word after a space is the build unless an operator, a
+// "," or a "|" joins it to the spec (">=1.2, <2" is one spec). An entry that starts with no name, or with a pattern, has none.
 func ParseDepend(s string) (Depend, bool) {
 	s = strings.TrimSpace(s)
-	i := 0
-	for i < len(s) && nameChar(s[i]) {
-		i++
-	}
-	if i == 0 {
+	name, rest := splitName(s)
+	if name == "" || name[0] == '*' || name[0] == '^' {
 		return Depend{}, false
 	}
-	d := Depend{Name: s[:i]}
-	fields := strings.Fields(s[i:])
-	if n := len(fields); n > 1 && !joined(fields[n-2], fields[n-1]) {
-		d.Build, fields = fields[n-1], fields[:n-1]
-	}
-	d.Version = strings.Join(fields, "")
+	d := Depend{Name: name}
+	d.Version, d.Build = splitSpec(rest)
 	return d, true
 }
 
-// nameChar is a character of a package name as an entry writes it; a capital letter is read too, which CEP-26 refuses and the caller's
-// check of the name decides.
-func nameChar(c byte) bool {
-	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '-'
+// splitName splits an entry where its name ends: before white space, an operator, a bracket, a condition or a comment, as conda reads it,
+// whatever the name's characters ("libsigc++"). Whether it is a name a package may have is the caller's question (ValidName).
+func splitName(s string) (name, rest string) {
+	i := strings.IndexFunc(s, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("=<>!~[;#", r) })
+	if i < 0 {
+		return s, ""
+	}
+	return s[:i], s[i:]
+}
+
+// splitSpec splits what follows an entry's name into the version spec and the build.
+func splitSpec(s string) (spec, build string) {
+	fields := strings.Fields(s)
+	if n := len(fields); n > 1 && !joined(fields[n-2], fields[n-1]) {
+		build, fields = fields[n-1], fields[:n-1]
+	}
+	return strings.Join(fields, ""), build
 }
 
 // joined reports whether two words of an entry belong to one version spec: the first ends in, or the second starts with, an operator, a

@@ -22,6 +22,8 @@ type Store interface {
 	// CopyRecords records in tx the files a copy linked into the repository to as the live records of the repository from describe them, their
 	// facts included, in the order the source stored them; missing are those from has no live record of with the path and the bytes.
 	CopyRecords(ctx context.Context, tx formats.Tx, from, to int64, files []rows.Copied) (missing []rows.Copied, err error)
+	// CopiedRecords reads in tx the stored records of items of a repository, by item, with one statement; an item without one is absent.
+	CopiedRecords(ctx context.Context, tx formats.Tx, repoID int64, items []int64) (map[int64][]byte, error)
 	// TrashRecord marks the record of an item whose file went to the trash in tx; RestoreRecord makes it live again. Each returns the
 	// record it changed; found is false for an item without one.
 	TrashRecord(ctx context.Context, tx formats.Tx, repoID, itemID int64) (r rows.Record, found bool, err error)

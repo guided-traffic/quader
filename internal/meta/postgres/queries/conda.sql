@@ -29,6 +29,10 @@ JOIN conda_records c ON c.item_id = t.source
 WHERE c.repo_id = sqlc.arg(source_repo_id)::bigint AND c.state = 'live' AND c.subdir = t.subdir AND c.file = t.file AND c.sha256 = t.sha256
 RETURNING item_id;
 
+-- name: CondaCopiedRecords :many
+-- The records of items of a repository, which a copy has just written: what it holds them to (R-CONDA-005).
+SELECT item_id, record FROM conda_records WHERE item_id = ANY(sqlc.arg(item_ids)::bigint[]) AND repo_id = sqlc.arg(repo_id)::bigint;
+
 -- name: CondaSetState :many
 -- Moves the record of an item to the trash or back (R-CONDA-011); returns the record it changed.
 UPDATE conda_records
