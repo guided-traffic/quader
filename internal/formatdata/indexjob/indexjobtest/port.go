@@ -112,8 +112,11 @@ func (p *Peak) Sample() { p.most = max(p.most, live()) }
 // Bytes is the most a sample found.
 func (p *Peak) Bytes() int64 { return int64(p.most) - int64(p.base) } //nolint:gosec // the heap of a test
 
+// live is the live heap without what lies unused in a sync.Pool, such as the spool's copy buffers of 256 KiB: a pool keeps that through
+// one collection and not through a second, and how many buffers it has depends on the scheduler and not on the build.
 func live() uint64 {
 	var m runtime.MemStats
+	runtime.GC()
 	runtime.GC()
 	runtime.ReadMemStats(&m)
 	return m.HeapAlloc
