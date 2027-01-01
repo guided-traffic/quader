@@ -426,18 +426,26 @@ func (s localStore) RewriteDependencies(ctx context.Context, tx meta.Tx, version
 	return rewriteDependencies(ctx, qs, versionID)
 }
 
-// leaveRow raises the suites of a file that leaves, read once its row is locked, deletes its rows for a permanent removal, taking them from
-// the sums of the indexes, and counts the files of its version that remain.
+// leaveRow raises the suites of a file that leaves whose indexes can list it, read once its row is locked, deletes its rows for a
+// permanent removal, taking them from the sums of the indexes, and counts the files of its version that remain.
 func (s localStore) leaveRow(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID, bytes int64, purge bool, out rows.RemovedFile) (rows.RemovedFile, bool, error) {
 	itemID := out.ItemID
 	if err := qs.DebLockBinary(ctx, itemID); err != nil {
 		return out, false, err
 	}
-	cs, err := qs.DebCoordinatesOf(ctx, itemID)
+	list, err := qs.DebLeavingCoordinates(ctx, itemID)
 	if err != nil {
 		return out, false, err
 	}
-	out.Suites = suitesOf(toCoords(cs))
+	var cs, listed []rows.Coordinate
+	for _, c := range list {
+		at := rows.Coordinate{Suite: c.Suite, Component: c.Component}
+		cs = append(cs, at)
+		if c.Listed {
+			listed = append(listed, at)
+		}
+	}
+	out.Suites = suitesOf(listed)
 	s.raise(tx, repoID, out.Suites, len(out.Suites) > 0, nil)
 	s.raiser().Left(tx, repoID, out.Suites)
 	if purge {
@@ -446,7 +454,7 @@ func (s localStore) leaveRow(ctx context.Context, tx meta.Tx, qs *q.Queries, rep
 			return out, false, err
 		}
 		if n == 1 {
-			s.count(tx, repoID, out.Architecture, bytes, toCoords(cs), true)
+			s.count(tx, repoID, out.Architecture, bytes, cs, true)
 		}
 	}
 	left, err := qs.DebVersionFiles(ctx, q.DebVersionFilesParams{RepoID: repoID, Package: out.Package, Version: out.Version, ExceptItem: itemID})

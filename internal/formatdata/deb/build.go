@@ -526,7 +526,8 @@ func hasCachedOnly(files map[string]string) bool {
 	return false
 }
 
-// dropSuite removes a suite that has no files from a full build: its generated items and its rows (R-DEB-014).
+// dropSuite removes a suite that has no files from a full build: its generated items and its rows, the suite's own unless a file in the
+// trash can names it (R-DEB-014).
 func (x *Indexer) dropSuite(ctx context.Context, pub items.Publisher, repo IndexRepo, row rows.Suite, gens []indexbuild.Generation) error {
 	suite := row.Suite
 	prefix := "dists/" + suite + "/"

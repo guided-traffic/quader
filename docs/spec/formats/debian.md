@@ -573,7 +573,8 @@ Built (2026-12-25, package SRF-DEBROOTSUM-1): the bound of a suite's architectur
   A request's coordinates are counted as sent, a repeated one included, before
   they are read ([Q-ARCH-1585](../architecture.md#q-arch-1585--an-upstreams-yank-reason-is-cleaned-where-the-page-is-parsed-a-debian-coordinate-list-is-counted-before-its-loop));
   the bounds of the repository and of a suite are checked in the transaction after the rows are written, so a crossing rolls the change back.
-  The bound of 64 suites is counted again at the commit, one write that creates a suite after the other.
+  The bound of 64 suites is counted again at the commit, one write that creates a suite after the other; a suite whose files all lie in
+  the trash can counts.
 - **An index has a size** ([Q-DEB-2720](#q-deb-2720--a-local-debian-repository-stores-what-its-index-build-writes-and-its-virtual-repositories-read)): what a virtual repository's merge reads of one member's index.
 
   | Per index: a suite, a component, an architecture with the `all` files | At most |
@@ -587,7 +588,7 @@ Built (2026-12-25, package SRF-DEBROOTSUM-1): the bound of a suite's architectur
   refused. `deb_index_sums` keeps the numbers; no upload counts the suite's files. **Upload package** says the refusal in the reader's
   language with the index's name; a copy's report says it, and names the index under **Technical details**.
 - A suite stays while a file is listed in it; a suite without files keeps its last generation with empty indexes until a
-  reindex drops it (R-DEB-014).
+  reindex takes it away (R-DEB-014).
 
 Acceptance criteria:
 
@@ -797,7 +798,7 @@ unit, and what only a suite has stands in its member `deb`. The screen is the sh
 |---|---|---|
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/index` (R-API-090) | Each suite's state and, in `deb`, the components its published generation lists (a virtual repository answers too, Q-DEB-66; Q-DEB-152) | `read` on the repository |
 | The same with `?waitFor=<suite>:<changeSeq>[,…]` | Waits until every named suite's `publishedSeq` reaches its value, or `deb.index_wait_max` passed; a number above the suite's `changeSeq` is not waited for ([Q-API-628](../api-and-ui.md#q-api-628--a-wait-for-a-number-the-unit-has-not-been-given-ends-at-once)), nor is a suite whose build has failed while no build runs or is due ([Q-API-28600](../api-and-ui.md#q-api-28600--a-wait-for-an-index-ends-when-its-build-failed-and-none-is-due)); answers the state either way. A virtual repository has no change number of its own: `waitFor` answers 422 `validation_failed` | `read` |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | A full build ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016): every suite rebuilt from the rows, suites without files dropped, rows of items that no longer exist removed; for a virtual repository the members read again | as R-REPO-016 |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | A full build ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016): every suite rebuilt from the rows, suites without files taken away, rows of items that no longer exist removed; for a virtual repository the members read again | as R-REPO-016 |
 
 ```json
 {
@@ -815,6 +816,10 @@ unit, and what only a suite has stands in its member `deb`. The screen is the sh
   (`deb_suites.inputs`), `[{"member": "debian", "date": "2026-11-19T08:00:00Z"}]`. A member frozen on an old release shows there, since a
   build that cannot ask its upstream merges the stored copy and fails nothing. The member list is configuration (R-REPO-010): the field goes
   to a caller who may read it and is absent for anyone else and for a local repository.
+- **A recalculation takes away a suite without files.** While a file in the trash can still belongs to it, the suite is no longer
+  published but keeps its place, and counts to the 64, so that a restored file is listed where it was. No state, no virtual repository and
+  no change of the settings or the keys names such a suite; the recalculation after its last file is purged removes it
+  ([Q-DEB-76740](#q-deb-76740--a-suite-taken-away-keeps-its-row-while-a-file-in-the-trash-can-names-it)).
 - **A remote repository** answers no unit and, in `upstream`, the suites it holds
   ([Q-DEB-30090](#q-deb-30090--a-debian-remote-names-the-suites-it-holds-with-the-end-of-life-of-their-releases)):
   `{"units": [], "upstream": [{"unit": "bullseye", "publishedAt": "2026-08-31T10:00:00Z", "storedAt": "2026-12-27T06:11:00Z", "release": {…}}]}`.
@@ -850,7 +855,8 @@ Acceptance criteria:
   (`TestR_DEB_014_ASuiteNamesItsReleaseWithItsEndOfLife`, integration `deblocal`, about 2 s).
 - A second `POST …/reindex` while the first is queued or running answers 409 `reindex_running`; a reindex while an automatic
   build waits with a delay of 60 s answers 202 with that job, which runs at once as a full build; after the last file of `testing`
-  was deleted, a reindex makes `dists/testing/InRelease` answer 404.
+  was deleted, a reindex makes `dists/testing/InRelease` answer 404; the file restored from the trash can, `testing` is published again and
+  lists it (`TestR_DEB_014_ARestoredFileIsListedWhereItWasAfterARecalculation`).
 
 ### R-DEB-015 · Signing keys: one per repository, where the private key lives
 Priority: **P2** · Covers: PKG-DEB-018, PKG-DEB-019
@@ -6656,6 +6662,39 @@ removal and for a restore from the trash can. A remote's fill writes its item be
 [local_store.go](../../../internal/formatdata/deb/local_store.go), `debCoordinates.Replace` of
 [wire_deb_api.go](../../../internal/app/wire_deb_api.go). Test: `TestR_DEB_013_ARemovalSeesAnOpenChangeOfTheFilesSuites` (integration,
 `deblocal`).
+
+### Q-DEB-76740 · A suite taken away keeps its row while a file in the trash can names it
+
+Status: **Decided by the development agent** on 2027-01-01 (SRF-DEBTRASHCOORD-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-DEB-009, R-DEB-013, R-DEB-014.
+
+Context: a file in the trash can keeps its coordinates, which name their suites by a foreign key, and a recalculation takes away every
+suite that lists no file.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The recalculation deletes the suite's row where no coordinate names it, and else empties it: no generation, not published, nothing due (chosen) | A restore finds its coordinates and raises the suite as any other; no migration | A row a reader has to pass over |
+| (b) The coordinates of files in the trash can are kept in a table of their own | `deb_suites` holds published suites only | Two places that say where a file is listed, and a restore that can find the 64 suites taken |
+| (c) The recalculation leaves a suite a file in the trash can names as it is, with empty indexes | One condition | A suite without files stays published until the trash can lets its files go |
+
+**Choice:** (a).
+
+**Rationale:** `published_at` without a value and `built_seq = change_seq` say together that a suite was taken away: a new suite is due, and
+a published one has the time. The row keeps the number and the date of its last generation, so the next one is newer for a client that
+still holds the old `Release`. It counts to the 64 suites, because a restore is never refused.
+
+| Reader | A suite taken away |
+|---|---|
+| The index state and its `waitFor` (`DebSuiteStates`, `DebSuiteState`) | not named |
+| A virtual repository's members and a restore's outstanding builds (`DebLocalMemberSuites`, `DebPendingSuites`) | not a member's suite |
+| A change of the keys or the settings, the purge of a file (`DebRaiseChangeSeq`, `DebSuitesOf`, `DebLeavingCoordinates`) | not raised |
+| The advisories' suites (`VulnDebRepositorySuites`) | not named: no live file lists it |
+| The bounds (`DebSuiteCount`, `deb_index_sums`) | counted, as its files are |
+
+**Applied:** `DebDropSuite` and `DebRestSuite` of [deb_build.sql](../../../internal/meta/postgres/queries/deb_build.sql),
+`RecordGeneration` of [build_store.go](../../../internal/formatdata/deb/build_store.go), `leaveRow` of
+[local_store.go](../../../internal/formatdata/deb/local_store.go). Test:
+`TestR_DEB_014_ARestoredFileIsListedWhereItWasAfterARecalculation` (integration, `deblocal`).
 
 ## What this does not cover
 

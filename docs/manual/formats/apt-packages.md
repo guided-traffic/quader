@@ -57,7 +57,7 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 
 Commas separate names.
 
-The API changes a stored file's suites and components, from `testing` to `stable`. A repository holds at most 64 suites; one exists while it lists a file. An `all` package is listed under every architecture.
+The API changes a stored file's suites and components, from `testing` to `stable`. A repository holds at most 64 suites; a suite whose files are trashed counts. An `all` package is listed under every architecture.
 
 ## What a package runs as root
 

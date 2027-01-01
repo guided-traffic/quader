@@ -689,6 +689,42 @@ func (q *Queries) DebInsertCoordinate(ctx context.Context, arg DebInsertCoordina
 	return result.RowsAffected(), nil
 }
 
+const debLeavingCoordinates = `-- name: DebLeavingCoordinates :many
+SELECT c.suite, c.component, (s.published_at IS NOT NULL OR s.change_seq > s.built_seq)::boolean AS listed
+  FROM deb_coordinates c
+  JOIN deb_suites s ON s.repo_id = c.repo_id AND s.suite = c.suite
+ WHERE c.item_id = $1::bigint
+ ORDER BY c.suite, c.component
+`
+
+type DebLeavingCoordinatesRow struct {
+	Suite     string
+	Component string
+	Listed    bool
+}
+
+// The suites and components of a file that leaves, and whether an index can list it there: none of a suite a recalculation took away does,
+// whose files all lie in the trash can (DebRestSuite).
+func (q *Queries) DebLeavingCoordinates(ctx context.Context, itemID int64) ([]DebLeavingCoordinatesRow, error) {
+	rows, err := q.db.Query(ctx, debLeavingCoordinates, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DebLeavingCoordinatesRow{}
+	for rows.Next() {
+		var i DebLeavingCoordinatesRow
+		if err := rows.Scan(&i.Suite, &i.Component, &i.Listed); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const debListedVersions = `-- name: DebListedVersions :many
 SELECT b.package, c.suite, c.component, b.architecture, b.version
   FROM deb_binaries b
@@ -933,7 +969,8 @@ const debSuiteCount = `-- name: DebSuiteCount :one
 SELECT count(*)::bigint FROM deb_suites WHERE repo_id = $1::bigint
 `
 
-// The suites of a repository, for the bound of 64 (R-DEB-009).
+// The suites of a repository, for the bound of 64 (R-DEB-009), one whose files all lie in the trash can included: their restore needs its
+// place (DebRestSuite).
 func (q *Queries) DebSuiteCount(ctx context.Context, repoID int64) (int64, error) {
 	row := q.db.QueryRow(ctx, debSuiteCount, repoID)
 	var column_1 int64
@@ -980,22 +1017,31 @@ func (q *Queries) DebSuiteSeqs(ctx context.Context, arg DebSuiteSeqsParams) ([]D
 }
 
 const debSuitesOf = `-- name: DebSuitesOf :many
-SELECT suite FROM deb_suites WHERE repo_id = $1::bigint ORDER BY suite
+SELECT suite, (published_at IS NOT NULL OR change_seq > built_seq)::boolean AS listed
+  FROM deb_suites
+ WHERE repo_id = $1::bigint
+ ORDER BY suite
 `
 
-func (q *Queries) DebSuitesOf(ctx context.Context, repoID int64) ([]string, error) {
+type DebSuitesOfRow struct {
+	Suite  string
+	Listed bool
+}
+
+// Every suite of a repository, and whether an index of it is published or due: none is for a suite a recalculation took away (DebRestSuite).
+func (q *Queries) DebSuitesOf(ctx context.Context, repoID int64) ([]DebSuitesOfRow, error) {
 	rows, err := q.db.Query(ctx, debSuitesOf, repoID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []string{}
+	items := []DebSuitesOfRow{}
 	for rows.Next() {
-		var suite string
-		if err := rows.Scan(&suite); err != nil {
+		var i DebSuitesOfRow
+		if err := rows.Scan(&i.Suite, &i.Listed); err != nil {
 			return nil, err
 		}
-		items = append(items, suite)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

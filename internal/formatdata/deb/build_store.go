@@ -150,14 +150,18 @@ func (s buildStore) IndexEntries(ctx context.Context, repoID int64, items []int6
 }
 
 // RecordGeneration writes a build's own rows in the publication's transaction (R-DEB-010). applied is false when a newer build has
-// published already.
+// published already. A suite it drops keeps its row while a file in the trash can names it (R-DEB-014).
 func (s buildStore) RecordGeneration(ctx context.Context, tx meta.Tx, in rows.GenerationRecord) (bool, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
 		return false, err
 	}
 	if in.Drop {
-		return true, qs.DebDropSuite(ctx, q.DebDropSuiteParams{RepoID: in.RepoID, Suite: in.Suite, ReadSeq: in.ReadSeq})
+		n, err := qs.DebDropSuite(ctx, q.DebDropSuiteParams{RepoID: in.RepoID, Suite: in.Suite, ReadSeq: in.ReadSeq})
+		if err != nil || n > 0 {
+			return true, err
+		}
+		return true, qs.DebRestSuite(ctx, q.DebRestSuiteParams{RepoID: in.RepoID, Suite: in.Suite, ReadSeq: in.ReadSeq})
 	}
 	n, err := qs.DebApplyGeneration(ctx, q.DebApplyGenerationParams{
 		RepoID: in.RepoID, Suite: in.Suite, ReadSeq: in.ReadSeq, Generation: in.Generation,

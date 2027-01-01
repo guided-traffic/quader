@@ -42,6 +42,15 @@ DELETE FROM deb_coordinates
 -- name: DebCoordinatesOf :many
 SELECT suite, component FROM deb_coordinates WHERE item_id = sqlc.arg(item_id)::bigint ORDER BY suite, component;
 
+-- name: DebLeavingCoordinates :many
+-- The suites and components of a file that leaves, and whether an index can list it there: none of a suite a recalculation took away does,
+-- whose files all lie in the trash can (DebRestSuite).
+SELECT c.suite, c.component, (s.published_at IS NOT NULL OR s.change_seq > s.built_seq)::boolean AS listed
+  FROM deb_coordinates c
+  JOIN deb_suites s ON s.repo_id = c.repo_id AND s.suite = c.suite
+ WHERE c.item_id = sqlc.arg(item_id)::bigint
+ ORDER BY c.suite, c.component;
+
 -- name: DebBinaryByItem :many
 -- The row of a package file with its item: path, digest, size and whether the item is in the trash can.
 SELECT b.item_id, b.repo_id, b.package, b.version, b.architecture, b.source, b.control, b.index_bytes,
@@ -167,7 +176,8 @@ SELECT DISTINCT i.version_id
  LIMIT sqlc.arg(max_rows)::bigint;
 
 -- name: DebSuiteCount :one
--- The suites of a repository, for the bound of 64 (R-DEB-009).
+-- The suites of a repository, for the bound of 64 (R-DEB-009), one whose files all lie in the trash can included: their restore needs its
+-- place (DebRestSuite).
 SELECT count(*)::bigint FROM deb_suites WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: DebConfiguredArchitectures :many
@@ -225,7 +235,11 @@ UPDATE deb_index_sums s SET paragraphs = s.paragraphs + n.paragraphs, bytes = s.
    AND s.paragraphs + n.paragraphs > 0;
 
 -- name: DebSuitesOf :many
-SELECT suite FROM deb_suites WHERE repo_id = sqlc.arg(repo_id)::bigint ORDER BY suite;
+-- Every suite of a repository, and whether an index of it is published or due: none is for a suite a recalculation took away (DebRestSuite).
+SELECT suite, (published_at IS NOT NULL OR change_seq > built_seq)::boolean AS listed
+  FROM deb_suites
+ WHERE repo_id = sqlc.arg(repo_id)::bigint
+ ORDER BY suite;
 
 -- name: DebViewRemoteCoordinates :many
 -- The suites and components of the package files a remote repository cached (R-DEB-037): the parsed Packages indexes of a release

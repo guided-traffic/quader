@@ -356,6 +356,71 @@ func TestR_DEB_014_DeleteAndReindex(t *testing.T) {
 	t.Error("dists/testing/InRelease still answers after the reindex")
 }
 
+// TestR_DEB_014_ARestoredFileIsListedWhereItWasAfterARecalculation: a recalculation takes away a suite whose only file lies in the trash
+// can: its index answers 404, the index state does not name it, and neither a change of the repository's settings or keys nor the purge
+// of the file brings it back. The file restored, the suite is published again and lists it; the file purged, the next recalculation
+// removes the suite. Integration, area deblocal, one generated package of a few hundred bytes, two index generations; about six seconds.
+func TestR_DEB_014_ARestoredFileIsListedWhereItWasAfterARecalculation(t *testing.T) {
+	e := newEnv(t)
+	a := e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", build(t, "hello", "2.10-3", nil), 201, []string{"testing"})
+	e.waitIndex("testing", seqOf(e, a, "testing"))
+	api := "/api/v1/projects/" + project + "/repositories/" + repo
+	recalculate := func() {
+		t.Helper()
+		if r := e.st.Do(e.r, "POST", api+"/reindex", e.tokAdmin, nil); r.Status != 202 {
+			t.Fatalf("reindex = %d %s", r.Status, r.Body)
+		}
+	}
+	takenAway := func() {
+		t.Helper()
+		if d := e.st.Do(e.r, "DELETE", e.base()+poolHello, e.tokAdmin, nil); d.Status != 204 {
+			t.Fatalf("delete = %d %s", d.Status, d.Body)
+		}
+		recalculate()
+		testenv.WaitFor(t, "the index of testing gone", 30*time.Second, func() bool { return e.get("dists/testing/InRelease", e.tokA).Status == 404 })
+		if s := e.st.Do(e.r, "GET", api+"/index", e.tokA, nil); s.Status != 200 || strings.Contains(string(s.Body), "testing") {
+			t.Errorf("the index state after the recalculation = %d %s", s.Status, s.Body)
+		}
+	}
+	nothingDue := func(after string) {
+		t.Helper()
+		if n := e.st.Number(`SELECT count(*) FROM deb_suites WHERE change_seq = built_seq AND published_at IS NULL`); n != 1 {
+			t.Errorf("after %s the suite is due for a build or has gone", after)
+		}
+	}
+
+	takenAway()
+	if s := e.save(map[string]any{"deb": map[string]any{"origin": "another"}}); s.Status != 200 {
+		t.Fatalf("save = %d %s", s.Status, s.Body)
+	}
+	nothingDue("a change of the settings")
+	op := e.st.Text(`SELECT trash_operation::text FROM items WHERE path = $1 AND trashed_at IS NOT NULL`, poolHello)
+	if r := e.st.Do(e.r, "POST", "/api/v1/trash-can/restorations", e.tokAdmin, map[string]any{"operationId": op}); r.Status/100 != 2 {
+		t.Fatalf("restore = %d %s", r.Status, r.Body)
+	}
+	if got := e.coordinates(poolHello); got != "testing/main" {
+		t.Fatalf("the restored file is listed in %q", got)
+	}
+	e.waitIndex("testing", e.changeSeq("testing"))
+	rel, _ := e.release("testing")
+	if ps := e.packagesOf("testing", rel, "main/binary-amd64/Packages.gz"); len(ps) != 1 || ps[0].Value("Version") != "2.10-3" {
+		t.Errorf("after the restore: %v", ps)
+	}
+
+	takenAway()
+	if k := e.st.Do(e.r, "POST", api+"/signing-keys", e.tokAdmin, map[string]any{"generate": true}); k.Status/100 != 2 {
+		t.Fatalf("the next key = %d %s", k.Status, k.Body)
+	}
+	nothingDue("a change of the keys")
+	e.st.Exec(`UPDATE storage_settings SET trash_retention_days = 0 WHERE id = 1`)
+	if res, err := e.r.App.Items().PurgeExpiredTrash(t.Context(), false); err != nil || res.Err() != nil {
+		t.Fatal(err, res.Err())
+	}
+	nothingDue("the purge")
+	recalculate()
+	testenv.WaitFor(t, "the row of testing gone", 30*time.Second, func() bool { return e.st.Number(`SELECT count(*) FROM deb_suites`) == 0 })
+}
+
 // R-DEB-014: waitFor on a number above the suite's changeSeq, which no build publishes, answers with the state at once instead of after
 // deb.index_wait_max (2 s here, Q-API-628), and a malformed waitFor is refused.
 func TestR_DEB_014_WaitForANumberTheSuiteHasNotBeenGivenAnswersAtOnce(t *testing.T) {

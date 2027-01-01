@@ -5,7 +5,8 @@
 -- Every suite of a repository with the fingerprints of the keys that signed its current generation, the components that generation lists
 -- (the first segment of each of its index files, `main/binary-amd64/Packages.gz`; the cached-only index below `_cached/` names the same
 -- ones, and no component starts with `_`; Q-DEB-152) and, for a virtual repository, the inputs its last build recorded (the Date of each
--- remote member's merged release, H-727).
+-- remote member's merged release, H-727). A suite a recalculation took away is none (DebRestSuite): it was published and is not any more, and
+-- nothing is due for it.
 SELECT s.suite, s.change_seq, s.built_seq, s.generation, COALESCE((extract(epoch FROM s.release_date) * 1000000)::bigint, 0)::bigint AS release_us,
        COALESCE((extract(epoch FROM s.published_at) * 1000000)::bigint, 0)::bigint AS published_us, s.state, COALESCE(s.reason, '')::text AS reason,
        COALESCE(g.signed_by, '{}'::text[])::text[] AS signed_by, s.inputs,
@@ -13,7 +14,7 @@ SELECT s.suite, s.change_seq, s.built_seq, s.generation, COALESCE((extract(epoch
                    FROM jsonb_object_keys(g.files) AS f(path) WHERE f.path ~ '^[a-z0-9][^/]*/'), '{}'::text[])::text[] AS components
   FROM deb_suites s
   LEFT JOIN deb_generations g ON g.repo_id = s.repo_id AND g.suite = s.suite AND g.generation = s.generation
- WHERE s.repo_id = sqlc.arg(repo_id)::bigint
+ WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND (s.published_at IS NOT NULL OR s.change_seq > s.built_seq)
  ORDER BY s.suite;
 
 -- name: DebSuiteState :many
@@ -22,7 +23,8 @@ SELECT s.suite, s.change_seq, s.built_seq, s.generation, COALESCE((extract(epoch
        COALESCE(g.signed_by, '{}'::text[])::text[] AS signed_by
   FROM deb_suites s
   LEFT JOIN deb_generations g ON g.repo_id = s.repo_id AND g.suite = s.suite AND g.generation = s.generation
- WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.suite = sqlc.arg(suite)::text;
+ WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.suite = sqlc.arg(suite)::text
+   AND (s.published_at IS NOT NULL OR s.change_seq > s.built_seq);
 
 -- name: DebDueSuites :many
 -- The suites a build is for: the ones with changes not yet built, or every suite of a full build. The build reads each in a snapshot of its own.
@@ -96,9 +98,23 @@ DELETE FROM deb_generations
 UPDATE deb_suites SET state = 'failed', reason = left(sqlc.arg(reason)::text, 256)
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = sqlc.arg(suite)::text AND built_seq < sqlc.arg(read_seq)::bigint;
 
--- name: DebDropSuite :exec
--- A full build drops a suite that has no files (R-DEB-014); its generations go with it.
-DELETE FROM deb_suites WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = sqlc.arg(suite)::text AND change_seq <= sqlc.arg(read_seq)::bigint;
+-- name: DebDropSuite :execrows
+-- A full build drops a suite that has no files (R-DEB-014); its generations go with it. One that a file in the trash can names stays
+-- (DebRestSuite).
+DELETE FROM deb_suites s
+ WHERE s.repo_id = sqlc.arg(repo_id)::bigint AND s.suite = sqlc.arg(suite)::text AND s.change_seq <= sqlc.arg(read_seq)::bigint
+   AND NOT EXISTS (SELECT 1 FROM deb_coordinates c WHERE c.repo_id = s.repo_id AND c.suite = s.suite);
+
+-- name: DebRestSuite :exec
+-- A full build takes away a suite whose files all lie in the trash can (R-DEB-014): its generations go, it is published no more and
+-- nothing is due for it. The row stays with the files' coordinates, so that a restored file raises it and is listed where it was; it keeps
+-- the number and the date of its last generation, which the next one follows.
+WITH rested AS (
+  UPDATE deb_suites SET built_seq = change_seq, published_at = NULL, state = 'pending', reason = NULL, dirty_since = NULL
+   WHERE repo_id = sqlc.arg(repo_id)::bigint AND suite = sqlc.arg(suite)::text AND change_seq <= sqlc.arg(read_seq)::bigint
+  RETURNING repo_id, suite
+)
+DELETE FROM deb_generations g USING rested r WHERE g.repo_id = r.repo_id AND g.suite = r.suite;
 
 -- name: DebRepositoryOf :many
 -- The repository a build is for: key, class, format and the stored document.
@@ -127,5 +143,7 @@ SELECT DISTINCT s.repo_id FROM deb_suites s JOIN repositories r ON r.id = s.repo
 
 -- name: DebRaiseChangeSeq :execrows
 -- A change of the repository's signing keys raises change_seq of every suite, so that the next build re-signs (R-DEB-017,
--- R-REPO-080): the format's hook of the key custody, also in a restore's replay.
-UPDATE deb_suites SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now()) WHERE repo_id = sqlc.arg(repo_id)::bigint;
+-- R-REPO-080): the format's hook of the key custody, also in a restore's replay. A suite a recalculation took away has nothing to sign
+-- (DebRestSuite).
+UPDATE deb_suites SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now())
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND (published_at IS NOT NULL OR change_seq > built_seq);

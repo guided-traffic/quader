@@ -343,11 +343,18 @@ func (s localStore) IndexSettingsChanged(ctx context.Context, tx meta.Tx, repoID
 	if err != nil {
 		return err
 	}
-	suites, err := qs.DebSuitesOf(ctx, repoID)
-	if err != nil || len(suites) == 0 {
+	list, err := qs.DebSuitesOf(ctx, repoID)
+	if err != nil || len(list) == 0 {
 		return err
 	}
-	s.raise(tx, repoID, suites, true, func(ctx context.Context, qs *q.Queries, _ map[string]rows.SuiteSeq) error {
+	var suites, listed []string
+	for _, x := range list {
+		suites = append(suites, x.Suite)
+		if x.Listed {
+			listed = append(listed, x.Suite)
+		}
+	}
+	s.raise(tx, repoID, listed, len(listed) > 0, func(ctx context.Context, qs *q.Queries, _ map[string]rows.SuiteSeq) error {
 		l, err := listingOf(ctx, qs, repoID, suites)
 		if err != nil {
 			return err

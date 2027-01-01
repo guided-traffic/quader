@@ -264,8 +264,10 @@ func (q *Queries) DebDeleteGenerations(ctx context.Context, arg DebDeleteGenerat
 	return err
 }
 
-const debDropSuite = `-- name: DebDropSuite :exec
-DELETE FROM deb_suites WHERE repo_id = $1::bigint AND suite = $2::text AND change_seq <= $3::bigint
+const debDropSuite = `-- name: DebDropSuite :execrows
+DELETE FROM deb_suites s
+ WHERE s.repo_id = $1::bigint AND s.suite = $2::text AND s.change_seq <= $3::bigint
+   AND NOT EXISTS (SELECT 1 FROM deb_coordinates c WHERE c.repo_id = s.repo_id AND c.suite = s.suite)
 `
 
 type DebDropSuiteParams struct {
@@ -274,10 +276,14 @@ type DebDropSuiteParams struct {
 	ReadSeq int64
 }
 
-// A full build drops a suite that has no files (R-DEB-014); its generations go with it.
-func (q *Queries) DebDropSuite(ctx context.Context, arg DebDropSuiteParams) error {
-	_, err := q.db.Exec(ctx, debDropSuite, arg.RepoID, arg.Suite, arg.ReadSeq)
-	return err
+// A full build drops a suite that has no files (R-DEB-014); its generations go with it. One that a file in the trash can names stays
+// (DebRestSuite).
+func (q *Queries) DebDropSuite(ctx context.Context, arg DebDropSuiteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, debDropSuite, arg.RepoID, arg.Suite, arg.ReadSeq)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const debDueSuites = `-- name: DebDueSuites :many
@@ -432,11 +438,13 @@ func (q *Queries) DebInsertGeneration(ctx context.Context, arg DebInsertGenerati
 }
 
 const debRaiseChangeSeq = `-- name: DebRaiseChangeSeq :execrows
-UPDATE deb_suites SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now()) WHERE repo_id = $1::bigint
+UPDATE deb_suites SET change_seq = change_seq + 1, dirty_since = COALESCE(dirty_since, now())
+ WHERE repo_id = $1::bigint AND (published_at IS NOT NULL OR change_seq > built_seq)
 `
 
 // A change of the repository's signing keys raises change_seq of every suite, so that the next build re-signs (R-DEB-017,
-// R-REPO-080): the format's hook of the key custody, also in a restore's replay.
+// R-REPO-080): the format's hook of the key custody, also in a restore's replay. A suite a recalculation took away has nothing to sign
+// (DebRestSuite).
 func (q *Queries) DebRaiseChangeSeq(ctx context.Context, repoID int64) (int64, error) {
 	result, err := q.db.Exec(ctx, debRaiseChangeSeq, repoID)
 	if err != nil {
@@ -488,6 +496,29 @@ func (q *Queries) DebRepositoryOf(ctx context.Context, id int64) ([]DebRepositor
 	return items, nil
 }
 
+const debRestSuite = `-- name: DebRestSuite :exec
+WITH rested AS (
+  UPDATE deb_suites SET built_seq = change_seq, published_at = NULL, state = 'pending', reason = NULL, dirty_since = NULL
+   WHERE repo_id = $1::bigint AND suite = $2::text AND change_seq <= $3::bigint
+  RETURNING repo_id, suite
+)
+DELETE FROM deb_generations g USING rested r WHERE g.repo_id = r.repo_id AND g.suite = r.suite
+`
+
+type DebRestSuiteParams struct {
+	RepoID  int64
+	Suite   string
+	ReadSeq int64
+}
+
+// A full build takes away a suite whose files all lie in the trash can (R-DEB-014): its generations go, it is published no more and
+// nothing is due for it. The row stays with the files' coordinates, so that a restored file raises it and is listed where it was; it keeps
+// the number and the date of its last generation, which the next one follows.
+func (q *Queries) DebRestSuite(ctx context.Context, arg DebRestSuiteParams) error {
+	_, err := q.db.Exec(ctx, debRestSuite, arg.RepoID, arg.Suite, arg.ReadSeq)
+	return err
+}
+
 const debRetentionDue = `-- name: DebRetentionDue :many
 SELECT DISTINCT g.repo_id
   FROM deb_generations g
@@ -526,6 +557,7 @@ SELECT s.suite, s.change_seq, s.built_seq, s.generation, COALESCE((extract(epoch
   FROM deb_suites s
   LEFT JOIN deb_generations g ON g.repo_id = s.repo_id AND g.suite = s.suite AND g.generation = s.generation
  WHERE s.repo_id = $1::bigint AND s.suite = $2::text
+   AND (s.published_at IS NOT NULL OR s.change_seq > s.built_seq)
 `
 
 type DebSuiteStateParams struct {
@@ -584,7 +616,7 @@ SELECT s.suite, s.change_seq, s.built_seq, s.generation, COALESCE((extract(epoch
                    FROM jsonb_object_keys(g.files) AS f(path) WHERE f.path ~ '^[a-z0-9][^/]*/'), '{}'::text[])::text[] AS components
   FROM deb_suites s
   LEFT JOIN deb_generations g ON g.repo_id = s.repo_id AND g.suite = s.suite AND g.generation = s.generation
- WHERE s.repo_id = $1::bigint
+ WHERE s.repo_id = $1::bigint AND (s.published_at IS NOT NULL OR s.change_seq > s.built_seq)
  ORDER BY s.suite
 `
 
@@ -607,7 +639,8 @@ type DebSuiteStatesRow struct {
 // Every suite of a repository with the fingerprints of the keys that signed its current generation, the components that generation lists
 // (the first segment of each of its index files, `main/binary-amd64/Packages.gz`; the cached-only index below `_cached/` names the same
 // ones, and no component starts with `_`; Q-DEB-152) and, for a virtual repository, the inputs its last build recorded (the Date of each
-// remote member's merged release, H-727).
+// remote member's merged release, H-727). A suite a recalculation took away is none (DebRestSuite): it was published and is not any more, and
+// nothing is due for it.
 func (q *Queries) DebSuiteStates(ctx context.Context, repoID int64) ([]DebSuiteStatesRow, error) {
 	rows, err := q.db.Query(ctx, debSuiteStates, repoID)
 	if err != nil {

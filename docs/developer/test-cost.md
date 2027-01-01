@@ -13865,3 +13865,11 @@ With 25 formats the same: no format is concerned.
 | Integration, `deblocal` | `TestR_DEB_013_ARemovalSeesAnOpenChangeOfTheFilesSuites` | about 0.8 s | three packages of a few hundred bytes | about 1 s on the leg of `deblocal` |
 
 With 25 formats the same: only Debian lists a file in suites.
+
+## 893. What a restore after a recalculation adds (SRF-DEBTRASHCOORD-1, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `deblocal` | `TestR_DEB_014_ARestoredFileIsListedWhereItWasAfterARecalculation` | about 6.5 s | one package of a few hundred bytes, two index generations | its run time on the leg of `deblocal` |
+
+With 25 formats the same: only Debian lists a file in suites.

@@ -104,7 +104,7 @@ are expand steps; every table is export class `data` ([tables_deb.go](../../inte
 
 | Table | Rows |
 |---|---|
-| `deb_suites` | a suite of a local or virtual repository (a virtual one also `inputs` and `checked_at`, the record of its last build): `change_seq` and `built_seq` (revision columns), the published generation, its date and state, `dirty_since` (the first change no build published, Q-DEB-58) |
+| `deb_suites` | a suite of a local or virtual repository (a virtual one also `inputs` and `checked_at`, the record of its last build): `change_seq` and `built_seq` (revision columns), the published generation, its date and state, `dirty_since` (the first change no build published, Q-DEB-58). Without `published_at` and with nothing due it is a suite a recalculation took away while its files lie in the trash can (Q-DEB-76740) |
 | `deb_binaries`, `deb_coordinates` | a stored package file with its normalized control paragraph (detached from `items` by 00063, Q-DEB-50) and `index_bytes`, its length in an index, and the suites and components it is listed in |
 | `deb_index_sums` | the number and the bytes of the paragraphs the files of an architecture add to a suite's component, the trash included ([00362](../../internal/meta/postgres/migrations/00362_deb_index_sums.sql), Q-DEB-2720) |
 | `deb_generations` | the published and the retained generations of a suite, with the SHA-256 of every index file and the fingerprints that signed it |

@@ -30,7 +30,7 @@ SELECT s.repo_id, s.suite, s.generation,
        COALESCE(g.files, '{}'::jsonb)::jsonb AS files
   FROM deb_suites s
   LEFT JOIN deb_generations g ON g.repo_id = s.repo_id AND g.suite = s.suite AND g.generation = s.generation
- WHERE s.repo_id = ANY($1::bigint[]) AND s.generation > 0
+ WHERE s.repo_id = ANY($1::bigint[]) AND s.published_at IS NOT NULL
  ORDER BY s.repo_id, s.suite
 `
 
@@ -43,7 +43,7 @@ type DebLocalMemberSuitesRow struct {
 	Files      json.RawMessage
 }
 
-// The published generation of each suite of the local members: its number, its Release Date, the index files it names and whether a
+// The published generation of each published suite of the local members: its number, its Release Date, the index files it names and whether a
 // restore's replay withholds them until the member's next build (Q-ARCH-1534).
 func (q *Queries) DebLocalMemberSuites(ctx context.Context, repoIds []int64) ([]DebLocalMemberSuitesRow, error) {
 	rows, err := q.db.Query(ctx, debLocalMemberSuites, repoIds)
@@ -81,7 +81,7 @@ WITH RECURSIVE below(virtual_id, member_id) AS (
 )
 SELECT s.repo_id, s.suite, (r.class = 'virtual')::boolean AS merge
   FROM deb_suites s JOIN repositories r ON r.id = s.repo_id
- WHERE s.generation > 0 AND CASE WHEN r.class = 'virtual' THEN EXISTS (
+ WHERE s.published_at IS NOT NULL AND CASE WHEN r.class = 'virtual' THEN EXISTS (
          SELECT 1
            FROM jsonb_each(CASE jsonb_typeof(s.inputs -> 'members') WHEN 'object' THEN s.inputs -> 'members' ELSE '{}'::jsonb END) AS m(name, record)
           WHERE m.record ? 'generation' AND NOT EXISTS (
@@ -90,7 +90,7 @@ SELECT s.repo_id, s.suite, (r.class = 'virtual')::boolean AS merge
                   JOIN repositories l ON l.id = b.member_id AND l.class = 'local'
                   JOIN project p ON p.id = l.project_id
                   JOIN deb_suites ls ON ls.repo_id = l.id AND ls.suite = s.suite
-                 WHERE b.virtual_id = s.repo_id AND ls.generation = (m.record ->> 'generation')::bigint
+                 WHERE b.virtual_id = s.repo_id AND ls.generation = (m.record ->> 'generation')::bigint AND ls.published_at IS NOT NULL
                    AND m.name = CASE WHEN l.project_id = r.project_id THEN l.key ELSE p.key || '/' || l.key END))
        ELSE s.change_seq > s.built_seq END
  ORDER BY s.repo_id, s.suite
