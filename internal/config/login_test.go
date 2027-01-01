@@ -59,6 +59,7 @@ func TestLoginConfig(t *testing.T) {
 	}{
 		{"R-AUTH-004 a provider ID outside the pattern", strings.Replace(corpYAML, "corp:", "Corp_1:", 1), "providers.Corp_1"},
 		{"R-AUTH-004 an http issuer that is not loopback", strings.Replace(corpYAML, "https://login", "http://login", 1), "issuer must be https"},
+		{"R-AUTH-004 an issuer of 2,049 bytes", strings.Replace(corpYAML, "realms/acme", strings.Repeat("a", MaxLoginIssuerBytes+1-len("https://login.example.com/")), 1), "issuer must be at most 2,048 bytes long"},
 		{"R-AUTH-004 a reserved extra parameter", corpYAML + "        extra_auth_params: {state: x}\n", `must not set "state"`},
 		{"R-AUTH-004 an inline secret is impossible and a missing one is reported", strings.Replace(corpYAML, "        client_secret_file: /var/run/secrets/quader/oidc-corp/client-secret\n", "", 1), "client_secret_file"},
 		{"R-AUTH-006 alg none or HS256 in allowed_signing_algs", corpYAML + "        allowed_signing_algs: [RS256, HS256]\n", `"HS256" is not supported`},

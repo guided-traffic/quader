@@ -100,14 +100,14 @@ meanwhile is refused.
 
 ![CI identity: each issuer with its kind, issuer URL, audiences, whether projects may use it, its mappings, keys and source](../shots/ci-issuers.light.webp)
 
-Off by default: a new issuer serves the tier `system` alone. **Projects** in the issuer list shows each issuer's state.
+Off by default: a new issuer serves the tier `system` alone. **Projects** in the issuer list shows each state.
 
 | Issuer | Its Owners | Their mappings on it |
 |---|---|---|
 | Available | See and use it | Work |
 | Not available | Neither (`issuer_not_available`), but may delete | **Suspended**: kept, give nothing; their tokens' grants end at once |
 
-Making it available again restores the mappings, not the ended tokens: the jobs exchange again.
+Making it available again restores the mappings, not the ended tokens.
 
 ## Delegate a CI system's mappings to a team
 
@@ -118,7 +118,7 @@ repositories it may grant on, the actions and the lifetime.
 
 ![Delegations: each delegate with its CI repositories, repositories, actions, lifetime and number of mappings](../shots/ci-delegations.light.webp)
 
-The delegate writes its mappings under **Your work › CI mappings**, inside these bounds. A narrowing that would leave a mapping
+The delegate writes its mappings under **Your work › CI mappings**, inside these bounds. A narrowing that leaves a mapping
 outside names it; deleting the delegation deletes its mappings and revokes their tokens.
 
 ## Where no branch is confirmed as protected
@@ -147,7 +147,7 @@ mapping pins the repository and the exact branch, or the identity where the toke
 > Disabling a mapping lets its jobs fall through to the next mapping of the tier, which may grant more: test the tier first. Every
 > edit but an added grant, a longer lifetime or a description ends its issued grants: rerun its jobs.
 
-A job that fails before its last step keeps its token until it expires, 15 minutes by default.
+A job that fails earlier keeps its token until it expires, 15 minutes by default.
 
 ## Troubleshoot refused exchanges
 
@@ -160,13 +160,13 @@ snapshot.
 | `unknown_signing_key`, `signature_invalid`, `signing_keys_unavailable` | Check the issuer's **Keys**; check the `worker` replicas |
 | `audience_invalid`, `audience_not_exclusive` | `aud` is Quader's base URL alone, or an audience added to the issuer |
 | `token_expired`, `subject_token_expires_too_soon`, `ttl_below_minimum` | Exchange early; give the job a timeout |
-| `subject_token_replayed` | Single use is on: the job asks for a fresh ID token per exchange |
+| `subject_token_replayed` | Single use: ask for a fresh ID token per exchange |
 | `no_matching_mapping`, `grant_render_failed` | Dry-run the event's claim snapshot |
 | `scope_malformed`, `scope_not_granted` | The job asked for more than its mappings grant |
-| `wrong_subject_token_type`, `subject_token_malformed` | The job sent its CI system's own job token or no ID token |
+| `wrong_subject_token_type`, `subject_token_malformed` | The job sent its CI system's job token or no ID token, or the ID token names its repository or its job with more than 1,024 bytes |
 | `rate_limited` | List a runner network behind NAT in `ci.exchange.rate_limit.exempt_cidrs` |
 
-`403 ci_token_restricted` after the exchange: the job called a management operation, which a CI token never may.
+`403 ci_token_restricted` after the exchange: the job called a management operation, which no CI token may.
 
 ## Configuration keys
 

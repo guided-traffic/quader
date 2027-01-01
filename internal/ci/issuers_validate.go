@@ -26,6 +26,9 @@ var issuerNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,63}$`)
 // otherwise be the issuer's (R-CI-001).
 func reservedIssuerName(name string) bool { return name == "new" || name == "provisioning" }
 
+// MaxIssuerBytes is the longest issuer URL (R-CI-001, Q-STOR-207270): the key of ci_issuers holds it.
+const MaxIssuerBytes = 2048
+
 // maxDescription bounds the free text of an issuer.
 const maxDescription = 1024
 
@@ -126,6 +129,8 @@ func buildIssuer(in IssuerInput, lim issuerLimits) (Issuer, []errs.FieldError) {
 	fe = append(fe, buildProfile(in, &is)...)
 	if err := checkIssuerURL(in.Issuer); err != "" {
 		fe = append(fe, field("/issuer", issuerURLReason(err), err))
+	} else if len(in.Issuer) > MaxIssuerBytes {
+		fe = append(fe, errs.AtMost("/issuer", MaxIssuerBytes, errs.UnitBytes))
 	}
 	if utf8.RuneCountInString(in.Description) > maxDescription {
 		fe = append(fe, errs.AtMost("/description", maxDescription, errs.UnitCharacters))

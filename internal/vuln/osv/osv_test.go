@@ -460,6 +460,7 @@ func TestR_VULN_008_DecodeKEV(t *testing.T) {
 	for name, body := range map[string]string{
 		"no array":     `{"title":"x"}`,
 		"bad id":       `{"vulnerabilities":[{"cveID":"CVE-26-1","dateAdded":"2026-01-01"}]}`,
+		"20 digits":    `{"vulnerabilities":[{"cveID":"CVE-2026-` + strings.Repeat("1", 20) + `","dateAdded":"2026-01-01"}]}`,
 		"bad date":     `{"vulnerabilities":[{"cveID":"CVE-2026-0001","dateAdded":"01/02/2026"}]}`,
 		"bad due date": `{"vulnerabilities":[{"cveID":"CVE-2026-0001","dateAdded":"2026-01-01","dueDate":"soon"}]}`,
 		"not json":     `<html>`,
@@ -471,6 +472,9 @@ func TestR_VULN_008_DecodeKEV(t *testing.T) {
 	}
 	if _, err := osv.DecodeKEV(make([]byte, osv.MaxKEVBytes+1)); err == nil {
 		t.Error("an oversized catalog was accepted")
+	}
+	if es, err := osv.DecodeKEV([]byte(`{"vulnerabilities":[{"cveID":"CVE-2026-` + strings.Repeat("1", 19) + `","dateAdded":"2026-01-01"}]}`)); err != nil || len(es) != 1 {
+		t.Errorf("19 digits: %v %v", es, err)
 	}
 	if es, err := osv.DecodeKEV([]byte(`{"vulnerabilities":[]}`)); err != nil || len(es) != 0 {
 		t.Errorf("an empty catalog: %v %v", es, err)

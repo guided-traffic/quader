@@ -49,3 +49,17 @@ func TestR_CI_007_AnUnknownScopeKeyAnswersAsANotGrantedOne(t *testing.T) {
 		t.Fatalf("an unknown key answers %s %q, an existing one %s %q", unknownReason, unknownDetail, hiddenReason, hiddenDetail)
 	}
 }
+
+// TestR_CI_004_ALongRepositoryOrJobIsRefused: the claims the issuance record and the usage hold in their keys have at most 1,024 bytes each
+// (Q-STOR-207270). Unit, microseconds, kilobytes.
+func TestR_CI_004_ALongRepositoryOrJobIsRefused(t *testing.T) {
+	longest := strings.Repeat("a", claims.MaxIDBytes)
+	if failure, detail := checkRecorded(claims.Identity{RepositoryID: longest, JobID: longest, RepositoryPath: longest + "a"}); failure != "" {
+		t.Errorf("1,024 bytes: %s, %s", failure, detail)
+	}
+	for what, id := range map[string]claims.Identity{"the repository": {RepositoryID: longest + "a"}, "the job": {JobID: longest + "a"}} {
+		if failure, detail := checkRecorded(id); failure != reason.SubjectTokenMalformed || !strings.Contains(detail, what+" is longer than 1,024 bytes") {
+			t.Errorf("%s: %q, %q", what, failure, detail)
+		}
+	}
+}

@@ -4302,7 +4302,7 @@ owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A row whose subject key is no subject of R-LIM-001 a Bastion can name (the system's is not), whose credential is longer than 64 bytes, whose rule is no rule ID, whose repository is no qualified name, or that is older than `bastions.downloads.max_age` is dropped; the number is logged with the registration; a repository that no longer exists is recorded without one (chosen) | The batch's events and its other rows are kept | One bad row loses nothing else | A Bastion that sends bad rows learns it from the main installation's log only |
+| (a) A row whose subject key is no subject of R-LIM-001 a Bastion can name (the system's is not), whose subject key is longer than a CI project's (40 bytes and a claim of 1,024, R-CI-004), whose credential is longer than 64 bytes, whose rule is no rule ID, whose repository is no qualified name, or that is older than `bastions.downloads.max_age` is dropped; the number is logged with the registration; a repository that no longer exists is recorded without one (chosen) | The batch's events and its other rows are kept | One bad row loses nothing else | A Bastion that sends bad rows learns it from the main installation's log only |
 | (b) Refuse the batch | | The Bastion learns at once | One row holds back a batch's events, which the Bastion sends again forever |
 
 **Choice:** (a). **Applied in the spec:** R-LIM-045, [bastion.md](bastion.md) Q-BAS-442.

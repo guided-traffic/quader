@@ -13,7 +13,9 @@ package ci
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
+	"math/rand/v2"
 	"net/http"
 	"strings"
 	"testing"
@@ -119,6 +121,12 @@ func TestR_CI_008_EveryReasonOfTheErrorTable(t *testing.T) {
 		{"a JWE", "invalid_request", "subject_token_malformed", 400, func() testenv.Answer { return x.exchange(a, x.mint(oidcstub.MintOptions{JWE: true})) }},
 		{"a subject token over ci.exchange.max_subject_token_bytes", "invalid_request", "subject_token_malformed", 400, func() testenv.Answer {
 			return x.exchange(a, x.mint(oidcstub.MintOptions{PadTo: 20000}))
+		}},
+		{"a repository claim of 3,000 bytes", "invalid_request", "subject_token_malformed", 400, func() testenv.Answer {
+			return x.exchange(a, x.mint(oidcstub.MintOptions{Claims: map[string]any{"project_id": longClaim(1)}}))
+		}},
+		{"a job claim of 3,000 bytes", "invalid_request", "subject_token_malformed", 400, func() testenv.Answer {
+			return x.exchange(a, x.mint(oidcstub.MintOptions{Claims: map[string]any{"job_id": longClaim(2)}}))
 		}},
 		{"a GitLab job token (R-CI-006)", "invalid_request", "wrong_subject_token_type", 400, func() testenv.Answer { return x.exchange(a, x.mint(oidcstub.MintOptions{JobToken: true})) }},
 		{"an iss of no issuer", "invalid_request", "unknown_issuer", 400, func() testenv.Answer {
@@ -368,4 +376,13 @@ func TestR_CI_007_TheEndpointsOtherAnswers(t *testing.T) {
 			t.Errorf("a switched-off exchange counted %v", v)
 		}
 	})
+}
+
+// longClaim is a claim of 3,000 bytes that no index compresses below its bound.
+func longClaim(seed uint64) string {
+	r, b := rand.New(rand.NewPCG(seed, 1)), make([]byte, 1500) //nolint:gosec // G404: a test's letters
+	for i := range b {
+		b[i] = byte(r.Uint32())
+	}
+	return hex.EncodeToString(b)
 }

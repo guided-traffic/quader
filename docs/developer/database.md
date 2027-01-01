@@ -2482,10 +2482,10 @@ An index row holds 2,704 bytes, and what does not compress counts in full.
 - **`items_live_path` stays the newest index that begins with `repo_id`** among the live rows' indexes. Without statistics the planner breaks a
   tie by the newest, and every lookup of one path would run on another index until the first `ANALYZE`
   (`TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps` holds it). A migration that adds such an index builds this one again.
-- **A new index with a path in its key** is found by `TestR_STOR_003_EveryKeyHoldsAPathOfTheBound`
-  ([pathkeys_test.go](../../test/integration/conventions/pathkeys_test.go)): every btree index with a text column named `path` or
-  `…_path` takes a random path of the bound. The test asks for the longest value of each other text column of the key (`besidePath`), and
-  for the reason of a path column with a shorter bound of its own (`shorterPath`). About 630 bytes are left beside a path.
+- **A new `text` or `jsonb` column in a key** needs a length in its `CHECK` or a line in `keyTexts`
+  ([keytexts_test.go](../../test/integration/conventions/keytexts_test.go)) with its longest value in bytes and what bounds it
+  ([Q-STOR-207270](../spec/storage.md#q-stor-207270--a-text-in-a-key-has-a-bound-at-its-door-not-a-digest-in-the-index)). The test reads a list,
+  a length and a regular expression out of the `CHECK`. About 630 bytes are left beside a path.
 
 ## The config a build cache waits for (00367)
 

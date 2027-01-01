@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/storedtext"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
@@ -195,10 +196,29 @@ func scimUser(ctx context.Context, qs *q.Queries, id string) (SCIMUserRecord, er
 	return rows[0], nil
 }
 
+// MaxExternalIDBytes is the longest externalId of a user or a group (R-AUTH-039, Q-STOR-207270): a key of the database holds it.
+const MaxExternalIDBytes = 1024
+
+// checkExternalID refuses an externalId the database does not hold.
+func checkExternalID(externalID string) error {
+	switch {
+	case len(externalID) > MaxExternalIDBytes:
+		return errs.E(errs.Invalid, errs.CodeValidation, "The externalId is longer than 1,024 bytes.",
+			errs.WithFields(errs.AtMost("/externalId", MaxExternalIDBytes, errs.UnitBytes)))
+	case !storedtext.Text(externalID):
+		return errs.E(errs.Invalid, errs.CodeValidation, "The externalId holds the character U+0000 or bytes that are not UTF-8.",
+			errs.WithFields(errs.InvalidValue("/externalId", errs.ReasonPlainText, "holds the character U+0000 or bytes that are not UTF-8")))
+	}
+	return nil
+}
+
 // SCIMCreateUser creates a user of origin scim with a pending link of the login provider (R-AUTH-039); auto-join applies as to
 // every created user. A name or externalId another user holds is 409 already_exists. An inactive user is created disabled with
 // reason scim.
 func (m *Manager) SCIMCreateUser(ctx context.Context, c Caller, in SCIMUser, link PendingIdentity) (SCIMUserRecord, error) {
+	if err := checkExternalID(in.ExternalID); err != nil {
+		return SCIMUserRecord{}, err
+	}
 	nu := NewUser{Name: in.UserName, Email: in.Email, DisplayName: in.DisplayName, Origin: "scim", Identities: []PendingIdentity{link}}
 	if err := m.checkNewUser(nu); err != nil {
 		return SCIMUserRecord{}, err
@@ -251,6 +271,9 @@ func externalIDFree(ctx context.Context, qs *q.Queries, kind, id, externalID str
 // disables with reason scim, revokes the tokens and ends the sessions; active true lifts a disable of SCIM or dormancy, never an
 // administrator's (409 conflict). The local administrator and the system users are a 404.
 func (m *Manager) SCIMUpdateUser(ctx context.Context, c Caller, id string, in SCIMUser) (SCIMUserRecord, error) {
+	if err := checkExternalID(in.ExternalID); err != nil {
+		return SCIMUserRecord{}, err
+	}
 	if !ValidUserName(in.UserName, m.reserved...) || ReservedUserName(in.UserName, m.reserved...) {
 		return SCIMUserRecord{}, errs.E(errs.Invalid, errs.CodeUsernameInvalid, "The userName does not map to a valid username (R-AUTH-007).")
 	}
@@ -476,6 +499,9 @@ type SCIMMembers struct {
 // SCIMCreateGroup creates a group of origin scim with its members (source scim). A name another group holds is 409
 // already_exists: SCIM never adopts a group, which carries an administrator's bindings (Q-AUTH-662).
 func (m *Manager) SCIMCreateGroup(ctx context.Context, c Caller, name, externalID string, members []string) (SCIMGroupRecord, error) {
+	if err := checkExternalID(externalID); err != nil {
+		return SCIMGroupRecord{}, err
+	}
 	if err := checkNewGroup(NewGroup{Name: name}); err != nil {
 		return SCIMGroupRecord{}, err
 	}
@@ -508,6 +534,11 @@ func (m *Manager) SCIMCreateGroup(ctx context.Context, c Caller, name, externalI
 // names), its externalId when externalID is not nil, and its members. Under the owner's decision of 2026-12-06 the provider fills
 // a group an administrator bound to a role as any other (Q-AUTHZ-380): the binding is the administrator's consent.
 func (m *Manager) SCIMUpdateGroup(ctx context.Context, c Caller, id string, name, externalID *string, members SCIMMembers) (SCIMGroupRecord, error) {
+	if externalID != nil {
+		if err := checkExternalID(*externalID); err != nil {
+			return SCIMGroupRecord{}, err
+		}
+	}
 	if name != nil {
 		if err := checkNewGroup(NewGroup{Name: *name}); err != nil {
 			return SCIMGroupRecord{}, err

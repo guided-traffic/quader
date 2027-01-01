@@ -341,7 +341,7 @@ Priority: **MVP** · Covers: AUTHN-007, AUTHN-008
   (Q-AUTH-30). Each needs:
   - `id`, the map key: matches `^[a-z0-9][a-z0-9-]{0,31}$` and is part of the redirect URI;
   - `display_name`;
-  - `issuer`: `https`, or loopback in tests;
+  - `issuer`: `https`, or loopback in tests; at most 2,048 bytes;
   - `client_id`;
   - the client authentication.
 - The client secret MUST be read from a file (`client_secret_file`) or an environment variable,
@@ -4330,7 +4330,7 @@ document with free-form SCIM bodies, so that the route table and the authorizati
 | SCIM attribute | Quader attribute |
 |---|---|
 | `userName` | Username, after the R-AUTH-007 normalization with the login provider's `username_prefix`; a `userName` filter value is mapped alike |
-| `externalId` | `scim_external_id` |
+| `externalId` | `scim_external_id`, at most 1,024 bytes; a longer one is `400 invalidValue` |
 | Primary `emails` value (else the one of type `work`, else the first) | Email |
 | `displayName`, or `name.formatted`, or `name.givenName` and `name.familyName` | Display name |
 | `active` | Status |

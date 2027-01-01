@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/usage"
@@ -31,7 +32,8 @@ const statusPruneInterval = 10 * time.Minute
 
 // Bounds of a usage row the intake keeps (R-LIM-045): a row that breaks one is dropped and counted, never stored.
 const (
-	maxUsageSubjectBytes    = 512
+	// The longest subject key, a CI project's: ci:, the issuer's UUID, a colon and the claim that names the repository.
+	maxUsageSubjectBytes    = len("ci:") + 36 + len(":") + claims.MaxIDBytes
 	maxUsageCredentialBytes = 64
 )
 

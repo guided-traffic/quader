@@ -6254,7 +6254,7 @@ Every path within the bound is storable (generic.md Q-GENERIC-53, storage.md Q-S
 | Unit, `internal/items` | `TestR_STOR_019_ACopyWhoseTargetIsTooLongIsRefusedWhole` | under 0.01 s | paths of 2 KiB in memory | none measurable |
 | Unit, `internal/items`, `internal/formatdata/deb` | the journal's entry at the bound and one byte over it | under 0.01 s | strings | none measurable |
 | Integration, `files` | three steps of `TestR_STOR_017_AListingOfAMostlyHiddenFolder`: the longest path through every operation, a level in pages, a cursor of another folder | 0.25 s, 0.27 s, 0.04 s | a few dozen requests, files of a few bytes | 0.6 s in the shard of `files` |
-| Integration, `conventions` | `TestR_STOR_003_EveryKeyHoldsAPathOfTheBound`: one insert per index that holds a path, about 28 today | 0.4 s | one path of 2 KiB each | 0.4 s in the shard of `conventions` |
+| Integration, `conventions` | `TestR_STOR_003_EveryKeyHoldsItsLongestTexts`, the paths of it: one insert per index that holds a path, about 28 today | 0.4 s | one path of 2 KiB each | 0.4 s in the shard of `conventions` |
 | Unit, `internal/formats/npm` | `TestR_NPM_007_ANameAndAVersionTooLongTogetherAreSaidToBe` (Q-ARCH-1960) | 0.01 s | three tarballs of a few hundred bytes | none measurable |
 
 The kit's check 2 sends the same two inputs, half as long, and the badge's test one upload and two requests fewer. The plans, the migration
@@ -15302,3 +15302,14 @@ With 25 formats the same: no test names a format.
 | Integration, `signatures` | three batches more in `TestR_SIG_080_APublisherStatementIsPartOfItsSignaturesRow`: two long statements, one of them again, two spellings of one number | under 0.1 s | 8 KB | none measurable |
 
 With 25 formats the same: the key is the store's.
+
+## 1023. What the bounds of the texts in a key add (SRF-KEYTEXT-2, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/auth/principal`, `internal/ci`, `internal/config`, `internal/bastionmain`, `internal/vuln/osv` | `TestR_AUTH_039_AnExternalIDTheDatabaseDoesNotHoldIsRefused`, `TestR_CI_004_ALongRepositoryOrJobIsRefused`, `TestR_LIM_045_TheLongestProjectOfAJobIsCounted`, and cases of the issuer, the login provider and the two catalogues at a bound and one over it | under 0.01 s each | strings of 1 to 2 KiB | none measurable |
+| Integration, `ci` | two cases in `TestR_CI_008_EveryReasonOfTheErrorTable`, a dry run in `TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase` | under 0.1 s | three claims of 3,000 bytes | 0.1 s in the shard of `ci` |
+| Integration, `conventions` | `TestR_STOR_003_EveryKeyHoldsItsLongestTexts` in place of the path test: the bounds of 337 indexes read from the schema, one insert for each of the 70 that come near the limit | 0.5 s | 180 KB | 0.1 s in the shard of `conventions` |
+| Integration, `conventions`, without the stack | `TestR_STOR_003_TheBoundACheckStates` | microseconds | strings | none measurable |
+
+With 25 formats a format adds the lines of its own tables and at most one insert for each of its keys.

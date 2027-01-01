@@ -225,7 +225,9 @@ flowchart LR
 
 - Every index whose key holds a path takes one of 2,048 bytes that does not compress, beside the longest values the code writes into the
   key's other columns ([Q-STOR-870](#q-stor-870--the-upgrade-removes-a-file-at-a-path-over-the-bound-and-the-children-indexes-hold-the-name)).
-  `TestR_STOR_003_EveryKeyHoldsAPathOfTheBound` finds the indexes in the catalogue, so a new table is covered.
+- As for a path, so for every other text in a key: it has a longest value in bytes that its index holds, stated by the schema or by the
+  code that writes it ([Q-STOR-207270](#q-stor-207270--a-text-in-a-key-has-a-bound-at-its-door-not-a-digest-in-the-index)).
+  `TestR_STOR_003_EveryKeyHoldsItsLongestTexts` lists them, and a new column without one fails.
 
 <details>
 <summary>DDL sketch: core storage tables</summary>
@@ -17694,6 +17696,33 @@ so nothing a client verified is exchanged. No `package.published` is recorded, s
 companion. A PyPI project's revision goes up, because its page changes; a gem's does not, because no document of its index names the
 attestations. Whose right a copy of companions alone needs stays Q-STOR-861.
 **Applied in the spec:** Q-STOR-862, R-PYPI-012, R-GEMS-013.
+
+### Q-STOR-207270 · A text in a key has a bound at its door, not a digest in the index
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-KEYTEXT-2) — selected from the options below; it stands until the
+owner objects.
+
+Context: an entry of a PostgreSQL index holds at most 2,704 bytes. A SCIM `externalId`, an issuer URL, a CVE identifier and the claims a CI
+token names its repository and its job with are texts others choose, and each stands in a key.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The place that takes the text refuses a longer one with a sentence (chosen) | The sender learns what is wrong; what is stored is what was sent | A bound for each kind of text |
+| (b) The index holds the text's SHA-256 | Any length | The text stands beside the digest and every lookup names it. A CI repository is shown in the usage, named by rules and sent by a Bastion, so the name is needed wherever its key is |
+| (c) The stored text is cut | No refusal | Two names with one beginning become one |
+
+**Choice:** (a). One check at the exchange covers the issuance record and the three usage tables. An issuer and an `externalId` are compared as
+written and shown to an administrator.
+
+| Text | Longest | Refusal |
+|---|---|---|
+| The repository and the job claim of a CI token | 1,024 bytes each | `subject_token_malformed`, in the dry run too |
+| The issuer of a CI issuer, of a login provider | 2,048 bytes | `422` at `/issuer`; the configuration does not load |
+| A SCIM `externalId` | 1,024 bytes | `400 invalidValue` |
+| A CVE identifier of the two catalogues | 19 digits after the year, the format of a CVE record | the whole file; the last good one stays |
+
+**Applied in the spec:** R-STOR-003, R-CI-001, R-CI-004, R-AUTH-004, R-AUTH-039, R-VULN-008, R-VULN-030, Q-LIM-314. The list of every key and its
+bounds is `keyTexts` of [keytexts_test.go](../../test/integration/conventions/keytexts_test.go).
 
 ### H-11 · Object-store principals bypass Quader's authorization and integrity checks
 

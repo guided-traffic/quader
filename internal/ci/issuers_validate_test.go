@@ -92,6 +92,9 @@ func TestR_CI_001_RefusalsOfTheSettings(t *testing.T) {
 		{"http issuer", func(in *IssuerInput) { in.Issuer = "http://gitlab.example.com" }, "/issuer https_required"},
 		{"an issuer with a credential", func(in *IssuerInput) { in.Issuer = "https://user:pw@gitlab.example.com" }, "/issuer url_no_userinfo"},
 		{"an issuer with a fragment", func(in *IssuerInput) { in.Issuer = "https://gitlab.example.com/#x" }, "/issuer url_no_userinfo"},
+		{"an issuer of 2,049 bytes", func(in *IssuerInput) {
+			in.Issuer = "https://gitlab.example.com/" + strings.Repeat("a", MaxIssuerBytes+1-len("https://gitlab.example.com/"))
+		}, "/issuer out_of_range"},
 		{"an http discovery URL", func(in *IssuerInput) { in.DiscoveryURL = str("http://gitlab.example.com/d") }, "/discoveryUrl https_required"},
 		{"an http key URL", func(in *IssuerInput) { in.JWKSURI = str("http://gitlab.example.com/k") }, "/jwksUri https_required"},
 		{"a discovery URL with a credential", func(in *IssuerInput) { in.DiscoveryURL = str(withUser("https://gitlab.example.com/d")) }, "/discoveryUrl url_no_userinfo"},
@@ -138,6 +141,11 @@ func TestR_CI_001_RefusalsOfTheSettings(t *testing.T) {
 		t.Errorf("a skew of 300 is refused: %v", codes(fields))
 	}
 	in := base()
+	in.Issuer = "https://gitlab.example.com/" + strings.Repeat("a", MaxIssuerBytes-len("https://gitlab.example.com/"))
+	if _, fields := buildIssuer(in, limits()); len(fields) != 0 {
+		t.Errorf("an issuer of 2,048 bytes is refused: %v", codes(fields))
+	}
+	in = base()
 	in.JWKSURI = str("https://gitlab.example.com/k?p=main")
 	if _, fields := buildIssuer(in, limits()); len(fields) != 0 {
 		t.Errorf("a key URL with a query is refused: %v", codes(fields))

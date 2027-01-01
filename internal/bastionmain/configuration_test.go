@@ -3,10 +3,12 @@ package bastionmain
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -163,6 +165,18 @@ func TestR_BAS_096_TheSubjectsLimitsNameItsKeyAndItsRuleAtThePlace(t *testing.T)
 type deltas []limits.UsageDelta
 
 func (d *deltas) Add(x limits.UsageDelta) { *d = append(*d, x) }
+
+// TestR_LIM_045_TheLongestProjectOfAJobIsCounted: a Bastion's row of a CI project is read whatever claim the exchange took as its
+// repository (R-CI-004), so the place counts what the main installation counts. Unit, microseconds, kilobytes.
+func TestR_LIM_045_TheLongestProjectOfAJobIsCounted(t *testing.T) {
+	ref := "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12:" + strings.Repeat("a", claims.MaxIDBytes)
+	if s, ok := usageSubject("ci:"+ref, ""); !ok || s.Kind != limits.KindCI || s.Ref != ref {
+		t.Errorf("a project of 1,024 bytes: %v, %d bytes", ok, len(s.Ref))
+	}
+	if _, ok := usageSubject("ci:"+ref+"a", ""); ok {
+		t.Error("a project of 1,025 bytes was read")
+	}
+}
 
 // TestR_LIM_045_ABatchsUsageGoesToTheBuffer: three usage rows and an overflow row of a batch go to the usage buffer at the place of
 // the registration, the subject from its key and the limit events in their mode; a row whose subject does not read, or that is older

@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/oidcstub"
 )
@@ -223,6 +224,10 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 		want := []ci.ClaimGroupOutcome{{Name: "gitlab-readers", GroupID: readers.ID}, {Name: "gitlab-absent", Reason: ci.IgnoredNoSuchGroup}, {Name: "ops", Reason: ci.IgnoredNotAllowed}}
 		if !slices.Equal(res.ClaimGroups, want) {
 			t.Errorf("dry run %+v, want %+v", res.ClaimGroups, want)
+		}
+		c["job_id"] = longClaim(3) // the exchange takes none as long (R-CI-004)
+		if res, err = svc.Evaluate(t.Context(), xIssuer, ci.EvaluateRequest{Claims: c}); err != nil || res.Failure != reason.SubjectTokenMalformed {
+			t.Errorf("dry run of a long job claim: %q, %v", res.Failure, err)
 		}
 	})
 	t.Run("R-CI-024 a user disabled while the token lives bounds it to nothing at the next request", func(t *testing.T) {

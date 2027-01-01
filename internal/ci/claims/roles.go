@@ -74,6 +74,10 @@ type Roles struct {
 	Extra []string `json:"extra,omitempty"`
 }
 
+// MaxIDBytes is the longest claim Quader takes as the repository or the job of an identity (R-CI-004, Q-STOR-207270). Both stand in the
+// keys of the issuance record, the repository also in those of the usage. They are numbers and UUIDs; the longest text is a job's URL.
+const MaxIDBytes = 1024
+
 // Identity is the normalised identity of one verified job (R-CI-031): the roles' values, computed once per
 // exchange. Quader's own uses read it (the issuance record, the package owner, a signature's origin, the CI view);
 // conditions never do.

@@ -124,7 +124,7 @@ cannot be mixed up):
 | `name` | Handle in the API, audit and metrics | — |
 | `kind` | Closed enum of the lowercase literals `gitlab`, `github`, `bitbucket`, `generic` (R-CI-002) | — |
 | `recipe` | Only for `generic`: the recipe of R-CI-034 whose values fill what the request leaves out (`forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes`), or none | `null` # default |
-| `issuer` | Expected `iss`, compared exactly (no trailing-slash or case normalization) | — |
+| `issuer` | Expected `iss`, compared exactly (no trailing-slash or case normalization); at most 2,048 bytes | — |
 | `discovery_url` | OIDC discovery document; `https`, without user information | `null` = `<issuer>/.well-known/openid-configuration` # default (proposed) |
 | `jwks_uri` | Overrides the key-set URL from discovery; `https`, without user information | `null` # default (proposed) |
 | `allowed_audiences` | Accepted `aud` values, exact string match; at least one entry, so the audience is always checked (R-CI-004 step 7). The second default value serves npm-family trusted publishing (below). A profile whose tokens never name this server (the Entra recipe, R-CI-034) has no default: the request names them | `[<server.base_url>, "npm:<host name of server.base_url>"]` # default (proposed) |
@@ -627,6 +627,10 @@ reason code in brackets appears in the error response and the audit event (R-CI-
    ([Q-CI-27](#q-ci-27--the-reason-of-a-missing-or-malformed-time-claim)).
 9. Required claims: every claim in `required_claims` is present and not `null`
    [`required_claim_missing`, with the claim name in `error_description`].
+
+The claims the profile reads as the repository and the job (R-CI-031) have at most 1,024 bytes each [`subject_token_malformed`]: they stand
+in the keys of the issuance record and of the usage
+([Q-STOR-207270](storage.md#q-stor-207270--a-text-in-a-key-has-a-bound-at-its-door-not-a-digest-in-the-index)).
 
 The implementation runs the steps in two calls, because step 5 selects the issuer by a claim that is not yet verified and the
 algorithm and `typ` lists of step 3 are that issuer's settings: `subject.Parse` does the structural parts of steps 1 to 4, the

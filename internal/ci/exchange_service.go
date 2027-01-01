@@ -241,6 +241,9 @@ func (s *ExchangeService) exchange(ctx context.Context, req ExchangeRequest, st 
 	if ee := checkJTI(is, v); ee != nil {
 		return ExchangeResult{}, ee
 	}
+	if failure, detail := checkRecorded(is.Profile().Roles.Of(v.Claims)); failure != "" {
+		return ExchangeResult{}, refuse(failure, detail)
+	}
 	// The per-subject limit, after validation and before the transaction (R-CI-021).
 	if ee := s.checkSubject(ctx, is, v.Claims); ee != nil {
 		return ExchangeResult{}, ee
@@ -292,6 +295,16 @@ func checkJTI(is Issuer, v subject.Verified) *ExchangeError {
 		return refuse(reason.SubjectTokenMalformed, "the jti claim is longer than 256 characters")
 	}
 	return nil
+}
+
+// checkRecorded is the bound of the claims the issuance record and the usage hold in their keys (R-CI-004): the repository and the job.
+func checkRecorded(id claims.Identity) (reason.Reason, string) {
+	for _, c := range []struct{ what, value string }{{"repository", id.RepositoryID}, {"job", id.JobID}} {
+		if len(c.value) > claims.MaxIDBytes {
+			return reason.SubjectTokenMalformed, "the claim that names the " + c.what + " is longer than 1,024 bytes"
+		}
+	}
+	return "", ""
 }
 
 // checkSubject is the limiter ci_exchange_subject (R-CI-021): per CI issuer and subject, the first of the issuer's

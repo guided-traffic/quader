@@ -128,6 +128,9 @@ func (s *ExchangeService) inTx(ctx context.Context, tx meta.Tx, req ExchangeRequ
 			if ee := checkJTI(row, v); ee != nil {
 				return issued{}, ee
 			}
+			if failure, detail := checkRecorded(row.Profile().Roles.Of(v.Claims)); failure != "" {
+				return issued{}, refuse(failure, detail)
+			}
 		}
 		if ev, err = s.evaluateFresh(ctx, tx, qs, row, v.Claims, p.admin); err != nil {
 			return issued{}, err

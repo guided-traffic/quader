@@ -15,7 +15,8 @@ const (
 	MaxKEVBytes   = 16 << 20
 )
 
-var cvePattern = regexp.MustCompile(`^CVE-[0-9]{4}-[0-9]{4,}$`)
+// cvePattern is a CVE identifier, whose number has 4 to 19 digits in the format of a CVE record.
+var cvePattern = regexp.MustCompile(`^CVE-[0-9]{4}-[0-9]{4,19}$`)
 
 // KEVEntry is one entry of the CISA known-exploited catalog.
 type KEVEntry struct {
@@ -39,7 +40,7 @@ type wireKEV struct {
 const kevDate = "2006-01-02"
 
 // DecodeKEV validates and decodes the catalog (R-VULN-008): at most 16 MiB, a top-level `vulnerabilities` array of at most
-// 100,000 entries, each with a `cveID` of the form CVE-<year>-<4 or more digits> and a `dateAdded` date. A catalog that fails
+// 100,000 entries, each with a `cveID` of the form CVE-<year>-<4 to 19 digits> and a `dateAdded` date. A catalog that fails
 // a rule is refused as a whole: it is a document of a source that is well-formed, so a violation says the source is damaged.
 // An identifier listed twice keeps the earliest date.
 func DecodeKEV(data []byte) ([]KEVEntry, error) {

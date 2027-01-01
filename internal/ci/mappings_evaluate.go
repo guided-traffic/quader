@@ -73,6 +73,10 @@ func (s *MappingService) evaluate(ctx context.Context, issuerName, project, only
 		res.Failure, res.Detail = failure, detail
 		return res, nil
 	}
+	if failure, detail := checkRecorded(is.Profile().Roles.Of(req.Claims)); failure != "" {
+		res.Failure, res.Detail = failure, detail
+		return res, nil
+	}
 	set, err := s.loadSet(ctx, is.ID)
 	if err != nil {
 		return EvaluateResult{}, err

@@ -357,11 +357,18 @@ func namespacedPrefix(re *regexp.Regexp) bool {
 	return strings.Index(prefix, "/") > 0
 }
 
+// MaxLoginIssuerBytes is the longest issuer URL of a login provider (Q-STOR-207270): the key of user_identity holds it beside a subject.
+const MaxLoginIssuerBytes = 2048
+
 // checkIssuer returns why an issuer URL is not acceptable, or "": https, or
-// http for a loopback host (tests), no query and no fragment (R-AUTH-004).
+// http for a loopback host (tests), no query and no fragment, and no longer
+// than MaxLoginIssuerBytes (R-AUTH-004).
 func checkIssuer(raw string) string {
 	if raw == "" {
 		return "is required"
+	}
+	if len(raw) > MaxLoginIssuerBytes {
+		return "must be at most 2,048 bytes long"
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
