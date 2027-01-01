@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -90,12 +91,27 @@ func memberKeysOf(r repository.Repository) []string {
 	return out
 }
 
+// updateHook records the updates the service's hooks are called for.
+type updateHook struct{ seen []string }
+
+func (h *updateHook) OnUpdated(_ context.Context, _ meta.Tx, _ repository.Caller, before, after repository.Repository) error {
+	b, _ := before.Virtual()
+	a, _ := after.Virtual()
+	h.seen = append(h.seen, fmt.Sprintf("%s %v -> %v serving changed: %v", after.Name.Key, b.Members, a.Members, repository.ServingChanged(before, after)))
+	return nil
+}
+
+func (*updateHook) OnDelete(context.Context, meta.Tx, repository.Caller, repository.Repository) error {
+	return nil
+}
+
 func TestVirtualMembers(t *testing.T) {
 	e := newEnv(t)
 	poll := 300 * time.Millisecond
 	// Neither replica has a Valkey client: the change log of PostgreSQL carries
 	// every change (R-REPO-049), which is the case "also with Valkey stopped".
-	a := e.newReplica("virt-a", replicaOpts{poll: poll, catalog: pkgCatalog(), maxMembers: 3})
+	updates := &updateHook{}
+	a := e.newReplica("virt-a", replicaOpts{poll: poll, catalog: pkgCatalog(), maxMembers: 3, hooks: updates})
 	b := e.newReplica("virt-b", replicaOpts{poll: poll, catalog: pkgCatalog(), maxMembers: 3})
 	ctx := context.Background()
 
@@ -261,9 +277,17 @@ func TestVirtualMembers(t *testing.T) {
 		e := e.at(t)
 		w := e.newReplica("virt-w", replicaOpts{role: "worker", poll: poll, catalog: pkgCatalog(), maxMembers: 3})
 		before, _ := a.svc.Get(ctx, qr("pkg-all"))
+		updates.seen = nil
 		res, err := a.svc.Delete(ctx, caller, qr("pkg-local"), true)
 		if err != nil || res.JobID == "" {
 			t.Fatalf("delete = %+v, %v", res, err)
+		}
+		// The change reaches the hooks of an update, which ask for the next build of an index: once for each virtual repository.
+		if want := []string{
+			"pkg-all [pkg-local pkg-remote] -> [pkg-remote] serving changed: true",
+			"pkg-ro [pkg-local] -> [] serving changed: true",
+		}; !slices.Equal(updates.seen, want) {
+			t.Fatalf("hooks = %q, want %q", updates.seen, want)
 		}
 		got, _ := a.svc.Get(ctx, qr("pkg-all"))
 		if !slices.Equal(got.Document.Virtual.Members, []string{"pkg-remote"}) || got.Document.Virtual.DeployTarget != nil {
@@ -298,9 +322,13 @@ func TestVirtualMembers(t *testing.T) {
 	})
 	t.Run("R-REPO-013 the row of a virtual repository goes with its member rows", func(t *testing.T) {
 		e := e.at(t)
+		updates.seen = nil
 		res, err := a.svc.Delete(ctx, caller, qr("pkg-ro"), false)
 		if err != nil || !res.Done {
 			t.Fatalf("delete = %+v, %v", res, err)
+		}
+		if len(updates.seen) != 0 {
+			t.Fatalf("hooks = %q for a delete no virtual repository lists", updates.seen)
 		}
 		if n := e.scalar(`SELECT count(*) FROM virtual_members m LEFT JOIN repositories v ON v.id = m.virtual_id WHERE v.id IS NULL`); n != 0 {
 			t.Fatalf("%d orphan member rows", n)

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -482,7 +483,12 @@ func (s *Service) notifyPins(tx meta.Tx, r Repository) error {
 // it is deleted (R-REPO-013). Without detach the delete answers 409
 // repository_referenced naming them. With detach the same transaction removes
 // the repository from every member list, deploy target and pin rule, moves the
-// ETag of each virtual repository and records an update of it.
+// ETag of each virtual repository, records an update of it and calls the hooks of
+// an update for it, so a format that builds its index in a job is asked for the
+// next build. The other hooks compare settings a detach leaves as they are (the
+// access settings, the scanning inputs, the interval of a remote's syncs) and
+// write nothing. The names whose claims go with the member are evaluated again
+// by reevaluateReach.
 func (s *Service) detachReferences(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string, detach bool,
 	locked lockedDelete,
 ) error {
@@ -508,6 +514,10 @@ func (s *Service) detachReferences(ctx context.Context, tx meta.Tx, qs *q.Querie
 	if err := locked.check(ids...); err != nil {
 		return err
 	}
+	before, err := s.referencing(ctx, qs, ids, project)
+	if err != nil {
+		return err
+	}
 	reach, err := s.claimReachBefore(ctx, qs, row.Format, row.ID)
 	if err != nil {
 		return err
@@ -527,16 +537,44 @@ func (s *Service) detachReferences(ctx context.Context, tx meta.Tx, qs *q.Querie
 	if err := qs.TouchConfigVersions(ctx, ids); err != nil {
 		return err
 	}
-	for _, ref := range refs {
-		rows, err := qs.GetRepositoryByID(ctx, ref.ID)
-		if err != nil || len(rows) == 0 {
-			return err
-		}
-		v, _ := toRepository(rows[0], project, s.cat)
+	after, err := s.referencing(ctx, qs, ids, project)
+	if err != nil {
+		return err
+	}
+	for i, v := range after {
 		details := eventDetails{Class: v.Class, Format: v.Format, Changes: []string{"virtual"}, Project: v.Name.Project}
 		if err := s.recordAndNotify(ctx, tx, c, EventUpdated, v, details, strings.TrimPrefix(EventUpdated, "repository.")); err != nil {
 			return err
 		}
+		if s.hooks != nil {
+			if err := s.hooks.OnUpdated(ctx, tx, c, before[i], v); err != nil {
+				return err
+			}
+		}
 	}
 	return s.notif.Notify(tx, cluster.AreaClaims, 1, claimsPayload{ID: strconv.FormatInt(row.ID, 10), Key: project + "/" + row.Key, Op: "detach"})
+}
+
+// referencing reads the virtual repositories ids, whose rows the caller has locked, with their member lists, in the order of ids. One
+// whose stored configuration does not load is returned disabled, so that it keeps no member from being deleted.
+func (s *Service) referencing(ctx context.Context, qs *q.Queries, ids []int64, project string) ([]Repository, error) {
+	rels, err := loadVirtualRels(ctx, qs, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Repository, len(ids))
+	for i, id := range ids {
+		rows, err := qs.GetRepositoryByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) == 0 {
+			return nil, fmt.Errorf("repository: the locked virtual repository %d has no row", id)
+		}
+		out[i], _ = toRepository(rows[0], project, s.cat)
+		if v := out[i].virt; v != nil {
+			v.settings = rels[id].settings(*v.settings.MergedMetadataTTLSeconds)
+		}
+	}
+	return out, nil
 }

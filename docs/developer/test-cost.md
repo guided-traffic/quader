@@ -16065,3 +16065,13 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 
 No integration test is added: the areas `limits`, `postgres` and `conventions` read the figures and the migration as they are. With 25
 formats the same: the figures are the caller's, whatever the format.
+
+## 1088. What the hooks of a detached member add (SRF-DETACHHOOKS-1, 2027-01-01)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `repository` | assertions in two existing cases of `TestVirtualMembers` | none measurable | no more than they have | none measurable |
+
+With 25 formats the same: a detach is every format's.

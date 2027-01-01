@@ -819,7 +819,8 @@ Priority: **MVP** · Covers: REPO-063, RMT-002, API-063
 - The first transaction MUST set `lifecycle = 'deleting'`. From then on the repository is not
   resolvable, not addressable by clients, absent from virtual resolution and listed only to holders
   of `repositories:read-config`. With `detach=true`, the same transaction removes it from every
-  member list, pin rule and deploy-target reference.
+  member list, pin rule and deploy-target reference. Removing the repository from a virtual one is a change of its members: the
+  formats that build its index are asked for the next build in the same transaction.
 - The delete of a virtual repository, and the delete with `detach=true` of a repository that virtual repositories list, take the
   locks of the saves they stand for before the repository's row, as a save does: the lock of virtual membership, then the
   repository locks of the deleted virtual repository, or of every virtual repository that lists the deleted one, and of the virtual

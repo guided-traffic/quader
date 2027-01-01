@@ -369,7 +369,7 @@ repositories through an index each ([database.md](database.md#the-claims-that-ca
 `DeleteTx` calls `detachReferences` before it marks a repository for deletion, a nested virtual one included. Without `detach` a repository that is a member, a
 deploy target or a pin-rule member answers 409 `repository_referenced` naming the virtual repositories. With `detach` the same
 transaction removes the references, moves the `config_version` of each virtual repository, records `repository.updated` (`changes:
-["virtual"]`) for each and notifies `claims`. The shadowing check then compares the routing (`deleteBaseline`: a local repository's
+["virtual"]`) and calls the hooks of an update (`Hooks.OnUpdated`) for each, and notifies `claims`. The shadowing check then compares the routing (`deleteBaseline`: a local repository's
 claims; for a virtual one the names of the repositories that listed it). A pin rule that loses its last member stays and answers 404 for its names. The claims of a
 deleted repository stay in effect until its row goes (so a global claim keeps protecting the names while the job runs); the job's
 last transaction notifies `claims` when the repository had any, so every replica drops them within the change-log bound.

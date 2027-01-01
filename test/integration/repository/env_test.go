@@ -228,6 +228,8 @@ type replicaOpts struct {
 	// exposure attaches the delete hook that records the exposure rules a deletion
 	// takes with it (Q-EP-25).
 	exposure bool
+	// hooks are the service's hooks where exposure attaches none.
+	hooks repository.Hooks
 	// catalog is the format catalog of the replica; nil is catalog.Default. The
 	// virtual tests register a format with package names, which the process
 	// registry lacks until npm is built.
@@ -355,7 +357,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var hooks repository.Hooks
+	hooks := o.hooks
 	if o.exposure {
 		hooks = authz.NewExposureHook(authz.NewExposureService(authz.ExposureServiceOptions{DB: r.db, Changes: r.changes, Recorder: o.rec}))
 	}
