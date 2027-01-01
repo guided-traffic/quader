@@ -69,6 +69,9 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 	if req.Credential != nil && b.CheckCredential != nil && !bastionChecks(*req.Credential) {
 		b.CheckCredential(rec)
 	}
+	if req.Credential == nil && b.AnonymousCheck != nil {
+		b.AnonymousCheck(rec)
+	}
 
 	subject, p, err := s.checkSubject(r, req, addr)
 	if err != nil {

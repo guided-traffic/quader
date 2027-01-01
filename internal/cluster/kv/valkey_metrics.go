@@ -20,12 +20,14 @@ const (
 	// MechanismBastionState is the state a Bastion shares through Valkey: block list, timeouts, answers and
 	// the sweep lease (R-BAS-034).
 	MechanismBastionState = "bastion_state"
+	// MechanismBastionSigns is the main installation's counters of what a Bastion takes (R-BAS-9350).
+	MechanismBastionSigns = "bastion_signs"
 )
 
 var mechanisms = map[string]bool{
 	MechanismFlightLock: true, MechanismNegativeCache: true, MechanismRateLimit: true,
 	MechanismChangeMessage: true, MechanismSignal: true, MechanismProbe: true, MechanismBastionState: true,
-	MechanismUpstreamPace: true,
+	MechanismUpstreamPace: true, MechanismBastionSigns: true,
 }
 
 // valkeyMetrics are the quader_valkey_* families of R-HA-057 and R-ARCH-031.

@@ -1564,7 +1564,7 @@ Rules for every metric family, including families that format pages and other sp
   | `area` | Change and signal areas registered in `internal/cluster/areas.go` ([architecture.md](architecture.md) R-ARCH-018) |
   | `db_pool` | `request`, `control`, `lease`; `backup` on backup pods ([architecture.md](architecture.md) R-ARCH-019) |
   | `command` | Valkey commands of the allowed command list ([architecture.md](architecture.md) R-ARCH-031) |
-  | `mechanism` | Valkey uses of [architecture.md](architecture.md) R-ARCH-030 (`flight_lock`, `negative_cache`, `rate_limit`, `upstream_pace`, `change_message`, `signal`, `probe`, and `bastion_state` for the Bastion's block list, timeouts, answers and sweep lease, R-BAS-034) |
+  | `mechanism` | Valkey uses of [architecture.md](architecture.md) R-ARCH-030 (`flight_lock`, `negative_cache`, `rate_limit`, `upstream_pace`, `change_message`, `signal`, `probe`, `bastion_signs` for the counters of what a Bastion takes, R-BAS-9350, and `bastion_state` for the Bastion's block list, timeouts, answers and sweep lease, R-BAS-034) |
   | `limiter` | Registered rate limiters ([architecture.md](architecture.md) R-ARCH-034); `limits` for the counters of [usage-and-limits.md](usage-and-limits.md) |
 | `figure` | The figures of [usage-and-limits.md](usage-and-limits.md) R-LIM-004 by their API names, and `ceiling`; fixed in code |
   | `key_id` | Key IDs of the stored-secret key ring and key IDs that sealed values still reference ([architecture.md](architecture.md) R-ARCH-021); bounded by configuration |

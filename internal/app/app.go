@@ -129,6 +129,9 @@ type App struct {
 	// bastionWatcher is the watch of the signs of the Bastions, built once (bastionWatch).
 	bastionWatcher     *bastionmain.Watch
 	bastionWatcherOnce sync.Once
+	// bastionFlights are the Bastions' forwards in flight, made once (bastionInFlight).
+	bastionFlights     *bastionmain.InFlight
+	bastionFlightsOnce sync.Once
 	// markup is the shared state of the replica's README renderers, built once by markupWork (wire_markup.go).
 	markup     *readme.Work
 	markupOnce sync.Once

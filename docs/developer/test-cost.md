@@ -15747,3 +15747,16 @@ replica, which is most of it.
 Together about 20 s, spread over the shards of the integration tests; no end-to-end leg gains anything. With 25 formats the same: a
 format whose second read writes through the statements of its first fetch needs no case of its own, and neither does one whose check of a
 stored item returns the upstream's error as it is.
+
+## 1061. What counting what a Bastion takes adds (SRF-BASTIONWATCH-W4, 2027-01-01)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain` | `TestR_BAS_9350_AForwardWithoutACredentialIsCountedByWhatItCarries`, `TestR_BAS_9350_WhatABastionTakesIsAddedUpOverTheReplicas` | below 0.02 s | headers and numbers | none measurable |
+| Unit, `internal/cluster/kv` | `TestR_BAS_9350_AdditionsThatFailAreCountedAsDegraded`, against a fake server | below 0.1 s | one command | none measurable |
+| Unit, `internal/api/bastionmark`, `internal/api/v1` | one check more in each of two cases | none measurable | what the cases have | none measurable |
+| Integration, `valkey` | `TestR_BAS_9350_ReplicasAddUpWhatABastionTakes` | 1.7 s, most of it two clients that connect | nine additions | its own area |
+
+With 25 formats the same: nothing here knows a format.

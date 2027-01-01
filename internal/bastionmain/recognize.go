@@ -190,6 +190,9 @@ func Recognize(o RecognizeOptions) func(http.Handler) http.Handler {
 			} else {
 				o.Watch.Called(rec)
 			}
+			if !route {
+				o.Watch.Forwarded(rec, withoutCredential(r))
+			}
 			// The stages behind this one get a request of their own: the credential that proved the
 			// Bastion is not in it, and the forwarded headers count with its registration's networks trusted.
 			ctx := WithRecognition(r.Context(), rec)

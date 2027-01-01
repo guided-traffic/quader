@@ -63,6 +63,8 @@ type BastionServices struct {
 	SwitchedOff func(rec bastionmain.Recognition, sw bastionmain.OffSwitch)
 	// CheckCredential is told of a check of a value no Bastion lets leave (R-BAS-9350); the check answers as before. Nil tells nobody.
 	CheckCredential func(rec bastionmain.Recognition)
+	// AnonymousCheck is told of a check about the anonymous caller (R-BAS-9350, rule over_limits). Nil tells nobody.
+	AnonymousCheck func(rec bastionmain.Recognition)
 	// SubjectLimits names what the Bastion of the registration bastionID charges a signed-in caller against (R-BAS-096, Q-BAS-328):
 	// the subject's key and the rule of the Bastion's place; nil names nothing, and the check answer carries no member limits.
 	SubjectLimits func(ctx context.Context, p httpcaller.Principal, bastionID string) *iface.SubjectLimits

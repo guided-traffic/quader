@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formathost"
@@ -72,7 +73,7 @@ func (a *App) bastionStages(rt *endpointRuntime) (bastionmain.Stages, error) {
 		return st, err
 	}
 	// A hard disable cuts the Bastion's forwards in flight on this replica as soon as the snapshot holds it (R-BAS-133).
-	inflight := bastionmain.NewInFlight()
+	inflight := a.bastionInFlight()
 	if snap != nil {
 		snap.OnHardDisabled(func(id string) { inflight.Cancel(id) })
 	}
@@ -83,7 +84,7 @@ func (a *App) bastionStages(rt *endpointRuntime) (bastionmain.Stages, error) {
 	if shapes := a.bastionShapes(); shapes != nil {
 		st.Mark = bastionmark.New(bastionmark.Options{
 			Shapes: shapes, Metrics: a.bastionMetrics(), Log: a.log.With("component", "bastion"), Limits: a.bastionSubjectLimits(),
-			HopMark: &a.hop,
+			HopMark: &a.hop, Watch: a.bastionWatch(),
 		}).Stage()
 	}
 	// <<< package 3
@@ -334,6 +335,7 @@ func (a *App) bastionServices(rt *endpointRuntime) v1.BastionServices {
 			a.bastionWatch().SwitchedOff(rec, sw)
 		},
 		CheckCredential: a.bastionWatch().CheckCredential,
+		AnonymousCheck:  a.bastionWatch().AnonymousCheck,
 		SubjectLimits:   a.bastionSubjectLimits(),
 		Holds:           a.bastionHolds(),
 	}
@@ -375,7 +377,7 @@ func (a *App) bastionWatch() *bastionmain.Watch {
 		}
 		o := bastionmain.WatchOptions{
 			Signs: bastionmain.NewSigns(in.db, a.auditRecorder()), OffSince: a.bastionSnapshot().OffSince, Log: a.log.With("component", "bastion"),
-			Known: bastionmain.ReplicasKnown(in.db),
+			Known: bastionmain.ReplicasKnown(in.db), InFlight: a.bastionInFlight(), Windows: kv.NewWindowStore(in.vk),
 			Replicas: func(ctx context.Context) (out []cluster.ReplicaInfo, err error) {
 				err = in.db.Read(ctx, func(tx q.DBTX) error {
 					out, err = cluster.ListReplicas(ctx, tx, a.cfg.System)
@@ -390,6 +392,13 @@ func (a *App) bastionWatch() *bastionmain.Watch {
 		a.bastionWatcher = bastionmain.NewWatch(o)
 	})
 	return a.bastionWatcher
+}
+
+// bastionInFlight is the replica's set of the Bastions' forwards in flight, made once: the default endpoint tracks them, a hard disable
+// cuts them (R-BAS-133) and the watch counts them.
+func (a *App) bastionInFlight() *bastionmain.InFlight {
+	a.bastionFlightsOnce.Do(func() { a.bastionFlights = bastionmain.NewInFlight() })
+	return a.bastionFlights
 }
 
 // bastionSigns are the signs of the registrations (R-BAS-9350), nil without a database.

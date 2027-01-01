@@ -234,6 +234,20 @@ t, err := p.Take(ctx, kv.PaceAsk{Host: "registry.example.com:443", PerMinute: 12
 - **The clock** is the replica's, as the limiters' is: the ACL grants no `TIME`.
 - **Metrics.** `quader_valkey_degraded_total{mechanism="upstream_pace"}` counts a take the replica's memory answered.
 
+## What a Bastion takes (`valkey_bastion_watch.go`, R-BAS-9350)
+
+The main installation's replicas add up what each of them counted of a Bastion's requests ([bastion.md](bastion.md#package-2-the-main-installations-interface), `tally.go`).
+
+```go
+s := kv.NewWindowStore(vk)           // vk == nil: every call returns ErrUnavailable
+sums, err := s.AddWindows(ctx, []kv.WindowAdd{{Measure: "bytes10m", ID: bastionID, Index: now.Unix() / 600, Window: 10 * time.Minute, N: n}})
+```
+
+- **Key.** `<prefix><ks>:bsign:v1:<measure>:<principal ID>:<index>` (family `bsign`), a number that lives two windows from its first addition.
+- **One round trip** for all additions: `MULTI`, per addition `INCRBY` and `EXPIRE NX`, `EXEC`. The answer is each counter after its addition.
+- **A failure** counts `quader_valkey_degraded_total{mechanism="bastion_signs"}`. The caller never repeats an addition, because it may have arrived: a sum can
+  miss one and never holds one twice.
+
 ## The Bastion's keys
 
 The Bastion (the binary `quader-bastion`, [bastion.md](bastion.md)) has an optional Valkey of its own (R-BAS-034). Its configuration
@@ -331,7 +345,7 @@ After `circuit_breaker.failure_threshold` consecutive failures the breaker refus
 
 ## Metrics
 
-`quader_valkey_available`, `_circuit_open`, `_sentinels_reachable`, `_pubsub_subscribed`, `_primary_changes_total`, `_errors_total{kind}`, `_command_duration_seconds{command}`, `_degraded_total{mechanism}` (`CountDegraded`; `flight_lock`, `negative_cache`, `rate_limit`, `upstream_pace`, `change_message`, `signal`, `probe` and, for the Bastion, `bastion_state`), `_cache_lookups_total{cache,result}` (`CountCacheLookup`). Also `quader_flight_lock_lost_total`, registered on the `Registerer` of `FlightLockOptions` and not in the client's own registry.
+`quader_valkey_available`, `_circuit_open`, `_sentinels_reachable`, `_pubsub_subscribed`, `_primary_changes_total`, `_errors_total{kind}`, `_command_duration_seconds{command}`, `_degraded_total{mechanism}` (`CountDegraded`; `flight_lock`, `negative_cache`, `rate_limit`, `upstream_pace`, `change_message`, `signal`, `probe`, `bastion_signs` and, for the Bastion, `bastion_state`), `_cache_lookups_total{cache,result}` (`CountCacheLookup`). Also `quader_flight_lock_lost_total`, registered on the `Registerer` of `FlightLockOptions` and not in the client's own registry.
 
 ## Tests
 

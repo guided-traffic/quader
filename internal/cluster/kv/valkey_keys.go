@@ -329,4 +329,7 @@ var (
 	countFamily = registerKeyFamily("count", 1, MaxBlockTTL)
 )
 
+// windowFamily holds, at the main installation, the counters of what a Bastion takes (R-BAS-9350, valkey_bastion_watch.go).
+var windowFamily = registerKeyFamily("bsign", 1, MaxWindowTTL)
+
 // <<< M5b bastion

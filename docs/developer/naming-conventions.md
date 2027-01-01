@@ -362,6 +362,7 @@ What `terraform`, `tofu`, a token and the storage see of a Terraform repository 
 | Client names | `quader:<instance>:pubsub` (Pub/Sub), `quader:<instance>:probe` (Sentinel probe) | yes (`internal/cluster/kv/valkey_pubsub.go`, `valkey_sentinel.go`) |
 | Rate limits | `<key_prefix><keyspace>:rl:v1:<…>`, family `rl` with a 24 h expiry (`internal/cluster/kv/valkey_keys.go`, `valkey_ratelimit.go`) | yes |
 | Token-seen markers | `<key_prefix><keyspace>:tokseen:v1:<…>`, family `tokseen`, expiry bounded by `MaxTokenSeenWindow` (`valkey_keys.go`) | yes |
+| Counters of what a Bastion takes | `<key_prefix><keyspace>:bsign:v1:<measure>:<principal ID>:<window>`, family `bsign`, two windows and at most 2 h ([valkey_bastion_watch.go](../../internal/cluster/kv/valkey_bastion_watch.go)) | yes |
 | Negative cache, flight locks, fill channel | `…:neg:v1:…`, `…:lock:fetch:v1:…`, the `fill` channel | yes ([valkey_keys.go](../../internal/cluster/kv/valkey_keys.go)) |
 | Bastion key prefix | `quader-bastion:<valkey.key_prefix>:` (the Bastion's own `valkey` section; empty means the host of `server.base_url`); the Bastion's client has no keyspace segment | yes ([bastion_role.go](../../internal/config/bastion_role.go), `WithoutKeyspace`) |
 | Bastion block list, level, timeout | `<bastion prefix>block:v1:<address>`, `block:level:v1:<address>`, `timeout:v1:<address>`; the address is an IPv4 address or an IPv6 `/64`, written with `:` as `_` and `.` and `/` as `-` (`203-0-113-7`, `2001_db8_1_2__-64`) | yes ([valkey_bastion.go](../../internal/cluster/kv/valkey_bastion.go)) |

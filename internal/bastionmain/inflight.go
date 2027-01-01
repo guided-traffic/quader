@@ -76,3 +76,15 @@ func (f *InFlight) Len(bastionID string) int {
 	defer f.mu.Unlock()
 	return len(f.by[bastionID])
 }
+
+// Each calls fn with the number of forwards in flight of every Bastion that has one.
+func (f *InFlight) Each(fn func(bastionID string, n int)) {
+	if f == nil {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for id, set := range f.by {
+		fn(id, len(set))
+	}
+}

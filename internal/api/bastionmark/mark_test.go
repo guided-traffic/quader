@@ -186,6 +186,7 @@ type rig struct {
 	reached []string
 	chain   http.Handler
 	metrics *bastionmain.Metrics
+	watch   *bastionmain.Watch
 	// effects of the handler of the mk format, set by a test
 	status  int
 	notes   func(ctx context.Context)
@@ -230,7 +231,8 @@ func newRig(t *testing.T, fs ...formats.Format) *rig {
 	}
 	hop := new(hopmark.Self)
 	hop.Set(ownMark)
-	marker := New(Options{Shapes: r.shapes, Metrics: r.metrics, Limits: rigLimits, HopMark: hop})
+	r.watch = bastionmain.NewWatch(bastionmain.WatchOptions{})
+	marker := New(Options{Shapes: r.shapes, Metrics: r.metrics, Watch: r.watch, Limits: rigLimits, HopMark: hop})
 	recognize := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			switch req.Header.Get(hRecognize) {
@@ -758,6 +760,10 @@ func TestR_BAS_090_TheBytesOfRecognizedForwardsAreCountedByRegistrationAndClass(
 	}
 	if got := read(bastionmain.CallerAnonymous); got != 300 {
 		t.Errorf("anonymous: %v bytes, want 300", got)
+	}
+	// R-BAS-9350: the watch of the signs adds up the same bytes, whatever the class.
+	if got, want := r.watch.BytesOf(bastionmain.Recognition{}).Load(), read(bastionmain.CallerAuthenticated)+300; float64(got) != want {
+		t.Errorf("the watch has %d bytes, want %v", got, want)
 	}
 	r2 := newRig(t)
 	r2.respond = r.respond

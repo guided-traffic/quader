@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -38,6 +39,8 @@ type Options struct {
 	Shapes bastionmain.ShapeResolver
 	// Metrics counts the forwarded requests by registration and class; nil counts nothing.
 	Metrics *bastionmain.Metrics
+	// Watch adds up the body bytes of the forwards over the replicas (R-BAS-9350); nil adds up nothing.
+	Watch *bastionmain.Watch
 	// Log receives what the stage cannot say on the wire; nil discards it.
 	Log *slog.Logger
 	// Limits names what the Bastion charges a signed-in caller against at its place (R-BAS-096, Q-BAS-328): the subject's key and
@@ -366,6 +369,8 @@ type markWriter struct {
 	wrote bool
 	// bytes is the series of quader_bastion_forwarded_bytes_total of this request, nil for an interface route or without metrics.
 	bytes prometheus.Counter
+	// taken is where the watch adds up the same bytes, nil for an interface route or without a watch.
+	taken *atomic.Int64
 }
 
 func (w *markWriter) mark(code int) {
@@ -393,6 +398,7 @@ func (w *markWriter) mark(code int) {
 		// its engine sees the answer, and no request log keeps a header (R-OPS-010, R-OPS-013).
 		h.Set(iface.HeaderHandover, w.st.handover())
 	}
+	w.taken = w.st.m.o.Watch.BytesOf(w.st.rec)
 	if mt := w.st.m.o.Metrics; mt != nil && mt.Forwarded != nil {
 		egress := bastionmain.EgressUnlisted
 		if w.st.rec.FromEgress {
@@ -428,6 +434,9 @@ func (w *markWriter) Write(p []byte) (int, error) {
 	n, err := w.ResponseWriter.Write(p)
 	if w.bytes != nil && n > 0 {
 		w.bytes.Add(float64(n))
+	}
+	if w.taken != nil && n > 0 {
+		w.taken.Add(int64(n))
 	}
 	return n, err
 }

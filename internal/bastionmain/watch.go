@@ -43,8 +43,12 @@ type WatchOptions struct {
 	Known func(ctx context.Context, bastionID string, names []string) ([]string, error)
 	// OffSince returns since when a switch of a registration is off ([RegistrationSnapshot.OffSince]).
 	OffSince func(bastionID string, sw OffSwitch) (time.Time, bool)
-	Log      *slog.Logger
-	Now      func() time.Time
+	// InFlight holds the forwards in flight on this replica.
+	InFlight *InFlight
+	// Windows adds up over the replicas what a registration takes (kv.WindowStore); without it each replica counts alone.
+	Windows WindowStore
+	Log     *slog.Logger
+	Now     func() time.Time
 }
 
 // Watch collects the cases of the rules of R-BAS-9350 on one replica and writes them as signs. What a request calls adds to memory and
@@ -61,6 +65,9 @@ type Watch struct {
 	tally   map[signKey]*tally
 	held    map[string]*waiting
 	callers map[string]*callers
+
+	takenMu sync.RWMutex
+	taken   map[string]*taken
 
 	writing sync.Mutex // one writer at a time: the loop, then the flush of the stop
 	// The writer's own: when it last closed the quiet signs, when it last read the replicas, and when that last found no steady release.
@@ -94,6 +101,7 @@ func NewWatch(o WatchOptions) *Watch {
 	return &Watch{
 		o: o, wake: make(chan struct{}, 1), presented: make(chan Presented, maxLookups),
 		tally: map[signKey]*tally{}, held: map[string]*waiting{}, callers: map[string]*callers{},
+		taken: map[string]*taken{},
 	}
 }
 
@@ -212,7 +220,7 @@ func (w *Watch) quiet(ctx context.Context) {
 // Name implements the composition root's Component.
 func (w *Watch) Name() string { return "bastion-watch" }
 
-// Start runs the writer and the lookups.
+// Start runs the writer, the lookups and the count of the forwards in flight.
 func (w *Watch) Start(ctx context.Context) error {
 	lctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	w.cancel = cancel
@@ -226,6 +234,7 @@ func (w *Watch) Start(ctx context.Context) error {
 			case <-t.C:
 				w.quiet(lctx)
 				w.judgeCallers(lctx)
+				w.flushTaken(lctx)
 			case <-w.wake:
 			}
 			w.judgeHeld(lctx)
@@ -239,6 +248,18 @@ func (w *Watch) Start(ctx context.Context) error {
 				return
 			case p := <-w.presented:
 				w.lookUp(lctx, p)
+			}
+		}
+	})
+	w.wg.Go(func() {
+		t := time.NewTicker(flightEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-lctx.Done():
+				return
+			case <-t.C:
+				w.sampleFlights()
 			}
 		}
 	})

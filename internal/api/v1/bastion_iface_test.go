@@ -85,7 +85,8 @@ const (
 )
 
 // TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported: a check whose credential is no Quader token by its form, a Bastion token or a link
-// is reported for its registration, and answered as before; one of a value a Bastion lets leave, or of none, is not.
+// is reported for its registration, and answered as before; one of a value a Bastion lets leave is not. One without a credential is told as a
+// check about the anonymous caller.
 func TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported(t *testing.T) {
 	registry, err := registrySigner(t, 1).Issue(registrytoken.Claims{Anonymous: true, Endpoint: "default", IssuedAt: time.Now(), ExpiresAt: time.Now().Add(time.Minute)})
 	if err != nil {
@@ -99,7 +100,7 @@ func TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported(t *testing.T) {
 		return raw
 	}
 	pat := issue(token.TypePAT)
-	reported := 0
+	reported, anonymous := 0, 0
 	authn := func(*http.Request) (httpcaller.Principal, error) {
 		return httpcaller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "The token is not valid.")
 	}
@@ -107,6 +108,11 @@ func TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported(t *testing.T) {
 		b.CheckCredential = func(rec bastionmain.Recognition) {
 			if rec.Bastion == "partners" {
 				reported++
+			}
+		}
+		b.AnonymousCheck = func(rec bastionmain.Recognition) {
+			if rec.Bastion == "partners" {
+				anonymous++
 			}
 		}
 	})
@@ -127,13 +133,18 @@ func TestR_BAS_9350_ACheckOfAValueNoBastionSendsIsReported(t *testing.T) {
 		"another word":                  {"password", 1},
 	} {
 		body := `{"clientAddress":"203.0.113.7","repository":"it/npm-all"}`
+		wantAnonymous := 1
 		if c.credential != "" {
 			body = `{"credential":"` + c.credential + `","clientAddress":"203.0.113.7","repository":"it/npm-all"}`
+			wantAnonymous = 0
 		}
-		reported = 0
+		reported, anonymous = 0, 0
 		w, before := told.post(iface.PathCheck, body), plain.post(iface.PathCheck, body)
 		if reported != c.want {
 			t.Errorf("%s: reported %d times, want %d", name, reported, c.want)
+		}
+		if anonymous != wantAnonymous {
+			t.Errorf("%s: %d anonymous checks, want %d", name, anonymous, wantAnonymous)
 		}
 		if w.Code != before.Code || w.Body.String() != before.Body.String() {
 			t.Errorf("%s: answered %d %s, want %d %s", name, w.Code, w.Body, before.Code, before.Body)
