@@ -18201,7 +18201,7 @@ export interface components {
              * @example group:team-web-ci
              */
             delegate: string;
-            /** @description The CI repository IDs a mapping of the delegation may pin (GitLab `project_id`, GitHub `repository_id`, Bitbucket `repositoryUuid`). At least one of these or of `allowedTenantIds`. */
+            /** @description The CI repository IDs a mapping of the delegation may pin (GitLab `project_id`, GitHub `repository_id`, Bitbucket `repositoryUuid`), each of at most 1,024 bytes. At least one of these or of `allowedTenantIds`. */
             allowedRepositoryIds?: string[];
             /** @description The CI tenant IDs a mapping of the delegation may pin (GitLab `namespace_id`, GitHub `repository_owner_id`, Bitbucket `workspaceUuid`). */
             allowedTenantIds?: string[];

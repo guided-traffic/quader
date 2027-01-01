@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
@@ -484,10 +485,6 @@ func whoField(m map[string]any, k string) string {
 	return v
 }
 
-// ciProjectIDRE is the form of a CI project's ID in a rule, the one a CI token's repository has (authz, ownership_ci.go): a number, a
-// UUID or a URL, never a control character or a text the store's index cannot hold.
-var ciProjectIDRE = regexp.MustCompile(`^[!-~]{1,256}$`)
-
 // whoOf reads the "who" of a write into the store's kind and reference (R-LIM-011, R-LIM-032).
 func (s *Server) whoOf(ctx context.Context, l LimitsServices, place limits.Place, who map[string]any) (limits.WhoKind, string, error) {
 	switch whoField(who, "kind") {
@@ -520,8 +517,8 @@ func (s *Server) whoOf(ctx context.Context, l LimitsServices, place limits.Place
 		if issuer == "" || project == "" || l.CI == nil {
 			return "", "", invalidWho(errs.InvalidValue("/who", errs.ReasonNeedsOther, "a CI project names its issuer and its project ID."))
 		}
-		if !ciProjectIDRE.MatchString(project) {
-			return "", "", invalidWho(errs.InvalidValue("/who", errs.ReasonPattern, "projectId must be 1 to 256 visible ASCII characters."))
+		if !claims.NameableID(project) {
+			return "", "", invalidWho(errs.InvalidValue("/who", errs.ReasonPattern, "projectId must be 1 to 1,024 visible ASCII characters."))
 		}
 		id, ok, err := l.CI.IssuerID(ctx, issuer)
 		if err != nil {

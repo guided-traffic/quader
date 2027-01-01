@@ -1958,7 +1958,7 @@ CREATE TABLE namespace_claim_owners (       -- the owners of a reservation, as p
   owner_kind       text NOT NULL CHECK (owner_kind IN ('principal', 'ci_repository')),
   principal_id     uuid NULL REFERENCES principal (id) ON DELETE CASCADE,
   ci_issuer_id     uuid NULL REFERENCES ci_issuers (id) ON DELETE CASCADE,
-  ci_repository_id text NULL CHECK (length(ci_repository_id) <= 256),
+  ci_repository_id text NULL CHECK (octet_length(ci_repository_id) <= 1024),
   display          text NOT NULL,
   added_by         uuid NULL REFERENCES principal (id) ON DELETE SET NULL,
   added_at         timestamptz NOT NULL DEFAULT now(),

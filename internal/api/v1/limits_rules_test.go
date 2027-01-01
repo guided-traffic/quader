@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -57,7 +58,7 @@ func TestR_LIM_011_AProjectAndItsRepositoriesHoldAThousandRules(t *testing.T) {
 	}
 }
 
-// R-LIM-011: the project ID of a CI project in a rule has the form a CI token's has: 1 to 256 visible ASCII characters. A number, a
+// R-LIM-011: the project ID of a CI project in a rule has the form a CI token's has: 1 to 1,024 visible ASCII characters. A number, a
 // UUID in braces and a URL are what CI systems send; anything else is 422 invalid_who before the issuer is looked up. Microseconds.
 func TestR_LIM_011_ACIProjectsIDInARuleHasTheFormOfACITokens(t *testing.T) {
 	l := LimitsServices{CI: oneIssuer{"gitlab-main", "i-1"}}
@@ -65,12 +66,12 @@ func TestR_LIM_011_ACIProjectsIDInARuleHasTheFormOfACITokens(t *testing.T) {
 		_, ref, err := (&Server{}).whoOf(context.Background(), l, limits.InstancePlace(), map[string]any{"kind": "ciProject", "issuer": issuer, "projectId": id})
 		return ref, err
 	}
-	for _, id := range []string{"4711", "{8f7c3f0e-3c0b-4a55-9d3e-0c5c3a1d2b4f}", "https://ci.example.com/job/acme/job/web/", strings.Repeat("9", 256)} {
+	for _, id := range []string{"4711", "{8f7c3f0e-3c0b-4a55-9d3e-0c5c3a1d2b4f}", "https://ci.example.com/job/acme/job/web/", strings.Repeat("9", claims.MaxIDBytes)} {
 		if ref, err := who("gitlab-main", id); err != nil || ref != "i-1:"+id {
 			t.Errorf("%q: %q %v", id, ref, err)
 		}
 	}
-	for _, id := range []string{"", strings.Repeat("9", 257), "47\x0011", "47 11", "47\x7f11", "47\n", "4711é"} {
+	for _, id := range []string{"", strings.Repeat("9", claims.MaxIDBytes+1), "47\x0011", "47 11", "47\x7f11", "47\n", "4711é"} {
 		for _, issuer := range []string{"gitlab-main", "nobody"} {
 			_, err := who(issuer, id)
 			wantRefusal(t, err, 422, errs.CodeInvalidWho)

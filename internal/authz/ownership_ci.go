@@ -9,20 +9,20 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // ciRepositoryRefRE is the owner reference of a CI repository, "ci:<issuer>:repo:<repository id>" (R-CI-015,
-// R-AUTHZ-019): the issuer name of R-CI-001 and a repository ID of at most 256 printable characters without a space
-// (package_owner's CHECK): a number (GitLab, GitHub), a UUID in braces (Bitbucket), a URL (Jenkins).
-var ciRepositoryRefRE = regexp.MustCompile(`^ci:([a-z0-9][a-z0-9._-]{1,63}):repo:([!-~]{1,256})$`)
+// R-AUTHZ-019): the issuer name of R-CI-001 and a repository ID of [claims.NameableID].
+var ciRepositoryRefRE = regexp.MustCompile(`^ci:([a-z0-9][a-z0-9._-]{1,63}):repo:(.+)$`)
 
 // parseCIRepositoryRef parses a CI repository owner reference; ok is false for any other string.
 func parseCIRepositoryRef(ref string) (CIRepository, bool) {
 	m := ciRepositoryRefRE.FindStringSubmatch(ref)
-	if m == nil {
+	if m == nil || !claims.NameableID(m[2]) {
 		return CIRepository{}, false
 	}
 	return CIRepository{Issuer: m[1], RepositoryID: m[2]}, true

@@ -41885,8 +41885,8 @@ components:
         allowedRepositoryIds:
           type: array
           maxItems: 256
-          description: The CI repository IDs a mapping of the delegation may pin (GitLab `project_id`, GitHub `repository_id`, Bitbucket `repositoryUuid`). At least one of these or of `allowedTenantIds`.
-          items: {type: string, minLength: 1, maxLength: 256}
+          description: The CI repository IDs a mapping of the delegation may pin (GitLab `project_id`, GitHub `repository_id`, Bitbucket `repositoryUuid`), each of at most 1,024 bytes. At least one of these or of `allowedTenantIds`.
+          items: {type: string, minLength: 1, maxLength: 1024}
         allowedTenantIds:
           type: array
           maxItems: 256
@@ -42198,9 +42198,9 @@ components:
       required: [issuer]
       properties:
         issuer: {type: string, maxLength: 64}
-        repositoryId: {type: string, maxLength: 256}
+        repositoryId: {type: string, maxLength: 1024}
         runId: {type: string, maxLength: 256}
-        jobId: {type: string, maxLength: 256}
+        jobId: {type: string, maxLength: 1024}
         mapping: {type: string, maxLength: 128}
     CiRevokeResult:
       type: object
@@ -51732,7 +51732,7 @@ components:
           description: The owner identities; `[]` only for a reservation already stored.
           items:
             type: string
-            maxLength: 256
+            maxLength: 1100
     ResolutionRule:
       type: object
       description: The claim or the pin rule that decides a name through a virtual repository (R-REPO-019).
@@ -51920,7 +51920,7 @@ components:
       properties:
         owner:
           type: string
-          maxLength: 256
+          maxLength: 1100
           description: The owner identity to add.
     OwnedPackage:
       type: object
@@ -61143,7 +61143,7 @@ components:
       properties:
         kind: {type: string, enum: [ciProject]}
         issuer: {type: string, description: The CI issuer's name., maxLength: 64}
-        projectId: {type: string, pattern: "^[!-~]{1,256}$", description: The CI system's ID of the repository; visible ASCII characters., maxLength: 256}
+        projectId: {type: string, pattern: "^[!-~]+$", description: The CI system's ID of the repository; visible ASCII characters., maxLength: 1024}
         projectPath: {type: string, readOnly: true, description: The path the issuer's tokens named last; absent when none is known., maxLength: 1024}
         deleted: {type: boolean, readOnly: true}
     LimitWhoAddress:

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/journal/held"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -50,7 +51,7 @@ func (o journalOwner) valid() bool {
 		return err == nil && o.CIIssuerID == "" && o.CIRepositoryID == ""
 	}
 	_, err := uuid.Parse(o.CIIssuerID)
-	return err == nil && o.CIRepositoryID != "" && len(o.CIRepositoryID) <= 256
+	return err == nil && o.CIRepositoryID != "" && len(o.CIRepositoryID) <= claims.MaxIDBytes
 }
 
 // reservations replays the reservations of the entry on the restored claims; it reports whether a row changed.

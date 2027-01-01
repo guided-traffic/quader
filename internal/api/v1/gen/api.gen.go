@@ -18511,7 +18511,7 @@ type CiDelegationInput struct {
 	// AllowedRepositories Instance selectors (R-AUTHZ-004) of the repositories a mapping of the delegation may grant on, for example `web/npm-team-*`.
 	AllowedRepositories []string `json:"allowedRepositories"`
 
-	// AllowedRepositoryIds The CI repository IDs a mapping of the delegation may pin (GitLab `project_id`, GitHub `repository_id`, Bitbucket `repositoryUuid`). At least one of these or of `allowedTenantIds`.
+	// AllowedRepositoryIds The CI repository IDs a mapping of the delegation may pin (GitLab `project_id`, GitHub `repository_id`, Bitbucket `repositoryUuid`), each of at most 1,024 bytes. At least one of these or of `allowedTenantIds`.
 	AllowedRepositoryIds *[]string `json:"allowedRepositoryIds,omitempty"`
 
 	// AllowedTenantIds The CI tenant IDs a mapping of the delegation may pin (GitLab `namespace_id`, GitHub `repository_owner_id`, Bitbucket `workspaceUuid`).

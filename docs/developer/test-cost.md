@@ -16151,3 +16151,13 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Unit | `TestR_OCI_059_ATagACopyMovedBelongsToItsVersion`, `TestR_STOR_119_ATagACopyMovedBelongsToItsVersion` of Ollama | 0.01 s each | two manifests of a few bytes in memory | none measurable |
 
 With 25 formats: a format whose copy may move a version adds a case of its own, 0.01 s.
+
+## 1095. What the bounds of the remaining keys add (SRF-KEYTEXT-3, 2027-01-01)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_023_TheLargestClaimFitsAnEvent` at the longest ID of a CI repository, in two alphabets | 0.02 s | four documents of at most 450 KB in memory | none measurable |
+| Integration, `ci` | one step in `TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt`: a project with the longest ID owns a name and is added to another | under 0.1 s | one package of a few hundred bytes | 0.1 s in the shard of `ci` |
+| Unit, `internal/ci` | `TestR_CI_023_ADelegationNamesEveryRepositoryTheExchangeTakes` | microseconds | four IDs of 1 KB in memory | none measurable |
+
+With 25 formats the same: the bound is the identity's.

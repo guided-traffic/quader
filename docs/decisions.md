@@ -20518,10 +20518,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-128 questions on [spec/ci-federation.md](spec/ci-federation.md).
+129 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 128 questions</summary>
+<summary>Q-CI: 129 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20653,6 +20653,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-770](spec/ci-federation.md#q-ci-770--an-rsa-key-of-an-issuer-or-a-provider-has-at-most-8192-bits) | An RSA key of an issuer or a provider has at most 8192 bits | Decided by the development agent on 2026-12-25 | (a), without a setting. | — |
 | [Q-CI-850](spec/ci-federation.md#q-ci-850--a-leaf-that-ignores-case-pins-nothing) | A leaf that ignores case pins nothing | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-CI-7080](spec/ci-federation.md#q-ci-7080--the-usage-of-an-issuance-counts-the-audited-requests-and-says-so) | The usage of an issuance counts the audited requests and says so | Decided by the development agent on 2026-12-27 | (a) Count the audited requests under that name. | — |
+| [Q-CI-22090](spec/ci-federation.md#q-ci-22090--the-repository-of-a-ci-identity-has-one-bound-wherever-it-is-named) | The repository of a CI identity has one bound wherever it is named | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
 

@@ -10,6 +10,7 @@ package ci
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -90,6 +91,19 @@ func TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt(t *testing.T) 
 		if len(displays) != 1 || displays[0] != "acme/payments/client" {
 			t.Fatalf("display %v", displays)
 		}
+	})
+
+	t.Run("R-CI-015 a project whose ID is as long as a claim may be owns its name and is added to another", func(t *testing.T) {
+		e := e.at(t)
+		id := "https://ci.example.com/job/" + strings.Repeat("a", claims.MaxIDBytes-len("https://ci.example.com/job/"))
+		owner, long := "ci:gitlab-main:repo:"+id, e.issue(a, e.bundle(id, "acme/long", m.contribution(nil,
+			grant([]string{"it/npm-internal"}, []string{"@acme-billing/*"}, claims.Read, claims.Deploy))), job{"p303", "j303"}, 10*time.Minute)
+		mustStatus(t, "the first publish", e.publish(a, "npm-internal", long.secret, "@acme-billing/long", "1.0.0"), 201)
+		if refs, _ := ownerRefs(t, e.do(a, "GET", ownersPath("npm-internal", "@acme-billing/long"), nil).JSON(t)); len(refs) != 1 || refs[0] != owner {
+			t.Errorf("owners %v", refs)
+		}
+		wantStatus(t, e.do(a, "POST", ownersPath("npm-internal", "@acme-billing/client"), map[string]any{"owner": owner}), 201, "")
+		wantStatus(t, e.do(a, "DELETE", ownersPath("npm-internal", "@acme-billing/client")+"/"+url.PathEscape(owner), nil), 204, "")
 	})
 
 	t.Run("R-CI-015 two concurrent first publishes from two projects leave exactly one owner", func(t *testing.T) {

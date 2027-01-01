@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/backup/tables"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -391,7 +392,7 @@ func TestM2Migrations(t *testing.T) {
 		wantState(t, admin, "23514", ownerSQL, domain, "principal", nil, nil, nil)
 		wantState(t, admin, "23514", ownerSQL, domain, "principal", m2Alice, issuer, "1")
 		wantState(t, admin, "23514", ownerSQL, domain, "ci_repository", nil, issuer, nil)
-		wantState(t, admin, "23514", ownerSQL, domain, "ci_repository", nil, issuer, strings.Repeat("9", 257))
+		wantState(t, admin, "23514", ownerSQL, domain, "ci_repository", nil, issuer, strings.Repeat("9", claims.MaxIDBytes+1))
 		wantState(t, admin, "23514", `INSERT INTO quader.package_owner (id, domain, format, package_name, owner_kind, principal_id, display, reason)
 			VALUES (gen_random_uuid(), $1, 'npm', '@acme/ui', 'principal', $2, 'x', 'guess')`, domain, m2Bob)
 		// An owner needs the ownership row.

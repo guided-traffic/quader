@@ -75,8 +75,16 @@ type Roles struct {
 }
 
 // MaxIDBytes is the longest claim Quader takes as the repository or the job of an identity (R-CI-004, Q-STOR-207270). Both stand in the
-// keys of the issuance record, the repository also in those of the usage. They are numbers and UUIDs; the longest text is a job's URL.
+// keys of the issuance record, the repository also in those of the usage, of a package's owner and of a limit rule. They are numbers and
+// UUIDs; the longest text is a job's URL.
 const MaxIDBytes = 1024
+
+// NameableID reports whether an administrator can name the repository of an identity by its ID, as the owner of a package (R-AUTHZ-019)
+// and in a limit rule (R-LIM-011): 1 to [MaxIDBytes] visible ASCII characters, a number (GitLab, GitHub), a UUID in braces (Bitbucket) or a
+// URL (Jenkins).
+func NameableID(id string) bool {
+	return id != "" && len(id) <= MaxIDBytes && !strings.ContainsFunc(id, func(r rune) bool { return r < '!' || r > '~' })
+}
 
 // Identity is the normalised identity of one verified job (R-CI-031): the roles' values, computed once per
 // exchange. Quader's own uses read it (the issuance record, the package owner, a signature's origin, the CI view);

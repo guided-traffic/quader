@@ -1695,7 +1695,8 @@ publishes it:
   `repository_id`, Bitbucket's `repositoryUuid`; the service principal or the service account's UID where the token names
   no repository). It is stored by CI issuer ID and repository ID (`package_owner.ci_repository_id`, owner kind
   `ci_repository`), and referenced in the API as `ci:<CI issuer name>:repo:<repository id>`
-  ([authorization.md](authorization.md) R-AUTHZ-018, R-AUTHZ-019). The repository path is kept as a
+  ([authorization.md](authorization.md) R-AUTHZ-018, R-AUTHZ-019). The ID has at most the 1,024 bytes the exchange takes (R-CI-004,
+  [Q-CI-22090](#q-ci-22090--the-repository-of-a-ci-identity-has-one-bound-wherever-it-is-named)). The repository path is kept as a
   display value and updated on every publish.
 - On `deploy` or `overwrite` of package name *N* (normalized as the format defines: npm names
   case-sensitive, NuGet IDs case-insensitive) to repository *R* with such a grant:
@@ -2602,7 +2603,8 @@ covers:
   `422` with the reason `unknown` for one that does not exist). It lists:
   - the repository IDs and/or tenant IDs the delegate may write mappings for, in the normalised identity of the issuer's
     profile (R-CI-031): a GitLab `project_id` or `namespace_id`, a GitHub `repository_id` or `repository_owner_id`, a
-    Bitbucket `repositoryUuid` or `workspaceUuid`;
+    Bitbucket `repositoryUuid` or `workspaceUuid`; at most 256 of each, a repository ID of at most 1,024 bytes, as the exchange takes it
+    ([Q-CI-22090](#q-ci-22090--the-repository-of-a-ci-identity-has-one-bound-wherever-it-is-named)), a tenant ID of at most 256 characters;
   - the repositories the delegate may grant on, as selectors of an instance context (`web/npm-team-*`,
     [authorization.md](authorization.md) R-AUTHZ-004);
   - the maximum actions (a subset of `read`, `annotate`, `deploy`, `overwrite`, `delete`; `manage` is `422 action_not_allowed`);
@@ -7226,6 +7228,34 @@ continues the clients' traces (`tracing.incoming_context`), the requests of one 
 
 **Applied in the spec:** R-CI-020. Code: `CiIssuanceUsage` of [ci_issuances.sql](../../internal/meta/postgres/queries/ci_issuances.sql),
 [issuance-list.ts](../../web/src/app/features/ci/issuance-list.ts); test `TestR_CI_020_TheIssuanceRecordsAndTheBulkRevoke`.
+
+### Q-CI-22090 · The repository of a CI identity has one bound wherever it is named
+
+Status: **Decided by the development agent on 2027-01-01** (package SRF-KEYTEXT-3) — selected from the options below; it stands until the
+owner objects.
+
+Context: the exchange takes a repository claim of at most 1,024 bytes (R-CI-004). The same ID names the owner of a package (R-CI-015), an
+owner of a name reservation and the subject of a limit rule. It is a number or a UUID for most systems and a job's URL for Jenkins.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The exchange's 1,024 bytes everywhere (chosen)** | A job whose token is issued can own what it publishes, and an administrator can name it | An owner row may hold a longer text |
+| (b) A shorter bound everywhere, the exchange included | Shorter rows | It refuses the jobs of a CI system whose repository is a long URL |
+| (c) Each place has its own bound | Nothing to change together | A token that is issued and cannot claim a name |
+
+**Choice:** (a). `claims.MaxIDBytes` is the one number: the exchange, `claims.NameableID` for an owner reference and a limit rule, a
+repository ID of a delegation, the checks of `package_owner` and `namespace_claim_owners`, and what a restore's replay reads. The name of an
+owner or of a rule is visible ASCII besides, as no CI system sends another ID.
+
+**Consequence:** the audit event of a reservation with 100 such owners stays one event
+([Q-REPO-5220](repositories-and-proxy.md#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs)),
+because its documents are written without the escapes JSON does not need.
+
+**Applied in the spec:** R-CI-004, R-CI-015, R-CI-023, R-AUTHZ-018, R-REPO-023, R-LIM-011. Code: `NameableID` of
+[roles.go](../../internal/ci/claims/roles.go), migration
+[00441](../../internal/meta/postgres/migrations/00441_ci_repository_bytes.sql). Tests: `TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt`,
+`TestR_LIM_011_ACIProjectsIDInARuleHasTheFormOfACITokens`, `TestR_REPO_023_TheLargestClaimFitsAnEvent`,
+`TestR_CI_023_ADelegationNamesEveryRepositoryTheExchangeTakes`.
 
 ## What this does not cover
 

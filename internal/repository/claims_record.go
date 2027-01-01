@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"sort"
@@ -96,11 +97,11 @@ func recordClaims(ctx context.Context, tx meta.Tx, rec audit.Recorder, notif Not
 		return err
 	}
 	for _, p := range parts {
-		details, err := json.Marshal(p.details)
+		details, err := claimsJSON(p.details)
 		if err != nil {
 			return err
 		}
-		entry, err := json.Marshal(p.entry)
+		entry, err := claimsJSON(p.entry)
 		if err != nil {
 			return err
 		}
@@ -113,6 +114,16 @@ func recordClaims(ctx context.Context, tx meta.Tx, rec audit.Recorder, notif Not
 		}
 	}
 	return notif.Notify(tx, cluster.AreaClaims, 1, claimsPayload{ID: r.ID, Key: r.Name.String(), Op: ch.source})
+}
+
+// claimsJSON is a document of the event as it is stored: `<`, `>` and `&` stay one byte, so that one claim with its owners fits an event
+// whatever their identities hold.
+func claimsJSON(v any) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(v)
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), err
 }
 
 // recordBounds bound one event of a change of claims: the items of each list, and the bytes of each of its two documents as they are
@@ -142,11 +153,11 @@ func newClaimsPart(r Repository, ch claimsRecord) claimsPart {
 
 // size is the bytes of the two documents.
 func (p claimsPart) size() (details, entry int, err error) {
-	d, err := json.Marshal(p.details)
+	d, err := claimsJSON(p.details)
 	if err != nil {
 		return 0, 0, err
 	}
-	e, err := json.Marshal(p.entry)
+	e, err := claimsJSON(p.entry)
 	return len(d), len(e), err
 }
 

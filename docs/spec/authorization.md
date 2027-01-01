@@ -2320,7 +2320,7 @@ CREATE TABLE package_owner (
   ci_issuer_id  uuid NULL,                                            -- ci_repository only; the foreign key to
                                                                       -- ci_issuers (ON DELETE CASCADE) is added
                                                                       -- NOT VALID and validated in M4 (Q-ARCH-191)
-  ci_repository_id text NULL CHECK (length(ci_repository_id) <= 256),  -- ci_repository only: the repository of the
+  ci_repository_id text NULL CHECK (octet_length(ci_repository_id) <= 1024),  -- ci_repository only: the repository of the
                                                                       -- normalised identity (ci-federation.md R-CI-031)
   display       text NOT NULL,            -- name, or the repository path of the latest publish
   reason        text NOT NULL CHECK (reason IN ('first-publish', 'added', 'pre-assigned', 'reserved')),

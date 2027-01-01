@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -200,30 +201,34 @@ func mustJSON(t *testing.T, v any) []byte {
 // TestR_REPO_023_TheLargestClaimFitsAnEvent: one claim, the unit of the cut, passes the bounds of an event in neither document, with the
 // longest pattern, the most owners given and taken and the longest identity an owner has, all of characters JSON writes at their longest.
 func TestR_REPO_023_TheLargestClaimFitsAnEvent(t *testing.T) {
-	owners := func(kind string) []ClaimOwner {
-		out := make([]ClaimOwner, MaxReservationOwners)
-		for i := range out {
-			id := strings.Repeat("<", 252) + kind + strconv.Itoa(100+i) // 256 characters, the most a CI repository's ID has
-			out[i] = ClaimOwner{Owner: "ci:" + strings.Repeat("i", 64) + ":repo:" + id, Display: id, CIIssuerID: "0198a000-0000-7000-8000-00000000000c", CIRepositoryID: id}
+	for _, c := range []string{`"`, "<"} {
+		owners := func(kind string) []ClaimOwner {
+			out := make([]ClaimOwner, MaxReservationOwners)
+			for i := range out {
+				id := strings.Repeat(c, claims.MaxIDBytes-4) + kind + strconv.Itoa(100+i)
+				out[i] = ClaimOwner{Owner: "ci:" + strings.Repeat("i", 64) + ":repo:" + id, Display: id, CIIssuerID: "0198a000-0000-7000-8000-00000000000c", CIRepositoryID: id}
+			}
+			return out
 		}
-		return out
-	}
-	p := strings.Repeat("<", MaxClaimPatternLength)
-	for name, d := range map[string]reservationDiff{
-		"a new reservation": {reserved: []string{p}, ownersAdded: []ownerChange{{p, owners("a")}}},
-		"every owner of a reservation changed": {
-			ownersAdded: []ownerChange{{p, owners("a")}}, ownersRemoved: []ownerChange{{p, owners("b")}},
-		},
-	} {
-		added := []claimChange{{Pattern: p, Scope: ScopeGlobal}}
-		parts, err := cutClaims(eventBounds, Repository{ID: "7"}, claimsRecord{source: SourceManual, added: added, journaled: added, reservations: d})
-		if err != nil || len(parts) != 1 {
-			t.Fatalf("%s: %d events, %v", name, len(parts), err)
-		}
-		details, entry := mustJSON(t, parts[0].details), mustJSON(t, parts[0].entry)
-		t.Logf("%s: details of %d bytes, an entry of %d", name, len(details), len(entry))
-		if len(details) > eventBounds.bytes || len(entry) > eventBounds.bytes {
-			t.Errorf("%s: details of %d bytes and an entry of %d, want at most %d", name, len(details), len(entry), eventBounds.bytes)
+		p := strings.Repeat(c, MaxClaimPatternLength)
+		for name, d := range map[string]reservationDiff{
+			"a new reservation": {reserved: []string{p}, ownersAdded: []ownerChange{{p, owners("a")}}},
+			"every owner of a reservation changed": {
+				ownersAdded: []ownerChange{{p, owners("a")}}, ownersRemoved: []ownerChange{{p, owners("b")}},
+			},
+		} {
+			added := []claimChange{{Pattern: p, Scope: ScopeGlobal}}
+			rec := &recorded{}
+			err := recordClaims(t.Context(), nil, rec, rec, Caller{}, Repository{ID: "7"}, claimsRecord{source: SourceManual, added: added, journaled: added, reservations: d})
+			if err != nil || len(rec.events) != 1 {
+				t.Fatalf("%s: %d events, %v", name, len(rec.events), err)
+			}
+			if details, entry := len(rec.events[0].Details), len(rec.events[0].Journal); max(details, entry) > eventBounds.bytes {
+				t.Errorf("%s of %s: details of %d bytes and an entry of %d, want at most %d", name, c, details, entry, eventBounds.bytes)
+			}
+			if _, _, why := readClaims(journal.Object{Entry: rec.events[0].Journal}); why != "" {
+				t.Errorf("%s of %s: the replay does not read its entry: %s", name, c, why)
+			}
 		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -369,7 +370,7 @@ func replayOwnerRemoved(ctx context.Context, qs *q.Queries, o journal.Object) (j
 		return o.Malformed("domain, format or package is invalid"), nil
 	}
 	ci := e.CIIssuerID != ""
-	if ci && (!journal.IsUUID(e.CIIssuerID) || e.CIRepositoryID == "" || len(e.CIRepositoryID) > 256) || !ci && !journal.IsUUID(e.PrincipalID) {
+	if ci && (!journal.IsUUID(e.CIIssuerID) || e.CIRepositoryID == "" || len(e.CIRepositoryID) > claims.MaxIDBytes) || !ci && !journal.IsUUID(e.PrincipalID) {
 		return o.Malformed("the owner is not named by ID"), nil
 	}
 	subject := e.Package

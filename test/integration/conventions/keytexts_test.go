@@ -135,7 +135,7 @@ var keyTexts = map[string]keyText{
 	"job.queue":     {identifier, "a constant of the kind"},
 	"job.task":      {identifier, "a constant of the task"},
 
-	"limit_assignment.who_ref": {uuidText + 1 + 256, "the project ID of a CI rule (limits_api.go)"},
+	"limit_assignment.who_ref": {ciSubject, "a CI rule's issuer and project (claims.NameableID)"},
 	"limit_block.subject_kind": {identifier, "limits.SubjectKind"},
 	"limit_block.subject_ref":  {ciSubject, "a CI job's issuer and repository"},
 

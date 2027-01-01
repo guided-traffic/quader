@@ -2875,3 +2875,10 @@ figures of four built-in profiles: `anonymous` and `restricted` 50 a second, a b
 `technical` 2,000,000 an hour ([Q-LIM-15190](../spec/usage-and-limits.md#q-lim-15190--the-hour-of-anonymous-restricted-and-standard-is-what-the-rate-admits-in-an-hour-technicals-is-twice-its-promise)).
 Only the built-in value that stood before is replaced, figure by figure, as in 00143 and 00439; a Bastion whose place names a profile takes
 the figures with its next handshake. Expand phase only.
+
+## One bound for the repository of a CI identity (00441)
+
+[00441_ci_repository_bytes](../../internal/meta/postgres/migrations/00441_ci_repository_bytes.sql) lets `package_owner` and
+`namespace_claim_owners` hold a CI repository of 1,024 bytes, the longest claim the exchange takes
+([Q-CI-22090](../spec/ci-federation.md#q-ci-22090--the-repository-of-a-ci-identity-has-one-bound-wherever-it-is-named)). Expand phase only,
+nothing is filled.

@@ -176,11 +176,11 @@ func delegationShareTx(ctx context.Context, qs *q.Queries, is Issuer, id string)
 	return d, err
 }
 
-// The bounds of a delegation's lists.
+// The bounds of a delegation's lists. A repository ID has at most [claims.MaxIDBytes], as the exchange takes it (Q-CI-22090).
 const (
 	maxDelegationIDs       = 256
 	maxDelegationSelectors = 256
-	maxDelegationIDLength  = 256
+	maxDelegationTenantID  = 256
 )
 
 // delegationFields are the violations of a delegation input that need no database: the delegate's reference, the lists,
@@ -194,17 +194,23 @@ func (s *MappingService) delegationFields(in DelegationInput) []errs.FieldError 
 		fe = append(fe, errs.Required("/allowedRepositoryIds", "A delegation names at least one repository or tenant ID of the issuer's CI system."))
 	}
 	for _, l := range []struct {
-		ptr  string
-		list []string
-	}{{"/allowedRepositoryIds", in.AllowedRepositoryIDs}, {"/allowedTenantIds", in.AllowedTenantIDs}} {
+		ptr    string
+		list   []string
+		length func(string) int
+		max    int64
+		unit   errs.Unit
+	}{
+		{"/allowedRepositoryIds", in.AllowedRepositoryIDs, func(id string) int { return len(id) }, claims.MaxIDBytes, errs.UnitBytes},
+		{"/allowedTenantIds", in.AllowedTenantIDs, utf8.RuneCountInString, maxDelegationTenantID, errs.UnitCharacters},
+	} {
 		if len(l.list) > maxDelegationIDs {
 			fe = append(fe, errs.AtMost(l.ptr, maxDelegationIDs, errs.UnitEntries))
 			continue
 		}
 		for i, id := range l.list {
 			at := fmt.Sprintf("%s/%d", l.ptr, i)
-			if n := utf8.RuneCountInString(id); n < 1 || n > maxDelegationIDLength {
-				fe = append(fe, errs.Between(at, 1, maxDelegationIDLength, errs.UnitCharacters))
+			if n := int64(l.length(id)); n < 1 || n > l.max {
+				fe = append(fe, errs.Between(at, 1, l.max, l.unit))
 			} else if slices.Index(l.list, id) != i {
 				fe = append(fe, errs.Duplicate(at, "An ID stands once."))
 			}
