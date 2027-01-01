@@ -6,8 +6,6 @@ import { expect, expectAccessible, noPictures, openSection, signInLocal, test, u
 // token afterwards. The token's value is never shown again. Then the new Bastion is disabled softly and enabled again from its head
 // (R-BAS-133: with no replica the badge says Disable not confirmed at once), and its token is invalidated.
 
-test.use({ screenshot: 'off' }); // the token stands on the screen (noPictures)
-
 const registration = process.env['QUADER_E2E_BASTION_REGISTRATION'];
 
 test('R-BAS-007 the Bastions screen shows the last contact of the replicas, issues a token once and marks one that expires soon', async ({

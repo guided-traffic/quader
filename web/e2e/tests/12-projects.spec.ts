@@ -9,8 +9,6 @@ import { bobPassword, choosePrincipal, expect, expectAccessible, noPictures, ope
 // The journey needs the deployed backend of phase 5a (the project API, `authz/me` `projects`, the delegated writes); it was
 // written against the generated types and the fakes of the component tier and has not been run against a cluster yet.
 
-test.use({ screenshot: 'off' }); // the token stands on the screen (noPictures)
-
 const key = unique('ui-pr').replace(/[^a-z0-9-]/g, '').slice(0, 24);
 const repoKey = unique('ui-pr-repo');
 const groupName = unique('ui-pr-leads');

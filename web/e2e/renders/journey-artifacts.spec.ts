@@ -64,6 +64,12 @@ function unzip(zip: Buffer): Map<string, Buffer> {
   return files;
 }
 
+/** A file of journeys in the JSON report, with the time each of them began. */
+interface RanFile {
+  file: string;
+  specs: { tests: { results: { startTime: string }[] }[] }[];
+}
+
 /** Every file below `dir`, and every file in a ZIP or in the report's page, by a name that says where it is. */
 function everything(dir: string): Map<string, Buffer> {
   const found = new Map<string, Buffer>();
@@ -111,7 +117,7 @@ test('R-UI-047 a failed journey leaves its trace, its picture and its requests, 
   app.closeAllConnections();
   expect(code, said).toBe(1);
   expect(said).toContain('1 passed');
-  expect(said).toContain('6 failed');
+  expect(said).toContain('7 failed');
 
   const left = everything(dir);
   left.set('what the run printed', Buffer.from(said));
@@ -126,8 +132,14 @@ test('R-UI-047 a failed journey leaves its trace, its picture and its requests, 
   expect(names('signed-out')).toEqual(['error-context.md', 'requests.txt', 'test-failed-1.png', 'trace-1.zip']);
   expect(names('refused')).toEqual(['error-context.md', 'requests.txt', 'test-failed-1.png']);
   expect(names('typed')).toEqual(['error-context.md', 'requests.txt', 'test-failed-1.png']);
+  expect(names('two-people')).toEqual(['error-context.md', 'requests.txt', 'test-failed-1.png', 'test-failed-2.png', 'trace-1.zip', 'trace-2.zip']);
   expect(names('token')).toEqual(['error-context.md', 'requests.txt', 'trace-1.zip']);
   expect(names('passes')).toEqual([]);
+
+  // The journeys run file by file in the order of the files' names, the one with the token in its place: a later one reads what the earlier did.
+  const report = JSON.parse(left.get('report.json')!.toString()) as { suites: RanFile[] };
+  const order = report.suites.map((f) => ({ file: f.file, at: Math.min(...f.specs.flatMap((s) => s.tests.flatMap((t) => t.results.map((r) => Date.parse(r.startTime))))) }));
+  expect(order.sort((a, b) => a.at - b.at).map((f) => f.file)).toEqual(['01-journeys.spec.ts', '02-token.spec.ts', '03-passes.spec.ts']);
 
   const trace = [...left].filter(([f]) => f.includes('signed-in') && f.includes('trace-1.zip!'));
   expect(trace.filter(([f]) => /\.(jpeg|png|webp)$/.test(f)).length, 'pictures in the trace').toBeGreaterThan(0);

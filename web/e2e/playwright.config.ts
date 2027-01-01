@@ -43,9 +43,10 @@ export default defineConfig({
     // NODE_EXTRA_CA_CERTS nor a CA that is in no system store).
     ignoreHTTPSErrors: true,
     locale: 'en-US',
-    // support.ts traces a journey itself, from after its sign-in and without its requests (trail.ts).
+    // support.ts traces a journey and takes the pictures of a failure itself: from after its sign-in, without its requests and without a
+    // token (trail.ts). No file changes an option of the worker, which these are: it would run after the others.
     trace: 'off',
-    screenshot: 'only-on-failure',
+    screenshot: 'off',
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
   },

@@ -22,8 +22,13 @@ function pathOf(url: string, edge: string): string | null {
   return u.origin === edge ? u.pathname : u.origin + u.pathname;
 }
 
+/** How long the picture of one page may take. */
+const pictureMs = 5_000;
+
 /**
- * What a failed journey leaves to find its cause by: a trace of each of its browser contexts and `requests.txt`. The trace begins once
+ * What a failed journey leaves to find its cause by: a trace of each of its browser contexts, a picture of each of its pages and
+ * `requests.txt`. The pictures are taken here and not by the runner, whose option `screenshot` belongs to a worker: a file that sets it
+ * runs after the files that do not, and the journeys run in the files' order. The trace begins once
  * a session shows (`traceFrom`) and ends before the next sign-in, the sign-out and a token on the screen; it holds the actions, the
  * page's outline and its pictures, and not its requests, whose headers carry the session (Playwright records them with the DOM's
  * snapshots and only with them). `requests.txt` names every request of the journey without what it carried. A journey that passes
@@ -35,13 +40,13 @@ export class Trail {
   private readonly tracing = new Map<BrowserContext, string>();
   private readonly folder = mkdtempSync(join(tmpdir(), 'quader-journey-'));
   private readonly edge: string;
+  private readonly pictured = new Set<Page>();
   private traces = 0;
+  private shots = 0;
   private pictures = true;
+  private over = false;
 
-  constructor(
-    edge: string,
-    private readonly screenshots: boolean,
-  ) {
+  constructor(edge: string) {
     this.edge = new URL(edge).origin;
   }
 
@@ -70,10 +75,12 @@ export class Trail {
       const line = this.lines.get(r);
       if (line && line.status === 'no answer') line.status = r.failure()?.errorText ?? line.status;
     });
-    // A journey closes the contexts it opened: the trace is written before.
+    // A journey closes the contexts it opened: the trace is written before, and the pictures its failure may still ask for are taken.
     const close = context.close.bind(context);
     context.close = async (options) => {
       await this.end(context);
+      if (!this.over) await this.shoot(context);
+      this.contexts.delete(context);
       await close(options);
     };
   }
@@ -93,9 +100,30 @@ export class Trail {
     await context.tracing.stop({ path });
   }
 
-  /** Ends every trace for the rest of the journey. */
+  /** Takes the picture of each page of the context. */
+  private async shoot(context: BrowserContext): Promise<void> {
+    if (!this.pictures) return;
+    for (const page of context.pages()) {
+      if (this.pictured.has(page)) continue;
+      this.pictured.add(page);
+      const path = join(this.folder, `test-failed-${this.shots + 1}.png`);
+      // A page that is gone or that hangs has no picture; the journey's own error stands.
+      const taken = await page.screenshot({ path, timeout: pictureMs, caret: 'initial' }).then(() => true, () => false);
+      if (taken) this.shots++;
+    }
+  }
+
+  /** The journey's steps have ended: takes the picture of every open page of one that failed, before the fixtures close them. */
+  async stepsEnded(info: TestInfo): Promise<void> {
+    if (this.over) return;
+    this.over = true;
+    if (info.status === info.expectedStatus) return;
+    const open = new Set([...this.contexts].flatMap((c) => c.browser()?.contexts() ?? [c]));
+    for (const context of open) await this.shoot(context);
+  }
+
+  /** Ends every trace and takes no picture for the rest of the journey. */
   async noPictures(): Promise<void> {
-    if (this.screenshots) throw new Error("noPictures(): the file needs test.use({ screenshot: 'off' }), or a failure's picture shows the token");
     this.pictures = false;
     for (const context of [...this.tracing.keys()]) await this.end(context);
   }
@@ -103,12 +131,19 @@ export class Trail {
   /** Keeps what a failed journey recorded beside its other results and in the report, and removes the rest. */
   async finish(info: TestInfo): Promise<void> {
     try {
+      // A journey without the fixture `page` ends here.
+      await this.stepsEnded(info);
       // A browser that is gone writes no trace; the requests are kept all the same.
       for (const context of [...this.tracing.keys()]) await this.end(context).catch((e: unknown) => console.log(`the trace was not written: ${String(e)}`));
       if (info.status === info.expectedStatus) return;
       const requests = info.outputPath('requests.txt');
       writeFileSync(requests, this.text());
       info.attachments.push({ name: 'requests.txt', path: requests, contentType: 'text/plain' });
+      for (let i = 1; i <= this.shots; i++) {
+        const path = info.outputPath(`test-failed-${i}.png`);
+        copyFileSync(join(this.folder, `test-failed-${i}.png`), path);
+        info.attachments.push({ name: 'screenshot', path, contentType: 'image/png' });
+      }
       for (let i = 1; i <= this.traces; i++) {
         const recorded = join(this.folder, `trace-${i}.zip`);
         if (!existsSync(recorded)) continue;
@@ -147,10 +182,7 @@ export async function endTrace(page: Page): Promise<void> {
   await current?.end(page.context());
 }
 
-/**
- * Called before a journey shows or sends a token: no trace for the rest of it. The journey's file switches the picture of a failure off
- * too (`test.use({ screenshot: 'off' })`), which this function checks.
- */
+/** Called before a journey shows or sends a token: no trace and no picture for the rest of it. */
 export async function noPictures(): Promise<void> {
   await current?.noPictures();
 }

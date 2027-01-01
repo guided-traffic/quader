@@ -8,7 +8,7 @@ interface Fixtures {
   admin: APIRequestContext;
   /** The `X-Quader-Replica` values of every response the page received; filled while the test runs. */
   replicas: Set<string>;
-  /** What a failed journey leaves beside its pictures (trail.ts): its traces and `requests.txt`. */
+  /** What a failed journey leaves (trail.ts): its traces, its pictures and `requests.txt`. */
   trail: Trail;
 }
 
@@ -69,8 +69,8 @@ export function unique(prefix: string): string {
  */
 export const test = base.extend<Fixtures>({
   trail: [
-    async ({ baseURL, screenshot }, use, info) => {
-      const trail = new Trail(baseURL!, screenshot !== 'off');
+    async ({ baseURL }, use, info) => {
+      const trail = new Trail(baseURL!);
       setTrail(trail);
       await use(trail);
       setTrail(undefined);
@@ -98,10 +98,11 @@ export const test = base.extend<Fixtures>({
     await use(seen);
   },
 
-  page: async ({ page, trail }, use) => {
+  page: async ({ page, trail }, use, info) => {
     trail.watch(page.context());
     const violations = await watchCsp(page);
     await use(page);
+    await trail.stepsEnded(info);
     expect(await violations(), 'securitypolicyviolation events').toEqual([]);
   },
 });

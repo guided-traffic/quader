@@ -15,8 +15,6 @@ function env(name: string): string {
   return v;
 }
 
-test.use({ screenshot: 'off' }); // ID tokens and an access token are typed and sent (noPictures)
-
 const issuerUrl = env('QUADER_E2E_OIDCSTUB_ISSUER');
 const pasteToken = env('QUADER_E2E_CI_TOKEN_PASTE');
 const exchangeToken = env('QUADER_E2E_CI_TOKEN_EXCHANGE');

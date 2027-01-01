@@ -1,6 +1,6 @@
 import { breakGlassPassword, expect, signInLocal, signOut, test } from '../support';
 
-// Journeys on the fixture server of renders/journey-artifacts.spec.ts: five of them fail where a credential is near.
+// Journeys on the fixture server of renders/journey-artifacts.spec.ts: they fail where a credential is near.
 
 const NEVER = 'a heading that no page has';
 
@@ -32,7 +32,11 @@ test('signed-out: the page after the sign-out lacks what is asked for', async ({
   await expect(page.getByRole('heading', { name: NEVER })).toBeVisible();
 });
 
-test('passes: everything is there', async ({ page }) => {
-  await signInLocal(page);
-  await expect(page.locator('.user-name')).toHaveText('admin');
+test('two-people: one has left when the page of the other lacks what is asked for', async ({ browser, baseURL }) => {
+  const open = async () => (await browser.newContext({ baseURL })).newPage();
+  const [first, second] = [await open(), await open()];
+  await signInLocal(first);
+  await signInLocal(second);
+  await first.context().close();
+  await expect(second.getByRole('heading', { name: NEVER })).toBeVisible();
 });

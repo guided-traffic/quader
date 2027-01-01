@@ -174,11 +174,11 @@ test/e2e/                   the Go tests, build tag `e2e`, package e2e
 web/e2e/                    the Playwright journeys of R-UI-047 (TypeScript, in the web workspace's lockfile)
   playwright.config.ts      Chromium, one worker, no retries, the edge URL and the IdP mapping from the environment
   global-setup.ts           verifies the TLS chains against the dev CA, removes alice and bob (JIT users of an earlier run)
-  trail.ts                  what a failed journey leaves: its traces and requests.txt
+  trail.ts                  what a failed journey leaves: its traces, its pictures and requests.txt
   redact.ts                 the first reporter: no password and no token in what the others write
   artifacts/                fixture journeys that fail, for renders/journey-artifacts.spec.ts
   support.ts                the `page`, `admin` and `replicas` fixtures, the CSP watch, `expectAccessible` (axe), `openSection` (a fold), the sign-ins
-  tests/01-...07-*.spec.ts  the journeys, in the order they run (Browser journeys, below)
+  tests/01-...07-*.spec.ts  the journeys, in the order of their names (Browser journeys, below)
 perf/k6/npm.js              the npm load scripts of R-ARCH-027 (P-1, P-3, P-5, P-7, P-8); TestNPMPerf runs them
 ```
 
@@ -1019,7 +1019,9 @@ and, with `@axe-core/playwright`, `color-contrast` and the document-level rules 
 | `16-backups.spec.ts` | the backups screen | R-UI-048, R-API-050 | the administrator opens Backups from the System status, finds the status, the filtered run list, the stored backups and the panel with the `kubectl` command, copies the command (at most 63 characters in the Job name), and the requests of the visit are all `GET`; it holds whether or not a run exists yet |
 | `vuln/15-vulnerabilities.spec.ts` | the vulnerability report, triage and package tab | R-VULN-022, R-VULN-023, R-VULN-029 | own config `playwright.vuln.config.ts` (it needs the scanning against the test advisory source, `QUADER_E2E_VULN=1`, the `scatter` profile); not part of `TestE1_11Journeys` yet, the e2e wave of the scanning starts it. Each journey creates a local npm repository and publishes the fixture packages through the API (`web/e2e/npm-publish.ts`), waits for the findings the commit hook wrote, and does through the UI only what it tests. Journey 1: the count of the finding's severity filters the list (URL), sort by detected, open the finding, dismiss it with `not_exploitable`, go back: the filter is kept and the count is 0; axe in both schemes; at least two replicas answered. Journey 2: three findings (`quader-test-vuln`, `quader-test-alias`, `left-pad`) selected and confirmed in one bulk change (three rows show Confirmed), "Export CSV" holds the three rows, no horizontal overflow at 390 px, and bob (read on the repository only) sees the rows and no selection column. Journey 3: the package tab shows one finding on `1.0.0` and "No known vulnerabilities." on `1.0.1`, the badge on `1.0.0` only; confirm and block the finding: the row is *Blocked*, the blocked count is 1, the page reads "Blocked in <repository>" and names *blocked in triage*, the tarball answers 403; lift the block and all of it reverts, the tarball answers 200. Journey 4: the sources screen shows the test source's state and the advisory page lists where it is used. They have not run against a backend yet |
 
-The files run in this order, in one worker: the audit journey reads what the journeys before it did. A journey prepares
+The files run in the order of their names, in one worker: the audit journey reads what the journeys before it did. No file sets an option of
+the worker (`screenshot`, `trace`, `video`, `launchOptions`) with `test.use`: Playwright runs such a file after the others (`make web-lint`
+holds this). A journey prepares
 its data through the API with the administrator token (INV-17: `beforeAll` creates repositories and files, `afterAll`
 deletes them) and does through the UI only what it tests. Every name carries a base-36 timestamp, so a rerun needs no
 cleanup first.
@@ -1175,7 +1177,7 @@ attachments of the report:
 | `requests.txt` | one line per request of every context, the sign-in's too: time, method, path without its query, status, duration, `X-Quader-Replica` |
 | `error-context.md` | the error, the page's outline and the journey's lines around the failure |
 
-[trail.ts](../../web/e2e/trail.ts) records the trace and the requests; `signInLocal`, `signInWithKeycloak` and `signOut` of
+[trail.ts](../../web/e2e/trail.ts) records the trace, the pictures and the requests; `signInLocal`, `signInWithKeycloak` and `signOut` of
 [support.ts](../../web/e2e/support.ts) begin and end the trace. [redact.ts](../../web/e2e/redact.ts) is the first reporter of every configuration of
 journeys: it puts `***` in the place of a password, a token and a request's credential header in the steps, the errors and the
 outline, before the list, the HTML report and the JSON get them. What a journey prints itself is printed as it is, so it prints an address
@@ -1185,7 +1187,7 @@ the journey and opens nothing.
 A new journey needs nothing of its own, with two exceptions:
 
 - A page that never signs in, or signs in by hand, calls `traceFrom(page)`.
-- A journey that shows or types a token, or types a password after its sign-in, calls `noPictures()` before it, and its file sets `test.use({ screenshot: 'off' })`. It leaves no
+- A journey that shows or types a token, or types a password after its sign-in, calls `noPictures()` before it. It leaves no
   picture and no trace of what follows; `requests.txt` and the error stay.
 
 The project rule [journey-artifacts-rule.mjs](../../web/scripts/journey-artifacts-rule.mjs) (`make web-lint`) holds both the configurations

@@ -1090,8 +1090,13 @@ test('R-UI-047 a configuration that records a journey from its sign-in on or rep
   assert.deepEqual(found('e2e/support.ts', 'console.log(page.url());'), [1]);
   assert.deepEqual(found('e2e/tests/30-a.spec.ts', 'console.log(`PAGE-LOAD ${address(r)}`);'), []);
   assert.deepEqual(found('e2e/trail.ts', 'await context.tracing.start({ screenshots: true });'), []);
-  const token = "test.use({ screenshot: 'off' });\nawait noPictures();\nawait page.locator('#secret-value').inputValue();";
+  assert.deepEqual(found('e2e/playwright.config.ts', "export default defineConfig({\n  use: { trace: 'off', screenshot: 'off' },\n});"), []);
+  assert.deepEqual(found('e2e/playwright.config.ts', "export default defineConfig({\n  use: { trace: 'off', screenshot: 'only-on-failure' },\n});"), [2]);
+  // An option of the worker moves the file behind the others; an option of the test does not.
+  assert.deepEqual(found('e2e/tests/30-a.spec.ts', "\ntest.use({ screenshot: 'off' });"), [2]);
+  assert.deepEqual(found('e2e/tests/30-a.spec.ts', "test.use({ viewport: { width: 1, height: 1 }, launchOptions: {} });"), [1]);
+  assert.deepEqual(found('e2e/tests/30-a.spec.ts', "test.use({ colorScheme: 'dark', locale: 'de-DE' });\nconst trace = { video: 1 };"), []);
+  const token = "await noPictures();\nawait page.locator('#secret-value').inputValue();";
   assert.deepEqual(found('e2e/tests/30-a.spec.ts', token), []);
-  assert.deepEqual(found('e2e/tests/30-a.spec.ts', token.replace('await noPictures();', '')), [3]);
-  assert.deepEqual(found('e2e/tests/30-a.spec.ts', token.replace("test.use({ screenshot: 'off' });", '')), [3]);
+  assert.deepEqual(found('e2e/tests/30-a.spec.ts', token.replace('await noPictures();', '')), [2]);
 });

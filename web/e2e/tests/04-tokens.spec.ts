@@ -5,8 +5,6 @@ import { alicePassword, expect, expectAccessible, noPictures, signInWithKeycloak
 // personal token in the user settings, sees its value once, uses it, revokes it, and the revocation holds on every
 // replica within the bound of R-AUTH-042.
 
-test.use({ screenshot: 'off' }); // the token stands on the screen (noPictures)
-
 test('R-UI-029 a personal token is shown once, works, and stops working when it is revoked', async ({ page, baseURL, replicas }) => {
   await signInWithKeycloak(page, 'alice', alicePassword);
   await page.goto('/ui/en/user-settings/tokens');

@@ -13648,7 +13648,7 @@ Measured on the development machine (`darwin/arm64`) under the load of other run
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Lint rule's unit test, `web/scripts/lint-rules.test.mjs` | the case of `journey-artifacts-rule.mjs` | under 0.1 s | strings in the test | none measurable |
-| Fixtures (`make ui-layout-test`), Chromium only | `journey-artifacts.spec.ts`: seven fixture journeys in a run of their own, every file they leave searched | 10 to 18 s | 0.2 MB written | the job `ui-layout-fixtures` about 10 s; no other |
+| Fixtures (`make ui-layout-test`), Chromium only | `journey-artifacts.spec.ts`: eight fixture journeys in a run of their own, every file they leave searched | 10 to 18 s | 0.2 MB written | the job `ui-layout-fixtures` about 10 s; no other |
 | Unit, `internal/tools/ciworkflows` | `TestNoUploadTakesWhatPlaywrightIsStillWriting` | 0.05 s | the workflow files | none measurable |
 | Chart, `test/chart` | every render of the package is checked for an object of kind `Secret` | none measurable | none of its own | none measurable |
 
