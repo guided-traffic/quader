@@ -8,6 +8,7 @@
 
 [![Build Status](https://github.com/guided-traffic/quader/actions/workflows/release.yml/badge.svg)](https://github.com/guided-traffic/quader/actions)
 [![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/guided-traffic/quader/coverage/badges/coverage.json)](https://github.com/guided-traffic/quader/blob/coverage/docs/coverage/README.md)
+[![Vulnerabilities of guidedtraffic/quader](https://artifacts.guided-traffic.com/ui/data/v1/projects/upstream/repositories/docker-hub/badges/vulnerabilities.svg?package=guidedtraffic/quader)](https://artifacts.guided-traffic.com/ui/projects/upstream/packages/oci/guidedtraffic/quader)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
 **One repository for the packages, images and files of every team: your own, and the public ones you depend on, served from your
