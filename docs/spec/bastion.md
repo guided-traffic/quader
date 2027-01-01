@@ -1092,9 +1092,11 @@ Acceptance criteria:
   members store ([storage.md](storage.md) Q-STOR-795): the member's bytes without `Quader-Resolved-From`; a reader who may read the path
   through no member gets the `404` of a missing file from the main installation on every read, while the Bastion keeps the bytes for a
   full reader; a remote member's block and the virtual repository's own malware switch are each a `content` entry, so what the Bastion
-  kept ends and the refusal is relayed in the forward's text, while the member's own address still serves the file the switch refuses
+  kept ends and the refusal is relayed in the forward's text, while the member's own address still serves the file the switch refuses; the
+  virtual repository's signature gate reads the members of each caller, so a package whose signature lies in a member one caller does not
+  read is served to the other alone (R-SIG-065)
   (`TestR_BAS_013_AFilesReadOfAVirtualRepositoryThroughABastionIsTheCallersOwnRead`, area `bastion`, two npm tarballs and two nupkgs of
-  a few hundred bytes, a remote's tarball of 3.6 KB; 5.3 s, 2.0 s of it the three cases, measured 2026-12-16).
+  a few hundred bytes, a remote's tarball of 3.6 KB; 8.5 s, 2.6 s of it the four cases, measured 2027-01-01).
 
 ### R-BAS-014 · Writes through a Bastion are refused by the main installation
 Priority: **MVP** · Covers: quader-only

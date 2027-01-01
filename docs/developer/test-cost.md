@@ -14982,3 +14982,16 @@ With 25 formats the same: the rule is OCI's. No end-to-end case is added.
 | Integration, `ociremote` | a referrer that is an image and one pull in `TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground` | under 0.2 s | a layer of bytes | under 0.5 s |
 
 With 25 formats the same: the rule is OCI's.
+
+## 996. What a deploy with matrix parameters and two cases of a virtual repository's signatures add (SRF-STACKTESTS-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) with three other runs beside it [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `helmlocal` | one more case of `TestR_HELM_010_AVersionIsPublishedOnce`: a deploy with matrix parameters | 0.06 s | one chart below 600 bytes | its own area |
+| Integration, `signatures` | one more case of `TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDoes`: a virtual repository's release of a deleted file | 0.05 s | none more | its own area |
+| Integration, `bastion` | one more case of `TestR_BAS_013_AFilesReadOfAVirtualRepositoryThroughABastionIsTheCallersOwnRead`: the signature gate of a virtual repository | 0.5 s | five rows | its own area |
+| Integration, `pypiremote`, `terraformremote`, `signing` | the waits for a verdict or an attestation print the state of the signature jobs when their time is up | nothing | none | nothing |
+
+With 25 formats the same: Helm stands for the formats whose own address takes no matrix parameters, and the gate knows no format.

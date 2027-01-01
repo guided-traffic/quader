@@ -4,7 +4,9 @@ package helmlocal
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -69,8 +71,10 @@ func TestR_HELM_009_TheChartRepositoryAPI(t *testing.T) {
 // TestR_HELM_010_AVersionIsPublishedOnce: a second upload of a version answers 409 with other bytes, with ?force and for the
 // administrator, who holds overwrite, and so does the version's other spelling; a version that differs in build metadata is stored; after
 // a delete through /files/ the row is the version's tombstone, other bytes answer 409 and the same bytes are stored again. A PUT through
-// /files/ at the canonical path is the upload, at the repository's root 400 naming the path (R-HELM-010, R-HELM-011). One installation,
-// about a dozen requests of archives below 600 bytes.
+// /files/ at the canonical path is the upload, at the repository's root 400 naming the path (R-HELM-010, R-HELM-011); with matrix parameters
+// after the repository's key the chart is stored at the path without them and carries them as its properties (R-STOR-009): Helm stands for
+// every format whose own address takes none, since the format host reads them in one place. One installation, about fifteen requests of
+// archives below 600 bytes.
 func TestR_HELM_010_AVersionIsPublishedOnce(t *testing.T) {
 	e := newEnv(t)
 	e.st.Exec(`UPDATE storage_settings SET trash_enabled = false WHERE id = 1`) // a tombstone is what a permanent removal leaves; the trash keeps the version (storage.md R-STOR-022)
@@ -103,6 +107,31 @@ func TestR_HELM_010_AVersionIsPublishedOnce(t *testing.T) {
 		}
 		if n := e.versions("redis"); n != 1 {
 			t.Fatalf("redis has %d versions after its deploy", n)
+		}
+	})
+
+	t.Run("R-STOR-009 a deploy through /files/ with matrix parameters", func(t *testing.T) {
+		e := e.at(t)
+		const path = "charts/redis/redis-7.1.0.tgz"
+		archive := chart(t, "redis", "7.1.0", "m")
+		tagged := strings.TrimSuffix(files, "/") + ";build.number=17;targets=linux,darwin/"
+		// alice deploys and may not annotate: the properties refuse the whole deploy.
+		if a := e.send(http.MethodPut, tagged+path, e.tokA, "", archive, false); a.Status != http.StatusForbidden || e.versions("redis") != 1 {
+			t.Fatalf("properties without the right to annotate: %d %s, %d versions", a.Status, a.Body, e.versions("redis"))
+		}
+		if a := e.send(http.MethodPut, tagged+path, e.tokAdmin, "", archive, false); a.Status != http.StatusCreated {
+			t.Fatalf("a deploy with matrix parameters: %d %s", a.Status, a.Body)
+		}
+		stored := e.st.Text(`SELECT string_agg(i.path, ' ') FROM items i JOIN repositories r ON r.id = i.repo_id
+			WHERE r.key = $1 AND i.kind = 'file' AND i.path LIKE '%7.1.0%'`, repo)
+		if stored != path {
+			t.Errorf("the chart is stored at %q, want %s", stored, path)
+		}
+		a := e.send(http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+repo+"/properties?path="+path, e.tokC, "", nil, false)
+		var got struct{ Properties map[string][]string }
+		if a.Status != http.StatusOK || json.Unmarshal(a.Body, &got) != nil || !slices.Equal(got.Properties["build.number"], []string{"17"}) ||
+			!slices.Equal(got.Properties["targets"], []string{"darwin", "linux"}) || !slices.Equal(got.Properties["helm.version"], []string{"7.1.0"}) {
+			t.Errorf("the chart's properties: %d %s, want build.number 17 and targets darwin and linux beside the format's own", a.Status, a.Body)
 		}
 	})
 }

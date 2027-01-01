@@ -29,10 +29,12 @@ func TestR_TF_016_TheUpstreamsSignatureIsKeptAsARegistrySignature(t *testing.T) 
 	}
 
 	var got string
-	testenv.WaitFor(t, "the upstream's signature checked", 20*time.Second, func() bool {
+	testenv.WaitForExplained(t, "the upstream's signature checked", 20*time.Second, func() bool {
 		got = e.st.Text(`SELECT coalesce(string_agg(s.role || ':' || s.state, ',' ORDER BY s.id), '')
 		                   FROM signatures s JOIN signature_attachments a ON a.signature_id = s.id WHERE a.repo_id = $1`, e.repoID(repo))
 		return got != "" && !strings.Contains(got, "pending")
+	}, func() string {
+		return e.st.SignatureDiagnosisOf(`s.id IN (SELECT a.signature_id FROM signature_attachments a WHERE a.repo_id = $1)`, e.repoID(repo))
 	})
 	if got != "registry:valid" {
 		t.Fatalf("the repository's signatures: %q, want one registry signature, valid by the key the download answer names", got)

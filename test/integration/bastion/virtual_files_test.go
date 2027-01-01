@@ -4,6 +4,11 @@ package bastion
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
 	"net/http"
 	"strings"
 	"testing"
@@ -19,7 +24,9 @@ import (
 // reader fetched (R-BAS-022). A remote member's delivery rules and the virtual repository's own malware switch decide it too: a block
 // written on npm-remote and the switch turned on at nuget-all are each a content entry of the feed for the virtual repository, so the
 // Bastion stops serving what it kept and relays the main installation's refusal, whose text names no member (R-BAS-114), while the
-// member's own address still serves the file the virtual repository's switch refuses (Q-MAL-32). The switch is on nuget-all, not
+// member's own address still serves the file the virtual repository's switch refuses (Q-MAL-32). The virtual repository's signature gate
+// reads the attachments of the members each caller reads (R-SIG-065): a package whose one signature nuget-remote holds passes for a full
+// reader and is refused as missing for acme-part, before and after the full reader's read. The malware switch is on nuget-all, not
 // npm-all: the content entry of the block makes every answer of npm-all the Bastion keeps ask again for the skew margin (R-BAS-022,
 // Q-BAS-31), so a kept answer of npm-all could not be shown after it. Integration, area bastion: one world, one Bastion, two npm
 // tarballs and two nupkgs of a few hundred bytes, and left-pad 1.3.0 (3.6 KB) of the npm stub in the remote's store.
@@ -130,5 +137,49 @@ func TestR_BAS_013_AFilesReadOfAVirtualRepositoryThroughABastionIsTheCallersOwnR
 		}
 		served(t, files(ngAll, checked), checked, full) // a checked package is served through the switch
 		served(t, files(ngLocal, other), other, full)   // the member's own switch is off
+	})
+
+	t.Run("R-SIG-065 the virtual repository's signature gate reads the members of each caller", func(t *testing.T) {
+		w := w.at(t)
+		served(t, files(ngAll, checked), checked, part) // acme-part reads Acme.* of nuget-local through nuget-all
+		// Acme.Sdk's one signature is attached at nuget-remote, which acme-part does not read. The rows are a settled verdict, as the jobs
+		// write it, since no worker is part of this suite.
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		der, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.mustAPI(http.MethodPost, "/api/v1/signatures/anchors", http.StatusCreated, map[string]any{
+			"key": "acme-release", "title": "Acme release key", "kind": "public-key",
+			"publicKey": map[string]any{"keys": []map[string]string{{"pem": string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))}}},
+		})
+		w.st.Exec(`WITH o AS (INSERT INTO signature_objects (sha256, scheme, raw, size) VALUES (sha256('sig'::bytea), 'openpgp', 'sig'::bytea, 3) RETURNING sha256),
+			s AS (INSERT INTO signatures (object_sha256, subject_sha256, role, state, due, checked_at)
+			      SELECT o.sha256, i.blob_sha256, 'publisher', 'valid', false, now()
+			        FROM o, items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'nuget-local' AND i.path = $1 RETURNING id),
+			a AS (INSERT INTO signature_attachments (repo_id, signature_id, location, source)
+			      SELECT r.id, s.id, $1, 'upload' FROM s, repositories r WHERE r.key = 'nuget-remote' RETURNING signature_id)
+			INSERT INTO signature_trust (signature_id, state, anchor_ids, anchor_epoch)
+			SELECT a.signature_id, 'internal', ARRAY[t.id], g.anchor_epoch FROM a, signature_anchors t, signature_settings g WHERE t.key = 'acme-release'`, checked)
+		w.mustAPI(http.MethodPatch, "/api/v1/projects/"+testenv.DefaultProject+"/repositories/nuget-all", http.StatusOK,
+			map[string]any{"signatures": map[string]any{"onlyVerified": true}}, "If-Match", "*", "Content-Type", "application/merge-patch+json")
+		testenv.WaitFor(t, "the gate of nuget-all at the main installation", 15*time.Second, func() bool {
+			return w.api(http.MethodGet, files(ngAll, checked), w.part.token, nil).Status == http.StatusForbidden &&
+				w.api(http.MethodGet, files(ngAll, checked), w.full.token, nil).Status == http.StatusOK
+		})
+		t.Logf("refused after %v", refused(t, b, files(ngAll, checked), part, http.StatusForbidden))
+		served(t, files(ngAll, checked), checked, full)
+		for i := range 2 { // after the full reader's read through the same Bastion
+			got := r.do(t, http.MethodGet, files(ngAll, checked), part)
+			if got.Status != http.StatusForbidden || got.Code() != "signature_not_verified" || !strings.Contains(string(got.Body), `"reason":"missing"`) ||
+				strings.Contains(string(got.Body), "nuget-remote") {
+				t.Fatalf("acme-part's read %d of a package whose signature a member it does not read holds: %d %s; want signature_not_verified, missing, naming no member",
+					i+1, got.Status, got.Body)
+			}
+		}
+		served(t, files(ngLocal, checked), checked, part) // the member's own gate is off
 	})
 }

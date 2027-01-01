@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -113,24 +114,19 @@ func (f *attestFixture) attestation(repo, path string) []byte {
 	return nil
 }
 
-// await polls the API until the file's attestation satisfies cond.
+// await polls the API until the file's attestation satisfies cond, at most 20 s, and says what the signing did when it does not.
 func (f *attestFixture) await(what, repo, path string, cond func(raw []byte, pred receipt) bool) ([]byte, receipt) {
 	f.t.Helper()
-	deadline := time.Now().Add(20 * time.Second)
-	for {
-		raw := f.attestation(repo, path)
-		var p receipt
+	var raw []byte
+	var p receipt
+	testenv.WaitForExplained(f.t, what, 20*time.Second, func() bool {
+		raw, p = f.attestation(repo, path), receipt{}
 		if raw != nil {
 			p = predicateOf(f.t, raw)
 		}
-		if cond(raw, p) {
-			return raw, p
-		}
-		if time.Now().After(deadline) {
-			f.t.Fatalf("%s: not reached; the attestation is %s", what, raw)
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
+		return cond(raw, p)
+	}, func() string { return fmt.Sprintf("the attestation is %s\n%s", raw, f.signingState()) })
+	return raw, p
 }
 
 // receipt is what the tests read of the predicate.
@@ -480,13 +476,9 @@ func TestR_SIG_054_AnImagesAttestationIsAReferrerUntilAnOlderSignatureTagArrives
 	f.verdict(img, "clean", "main-62")
 	f.verdict(cfg, "clean", "main-62")
 
-	deadline := time.Now().Add(20 * time.Second)
-	for f.st.Text(`SELECT COALESCE((SELECT served_as FROM signing_attestations sa JOIN items i ON i.id = sa.item_id WHERE i.blob_sha256 = $1), '')`, img[:]) != "referrer" {
-		if time.Now().After(deadline) {
-			t.Fatal("the image's attestation does not stand as a referrer")
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
+	f.eventually("the image's attestation as a referrer", func() bool {
+		return f.st.Text(`SELECT COALESCE((SELECT served_as FROM signing_attestations sa JOIN items i ON i.id = sa.item_id WHERE i.blob_sha256 = $1), '')`, img[:]) == "referrer"
+	})
 	row := f.st.Text(`SELECT artifact_type || '|' || (annotations->>'dev.sigstore.bundle.predicateType') || '|' || attachment::text FROM oci_manifests
 		WHERE repo_id = $1 AND name = 'app' AND subject = $2`, repoID, img[:])
 	parts := strings.Split(row, "|")
@@ -520,13 +512,9 @@ func TestR_SIG_054_AnImagesAttestationIsAReferrerUntilAnOlderSignatureTagArrives
 
 	sigBody := `{"schemaVersion":2,"mediaType":"` + manifestType + `","config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":"` + dg(cfg) + `","size":24},"layers":[{"mediaType":"application/vnd.dev.cosign.simplesigning.v1+json","digest":"` + dg(cfg) + `","size":24}]}`
 	f.seedOCI("app/_tags/sha256-"+hex.EncodeToString(img[:])+".sig", sigBody, manifestType)
-	deadline = time.Now().Add(20 * time.Second)
-	for f.st.Number(`SELECT count(*) FROM oci_manifests WHERE repo_id = $1 AND subject = $2 AND artifact_type = 'application/vnd.dev.sigstore.bundle.v0.3+json'`, repoID, img[:]) != 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("Quader's referrer stayed beside an older cosign signature tag")
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
+	f.eventually("the end of Quader's referrer beside an older cosign signature tag", func() bool {
+		return f.st.Number(`SELECT count(*) FROM oci_manifests WHERE repo_id = $1 AND subject = $2 AND artifact_type = 'application/vnd.dev.sigstore.bundle.v0.3+json'`, repoID, img[:]) == 0
+	})
 	if reason := f.st.Text(`SELECT COALESCE(api_reason, '') FROM signing_attestations sa JOIN items i ON i.id = sa.item_id WHERE i.blob_sha256 = $1`, img[:]); reason != "hides_signature" {
 		t.Errorf("the reason the attestation is served through the API: %q", reason)
 	}

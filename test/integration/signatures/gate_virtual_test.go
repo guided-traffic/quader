@@ -28,7 +28,8 @@ import (
 // vic, whose read of files-all is narrowed to pub/** and who reads both members, pulls, previews and lists what rita does, since the gate
 // is repository-level and the content is decided on the member; walt, who reads the members and not files-all, pulls nothing through it
 // and previews it empty. The impact of a block of the release key lists w.bin's release at files-all, made while it was unsigned, for
-// rita and not for pia, who reads no file of it (R-SIG-065, R-SIG-070, R-SIG-071, R-SIG-072, R-SIG-073, Q-SIG-502, Q-SIG-503, Q-SIG-504,
+// rita and not for pia, who reads no file of it. With w.bin deleted, files-all's release of it stands unnamed for rita, olga and vic, who
+// read both members in full, and not for pia, who reads files-b in full and files-a in part (R-SIG-065, R-SIG-070, R-SIG-071, R-SIG-072, R-SIG-073, Q-SIG-502, Q-SIG-503, Q-SIG-504,
 // Q-SIG-505, Q-SIG-509). Two locals stand for a local and a remote member: whether a member counts for a path is the same question for
 // both classes, and a remote adds an upstream and a fill the assertions do not read. Integration, about 4 s (7 s alone on a loaded host),
 // five files of 16 to 24 bytes and three signatures of about 120 bytes.
@@ -288,6 +289,37 @@ func TestR_SIG_065_AVirtualRepositorysPreviewAndReleaseReadAMemberWhereItsPullDo
 		tokPiaSettings := st.Token(pia, scope.Scope{Inherit: true, System: []string{"security-settings:write"}})
 		if got := released(tokPiaSettings); len(got) != 1 || got[zSum] != "priv/z.bin" {
 			t.Errorf("pia's impact of a block of the release key: released %v, want z.bin's alone, w.bin lies outside her read", got)
+		}
+	})
+	t.Run("a virtual repository's release of a deleted file is listed to who reads every member in full", func(t *testing.T) {
+		e := e.at(t)
+		st := st.For(t)
+		if a := st.Do(e.r, "DELETE", "/files/web/files-a/priv/w.bin", e.tokRita, nil); a.Status != http.StatusNoContent && a.Status != http.StatusOK {
+			t.Fatalf("delete w.bin: %d %s", a.Status, a.Body)
+		}
+		wSum := hex.EncodeToString(sha256Of([]byte("w: released, then signed")))
+		for _, list := range []string{"/api/v1/projects/web/repositories/files-all/signatures/releases", "/api/v1/signatures/releases?repository=web/files-all"} {
+			for _, c := range []struct {
+				who, token string
+				want       bool
+			}{{"rita", e.tokRita, true}, {"olga, an auditor", tokOlga, true}, {"vic", tokVic, true}, {"pia", tokPia, false}} {
+				var page struct{ Items []map[string]any }
+				if err := json.Unmarshal(e.call("GET", list, c.token, nil, http.StatusOK).Body, &page); err != nil {
+					t.Fatal(err)
+				}
+				listed := false
+				for _, it := range page.Items {
+					if it["sha256"] == wSum {
+						listed = true
+						if it["path"] != nil {
+							t.Errorf("%s's %s names the deleted w.bin at %v", c.who, list, it["path"])
+						}
+					}
+				}
+				if listed != c.want {
+					t.Errorf("%s's %s lists the release of the deleted w.bin: %v, want %v", c.who, list, listed, c.want)
+				}
+			}
 		}
 	})
 }

@@ -64,6 +64,9 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 		                   WHERE r.key = $1 AND s.subject_sha256 = $2`, repo, digest(whl))
 	}
 
+	// why is what a wait for a verdict or a fetch prints when its time is up.
+	why := func() string { return e.st.SignatureDiagnosisOf(`s.subject_sha256 = $1`, digest(whl)) }
+
 	t.Run("the page names the provenance at Quader's address", func(t *testing.T) {
 		e := e.at(t)
 		a := e.get("py-prov", "simple/sampleproject/", "Accept", pypistub.MediaJSON)
@@ -108,10 +111,10 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 			t.Fatalf("the wheel: %d %.300s", a.Status, a.Body)
 		}
 		var got string
-		testenv.WaitFor(t, "the provenance's attestation checked", 20*time.Second, func() bool {
+		testenv.WaitForExplained(t, "the provenance's attestation checked", 20*time.Second, func() bool {
 			got = verdicts("py-prov")
 			return got != "" && !strings.Contains(got, "pending")
-		})
+		}, why)
 		if got != "valid:" {
 			t.Fatalf("the verdicts %q, want one valid", got)
 		}
@@ -132,10 +135,10 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 		if a := e.get("py-prov", "packages/sampleproject/"+sampleSdist); a.Status != http.StatusOK {
 			t.Fatalf("the sdist: %d %.300s", a.Status, a.Body)
 		}
-		testenv.WaitFor(t, "the sdist's fetch run", 20*time.Second, func() bool {
+		testenv.WaitForExplained(t, "the sdist's fetch run", 20*time.Second, func() bool {
 			return e.st.Number(`SELECT count(*) FROM signature_fetches f JOIN repositories r ON r.id = f.repo_id
 			                     WHERE r.key = 'py-prov' AND f.target LIKE '%.tar.gz.provenance' AND f.fetched_at IS NOT NULL`) == 1
-		})
+		}, why)
 		if a := e.get("py-prov", "packages/sampleproject/"+sampleSdist+".provenance"); a.Status != http.StatusNotFound {
 			t.Errorf("the sdist's provenance: %d, want 404", a.Status)
 		}
@@ -155,10 +158,10 @@ func TestR_PYPI_029_ARemoteFetchesAFilesProvenanceAndTheWorkerChecksIt(t *testin
 			t.Fatalf("the wheel: %d %.300s", a.Status, a.Body)
 		}
 		var got string
-		testenv.WaitFor(t, "the provenance's attestation checked", 20*time.Second, func() bool {
+		testenv.WaitForExplained(t, "the provenance's attestation checked", 20*time.Second, func() bool {
 			got = verdicts("py-other")
 			return got != "" && !strings.Contains(got, "pending")
-		})
+		}, why)
 		if got != "invalid:publisher_mismatch" {
 			t.Errorf("the verdicts %q, want one invalid by publisher_mismatch", got)
 		}

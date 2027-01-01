@@ -4036,7 +4036,9 @@ preview and her release check agree on every file, of the virtual repository and
 auditor's preview of the same repository count what the grant hides; a holder of `repositories:read-config` who reads none of the member
 previews it empty (Q-SIG-504); the lists of releases name a release for her only by a file she reads, and the installation's list holds the
 virtual repository's release (Q-SIG-505); a release no stored file holds any more stands unnamed for an administrator and for an auditor
-who holds `content:metadata-read` alone (`gateReader.readsAll`), and the impact's `released` leaves out for her what the lists leave out.
+who holds `content:metadata-read` alone (`gateReader.readsAll`), a virtual repository's for who reads every member in
+full, and the impact's `released` leaves out for her what the lists leave out. Through a Bastion the members are each caller's too
+(`TestR_BAS_013_AFilesReadOfAVirtualRepositoryThroughABastionIsTheCallersOwnRead`, area `bastion`).
 The gate of the virtual repository is asked as the pull asks it: a caller who reads its members and not the virtual repository previews
 it empty, and one whose read of it is narrowed to a path pattern pulls and previews every path the members admit
 ([Q-SIG-509](#q-sig-509--a-virtual-repositorys-preview-reads-no-member-for-a-caller-its-gate-refuses)).

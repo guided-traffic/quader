@@ -198,20 +198,18 @@ func keyIDs(keys []npmKey) []string {
 	return out
 }
 
-// eventually polls cond every 100 ms for at most 20 s.
+// eventually waits for cond at most 20 s and says why it did not come (signingState).
 func (e *env) eventually(what string, cond func() bool) time.Duration {
 	e.t.Helper()
-	start := time.Now()
-	for time.Since(start) < 20*time.Second {
-		if cond() {
-			return time.Since(start)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	return testenv.WaitForExplained(e.t, what, 20*time.Second, cond, e.signingState)
+}
+
+// signingState is why a signature or an attestation of Quader's own is not made: the jobs of the kind signing, the work still due with its
+// attempts and its code, the signatures of the stack with their jobs (testenv.SignatureDiagnosisOf), and the end of the worker's log.
+func (e *env) signingState() string {
 	jobs, _ := e.st.TryText(`SELECT string_agg(kind || ':' || state::text || ':' || COALESCE(error::text, ''), E'\n' ORDER BY created_at) FROM job WHERE kind = 'signing'`)
 	work, _ := e.st.TryText(`SELECT string_agg(kind || ':' || item_id || ':' || reason || ':' || attempts || ':' || COALESCE(code, ''), E'\n') FROM signing_work`)
-	e.t.Fatalf("%s: not within 20 s\njobs:\n%s\nwork:\n%s\nworker:\n%s", what, jobs, work, testenv.Tail(e.wkr.Logs.String(), 30))
-	return 0
+	return fmt.Sprintf("jobs:\n%s\nwork:\n%s\n%s\nworker:\n%s", jobs, work, e.st.SignatureDiagnosisOf("true"), testenv.Tail(e.wkr.Logs.String(), 30))
 }
 
 // verified checks every signature of a version of a document with pacote's check against the keys of the repository.

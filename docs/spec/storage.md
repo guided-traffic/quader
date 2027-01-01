@@ -1339,7 +1339,8 @@ Priority: **P1** · Covers: ART-003
   append the artifact path (Maven distribution URLs).
 - Matrix parameters are read on `PUT` only; every other method keeps the answer of a key with `;`, which is no key (`404`), so
   neither a read nor a Bastion's classification of a `/files/` path changes. A `PUT` through `/files/` that is a format's deploy
-  (R-STOR-007: npm, PyPI, Go, Helm, Maven) hands them to the format host, which writes them as it writes the header.
+  (R-STOR-007: npm, PyPI, Go, Helm, Maven) hands them to the format host, which writes them as it writes the header
+  (`TestR_HELM_010_AVersionIsPublishedOnce` of the area `helmlocal`: the chart lies at the path without them and carries them).
 - A format whose clients template a deploy URL declares it in its catalog facts (`MatrixParameters`), and its own address then reads
   them in the same place, the repository-key segment (`/api/maven/{projectKey}/{repoKey};build.number=17/{path}` *(example)*): a `PUT`
   takes them, every other method is served without them, because the client reads its documents from the deploy URL during the deploy.
