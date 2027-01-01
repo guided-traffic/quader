@@ -257,7 +257,7 @@ func (a remoteAdapter) onRoleFacts(ctx context.Context, tx formats.Tx, ev format
 			return err
 		}
 	}
-	if err := st.PutRoles(ctx, tx, ev.Repo.ID, data.roles); err != nil {
+	if err := st.PutRoles(ctx, tx, ev.Repo.ID, ev.Upstream, data.roles); err != nil {
 		return err
 	}
 	for _, r := range data.roles {

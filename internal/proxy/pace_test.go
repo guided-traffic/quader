@@ -152,7 +152,7 @@ func TestR_REPO_3270_NoMinuteOfTheUpstreamHoldsMoreThanTheValue(t *testing.T) {
 	other.id, other.Repo.ID, other.Repo.Name = 8, "8", qname.Repo{Project: "it", Key: "s"}
 	less := 4
 	other.Settings.Limits.MaxUpstreamRequestsPerMinute = &less
-	w.e.state.Set(other.id, &repoState{gone: map[string]string{}})
+	w.e.state.Set(other.id, &repoState{gone: map[string]goneMark{}})
 	base, _ := url.Parse(w.rem.Settings.URL)
 
 	rnd := rand.New(rand.NewPCG(7, 7)) //nolint:gosec // G404: a repeatable order of requests
@@ -256,7 +256,7 @@ func TestR_REPO_3270_ACircuitThatOpensDuringTheWaitEndsTheRequest(t *testing.T) 
 	}
 	w.e.pause = func(_ context.Context, d time.Duration) error {
 		w.now = w.now.Add(d)
-		w.e.state.Set(w.rem.id, &repoState{gone: map[string]string{}, hasOpen: true, openUntil: w.now.Add(time.Hour)})
+		w.e.state.Set(w.rem.id, &repoState{gone: map[string]goneMark{}, hasOpen: true, openUntil: w.now.Add(time.Hour)})
 		return nil
 	}
 	if err, _ := errs.As(w.fetch(context.Background(), w.file())); err == nil || err.Code != errs.CodeUpstreamAssumedOffline {

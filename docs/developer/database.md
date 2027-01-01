@@ -562,7 +562,11 @@ change. `repositories.claims_version` is registered there with `meta.RegisterRev
 Where a migration differs from the specification's sketch, a decision says why: the surrogate `id` of
 `remote_cache_entries` (Q-REPO-86), `remote_cache_invalidations.folded_at` (Q-REPO-87), the omitted `search_vector`
 and the unconstrained `package_owner.ci_issuer_id` (Q-ARCH-191). [00421](../../internal/meta/postgres/migrations/00421_name_index_times.sql)
-adds `remote_cache_entries.voided_at`, the newest invalidation that covered a metadata entry (R-REPO-045, Q-REPO-192010). The other additions are `CHECK`s only: non-negative
+adds `remote_cache_entries.voided_at`, the newest invalidation that covered a metadata entry (R-REPO-045, Q-REPO-192010). [00428](../../internal/meta/postgres/migrations/00428_remote_url.sql)
+adds `remote_url` to `remote_cache_entries`, `remote_url_map` and `ansible_roles`, the repository's `remote.url` a document was asked at,
+and `gone_remote_url` to `remote_cache_entries`, the one that answered 404 or 410 (R-REPO-027, R-REPO-029, Q-REPO-206370): nullable,
+nothing is filled, a row without one is of another address. It replaces `live_item` with the function of 00427 in which an npm remote's
+document is current, and is deleted upstream, only by an answer of the address the repository has. The other additions are `CHECK`s only: non-negative
 positions and counters, the length of `last_failure`, `deprecated` and `readme`, the JSON-pointer form of
 `repository_secrets.field` and the `domain` form of `package_ownership`.
 
@@ -778,7 +782,7 @@ a statement can have several kinds.
 | `after-lock` | a writer's, in the statement after `cluster.LockSettings` shared | the function that takes the lock |
 | `row-share` | made under the row `FOR SHARE` or stronger, taken in the same statement or before it | the function |
 | `named-row` | the delete's of a thing a setting names (a client certificate, an outbound proxy), under that thing's row `FOR UPDATE`; a save that names the thing shares that row | the function |
-| `serving` | for an answer; a later request reads again. A read ahead of the decision (Debian's `IndexTakes`) is `serving` too, also inside a write's transaction: the commit step reads the setting again after the lock and decides | who answers |
+| `serving` | for an answer; a later request reads again. A read ahead of the decision (Debian's `IndexTakes`) is `serving` too, also inside a write's transaction: the commit step reads the setting again after the lock and decides. So is the address by which a fill or a mark keeps one of two answers (`ProxyRepositoryAddress`): every later request judges the kept one by the address of its own settings | who answers |
 | `job` | a job's: the run ends under the settings it read, the next run reads them again. Three reads that start a run that removes by a retention are `job` (`MavenSweepRepositories`, `OCIUntaggedRepositories`, the start's read of `RemoteCacheRetention`) because each removal of those runs reads the retention again, listed `after-lock` (`MavenSweepSetting`, `OCIUntaggedSetting`, `RemoteCacheRetention`). The test holds each entry; it does not hold that a `job` read of a removing run has such a second read | the job's kind |
 | `gap` | not ordered | the `H-` heading of [docs/security](../security/README.md) that states it |
 

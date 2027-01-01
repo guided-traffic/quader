@@ -1,6 +1,6 @@
 # Remote repositories
 
-Point a remote repository at its upstream, test the connection, tune its cache, mirror it and choose what it delivers.
+Point a remote repository at its upstream, test, cache, mirror and choose what it delivers.
 
 ![The upstream of a new OCI remote: the well-known registries, the installation's own, and GitLab chosen with an account](../shots/remote-upstream-test.light.webp)
 
@@ -44,16 +44,17 @@ The upstream can be another Quader's repository of any class. Its Ansible roles 
 [**Further hosts**](../formats/ansible-collections.md#roles-from-a-galaxy).
 
 A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab `gitlab.com`, both receiving the credential). Cache
-periods start at the format's values. A registry whose provider attaches terms shows a red **!** that names and links them.
+periods start at the format's values. A registry with provider terms shows a red **!** linking them.
 Saving such an address (or one on `repo.anaconda.com`) asks to confirm them, audited. Packagist asks for a
 contact: an administrator [sets one](outbound-proxies.md#a-contact-address-for-registries-that-ask).
 
 **The password is write-only.** Sealed when saved: an empty field keeps it,
 **Remove the stored password** removes it. A new URL or receiving host needs it typed again; a new URL or further host, a recent sign-in.
-A changed URL, host or credential discards cached metadata and remembered misses, not stored files.
+A changed URL, host or credential expires cached metadata and misses; files stay.
 **Invalidate cache** (section **Cache**, `manage`) does this, narrowed in **Advanced** to a path prefix, metadata or misses
-([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too). After a new URL, a Helm, CRAN, Debian, RPM, Alpine or
-Conda remote serves no index until the upstream answers.
+([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too). After a new URL, Quader asks
+the new upstream for the metadata and serves the stored copy only as it serves any expired one. Helm, CRAN, Debian, RPM, Alpine and
+Conda indexes are not kept.
 
 **Who sees the address in a file's Origin.** Everyone, if a well-known registry was asked without an account; else the remote's
 configuration readers and managers.
@@ -78,7 +79,7 @@ decided; a failed stage names its reason, **Technical details** the upstream's a
 | Format | nothing at the address (a generic remote offers **Try a file**), or a wrong root |
 | Signature (Debian, RPM, apk) | no valid upstream key verifies the metadata; skipped without a suite: **Try a suite** |
 
-The reason names the root the format expects:
+The root each format expects:
 
 | Format | Address to enter |
 |---|---|
@@ -122,7 +123,7 @@ within these bounds:
 | **Paused** | off | no pass starts |
 
 A well-known registry's mirror needs a bound: patterns that each start with a literal part (`@types/*`, not `*` or
-`@*/*`), or a storage limit. Otherwise the server refuses it; others save with a warning. Without
+`@*/*`), or a storage limit. Otherwise it is refused; others save with a warning. Without
 `repositories:write-config` an Owner may only pause or turn off a mirror.
 
 Another upstream address restarts the mirror with a full pass at once.

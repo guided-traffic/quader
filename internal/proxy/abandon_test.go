@@ -51,7 +51,7 @@ func TestR_REPO_026_AFetchWhoseClientsLeftBeforeItsSlotGivesItsPlaceUp(t *testin
 	}
 	t.Cleanup(e.cancel)
 	rem := Remote{Repo: repository.Repository{ID: "7", Name: qname.Repo{Project: "it", Key: "r"}, Class: repository.Remote}, Settings: s, id: 7}
-	e.state.Set(rem.id, &repoState{gone: map[string]string{}})
+	e.state.Set(rem.id, &repoState{gone: map[string]goneMark{}})
 	busy, _, err := e.slots.acquire(context.Background(), rem.id, 1, time.Second)
 	if err != nil {
 		t.Fatal(err)

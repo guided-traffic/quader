@@ -39,9 +39,12 @@ type repoState struct {
 	// openUntil is the end of the open period on this replica's clock. The database
 	// reports the time that is left, so the two clocks never have to agree.
 	openUntil time.Time
-	// gone maps the path of each document marked gone to its variant.
-	gone map[string]string
+	// gone maps the path of each document marked gone to its mark.
+	gone map[string]goneMark
 }
+
+// goneMark is the variant of a document marked gone and the repository's address that answered 404 or 410 for it (Q-REPO-206370).
+type goneMark struct{ variant, address string }
 
 // open reports an open circuit.
 func (s *repoState) open(now time.Time) bool { return s.hasOpen && now.Before(s.openUntil) }
@@ -64,7 +67,7 @@ func (e *Engine) stateOf(ctx context.Context, rem Remote) (*repoState, error) {
 
 // loadState reads the circuit row and the gone documents of one repository.
 func (e *Engine) loadState(ctx context.Context, repoID int64) (*repoState, error) {
-	st := &repoState{gone: map[string]string{}}
+	st := &repoState{gone: map[string]goneMark{}}
 	var rows []q.ProxyGoneListRow
 	var circuit []q.ProxyCircuitLoadRow
 	err := e.o.Runner.InTx(ctx, func(tx meta.Tx) error {
@@ -87,7 +90,7 @@ func (e *Engine) loadState(ctx context.Context, repoID int64) (*repoState, error
 		st.openUntil = e.now().Add(time.Duration(c.OpenRemainingUs) * time.Microsecond)
 	}
 	for _, r := range rows {
-		st.gone[r.Path] = r.Variant
+		st.gone[r.Path] = goneMark{variant: r.Variant, address: r.GoneRemoteUrl}
 	}
 	return st, nil
 }
@@ -279,11 +282,11 @@ func (e *Engine) circuitSuccess(ctx context.Context, rem Remote) {
 }
 
 // goneOf keeps the gone documents of the current state through a circuit change.
-func (e *Engine) goneOf(ctx context.Context, rem Remote) map[string]string {
+func (e *Engine) goneOf(ctx context.Context, rem Remote) map[string]goneMark {
 	if st, err := e.stateOf(ctx, rem); err == nil {
 		return st.gone
 	}
-	return map[string]string{}
+	return map[string]goneMark{}
 }
 
 // pathKey is the key of a path in the circuit's set of failed paths (Q-REPO-498): the first eight bytes of its SHA-256, the same
@@ -379,8 +382,10 @@ func (e *Engine) markEnsured(repoID int64) {
 // markGone marks a stored document gone because the upstream answered 404 or 410
 // for it, and writes the audit event on the first such answer (R-REPO-029). An
 // answer after an invalidation moves the time of the mark alone (Q-REPO-206360). It
-// reports whether this call set the mark. The answer of an address or of settings the
-// repository has left marks nothing and is the error of holdRepository.
+// reports whether this call set the mark. Only the document the fetch had read is
+// marked, not one stored or renewed since, and the mark is the asked address's; one of the address the repository has now is not
+// replaced by another's (Q-REPO-206370). The answer of an address or of
+// settings the repository has left marks nothing and is the error of holdRepository.
 func (f *fetcher) markGone(ctx context.Context) (bool, error) {
 	var set bool
 	e, rq := f.e, f.rq
@@ -394,7 +399,13 @@ func (f *fetcher) markGone(ctx context.Context) (bool, error) {
 		if err := f.holdRepository(ctx, tx, qs); err != nil {
 			return err
 		}
-		first, err := qs.ProxyMetadataMarkGone(ctx, q.ProxyMetadataMarkGoneParams{RepoID: rem.id, Path: rq.Path, Variant: rq.Variant})
+		now, err := qs.ProxyRepositoryAddress(ctx, rem.id)
+		if err != nil || len(now) == 0 {
+			return err
+		}
+		first, err := qs.ProxyMetadataMarkGone(ctx, q.ProxyMetadataMarkGoneParams{
+			RepoID: rem.id, Path: rq.Path, Variant: rq.Variant, RemoteUrl: f.cl.Settings().URL, PresentUrl: now[0], ReadUs: f.readUs,
+		})
 		if err != nil || len(first) == 0 || !first[0] {
 			return err
 		}

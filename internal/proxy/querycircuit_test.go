@@ -77,7 +77,7 @@ func newQueryWorld(t *testing.T, h http.HandlerFunc, mutate ...func(*repository.
 	}
 	t.Cleanup(w.e.cancel)
 	w.rem = Remote{Repo: repository.Repository{ID: "7", Name: qname.Repo{Project: "it", Key: "search"}, Class: repository.Remote}, Settings: s, id: 7}
-	w.e.state.Set(w.rem.id, &repoState{gone: map[string]string{}})
+	w.e.state.Set(w.rem.id, &repoState{gone: map[string]goneMark{}})
 	return w
 }
 

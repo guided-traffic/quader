@@ -687,7 +687,9 @@ Priority: **MVP** · Covers: REPO-054, RMT-002, API-054
 - A change of `remote.url`, `extraHosts`, `authMode`, `username`, `password`, `clientCertificate`
   or `headers` MUST invalidate all metadata and negative entries of the repository (scope `all`,
   path empty, R-REPO-045): what the old upstream said is no evidence about the new one. Cached
-  artifacts are kept. A Debian remote's rollback floor belongs to its `url` and starts anew with another
+  artifacts are kept. A stored document names the address it was asked at. Under another `remote.url` it is expired whatever its period
+  says, it is asked for whole and without the validators of the former address, and it is served only as a stale copy is, until the
+  address the remote has now has answered (R-REPO-027). A Debian remote's rollback floor belongs to its `url` and starts anew with another
   ([formats/debian.md](formats/debian.md) R-DEB-019).
 - A change of a setting of the format's member that the format declares as what its remote's documents are checked with
   (`UpstreamEvidence` of its facts; Hex's keys and repository name) MUST, in the same transaction, also drop every metadata document of
@@ -4007,6 +4009,7 @@ CREATE TABLE remote_cache_entries (
   blob_sha256            bytea NOT NULL REFERENCES blobs (sha256),       -- a blob reference
   upstream_url           text NOT NULL,     -- final URL after redirects, without user info
   upstream_public        boolean NOT NULL DEFAULT false,  -- the upstream was a preset at the fetch, asked without a credential; a copied document takes it along (Q-CUR-93310)
+  remote_url             text,              -- metadata: remote.url the document was asked at (R-REPO-027), NULL for artifacts
   upstream_etag          text,
   upstream_last_modified timestamptz,
   fetched_at             timestamptz NOT NULL,   -- last 200 from the upstream
@@ -4014,6 +4017,7 @@ CREATE TABLE remote_cache_entries (
   expires_at             timestamptz,            -- NULL for artifacts
   voided_at              timestamptz,            -- metadata: the newest invalidation that covered it (R-REPO-045), NULL for none
   upstream_gone_at       timestamptz,            -- metadata: upstream answered 404/410 (R-REPO-029)
+  gone_remote_url        text,                   -- metadata: remote.url that answer came from, NULL without a mark
   last_used_at           timestamptz NOT NULL,   -- metadata use, written in batches (R-REPO-046)
   PRIMARY KEY (repo_id, path, variant),
   CHECK ((kind = 'artifact') = (item_id IS NOT NULL)),
@@ -4353,6 +4357,16 @@ Priority: **MVP** · Covers: RMT-018, RMT-019
   header exchange, collapsed across replicas (R-REPO-026) and bounded by the fetch limits
   (R-REPO-040), a period of `0` MUST be accepted; there is no minimum, unlike the catalog's 30
   seconds (Q-REPO-2).
+- **An entry belongs to the address it was asked at** (`remote.url` as the request was built from it;
+  [Q-REPO-206370](#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at)). An entry of another address, or
+  of none, is expired: its refresh sends no validators and no tail request, and a waiter is not served by it as by a flight's result. A
+  `304`, and an answer for which the format keeps the stored document, renew an entry of the address that was asked and no other; one
+  that meets a newer entry is answered with that entry. Of two answers of two addresses the one of the address the repository has now
+  stands, whichever came first; the other is not stored over it, and a request that finds an entry of another address is answered with it as
+  with an expired copy. Where both answers meet no entry, the one dated later is stored; it is expired unless it is of the address the
+  repository has now. An answer that names the stored bytes by their digest
+  ([formats/oci.md](formats/oci.md) R-OCI-022) makes the entry it was compared with one of the asked address. A `404` or `410` marks the
+  entry the request had read, not one stored meanwhile, and replaces no mark of the address the repository has now.
 - An entry validated after a request first looked it up counts as fresh for that request, whatever
   the period: its `validated_at` differs from the value the request read in R-REPO-025 step 4, or
   the entry was absent then. Both values come from PostgreSQL, so no replica clock takes part, and
@@ -4541,7 +4555,9 @@ Outcome classification:
   on its cache view and as a contribution to virtual merges, beyond `cache.maxStaleSeconds`: the
   bound waits for a newer copy, and the upstream has none. A later 2xx for the document clears the
   mark and replaces the copy. The mark carries the time of that first answer, and after an invalidation that is newer the time of the next one,
-  without another event ([Q-REPO-206360](#q-repo-206360--what-an-invalidation-covers-of-a-document-the-upstream-deleted-is-the-mark)). For a format with a `NameServer` the answer of an address the repository has left marks nothing and is the
+  without another event ([Q-REPO-206360](#q-repo-206360--what-an-invalidation-covers-of-a-document-the-upstream-deleted-is-the-mark)).
+  It counts for the `remote.url` that answered: under another one the copy is bounded by `cache.maxStaleSeconds` as any and the package is
+  not gone, until that address answers 404 or 410 itself ([Q-REPO-206370](#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at)). For a format with a `NameServer` the answer of an address the repository has left marks nothing and is the
   `503` of R-REPO-011 (Q-REPO-85600); so does the answer to a credential or header it has changed since (Q-REPO-192540).
 - **Gone packages.** When the marked document is the package document of package n (the path the
   format registers, R-REPO-003), n is gone from R. What R holds of n stays served; a request for
@@ -5982,7 +5998,12 @@ Priority: **MVP** · Covers: quader-only
   addressing follows a discovery document gets that document resolved first (R-NUGET-014, Q-ARCH-268).
 - The map follows the stored document: a fill that kept the stored document, or whose upsert
   lost to a newer one (R-REPO-026), records no mapping, so the map and the document always
-  describe one document (Q-REPO-119, R-NPM-024).
+  describe one document (Q-REPO-119, R-NPM-024). A recorded address belongs to the `remote.url` its document was asked at. Under another
+  one it counts as not recorded, and a failure to read the document anew is answered as the upstream's failure, not as a file that does
+  not exist ([Q-REPO-206370](#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at)). A discovery document is of the
+  `remote.url` it was asked at as well. Under another one it names no address: what is not stored is answered as the upstream's failure
+  until the document was read at the address the remote has now, and the shadowing check is undetermined. A pass-through query of a
+  repository that may not contact its upstream is answered as such.
 - A document MUST record mappings only for canonical paths of its own package. The format builds
   the path from the package identity the document was fetched for (name or ID, version, file name),
   never from the path of the upstream URL, and ignores and counts an entry that names another
@@ -6022,6 +6043,7 @@ CREATE TABLE remote_url_map (
   repo_id      bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
   path         text COLLATE "C" NOT NULL,
   upstream_url text NOT NULL,
+  remote_url   text,                        -- remote.url the document that names it was asked at
   recorded_at  timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (repo_id, path)
 );
@@ -18864,7 +18886,7 @@ be read counts as changed. Three parts belong to it:
   others. RPM drops every root and each record of a root the upstream lacks, and records such a root only for the address in force.
 
 Rows of a Debian index stay valid by the index's hash: an archive with the same bytes needs no second parse. Formats without a `NameServer`
-keep their documents, invalidated (R-REPO-011). An index read with other credentials or headers stays stored and is
+keep their documents, invalidated (R-REPO-011) and of the address they were asked at (Q-REPO-206370). An index read with other credentials or headers stays stored and is
 renewed before the check answers "not served" from it ([Q-REPO-192010](#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)).
 
 **Extended on 2027-01-01** by [Q-REPO-192540](#q-repo-192540--an-answer-to-the-settings-before-a-change-is-not-stored-for-the-shadowing-check):
@@ -19395,6 +19417,68 @@ screen's read renews such a page as it renews any other an invalidation covers (
 stored copy. The mark is written before the negative entry, so that an entry never stands beside a mark that could not be written.
 
 **Applied in the spec:** R-REPO-029, R-REPO-045, R-REPO-048; Q-REPO-192010; H-5204.
+
+### Q-REPO-206370 · A cached document carries the address it was asked at
+
+Status: **Decided by the development agent** on 2027-01-01 (package SRF-ADDRREVALIDATE-1) — selected from the options below; it stands until
+the owner objects. **Built:** the columns `remote_url` of `remote_cache_entries`, `remote_url_map` and `ansible_roles` and
+`gone_remote_url` of `remote_cache_entries`, `asked` and `upstreamURL` of [store.go](../../internal/proxy/store.go), `notModified`,
+`standing` and `fillLink` of [metadata.go](../../internal/proxy/metadata.go), `documentFirst` and `goneDocument` of
+[engine.go](../../internal/proxy/engine.go), `Query` of [query.go](../../internal/proxy/query.go), `markGone` of [state.go](../../internal/proxy/state.go), `DiscoveryRefused` of
+[types.go](../../internal/proxy/types.go), `ApplyFill` of [npm/remote.go](../../internal/formatdata/npm/remote.go). Tests:
+`TestR_REPO_027_ADocumentBelongsToTheAddressItWasAskedAt`, `TestR_REPO_043_ARecordedAddressBelongsToTheAddressOfItsDocument`,
+`TestR_REPO_043_ADiscoveryDocumentBelongsToTheAddressItWasAskedAt` (integration, `proxy`),
+`TestR_NPM_024_ADocumentOfAnotherAddressReplacesTheStoredOne`,
+`TestR_NPM_026_ADeletionCountsAtTheAddressThatAnswered` (integration, `npm`),
+`TestR_ANS_020_ARemoteThatDeliversAllowedRolesAsksForThoseAlone` (integration, `ansibleremote`),
+`TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames` (integration, `huggingfaceremote`),
+`TestR_REPO_027_ThePageStateSaysWhetherAScreenRenewsThePage`, `TestR_REPO_029_AnotherAddressesMarkLiftsNoBound`,
+`TestR_REPO_043_TheHostBindsNoDiscoveryDocumentOfAnotherAddress`, `TestR_NPM_024_OnFillRecordsAFillAndKeepsTheNewerDocument`,
+`TestR_TF_017_ALocationIsAskedForAgainWhereTheAddressOfTheRemoteSays` (unit).
+
+Context: another `remote.url` keeps the stored documents of a format without a `NameServer` and expires them (R-REPO-011), so that a client
+installs from what is stored while the new address cannot be asked. Everything else a document says is of the address it came from: its
+validators, its time, the addresses of the files it names.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The entry names its address; another one counts as expired (chosen) | Right without a clock and without a lock in the fill; the stale copy stays; an answer that outlasts the change is expired at once | One column, and one for the mark |
+| (b) The fill compares the repository's address under its lock and stores nothing | Nothing of a former address is stored | A lock in every fill of every format; the validators stay a question of their own |
+| (c) The change deletes the stored documents | Nothing of the former address is left | Nothing to serve while the new address fails, or after a mistyped one |
+
+**Choice:** (a). One place compares: the read of the entry. What follows from it:
+
+- **The URL map** carries the same address. A file that only a document names is asked for once the document was read at the address the
+  remote has now; where a stored copy of another address answers for that document, the file's answer is the upstream's failure.
+- **A discovery document** is of the `remote.url` it was asked at as well. Under another one it names no address: what is not stored is
+  answered as the upstream's failure until the document was read at the address the remote has now, and the shadowing check is
+  undetermined. A pass-through query of a repository that may not contact its upstream (R-REPO-030) is answered as one that may not, and not
+  as the upstream's failure. The first request reads it there, so a change to an address that answers costs that one read. The upstream catalogue, which
+  stores nothing, reads it from there too.
+- **The mark of a deleted document** names the address that answered (`gone_remote_url`), beside the one the stored copy came from
+  (`remote_url`). Under another address it does not stop a request for a file of the package, whose answer is then what that address says or
+  its failure; it takes no document out of a virtual repository's merge, lifts no bound of a stale copy and takes no
+  name's protection from a cleanup rule ([formats/huggingface.md](formats/huggingface.md) R-HF-004). Once the address the remote has now
+  answers 404 or 410, the copy is served as what the upstream deleted, and a later answer of a former address does not replace that mark.
+- **Of two answers of two addresses** the one of the address the repository has now stands, whichever was fetched later: a fill reads that
+  address once, without a lock, where the entry is of another address than the one it asked. What an address the repository has left
+  answers is stored only where nothing of the present one is, and expired. Where both answers meet no entry, the one dated later is
+  stored; it is expired unless it is of the address the repository has now. A request that finds an entry of another address is answered
+  with it as with a stale copy.
+- **npm** orders documents by `time.modified` only within one address ([formats/npm.md](formats/npm.md) R-NPM-024). What a cached tarball is
+  served by (`live_item`, `NPMRemoteTarballFacts`) and the search take a document for current, and for deleted, only by an answer of the
+  address the repository has.
+- **The facts of an Ansible role** name their address, since a role's number is its upstream's own
+  ([formats/ansible.md](formats/ansible.md) Q-ANS-30180).
+- **A digest says the same at every address.** An OCI tag whose digest the new address confirms keeps its stored manifest without a second
+  transfer, and the entry becomes one of that address, without the validators of the former one.
+- **While the change reaches the replicas** (R-ARCH-018) one that has not applied it finds a document of the new address to be of another
+  one and asks its own; what it stores is expired for the others. That ends when it applies the change.
+
+A change of the account, the headers or the certificate is no other address: the validators are sent as before.
+
+**Applied in the spec:** R-REPO-011, R-REPO-027, R-REPO-029, R-REPO-043; [formats/npm.md](formats/npm.md) R-NPM-024;
+[formats/ansible.md](formats/ansible.md) Q-ANS-30180; [formats/huggingface.md](formats/huggingface.md) Q-HF-15490; H-5218.
 
 ## What this does not cover
 

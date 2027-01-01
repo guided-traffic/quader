@@ -281,13 +281,14 @@ func (c *catalogueUpstream) HeldDated(ctx context.Context, path, variant string)
 	return d.doc, true, d.current, nil
 }
 
-// held is Held with whether the stored copy is within its period and not invalidated, and its validators.
+// held is Held with whether the stored copy is within its period and not invalidated, and its validators. A discovery document of another
+// address of the repository counts as not stored, so that the call reads the one of the address it has now.
 func (c *catalogueUpstream) held(ctx context.Context, path, variant string) (memoDocument, error) {
 	d, err := c.pu.storedDocument(context.WithValue(ctx, catalogueFlow{}, true), path, variant)
 	switch {
 	case err != nil:
 		return memoDocument{}, catalogueError(c.pu.repo, err)
-	case !d.found:
+	case !d.found, d.doc.OfAnotherAddress && c.pu.isDiscovery(path, variant): // such a copy names no address (Q-REPO-206370)
 		return memoDocument{}, nil
 	case int64(len(d.body)) > c.max:
 		return memoDocument{}, tooLargeForCatalogue(c.max, int64(len(d.body)), nil)

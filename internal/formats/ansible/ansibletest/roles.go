@@ -28,7 +28,7 @@ func (s *Store) roleInit() {
 }
 
 // PutRoles keeps the facts and leaves a role's README and its state alone.
-func (s *Store) PutRoles(_ context.Context, _ formats.Tx, repoID int64, roles []rows.Role) error {
+func (s *Store) PutRoles(_ context.Context, _ formats.Tx, repoID int64, _ string, roles []rows.Role) error {
 	defer s.lock()()
 	s.roleInit()
 	for _, r := range roles {

@@ -159,11 +159,13 @@ GROUP BY pv.id;
 -- name: PyPIRemotePageState :one
 -- Whether the project page a remote stores at simple/<project> is current, on the database clock (formats/pypi.md R-PYPI-012,
 -- Q-PYPI-64): within the period its expires_at records (cache.metadataTtlSeconds at its validation, shortened by an invalidation), or
--- marked deleted upstream, which the engine serves without asking again (R-REPO-029); and when it was last validated. No row: none is
--- stored.
-SELECT (e.expires_at > clock_timestamp() OR e.upstream_gone_at IS NOT NULL)::boolean AS current,
+-- marked deleted upstream, which the engine serves without asking again (R-REPO-029), and in both cases by an answer of the address the
+-- repository has (Q-REPO-206370); and when it was last validated. No row: none is stored.
+SELECT (COALESCE(e.expires_at > clock_timestamp() AND e.remote_url = r.config #>> '{remote,url}', false)
+        OR COALESCE(e.upstream_gone_at IS NOT NULL AND e.gone_remote_url = r.config #>> '{remote,url}', false))::boolean AS current,
        (extract(epoch FROM e.validated_at) * 1000000)::bigint AS validated_us
   FROM remote_cache_entries e
+  JOIN repositories r ON r.id = e.repo_id
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.path = sqlc.arg(path)::text AND e.variant = '' AND e.kind = 'metadata';
 
 -- name: PyPIRemotePage :one

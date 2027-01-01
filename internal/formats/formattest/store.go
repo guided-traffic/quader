@@ -1530,9 +1530,10 @@ type MemRemote struct {
 	// a file. Check 30 asks both.
 	NegativeMisses bool
 	// Refused are the errors a document's path answers in place of its document, as the engine answers a failure of the upstream with
-	// nothing stored; Stale the paths of Docs whose documents are answered as stale copies.
-	Refused map[string]error
-	Stale   map[string]bool
+	// nothing stored; Stale the paths of Docs whose documents are answered as stale copies, Moved of those the ones asked at another
+	// address than the repository has now.
+	Refused      map[string]error
+	Stale, Moved map[string]bool
 	// MayNotFill makes MayAsk answer false, as for a caller who may read the remote and not fill its cache (R-AUTHZ-008, R-EP-019) or a
 	// request that wants a stored answer only.
 	MayNotFill bool
@@ -1653,7 +1654,7 @@ func (m *MemRemote) doc(p formats.Path) (*formats.RemoteDocument, error) {
 	var dig [32]byte
 	copy(dig[:], d.SHA256)
 	return &formats.RemoteDocument{
-		Digest: dig, Size: int64(len(b)), Stale: m.Stale[p.Path], Status: formats.CacheStatus{Stale: m.Stale[p.Path]},
+		Digest: dig, Size: int64(len(b)), OfAnotherAddress: m.Moved[p.Path], Stale: m.Stale[p.Path], Status: formats.CacheStatus{Stale: m.Stale[p.Path]},
 		Bytes: func(context.Context) ([]byte, error) { m.read(b); return append([]byte(nil), b...), nil },
 		Open:  func(context.Context) (io.ReadCloser, error) { m.read(b); return io.NopCloser(bytes.NewReader(b)), nil },
 	}, nil

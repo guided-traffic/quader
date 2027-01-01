@@ -14,8 +14,9 @@ type Revalidator interface {
 	// answer describes the representation the GET would fetch. Like every upstream request it carries no Authorization header: the
 	// client adds the credential where it may go, and a challenge runs the format's handshake.
 	RevalidationRequest(ctx context.Context, b UpstreamBase, path, variant string, stored Document, get *http.Request) (req *http.Request, ok bool, err error)
-	// Unchanged reads the 2xx answer: true renews the stored document's freshness without a body; false makes the engine fetch
-	// the document with an unconditional GET. The engine reads every other status itself and never asks: a 404 or 410 is the upstream's "gone"
+	// Unchanged reads the 2xx answer: true says that the answer names the stored bytes by their digest, and nothing weaker. The engine
+	// then renews the stored document without a body, also one that was asked at another address of the repository (Q-REPO-206370);
+	// false makes it fetch the document with an unconditional GET. The engine reads every other status itself and never asks: a 404 or 410 is the upstream's "gone"
 	// (R-REPO-029), a 429 or a 5xx follows the stale rules and the circuit.
 	Unchanged(path string, stored Document, resp *http.Response) bool
 }
@@ -59,7 +60,7 @@ func (f *fetcher) revalidate(ctx context.Context) (res flightResult, done bool) 
 			return flightResult{}, false
 		}
 		defer func() { _ = resp.Body.Close() }()
-		return f.notModified(ctx, resp), true
+		return f.notModified(ctx, resp, f.readUs), true
 	}
 	return f.respond(ctx, resp, idle), true
 }

@@ -42,7 +42,7 @@ func TestR_STOR_045_ARemovedGalaxyDocumentTakesTheRowsItsFillWrote(t *testing.T)
 		must(twin.SetDocFetch(ctx, nil, repo, "acme.tools", "2.0.0", rows.DocFetchNone, ""))
 		// acme.kept 1.0.0 is cached: its version row stands for the archive.
 		must(twin.PutCachedVersion(ctx, nil, rows.VersionRow{RepoID: repo, Name: "acme.kept", Version: "1.0.0"}))
-		must(twin.PutRoles(ctx, nil, repo, []rows.Role{
+		must(twin.PutRoles(ctx, nil, repo, "", []rows.Role{
 			{ID: "16", Owner: "Acme", Name: "Tools"}, {ID: "17", Owner: "acme", Name: "tools"}, {ID: "18", Owner: "acme", Name: "other"},
 		}))
 		twin.MarkPackaged(repo, "17")
@@ -269,7 +269,7 @@ func TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt(t *testing.T) {
 				}
 			}
 			must(twin.SetUpstreamDeprecated(ctx, nil, repo, "acme.tools", true))
-			must(twin.PutRoles(ctx, nil, repo, []rows.Role{{ID: "16", Owner: "acme", Name: "web"}}))
+			must(twin.PutRoles(ctx, nil, repo, "", []rows.Role{{ID: "16", Owner: "acme", Name: "web"}}))
 			must(twin.SetRoleReadme(ctx, nil, repo, "16", rows.RoleReadme{State: rows.RoleReadmeAvailable, HTML: "<p>x</p>"}))
 			twin.MarkPackaged(repo, "16")
 			if tc.unlisted {

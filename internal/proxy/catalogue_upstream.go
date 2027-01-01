@@ -53,7 +53,7 @@ func (e *Engine) Peruse(ctx context.Context, rq Request, g Get, resolve Document
 		return nil, err
 	}
 	target := req.URL
-	if mapped, err := e.upstreamURL(ctx, rem.id, rq.Path); err != nil {
+	if mapped, err := e.upstreamURL(ctx, rem, rq.Path); err != nil {
 		return nil, err
 	} else if mapped != "" {
 		u, err := url.Parse(mapped)

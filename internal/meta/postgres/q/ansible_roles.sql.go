@@ -311,8 +311,10 @@ func (q *Queries) AnsibleRoleGet(ctx context.Context, arg AnsibleRoleGetParams) 
 
 const ansibleRoleNames = `-- name: AnsibleRoleNames :many
 SELECT r.role_id, r.owner, r.name,
-       (greatest(r.recorded_at, e.validated_at) > now() - make_interval(secs => $1::integer))::boolean AS current
+       (greatest(r.recorded_at, e.validated_at) > now() - make_interval(secs => $1::integer)
+        AND COALESCE(r.remote_url = c.config #>> '{remote,url}', false))::boolean AS current
   FROM ansible_roles r
+  JOIN repositories c ON c.id = r.repo_id
   LEFT JOIN remote_cache_entries e
     ON e.repo_id = r.repo_id AND e.path = 'roles/' || r.role_id || '/role.json' AND e.variant = 'doc'
  WHERE r.repo_id = $2::bigint AND r.role_id = ANY ($3::text[])
@@ -332,7 +334,7 @@ type AnsibleRoleNamesRow struct {
 }
 
 // The owner and name of each of the roles that has facts, and whether they are current (formats/ansible.md Q-ANS-30180): recorded, or
-// confirmed by the upstream for the role's own document, within the last ttl_seconds.
+// confirmed by the upstream for the role's own document, within the last ttl_seconds, at the address the repository has (Q-REPO-206370).
 func (q *Queries) AnsibleRoleNames(ctx context.Context, arg AnsibleRoleNamesParams) ([]AnsibleRoleNamesRow, error) {
 	rows, err := q.db.Query(ctx, ansibleRoleNames, arg.TtlSeconds, arg.RepoID, arg.Ids)
 	if err != nil {
@@ -700,21 +702,21 @@ func (q *Queries) AnsibleRolesPurge(ctx context.Context, repoID int64) (int64, e
 const ansibleRolesPut = `-- name: AnsibleRolesPut :exec
 
 INSERT INTO ansible_roles (repo_id, role_id, owner, name, description, github_user, github_repo, github_branch, tags, dependencies,
-                           downloads, commit_sha, imported_at, search)
+                           downloads, commit_sha, imported_at, remote_url, search)
 SELECT $1::bigint, ($2::text[])[i], ($3::text[])[i], ($4::text[])[i],
        ($5::text[])[i], ($6::text[])[i], ($7::text[])[i],
        ($8::text[])[i], (($9::text[])[i])::jsonb, (($10::text[])[i])::jsonb,
        NULLIF(($11::bigint[])[i], -1), ($12::text[])[i],
-       NULLIF(($13::text[])[i], '')::timestamptz,
-       setweight(to_tsvector('simple'::regconfig, ($14::text[])[i]), 'A')
-       || setweight(to_tsvector('simple'::regconfig, ($15::text[])[i]), 'B')
-       || setweight(to_tsvector('simple'::regconfig, ($16::text[])[i]), 'C')
+       NULLIF(($13::text[])[i], '')::timestamptz, $14::text,
+       setweight(to_tsvector('simple'::regconfig, ($15::text[])[i]), 'A')
+       || setweight(to_tsvector('simple'::regconfig, ($16::text[])[i]), 'B')
+       || setweight(to_tsvector('simple'::regconfig, ($17::text[])[i]), 'C')
   FROM generate_series(1, cardinality($2::text[])) AS i
 ON CONFLICT (repo_id, role_id) DO UPDATE
    SET owner = EXCLUDED.owner, name = EXCLUDED.name, description = EXCLUDED.description, github_user = EXCLUDED.github_user,
        github_repo = EXCLUDED.github_repo, github_branch = EXCLUDED.github_branch, tags = EXCLUDED.tags,
        dependencies = EXCLUDED.dependencies, downloads = EXCLUDED.downloads, commit_sha = EXCLUDED.commit_sha,
-       imported_at = EXCLUDED.imported_at, recorded_at = now(), search = EXCLUDED.search
+       imported_at = EXCLUDED.imported_at, recorded_at = now(), remote_url = EXCLUDED.remote_url, search = EXCLUDED.search
 `
 
 type AnsibleRolesPutParams struct {
@@ -731,6 +733,7 @@ type AnsibleRolesPutParams struct {
 	Downloads      []int64
 	Commits        []string
 	Imported       []string
+	RemoteUrl      string
 	AWords         []string
 	BWords         []string
 	CWords         []string
@@ -743,7 +746,7 @@ type AnsibleRolesPutParams struct {
 // Records the facts of the roles of a lookup in the transaction that stores it. A role with a row keeps its README and the state of
 // it; a lookup that names another commit than the one the README was fetched for leaves the state as it is, and the format asks again.
 // a_words, b_words and c_words are the folded words of the owner and name, of the tags and of the description (RoleSearch, Q-HA-511),
-// of which the row's search vector is built (R-ANS-057).
+// of which the row's search vector is built (R-ANS-057). remote_url is the repository's address the roles were read at (Q-REPO-206370).
 func (q *Queries) AnsibleRolesPut(ctx context.Context, arg AnsibleRolesPutParams) error {
 	_, err := q.db.Exec(ctx, ansibleRolesPut,
 		arg.RepoID,
@@ -759,6 +762,7 @@ func (q *Queries) AnsibleRolesPut(ctx context.Context, arg AnsibleRolesPutParams
 		arg.Downloads,
 		arg.Commits,
 		arg.Imported,
+		arg.RemoteUrl,
 		arg.AWords,
 		arg.BWords,
 		arg.CWords,

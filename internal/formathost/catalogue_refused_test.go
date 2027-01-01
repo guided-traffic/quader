@@ -174,7 +174,7 @@ func (e *folderEngine) Peruse(ctx context.Context, rq proxy.Request, g proxy.Get
 }
 
 // remoteOver is a remote repository of f with the settings doc over the engine.
-func remoteOver(t *testing.T, f formats.Format, doc string, eng *folderEngine) (*Host, *MirrorHost) {
+func remoteOver(t *testing.T, f formats.Format, doc string, eng MirrorEngine) (*Host, *MirrorHost) {
 	t.Helper()
 	repo, err := repository.Build(7, 1, qr("folders-remote"), repository.Remote, string(f.Descriptor().ID), []byte(doc), nil)
 	if err != nil {

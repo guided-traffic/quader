@@ -118,7 +118,7 @@ func unwordedWaits() map[string][]unwordedWait {
 		"OCILockExistingItems":              {{waitContent, "oci.Store.ExistingItems"}},
 		"OllamaLockExistingItems":           {{waitContent, "ollama.Store.ExistingItems"}},
 		"OwnershipLockState":                {{waitContent, "authz.readOwnership"}},
-		"ProxyEntryLock":                    {{waitContent, "proxy.fetcher.enterAliases, proxy.fetcher.entryWriter, proxy.fetcher.fillLink"}},
+		"ProxyEntryLock":                    {{waitContent, "proxy.fetcher.enterAliases, proxy.fetcher.entryWriter, proxy.fetcher.fillLink, proxy.fetcher.versionsDeleted"}},
 		"PubHoldRemoteListing":              {{waitContent, "pub.Store.ListingDigest"}},
 		"PubLockPackage":                    {{waitContent, "pub.Store.LockPackage"}},
 		"PyPIHoldRemotePage":                {{waitContent, "pypi.Store.HoldPageDigest"}},

@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -303,6 +305,32 @@ type Document struct {
 	// Stale says the document is served beyond its period.
 	Stale  bool
 	Status CacheStatus
+	// OfAnotherAddress says that the document was asked at another address than the repository has (Q-REPO-206370).
+	OfAnotherAddress bool
+}
+
+// unasked says that the document answers because the address the repository has now could not be asked: it is of another one, and names
+// nothing of this one's files. One this address answered 404 or 410 for was asked for.
+func (d *Document) unasked() bool {
+	return d.OfAnotherAddress && d.AskedAt.IsZero() && d.GoneAt.IsZero()
+}
+
+// errUnasked is the cause of a refusal that holds because the address the repository has now was not asked. A repository that may not
+// contact its upstream answers as such in its place ([Engine.Query]).
+var errUnasked = errors.New("proxy: the address the repository has now was not asked")
+
+// DiscoveryRefused is why the document names no address of the upstream of the repository repo, nil where a format may read its discovery
+// document from it: the upstream has none, or the one that answers was asked at another address (Q-REPO-206370). Every reader that builds
+// an upstream request from a discovery document asks it first (R-REPO-043).
+func DiscoveryRefused(repo string, d *Document) error {
+	switch {
+	case d != nil && d.unasked():
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The discovery document, which names where the upstream of "+repo+
+			" serves its resources, could not be read from the address the repository has now; a later attempt may succeed.", errs.WithCause(errUnasked))
+	case d == nil || d.Status.Negative || d.Bytes == nil || d.OfAnotherAddress:
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream of "+repo+" has no discovery document, so the addresses of its resources are unknown.")
+	}
+	return nil
 }
 
 // GoneUpstream says that the document is served because the upstream no longer has it (R-REPO-029): nothing newer is to be had.

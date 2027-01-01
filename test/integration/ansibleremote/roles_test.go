@@ -160,8 +160,9 @@ func TestR_ANS_020_ARoleArchiveAnnouncesNoDigestAndARequiringRepositoryRefusesIt
 
 // TestR_ANS_020_ARemoteThatDeliversAllowedRolesAsksForThoseAlone: in mode onlyAllowed with a rule for role/16 the upstream is asked for that
 // role by its number, once within the metadata period, and gets a lookup of its owner and name; a lookup of another name is answered with no
-// role and does not reach the upstream (Q-ANS-30180). After the period the number is asked for again, once. Integration, about 0.5 s beside
-// the stack: two of the stub's roles, a few hundred bytes.
+// role and does not reach the upstream (Q-ANS-30180). After the period the number is asked for again, once, and so it is under another
+// address of the repository, whose numbers are its own (Q-REPO-206370). Integration, about 1 s beside the stack: two of the stub's roles, a
+// few hundred bytes.
 func TestR_ANS_020_ARemoteThatDeliversAllowedRolesAsksForThoseAlone(t *testing.T) {
 	e := newEnv(t, options{})
 	repo := e.fresh()
@@ -195,6 +196,11 @@ func TestR_ANS_020_ARemoteThatDeliversAllowedRolesAsksForThoseAlone(t *testing.T
 	if all, sent := c.Requests(http.MethodGet, "/api/v1/roles/"), c.Query(http.MethodGet, "/api/v1/roles/", allowed); all != 1 || sent != 1 {
 		t.Errorf("the stub saw %d lookups, %d of the allowed role; want 1 and 1", all, sent)
 	}
+	e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{remote,url}', to_jsonb(rtrim(config #>> '{remote,url}', '/'))),
+		config_version = config_version + 1 WHERE key = $1`, repo) // another address, which the same stub answers
+	r = e.start(1)[0] // reads the repository as it is now
+	step("another name at another address", other, 0, 3)
+	step("another name there again", other, 0, 3)
 }
 
 // TestR_ANS_020_ARemoteOfAnotherQuadersVirtualRepositoryServesItsRoles: the upstream answers as a virtual repository does, a role's id a

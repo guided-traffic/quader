@@ -28,7 +28,7 @@ func init() {
 const rolePackagePrefix = "role/"
 
 // PutRoles implements ansible.RoleStore.
-func (s roleStore) PutRoles(ctx context.Context, tx meta.Tx, repoID int64, roles []rows.Role) error {
+func (s roleStore) PutRoles(ctx context.Context, tx meta.Tx, repoID int64, upstream string, roles []rows.Role) error {
 	if len(roles) == 0 {
 		return nil
 	}
@@ -38,7 +38,7 @@ func (s roleStore) PutRoles(ctx context.Context, tx meta.Tx, repoID int64, roles
 	}
 	n := len(roles)
 	p := q.AnsibleRolesPutParams{
-		RepoID: repoID, Ids: make([]string, n), Owners: make([]string, n), Names: make([]string, n), Descriptions: make([]string, n),
+		RepoID: repoID, RemoteUrl: upstream, Ids: make([]string, n), Owners: make([]string, n), Names: make([]string, n), Descriptions: make([]string, n),
 		GithubUsers: make([]string, n), GithubRepos: make([]string, n), GithubBranches: make([]string, n), Tags: make([]string, n),
 		Dependencies: make([]string, n), Downloads: make([]int64, n), Commits: make([]string, n), Imported: make([]string, n),
 		AWords: make([]string, n), BWords: make([]string, n), CWords: make([]string, n),

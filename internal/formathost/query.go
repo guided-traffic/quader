@@ -128,7 +128,8 @@ func queryInfo(f formats.Format, q formats.Query) formats.PathInfo {
 // fetch resolves it before it builds an upstream request (R-NUGET-014, Q-ARCH-282): the stored
 // metadata document, fresh or revalidated, read with the caller's mode and populate check, parsed
 // by the format. A caller who may not fill the repository is served the stored document; when
-// none is stored, the query is answered as one that may not contact the upstream (ErrOffline),
+// none is stored, the query is answered as one that may not contact the upstream (ErrOffline).
+// One of another address of the repository names none (proxy.DiscoveryRefused),
 // and no refused fill is audited, because a query never brings content into the repository.
 func (r *remote) discovery(ctx context.Context, rq *formats.Request, d formats.Discoverer, rc formats.RemoteContext) (any, error) {
 	p, variant, ok := d.DiscoveryDocument()
@@ -150,8 +151,8 @@ func (r *remote) discovery(ctx context.Context, rq *formats.Request, d formats.D
 	if err != nil {
 		return nil, err
 	}
-	if doc.Status.Negative || doc.Bytes == nil {
-		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream of "+rq.Repo.Name.String()+" has no discovery document, so the addresses of its resources are unknown.")
+	if err := proxy.DiscoveryRefused(rq.Repo.Name.String(), stored); err != nil {
+		return nil, err
 	}
 	b, err := doc.Bytes(ctx)
 	if err != nil {

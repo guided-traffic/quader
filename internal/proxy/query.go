@@ -142,7 +142,8 @@ func queryWeight(k queryKey, v *queryEntry) int64 {
 //     and what a caller may see of it is for the format to filter.
 //   - Without one, a repository that may not contact its upstream (offline, the global switch,
 //     the cache view, only-if-cached, a caller who may not fill) answers [ErrOffline] and sends
-//     nothing.
+//     nothing, also where Build needs the address the repository has now to be asked first
+//     ([DiscoveryRefused]).
 //   - Otherwise the request takes a fetch slot of the repository's query share, is refused while
 //     the repository's circuit or the circuit of its queries is open (503
 //     upstream_assumed_offline) and is sent through the repository's client. Identical queries
@@ -165,6 +166,9 @@ func (e *Engine) Query(ctx context.Context, rq QueryRequest) (*QueryResponse, er
 		return nil, err
 	}
 	req, err := rq.Build(ctx, UpstreamBase{URL: cl.Origin()})
+	if errors.Is(err, errUnasked) && !e.mayQuery(ctx, rq) {
+		return nil, ErrOffline
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +189,7 @@ func (e *Engine) Query(ctx context.Context, rq QueryRequest) (*QueryResponse, er
 		}
 	}
 	e.m.lookups.WithLabelValues(rem.Repo.Name.String(), "query", resultMiss).Inc()
-	if rq.Mode != Normal || e.offline(rem) || !e.mayContact(ctx, rq.Populate) {
+	if !e.mayQuery(ctx, rq) {
 		return nil, ErrOffline
 	}
 	return e.queryOnce(ctx, rem.Repo.Name.String(), key, rq.Caller.SpoolKey, func(ctx context.Context, c *contest) (*QueryResponse, error) {
@@ -215,6 +219,11 @@ func (e *Engine) Query(ctx context.Context, rq QueryRequest) (*QueryResponse, er
 		}
 		return &ent.resp, nil
 	})
+}
+
+// mayQuery reports whether the query may contact the upstream at all.
+func (e *Engine) mayQuery(ctx context.Context, rq QueryRequest) bool {
+	return rq.Mode == Normal && !e.offline(rq.Remote) && e.mayContact(ctx, rq.Populate)
 }
 
 // mayContact asks the populate check as a question and counts a refusal on an endpoint that does

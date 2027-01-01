@@ -276,6 +276,34 @@ func TestR_TF_017_EveryParameterOfADownloadGrantIsACredential(t *testing.T) {
 	}
 }
 
+// TestR_TF_017_ALocationIsAskedForAgainWhereTheAddressOfTheRemoteSays (Q-REPO-206370): the download answer of a location with a credential
+// is asked for again below the modules.v1 of a discovery document of the address the repository has; one of another address names none, and
+// the answer is the upstream's failure. Microseconds.
+func TestR_TF_017_ALocationIsAskedForAgainWhereTheAddressOfTheRemoteSays(t *testing.T) {
+	for _, moved := range []bool{false, true} {
+		m := moduleUpstream()
+		m.Docs[UpstreamDiscoveryPath] = []byte(`{"modules.v1":"/modules/"}`)
+		m.Docs[LocationPath(moduleUpstreamPkg, moduleGitHub)] = []byte(`{"location":"https://cdn.example.com/net.tar.gz","credentials":true}`)
+		m.Moved = map[string]bool{UpstreamDiscoveryPath: moved}
+		m.Exchanges = func(context.Context, *formats.Request, formats.Exchange) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusNoContent, Header: http.Header{"X-Terraform-Get": {"https://u:p@cdn.example.com/net.tar.gz"}}, Body: http.NoBody}, nil
+		}
+		h := moduleRemoteHost(m, nil)
+		rq, err := h.NewRequest(t.Context(), http.MethodGet, "v1/modules/"+moduleUpstreamPkg+"/"+moduleGitHub+"/download", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src, err := moduleSourceOf(t.Context(), h, rq, moduleUpstreamPkg, moduleGitHub)
+		asked := slices.ContainsFunc(m.Asked(), func(a string) bool { return strings.HasPrefix(a, "exchange ") })
+		switch {
+		case !moved && (err != nil || !asked || src.Archive != ArchiveTarGz):
+			t.Errorf("a document of the repository's address: %+v, %v, asked again %t", src, err, asked)
+		case moved && (errs.KindOf(err) != errs.UpstreamFailed || asked):
+			t.Errorf("a document of another address: %v, asked again %t; want the upstream's failure and no request", err, asked)
+		}
+	}
+}
+
 // TestR_TF_017_TheRequestsOfAModulesSource: the URL map of a version's download answer names where its archive comes from (R-REPO-043),
 // and the requests are built from the stored download answer: GET of an HTTPS archive, Git's ls-refs and then the fetch of the commit
 // the stored refs name, both a POST of protocol version 2 to the repository's upload-pack; a refused location and a missing answer build

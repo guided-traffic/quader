@@ -30,7 +30,7 @@ type RemoteState struct {
 	DocGone       bool
 }
 
-// ApplyFill records a fill, with the stale-copy rule of the statements.
+// ApplyFill records a fill, with the stale-copy rule of the statements: of documents of one upstream address.
 func (s *Store) ApplyFill(_ context.Context, _ formats.Tx, f rows.RemoteFill) (rows.RemoteApplied, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -41,7 +41,7 @@ func (s *Store) ApplyFill(_ context.Context, _ formats.Tx, f rows.RemoteFill) (r
 	cur := s.remote[k]
 	var out rows.RemoteApplied
 	if cur != nil && !s.remoteState.DocGone {
-		ordered := !f.DocModified.IsZero() && !cur.fill.DocModified.IsZero()
+		ordered := cur.fill.Upstream == f.Upstream && !f.DocModified.IsZero() && !cur.fill.DocModified.IsZero()
 		switch {
 		case ordered && f.DocModified.Before(cur.fill.DocModified):
 			return rows.RemoteApplied{Stale: true}, nil

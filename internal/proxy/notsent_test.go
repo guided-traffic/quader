@@ -63,13 +63,13 @@ func TestR_LIM_022_AnUpstreamRequestTheRemoteEngineDoesNotSendIsGivenBack(t *tes
 		return ""
 	}
 
-	e.state.Set(rem.id, &repoState{gone: map[string]string{}, hasOpen: true, openUntil: time.Now().Add(time.Hour)})
+	e.state.Set(rem.id, &repoState{gone: map[string]goneMark{}, hasOpen: true, openUntil: time.Now().Add(time.Hour)})
 	for range 2 {
 		if err := query(); codeOf(err) != errs.CodeUpstreamAssumedOffline {
 			t.Fatalf("the open circuit: %v", err)
 		}
 	}
-	e.state.Set(rem.id, &repoState{gone: map[string]string{}})
+	e.state.Set(rem.id, &repoState{gone: map[string]goneMark{}})
 	hold, _, err := e.slots.acquire(context.Background(), rem.id, 1, time.Second)
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestR_LIM_022_AnUpstreamRequestTheRemoteEngineDoesNotSendIsGivenBack(t *tes
 	}
 	first.release()
 	second.release()
-	e.state.Set(rem.id, &repoState{gone: map[string]string{}, hasOpen: true, openUntil: time.Now().Add(time.Hour)})
+	e.state.Set(rem.id, &repoState{gone: map[string]goneMark{}, hasOpen: true, openUntil: time.Now().Add(time.Hour)})
 	if err := query(); codeOf(err) != errs.CodeUpstreamAssumedOffline {
 		t.Fatalf("after requests that sent nothing the upstream request is refused: %v", err)
 	}

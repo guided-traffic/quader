@@ -65,6 +65,23 @@ type entry struct {
 	ContentStatus string
 	// UsedAge is how long ago the entry's use was last recorded, on the database clock (R-REPO-046).
 	UsedAge time.Duration
+	// moved: the document was asked at another address than the repository has, or at none that is known (Q-REPO-206370). It counts as
+	// expired and is asked for whole. GoneAt may be set beside it: this address answered that it does not have the document.
+	moved bool
+}
+
+// asked compares the address the document was asked at with the one the repository has, and the one that answered 404 or 410 for it: a
+// mark of another address says nothing of this one and is none. An artifact's entry names no address.
+func (e *entry) asked(rem Remote, at, goneAt string) {
+	if e.Kind != entryMetadata {
+		return
+	}
+	if e.moved = at != rem.Settings.URL; e.moved {
+		e.TTL = min(e.TTL, 0)
+	}
+	if goneAt != rem.Settings.URL {
+		e.GoneAt = time.Time{}
+	}
 }
 
 // Gone reports a gone mark (R-REPO-029).
@@ -87,14 +104,14 @@ func (e entry) Damaged() bool { return damagedStatus(e.ContentStatus) }
 // its blob's status and counts as ok.
 func damagedStatus(s string) bool { return s != "" && s != "ok" }
 
-// getEntry reads one entry; found is false when there is none.
-func (e *Engine) getEntry(ctx context.Context, repoID int64, path, variant string) (en entry, found bool, err error) {
+// getEntry reads one entry of the remote; found is false when there is none.
+func (e *Engine) getEntry(ctx context.Context, rem Remote, path, variant string) (en entry, found bool, err error) {
 	err = e.o.Runner.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {
 			return err
 		}
-		rows, err := qs.ProxyEntryGet(ctx, q.ProxyEntryGetParams{RepoID: repoID, Path: path, Variant: variant})
+		rows, err := qs.ProxyEntryGet(ctx, q.ProxyEntryGetParams{RepoID: rem.id, Path: path, Variant: variant})
 		if err != nil || len(rows) == 0 {
 			found = false
 			return err
@@ -108,6 +125,7 @@ func (e *Engine) getEntry(ctx context.Context, repoID int64, path, variant strin
 			ContentStatus: r.BlobContentStatus, MediaType: r.MediaType, UsedAge: time.Duration(r.UsedAgeUs) * time.Microsecond,
 		}
 		copy(en.Digest[:], r.BlobSha256)
+		en.asked(rem, r.RemoteUrl, r.GoneRemoteUrl)
 		return nil
 	})
 	return en, found, err
@@ -119,20 +137,21 @@ type agedEntry struct {
 	age time.Duration
 }
 
-// documentEntries reads the stored metadata documents of a repository at paths, by path.
-func (e *Engine) documentEntries(ctx context.Context, repoID int64, paths []string) (out map[string]agedEntry, err error) {
+// documentEntries reads the stored metadata documents of a remote at paths, by path.
+func (e *Engine) documentEntries(ctx context.Context, rem Remote, paths []string) (out map[string]agedEntry, err error) {
 	err = e.o.Runner.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {
 			return err
 		}
-		rows, err := qs.ProxyDocumentStates(ctx, q.ProxyDocumentStatesParams{RepoID: repoID, Paths: paths})
+		rows, err := qs.ProxyDocumentStates(ctx, q.ProxyDocumentStatesParams{RepoID: rem.id, Paths: paths})
 		out = make(map[string]agedEntry, len(rows))
 		for _, r := range rows {
 			en := entry{
 				Kind: entryMetadata, ValidatedAt: micro(r.ValidatedUs), TTL: time.Duration(r.TtlUs) * time.Microsecond, ContentStatus: r.BlobContentStatus,
 				VoidedAt: micro(r.VoidedUs), GoneAt: micro(r.GoneUs),
 			}
+			en.asked(rem, r.RemoteUrl, r.GoneRemoteUrl)
 			out[r.Path] = agedEntry{entry: en, age: time.Duration(r.AgeUs) * time.Microsecond}
 		}
 		return err
@@ -160,15 +179,16 @@ func (e *Engine) entryState(ctx context.Context, repoID int64, path string) (st 
 	return st, err
 }
 
-// upstreamURL reads the recorded upstream URL of a path, "" when the format's
-// default applies (R-REPO-043).
-func (e *Engine) upstreamURL(ctx context.Context, repoID int64, path string) (u string, err error) {
+// upstreamURL reads the upstream URL a document recorded for a path, "" when the format's
+// default applies (R-REPO-043). One recorded from a document of another address of the
+// repository counts as none (Q-REPO-206370).
+func (e *Engine) upstreamURL(ctx context.Context, rem Remote, path string) (u string, err error) {
 	err = e.o.Runner.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {
 			return err
 		}
-		rows, err := qs.ProxyUrlMapGet(ctx, q.ProxyUrlMapGetParams{RepoID: repoID, Path: path})
+		rows, err := qs.ProxyUrlMapGet(ctx, q.ProxyUrlMapGetParams{RepoID: rem.id, Path: path, RemoteUrl: rem.Settings.URL})
 		if err != nil || len(rows) == 0 {
 			u = ""
 			return err

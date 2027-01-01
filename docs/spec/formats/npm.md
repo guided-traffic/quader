@@ -1509,7 +1509,9 @@ exceptions. This requirement fixes what an npm remote fetches and how it is chec
   PostgreSQL's clock in the storing transaction, so neither a document dated in the future (a
   skewed upstream clock) nor a replica with a fast clock can block every later refresh. When either
   document lacks a parseable `time.modified`, the rule does not apply and the received document
-  replaces the stored one.
+  replaces the stored one. `time.modified` orders documents of one upstream address only: where the stored document was asked at another
+  `remote.url` ([R-REPO-027](../repositories-and-proxy.md#r-repo-027--metadata-freshness-and-refresh-timeout)), the one fetched later is
+  stored with its records, whatever either says of its time.
 - When a document is stored, the plug-in records per version the facts that tarball serving
   needs, so no tarball request parses a large document: upstream digests, upstream time, and the
   tarball URL in `remote_url_map` when it is not the upstream base plus the canonical path
@@ -1527,7 +1529,7 @@ exceptions. This requirement fixes what an npm remote fetches and how it is chec
   committed meanwhile is a stale copy by the time it commits. A document with a later `time.modified`
   replaces the stored one even when the stored entry was fetched later, and the cache entry follows
   it (Q-NPM-57, Q-REPO-120). When the core keeps the newer stored entry
-  (R-REPO-026: documents of the same or an unknown `time.modified`), or the stale-copy rule applies, the fill keeps the stored document, renews its
+  (R-REPO-026: documents of the same or an unknown `time.modified`, or of two upstream addresses), or the stale-copy rule applies, the fill keeps the stored document, renews its
   freshness and changes no npm row. The stored document and its records then describe the same
   document, the newest one received, whichever fill commits last, so a lost Valkey lock costs one
   upstream request and never a tarball 404 for a version the served document lists (INV-3).

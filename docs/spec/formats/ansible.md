@@ -5703,7 +5703,7 @@ should leave only for a role the operator allowed.
 | Question | Rule |
 |---|---|
 | Which rules | the numbers of the rules on `role/<id>` or on one of its versions that allow, and that the repository's patterns admit; a pattern that can match a role allows any, and the lookup is sent (H-5070) |
-| Where the name is from | the facts of the role (`ansible_roles`) while they are at most the metadata period old, else its document `v1/roles/<id>/`, at most 1 MiB, stored as every document; a number the upstream does not have is remembered for the period of a missing document; a role the upstream removes later keeps its stored document and with it its name (R-REPO-029) |
+| Where the name is from | the facts of the role (`ansible_roles`) while they are at most the metadata period old and were read at the address the repository has (`remote_url`, [Q-REPO-206370](../repositories-and-proxy.md#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at)), else its document `v1/roles/<id>/`, at most 1 MiB, stored as every document; a number the upstream does not have is remembered for the period of a missing document; a role the upstream removes later keeps its stored document and with it its name (R-REPO-029) |
 | How much one lookup reads | at most 64 documents, four at a time: first the role last known by the name, then the roles never read, then the others |
 | Names still unread after that | the lookup finds no role and is not sent; the next one reads on |
 | A document that cannot be read | the lookup fails with that error and is not sent, unless the role was last known by the name: then it goes on as with every stored document |

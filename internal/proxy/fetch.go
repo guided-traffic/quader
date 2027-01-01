@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/proxy/upstream"
 )
@@ -66,6 +67,9 @@ type fetcher struct {
 	haveStored bool
 	// marked: the repository stores the document, marked gone.
 	marked bool
+	// readUs is the validated_at of the document the fetch read, stored or marked gone; 0 for none. A 404 counts for that one alone
+	// (Q-REPO-206370).
+	readUs int64
 	// hs is the handshake the request ran, nil when it ran none (Q-OCI-127).
 	hs          *handshake
 	conditional bool
@@ -319,10 +323,10 @@ func (f *fetcher) inSlot(ctx context.Context) flightResult {
 	}
 
 	if rq.Kind == Metadata {
-		if en, found, err := e.getEntry(ctx, rem.id, rq.Path, rq.Variant); err != nil {
+		if en, found, err := e.getEntry(ctx, rem, rq.Path, rq.Variant); err != nil {
 			return flightResult{err: err}
 		} else if found {
-			f.marked = en.Gone()
+			f.marked, f.readUs = en.Gone(), unixMicro(en.ValidatedAt)
 			if !f.marked {
 				f.stored, f.haveStored = en, true
 			}
@@ -400,7 +404,8 @@ func (systemPopulate) Endpoint() (string, bool)              { return "", true }
 // counted like every other, and it is resolved before the fetch takes its slot, so a
 // repository limited to one concurrent fetch cannot wait for itself. The caller's
 // populate check applies: a caller that may not fill the cache gets the stored document
-// or the refusal. A request for the discovery document itself needs no discovery.
+// or the refusal. A stored copy of another address of the repository binds nothing ([DiscoveryRefused]). A request for the discovery
+// document itself needs no discovery.
 func (f *fetcher) discover(ctx context.Context) error {
 	rq := f.rq
 	path, variant, ok := rq.Adapter.DiscoveryDocument()
@@ -419,8 +424,8 @@ func (f *fetcher) discover(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if doc == nil || doc.Status.Negative || doc.Bytes == nil {
-		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The upstream of "+rq.Remote.Repo.Name.String()+" has no discovery document, so the addresses of its resources are unknown.")
+	if err := DiscoveryRefused(rq.Remote.Repo.Name.String(), doc); err != nil {
+		return err
 	}
 	b, err := doc.Bytes(ctx)
 	if err != nil {
@@ -456,7 +461,7 @@ func (f *fetcher) buildRequest(ctx context.Context) (*http.Request, error) {
 	// The URL map holds the upstream URL a document named for a path of the same package
 	// (R-REPO-043): an artifact's, and a metadata document's, such as a page of a listing
 	// that the index does not inline (WP3.0b). The foreign-host check below applies to it.
-	mapped, err := f.e.upstreamURL(ctx, rem.id, rq.Path)
+	mapped, err := f.e.upstreamURL(ctx, rem, rq.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -501,8 +506,9 @@ func (f *fetcher) request(ctx context.Context) (*http.Request, error) {
 		return nil, err
 	}
 	// A stored document whose object is missing or damaged is fetched whole: a 304 would renew an entry that has no bytes
-	// to serve (Q-REPO-202). One that a revalidation said has moved is fetched whole as well.
-	if f.haveStored && rq.Kind == Metadata && !f.stored.Damaged() && !f.unconditional {
+	// to serve (Q-REPO-202). One that a revalidation said has moved is fetched whole as well, and one that was asked at another address,
+	// whose validators say nothing here (Q-REPO-206370).
+	if f.haveStored && rq.Kind == Metadata && !f.stored.moved && !f.stored.Damaged() && !f.unconditional {
 		switch {
 		case f.stored.ETag != "":
 			req.Header.Set("If-None-Match", f.stored.ETag)
@@ -729,7 +735,7 @@ func (f *fetcher) respond(ctx context.Context, resp *http.Response, idle *atomic
 	s := resp.StatusCode
 	switch {
 	case s == http.StatusNotModified && f.conditional:
-		return f.notModified(ctx, resp)
+		return f.notModified(ctx, resp, 0)
 	case s >= 300 && s < 400 && f.namesByRedirect():
 		// The redirect that leaves the upstream's origin names the file (Q-GENERIC-42); the answer past it states its digest.
 		return f.metadata(ctx, f.pastOrigin(ctx, resp), idle) //nolint:bodyclose // pastOrigin closed the body of its answer
@@ -839,7 +845,8 @@ func (f *fetcher) notFound(ctx context.Context, resp *http.Response) flightResul
 // versionsDeleted hands the upstream's 404 or 410 for a document to the adapter's [DeletionHook], which marks the versions the document
 // took with it as no longer offered (R-REPO-079); f.haveStored says that the cache held the document (Q-REPO-661). The mark is a fact for
 // the screens: a failure to record it is logged and changes neither the answer nor the negative entry, and the answer of an address or of
-// settings the repository has left marks nothing (holdRepository).
+// settings the repository has left marks nothing (holdRepository), nor does one beside a document that was stored since the fetch looked or
+// that another address's mark stands on: another answer spoke of its versions (Q-REPO-206370).
 func (f *fetcher) versionsDeleted(ctx context.Context) {
 	e, rq, stored := f.e, f.rq, f.haveStored
 	h, ok := rq.Adapter.(DeletionHook)
@@ -852,6 +859,10 @@ func (f *fetcher) versionsDeleted(ctx context.Context) {
 			return err
 		}
 		if err := f.holdRepository(ctx, tx, qs); err != nil {
+			return err
+		}
+		now, err := qs.ProxyEntryLock(ctx, q.ProxyEntryLockParams{RepoID: rq.Remote.id, Path: rq.Path, Variant: rq.Variant})
+		if err != nil || len(now) > 0 && (now[0].ValidatedUs != f.readUs || now[0].GoneUs != 0 && now[0].GoneRemoteUrl != f.cl.Settings().URL) {
 			return err
 		}
 		return h.DocumentDeleted(ctx, tx, rq.Path, rq.Variant, stored)

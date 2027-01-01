@@ -14576,3 +14576,18 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `proxy` | `TestR_REPO_045_AnInvalidationCoversADeletedDocumentsMark`: a document deleted, invalidated, asked for again, offered again | 0.5 s | one document of 5 bytes | 0.5 s in the shard of `proxy` |
 
 With 25 formats the same: the rule is the engine's.
+
+## 957. What the address of a cached document adds (SRF-ADDRREVALIDATE-1, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy`, `internal/formats/npm` | three rows more in the table of the page's states, one case of the longest age of a stale copy; two fills more in the case of npm's order | microseconds | none | none measurable |
+| Unit, `internal/formathost`, `internal/formats/terraform` | `TestR_REPO_043_TheHostBindsNoDiscoveryDocumentOfAnotherAddress` (a query, a pass and the catalogue), `TestR_TF_017_ALocationIsAskedForAgainWhereTheAddressOfTheRemoteSays` | milliseconds | documents of a few bytes | none measurable |
+| Integration, `proxy` | `TestR_REPO_027_ADocumentBelongsToTheAddressItWasAskedAt` (sixteen cases), `TestR_REPO_043_ARecordedAddressBelongsToTheAddressOfItsDocument` (three), `TestR_REPO_043_ADiscoveryDocumentBelongsToTheAddressItWasAskedAt` (three, one with four queries) | 4.5 s beside two other runs | documents and files of a few bytes | 4.5 s in the shard of `proxy` |
+| Integration, `npm` | `TestR_NPM_024_ADocumentOfAnotherAddressReplacesTheStoredOne` (2.0 s), `TestR_NPM_026_ADeletionCountsAtTheAddressThatAnswered` (2.7 s beside two other runs) | 4.7 s | the documents of two packages of the corpus, each twice at most, and two tarballs | 4.7 s in the shard of `npm` |
+| Integration, `ansibleremote`, `huggingfaceremote` | two reads more in the case of the allowed roles, one run more in the case of the deleted tag | in cases of 1.9 s and 1.7 s | none | none measurable |
+
+With 25 formats the same: the rule is the engine's, and the host's for every format with a discovery document. Only npm orders documents by
+the upstream's clock.

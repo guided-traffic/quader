@@ -38,7 +38,8 @@ SELECT h.name, h.version, h.score, count(*) OVER ()::bigint AS total
 OFFSET sqlc.arg(row_offset)::bigint LIMIT sqlc.arg(row_limit)::bigint;
 
 -- name: NPMSearchRemote :many
--- One page of the matches of a remote repository's stored documents, as NPMSearchLocal.
+-- One page of the matches of a remote repository's stored documents, as NPMSearchLocal. A document is gone where the address the
+-- repository has answered so (Q-REPO-206370).
 WITH q AS (
     SELECT (SELECT prefix_tsquery(NULLIF(sqlc.arg(tsq)::text, ''))) AS tsq
 ), hits AS (
@@ -50,7 +51,8 @@ WITH q AS (
      CROSS JOIN q
      WHERE n.repo_id = sqlc.arg(repo_id)::bigint
        AND n.search_hit IS NOT NULL
-       AND (sqlc.arg(with_gone)::boolean OR e.upstream_gone_at IS NULL)
+       AND (sqlc.arg(with_gone)::boolean OR e.upstream_gone_at IS NULL
+            OR e.gone_remote_url IS DISTINCT FROM (SELECT r.config #>> '{remote,url}' FROM repositories r WHERE r.id = sqlc.arg(repo_id)::bigint))
        AND (q.tsq IS NULL OR n.search_vector @@ q.tsq)
        AND (cardinality(sqlc.arg(scopes)::text[]) = 0 OR n.search_scope = ANY (sqlc.arg(scopes)::text[]))
        AND (cardinality(sqlc.arg(keywords)::text[]) = 0 OR n.search_keywords && sqlc.arg(keywords)::text[])

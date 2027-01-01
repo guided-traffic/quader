@@ -110,8 +110,12 @@ SELECT v.folded, v.version, v.platform, v.sort_key,
 SELECT folded FROM vsx_extensions WHERE repo_id = sqlc.arg(repo_id)::bigint;
 
 -- name: VsxMapped :many
--- Those of the stored paths given whose upstream address a document recorded in the URL map (repositories-and-proxy.md R-REPO-043).
-SELECT path FROM remote_url_map WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = ANY (sqlc.arg(paths)::text[]);
+-- Those of the stored paths given whose upstream address a document recorded in the URL map (repositories-and-proxy.md R-REPO-043), one
+-- that was asked at the address the repository has now (Q-REPO-206370).
+SELECT m.path
+  FROM remote_url_map m
+  JOIN repositories r ON r.id = m.repo_id AND m.remote_url = r.config #>> '{remote,url}'
+ WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.path = ANY (sqlc.arg(paths)::text[]);
 
 -- name: VsxHeldFile :many
 -- The stored .vsix of a version and platform, live or in the trash, with its digest (the once-rule, Q-VSX-26). No row: none is stored.

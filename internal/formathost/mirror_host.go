@@ -678,9 +678,24 @@ func (u *passUpstream) document(ctx context.Context, path, variant string) (*for
 		ctx, end := workmem.Scope(ctx)
 		defer end()
 		p := formats.Path{Path: path}
-		return (&remote{h: u.m.h, e: u.m.e}).MetadataSince(ctx, u.m.request(ctx, u.repo, p), p, variant, u.since)
+		doc, engine, err := (&remote{h: u.m.h, e: u.m.e}).since(ctx, u.m.request(ctx, u.repo, p), p, variant, u.since)
+		if err == nil && u.isDiscovery(path, variant) && engine.OfAnotherAddress && engine.GoneAt.IsZero() {
+			return nil, proxy.DiscoveryRefused(u.repo.Name.String(), engine)
+		}
+		return doc, err
 	}()
 	return readDocument(ctx, doc, err, false)
+}
+
+// isDiscovery says that the document is the one the format's upstream addressing follows ([formats.Discoverer]): the format reads its
+// addresses from it, so a copy of another address of the repository is no answer (Q-REPO-206370).
+func (u *passUpstream) isDiscovery(path, variant string) bool {
+	d := formats.RemoteCapabilities(formats.ID(u.repo.Format)).Discovery
+	if d == nil {
+		return false
+	}
+	p, v, ok := d.DiscoveryDocument()
+	return ok && p.Path == path && v == variant
 }
 
 // stored is the metadata document of the repository as the cache holds it, however old, with no request to the upstream (the cache

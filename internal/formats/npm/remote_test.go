@@ -280,6 +280,25 @@ func TestR_NPM_024_OnFillRecordsAFillAndKeepsTheNewerDocument(t *testing.T) {
 	if got := counted(t, met, "quader_npm_removed_upstream_versions_total", "repo", "it/npm-remote"); got != 2 {
 		t.Errorf("quader_npm_removed_upstream_versions_total = %v, want 2", got)
 	}
+
+	// time.modified orders the documents of one upstream address. Of two addresses the one fetched later is stored, whatever each says
+	// (Q-REPO-206370).
+	kept := len(twin.Fills)
+	keep, _ = fill(t, f, twin, upstreamBody("react", "2026-10-30T10:00:00.000Z", "18.0.0", "20.0.0"), formats.FillEvent{
+		Digest: [32]byte{6}, FetchedAt: t0.Add(30 * time.Second), Upstream: "https://other.example/",
+	})
+	if keep != formats.FillByFetchTime || len(twin.Fills) != kept+1 {
+		t.Errorf("a later document of another address with an older time.modified: decision %v, %d fills", keep, len(twin.Fills)-kept)
+	}
+	keep, _ = fill(t, f, twin, upstreamBody("react", "2026-10-30T15:00:00.000Z", "18.0.0"), formats.FillEvent{
+		Digest: [32]byte{7}, FetchedAt: t0.Add(25 * time.Second),
+	})
+	if keep != formats.FillKeepStored || len(twin.Fills) != kept+1 {
+		t.Errorf("an earlier document of the address before with a newer time.modified: decision %v, %d fills", keep, len(twin.Fills)-kept)
+	}
+	if got := stale(); got != 1 {
+		t.Errorf("a document of another address counted as a stale copy: %v", got)
+	}
 }
 
 // requestFor builds a request for a path of the remote repository the host serves.

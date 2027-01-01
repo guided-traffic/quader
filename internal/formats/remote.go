@@ -452,8 +452,9 @@ type Revalidator interface {
 	// applied and without validators: the request derives from it (the same URL and Accept), so that the answer describes the
 	// representation the GET would fetch.
 	RevalidationRequest(ctx context.Context, rc RemoteContext, p Path, variant string, stored RemoteDocument, get *http.Request) (req *http.Request, ok bool, err error)
-	// Unchanged reads its answer: true renews the stored document's freshness without a body; false makes the engine
-	// fetch it with an unconditional GET. The engine reads a status that is not 2xx itself and never asks: a 401 runs the handshake, a 404 or 410 is
+	// Unchanged reads the 2xx answer: true says that the answer names the stored bytes by their digest, and nothing weaker. The engine
+	// then renews the stored document without a body, also one that was asked at another address of the repository (Q-REPO-206370);
+	// false makes it fetch the document with an unconditional GET. The engine reads a status that is not 2xx itself and never asks: a 401 runs the handshake, a 404 or 410 is
 	// the upstream's "gone" of R-REPO-029, a 429 or a 5xx follows the stale rules and the circuit.
 	Unchanged(p Path, stored RemoteDocument, resp *http.Response) bool
 }
@@ -907,8 +908,11 @@ type RemoteDocument struct {
 	// answers: on the clock of the replica that asked. Zero for every other document. What a format records from the answer carries this
 	// time and not that of its write, so that an invalidation in between covers it (R-REPO-045).
 	AskedAt time.Time
-	Stale   bool
-	Status  CacheStatus
+	// OfAnotherAddress says that the stored copy was asked at another remote.url than the repository has now (Q-REPO-206370): it is
+	// served as an expired copy is, and as a discovery document it names no address (R-REPO-043).
+	OfAnotherAddress bool
+	Stale            bool
+	Status           CacheStatus
 }
 
 // Currency says how current a document is after EnsureCurrent (Q-NPM-13).

@@ -21,7 +21,8 @@ SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint AS now_us;
 -- 0 for an artifact. A blob whose content_status is not ok makes the entry a cache miss
 -- (storage.md R-STOR-027). used_age_us is how long ago the entry's use was last recorded,
 -- on the database clock: the engine notes a use of a document only when it is older than
--- the granularity (R-REPO-046).
+-- the granularity (R-REPO-046). remote_url is the repository's address a document was asked
+-- at, gone_remote_url the one that answered that it has the document no longer (Q-REPO-206370), '' for none.
 SELECT e.kind,
        COALESCE(e.item_id, 0)::bigint AS item_id,
        e.blob_sha256,
@@ -30,6 +31,8 @@ SELECT e.kind,
        e.upstream_url,
        COALESCE(e.upstream_etag, '')::text AS upstream_etag,
        COALESCE(e.media_type, '')::text AS media_type,
+       COALESCE(e.remote_url, '')::text AS remote_url,
+       COALESCE(e.gone_remote_url, '')::text AS gone_remote_url,
        COALESCE((extract(epoch FROM e.upstream_last_modified) * 1000000)::bigint, 0)::bigint AS last_modified_us,
        (extract(epoch FROM e.fetched_at) * 1000000)::bigint AS fetched_us,
        (extract(epoch FROM e.validated_at) * 1000000)::bigint AS validated_us,
@@ -58,19 +61,27 @@ SELECT r.id, COALESCE(r.config -> 'remote' ->> 'url', '')::text AS url, r.config
 -- name: ProxyEntryLock :many
 -- The entry of a fill under its row lock: the fill transaction decides on what is
 -- stored now (the stale-copy rule of the format, an artifact's digest), not on what
--- the request read before the transfer.
+-- the request read before the transfer. remote_url is the repository's address the
+-- document was asked at, gone_remote_url the one that marked it (Q-REPO-206370), '' for none.
 SELECT e.kind,
        COALESCE(e.item_id, 0)::bigint AS item_id,
        e.blob_sha256,
        COALESCE(e.upstream_etag, '')::text AS upstream_etag,
        (extract(epoch FROM e.fetched_at) * 1000000)::bigint AS fetched_us,
        (extract(epoch FROM e.validated_at) * 1000000)::bigint AS validated_us,
-       COALESCE((extract(epoch FROM e.upstream_gone_at) * 1000000)::bigint, 0)::bigint AS gone_us
+       COALESCE((extract(epoch FROM e.upstream_gone_at) * 1000000)::bigint, 0)::bigint AS gone_us,
+       COALESCE(e.remote_url, '')::text AS remote_url,
+       COALESCE(e.gone_remote_url, '')::text AS gone_remote_url
   FROM remote_cache_entries e
  WHERE e.repo_id = sqlc.arg(repo_id)::bigint
    AND e.path = sqlc.arg(path)::text COLLATE "C"
    AND e.variant = sqlc.arg(variant)::text
    FOR UPDATE OF e;
+
+-- name: ProxyRepositoryAddress :many
+-- The upstream address the repository has now, without a lock: between two answers of two addresses for one document, the one of this
+-- address is stored, and its mark stands (Q-REPO-206370). A change after the read expires either.
+SELECT COALESCE(config -> 'remote' ->> 'url', '')::text AS url FROM repositories WHERE id = sqlc.arg(repo_id)::bigint;
 
 -- name: ProxyHeldArtifacts :many
 -- The artifacts a remote holds at the given paths, with what its upstream stated of the bytes that were stored: a name's fill compares
@@ -89,13 +100,15 @@ SELECT e.path, e.blob_sha256, b.size::bigint AS size,
 
 -- name: ProxyEntryState :one
 -- What the entries of one path say, any variant (R-REPO-048 steps 1 and 2): how many
--- exist, how many carry a gone mark and the newest mark.
+-- exist, how many carry a gone mark of the address the repository has (Q-REPO-206370) and the newest of these.
 SELECT count(*)::bigint AS total,
-       count(upstream_gone_at)::bigint AS gone,
-       COALESCE(max((extract(epoch FROM upstream_gone_at) * 1000000)::bigint), 0)::bigint AS gone_us
-  FROM remote_cache_entries
- WHERE repo_id = sqlc.arg(repo_id)::bigint
-   AND path = sqlc.arg(path)::text COLLATE "C";
+       count(e.upstream_gone_at) FILTER (WHERE e.gone_remote_url = r.config -> 'remote' ->> 'url')::bigint AS gone,
+       COALESCE(max((extract(epoch FROM e.upstream_gone_at) * 1000000)::bigint)
+         FILTER (WHERE e.gone_remote_url = r.config -> 'remote' ->> 'url'), 0)::bigint AS gone_us
+  FROM remote_cache_entries e
+  JOIN repositories r ON r.id = e.repo_id
+ WHERE e.repo_id = sqlc.arg(repo_id)::bigint
+   AND e.path = sqlc.arg(path)::text COLLATE "C";
 
 -- name: ProxyEntryBelow :one
 -- Whether one repository holds an entry, any kind and variant, gone or not, in the byte range [from, to) (a prefix: the caller computes
@@ -119,11 +132,13 @@ SELECT EXISTS (
 -- media type of the answer without parameters (RemoteDocument.MediaType), NULL when it sent none.
 -- voided_at takes the newest invalidation of the path there is and never goes back: the fold leaves
 -- a refreshed entry alone, and what was read of the document before the invalidation does not count.
+-- remote_url is the repository's address the request was sent with (Q-REPO-206370).
 INSERT INTO remote_cache_entries
-       (repo_id, path, variant, kind, blob_sha256, upstream_url, upstream_public, upstream_etag, media_type, upstream_last_modified,
+       (repo_id, path, variant, kind, blob_sha256, upstream_url, upstream_public, remote_url, upstream_etag, media_type, upstream_last_modified,
         fetched_at, validated_at, expires_at, voided_at, upstream_gone_at, last_used_at)
 VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(variant)::text, 'metadata',
-        sqlc.arg(blob_sha256)::bytea, sqlc.arg(upstream_url)::text, sqlc.arg(upstream_public)::boolean, NULLIF(sqlc.arg(upstream_etag)::text, ''),
+        sqlc.arg(blob_sha256)::bytea, sqlc.arg(upstream_url)::text, sqlc.arg(upstream_public)::boolean, sqlc.arg(remote_url)::text,
+        NULLIF(sqlc.arg(upstream_etag)::text, ''),
         NULLIF(sqlc.arg(media_type)::text, ''),
         CASE WHEN sqlc.arg(last_modified_us)::bigint = 0 THEN NULL
              ELSE timestamptz 'epoch' + sqlc.arg(last_modified_us)::bigint * interval '1 microsecond' END,
@@ -137,10 +152,11 @@ VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(variant)::text
         timestamptz 'epoch' + sqlc.arg(fetched_us)::bigint * interval '1 microsecond')
 ON CONFLICT (repo_id, path, variant) DO UPDATE
    SET blob_sha256 = EXCLUDED.blob_sha256, upstream_url = EXCLUDED.upstream_url, upstream_public = EXCLUDED.upstream_public,
+       remote_url = EXCLUDED.remote_url,
        upstream_etag = EXCLUDED.upstream_etag, media_type = EXCLUDED.media_type,
        upstream_last_modified = EXCLUDED.upstream_last_modified,
        fetched_at = EXCLUDED.fetched_at, validated_at = EXCLUDED.validated_at, expires_at = EXCLUDED.expires_at,
-       voided_at = GREATEST(remote_cache_entries.voided_at, EXCLUDED.voided_at), upstream_gone_at = NULL
+       voided_at = GREATEST(remote_cache_entries.voided_at, EXCLUDED.voided_at), upstream_gone_at = NULL, gone_remote_url = NULL
  WHERE remote_cache_entries.kind = 'metadata'
    AND (sqlc.arg(force)::boolean OR remote_cache_entries.fetched_at <= EXCLUDED.fetched_at)
 RETURNING (extract(epoch FROM validated_at) * 1000000)::bigint AS validated_us,
@@ -177,44 +193,58 @@ UPDATE remote_cache_entries e
 -- name: ProxyMetadataRenew :many
 -- A 304, or a 2xx the format kept the stored document for: only the freshness moves
 -- (R-REPO-027). The stored validators stay unless the response sent new ones. voided_at as in
--- ProxyMetadataUpsert.
+-- ProxyMetadataUpsert. Only a document of remote_url, the address of the repository that was asked,
+-- is renewed (Q-REPO-206370). same_us is for an answer that named the stored bytes by their digest
+-- (R-OCI-022), 0 for every other: it is the validated_at of the entry the request had read, which
+-- then becomes the asked address's, with the validators of this answer alone. A mark of another
+-- address stays: it counts under that address alone.
 UPDATE remote_cache_entries
    SET validated_at = clock_timestamp(),
        expires_at = clock_timestamp() + sqlc.arg(ttl_seconds)::bigint * interval '1 second',
        voided_at = GREATEST(voided_at, (SELECT max(i.created_at) FROM remote_cache_invalidations i
           WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.scope IN ('metadata', 'all')
             AND (i.prefix = '' OR starts_with(sqlc.arg(path)::text COLLATE "C" || '/', i.prefix || '/')))),
-       upstream_etag = COALESCE(NULLIF(sqlc.arg(upstream_etag)::text, ''), upstream_etag),
-       upstream_gone_at = NULL
+       upstream_url = CASE WHEN remote_url = sqlc.arg(remote_url)::text THEN upstream_url ELSE sqlc.arg(upstream_url)::text END,
+       upstream_etag = COALESCE(NULLIF(sqlc.arg(upstream_etag)::text, ''), CASE WHEN remote_url = sqlc.arg(remote_url)::text THEN upstream_etag END),
+       upstream_last_modified = CASE WHEN remote_url = sqlc.arg(remote_url)::text THEN upstream_last_modified END,
+       remote_url = sqlc.arg(remote_url)::text,
+       upstream_gone_at = CASE WHEN gone_remote_url <> sqlc.arg(remote_url)::text THEN upstream_gone_at END,
+       gone_remote_url = NULLIF(gone_remote_url, sqlc.arg(remote_url)::text)
  WHERE repo_id = sqlc.arg(repo_id)::bigint
    AND path = sqlc.arg(path)::text COLLATE "C"
    AND variant = sqlc.arg(variant)::text
    AND kind = 'metadata'
+   AND (remote_url = sqlc.arg(remote_url)::text
+        OR (extract(epoch FROM validated_at) * 1000000)::bigint = sqlc.arg(same_us)::bigint)
 RETURNING (extract(epoch FROM validated_at) * 1000000)::bigint AS validated_us,
           (extract(epoch FROM expires_at) * 1000000)::bigint AS expires_us;
 
 -- name: ProxyMetadataMarkGone :many
--- The upstream answered 404 or 410 for a stored document (R-REPO-029): the entry is marked, not deleted. A second answer leaves the time of
--- the mark and returns no row, unless an invalidation is newer than the mark, recorded by the entry or still a row: the mark then takes the
--- time of this answer (Q-REPO-206360). first says that the entry carried no mark.
+-- The upstream answered 404 or 410 for a stored document (R-REPO-029): the entry is marked, not deleted. Only the entry the request had
+-- read is, told by its validated_at (read_us): one stored or renewed meanwhile is another answer's (Q-REPO-206370). A second answer leaves
+-- the time of the mark, unless an invalidation is newer than the mark, recorded by the entry or still a row: the mark then takes the time
+-- of this answer (Q-REPO-206360). The mark counts for remote_url, the address that answered, and replaces one of another address, but
+-- none of present_url, the address the repository has now (Q-REPO-206370). first says that the entry carried no mark of this address.
 WITH e AS (
-  SELECT repo_id, path, variant, voided_at, upstream_gone_at
+  SELECT repo_id, path, variant, voided_at, upstream_gone_at, gone_remote_url,
+         COALESCE(gone_remote_url = sqlc.arg(remote_url)::text, false) AS own
     FROM remote_cache_entries
    WHERE repo_id = sqlc.arg(repo_id)::bigint
      AND path = sqlc.arg(path)::text COLLATE "C"
      AND variant = sqlc.arg(variant)::text
      AND kind = 'metadata'
+     AND (extract(epoch FROM validated_at) * 1000000)::bigint = sqlc.arg(read_us)::bigint
      FOR UPDATE
 )
 UPDATE remote_cache_entries r
-   SET upstream_gone_at = clock_timestamp()
+   SET upstream_gone_at = clock_timestamp(), gone_remote_url = sqlc.arg(remote_url)::text
   FROM e
  WHERE r.repo_id = e.repo_id AND r.path = e.path AND r.variant = e.variant
-   AND (e.upstream_gone_at IS NULL
-        OR e.upstream_gone_at < GREATEST(e.voided_at, (SELECT max(i.created_at) FROM remote_cache_invalidations i
+   AND (e.own OR e.gone_remote_url IS DISTINCT FROM sqlc.arg(present_url)::text)
+   AND (NOT e.own OR e.upstream_gone_at < GREATEST(e.voided_at, (SELECT max(i.created_at) FROM remote_cache_invalidations i
              WHERE i.repo_id = e.repo_id AND i.scope IN ('metadata', 'all')
                AND (i.prefix = '' OR starts_with(e.path COLLATE "C" || '/', i.prefix || '/')))))
-RETURNING (e.upstream_gone_at IS NULL)::boolean AS first;
+RETURNING (NOT e.own)::boolean AS first;
 
 -- name: ProxyMarkBackgroundDownloaded :execrows
 -- The background download a probe started stored the content of the document at path (R-REPO-065): the entry records the digest it
@@ -243,16 +273,19 @@ VALUES (sqlc.arg(repo_id)::bigint, sqlc.arg(path)::text, sqlc.arg(variant)::text
 ON CONFLICT (repo_id, path, variant) DO NOTHING;
 
 -- name: ProxyUrlMapGet :many
+-- The address a document recorded for a path, if that document was asked at remote_url, the repository's address (Q-REPO-206370).
 SELECT upstream_url FROM remote_url_map
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text COLLATE "C";
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND path = sqlc.arg(path)::text COLLATE "C"
+   AND remote_url = sqlc.arg(remote_url)::text;
 
 -- name: ProxyUrlMapPut :exec
--- One statement for a batch of a document's rows; paths holds no path twice.
-INSERT INTO remote_url_map (repo_id, path, upstream_url)
-SELECT sqlc.arg(repo_id)::bigint, unnest(sqlc.arg(paths)::text[]), unnest(sqlc.arg(upstream_urls)::text[])
+-- One statement for a batch of a document's rows; paths holds no path twice. remote_url is the repository's address the document was
+-- asked at.
+INSERT INTO remote_url_map (repo_id, path, upstream_url, remote_url)
+SELECT sqlc.arg(repo_id)::bigint, unnest(sqlc.arg(paths)::text[]), unnest(sqlc.arg(upstream_urls)::text[]), sqlc.arg(remote_url)::text
 ON CONFLICT (repo_id, path) DO UPDATE
-   SET upstream_url = EXCLUDED.upstream_url, recorded_at = now()
- WHERE remote_url_map.upstream_url IS DISTINCT FROM EXCLUDED.upstream_url;
+   SET upstream_url = EXCLUDED.upstream_url, remote_url = EXCLUDED.remote_url, recorded_at = now()
+ WHERE (remote_url_map.upstream_url, remote_url_map.remote_url) IS DISTINCT FROM (EXCLUDED.upstream_url, EXCLUDED.remote_url);
 
 -- name: ProxyUrlMapDelete :exec
 -- A document that names the default URLs again: the recorded exceptions are dropped, one statement for a batch.
@@ -261,8 +294,8 @@ DELETE FROM remote_url_map
 
 -- name: ProxyGoneList :many
 -- The documents of a repository that carry a gone mark: the gone packages of the
--- replica's memory (R-REPO-029). The partial index serves it.
-SELECT path, variant
+-- replica's memory, each with the repository's address that answered (R-REPO-029, Q-REPO-206370). The partial index serves it.
+SELECT path, variant, COALESCE(gone_remote_url, '')::text AS gone_remote_url
   FROM remote_cache_entries
  WHERE repo_id = sqlc.arg(repo_id)::bigint AND upstream_gone_at IS NOT NULL
  ORDER BY path, variant;
@@ -290,9 +323,12 @@ SELECT path
 -- name: ProxyDocumentStates :many
 -- How the stored metadata documents of one repository at the given paths stand, one row for each that is stored (variant ''): the time left
 -- of its period and the time since the upstream confirmed it, both on the database clock, the newest invalidation it records (0 for none),
--- when it was marked gone (0 for not), and the content status of its blob. The shadowing check reads it before it answers from an index (R-REPO-048).
+-- when it was marked gone (0 for not), the repository's addresses it was asked at and was marked by, and the content status of its blob. The
+-- shadowing check reads it before it answers from an index (R-REPO-048).
 SELECT e.path,
        b.content_status AS blob_content_status,
+       COALESCE(e.remote_url, '')::text AS remote_url,
+       COALESCE(e.gone_remote_url, '')::text AS gone_remote_url,
        COALESCE((extract(epoch FROM e.upstream_gone_at) * 1000000)::bigint, 0)::bigint AS gone_us,
        (extract(epoch FROM e.validated_at) * 1000000)::bigint AS validated_us,
        (extract(epoch FROM (clock_timestamp() - e.validated_at)) * 1000000)::bigint AS age_us,

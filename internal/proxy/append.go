@@ -47,7 +47,7 @@ func (e *storedReadError) Unwrap() error { return e.err }
 func (f *fetcher) appendTail(ctx context.Context) (res flightResult, done bool) {
 	rq := f.rq
 	ao, ok := rq.Adapter.(AppendOnly)
-	if !ok || rq.Kind != Metadata || !f.haveStored || f.stored.Damaged() || f.stored.Size < 1 || f.unconditional ||
+	if !ok || rq.Kind != Metadata || !f.haveStored || f.stored.moved || f.stored.Damaged() || f.stored.Size < 1 || f.unconditional ||
 		!ao.AppendsOnly(rq.Path, rq.Variant) {
 		return flightResult{}, false
 	}

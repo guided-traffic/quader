@@ -50,7 +50,7 @@ func TestR_REPO_048_AProbeThatDecidesNothingSaysWhy(t *testing.T) {
 		{"served", status(http.StatusOK, ""), nil, nil, ProbeResult{Outcome: Served}},
 		{"404", status(http.StatusNotFound, ""), nil, nil, ProbeResult{Outcome: NotServed}},
 		{"an open circuit", nil, nil, func(_ *testing.T, w *queryWorld) {
-			w.e.state.Set(w.rem.id, &repoState{gone: map[string]string{}, hasOpen: true, openUntil: w.now.Add(time.Minute)})
+			w.e.state.Set(w.rem.id, &repoState{gone: map[string]goneMark{}, hasOpen: true, openUntil: w.now.Add(time.Minute)})
 		}, ProbeResult{Outcome: Undetermined, RetryAfter: time.Minute, Why: WhyLate}},
 		{"no fetch slot in time", nil, nil, func(t *testing.T, w *queryWorld) {
 			w.e.slots = newSlots(1, nil)

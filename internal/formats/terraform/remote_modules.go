@@ -347,10 +347,24 @@ func upstreamOf(rq *formats.Request) *url.URL {
 	return u
 }
 
+// addressedDiscovery reads the service discovery document of the remote's upstream. A stored copy of another address of the repository
+// names none of this one's (Q-REPO-206370).
+func addressedDiscovery(ctx context.Context, h formats.Host, rq *formats.Request) ([]byte, error) {
+	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: UpstreamDiscoveryPath}, "")
+	if err != nil {
+		return nil, err
+	}
+	if doc.OfAnotherAddress {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
+			"The service discovery document of the upstream could not be read from the address the repository has now; a later attempt may succeed.")
+	}
+	return documentBytes(ctx, doc, nil)
+}
+
 // freshLocation asks the upstream for a version's download answer again, outside the cache: the location with the credential the
 // stored answer leaves out (Q-TF-108). The answer is read as acceptLocation reads it and never stored.
 func freshLocation(ctx context.Context, h formats.Host, rq *formats.Request, pkg, ver string) (string, error) {
-	doc, err := remoteDocument(ctx, h, rq, UpstreamDiscoveryPath)
+	doc, err := addressedDiscovery(ctx, h, rq)
 	if err != nil {
 		return "", err
 	}

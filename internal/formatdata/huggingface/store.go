@@ -294,7 +294,7 @@ func (s *Store) refDocuments(ctx context.Context, repoID int64, rqs []rows.RefsQ
 			found[r.Model] = append(found[r.Model], q.HuggingFaceStoredDocumentsRow{
 				Path: r.Path, Variant: r.Variant, ValidatedAt: r.ValidatedAt, BlobSha256: r.BlobSha256, Size: r.Size,
 			})
-			if r.GoneAt.Valid {
+			if r.GoneHere {
 				gone[r.Path] = r.GoneAt.Time
 			}
 		}

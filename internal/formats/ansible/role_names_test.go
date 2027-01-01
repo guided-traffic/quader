@@ -66,7 +66,7 @@ func (l *roleLookups) find(name string) (sent bool, read []string, status int) {
 		case ok && isRole:
 			read = append(read, id)
 			if r, ok := roleFacts(l.up.Docs[RoleDocumentPath(id)]); ok {
-				if err := l.twin.PutRoles(l.t.Context(), nil, l.repo, []rows.Role{r}); err != nil {
+				if err := l.twin.PutRoles(l.t.Context(), nil, l.repo, "", []rows.Role{r}); err != nil {
 					l.t.Fatal(err)
 				}
 			}

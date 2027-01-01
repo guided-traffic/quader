@@ -416,7 +416,10 @@ func (q *Queries) VsxMalicious(ctx context.Context, repoID int64) ([]string, err
 }
 
 const vsxMapped = `-- name: VsxMapped :many
-SELECT path FROM remote_url_map WHERE repo_id = $1::bigint AND path = ANY ($2::text[])
+SELECT m.path
+  FROM remote_url_map m
+  JOIN repositories r ON r.id = m.repo_id AND m.remote_url = r.config #>> '{remote,url}'
+ WHERE m.repo_id = $1::bigint AND m.path = ANY ($2::text[])
 `
 
 type VsxMappedParams struct {
@@ -424,7 +427,8 @@ type VsxMappedParams struct {
 	Paths  []string
 }
 
-// Those of the stored paths given whose upstream address a document recorded in the URL map (repositories-and-proxy.md R-REPO-043).
+// Those of the stored paths given whose upstream address a document recorded in the URL map (repositories-and-proxy.md R-REPO-043), one
+// that was asked at the address the repository has now (Q-REPO-206370).
 func (q *Queries) VsxMapped(ctx context.Context, arg VsxMappedParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, vsxMapped, arg.RepoID, arg.Paths)
 	if err != nil {

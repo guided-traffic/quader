@@ -17,7 +17,8 @@ import (
 // keepNewest: 1 removes the commit neither the order (the highest hash, the core's latest) nor a name keeps, and keeps A, which the order
 // alone would remove (formats/huggingface.md R-HF-004, Q-HF-82; storage.md R-STOR-038). The second case: a tag the upstream deleted is
 // still answered with its commit and keeps that commit from the rule no longer, once the remote read the tag and then main again
-// (Q-HF-15490). A commit whose files went is not listed until it is fetched again (R-HF-014). Integration; five files of a few hundred bytes, about 3 s beside the stack's start.
+// (Q-HF-15490); what another address of the repository answered for the tag says nothing (Q-REPO-206370). A commit whose files went is not
+// listed until it is fetched again (R-HF-014). Integration; five files of a few hundred bytes, about 3 s beside the stack's start.
 func TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames(t *testing.T) {
 	e := newEnv(t, cacheWith(1))
 	r := e.start("QUADER_JOBS_POLL_INTERVAL=200ms")
@@ -70,7 +71,7 @@ func TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames(t *testing.T) {
 }
 
 // deletedTag stores a file of the tag's commit and one of main's, whose hash is the higher, deletes the tag upstream and lets a rule
-// keepNewest: 1 run before and after the remote learned it.
+// keepNewest: 1 run before and after the remote learned it, and in between as if it had learned it at another address.
 func deletedTag(e *tenv, r *testenv.Replica) {
 	t, repo := e.t, e.fresh()
 	tagged := e.commit(hfstub.ModelTiny, hfstub.TagTiny).SHA
@@ -99,6 +100,14 @@ func deletedTag(e *tenv, r *testenv.Replica) {
 	time.Sleep(1100 * time.Millisecond) // the metadata period
 	ask(hfstub.TagTiny, tagged)
 	ask("main", main)
+	address := func(change string) {
+		e.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{remote,url}', to_jsonb(`+change+`)) WHERE key = $1`, repo)
+	}
+	address(`(config #>> '{remote,url}') || 'other/'`)
+	if run := e.keepOne(r, repo); run["status"] != "completed" || run["removed"] != float64(0) {
+		t.Fatalf("the run under another address: %v", run)
+	}
+	address(`regexp_replace(config #>> '{remote,url}', 'other/$', '')`)
 	if run := e.keepOne(r, repo); run["status"] != "completed" || run["removed"] != float64(1) {
 		t.Fatalf("the run after the tag was deleted: %v", run)
 	}

@@ -167,6 +167,7 @@ type AnsibleRole struct {
 	ReadmeCommit string
 	RecordedAt   pgtype.Timestamptz
 	Search       interface{}
+	RemoteUrl    pgtype.Text
 }
 
 type AnsibleRoleArchive struct {
@@ -2494,6 +2495,8 @@ type RemoteCacheEntry struct {
 	TagPrerelease        pgtype.Bool
 	VoidedAt             pgtype.Timestamptz
 	UpstreamPublic       bool
+	RemoteUrl            pgtype.Text
+	GoneRemoteUrl        pgtype.Text
 }
 
 type RemoteCacheInvalidation struct {
@@ -2663,6 +2666,7 @@ type RemoteUrlMap struct {
 	Path        string
 	UpstreamUrl string
 	RecordedAt  pgtype.Timestamptz
+	RemoteUrl   pgtype.Text
 }
 
 type Replica struct {

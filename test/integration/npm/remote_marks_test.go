@@ -5,6 +5,8 @@ package npm
 import (
 	"fmt"
 	"net/http"
+	neturl "net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -97,6 +99,57 @@ func TestR_NPM_024_TwoReplicasThatFillOneDocumentAtOnceKeepTheNewerOne(t *testin
 				t.Errorf("%d npm.remote.version_removed events", n)
 			}
 		})
+	}
+}
+
+// otherUpstream starts a second registry with the same corpus.
+func (r *renv) otherUpstream() (*npmstub.Server, string) {
+	r.t.Helper()
+	other, err := npmstub.New(npmstub.Config{})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	run, err := other.Start("127.0.0.1:0", r.ss.ServerConfig())
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	r.t.Cleanup(func() { _ = run.Close() })
+	return other, run.URL + "/"
+}
+
+// moveTo gives the remote repository another upstream address. A replica started before keeps the one it read.
+func (r *renv) moveTo(url string) {
+	r.t.Helper()
+	r.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{remote,url}', to_jsonb($2::text)), config_version = config_version + 1
+		WHERE key = $1`, rRemote, url)
+}
+
+// TestR_NPM_024_ADocumentOfAnotherAddressReplacesTheStoredOne (Q-REPO-206370): time.modified orders the documents of one upstream
+// address. Under another remote.url the document that address serves is stored with its records, also where it says that it is older.
+// Integration, area npm, about 1 s: one package of the corpus.
+func TestR_NPM_024_ADocumentOfAnotherAddressReplacesTheStoredOne(t *testing.T) {
+	r := newRemoteEnv(t, remoteOptions{})
+	p := upstreamPackage(t, 4)
+	if vs := versionsOf(t, r.view(r.start(1)[0], rRemote, p.Name, r.tokA)); len(vs) != len(p.Versions) {
+		t.Fatalf("the first address lists %d versions, want %d", len(vs), len(p.Versions))
+	}
+	other, url := r.otherUpstream()
+	if err := other.SetMode(npmstub.Mode{StaleCopy: []string{p.Name}}); err != nil { // one version less, and an earlier time.modified
+		t.Fatal(err)
+	}
+	r.moveTo(url)
+	r.st.Exec(`UPDATE remote_cache_entries SET expires_at = now() - interval '1 minute' WHERE path = $1`, p.Name) // as the invalidation of the update does
+	rep := r.start(1)[0]                                                                                          // reads the repository as it is now
+	for _, what := range []string{"the first read of the other address", "the next one"} {
+		if vs := versionsOf(t, r.view(rep, rRemote, p.Name, r.tokA)); len(vs) != len(p.Versions)-1 {
+			t.Errorf("%s lists %d versions, want the %d of that address", what, len(vs), len(p.Versions)-1)
+		}
+	}
+	if n := other.Counts().Documents(p.Name); n != 1 {
+		t.Errorf("%d requests for the document to the other address, want 1", n)
+	}
+	if listed, unlisted := r.listedVersions(rRemote, p.Name); listed != int64(len(p.Versions)-1) || unlisted != 1 {
+		t.Errorf("npm_remote_versions: %d listed, %d unlisted; want %d and 1", listed, unlisted, len(p.Versions)-1)
 	}
 }
 
@@ -295,5 +348,58 @@ func TestR_NPM_025_RefusingRemovedVersionsADeletedPackageIs404(t *testing.T) {
 	}
 	if n := r.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'proxy.upstream_gone' AND repository = $1`, "it/"+rRemote); n < 1 {
 		t.Errorf("%d proxy.upstream_gone events", n)
+	}
+}
+
+// TestR_NPM_026_ADeletionCountsAtTheAddressThatAnswered (Q-REPO-206370): with npm.serveRemovedVersions false a package the upstream
+// deleted is served again from the cache once the repository has another address that has not said so, through a virtual repository too,
+// and the search finds it. A cached tarball is served there after its package's document was read at that address, whatever period the
+// stored one has left. Integration, area npm, about 1 s: two packages of the corpus.
+func TestR_NPM_026_ADeletionCountsAtTheAddressThatAnswered(t *testing.T) {
+	r := newRemoteEnv(t, remoteOptions{NPM: map[string]any{"serveRemovedVersions": false}})
+	rep := r.start(1)[0]
+	p := upstreamPackage(t, 3)
+	q := corpus.Default().Packages[slices.IndexFunc(corpus.Default().Packages, func(o *corpus.Package) bool {
+		return o != p && !strings.HasPrefix(o.Name, "@") && len(o.Versions) > 0
+	})]
+	v, w := p.Versions[0].Version, q.Versions[0].Version
+	for name, version := range map[string]string{p.Name: v, q.Name: w} {
+		r.view(rep, rRemote, name, r.tokA)
+		if a := r.tarball(rep, rRemote, name, version, r.tokA); a.Status != 200 {
+			t.Fatalf("%s: %d", name, a.Status)
+		}
+	}
+	if err := r.stub.SetMode(npmstub.Mode{Gone: []string{p.Name}}); err != nil {
+		t.Fatal(err)
+	}
+	r.st.Exec(`UPDATE remote_cache_entries SET expires_at = now() - interval '1 minute' WHERE path = $1`, p.Name)
+	if a := r.view(rep, rRemote, p.Name, r.tokA); a.Status != 404 {
+		t.Errorf("the document of a deleted package: %d, want 404", a.Status)
+	}
+	if a := r.tarball(rep, rRemote, p.Name, v, r.tokA); a.Status != 404 {
+		t.Errorf("the tarball of a deleted package: %d, want 404", a.Status)
+	}
+
+	other, url := r.otherUpstream()
+	r.moveTo(url)
+	rep = r.start(1)[0]
+	if a := r.tarball(rep, rRemote, q.Name, w, r.tokA); a.Status != 200 {
+		t.Errorf("a tarball whose document has a period left: %d", a.Status)
+	}
+	if n := other.Counts().Documents(q.Name); n != 1 {
+		t.Errorf("%d requests for its document to the other address, want 1", n)
+	}
+	if err := other.SetMode(npmstub.Mode{Down: npmstub.DownUnavailable}); err != nil {
+		t.Fatal(err)
+	}
+	if a := r.tarball(rep, rRemote, p.Name, v, r.tokA); a.Status != 200 {
+		t.Errorf("the tarball while the other address fails: %d, want the cached one", a.Status)
+	}
+	if a := r.view(rep, rAll, p.Name, r.tokA); a.Status != 200 || !slices.Contains(versionsOf(t, a), v) {
+		t.Errorf("the package through a virtual repository while the other address fails: %d, want the stored document's versions", a.Status)
+	}
+	hits, _ := r.searchHits(rep, rRemote, r.tokA, neturl.Values{"text": {p.Name}})
+	if !slices.ContainsFunc(hits, func(h string) bool { return strings.HasPrefix(h, p.Name+"@") }) {
+		t.Errorf("the search finds %v, want %s among them", hits, p.Name)
 	}
 }

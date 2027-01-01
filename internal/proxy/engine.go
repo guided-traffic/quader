@@ -602,7 +602,7 @@ func (e *Engine) throttle(key string, ttl time.Duration) bool {
 }
 
 // EntryState reads what the cache entries of a path say, any variant: stored, and
-// marked gone (R-REPO-048 steps 1 and 2). It never contacts the upstream.
+// marked gone by the address the repository has (R-REPO-048 steps 1 and 2, Q-REPO-206370). It never contacts the upstream.
 func (e *Engine) EntryState(ctx context.Context, repoID int64, path string) (EntryState, error) {
 	return e.entryState(ctx, repoID, path)
 }
@@ -668,14 +668,14 @@ func documentRequest(rq Request, docPath, variant string) Request {
 // make: for a path the adapter names ([DocumentNamedArtifacts]) and the URL map holds no row for, the document that names it (its
 // package's or the repository's one) is filled first, under its own period, negative cache and flight, and the map read again. It
 // returns the 404 to answer when the map still holds none, a failure of the document's read as the answer, and nil when the fetch goes
-// on; [fetcher.buildRequest] then reads the row. A fresh document costs no upstream request, so a path the document does not name is
-// answered without one.
+// on; [fetcher.buildRequest] then reads the row. A stored document of another address that answers for one that could not be read is such
+// a failure (Q-REPO-206370). A fresh document costs no upstream request, so a path the document does not name is answered without one.
 func (e *Engine) documentFirst(ctx context.Context, rq Request) error {
 	doc, pkg, named := namingDocument(rq)
 	if !named {
 		return nil
 	}
-	if mapped, err := e.upstreamURL(ctx, rq.Remote.id, rq.Path); err != nil || mapped != "" {
+	if mapped, err := e.upstreamURL(ctx, rq.Remote, rq.Path); err != nil || mapped != "" {
 		return err
 	}
 	if doc == "" || doc == rq.Path {
@@ -683,11 +683,16 @@ func (e *Engine) documentFirst(ctx context.Context, rq Request) error {
 	}
 	d := documentRequest(rq, doc, "")
 	d.Package = pkg // the document's own package, as a client's read of it carries: the rows it records follow from it
-	if _, err := e.metadata(ctx, d, time.Time{}); err != nil && errs.KindOf(err) != errs.NotFound {
+	read, err := e.metadata(ctx, d, time.Time{})
+	if err != nil && errs.KindOf(err) != errs.NotFound {
 		return err // the document could not be read: its failure is the answer (a pass waits or yields as for any request)
 	}
-	if mapped, err := e.upstreamURL(ctx, rq.Remote.id, rq.Path); err != nil || mapped != "" {
+	if mapped, err := e.upstreamURL(ctx, rq.Remote, rq.Path); err != nil || mapped != "" {
 		return err
+	}
+	if read != nil && read.unasked() {
+		return withStatus(errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The document that names where the file lies could not be read from the upstream address "+
+			rq.Remote.Repo.Name.String()+" has now; a later attempt may succeed."), CacheStatus{})
 	}
 	return notNamedByDocument()
 }
@@ -708,7 +713,8 @@ func notNamedByDocument() error {
 }
 
 // goneDocument finds the package document of the request's package in the gone set
-// of the repository.
+// of the repository. A mark of another address than the repository has says nothing of
+// this one's files (Q-REPO-206370).
 func (e *Engine) goneDocument(ctx context.Context, rq Request) (docPath, variant string, gone bool, err error) {
 	if rq.Package == "" || rq.Adapter == nil {
 		return "", "", false, nil
@@ -721,8 +727,8 @@ func (e *Engine) goneDocument(ctx context.Context, rq Request) (docPath, variant
 	if err != nil {
 		return "", "", false, err
 	}
-	variant, gone = st.gone[docPath]
-	return docPath, variant, gone, nil
+	mark, gone := st.gone[docPath]
+	return docPath, mark.variant, gone && mark.address == rq.Remote.Settings.URL, nil
 }
 
 // Peek is what the explanation of a resolution shows of a remote repository's cache for a

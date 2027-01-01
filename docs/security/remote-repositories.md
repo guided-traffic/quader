@@ -663,7 +663,7 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
   meanwhile, within its caller's part of the slots.
 - [H-5150](../spec/repositories-and-proxy.md#h-5150--a-callers-part-of-the-fetch-slots-is-each-replicas-own): a caller's part of the fetch slots is each
   replica's own, and several callers together fill a repository's share.
-- [H-5218](#h-5218--a-download-that-asked-the-old-upstream-is-stored-after-the-upstreams-address-changed): a download that asked the old
+- [H-5218](#h-5218--a-file-that-asked-the-old-upstream-is-stored-after-the-upstreams-address-changed): a file that asked the old
   upstream is stored after the address changed.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
@@ -886,21 +886,16 @@ nothing and the client keeps the part; a client that joins it with parts of a la
 What makes it real: an upstream whose file is refused and later served with other bytes, and a client that does not check the joined file.
 A client that checks it against the file's digest refuses it.
 
-### H-5218 · A download that asked the old upstream is stored after the upstream's address changed
+### H-5218 · A file that asked the old upstream is stored after the upstream's address changed
 
-Component: the fill of a remote repository's cache beside an update of `remote.url` (R-REPO-011, R-CUR-011). Subject: the readers of
-the repository. Live today, for every file, and for the documents of a format without a `NameServer`. A document of a format with
-one (apk, Conda, CRAN, Debian, Helm, RPM) is out of it: its fill and its renewal refuse an answer of an address the repository has
-left
-([Q-REPO-85600](../spec/repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)). A
-document of a format whose settings check it (Hex,
-[Q-REPO-720](../spec/repositories-and-proxy.md#q-repo-720--a-format-declares-the-settings-its-remotes-documents-are-checked-with-their-change-drops-the-documents))
-is held to the keys now in force and not to the address. The update records an invalidation of the repository's cache; an entry
-counts as current when it was validated after it. A fill that asked the upstream before the update and stores its answer after it is
-validated after the invalidation, so the answer of the old address is served as current until `metadataTtlSeconds` ends, and a file
-it stored stays. What makes it real: a download that is under way in the moment of the change. What helps: an invalidation of the
-repository's cache after the change, and for a file its removal. What would end it: a fill that stores nothing once the upstream it
-asked is no longer the repository's.
+Component: the fill of a remote repository's cache beside an update of `remote.url` (R-REPO-011, R-REPO-041). Subject: the readers of the
+repository. Live today, for the files of every format. A document names the address it was asked at and is expired under another one
+([Q-REPO-206370](../spec/repositories-and-proxy.md#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at)); a stored file
+has no period and is not asked for again. A download that asked the upstream before the update and ends after it stores its file, and the
+repository serves it from then on, as it serves the files stored before the change. What makes it real: a download that is under way in
+the moment of the change. What helps: the digest the format's document announces, which a file fetched after the change is held to where
+the format has one; for a file already stored, its removal. What would end it: a fill that stores nothing once the address it asked is no
+longer the repository's.
 
 ### H-5217 · A background run goes on with what it had read when its upstream address changes
 

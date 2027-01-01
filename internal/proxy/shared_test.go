@@ -151,7 +151,7 @@ func TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLi
 		t.Fatal(err)
 	}
 	t.Cleanup(e.cancel)
-	e.state.Set(rem.id, &repoState{gone: map[string]string{}})
+	e.state.Set(rem.id, &repoState{gone: map[string]goneMark{}})
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			st.item, st.links, st.linked = c.item, nil, nil
@@ -263,7 +263,7 @@ func TestR_REPO_025_AnOfflineRemoteOrOneWhoseCircuitIsOpenServesSharedContentItH
 
 	t.Run("offline", func(t *testing.T) {
 		e, st := engine(t, false)
-		e.state.Set(7, &repoState{gone: map[string]string{}})
+		e.state.Set(7, &repoState{gone: map[string]goneMark{}})
 		served := 0
 		rec := httptest.NewRecorder()
 		if err := e.Artifact(context.Background(), request(repository.AvailabilityOffline, src, &served), rec, get); err != nil {
@@ -279,7 +279,7 @@ func TestR_REPO_025_AnOfflineRemoteOrOneWhoseCircuitIsOpenServesSharedContentItH
 	})
 	t.Run("the circuit is open", func(t *testing.T) {
 		e, st := engine(t, false)
-		e.state.Set(7, &repoState{gone: map[string]string{}, hasOpen: true, openUntil: time.Now().Add(time.Hour)})
+		e.state.Set(7, &repoState{gone: map[string]goneMark{}, hasOpen: true, openUntil: time.Now().Add(time.Hour)})
 		served := 0
 		if err := e.Artifact(context.Background(), request(repository.AvailabilityOnline, src, &served), httptest.NewRecorder(), get); err != nil {
 			t.Fatalf("a remote whose circuit is open refused content it holds under another name: %v", err)
@@ -294,7 +294,7 @@ func TestR_REPO_025_AnOfflineRemoteOrOneWhoseCircuitIsOpenServesSharedContentItH
 	})
 	t.Run("the global offline switch links nothing", func(t *testing.T) {
 		e, st := engine(t, true)
-		e.state.Set(7, &repoState{gone: map[string]string{}})
+		e.state.Set(7, &repoState{gone: map[string]goneMark{}})
 		served := 0
 		err := e.Artifact(context.Background(), request(repository.AvailabilityOnline, src, &served), httptest.NewRecorder(), get)
 		if codeOf(err) != errs.CodeNotCachedOffline || len(st.links) != 0 {

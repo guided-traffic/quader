@@ -206,7 +206,7 @@ func TestR_API_029_TheDescriptionSearchStatementsFindNoWikiText(t *testing.T) {
 			}); err != nil {
 				return err
 			}
-			if err := port.PutRoles(ctx, tx, remote, []ansiblerows.Role{{ID: "16", Owner: "acme", Name: "widget", Description: "Widgets for " + describedWord, Tags: []string{"tools"}}}); err != nil {
+			if err := port.PutRoles(ctx, tx, remote, "", []ansiblerows.Role{{ID: "16", Owner: "acme", Name: "widget", Description: "Widgets for " + describedWord, Tags: []string{"tools"}}}); err != nil {
 				return err
 			}
 			return port.SetRoleReadme(ctx, tx, remote, "16", ansiblerows.RoleReadme{State: ansiblerows.RoleReadmeAvailable, File: "README.md", HTML: "<p>The " + wikiWord + " guide.</p>"})

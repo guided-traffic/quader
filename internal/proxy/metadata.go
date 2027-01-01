@@ -72,7 +72,7 @@ func (e *Engine) metadata(ctx context.Context, rq Request, restoredAt time.Time)
 	rem := rq.Remote
 	// Step 4. An entry marked upstream gone is a stored entry like any other: what the cache holds stays served when the upstream
 	// deletes it (R-REPO-029, Q-REPO-494).
-	en, found, err := e.getEntry(ctx, rem.id, rq.Path, rq.Variant)
+	en, found, err := e.getEntry(ctx, rem, rq.Path, rq.Variant)
 	if err != nil {
 		return nil, err
 	}
@@ -360,11 +360,11 @@ func (e *Engine) fresh(rem Remote, path string, en entry, restoredAt time.Time) 
 
 // PageState says whether the remote stores the metadata document at path and variant, and whether a read of it now would be answered
 // without asking the upstream: current is false for a stored document past its period or made stale by an invalidation (R-REPO-027,
-// R-REPO-045) and for one whose object is missing or damaged (R-STOR-027); a document the upstream deleted is current until an
-// invalidation is newer than its mark (R-REPO-029, Q-REPO-206360). It reads one row and asks nobody: a screen's read decides by it whether to renew the
-// document in the background (Q-REPO-625).
+// R-REPO-045), for one of another address (Q-REPO-206370) and for one whose object is missing or damaged (R-STOR-027); a document the
+// upstream deleted is current until an invalidation is newer than its mark (R-REPO-029, Q-REPO-206360). It reads one row and asks
+// nobody: a screen's read decides by it whether to renew the document in the background (Q-REPO-625).
 func (e *Engine) PageState(ctx context.Context, rem Remote, path, variant string) (stored, current bool, err error) {
-	en, found, err := e.getEntry(ctx, rem.id, path, variant)
+	en, found, err := e.getEntry(ctx, rem, path, variant)
 	if err != nil {
 		return false, false, err
 	}
@@ -394,7 +394,7 @@ func (e *Engine) DocumentStates(ctx context.Context, rem Remote, paths []string)
 	if len(paths) == 0 {
 		return nil, nil
 	}
-	entries, err := e.documentEntries(ctx, rem.id, paths)
+	entries, err := e.documentEntries(ctx, rem, paths)
 	if err != nil {
 		return nil, err
 	}
@@ -459,7 +459,7 @@ func (e *Engine) goneCopy(ctx context.Context, rq Request, held heldCopy, status
 	}
 	cs.Collapsed = collapsed
 	d := held.doc(cs)
-	if en, found, err := e.getEntry(ctx, rq.Remote.id, rq.Path, rq.Variant); err == nil && found && en.Digest == held.en.Digest {
+	if en, found, err := e.getEntry(ctx, rq.Remote, rq.Path, rq.Variant); err == nil && found && en.Digest == held.en.Digest {
 		d.GoneAt = en.GoneAt
 	}
 	return d
@@ -489,6 +489,7 @@ func (e *Engine) document(en entry, cs CacheStatus) *Document {
 	d := &Document{
 		Digest: en.Digest, Size: en.Size, MediaType: en.MediaType, FetchedAt: en.FetchedAt, ValidatedAt: en.ValidatedAt,
 		ExpiresAt: en.ExpiresAt, GoneAt: en.GoneAt, ETag: en.ETag, LastModified: en.LastModified, Stale: cs.Stale, Status: cs,
+		OfAnotherAddress: en.moved,
 	}
 	digest, size := en.Digest, en.Size
 	d.Bytes = func(ctx context.Context) ([]byte, error) { return e.bytesOf(ctx, digest, size) }
@@ -666,8 +667,11 @@ func (e *Engine) keepSpooled(d [32]byte, size int64, open func() io.ReadSeeker) 
 }
 
 // notModified handles a 304: only the freshness moves, no body is transferred
-// (R-REPO-027).
-func (f *fetcher) notModified(ctx context.Context, resp *http.Response) flightResult {
+// (R-REPO-027). It renews a document of the address that was asked and no other; where
+// another one is stored by now, that one is the answer, as a stale copy (Q-REPO-206370). sameUs is for an
+// answer that named the stored bytes by their digest, which says the same of a document of
+// another address: the validated_at of the document it was compared with, 0 for a 304.
+func (f *fetcher) notModified(ctx context.Context, resp *http.Response, sameUs int64) flightResult {
 	e, rq := f.e, f.rq
 	rem := rq.Remote
 	// The upstream log record completes when the body is closed: the status of the answer the client gets is set before.
@@ -677,7 +681,6 @@ func (f *fetcher) notModified(ctx context.Context, resp *http.Response) flightRe
 	f.exchanged() // no body is transferred: the upstream's share ends (Q-REPO-235)
 	f.success(ctx)
 	ttl := int64(rem.Settings.Cache.MetadataTTLSeconds)
-	var renewed bool
 	err := e.o.Runner.InTx(ctx, func(tx meta.Tx) error {
 		if f.cutOff() {
 			return errOfflineCut // the answer came before the switch, its renewal would commit after it (Q-REPO-606)
@@ -689,24 +692,30 @@ func (f *fetcher) notModified(ctx context.Context, resp *http.Response) flightRe
 		if err := f.holdRepository(ctx, tx, qs); err != nil {
 			return err
 		}
-		rows, err := qs.ProxyMetadataRenew(ctx, q.ProxyMetadataRenewParams{
+		_, err = qs.ProxyMetadataRenew(ctx, q.ProxyMetadataRenewParams{
 			RepoID: rem.id, Path: rq.Path, Variant: rq.Variant, TtlSeconds: ttl, UpstreamEtag: resp.Header.Get("ETag"),
+			RemoteUrl: f.cl.Settings().URL, UpstreamUrl: f.finalAddress(resp), SameUs: sameUs,
 		})
-		renewed = len(rows) > 0
 		return err
 	})
 	if err != nil {
 		return flightResult{err: err}
 	}
-	if !renewed {
-		return flightResult{err: errs.E(errs.Unavailable, errs.CodeUnavailable, "The stored document disappeared during its revalidation; retry.", errs.WithRetryAfter(time.Second))}
-	}
-	en, found, err := e.getEntry(ctx, rem.id, rq.Path, rq.Variant)
+	en, found, err := e.getEntry(ctx, rem, rq.Path, rq.Variant)
 	if err != nil || !found {
-		return flightResult{err: firstNonNil(err, errs.E(errs.Unavailable, errs.CodeUnavailable, "The stored document disappeared during its revalidation; retry."))}
+		return flightResult{err: firstNonNil(err, errs.E(errs.Unavailable, errs.CodeUnavailable, "The stored document disappeared during its revalidation; retry.", errs.WithRetryAfter(time.Second)))}
 	}
-	cs := CacheStatus{Forwarded: "stale", FwdStatus: resp.StatusCode}
+	cs := ofAsked(en, CacheStatus{Forwarded: "stale", FwdStatus: resp.StatusCode})
 	return flightResult{doc: e.document(en, cs), status: resp.StatusCode}
+}
+
+// ofAsked is the status of a document read back after an exchange: the exchange's cs, or that of a stale copy where the document that is
+// stored is of another address than the one that was asked (Q-REPO-206370).
+func ofAsked(en entry, cs CacheStatus) CacheStatus {
+	if en.moved {
+		return staleAfterFailure(cs.FwdStatus)
+	}
+	return cs
 }
 
 func firstNonNil(a error, b error) error {
@@ -777,7 +786,7 @@ func (f *fetcher) fillDocument(ctx context.Context, resp *http.Response, sp *ite
 		}
 		return flightResult{err: err}
 	}
-	en, found, err := e.getEntry(ctx, rem.id, rq.Path, rq.Variant)
+	en, found, err := e.getEntry(ctx, rem, rq.Path, rq.Variant)
 	if err != nil || !found {
 		return flightResult{err: firstNonNil(err, errs.E(errs.Unavailable, errs.CodeUnavailable, "The stored document disappeared after its fill; retry."))}
 	}
@@ -795,6 +804,7 @@ func (f *fetcher) fillDocument(ctx context.Context, resp *http.Response, sp *ite
 	if out.hadEntry {
 		cs.Forwarded = "stale"
 	}
+	cs = ofAsked(en, cs)
 	f.box.set(cs.Header())
 	return flightResult{doc: e.document(en, cs), status: resp.StatusCode}
 }
@@ -926,6 +936,28 @@ func (f *fetcher) stillAsked(ctx context.Context) error {
 	})
 }
 
+// standing decides between a fetched document and a locked entry that another address answered for, as its document's or as its mark's:
+// the answer of the address the repository has now stands, whatever the two fetch times say (Q-REPO-206370). keep leaves the entry as it
+// is; otherwise fetchedUs is the time the document is stored with, never before that of another address's document it is to replace. Where
+// neither answer is of that address, or the entry is the asked one's alone, the times decide, as ever.
+func (f *fetcher) standing(ctx context.Context, qs *q.Queries, l q.ProxyEntryLockRow, asked string, fetchedUs int64) (keep bool, us int64, err error) {
+	marked := l.GoneUs != 0 && l.GoneRemoteUrl != asked
+	if l.Kind != entryMetadata || l.RemoteUrl == asked && !marked {
+		return false, fetchedUs, nil
+	}
+	now, err := qs.ProxyRepositoryAddress(ctx, f.rq.Remote.id)
+	if err != nil || len(now) == 0 {
+		return false, fetchedUs, err
+	}
+	if now[0] != asked {
+		return now[0] == l.RemoteUrl || marked && now[0] == l.GoneRemoteUrl, fetchedUs, nil
+	}
+	if l.RemoteUrl != asked {
+		fetchedUs = max(fetchedUs, l.FetchedUs)
+	}
+	return false, fetchedUs, nil
+}
+
 // fillLink is the link function of the blob commit: it runs in the cache-fill
 // transaction (R-REPO-026 step 5). It locks the entry, lets the format write its
 // rows, upserts the entry keeping the newer document, records the URL map, signals
@@ -954,9 +986,16 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 			Path: rq.Path, Variant: rq.Variant, Digest: sp.SHA256, Prepared: prepared, Upstream: f.cl.Settings().URL, FetchedAt: micro(fetchedUs),
 			ETag: resp.Header.Get("ETag"), LastModified: lastModified(resp.Header),
 		}
-		wasGone := false
+		wasGone, storedUs := false, fetchedUs
 		if len(locked) > 0 {
 			l := locked[0]
+			if out.keptNewer, storedUs, err = f.standing(ctx, qs, l, ev.Upstream, fetchedUs); err != nil {
+				return err
+			}
+			if out.keptNewer {
+				return f.populated(ctx, tx)
+			}
+			ev.FetchedAt = micro(storedUs)
 			wasGone = l.GoneUs != 0
 			out.hadEntry = !wasGone
 			ev.Replaces = !wasGone
@@ -970,11 +1009,13 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 		keep := decision == FillKeepStored
 		ttl := int64(rem.Settings.Cache.MetadataTTLSeconds)
 		// keep renews the entry that is stored now, which a concurrent fill may have created
-		// after this one read none; an entry that is there to renew decides, not Replaces.
+		// after this one read none; an entry that is there to renew decides, not Replaces. One
+		// of another address is not renewed: the fetch times decide between the two.
 		renewed := false
 		if keep {
 			rows, err := qs.ProxyMetadataRenew(ctx, q.ProxyMetadataRenewParams{
 				RepoID: rem.id, Path: rq.Path, Variant: rq.Variant, TtlSeconds: ttl, UpstreamEtag: ev.ETag,
+				RemoteUrl: ev.Upstream,
 			})
 			if err != nil {
 				return err
@@ -985,7 +1026,7 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 			from := f.fetchedFrom(resp)
 			rows, err := qs.ProxyMetadataUpsert(ctx, q.ProxyMetadataUpsertParams{
 				RepoID: rem.id, Path: rq.Path, Variant: rq.Variant, BlobSha256: sp.SHA256[:], UpstreamUrl: from.URL, UpstreamPublic: from.Public,
-				UpstreamEtag: ev.ETag, LastModifiedUs: unixMicro(ev.LastModified), FetchedUs: fetchedUs, TtlSeconds: ttl,
+				RemoteUrl: ev.Upstream, UpstreamEtag: ev.ETag, LastModifiedUs: unixMicro(ev.LastModified), FetchedUs: storedUs, TtlSeconds: ttl,
 				Force: decision == FillReplaceStored, MediaType: mediaType(resp.Header.Get("Content-Type")),
 			})
 			if err != nil {
@@ -1018,11 +1059,16 @@ func (f *fetcher) fillLink(resp *http.Response, sp *items.Spooled, prepared Prep
 				}
 			}
 		}
-		if rq.Populate != nil {
-			return rq.Populate.Record(ctx, tx)
-		}
+		return f.populated(ctx, tx)
+	}
+}
+
+// populated writes the populate event of a fill in its transaction.
+func (f *fetcher) populated(ctx context.Context, tx meta.Tx) error {
+	if f.rq.Populate == nil {
 		return nil
 	}
+	return f.rq.Populate.Record(ctx, tx)
 }
 
 // finalAddress is the address the response came from, after redirects, in the one form of R-OPS-013 rule 7: the upstream_url of
@@ -1134,7 +1180,7 @@ func (f *fetcher) recordMappings(ctx context.Context, qs *q.Queries, prepared Pr
 			}
 		}
 		if len(put) > 0 {
-			p := q.ProxyUrlMapPutParams{RepoID: f.rq.Remote.id, Paths: slices.Sorted(maps.Keys(put))}
+			p := q.ProxyUrlMapPutParams{RepoID: f.rq.Remote.id, RemoteUrl: f.cl.Settings().URL, Paths: slices.Sorted(maps.Keys(put))}
 			for _, path := range p.Paths {
 				p.UpstreamUrls = append(p.UpstreamUrls, put[path])
 			}

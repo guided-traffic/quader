@@ -356,7 +356,7 @@ func (e *Engine) lookupHit(ctx context.Context, rq Request, asEntry bool) (items
 	if !asEntry {
 		return items.Item{}, hitNone, nil
 	}
-	en, entryFound, err := e.getEntry(ctx, rq.Remote.id, rq.Path, rq.Variant)
+	en, entryFound, err := e.getEntry(ctx, rq.Remote, rq.Path, rq.Variant)
 	if err != nil || !entryFound || en.Gone() {
 		return items.Item{}, hitNone, err
 	}

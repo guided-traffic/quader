@@ -298,7 +298,9 @@ type RemoteFill struct {
 	DocSHA256   [32]byte
 	DocModified time.Time
 	FetchedAt   time.Time
-	Versions    []RemoteVersion
+	// Upstream is remote.url as the document was asked with it: time.modified orders documents of one address alone.
+	Upstream string
+	Versions []RemoteVersion
 	// Search is what the search finds the document by and what its hit shows (R-NPM-037).
 	Search SearchSource
 	Audit  Audit

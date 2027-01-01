@@ -85,6 +85,7 @@ read by the format host, the composition root, the API or the upstream client's 
 | `formats.ProbeStager` | the upstream test's own stages of a format after Format and Signature (`Entry.Stages`, `Entry.Stage`, run by `own`, `fetch` and `ask` of [proxy/upstream/probe_own.go](../../internal/proxy/upstream/probe_own.go), architecture.md Q-ARCH-1462) |
 
 The URL map (`remote_url_map`) addresses a metadata path as it does an artifact (the non-inlined page of a listing), under the same foreign-host rule.
+`Engine.upstreamURL` reads a row of the repository's `remote.url` alone (`remote_url`, Q-REPO-206370).
 `Request.MaxBytes` (a format's `MaxDocumentBytes`, required of every remote format) bounds a metadata document only; the smallest of it, the
 repository's and the installation's limit applies (`sizeLimit` in [limit.go](../../internal/proxy/limit.go), Q-REPO-742).
 `RemoteFetcher.Query` passes a `Volatile` request (a package search) through and keeps its answer for the period the format asks
@@ -582,7 +583,7 @@ sequenceDiagram
 | The token on the wire | `outbound.WithAuthorization` in [hop.go](../../internal/outbound/hop.go): the policy sends it to the origin only, in place of the credential |
 | The per-replica caches | `proxy_upstream_tokens` and `proxy_upstream_challenges` (`registerTokens`); key `{repo, config version, digest}` and `{repo, config version}`; dropped for older versions by the `repo_config` change handler; `Engine.dropToken` removes a rejected value and no other |
 | A handshake error is the answer | `handshakeError` (the failure and the token service's host, or the mirror's rate limit), read by `classifyError` and `fetcher.transportFailure`; no circuit; the security event names the token service's host |
-| The revalidation request | `fetcher.revalidate`, called in `inSlot` before the conditional `GET`, derived from the engine's GET (`plainRequest`); a 2xx that the format calls unchanged goes through `notModified` (`ProxyMetadataRenew`), one it calls changed makes the next GET unconditional |
+| The revalidation request | `fetcher.revalidate`, called in `inSlot` before the conditional `GET`, derived from the engine's GET (`plainRequest`); a 2xx that the format calls unchanged goes through `notModified` (`ProxyMetadataRenew`, which makes an entry of another address one of the asked address here, Q-REPO-206370), one it calls changed makes the next GET unconditional |
 | The adapter in tests | [proxytest/handshake.go](../../internal/proxy/proxytest/handshake.go): `Adapter.Auth`, `Adapter.HeadRevalidation`, `Tokens`, `Upstream.TokenService`, `Upstream.Challenge`, `Upstream.As` (a second upstream reached under another host name, `example.com` names, for the credential rules) |
 
 To give a new format a handshake: implement `formats.Authenticator` on its remote adapter (`TokenRequest` takes the scope, and so the key, from the
@@ -785,6 +786,29 @@ The engine sends no `metadata_changed` signal: the format's `OnFill` does, with 
 (Q-REPO-116). An artifact: `items.Commit` (origin `fill`, `MayOverwrite`) with an `Extra` that locks the entry, refuses another digest
 (`proxy.upstream_digest_changed`), inserts the entry and writes the populate and `artifact.cached` events. No transaction is open during a
 transfer, a wait or an extension.
+
+A document's entry names the `remote.url` it was asked at (`remote_url`, R-REPO-027, Q-REPO-206370). `getEntry` and `documentEntries` compare
+it with the remote's in one place (`entry.asked`); an entry of another address is `moved`, with a `TTL` of at most 0. A mark of another
+address (`gone_remote_url`) is none there: `GoneAt` is set only where the remote's own address answered 404 or 410.
+
+| Place | What it does with a moved entry |
+|---|---|
+| `fresh`, `storedStatus`, `pageState` | expired; a current page only where this address answered that it has the document no longer |
+| `fetcher.request`, `appendTail` | asked for whole: no validators, no tail |
+| `recheck` | no flight's answer to a waiter, which fetches |
+| `mayServeStale` | served while the address cannot be asked, within `cache.maxStaleSeconds`; without that bound only once this address answered 404 or 410 |
+| `discover`, the format host's `discovery`, `passUpstream.document` | not bound (`DiscoveryRefused`): the fetch, the query or the pass fails as the upstream's, a probe is undetermined; `Engine.Query` answers `ErrOffline` where the refusal's cause is `errUnasked` and the query may not contact the upstream |
+| `catalogueUpstream.held` | a discovery document counts as not stored and is read from the address, unstored |
+| a format that reads a discovery document itself in a request (Terraform's `addressedDiscovery`) | by `formats.RemoteDocument.OfAnotherAddress`, the same refusal |
+| `fillLink` (`standing`) | of two addresses' answers the one of the address the repository has now stands; it reads that address once, unlocked, where the two differ |
+| `fillDocument`, `notModified` | read back after the exchange: answered as a stale copy (`ofAsked`), so `EnsureCurrent` says `Unknown` |
+| `goneDocument`, `EntryState` | a mark counts where its `gone_remote_url` is the repository's address; the gone set of `repoState` holds the address beside the variant |
+| `documentFirst` | `Document.unasked`: a file the document alone could name is answered as a failure of the upstream |
+| `ProxyMetadataRenew` | renews an entry of the asked address; one that `Unchanged` compared by digest becomes one of it; a mark of another address stays |
+| `ProxyMetadataMarkGone`, `versionsDeleted` | by `validated_at`: only the entry the fetch had read; the mark takes the asked address and replaces none of the address the repository has now |
+
+`ViewRefresher` ([view_refresh.go](../../internal/formathost/view_refresh.go)) only asks whether the discovery document is stored; its
+fetch goes through `discover`.
 
 An artifact above `storage.uploads.part_size` (or of unknown length) is staged when the engine has a `Stager` and no fill hook reads its
 body (`StagedFill`): `admitBody` skips the spool's admission, `ingest` hands the body to `uploads.Service.StageFill`, which writes it part by

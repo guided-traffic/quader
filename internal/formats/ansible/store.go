@@ -165,12 +165,13 @@ type RemoteStore interface {
 // ansible_roles (migration ansible_roles). The rows are derived from the upstream's documents and decide nothing: the package of a role
 // stays "role/<id>" (Q-ANS-36).
 type RoleStore interface {
-	// PutRoles records the facts of the roles of a lookup in the transaction of its fill (OnFill); a role's README and its state stay.
-	PutRoles(ctx context.Context, tx formats.Tx, repoID int64, roles []rows.Role) error
+	// PutRoles records the facts of the roles of a lookup in the transaction of its fill (OnFill), read at the repository's remote.url
+	// upstream; a role's README and its state stay.
+	PutRoles(ctx context.Context, tx formats.Tx, repoID int64, upstream string, roles []rows.Role) error
 	// Role reads the facts of a role without the README's HTML, in tx or alone (nil); found is false when the remote has none.
 	Role(ctx context.Context, tx formats.Tx, repoID int64, id string) (rows.Role, bool, error)
 	// RoleNames reads the owner and name of those of the roles that have facts, by the role's id, and whether each is current: recorded, or
-	// confirmed for the role's own document, within the period (Q-ANS-30180).
+	// confirmed for the role's own document, within the period (Q-ANS-30180) and at the address the repository has (Q-REPO-206370).
 	RoleNames(ctx context.Context, repoID int64, ids []string, period time.Duration) (map[string]rows.RoleName, error)
 	// SetRoleReadme records the README of a role and its state, in the fill's transaction (tx) or alone (nil); a role without facts is
 	// left alone.

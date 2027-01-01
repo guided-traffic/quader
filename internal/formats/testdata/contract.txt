@@ -772,6 +772,7 @@ formats.RemoteDocument: field ExpiresAt time.Time
 formats.RemoteDocument: field FetchedAt time.Time
 formats.RemoteDocument: field GoneAt time.Time
 formats.RemoteDocument: field MediaType string
+formats.RemoteDocument: field OfAnotherAddress bool
 formats.RemoteDocument: field Open func(context.Context) (io.ReadCloser, error)
 formats.RemoteDocument: field OpenRange func(context.Context, int64, int64) (io.ReadCloser, error)
 formats.RemoteDocument: field Size int64

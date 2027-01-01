@@ -538,7 +538,8 @@ func (q *Queries) NPMRemoteSetPackage(ctx context.Context, arg NPMRemoteSetPacka
 
 const nPMRemoteStoredEntry = `-- name: NPMRemoteStoredEntry :many
 SELECT (extract(epoch FROM fetched_at) * 1000000)::bigint AS fetched_us,
-       (upstream_gone_at IS NOT NULL)::boolean AS gone
+       (upstream_gone_at IS NOT NULL)::boolean AS gone,
+       COALESCE(remote_url, '')::text AS remote_url
   FROM remote_cache_entries
  WHERE repo_id = $1::bigint AND path = $2::text COLLATE "C"
    AND variant = 'full' AND kind = 'metadata'
@@ -552,11 +553,13 @@ type NPMRemoteStoredEntryParams struct {
 type NPMRemoteStoredEntryRow struct {
 	FetchedUs int64
 	Gone      bool
+	RemoteUrl string
 }
 
-// The cache entry of the package's stored document as it is now: when it was fetched and
-// whether it is marked gone. Read after the lock of the package's record, so an entry that a
-// concurrent fill has just committed is seen.
+// The cache entry of the package's stored document as it is now: when it was fetched, whether
+// it is marked gone and the repository's address it was asked at, ” for none (Q-REPO-206370).
+// Read after the lock of the package's record, so an entry that a concurrent fill has just
+// committed is seen.
 func (q *Queries) NPMRemoteStoredEntry(ctx context.Context, arg NPMRemoteStoredEntryParams) ([]NPMRemoteStoredEntryRow, error) {
 	rows, err := q.db.Query(ctx, nPMRemoteStoredEntry, arg.RepoID, arg.Name)
 	if err != nil {
@@ -566,7 +569,7 @@ func (q *Queries) NPMRemoteStoredEntry(ctx context.Context, arg NPMRemoteStoredE
 	items := []NPMRemoteStoredEntryRow{}
 	for rows.Next() {
 		var i NPMRemoteStoredEntryRow
-		if err := rows.Scan(&i.FetchedUs, &i.Gone); err != nil {
+		if err := rows.Scan(&i.FetchedUs, &i.Gone, &i.RemoteUrl); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -583,8 +586,9 @@ SELECT (v.version IS NOT NULL)::boolean AS known,
        COALESCE(v.integrity, '')::text AS integrity,
        COALESCE(v.shasum, '')::text AS shasum,
        (e.repo_id IS NOT NULL)::boolean AS doc_stored,
-       COALESCE((extract(epoch FROM e.upstream_gone_at) * 1000000)::bigint, 0)::bigint AS gone_us,
+       COALESCE((extract(epoch FROM CASE WHEN e.gone_remote_url = r.config #>> '{remote,url}' THEN e.upstream_gone_at END) * 1000000)::bigint, 0)::bigint AS gone_us,
        COALESCE(e.expires_at > clock_timestamp()
+                AND e.remote_url = r.config #>> '{remote,url}'
                 AND e.validated_at > COALESCE((SELECT (s.value #>> '{}')::timestamptz FROM system_state s WHERE s.key = 'restored_at'), '-infinity'::timestamptz),
                 false)::boolean AS doc_current,
        COALESCE(r.config #>> '{npm,serveRemovedVersions}', '') = 'false' AS refuse_removed
@@ -614,7 +618,7 @@ type NPMRemoteTarballFactsRow struct {
 }
 
 // Everything the serving of one tarball reads, in one statement (R-NPM-025, R-NPM-026): the version's record, the state of the
-// package document's cache entry (stored, gone, current = not expired and validated after the last restore, Q-NPM-13) and the
+// package document's cache entry (stored, gone by the address the repository has, current = not expired, asked at the address the repository has, and validated after the last restore, Q-NPM-13) and the
 // repository's serveRemovedVersions set to false (refuse_removed; the default serves removed versions, Q-REPO-494). No row: the repository does not exist.
 func (q *Queries) NPMRemoteTarballFacts(ctx context.Context, arg NPMRemoteTarballFactsParams) ([]NPMRemoteTarballFactsRow, error) {
 	rows, err := q.db.Query(ctx, nPMRemoteTarballFacts, arg.Name, arg.Version, arg.RepoID)

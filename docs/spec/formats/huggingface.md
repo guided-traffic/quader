@@ -4391,7 +4391,9 @@ name of a model of which no document was confirmed since the answer. The refs' s
 read on. The model's page goes on showing the name, since the remote goes on answering it.
 
 Not verified: how huggingface.co answers for each kind of deleted name; the tests use this repository's stub, which answers `404`. An
-answer that is neither `404` nor `410` marks nothing, so the commit stays protected. **Applied in the spec:** R-HF-004.
+answer that is neither `404` nor `410` marks nothing, so the commit stays protected, and the answer of another address than the
+repository's counts for none ([Q-REPO-206370](../repositories-and-proxy.md#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at)).
+**Applied in the spec:** R-HF-004.
 
 ## What this does not cover
 

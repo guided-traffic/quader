@@ -673,7 +673,7 @@ func (e *Engine) release(h *kv.FlightHold, o kv.Outcome) {
 // decides and the request has to fetch.
 func (e *Engine) recheck(ctx context.Context, rq Request, st *reqState) (res flightResult, ok bool, err error) {
 	rem := rq.Remote
-	en, found, err := e.getEntry(ctx, rem.id, rq.Path, rq.Variant)
+	en, found, err := e.getEntry(ctx, rem, rq.Path, rq.Variant)
 	if err != nil {
 		return flightResult{}, false, err
 	}
@@ -684,7 +684,8 @@ func (e *Engine) recheck(ctx context.Context, rq Request, st *reqState) (res fli
 		if rq.Kind == Artifact {
 			return flightResult{stored: true}, true, nil
 		}
-		if e.fresh(rem, rq.Path, en, st.restoredAt) || en.ValidatedAt.UnixMicro() != st.firstValidatedUs {
+		// A document stored since the request looked is the flight's answer, unless it is of another address (Q-REPO-206370).
+		if e.fresh(rem, rq.Path, en, st.restoredAt) || !en.moved && en.ValidatedAt.UnixMicro() != st.firstValidatedUs {
 			return flightResult{doc: e.document(en, hitStatus(en.TTL))}, true, nil
 		}
 	}

@@ -202,7 +202,7 @@ func TestR_ANS_056_TheREADMEIsAskedForOncePerCommitOfARoleWithAPage(t *testing.T
 	ctx := context.Background()
 	st := &ansibletest.Store{}
 	role := rows.Role{ID: "16", Owner: "geerlingguy", Name: "pip", Commit: "aaa"}
-	if err := st.PutRoles(ctx, nil, 1, []rows.Role{role}); err != nil {
+	if err := st.PutRoles(ctx, nil, 1, "", []rows.Role{role}); err != nil {
 		t.Fatal(err)
 	}
 	if err := queueRoleReadme(ctx, nil, st, 1, "16", true); err != nil || len(st.RoleJobs) != 0 {
@@ -227,7 +227,7 @@ func TestR_ANS_056_TheREADMEIsAskedForOncePerCommitOfARoleWithAPage(t *testing.T
 		t.Fatalf("a README of the role's commit is asked for again: %v %v", st.RoleJobs, err)
 	}
 	role.Commit = "bbb"
-	if err := st.PutRoles(ctx, nil, 1, []rows.Role{role}); err != nil {
+	if err := st.PutRoles(ctx, nil, 1, "", []rows.Role{role}); err != nil {
 		t.Fatal(err)
 	}
 	if err := queueRoleReadme(ctx, nil, st, 1, "16", true); err != nil || len(st.RoleJobs) != 2 {

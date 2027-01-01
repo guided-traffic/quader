@@ -29,7 +29,8 @@ import (
 // (RemoteApplied.Newer), because a lagging edge answers an older document after the
 // newer one was fetched. Only documents of the same or an unknown time.modified are
 // ordered by fetch time: a stored entry that was fetched later stays (R-REPO-026,
-// RemoteApplied.Superseded). Stale and superseded fills change no row. The versions that
+// RemoteApplied.Superseded), and so are documents of two addresses of the repository,
+// whose time.modified say nothing of each other (Q-REPO-206370). Stale and superseded fills change no row. The versions that
 // went from listed to unlisted write npm.remote.version_removed in this transaction
 // ([removalDetails]), so a duplicate fill finds nothing to report (R-NPM-026).
 func (s *Store) ApplyFill(ctx context.Context, tx meta.Tx, f rows.RemoteFill) (rows.RemoteApplied, error) {
@@ -60,7 +61,7 @@ func (s *Store) ApplyFill(ctx context.Context, tx meta.Tx, f rows.RemoteFill) (r
 		}
 		// A document that is gone is replaced by whatever the upstream serves now.
 		if len(entry) > 0 && !entry[0].Gone {
-			ordered := len(cur) > 0 && !f.DocModified.IsZero() && cur[0].DocModified.Valid
+			ordered := len(cur) > 0 && entry[0].RemoteUrl == f.Upstream && !f.DocModified.IsZero() && cur[0].DocModified.Valid
 			switch {
 			case ordered && f.DocModified.Before(cur[0].DocModified.Time):
 				return rows.RemoteApplied{Stale: true}, nil

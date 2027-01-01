@@ -48,15 +48,18 @@ SELECT e.path::text AS path,
 -- model the model info (infos), the refs (refs) and the model infos at a revision, every path in [lowers, uppers); never the pages of a
 -- listing. A cleanup run's protections of a page of models read them in one statement (storage.md Q-STOR-829), outside a transaction of
 -- the engine, as HuggingFaceStoredDocuments lists them, at most max_rows per model; gone_at is when the upstream answered that a
--- document it once served exists no longer, null while it does.
+-- document it once served exists no longer, null while it does; gone_here is whether the
+-- repository's address answered so (Q-REPO-206370).
 SELECT x.model::text AS model, d.path::text AS path, d.variant::text AS variant, d.validated_at, d.blob_sha256, d.size::bigint AS size,
-       d.upstream_gone_at AS gone_at
+       d.upstream_gone_at AS gone_at, d.gone_here::boolean AS gone_here
   FROM (SELECT unnest(sqlc.arg(models)::text[]) AS model, unnest(sqlc.arg(infos)::text[]) AS info, unnest(sqlc.arg(refs)::text[]) AS refs,
                unnest(sqlc.arg(lowers)::text[]) AS lower, unnest(sqlc.arg(uppers)::text[]) AS upper) x
  CROSS JOIN LATERAL (
-       SELECT e.path, e.variant, e.validated_at, e.blob_sha256, b.size, e.upstream_gone_at
+       SELECT e.path, e.variant, e.validated_at, e.blob_sha256, b.size, e.upstream_gone_at,
+              COALESCE(e.upstream_gone_at IS NOT NULL AND e.gone_remote_url = r.config #>> '{remote,url}', false) AS gone_here
          FROM remote_cache_entries e
          JOIN blobs b ON b.sha256 = e.blob_sha256
+         JOIN repositories r ON r.id = e.repo_id
         WHERE e.repo_id = sqlc.arg(repo_id)::bigint AND e.kind = 'metadata' AND e.variant = ''
           AND (e.path IN (x.info, x.refs) OR (e.path >= x.lower COLLATE "C" AND e.path < x.upper COLLATE "C"))
         ORDER BY e.path, e.variant

@@ -308,7 +308,8 @@ WITH q AS (
      CROSS JOIN q
      WHERE n.repo_id = $5::bigint
        AND n.search_hit IS NOT NULL
-       AND ($6::boolean OR e.upstream_gone_at IS NULL)
+       AND ($6::boolean OR e.upstream_gone_at IS NULL
+            OR e.gone_remote_url IS DISTINCT FROM (SELECT r.config #>> '{remote,url}' FROM repositories r WHERE r.id = $5::bigint))
        AND (q.tsq IS NULL OR n.search_vector @@ q.tsq)
        AND (cardinality($7::text[]) = 0 OR n.search_scope = ANY ($7::text[]))
        AND (cardinality($8::text[]) = 0 OR n.search_keywords && $8::text[])
@@ -337,7 +338,8 @@ type NPMSearchRemoteRow struct {
 	Total   int64
 }
 
-// One page of the matches of a remote repository's stored documents, as NPMSearchLocal.
+// One page of the matches of a remote repository's stored documents, as NPMSearchLocal. A document is gone where the address the
+// repository has answered so (Q-REPO-206370).
 func (q *Queries) NPMSearchRemote(ctx context.Context, arg NPMSearchRemoteParams) ([]NPMSearchRemoteRow, error) {
 	rows, err := q.db.Query(ctx, nPMSearchRemote,
 		arg.RowOffset,

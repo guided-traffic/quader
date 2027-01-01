@@ -426,9 +426,11 @@ func (q *Queries) PyPIRemotePage(ctx context.Context, arg PyPIRemotePageParams) 
 }
 
 const pyPIRemotePageState = `-- name: PyPIRemotePageState :one
-SELECT (e.expires_at > clock_timestamp() OR e.upstream_gone_at IS NOT NULL)::boolean AS current,
+SELECT (COALESCE(e.expires_at > clock_timestamp() AND e.remote_url = r.config #>> '{remote,url}', false)
+        OR COALESCE(e.upstream_gone_at IS NOT NULL AND e.gone_remote_url = r.config #>> '{remote,url}', false))::boolean AS current,
        (extract(epoch FROM e.validated_at) * 1000000)::bigint AS validated_us
   FROM remote_cache_entries e
+  JOIN repositories r ON r.id = e.repo_id
  WHERE e.repo_id = $1::bigint AND e.path = $2::text AND e.variant = '' AND e.kind = 'metadata'
 `
 
@@ -444,8 +446,8 @@ type PyPIRemotePageStateRow struct {
 
 // Whether the project page a remote stores at simple/<project> is current, on the database clock (formats/pypi.md R-PYPI-012,
 // Q-PYPI-64): within the period its expires_at records (cache.metadataTtlSeconds at its validation, shortened by an invalidation), or
-// marked deleted upstream, which the engine serves without asking again (R-REPO-029); and when it was last validated. No row: none is
-// stored.
+// marked deleted upstream, which the engine serves without asking again (R-REPO-029), and in both cases by an answer of the address the
+// repository has (Q-REPO-206370); and when it was last validated. No row: none is stored.
 func (q *Queries) PyPIRemotePageState(ctx context.Context, arg PyPIRemotePageStateParams) (PyPIRemotePageStateRow, error) {
 	row := q.db.QueryRow(ctx, pyPIRemotePageState, arg.RepoID, arg.Path)
 	var i PyPIRemotePageStateRow

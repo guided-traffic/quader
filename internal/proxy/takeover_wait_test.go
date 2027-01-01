@@ -355,7 +355,7 @@ func TestR_REPO_078_AWaitPastTheBoundEnds(t *testing.T) {
 	}{
 		{"what was stored", func(t *testing.T, w *besideWorld) { w.storesElsewhere(t) }, func(r flightResult) bool { return r.negative }},
 		{"the open circuit of the remote", func(_ *testing.T, w *besideWorld) {
-			w.e.state.Set(w.rem.id, &repoState{gone: map[string]string{}, hasOpen: true, openUntil: w.e.now().Add(time.Hour)})
+			w.e.state.Set(w.rem.id, &repoState{gone: map[string]goneMark{}, hasOpen: true, openUntil: w.e.now().Add(time.Hour)})
 		}, func(r flightResult) bool {
 			e, ok := errs.As(r.err)
 			return ok && e.Code == errs.CodeUpstreamAssumedOffline
