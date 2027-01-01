@@ -60,7 +60,7 @@ in runs of the set `go` with the go command 1.27.5 on 2026-12-13; [I] inferred, 
 | The go command asks `<proxy>/sumdb/<name>/supported` of the proxies of its list: on `200` it sends every request to that checksum database through that proxy and never directly; on `404` or `410` (or at `direct`, `off`) it connects to the database itself; on another error verification fails | [V-doc] `modfetch/sumdb.go`; [V-run] go 1.27.5: `404` sent it to `sum.golang.org:443`, `501` failed the check | R-GO-014, Q-GO-44 |
 | `GOSUMDB` with a second field, `<key or known name> <URL>`, makes the go command read the database at that URL alone: it asks no proxy `supported`, never connects to the database's own address, and a `404` there fails the check; `go env -w` keeps the value with its space | [V-doc] `dbDial`, `initBase` of `modfetch/sumdb.go` in 1.27.5; [V-run] go 1.27.5 against a stand-in of a repository on loopback, every other host refused, 2026-12-15 | R-GO-018, Q-GO-43 |
 | A module version is checked against the database only when `go.sum` does not list it and `GONOSUMDB` does not match its path; `GONOSUMDB` and `GONOPROXY` both default to `GOPRIVATE`, and a path `GONOPROXY` matches is fetched from its version control, never from `GOPROXY` | [V-doc] `modfetch/fetch.go`, `cfg/cfg.go` | R-GO-018, Q-GO-17 |
-| A version of `golang.org/toolchain`, a Go toolchain, fetched from a proxy over the network is checked against the database whatever `GOSUMDB`, `GONOSUMDB` and `go.sum` say | [V-doc] `useSumDB` of `modfetch/sumdb.go`, `modfetch/fetch.go` in 1.27.5; [V-run] go 1.27.5 against the format's local repository in memory on loopback, every other host refused, 2026-12-25: with the setup's `GOSUMDB`, the default and `off` it took no toolchain | R-GO-006, R-GO-009, Q-GO-3600 |
+| A version of `golang.org/toolchain`, a Go toolchain, fetched from a proxy over the network is checked against the database `GOSUMDB` names, whatever `GONOSUMDB` and `go.sum` say, and is refused where `GOSUMDB` is `off` | [V-doc] `useSumDB` of `modfetch/sumdb.go`, `modfetch/fetch.go` in 1.27.5; [V-run] go 1.27.5 against the format's local repository in memory on loopback, every other host refused, 2026-12-25: with the setup's `GOSUMDB`, the default and `off` it took no toolchain; go 1.27.5 against a proxy and a database of the test, 2027-01-01: it asked the database `GOSUMDB` named and ran the toolchain, and with `off` it refused it | R-GO-006, R-GO-009, Q-GO-3600 |
 | A zip's `h1:` hash is SHA-256 over the sorted lines `<sha256 hex>  <file name>` of its files (`dirhash.Hash1`); a `.mod`'s the same over the one file `go.mod` | [V-doc] x/mod `sumdb/dirhash` | R-GO-005, R-GO-012 |
 | A module zip: every name below `<module>@<version>/`, each a valid file path, no two equal under case folding, `go.mod` only at the root, at most 500 MiB compressed and 500 MiB uncompressed, `go.mod` and `LICENSE` at most 16 MiB, no link | [V-doc] x/mod `zip` | R-GO-005 |
 | `golang.org/x/mod/zip` imports `os/exec` (for `CreateFromVCS`); `module`, `semver`, `modfile`, `sumdb`, `sumdb/note`, `sumdb/tlog` and `sumdb/dirhash` do not | [V-doc] x/mod v0.44.0 | Q-GO-3 |
@@ -1966,8 +1966,9 @@ Status: **Decided by the development agent on 2026-12-25** (package SRF-TOOLCHAI
 until the owner objects.
 
 Context: a publish of `golang.org/toolchain` answered `201` and stored a zip written anew without its vendored packages (Q-GO-23), which
-no go command takes: it checks a toolchain against the checksum database whatever its settings say, and a local repository relays none
-(Q-GO-42, Q-GO-44). The failure came later, on a developer's machine.
+no go command takes: it checks a toolchain against the checksum database `GOSUMDB` names, also where `GONOSUMDB` leaves another module
+unchecked, and refuses it where `GOSUMDB` is `off`; a local repository relays no database (Q-GO-42, Q-GO-44). The failure came later, on
+a developer's machine.
 
 | Option | For | Against |
 |---|---|---|

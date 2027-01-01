@@ -43,8 +43,8 @@ reads the module and the version from the zip's folder and runs every check of a
 
 ## Go toolchains
 
-The go command downloads a toolchain as a version of the module `golang.org/toolchain` and checks it against the public checksum
-database, whatever `GOSUMDB` and `GONOSUMDB` say. A local repository passes no database through, so it takes no upload of this module
+The go command downloads a toolchain as a version of the module `golang.org/toolchain` and checks it against the checksum database
+`GOSUMDB` names, whatever `GONOSUMDB` says; with `GOSUMDB=off` it refuses it. A local repository passes no database through, so it takes no upload of this module
 (`400 invalid_module`).
 
 | Your site | How it gets toolchains |
