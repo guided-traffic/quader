@@ -371,7 +371,7 @@ func (q *Queries) DebUnreadPackages(ctx context.Context, arg DebUnreadPackagesPa
 }
 
 const debVersionContents = `-- name: DebVersionContents :many
-SELECT b.architecture, b.item_id, COALESCE(c.state, '')::text AS state, COALESCE(c.reason, '')::text AS reason,
+SELECT DISTINCT ON (b.architecture) b.architecture, b.item_id, COALESCE(c.state, '')::text AS state, COALESCE(c.reason, '')::text AS reason,
        COALESCE(c.detail, '')::text AS detail, COALESCE(c.doc_link, '')::text AS doc_link,
        COALESCE(c.file_count, 0)::int AS file_count,
        c.read_at
@@ -379,7 +379,7 @@ SELECT b.architecture, b.item_id, COALESCE(c.state, '')::text AS state, COALESCE
   JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
   LEFT JOIN deb_contents c ON c.item_id = b.item_id
  WHERE b.repo_id = $1::bigint AND b.package = $2::text AND b.version = $3::text
- ORDER BY b.architecture
+ ORDER BY b.architecture, b.item_id
 `
 
 type DebVersionContentsParams struct {
@@ -400,7 +400,7 @@ type DebVersionContentsRow struct {
 }
 
 // The package files of a version in a repository with what the reader kept of each, without the file list and the texts
-// (DebContentsFileList, DebContentsTexts): one row per architecture.
+// (DebContentsFileList, DebContentsTexts): one row per architecture, of the files a remote cached of one the first by its item.
 // state is ” for a file the reader has not read yet.
 func (q *Queries) DebVersionContents(ctx context.Context, arg DebVersionContentsParams) ([]DebVersionContentsRow, error) {
 	rows, err := q.db.Query(ctx, debVersionContents, arg.RepoID, arg.Package, arg.Version)

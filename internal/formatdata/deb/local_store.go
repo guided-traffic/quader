@@ -508,7 +508,8 @@ func (s localStore) CopyFiles(ctx context.Context, repoID int64, pkg, version st
 		list, err := qs.DebCopyFiles(ctx, q.DebCopyFilesParams{RepoID: repoID, Name: pkg, Version: version})
 		for _, r := range list {
 			out = append(out, rows.CopyFile{
-				Path: r.Path, Described: r.Described, Package: r.Package, Version: r.Version, Architecture: r.Architecture, Source: r.Source,
+				Path: r.Path, SHA256: sum32(r.Sha256), Described: r.Described, Package: r.Package, Version: r.Version, Architecture: r.Architecture,
+				Source: r.Source,
 			})
 		}
 		return err

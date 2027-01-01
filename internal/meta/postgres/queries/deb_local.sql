@@ -126,13 +126,14 @@ UPDATE deb_suites SET change_seq = change_seq + 1
 
 -- name: DebViewRows :many
 -- What the package screens show of versions: the files of each, with their control paragraph, the licences of the copyright file the
--- reader of the package file kept (R-DEB-039; none before it read the file).
-SELECT i.version_id, b.architecture, b.control, b.source, COALESCE(c.licenses, '{}')::text[] AS licenses
+-- reader of the package file kept (R-DEB-039; none before it read the file). Of the files a remote cached of one architecture, the first
+-- by its item.
+SELECT DISTINCT ON (i.version_id, b.architecture) i.version_id, b.architecture, b.control, b.source, COALESCE(c.licenses, '{}')::text[] AS licenses
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id
   LEFT JOIN deb_contents c ON c.item_id = b.item_id
  WHERE i.version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND i.trashed_at IS NULL
- ORDER BY i.version_id, b.architecture;
+ ORDER BY i.version_id, b.architecture, b.item_id;
 
 -- name: DebViewCoordinates :many
 SELECT i.version_id, c.suite, c.component
@@ -257,7 +258,7 @@ SELECT DISTINCT i.version_id, substr(e.dir, 7)::text AS suite, split_part(e.inde
 -- name: DebCopyFiles :many
 -- The live files of a version of a local or a remote repository with their rows: the closure of a copy (R-STOR-019, Q-DEB-158). A file a
 -- remote cached that the describe job has not read yet (R-DEB-037) comes without its row.
-SELECT i.path, (b.item_id IS NOT NULL)::boolean AS described, COALESCE(b.package, '')::text AS package,
+SELECT i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, (b.item_id IS NOT NULL)::boolean AS described, COALESCE(b.package, '')::text AS package,
        COALESCE(b.version, '')::text AS version, COALESCE(b.architecture, '')::text AS architecture,
        COALESCE(b.source, '')::text AS source
   FROM packages p
@@ -269,8 +270,15 @@ SELECT i.path, (b.item_id IS NOT NULL)::boolean AS described, COALESCE(b.package
 
 -- name: DebCopyCoordinates :many
 -- The suites and components a package file is listed in, for a copy (Q-DEB-158): a local file's own (deb_coordinates), a cached file's
--- those its upstream's indexes list it in (deb_remote_coordinates, R-DEB-025). An item has rows in one of the two tables only.
+-- those its upstream's indexes list it in (deb_remote_coordinates, R-DEB-025), and those of every other file the remote cached of the same
+-- package, version, architecture and bytes, which the copy stores once. An item has rows in one of the two tables only.
 SELECT suite, component FROM deb_coordinates WHERE item_id = sqlc.arg(item_id)::bigint
 UNION
-SELECT suite, component FROM deb_remote_coordinates WHERE item_id = sqlc.arg(item_id)::bigint
+SELECT c.suite, c.component
+  FROM deb_binaries b
+  JOIN items i ON i.id = b.item_id
+  JOIN deb_binaries same ON same.repo_id = b.repo_id AND same.package = b.package AND same.version = b.version AND same.architecture = b.architecture
+  JOIN items si ON si.id = same.item_id AND si.blob_sha256 = i.blob_sha256 AND si.trashed_at IS NULL
+  JOIN deb_remote_coordinates c ON c.item_id = same.item_id
+ WHERE b.item_id = sqlc.arg(item_id)::bigint
 ORDER BY suite, component;

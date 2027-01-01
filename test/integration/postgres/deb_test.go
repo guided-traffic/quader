@@ -82,6 +82,11 @@ func TestDebMigrations(t *testing.T) {
 		mustExec(t, admin, bin, item, repo)
 		other := f.item(repo, "pool/h/hello/hello_2.10-3_amd64_x.deb", f.blob())
 		wantState(t, admin, "23505", bin, other, repo)
+		// The row of a file a remote cached names its item, and so stands beside another of the same package, version and architecture.
+		const cached = `INSERT INTO quader.deb_binaries (item_id, repo_id, cached_item, package, version, architecture, source, control) VALUES ($1, $2, $3, 'hello', '2.10-3', 'amd64', 'hello', 'Package: hello')`
+		wantState(t, admin, "23514", cached, other, repo, item)
+		mustExec(t, admin, cached, other, repo, other)
+		mustExec(t, admin, `DELETE FROM quader.deb_binaries WHERE item_id = $1`, other)
 		wantState(t, admin, "23514", `INSERT INTO quader.deb_binaries (item_id, repo_id, package, version, architecture, source, control) VALUES ($1, $2, 'p', '1', 'all', 'p', repeat('a', 1048577))`, other, repo)
 
 		const coord = `INSERT INTO quader.deb_coordinates (item_id, repo_id, suite, component) VALUES ($1, $2, $3, $4)`

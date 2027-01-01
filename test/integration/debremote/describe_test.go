@@ -54,7 +54,7 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 		md, _ = a.JSON(t)["metadata"].(map[string]any)
 		return md["maintainer"] != nil
 	})
-	e.st.CopiedOut(e.r, e.admin, "deb", repo, "quader-hello", version)
+	local := e.st.CopiedOut(e.r, e.admin, "deb", repo, "quader-hello", version)
 	// The package's description is its newest version's: the first line of the cached file's Description.
 	if p := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id, e.admin, nil).JSON(t); p["description"] != "prints a fixed line" {
 		t.Errorf("description %v, want the paragraph's first line", p["description"])
@@ -162,11 +162,61 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 		t.Errorf("the description of the cached file made %d requests to the upstream", after-upstream)
 	}
 
-	// The removal of the cached file takes its row.
-	if a := e.st.Do(apiRep, "DELETE", "/api/v1/projects/"+project+"/repositories/"+repo+"/items?path="+url.QueryEscape(path), e.admin, nil); a.Status >= 300 {
-		t.Fatalf("delete the cached file: %d %s", a.Status, a.Body)
+	second := e.secondFile(apiRep, repo, local, path, id, version)
+
+	// The removal of a cached file takes its row, and no other file's.
+	for i, p := range []string{path, second} {
+		if a := e.st.Do(apiRep, "DELETE", "/api/v1/projects/"+project+"/repositories/"+repo+"/items?path="+url.QueryEscape(p), e.admin, nil); a.Status >= 300 {
+			t.Fatalf("delete the cached file %s: %d %s", p, a.Status, a.Body)
+		}
+		eventually(t, 20*time.Second, "the row to go", func() bool { return e.rows("deb_binaries", repo) == int64(1-i) })
 	}
-	eventually(t, 20*time.Second, "the row to go", func() bool { return e.rows("deb_binaries", repo) == 0 })
+}
+
+// secondFile gives the remote a second file of the version and its architecture, as an upstream with a pool for each suite has, and
+// returns its path: each file has its row, the task describe finds none left, the screens name the architecture once, and a copy to
+// the repository local, which holds the first file, adds the suite of the second.
+func (e *denv) secondFile(apiRep *testenv.Replica, repo, local, path, id, version string) string {
+	t := e.t
+	t.Helper()
+	second := "pool/testing/" + path[strings.LastIndexByte(path, '/')+1:]
+	e.st.Exec(`INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size, version_id)
+		SELECT repo_id, $2, 'pool/testing', 'file', blob_sha256, size, version_id FROM items WHERE repo_id = $1 AND path = $3 AND trashed_at IS NULL`,
+		e.repoID(repo), second, path)
+	e.st.Exec(`INSERT INTO deb_remote_coordinates (item_id, repo_id, suite, component)
+		SELECT id, repo_id, 'testing', 'main' FROM items WHERE repo_id = $1 AND path = $2`, e.repoID(repo), second)
+	jobs := func(states string) int64 {
+		return e.st.Number(`SELECT count(*) FROM job WHERE dedup_key IN ($1, $2) AND state::text ~ $3`,
+			debdata.DescribeKey(e.repoID(repo), "quader-hello"), debdata.ContentsKey(e.repoID(repo), "quader-hello"), states)
+	}
+	runTask(t, e, "describe")
+	eventually(t, 30*time.Second, "a row and the contents of each of the two files", func() bool {
+		return e.rows("deb_binaries", repo) == 2 && jobs("queued|running") == 0 &&
+			e.st.Number(`SELECT count(*) FROM deb_contents c JOIN deb_binaries b ON b.item_id = c.item_id WHERE b.repo_id = $1`, e.repoID(repo)) == 2
+	})
+	before := jobs("")
+	runTask(t, e, "describe")
+	if after := jobs(""); after != before {
+		t.Errorf("the task queued %d job(s) for a package whose two files are described", after-before)
+	}
+	for _, doc := range []string{"", "/contents"} {
+		v := e.st.Do(apiRep, "GET", "/api/v1/packages/"+id+"/versions/"+url.PathEscape(version)+doc, e.admin, nil).JSON(t)
+		if md, ok := v["metadata"].(map[string]any); ok {
+			v = md
+		}
+		if got := jsonText(t, v["architectures"]); got != `["amd64"]` {
+			t.Errorf("the architectures of the version%s: %s, want amd64 once", doc, got)
+		}
+	}
+	if a := e.st.Do(e.r, "POST", "/api/v1/projects/"+project+"/repositories/"+repo+"/packages/quader-hello/versions/"+url.PathEscape(version)+"/copy", e.admin,
+		map[string]any{"target": project + "/" + local, "dryRun": false}); a.Status != http.StatusOK || strings.Contains(string(a.Body), `"level":"error"`) {
+		t.Errorf("the copy of the version with two files: %d %s", a.Status, a.Body)
+	}
+	if got := e.st.Text(`SELECT string_agg(c.suite || '/' || c.component, ' ' ORDER BY c.suite) FROM deb_coordinates c JOIN repositories r ON r.id = c.repo_id
+		WHERE r.key = $1`, local); got != "stable/main testing/main" {
+		t.Errorf("the copy is listed in %q, want the suites of both files", got)
+	}
+	return second
 }
 
 // runTask runs a maintenance task as an operator does and returns the result of its job once it succeeded.

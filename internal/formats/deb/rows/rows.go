@@ -143,6 +143,7 @@ type Published struct {
 // false for a file a remote cached whose row the describe job has not written yet (R-DEB-037).
 type CopyFile struct {
 	Path                                   string
+	SHA256                                 [32]byte
 	Described                              bool
 	Package, Version, Architecture, Source string
 }

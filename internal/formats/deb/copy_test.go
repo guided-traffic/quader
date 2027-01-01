@@ -337,6 +337,14 @@ func TestR_DEB_006_ARemotesFilesAreCopiedToTheirCanonicalPoolPaths(t *testing.T)
 		t.Errorf("the refusal queued %q, want the package's description", queued)
 	}
 	queued = nil
+	// Two cached files of one architecture have one place in the target: the same bytes are copied once, other bytes are refused.
+	twice := closurePorts{queued: &queued, files: []rows.CopyFile{ports.files[0], ports.files[0], ports.files[0]}}
+	twice.files[1].Path, twice.files[2].Path, twice.files[2].SHA256 = "pool/testing/a.deb", "pool/testing/b.deb", [32]byte{1}
+	if got, err := f.VersionClosure(ctx, twice, formats.RepoRef{ID: 3, Class: formats.Remote}, v); err != nil || len(got) != 2 || got[0].Refusal != nil || got[1].Source != "pool/testing/b.deb" {
+		t.Errorf("the closure of three files of one architecture: %+v (%v), want the first and the refusal of the other bytes", got, err)
+	} else if e, ok := errs.As(got[1].Refusal); !ok || e.Code != errs.CodeDebVersionExists || len(queued) != 0 {
+		t.Errorf("a second file with other bytes: refusal %v, %q queued, want deb_version_exists and none", got[1].Refusal, queued)
+	}
 	local, err := f.VersionClosure(ctx, ports, formats.RepoRef{ID: 3, Class: formats.Local}, v)
 	if err != nil || local[0].Target != local[0].Source {
 		t.Errorf("a local repository's closure %+v (%v), want its own paths", local, err)

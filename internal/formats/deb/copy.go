@@ -23,7 +23,8 @@ var (
 // upstream's path, which names the upstream's component and is no path of the target's layout, so its file lands where an upload of the
 // same bytes would. A remote's file the describe job has not read yet has no source package and so no path: it is refused, and the
 // version with it, until the job has run (R-DEB-037); the refusal queues that job again (undescribed). A version is copied under its own
-// name and version, both of its control data.
+// name and version, both of its control data. Two files a remote cached of one architecture have one path in the target: the same bytes are
+// copied once, other bytes refused as an upload's.
 func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, v formats.CopyVersion) ([]formats.ClosureItem, error) {
 	if v.TargetPackage != v.Package || v.TargetVersion != v.Version {
 		return nil, errs.E(errs.Unprocessable, errs.CodeRenameNotSupported,
@@ -41,6 +42,7 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no version "+v.Version+" of "+v.Package+".")
 	}
 	out := make([]formats.ClosureItem, 0, len(files))
+	taken := map[string]rows.CopyFile{}
 	for _, c := range files {
 		item := formats.ClosureItem{Source: c.Path, Target: c.Path}
 		switch {
@@ -50,6 +52,16 @@ func (f *Format) VersionClosure(ctx context.Context, ports formats.DataPorts, re
 			}
 		case repo.Class != formats.Local:
 			item.Target = PoolPath(c.Source, c.Package, c.Version, c.Architecture)
+			first, found := taken[item.Target]
+			if found && first.SHA256 == c.SHA256 {
+				continue
+			}
+			if found {
+				item.Refusal = errs.E(errs.Conflict, errs.CodeDebVersionExists, "The source holds "+first.Path+" and "+c.Path+" with different bytes "+
+					"for one package, version and architecture, and the target stores one. Delete one of them in the source and copy the version again.")
+			} else {
+				taken[item.Target] = c
+			}
 		}
 		out = append(out, item)
 	}

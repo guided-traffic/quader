@@ -105,7 +105,7 @@ are expand steps; every table is export class `data` ([tables_deb.go](../../inte
 | Table | Rows |
 |---|---|
 | `deb_suites` | a suite of a local or virtual repository (a virtual one also `inputs` and `checked_at`, the record of its last build): `change_seq` and `built_seq` (revision columns), the published generation, its date and state, `dirty_since` (the first change no build published, Q-DEB-58). Without `published_at` and with nothing due it is a suite a recalculation took away while its files lie in the trash can (Q-DEB-76740) |
-| `deb_binaries`, `deb_coordinates` | a stored package file with its normalized control paragraph (detached from `items` by 00063, Q-DEB-50) and `index_bytes`, its length in an index, and the suites and components it is listed in |
+| `deb_binaries`, `deb_coordinates` | a stored package file with its normalized control paragraph (detached from `items` by 00063, Q-DEB-50) and `index_bytes`, its length in an index, and `cached_item`, the item of a remote's file (00444), and the suites and components it is listed in |
 | `deb_index_sums` | the number and the bytes of the paragraphs the files of an architecture add to a suite's component, the trash included ([00362](../../internal/meta/postgres/migrations/00362_deb_index_sums.sql), Q-DEB-2720) |
 | `deb_generations` | the published and the retained generations of a suite, with the SHA-256 of every index file and the fingerprints that signed it |
 | `deb_contents` | what the reader of a package file's data archive kept (R-DEB-039): the changelog's newest 64 KiB, the copyright and its licences, the target of a linked documentation directory, the file list as a JSON array, or the reason of a refusal; `reader` is the reader's version (`deb.ContentsReader`); the row goes with the file's row of `deb_binaries` by its foreign key |
@@ -213,7 +213,7 @@ A copy or a move of a version (`POST …/packages/<name>/versions/<v>/copy`, `/a
 
 | Hook | Reads | Does |
 |---|---|---|
-| `VersionClosure` | `CopyFiles`: the version's live files with their `deb_binaries` row | one closure item per file; a remote's file goes to `PoolPath(source, package, version, arch)`; an undescribed file is refused, a local one's with `conflict`, a remote's with `not_described_yet` after it queued `deb-remote-describe` again in a transaction of its own (`undescribed`, `RemoteStore.QueueDescribeAgain`, npm.md Q-NPM-132, Q-NPM-133) |
+| `VersionClosure` | `CopyFiles`: the version's live files with their `deb_binaries` row | one closure item per file; a remote's file goes to `PoolPath(source, package, version, arch)`, a second file with that target left out for the same bytes and refused with `deb_version_exists` for others; an undescribed file is refused, a local one's with `conflict`, a remote's with `not_described_yet` after it queued `deb-remote-describe` again in a transaction of its own (`undescribed`, `RemoteStore.QueueDescribeAgain`, npm.md Q-NPM-132, Q-NPM-133) |
 | `OnItemsCopied` | `CopySource`: the source's binary row and coordinates (`deb_coordinates`, or `deb_remote_coordinates` for a cache) | per file the upload's checks (`refuseCopied`; a file without its row as `VersionClosure`'s), `LinkItem` or `InsertVersion`, `RecordUpload` with the source's coordinates (suites and components created, bounds of R-DEB-009, raise, build and contents job queued), `RecordPublished` with `copiedFrom`, the properties |
 
 The target's `dists/` are generated items and never travel: the target's build lists the copy and signs with the target's key (ADR-496).
@@ -527,7 +527,10 @@ reads of the stored blob (`Options.Blobs`, the composition root's `blobRanges`),
 entries that list its path (`DebViewRemoteCoordinates`). `removeCached` deletes the rows of the removed files (`RemoteStore.ForgetCached`) and
 the versions without a file left (`PackageWriter.KeepVersion`, [Q-RPM-70720](../spec/formats/rpm.md#q-rpm-70720--a-cached-version-stays-while-one-of-its-files-is-stored)), and writes the relations of the others again; their packages it reads from the versions, not from the file names (`RemoteStore.PackagesOfVersions`, Q-DEB-17230). The handler is
 built by `startRemoteDescribe` ([wire_remote_describe.go](../../internal/app/wire_remote_describe.go)) on a replica that claims jobs. A file
-the reader refuses, or whose stored object is lost, gets the paragraph of its parsed index row (`cachedParagraph`, Q-DEB-73930). The task `describe`
+the reader refuses, one whose control data names another package or version than the file is stored as, or a package, a version, an
+architecture or a source package no entry of an index has (`rows.ValidEntry`), or one whose stored object is lost, gets the paragraph of its
+parsed index row (`cachedParagraph`, Q-DEB-73930). `cached_item` of the row is the file's item, so two cached files of one version and
+architecture each keep theirs; `DebForgetCachedRow` drops the rows of files the remote holds no more. The task `describe`
 ([internal/packages/remotedescribe](../../internal/packages/remotedescribe/remotedescribe.go)) queues the job for the packages with a file
 without its row (`QueueUndescribed`, `DebUndescribedPackages`), as for npm ([npm.md](npm.md)).
 

@@ -382,6 +382,8 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
   A source file listed in no distribution (a remote's whose index is not read yet) is refused with `deb_distribution_required`, a remote's
   file whose control data the describe job has not read yet with `not_described_yet` (R-DEB-037), and a remote's file an upload would refuse
   with `upload_would_be_refused`, the file and the reason ([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)).
+  Two files a remote holds of one package, version and architecture are copied once, in the suites of both, when their bytes are the same;
+  with other bytes the version is refused with `deb_version_exists`, which names both paths.
 
 Acceptance criteria:
 
@@ -468,7 +470,7 @@ CREATE TABLE deb_suites (                   -- a suite of a local or virtual rep
   PRIMARY KEY (repo_id, suite)
 );
 
-CREATE TABLE deb_binaries (                 -- one row per stored package file of a local repository
+CREATE TABLE deb_binaries (                 -- one row per stored package file of a local repository and per file a remote cached
   item_id        bigint PRIMARY KEY REFERENCES items (id) ON DELETE CASCADE,
   repo_id        bigint NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
   package        text COLLATE "C" NOT NULL,
@@ -477,7 +479,8 @@ CREATE TABLE deb_binaries (                 -- one row per stored package file o
   source         text COLLATE "C" NOT NULL,
   control        text NOT NULL CHECK (octet_length(control) <= 1048576),  -- the normalized paragraph (R-DEB-007)
   index_bytes    bigint NOT NULL DEFAULT 0 CHECK (index_bytes >= 0),       -- its length as an index writes it, with the line after it; 0 for a remote's
-  UNIQUE (repo_id, package, version, architecture)
+  cached_item    bigint NOT NULL DEFAULT 0 CHECK (cached_item IN (0, item_id)),  -- item_id for a remote's file, which has a row of its own (R-DEB-037)
+  UNIQUE (repo_id, package, version, architecture, cached_item)
 );
 CREATE INDEX deb_binaries_source ON deb_binaries (source);  -- the binaries of a source package an advisory names (Q-DEB-149)
 
@@ -1932,17 +1935,21 @@ regularly carries is shown wherever it is present
 - **The job.** The job `deb-remote-describe` (queue `index`, coalesce per repository and package, key
   `deb-describe:<repository id>:<package>`, 5 attempts, 10 minutes) reads, for every live file of the package that has no row yet, the
   ar headers and the control archive of the stored file with ranged reads (no transaction is held while it reads), and writes the row.
-  A file whose control data Quader refuses (one an upload would be refused for, R-DEB-007), or whose stored object is lost, gets the
-  paragraph its parsed index row gives (`Package`, `Version`, the architecture of the index, else of the file name, and the short
-  description), so no file is tried again for ever; its page shows no `Maintainer`, `Depends` or `Homepage`, which the row does
+  A file whose control data Quader refuses (one an upload would be refused for, R-DEB-007), names another package or version than the file
+  is stored as, or names a package, a version, an architecture or a source package no entry of an index has (R-DEB-023), or whose stored
+  object is lost, gets the
+  paragraph its parsed index row gives (`Package`, the `Source` the row names, `Version`, the architecture of the index, else of the file
+  name, and the short description), so no file is tried again for ever and an advisory of its source package finds it
+  ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-009); its page shows no `Maintainer`, `Depends` or `Homepage`, which the row does
   not keep. A file whose control data Quader could not read and that no index lists belongs to the package of its file name and to no
   version: the version in a file name has no epoch and is not taken for one. The fill marks every file it could not read with the property
   `deb.unread`, the code of the upload's refusal, listed or not, and no copy takes it into a local repository ([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)). When another release reads the stored file again and takes it ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)), the
   row is written anew from its own control data. The description reads the file under the bounds of an upload. A file whose stored object is
   lost keeps the description of its index row, and its contents read `no_content`
   ([Q-DEB-73930](#q-deb-73930--a-cached-file-is-described-under-the-uploads-bounds-and-once-where-its-stored-object-is-lost)). Only a blob
-  store that fails makes the job try again. The row of another file of the
-  same package, version and architecture that the repository no longer holds (one fetched again is a new item) is replaced. The row raises
+  store that fails makes the job try again. Every file the repository holds has its own row, two files of one package, version and
+  architecture at two paths of an upstream included (an upstream with a pool for each suite); the row of such a file that it no longer
+  holds (one fetched again is a new item) goes. The screens show one file for each architecture, the one cached first. The row raises
   the package's revision ([bastion.md](../bastion.md) R-BAS-105).
 - **When it runs.** The commit of a cached package file queues it in the fill's transaction (R-DEB-022); the row exists seconds later,
   longer while the queue `index` is busy. Until then the version is listed without its control fields, and a package page that is
@@ -1966,6 +1973,11 @@ Acceptance criteria:
   (unit, `TestR_DEB_037_AVersionLeavesTheListWithItsCachedFileWhateverTheFileIsCalled`; integration, `versionsGo` in `debremote`).
 - The paragraph of a refused file, of one without an index row and the error that is tried again
   (`TestR_DEB_037_ACachedFileIsDescribedOnceWhateverIsReadable`, unit).
+- A cached file whose control data names another package or version than it is stored as, or a package, a version, an architecture or a
+  source package outside the grammar of an entry, is described by its index row, with the source package the row
+  names (`TestR_DEB_037_ACachedFilesNamesAreThoseOfAnEntry`, unit).
+- A remote that holds two files of one version and architecture describes both, the task `describe` then queues nothing for the package,
+  and a copy stores the bytes once, in the suites of both files (`TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph`).
 
 ### R-DEB-038 · A version shows its relations, its long description and its package facts
 Priority: **P1** · Covers: PKG-DEB-010

@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/debfile"
+	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -185,8 +186,8 @@ func (s *Store) DescribeCached(ctx context.Context, repoID int64, pkg string) er
 	})
 }
 
-// putCached writes the row of a cached file of the package in place of the row of another file of the same version and architecture, and
-// raises the package when it wrote one: the item, then the package, then the rows. A file gone meanwhile changes nothing.
+// putCached writes the row of a cached file of the package in place of the rows of files of the same version and architecture the remote
+// holds no more, and raises the package when it wrote one: the item, then the package, then the rows. A file gone meanwhile changes nothing.
 func (s *Store) putCached(ctx context.Context, pkg string, row q.DebPutCachedRowParams) error {
 	return s.remoteStore.readTx(ctx, nil, func(tx meta.Tx, qs *q.Queries) error {
 		held, err := qs.DebHoldCachedFile(ctx, q.DebHoldCachedFileParams{ItemID: row.ItemID, RepoID: row.RepoID})
@@ -227,12 +228,14 @@ func describeFile(ctx context.Context, blobs BlobRanges, f q.DebDescribeFilesRow
 var errNoBlob error = errs.E(errs.Unprocessable, errs.CodeDebInvalidArchive, "The cached file has no stored content.")
 
 // cachedParagraph is the row of a cached file: the paragraph of its control archive, or, when the reader refused the file (untrusted.UnreadCode:
-// a package an upload would be refused for, a lost object), the paragraph its parsed index row gives: Package and Version of its version,
-// the architecture of the index (else of the file name) and the short description. Any other error (a blob store that fails, whatever its
-// code) is returned, and the job tries again.
+// a package an upload would be refused for, a lost object), or its Package and Version are not those the file is stored as, or its Package,
+// Version, Architecture or Source is none an entry of an index has (rows.ValidEntry), the paragraph its parsed index row gives: Package and
+// Version of its version, the Source the row names, the architecture of the index (else of the file name) and the short description. Any
+// other error (a blob store that fails, whatever its code) is returned, and the job tries again.
 func cachedParagraph(f q.DebDescribeFilesRow, p *debfile.Package, readErr error) (q.DebPutCachedRowParams, error) {
 	if readErr == nil {
-		if control, err := p.Control.Bytes(); err == nil {
+		if control, err := p.Control.Bytes(); err == nil && p.Name == f.Package && p.Version == f.Version &&
+			rows.ValidEntry(p.Name, p.Version, p.Architecture) && rows.ValidEntryName(p.Source) {
 			return q.DebPutCachedRowParams{
 				Package: p.Name, Version: p.Version, Architecture: p.Architecture, Source: p.Source, Control: string(control),
 			}, nil
@@ -246,12 +249,17 @@ func cachedParagraph(f q.DebDescribeFilesRow, p *debfile.Package, readErr error)
 		arch = base[strings.LastIndexByte(base, '_')+1:]
 	}
 	line := func(v string) string { return strings.Join(strings.Fields(v), " ") }
-	control := "Package: " + line(f.Package) + "\nVersion: " + line(f.Version) + "\nArchitecture: " + line(arch) + "\n"
+	control, source := "Package: "+line(f.Package)+"\n", f.Package
+	if s := line(f.Source); s != "" {
+		control += "Source: " + s + "\n"
+		source, _, _ = strings.Cut(s, " ") // the name, without the version in parentheses
+	}
+	control += "Version: " + line(f.Version) + "\nArchitecture: " + line(arch) + "\n"
 	if d := line(f.Description); d != "" {
 		control += "Description: " + d + "\n"
 	}
 	return q.DebPutCachedRowParams{
-		Package: f.Package, Version: f.Version, Architecture: line(arch), Source: f.Package, Control: control,
+		Package: f.Package, Version: f.Version, Architecture: line(arch), Source: source, Control: control,
 	}, nil
 }
 

@@ -2684,8 +2684,8 @@ of `scripts.Put` outside `internal/packages`.
 [`packages.Describe`](../../internal/packages/describe.go): it locks the package's row, writes the format's rows, and raises `rev_seq` only
 when they changed ([R-BAS-105](../spec/bastion.md#r-bas-105--when-the-builder-runs-triggers-the-hourly-reconciliation-by-fingerprints)).
 npm's and Debian's jobs, which depend on the file they read, hold its row of `items` `FOR SHARE` before that. The Debian job then deletes the
-`deb_binaries` rows of other files of the same package, version and architecture, each with its row of `deb_contents` by the cascade, and
-writes the file's own row and the version's relations. OCI, NuGet and Ansible touch no item and start at the package's row. The second
+`deb_binaries` rows of files of the same package, version and architecture the remote holds no more, each with its row of `deb_contents` by
+the cascade, and writes the file's own row and the version's relations. OCI, NuGet and Ansible touch no item and start at the package's row. The second
 read of a marked file ([`reread.Files`](../../internal/packages/reread/reread.go)) holds the item and raises last
 ([`packages.Raise`](../../internal/packages/describe.go)).
 
@@ -2897,3 +2897,11 @@ first. Kit check 11 holds every format's versions to it.
 `issuer` (512) in bytes
 ([Q-SIG-125110](../spec/signatures.md#q-sig-125110--the-value-of-a-block-holds-every-key-identifier-of-a-signature-in-bytes)). Expand phase
 only, nothing is filled.
+
+## A row for every cached Debian file (00444)
+
+[00444_deb_cached_rows](../../internal/meta/postgres/migrations/00444_deb_cached_rows.sql) adds `deb_binaries.cached_item`, the file's item in a
+remote repository and 0 in a local one, and puts it behind the unique key of repository, package, version and architecture: a local
+repository stores one file of an architecture, a remote keeps a row for each file it holds
+([R-DEB-037](../spec/formats/debian.md#r-deb-037--a-package-file-a-remote-cached-is-described-by-its-control-paragraph)). The rows of remotes
+are filled in the step.

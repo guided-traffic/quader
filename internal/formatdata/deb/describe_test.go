@@ -127,6 +127,47 @@ func controlEntries(t *testing.T, n int) []byte {
 	return arOf(arFile{"debian-binary", []byte("2.0\n")}, arFile{"control.tar", tarOf(t, text, names...)}, arFile{"data.tar", tarOf(t, "")})
 }
 
+// TestR_DEB_037_ACachedFilesNamesAreThoseOfAnEntry: a file is described by its own control data where that names the package and the version
+// the file is stored as, and an architecture and a source package an index lists; any other file by its index row, with the source package
+// that row names. Unit, microseconds.
+func TestR_DEB_037_ACachedFilesNamesAreThoseOfAnEntry(t *testing.T) {
+	f := q.DebDescribeFilesRow{
+		Path: "pool/h/hello.deb", Package: "hello", Version: "2.10-3", Architecture: "amd64", Description: "prints", Source: "hello-src (2.10-2)",
+	}
+	long := strings.Repeat("1", 129)
+	for _, c := range []struct {
+		name, version, arch, source string
+		own                         bool
+	}{
+		{"hello", "2.10-3", "amd64", "hello-src", true},
+		{"hello", "2.10-3", "amd64", long, false},
+		{"a" + long, "2.10-3", "amd64", "hello", false},
+		{"hello", long, "amd64", "hello", false},
+		{"hello", "2.10-3", "a" + long, "hello", false},
+		{"openssl", "3.0-1", "amd64", "openssl", false},
+		{"openssl", "2.10-3", "amd64", "openssl", false},
+		{"hello", "2.10-4", "amd64", "hello", false},
+	} {
+		para, err := control.Parse([]byte("Package: " + c.name + "\nSource: " + c.source + "\nVersion: " + c.version + "\nArchitecture: " + c.arch + "\nMaintainer: A <a@example.invalid>\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		source, line := "hello-src", "\nSource: hello-src (2.10-2)\n"
+		if c.own {
+			source, line = c.source, "\nSource: "+c.source+"\n"
+		}
+		row, err := cachedParagraph(f, &debfile.Package{Name: c.name, Version: c.version, Architecture: c.arch, Source: c.source, Control: para}, nil)
+		if err != nil || row.Package != "hello" || row.Version != "2.10-3" || row.Architecture != "amd64" || row.Source != source ||
+			strings.Contains(row.Control, "Maintainer") != c.own || !strings.Contains(row.Control, line) {
+			t.Errorf("%.20s %.20s %.20s of %.20s: %+v, %v, want the file's own paragraph: %v", c.name, c.version, c.arch, c.source, row, err, c.own)
+		}
+	}
+	f.Source = ""
+	if row, err := cachedParagraph(f, nil, errNoBlob); err != nil || row.Source != "hello" || strings.Contains(row.Control, "Source:") {
+		t.Errorf("an index row that names no source package: %+v, %v, want the package's own name and no field", row, err)
+	}
+}
+
 // TestR_DEB_037_ACachedFileIsReadUnderTheUploadsBounds: a control archive with as many entries as an upload may have is read, one with an
 // entry more is described by the index row, as the upload refuses it. Unit, milliseconds, about 1 MB built in memory.
 func TestR_DEB_037_ACachedFileIsReadUnderTheUploadsBounds(t *testing.T) {

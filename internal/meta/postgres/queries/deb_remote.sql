@@ -532,15 +532,16 @@ SELECT DISTINCT r.dir, r.document, r.sha256, r.release_date, COALESCE(r.verified
 -- name: DebDescribeFiles :many
 -- The live package files a remote repository cached of a package that have no row of deb_binaries yet (R-DEB-037): the files of its
 -- live versions, with their blobs, for the job deb-remote-describe to read the control paragraph of, and what the parsed index row of
--- the file's path says (the paragraph of a file whose control archive Quader refuses is made from it).
+-- the file's path says, its Source included (the paragraph of a file whose control archive Quader refuses is made from it).
 SELECT i.id AS item_id, i.path::text AS path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
        p.name::text AS package, pv.version::text AS version,
-       COALESCE(e.architecture, '')::text AS architecture, COALESCE(e.description, '')::text AS description
+       COALESCE(e.architecture, '')::text AS architecture, COALESCE(e.description, '')::text AS description,
+       COALESCE(e.source, '')::text AS source
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'deb'
   JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
   JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file'
-  LEFT JOIN LATERAL (SELECT x.architecture, x.description FROM deb_remote_entries x
+  LEFT JOIN LATERAL (SELECT x.architecture, x.description, x.source FROM deb_remote_entries x
                        JOIN deb_remote_indexes l ON l.repo_id = x.repo_id AND l.dir = x.dir AND l.path = x.index_path AND l.generation = x.generation
                       WHERE x.repo_id = p.repo_id AND x.path = i.path::text
                       ORDER BY x.dir, x.index_path LIMIT 1) e ON true
@@ -554,18 +555,19 @@ SELECT i.id AS item_id, i.path::text AS path, COALESCE(i.blob_sha256, ''::bytea)
 SELECT id FROM items WHERE id = sqlc.arg(item_id)::bigint AND repo_id = sqlc.arg(repo_id)::bigint AND trashed_at IS NULL FOR SHARE;
 
 -- name: DebForgetCachedRow :execrows
--- Drops the row of another file of the same package, version and architecture a remote repository holds no more (a file fetched again
--- is a new item), so that the row of the file that is cached now takes its place (R-DEB-037).
-DELETE FROM deb_binaries
- WHERE repo_id = sqlc.arg(repo_id)::bigint AND package = sqlc.arg(package)::text AND version = sqlc.arg(version)::text
-   AND architecture = sqlc.arg(architecture)::text AND item_id <> sqlc.arg(item_id)::bigint;
+-- Drops the rows of other files of the same package, version and architecture a remote repository holds no more (a file fetched again
+-- is a new item). A file it still holds keeps its row: an upstream may list one version at two paths (R-DEB-037).
+DELETE FROM deb_binaries b
+ WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.package = sqlc.arg(package)::text AND b.version = sqlc.arg(version)::text
+   AND b.architecture = sqlc.arg(architecture)::text AND b.item_id <> sqlc.arg(item_id)::bigint
+   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = b.item_id AND i.trashed_at IS NULL);
 
 -- name: DebPutCachedRow :execrows
 -- The row of a package file a remote repository cached (R-DEB-037): its normalized control paragraph, as a local file's (R-DEB-007).
 -- A remote file has no row of deb_coordinates: the suites and components of a cached file are the indexes that list it
 -- (DebViewRemoteCoordinates), and nothing builds an index of a remote. A file gone or trashed meanwhile gets no row.
-INSERT INTO deb_binaries (item_id, repo_id, package, version, architecture, source, control)
-SELECT i.id, i.repo_id, sqlc.arg(package)::text, sqlc.arg(version)::text, sqlc.arg(architecture)::text, sqlc.arg(source)::text,
+INSERT INTO deb_binaries (item_id, repo_id, cached_item, package, version, architecture, source, control)
+SELECT i.id, i.repo_id, i.id, sqlc.arg(package)::text, sqlc.arg(version)::text, sqlc.arg(architecture)::text, sqlc.arg(source)::text,
        sqlc.arg(control)::text
   FROM items i
  WHERE i.id = sqlc.arg(item_id)::bigint AND i.repo_id = sqlc.arg(repo_id)::bigint AND i.trashed_at IS NULL

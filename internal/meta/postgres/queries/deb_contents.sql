@@ -43,9 +43,9 @@ SELECT p.id, p.repo_id, p.name
 
 -- name: DebVersionContents :many
 -- The package files of a version in a repository with what the reader kept of each, without the file list and the texts
--- (DebContentsFileList, DebContentsTexts): one row per architecture.
+-- (DebContentsFileList, DebContentsTexts): one row per architecture, of the files a remote cached of one the first by its item.
 -- state is '' for a file the reader has not read yet.
-SELECT b.architecture, b.item_id, COALESCE(c.state, '')::text AS state, COALESCE(c.reason, '')::text AS reason,
+SELECT DISTINCT ON (b.architecture) b.architecture, b.item_id, COALESCE(c.state, '')::text AS state, COALESCE(c.reason, '')::text AS reason,
        COALESCE(c.detail, '')::text AS detail, COALESCE(c.doc_link, '')::text AS doc_link,
        COALESCE(c.file_count, 0)::int AS file_count,
        c.read_at
@@ -53,7 +53,7 @@ SELECT b.architecture, b.item_id, COALESCE(c.state, '')::text AS state, COALESCE
   JOIN items i ON i.id = b.item_id AND i.trashed_at IS NULL
   LEFT JOIN deb_contents c ON c.item_id = b.item_id
  WHERE b.repo_id = sqlc.arg(repo_id)::bigint AND b.package = sqlc.arg(package)::text AND b.version = sqlc.arg(version)::text
- ORDER BY b.architecture;
+ ORDER BY b.architecture, b.item_id;
 
 -- name: DebContentsTexts :many
 -- The changelog and the copyright file the reader kept of one package file, with the copyright's licences; no row for a file it has not

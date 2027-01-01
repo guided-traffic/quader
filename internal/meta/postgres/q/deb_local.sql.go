@@ -395,7 +395,13 @@ func (q *Queries) DebCoordinatesOf(ctx context.Context, itemID int64) ([]DebCoor
 const debCopyCoordinates = `-- name: DebCopyCoordinates :many
 SELECT suite, component FROM deb_coordinates WHERE item_id = $1::bigint
 UNION
-SELECT suite, component FROM deb_remote_coordinates WHERE item_id = $1::bigint
+SELECT c.suite, c.component
+  FROM deb_binaries b
+  JOIN items i ON i.id = b.item_id
+  JOIN deb_binaries same ON same.repo_id = b.repo_id AND same.package = b.package AND same.version = b.version AND same.architecture = b.architecture
+  JOIN items si ON si.id = same.item_id AND si.blob_sha256 = i.blob_sha256 AND si.trashed_at IS NULL
+  JOIN deb_remote_coordinates c ON c.item_id = same.item_id
+ WHERE b.item_id = $1::bigint
 ORDER BY suite, component
 `
 
@@ -405,7 +411,8 @@ type DebCopyCoordinatesRow struct {
 }
 
 // The suites and components a package file is listed in, for a copy (Q-DEB-158): a local file's own (deb_coordinates), a cached file's
-// those its upstream's indexes list it in (deb_remote_coordinates, R-DEB-025). An item has rows in one of the two tables only.
+// those its upstream's indexes list it in (deb_remote_coordinates, R-DEB-025), and those of every other file the remote cached of the same
+// package, version, architecture and bytes, which the copy stores once. An item has rows in one of the two tables only.
 func (q *Queries) DebCopyCoordinates(ctx context.Context, itemID int64) ([]DebCopyCoordinatesRow, error) {
 	rows, err := q.db.Query(ctx, debCopyCoordinates, itemID)
 	if err != nil {
@@ -427,7 +434,7 @@ func (q *Queries) DebCopyCoordinates(ctx context.Context, itemID int64) ([]DebCo
 }
 
 const debCopyFiles = `-- name: DebCopyFiles :many
-SELECT i.path, (b.item_id IS NOT NULL)::boolean AS described, COALESCE(b.package, '')::text AS package,
+SELECT i.path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, (b.item_id IS NOT NULL)::boolean AS described, COALESCE(b.package, '')::text AS package,
        COALESCE(b.version, '')::text AS version, COALESCE(b.architecture, '')::text AS architecture,
        COALESCE(b.source, '')::text AS source
   FROM packages p
@@ -446,6 +453,7 @@ type DebCopyFilesParams struct {
 
 type DebCopyFilesRow struct {
 	Path         string
+	Sha256       []byte
 	Described    bool
 	Package      string
 	Version      string
@@ -466,6 +474,7 @@ func (q *Queries) DebCopyFiles(ctx context.Context, arg DebCopyFilesParams) ([]D
 		var i DebCopyFilesRow
 		if err := rows.Scan(
 			&i.Path,
+			&i.Sha256,
 			&i.Described,
 			&i.Package,
 			&i.Version,
@@ -1191,12 +1200,12 @@ func (q *Queries) DebViewRemoteCoordinates(ctx context.Context, versionIds []int
 }
 
 const debViewRows = `-- name: DebViewRows :many
-SELECT i.version_id, b.architecture, b.control, b.source, COALESCE(c.licenses, '{}')::text[] AS licenses
+SELECT DISTINCT ON (i.version_id, b.architecture) i.version_id, b.architecture, b.control, b.source, COALESCE(c.licenses, '{}')::text[] AS licenses
   FROM deb_binaries b
   JOIN items i ON i.id = b.item_id
   LEFT JOIN deb_contents c ON c.item_id = b.item_id
  WHERE i.version_id = ANY($1::bigint[]) AND i.trashed_at IS NULL
- ORDER BY i.version_id, b.architecture
+ ORDER BY i.version_id, b.architecture, b.item_id
 `
 
 type DebViewRowsRow struct {
@@ -1208,7 +1217,8 @@ type DebViewRowsRow struct {
 }
 
 // What the package screens show of versions: the files of each, with their control paragraph, the licences of the copyright file the
-// reader of the package file kept (R-DEB-039; none before it read the file).
+// reader of the package file kept (R-DEB-039; none before it read the file). Of the files a remote cached of one architecture, the first
+// by its item.
 func (q *Queries) DebViewRows(ctx context.Context, versionIds []int64) ([]DebViewRowsRow, error) {
 	rows, err := q.db.Query(ctx, debViewRows, versionIds)
 	if err != nil {

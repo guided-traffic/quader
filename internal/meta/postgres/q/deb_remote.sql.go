@@ -33,12 +33,13 @@ func (q *Queries) DebDeleteCachedRows(ctx context.Context, arg DebDeleteCachedRo
 const debDescribeFiles = `-- name: DebDescribeFiles :many
 SELECT i.id AS item_id, i.path::text AS path, COALESCE(i.blob_sha256, ''::bytea)::bytea AS sha256, COALESCE(i.size, 0)::bigint AS size,
        p.name::text AS package, pv.version::text AS version,
-       COALESCE(e.architecture, '')::text AS architecture, COALESCE(e.description, '')::text AS description
+       COALESCE(e.architecture, '')::text AS architecture, COALESCE(e.description, '')::text AS description,
+       COALESCE(e.source, '')::text AS source
   FROM packages p
   JOIN repositories r ON r.id = p.repo_id AND r.class = 'remote' AND r.format = 'deb'
   JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
   JOIN items i ON i.version_id = pv.id AND i.trashed_at IS NULL AND i.kind = 'file'
-  LEFT JOIN LATERAL (SELECT x.architecture, x.description FROM deb_remote_entries x
+  LEFT JOIN LATERAL (SELECT x.architecture, x.description, x.source FROM deb_remote_entries x
                        JOIN deb_remote_indexes l ON l.repo_id = x.repo_id AND l.dir = x.dir AND l.path = x.index_path AND l.generation = x.generation
                       WHERE x.repo_id = p.repo_id AND x.path = i.path::text
                       ORDER BY x.dir, x.index_path LIMIT 1) e ON true
@@ -61,11 +62,12 @@ type DebDescribeFilesRow struct {
 	Version      string
 	Architecture string
 	Description  string
+	Source       string
 }
 
 // The live package files a remote repository cached of a package that have no row of deb_binaries yet (R-DEB-037): the files of its
 // live versions, with their blobs, for the job deb-remote-describe to read the control paragraph of, and what the parsed index row of
-// the file's path says (the paragraph of a file whose control archive Quader refuses is made from it).
+// the file's path says, its Source included (the paragraph of a file whose control archive Quader refuses is made from it).
 func (q *Queries) DebDescribeFiles(ctx context.Context, arg DebDescribeFilesParams) ([]DebDescribeFilesRow, error) {
 	rows, err := q.db.Query(ctx, debDescribeFiles, arg.RepoID, arg.Package)
 	if err != nil {
@@ -84,6 +86,7 @@ func (q *Queries) DebDescribeFiles(ctx context.Context, arg DebDescribeFilesPara
 			&i.Version,
 			&i.Architecture,
 			&i.Description,
+			&i.Source,
 		); err != nil {
 			return nil, err
 		}
@@ -96,9 +99,10 @@ func (q *Queries) DebDescribeFiles(ctx context.Context, arg DebDescribeFilesPara
 }
 
 const debForgetCachedRow = `-- name: DebForgetCachedRow :execrows
-DELETE FROM deb_binaries
- WHERE repo_id = $1::bigint AND package = $2::text AND version = $3::text
-   AND architecture = $4::text AND item_id <> $5::bigint
+DELETE FROM deb_binaries b
+ WHERE b.repo_id = $1::bigint AND b.package = $2::text AND b.version = $3::text
+   AND b.architecture = $4::text AND b.item_id <> $5::bigint
+   AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = b.item_id AND i.trashed_at IS NULL)
 `
 
 type DebForgetCachedRowParams struct {
@@ -109,8 +113,8 @@ type DebForgetCachedRowParams struct {
 	ItemID       int64
 }
 
-// Drops the row of another file of the same package, version and architecture a remote repository holds no more (a file fetched again
-// is a new item), so that the row of the file that is cached now takes its place (R-DEB-037).
+// Drops the rows of other files of the same package, version and architecture a remote repository holds no more (a file fetched again
+// is a new item). A file it still holds keeps its row: an upstream may list one version at two paths (R-DEB-037).
 func (q *Queries) DebForgetCachedRow(ctx context.Context, arg DebForgetCachedRowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, debForgetCachedRow,
 		arg.RepoID,
@@ -157,8 +161,8 @@ func (q *Queries) DebHoldCachedFile(ctx context.Context, arg DebHoldCachedFilePa
 }
 
 const debPutCachedRow = `-- name: DebPutCachedRow :execrows
-INSERT INTO deb_binaries (item_id, repo_id, package, version, architecture, source, control)
-SELECT i.id, i.repo_id, $1::text, $2::text, $3::text, $4::text,
+INSERT INTO deb_binaries (item_id, repo_id, cached_item, package, version, architecture, source, control)
+SELECT i.id, i.repo_id, i.id, $1::text, $2::text, $3::text, $4::text,
        $5::text
   FROM items i
  WHERE i.id = $6::bigint AND i.repo_id = $7::bigint AND i.trashed_at IS NULL

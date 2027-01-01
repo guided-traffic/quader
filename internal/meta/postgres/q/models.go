@@ -1229,6 +1229,7 @@ type DebBinary struct {
 	Source       string
 	Control      string
 	IndexBytes   int64
+	CachedItem   int64
 }
 
 type DebContent struct {
