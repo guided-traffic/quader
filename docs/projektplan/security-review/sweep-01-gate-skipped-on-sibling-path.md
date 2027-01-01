@@ -236,8 +236,8 @@ exposure matrix beyond the remote handlers, stands under Not covered.
   files answers `404`. The suspicion about the signature lists held: the builder's test failed on every surface named here.
   Covered too are a signature's original and the signature gate's preview and releases. An instance auditor and a security
   administrator without `manage` no longer see these rows either, as Q-CUR-283 decided. Not run: a real remote with an open
-  request; the unit tests use fakes for what is withheld. What stays is H-5032 (SRF-IMAGEWITHHELD-1): a layer of an image names
-  no tag, so it is shown by its digest while another tag of its image is delivered.
+  request; the unit tests use fakes for what is withheld. A layer
+  of an image names no tag; since chain 89 it is withheld unless a delivered tag holds it (SRF-IMAGEWITHHELD-1).
 - **Module:** Sweep: A read or serve gate is applied on the main route and missing on a sibling path to the same
   bytes or names
 - **Location:** `internal/api/v1/malware_api.go:308` (`ListMalwareFinds`), `:380` (`malwareFindsPage`), `:212`

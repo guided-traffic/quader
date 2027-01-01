@@ -173,7 +173,9 @@ H-325, H-625, H-728, H-1039, H-1044, H-4110, H-4238, H-4805, H-4881, H-4955, H-5
 1,162; chain 87 removes H-4673, H-4983 and H-5101, adds H-5281, H-5282 and H-5283, and narrows or amends H-386, H-814, H-2282,
 H-2480, H-3385, H-3630, H-4003, H-4580, H-4685, H-4852, H-5002, H-5018, H-5065, H-5120, H-5213 and H-5214, which left 1,162;
 chain 88 removes H-2497, H-4578, H-4925 and H-4930, adds H-5284, narrows H-4173, H-5042 and H-5218, each with a new title, and
-amends H-133, H-294, H-568, H-851, H-1173, H-1196, H-4355, H-4852, H-4974, H-5026, H-5085 and H-5204, which leaves 1,159.
+amends H-133, H-294, H-568, H-851, H-1173, H-1196, H-4355, H-4852, H-4974, H-5026, H-5085 and H-5204, which left 1,159; chain 89
+removes H-5032, adds H-5290 and H-5296, and amends H-385, H-1170, H-1724, H-2276, H-2492, H-2493, H-3701, H-4036, H-4305,
+H-4853, H-4986, H-5081, H-5110, H-5126 and H-5210, which leaves 1,160.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -202,14 +204,15 @@ lane, with this plan's packages alone:
 | Lane | Order |
 |---|---|
 | CI and tests | GAP-64: its two tests landed with chain 68, GitHub's image proxy was measured on 2027-01-01, and the measurement at the public registries waits |
-| Malware, models, images, advisories | GAP-43b, a measurement that needs a quiet host |
+| Malware, models, images, advisories | GAP-43b: measured on 2027-01-01; whether the edge's default rises is left |
 
 **In work:** GAP-64. Its first part, GAP-64a, landed with chain 68: two tests, the alert of the Sentinels in the nightly run and
 Podman through a mirror with a path in the OCI set. The OCI leg of the push has shown the second; the set `alerts` of the next
-nightly shows the first. GAP-43 counts as landed only with the measurement GAP-43b, which waits for a quiet host. GAP-64 counts
-as landed with both its parts. Of GAP-64b's two measurements the one of the image proxy was taken on 2027-01-01 and closed
-H-2497; the one at the public registries (H-2264) waits until measurements run again, after the run. GAP-22b was started on
-2026-12-27 and is not built, by the deciding agent's decision of that day ([its row](#decided-by-the-development-agent)).
+nightly shows the first. GAP-43 counts as landed only with GAP-43b: its measurement was taken on 2027-01-01 (chain 89), and
+whether the edge's default rises with it is left. GAP-64 counts as landed with both its parts. Of GAP-64b's two measurements the
+one of the image proxy was taken on 2027-01-01 and closed H-2497; the one at the public registries (H-2264) waits until
+measurements run again, after the run. GAP-22b was started on 2026-12-27 and is not built, by the deciding agent's decision of
+that day ([its row](#decided-by-the-development-agent)).
 
 **Decided by the deciding agent on 2026-12-28:** the frames of GAP-91, GAP-92, GAP-93, GAP-94 and GAP-97; what each of those
 left says stands in [its section](#f--from-the-triage-of-2026-12-26), and no question of them waits for the owner. GAP-93
@@ -611,7 +614,8 @@ Three small Bastion and limits fixes.
   SRF-SPELLEDGUARD-1: it closes H-2544. A rule on the virtual repository is read, for each member, in that member's own names,
   and a claim and a pin rule named an image as it is typed until SRF-SPELLEDCLAIM-1 (`H-5198`; `H-5203` is closed with chain
   72). A [question for the owner](../open.md#4--waiting-for-the-owner) belongs to it and holds nothing back.
-- **Left, GAP-43b:** the measurement, on a quiet host.
+- **Left, of GAP-43b:** whether the edge's default rises. The measurement was taken on 2027-01-01 (chain 89): the restore passes, and its
+  busiest second, 3,048 requests cold and 3,282 warm, lies above the default of 2,500, which each replica of the edge counts on its own.
 - **Change, as planned:** A virtual OCI repository decides an official image's short name as the one package `library/<name>` when a member is a Docker Hub remote (Q-OCI-279). The limits' writer caps the RateLimit `t` at the format's `Retry-After` cap. One measurement, run once on a quiet host and written into the page: a signed-in `dotnet restore` of 1,000 packages through a Bastion behind its edge; the default rises if it passes 2,500 a second.
 - **Files:** `internal/formats/oci/` (the virtual's decision), `internal/bastionmain/shape.go`, `internal/limits/httplimit/httplimit.go`, `deploy/helm/quader-bastion/values.yaml`; spec `bastion.md`, `formats/oci.md`; `docs/developer/bastion.md`.
 - **Tests:** unit (ms) each; the measurement is no test (about 10 minutes once; it counts as a builder while it loads the host).

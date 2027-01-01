@@ -6,6 +6,14 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 An entry whose result reaches the spec moves there and is deleted here. What the [decision pipeline](decision-pipeline.md) decided
 without him stands here the same way until its package writes the decision block; those entries say so in their title.
 
+## 2027-01-01 · The status badges take the usual shape of a badge
+
+Quader's badge in a README stood apart from the badges beside it. The owner saw rendered sheets of three looks and took the
+usual shape in the darker colours: "Die dunkleren Töne, Form passt so". It replaces the look he had chosen on 2026-12-01
+([Q-VULN-300](../spec/vulnerability-scanning.md#q-vuln-300--the-status-badges-picture-is-the-owners-design-b-drawn-from-the-products-own-drawings)).
+The package is SRF-BADGELOOK-1 of [the queue](plans/security-fixes-plan.md#the-queue); the crest and the glyphs stay in the web
+interface.
+
 ## 2026-12-31 · No performance tests until the fixes of the run have landed
 
 The owner: "Wir lassen die Performance Test weg bis die Fixes gelandet sind. Wir müssen hier voran kommen und können nicht ständig
@@ -269,8 +277,6 @@ How a first upload and a configuration change compare local names with an upstre
 
 What a remote's folders and a repository's patterns mean.
 
-- **Where does an Alpine remote name its tree's folders?** In a setting of its own beside what a mirror keeps whole, because the
-  one list had two meanings; the connection test offers likely ones (SRF-APKDIRSETTING-1).
 - **Does a Conda remote get such a list?** No: a list a person fills can silently shorten what a first upload is compared with.
 - **Do a virtual repository's own patterns apply to its merged lists and its search?** Yes, in the core and for every format
   (SRF-VIRTEXCLUDETERM-1).
@@ -318,13 +324,9 @@ The order of locks, and what a copy asks and records.
 
 What is trusted, and what says so.
 
-- **A change of a shipped trust anchor** is recorded and journaled as any other (SRF-TRUSTRELEASEEVENT-1), and the event of a
-  changed anchor says whether it narrows trust (SRF-ANCHORFEED-1).
 - **A shipped anchor that was switched off** stays off after a restore (SRF-SHIPPEDOFFREPLAY-1).
 - **A signature that found no key** is checked again when a remote with keys attaches it for the first time (with
   SRF-UPSTREAMKEYSRECHECK-1).
-- **While public roots are held out of use after a restore,** their refresh is asked for every hour (SRF-TRUSTREFRESHRETRY-1);
-  the hold ends where the held state is reached (SRF-TRUSTFLOORRESTORE-1).
 - **Switching signing off** withdraws no key; the switch says what it leaves behind (SRF-SIGWORDS-1).
 - **A badge after a signature's end date** follows at the next hourly run, which the manual says; gates and lists judge at the
   date itself.
@@ -399,7 +401,8 @@ What a check opens, and what it says.
   (SRF-OLDJOBLIB-1).
 - **The memory limit of `clamd`'s container** follows the scans at a time on a measured figure, or the page says why not
   (SRF-CLAMDMEMSLOTS-1).
-- **An image without packages** has no best grade; it says that there was nothing to check (SRF-NOPACKAGES-1).
+- **An image without packages** has no best grade; it says that no packages were
+  found (SRF-NOPACKAGES-1).
 
 ## 2026-12-29 · What the decision pipeline decided: the renders and the pipeline
 
