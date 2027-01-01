@@ -919,7 +919,10 @@ Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../.
   For a caller who may not read the index, a remote member lists no package of a directory whose index nobody has read yet.
   Where a remote member of the plan could not be asked and no other member lists the package, the answer is that member's failure
   (R-REPO-019 step 7), not `404`, if the member would let the version in and the caller may fill it or it has stored the file
-  ([Q-APK-93770](#q-apk-93770--a-failed-member-answers-for-a-package-it-could-hold-for-the-caller)).
+  ([Q-APK-93770](#q-apk-93770--a-failed-member-answers-for-a-package-it-could-hold-for-the-caller)). Else, where the delivery rules of a
+  remote member of the plan hold the version back, the answer is the refusal of the first such member, `403 not_allowed_in_repository`
+  (Q-CUR-8), whether or not the upstream lists the version and the member stored it
+  ([Q-REPO-2271](../repositories-and-proxy.md#q-repo-2271--a-remote-members-delivery-rules-answer-before-its-cache-is-read)).
 - **Claims** (R-REPO-023): a local member's package name keeps every remote member's packages of that name out of the merge, so an
   upstream cannot shadow an internal package by a higher version (the dependency-confusion rule).
 - **Uploads** go to the deploy target (R-REPO-021), as R-APK-013. A name's first version is checked against the remote members
@@ -3238,7 +3241,7 @@ Context: a package file is looked up in the merge of its directory, which leaves
 | Option | For | Against |
 |---|---|---|
 | **(a) The first failed member of the package's plan that would let the version in, and that the caller may fill or that stores the file (chosen)** | The rule of every format: a `404` is said of what every member was asked for; a failure is told of no member the caller may not read the package in | One more look at the member's cache, for a caller who may not fill it |
-| (b) Every failed member of the plan | No further look | A package that a claim or the delivery rules hold back would answer a failure for as long as the upstream is away, and `404` afterwards |
+| (b) Every failed member of the plan | No further look | A package that a claim or the delivery rules hold back would answer a failure for as long as the upstream is away, and `404` or the rules' refusal afterwards |
 | (c) Every failed member of the merge | The simplest | The answer would speak of a member the caller may not read the package in |
 
 **Choice:** (a). Where every member of the first merge failed, the second one is made all the same: it can hold a member the first did not.

@@ -40,7 +40,7 @@ import (
 //	                 ─▶ kept and its claim decisions unchanged: served; else merged, signed, kept unless a member was left out
 //	GET <dir>/<name>-<version>.apk ─▶ the package's plan ─▶ the same merge ─▶ the member that won the name and version, if the plan has it
 //	                 ─▶ else the merge over the plan's members, a remote's index as it is stored unless the caller may make it fetch the index
-//	                 ─▶ no member lists it: the failure of a member of the plan that was left out, else 404
+//	                 ─▶ no member lists it: the failure of a member of the plan that was left out, else the refusal of one whose delivery rules hold it back, else 404
 
 // virtualFacts are the descriptor's rows of the class virtual (R-APK-001, R-APK-018).
 func virtualFacts(d *formats.Descriptor) { d.Classes = append(d.Classes, formats.Virtual) }
@@ -200,9 +200,9 @@ func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w 
 
 // serveVirtualPackage answers GET and HEAD of a package file through a virtual repository (R-APK-019): from the member whose entry the
 // merge of its directory kept (packageMember), so that its identity is the one the client checks. A package no member the caller may read
-// it in lists is the one 404 of the package's own plan, or the failure of such a member that could not be asked (R-REPO-019 step 7). A
-// local member serves its item, a remote one through its engine for a caller who may fill it with the package (a HEAD a probe), else from
-// its cache.
+// it in lists is the one 404 of the package's own plan, the failure of such a member that could not be asked, or the refusal of one whose
+// delivery rules hold it back (R-REPO-019 step 7). A local member serves its item, a remote one through its engine for a caller who may fill
+// it with the package (a HEAD a probe), else from its cache.
 func (f *Format) serveVirtualPackage(ctx context.Context, rq *formats.Request, w http.ResponseWriter, ap apkPath) error {
 	none := errs.NotFoundBecause("the repository holds no package file " + rq.Path.Path)
 	if ap.name == "" {
@@ -213,13 +213,13 @@ func (f *Format) serveVirtualPackage(ctx context.Context, rq *formats.Request, w
 		return err
 	}
 	gone := plan.Unknown(none)
-	m, failure, err := f.packageMember(ctx, rq, plan, ap)
+	m, instead, err := f.packageMember(ctx, rq, plan, ap)
 	if err != nil {
 		return err
 	}
 	if m == nil {
 		rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
-		return cmp.Or(failure, gone)
+		return cmp.Or(instead, gone)
 	}
 	return serveMember(ctx, rq, w, m, ap, gone)
 }
@@ -228,11 +228,16 @@ func (f *Format) serveVirtualPackage(ctx context.Context, rq *formats.Request, w
 // keeps, the merge over the members whose index the caller may read. Where that merge names no member of the plan (a caller whose grants
 // name packages reads no index), it is the one a second merge over the plan's members keeps (R-REPO-019 step 4); a first merge a member's
 // failure ended is no answer about the others. A remote member fetches its index for neither unless the caller may make it fetch the index
-// itself, as at the remote (Q-APK-29940). Where no member serves it, m is nil and failure is that of a member of the plan that could not be
-// asked, nil when each was (vresult.failed).
-func (f *Format) packageMember(ctx context.Context, rq *formats.Request, plan *formats.VirtualPlan, ap apkPath) (m *vmember, failure, err error) {
-	if !plan.Admitted || len(plan.Members) == 0 {
+// itself, as at the remote (Q-APK-29940). Where no member serves it, m is nil and instead is what answers in place of `404`, nil for none:
+// the failure of a member of the plan that could not be asked (vresult.failed), else the refusal of one whose delivery rules hold the
+// package back (delivering), R-REPO-019 step 7.
+func (f *Format) packageMember(ctx context.Context, rq *formats.Request, plan *formats.VirtualPlan, ap apkPath) (m *vmember, instead, err error) {
+	if !plan.Admitted {
 		return nil, nil, nil
+	}
+	plan, refusal, err := delivering(rq, plan, ap)
+	if err != nil || len(plan.Members) == 0 {
+		return nil, refusal, err
 	}
 	family := indexFamily(IndexV2)
 	indexes, err := f.indexPlan(ctx, rq, ap.dir, family)
@@ -249,8 +254,8 @@ func (f *Format) packageMember(ctx context.Context, rq *formats.Request, plan *f
 			return m, nil, nil
 		}
 		if !listed && covered {
-			failure, err = res.failed(ctx, ap, plan)
-			return nil, failure, err
+			failure, err := res.failed(ctx, ap, plan)
+			return nil, cmp.Or(failure, refusal), err
 		}
 	case ctx.Err() != nil || !errs.IsMemberFailure(err) || (covered && len(indexes.Members) == len(plan.Members)):
 		return nil, nil, err
@@ -260,10 +265,38 @@ func (f *Format) packageMember(ctx context.Context, rq *formats.Request, plan *f
 	}
 	m, _ = res.member(ap, plan)
 	res.release()
-	if m == nil {
-		failure, err = res.failed(ctx, ap, plan)
+	if m != nil {
+		return m, nil, nil
 	}
-	return m, failure, err
+	failure, err := res.failed(ctx, ap, plan)
+	return nil, cmp.Or(failure, refusal), err
+}
+
+// delivering is plan, the package's own, without the remote members whose delivery rules hold the package file back, and the refusal of the
+// first of them, nil for none. The rules are asked before a member's index and its cache, so the refusal is the same whatever the member
+// lists or stored (Q-REPO-2271); only a member of the plan is told. What an endpoint's view hides has no refusal.
+func delivering(rq *formats.Request, plan *formats.VirtualPlan, ap apkPath) (rest *formats.VirtualPlan, refusal, err error) {
+	if exposed := exposedKeep(rq.Endpoint); exposed != nil && !exposed(apkfile.Info{Name: ap.name, Version: ap.version}) {
+		return plan, nil, nil
+	}
+	left := *plan
+	left.Members = nil
+	for _, pm := range plan.Members {
+		if pm.Tier != formats.TierLocal {
+			mrq, ok, err := memberRequest(rq, pm.Member.Name)
+			if err != nil {
+				return nil, nil, err
+			}
+			if ok {
+				if held := formats.Undelivered(mrq, ap.name, ap.version, rules.KindArtifact); held != nil {
+					refusal = cmp.Or(refusal, held)
+					continue
+				}
+			}
+		}
+		left.Members = append(left.Members, pm)
+	}
+	return &left, refusal, nil
 }
 
 // failed is the answer for a package file the merge names in no member of plan, the package's own plan: the failure of the first member of

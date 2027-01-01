@@ -15239,3 +15239,8 @@ With 25 formats the same: the engine's candidates are tested once, with a format
 
 Unit, `internal/formats/apk`: four rows in the table of `TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead`, milliseconds, no data. No CI
 leg gains time. With 25 formats the same: the rule is apk's own.
+
+## 1017. What the rules' refusal through a virtual Alpine repository adds (SRF-APKDIRSETTING-1, 2027-01-01)
+
+Unit, `internal/formats/apk`: `TestR_REPO_019_APackageTheRulesHoldBackAnswersTheirRefusal`, twelve questions to hosts in memory, under 1 s,
+two packages of about 600 bytes. No CI leg gains time. With 25 formats the same: the other formats' walks have their own.

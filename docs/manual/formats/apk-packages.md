@@ -107,8 +107,8 @@ An unreadable directory is named with the reason; **Try again** reads it. **Read
 **Signing keys** lists the key, its file's address and **Copy**; during a rotation, which needs a recent sign-in, the next
 too. The key's button shows the fingerprint and the key id of `apk adbdump`. **Indexes** lists the architecture
 directories with package counts and states; a **Failed** one keeps serving its last index. **Rebuild all indexes** builds them. A virtual
-repository merges at each request. While a remote member cannot be reached, a package no other member lists answers `502`, `503` or `504`,
-not `404`: run `apk add` again later.
+repository merges per request. While a remote member cannot be reached, a package no other member lists answers `502`, `503` or `504`:
+run `apk add` again later. One its delivery rules hold back answers `403` and where to ask for it.
 
 After a restore, a directory that lost a package since answers `503` until its indexes are rebuilt. `apk` then upgrades nothing;
 repeat the command ([Requests answered 503](../operate/troubleshooting.md#requests-answered-503)).
