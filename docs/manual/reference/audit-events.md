@@ -325,7 +325,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `system.log_levels_changed` | with the change | `expires_at`, `levels` |
 | `system.maintenance_mode_changed` | with the change | `from`, `message`, `to` |
 | `system.release_check_changed` | with the change | `from`, `to` |
-| `system.restore.journal_replayed` | with the change | `alreadyInEffect`, `applied`, `refused`, `skipped`, `subjectUnknown`, `suspended`, `unreadable` |
+| `system.restore.journal_replayed` | with the change | `alreadyInEffect`, `applied`, `refused`, `skipped`, `subjectUnknown`, `suspended`, `unreadable`, `warnings` |
 | `system.restored` | with the change | `acceptedUnauthenticated`, `backupId`, `backupRecord`, `blobs`, `connections`, `deletionsPaused`, `existingBlobs`, `journal`, `newerBackups`, `signature`, `signatureKeyId`, `snapshotAt`, `source` |
 | `system.storage.blob_damaged` | after the request | `sha256`, `status` |
 | `system.storage.connection_added` | with the change | `connection` |

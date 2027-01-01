@@ -177,6 +177,48 @@ func (q *Queries) SignatureAnchorLock(ctx context.Context, id int64) ([]Signatur
 	return items, nil
 }
 
+const signatureAnchorLockShipped = `-- name: SignatureAnchorLockShipped :many
+SELECT id, title, kind, material, enabled, COALESCE(note, '')::text AS note
+  FROM signature_anchors WHERE scope = 'shipped' AND project_id IS NULL AND key = $1::text FOR UPDATE
+`
+
+type SignatureAnchorLockShippedRow struct {
+	ID       int64
+	Title    string
+	Kind     string
+	Material json.RawMessage
+	Enabled  bool
+	Note     string
+}
+
+// A shipped anchor by its key, locked for a change: its ID is the one quader migrate gave it in this database.
+func (q *Queries) SignatureAnchorLockShipped(ctx context.Context, key string) ([]SignatureAnchorLockShippedRow, error) {
+	rows, err := q.db.Query(ctx, signatureAnchorLockShipped, key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SignatureAnchorLockShippedRow{}
+	for rows.Next() {
+		var i SignatureAnchorLockShippedRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Kind,
+			&i.Material,
+			&i.Enabled,
+			&i.Note,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const signatureAnchorRefs = `-- name: SignatureAnchorRefs :many
 SELECT id, title, scope FROM signature_anchors WHERE id = ANY($1::bigint[]) ORDER BY id
 `
@@ -1097,17 +1139,24 @@ func (q *Queries) SignatureJournalBlock(ctx context.Context, arg SignatureJourna
 const signatureJournalRemoveAnchor = `-- name: SignatureJournalRemoveAnchor :execrows
 DELETE FROM signature_anchors
  WHERE id = $1::bigint AND scope = $2::text AND key = $3::text
+   AND COALESCE(project_id::text, '') = $4::text
 `
 
 type SignatureJournalRemoveAnchorParams struct {
-	ID    int64
-	Scope string
-	Key   string
+	ID        int64
+	Scope     string
+	Key       string
+	ProjectID string
 }
 
-// The replay of a removed anchor: the anchor of the id, scope and key goes again.
+// The replay of a removed anchor: the anchor of the id, scope, project and key goes again.
 func (q *Queries) SignatureJournalRemoveAnchor(ctx context.Context, arg SignatureJournalRemoveAnchorParams) (int64, error) {
-	result, err := q.db.Exec(ctx, signatureJournalRemoveAnchor, arg.ID, arg.Scope, arg.Key)
+	result, err := q.db.Exec(ctx, signatureJournalRemoveAnchor,
+		arg.ID,
+		arg.Scope,
+		arg.Key,
+		arg.ProjectID,
+	)
 	if err != nil {
 		return 0, err
 	}

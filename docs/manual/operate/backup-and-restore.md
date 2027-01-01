@@ -176,18 +176,18 @@ kubectl -n quader exec deploy/quader-worker -- \
 
 ## Access removed after the restore point
 
-Both restores replay the **revocation journal** (`_journal/revocations/` in the buckets): revoked tokens, disabled accounts, removed
+Both restores replay the **revocation journal** (`_journal/revocations/`): revoked tokens, disabled accounts, removed
 memberships, bindings, narrowed policies and removed files stay removed. The replay never grants access or deletes.
 Check [external users](limitations.md#backup-and-restore).
 The last upgrade applies the Helm values again: restore with them in force.
-Here, a name's credential-like part reads `[REDACTED]`.
+Credential-like parts of names read `[REDACTED]`.
 
 | Line | Means | Do |
 |---|---|---|
-| `applied`, `already in effect`, `subject unknown` | The removal holds | Nothing; [a trust anchor's warning](limitations.md#trust-anchors-after-a-restore): compare |
-| `skipped` | Added access, a removal not replayed or a setting [only reported](limitations.md#backup-and-restore) | Grant it, repeat it or compare it |
-| `suspended` | Would loosen access, trust or settings: disabled | Compare with the printed state, correct, enable: [repositories](../administer/repositories.md#after-a-restore), [trust anchors](limitations.md#trust-anchors-after-a-restore) |
-| `unreadable` | The object could not be read | Repeat that removal |
+| `applied`, `already in effect`, `subject unknown` | The removal holds | Nothing. With a note: disabled but holds more; compare before enabling ([trust anchors](limitations.md#trust-anchors-after-a-restore)) |
+| `skipped` | Added access, a removal not replayed or a setting [only reported](limitations.md#backup-and-restore) | Grant, repeat or compare it |
+| `suspended` | Would loosen access, trust or settings: disabled now | Compare with the printed state, correct, enable: [repositories](../administer/repositories.md#after-a-restore), [trust anchors](limitations.md#trust-anchors-after-a-restore) |
+| `unreadable` | Could not be read | Repeat that removal |
 | `refused` | [Not written by Quader](key-ring.md#objects-quader-did-not-write), not applied | Find out who did |
 
 Entries not shipped (`QuaderRevocationJournalBacklog`), set aside (`QuaderRevocationJournalQuarantined`) or lost with the buckets

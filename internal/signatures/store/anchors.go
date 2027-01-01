@@ -18,12 +18,14 @@ import (
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
-// AnchorRemovedEntry is the journal entry of signature.anchor.removed (Q-SIG-42): the anchor of the id, scope and key goes again.
+// AnchorRemovedEntry is the journal entry of signature.anchor.removed (Q-SIG-42): the anchor of the id, scope and key goes again. The
+// project's key is the one of the time of the change, for the line of a replay ([anchorSubject]).
 type AnchorRemovedEntry struct {
 	ID           int64    `json:"id"`
 	Scope        string   `json:"scope"`
 	Key          string   `json:"key"`
 	ProjectID    string   `json:"projectId,omitempty"`
+	ProjectKey   string   `json:"projectKey,omitempty"`
 	Fingerprints []string `json:"fingerprints"`
 }
 
@@ -34,12 +36,15 @@ type AnchorState struct {
 }
 
 // AnchorUpdatedEntry is the journal entry of signature.anchor.updated: the state after a change that did more than add ([onlyAdds],
-// Q-SIG-8420).
+// Q-SIG-8420). The project's key is the one of the time of the change, as in [AnchorRemovedEntry].
 type AnchorUpdatedEntry struct {
-	ID    int64       `json:"id"`
-	Key   string      `json:"key"`
-	Kind  string      `json:"kind"`
-	After AnchorState `json:"after"`
+	ID         int64       `json:"id"`
+	Scope      string      `json:"scope"`
+	Key        string      `json:"key"`
+	ProjectID  string      `json:"projectId,omitempty"`
+	ProjectKey string      `json:"projectKey,omitempty"`
+	Kind       string      `json:"kind"`
+	After      AnchorState `json:"after"`
 }
 
 // Anchors lists anchors (R-SIG-034): of every scope of the installation but project (q.Scope ""), of one scope, of every project
@@ -427,7 +432,9 @@ func updatedEvent(actor audit.Actor, cur, next anchorRow, projectKey string) aud
 	}
 	after := AnchorState{Enabled: next.Enabled, Material: next.Material}
 	if !onlyAdds(cur.Kind, AnchorState{Enabled: cur.Enabled, Material: cur.Material}, after) {
-		ev.Journal = details(AnchorUpdatedEntry{ID: cur.ID, Key: cur.Key, Kind: cur.Kind, After: after})
+		ev.Journal = details(AnchorUpdatedEntry{
+			ID: cur.ID, Scope: cur.Scope, Key: cur.Key, ProjectID: cur.ProjectID, ProjectKey: projectKey, Kind: cur.Kind, After: after,
+		})
 	}
 	return ev
 }
@@ -473,7 +480,8 @@ func removedEvent(actor audit.Actor, cur anchorRow, projectKey string) audit.Eve
 		Subject: audit.Subject{Kind: "signature_anchor", ID: idText(cur.ID), Name: cur.Key},
 		Details: details(det),
 		Journal: details(AnchorRemovedEntry{
-			ID: cur.ID, Scope: cur.Scope, Key: cur.Key, ProjectID: cur.ProjectID, Fingerprints: slices.Clip(fingerprintValues(fps)),
+			ID: cur.ID, Scope: cur.Scope, Key: cur.Key, ProjectID: cur.ProjectID, ProjectKey: projectKey,
+			Fingerprints: slices.Clip(fingerprintValues(fps)),
 		}),
 	}
 }

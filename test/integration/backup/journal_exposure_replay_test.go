@@ -199,19 +199,39 @@ func TestR_EP_020_ExposureEntriesReplayIntoTheRestoredDatabase(t *testing.T) {
 	})
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
 		rst := rst.at(t)
-		again, _ := rst.replay(store, tw.copied, rst.changes)
+		before := rst.epoch(cluster.AreaAuthz)
+		again, printed := rst.replay(store, tw.copied, rst.changes)
 		want := map[string]journal.Outcome{
 			"endpoint.exposure.updated customers/acme-sdk": journal.AlreadyInEffect,
 			"endpoint.exposure.deleted customers/beta":     journal.AlreadyInEffect,
 			"endpoint.exposure.updated partners/gamma":     journal.Skipped,
-			"endpoint.exposure.updated partners/delta":     journal.Suspended,
-			"endpoint.exposure.updated customers/epsilon":  journal.Suspended,
+			"endpoint.exposure.updated partners/delta":     journal.AlreadyInEffect,
+			"endpoint.exposure.updated customers/epsilon":  journal.AlreadyInEffect,
 		}
 		got := outcomes(again)
 		for k, w := range want {
 			if !slices.Equal(got[k], []journal.Outcome{w}) {
 				t.Errorf("%s: %v, want %s", k, got[k], w)
 			}
+		}
+		if after := rst.epoch(cluster.AreaAuthz); after != before {
+			t.Errorf("the second pass moved the authz epoch from %d to %d", before, after)
+		}
+		if n := strings.Count(printed, "  warning: "+journal.NoteKeepsMore+"\n  {"); n != 2 {
+			t.Errorf("%d rules with the note and the journaled state, want delta and epsilon:\n%s", n, printed)
+		}
+	})
+	t.Run("R-HA-054 a suspended rule that was enabled again is suspended by the next replay", func(t *testing.T) {
+		rst := rst.at(t)
+		rst.exec("UPDATE endpoint_exposure_rule SET enabled = true WHERE name = 'delta'")
+		third, _ := rst.replay(store, tw.copied, rst.changes)
+		got := outcomes(third)
+		if !slices.Equal(got["endpoint.exposure.updated partners/delta"], []journal.Outcome{journal.Suspended}) ||
+			!slices.Equal(got["endpoint.exposure.updated customers/epsilon"], []journal.Outcome{journal.AlreadyInEffect}) {
+			t.Errorf("third pass: %v, want delta suspended and epsilon in effect", got)
+		}
+		if on := rst.text("SELECT enabled::text FROM endpoint_exposure_rule WHERE name = 'delta'"); on != "false" {
+			t.Error("delta is enabled after the third pass")
 		}
 	})
 	t.Run("R-HA-054 hand-written entries: another rule's ID, a foreign repository, no subject, an unreadable state", func(t *testing.T) {

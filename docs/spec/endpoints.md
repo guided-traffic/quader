@@ -1754,8 +1754,8 @@ re-applies them.
   unknown`. A deletion whose rule the restored database does not hold is `already in effect`, and
   so is an update whose after-state the rule already has or is already within, so a resumed replay
   reports the entries it applied that way ([ha-and-helm.md](ha-and-helm.md) Q-HA-35020). A disabled rule
-  counts by its lists and its range: an update of a rule that the replay itself disabled is `already in effect` when they are within
-  the after-state, and is reported `suspended` again and changes nothing more when they are not
+  counts by its lists and its range: an update that would suspend a rule that is disabled already is `already in effect`, with a
+  note when they are not within the after-state ([ha-and-helm.md](ha-and-helm.md) Q-HA-77310)
   ([Q-EP-77](#q-ep-77--how-replay-identifies-an-exposure-rule-and-what-a-missing-foreign-or-already-narrowed-rule-reports)).
 - **Unreadable states.** A journaled before- or after-state that is not exactly the state the
   rule service writes (an unknown or missing member, another type), or an after-state the API

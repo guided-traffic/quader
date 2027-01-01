@@ -91,9 +91,10 @@ upload whose credential is not a GitHub or GitLab CI job's token has no publishe
 ([R-SIG-041](../spec/signatures.md#r-sig-041--backups-restores-and-replicas),
 [journal_anchor.go](../../internal/signatures/store/journal_anchor.go)): a certificate or key removed since stays removed, and a restriction
 or an earlier expiry set since stays set. It writes no certificate, no key and no looser restriction from an entry. Where the two states
-cannot be compared the anchor is switched off, marked on its page and listed as `suspended` with the journaled state
+cannot be compared the anchor is switched off, marked on its page and listed as `suspended` with the journaled switch, fingerprints and restrictions
 ([H-5214](#h-5214--a-trust-anchor-the-replay-suspended-still-stores-what-it-held-at-the-restore-point)). What the replay writes counts at a
-gate at once, also after a platform restore that kept older trust rows (R-SIG-066). An anchor of the Helm values stays cut or suspended only
+gate at once, also after a platform restore that kept older trust rows (R-SIG-066). A shipped anchor stays switched off, whether the replay or
+`quader migrate` runs first ([Q-SIG-80750](../spec/signatures.md#q-sig-80750--the-replay-keeps-the-switch-of-a-shipped-anchor-found-by-its-key)). An anchor of the Helm values stays cut or suspended only
 until the next `quader migrate`, which writes the declared material over it and switches it on
 ([declared.go](../../internal/signatures/store/declared.go), `applyDeclaration`): a restore runs with the values in force.
 
@@ -490,7 +491,7 @@ Component: the replay of an anchor's change ([R-SIG-041](../spec/signatures.md#r
 [journal_anchor.go](../../internal/signatures/store/journal_anchor.go)). Subject: an installation after a restore whose journal holds a
 change of an anchor that cannot be compared with the restored one: another subject value, other name patterns, another use, another Sigstore
 identity or root, no certificate or key in common, material that does not read. Live with the replay. The anchor is switched off and listed
-`suspended` with the journaled state; its material is the restored one, which can hold a certificate or key that was removed later. What
+`suspended` with the journaled state, by a later run `already in effect` with a note; its material is the restored one, which can hold a certificate or key that was removed later. What
 makes it real: the anchor is switched on again without comparing the two. The page marks the anchor until it is decided about. An anchor of the Helm values waits for nobody: the next
 `quader migrate` stores it as declared and switches it on, so there an older values file makes it real.
 

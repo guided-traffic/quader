@@ -144,16 +144,17 @@ func replayIssuer(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Ob
 		return res, nil
 	}
 	res.Outcome, res.Detail, err = journal.ApplyUpdate(cmp, current, before, after, journal.UpdateActions{
+		Off:   !cur.Enabled,
 		Apply: func() error { return w.updateIssuer(ctx, tx, qs, cur, after.Record) },
 		Suspend: func() (json.RawMessage, error) {
-			if cur.Enabled {
-				if err := w.disableIssuer(ctx, tx, qs, cur); err != nil {
-					return nil, err
-				}
-			}
-			return ciSuspendedDetail(e.After), nil
+			return ciSuspendedDetail(e.After), w.disableIssuer(ctx, tx, qs, cur)
 		},
 	})
+	// The comparator wants the two switches equal; what a disabled issuer stores is compared without them.
+	after.Record.Enabled = cur.Enabled
+	if res.Outcome == journal.AlreadyInEffect && !cmp.Narrows(after, current) {
+		res = res.KeepsMore(ciSuspendedDetail(e.After))
+	}
 	return res, err
 }
 
@@ -396,18 +397,18 @@ func (w ciReplayWriter) updateMapping(ctx context.Context, tx meta.Tx, qs *q.Que
 	}
 	var err error
 	res.Outcome, res.Detail, err = journal.ApplyUpdate(cmp, current, before, after, journal.UpdateActions{
+		Off:   !m.Enabled, // its jobs fall through already, so no later mapping is suspended for it (Q-CI-11)
 		Apply: func() error { return w.writeMapping(ctx, tx, qs, m, after.Record, rg) },
 		Suspend: func() (json.RawMessage, error) {
-			if m.Enabled {
-				also, err := w.disableMapping(ctx, tx, qs, o, m)
-				if err != nil {
-					return nil, err
-				}
-				res.Also = also
-			}
-			return ciSuspendedDetail(e.After), nil
+			also, err := w.disableMapping(ctx, tx, qs, o, m)
+			res.Also = also
+			return ciSuspendedDetail(e.After), err
 		},
 	})
+	after.Record.Enabled = m.Enabled // as in replayIssuer
+	if res.Outcome == journal.AlreadyInEffect && !cmp.Narrows(after, current) {
+		res = res.KeepsMore(ciSuspendedDetail(e.After))
+	}
 	return res, err
 }
 

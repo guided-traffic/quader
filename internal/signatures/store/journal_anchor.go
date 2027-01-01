@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/journal"
@@ -29,10 +31,17 @@ func onlyAdds(kind string, before, after AnchorState) bool {
 	return (after.Enabled || !before.Enabled) && readAnchor(kind, before.Material).within(readAnchor(kind, after.Material))
 }
 
+// maxProjectKey is the length of the longest project key (qname.ValidProjectKey).
+const maxProjectKey = 32
+
 // entryFits refuses material whose journal entry audit would refuse with its transaction, so that every stored anchor can be switched off
-// and narrowed (R-SIG-015): it measures the largest entry a change of such an anchor writes. Nil for material that fits.
+// and narrowed (R-SIG-015): it measures the largest entry a change of such an anchor writes, a project's with the longest key a project
+// can have, whatever the scope. Nil for material that fits.
 func entryFits(key, kind string, material json.RawMessage) *errs.FieldError {
-	entry := details(AnchorUpdatedEntry{ID: math.MaxInt64, Key: key, Kind: kind, After: AnchorState{Material: material}})
+	entry := details(AnchorUpdatedEntry{
+		ID: math.MaxInt64, Scope: anchors.ScopeProject, Key: key, ProjectID: uuid.Max.String(), ProjectKey: strings.Repeat("x", maxProjectKey),
+		Kind: kind, After: AnchorState{Material: material},
+	})
 	over := len(entry) - audit.MaxDocument
 	if over <= 0 {
 		return nil
@@ -48,23 +57,28 @@ type anchorReplay struct {
 	outcome journal.Outcome
 	// write is the anchor's new state; nil when nothing is written.
 	write *AnchorState
-	// detail is the journaled state of a suspended anchor, note the warning about pieces the journal's end holds in another form.
+	// mark says that the two states have no cut: the anchor's page shows it until somebody decides about the anchor (Q-SIG-66850).
+	mark bool
+	// detail is the journaled state of an anchor without a cut ([suspendedDetail]), note what somebody has to look at.
 	detail json.RawMessage
 	note   string
 }
 
 // decideAnchor replays an update on the anchor's stored state (R-SIG-041): the anchor gets the cut of its material with the journaled one
 // and is on only when both states are. It is built from the anchor's own pieces, so a replay adds nothing. Where there is no cut the anchor
-// is switched off and keeps its material (suspended).
+// is switched off and keeps its material (suspended); one that is off already is in effect with a note (Q-HA-77310).
 func decideAnchor(kind string, current, after AnchorState) anchorReplay {
-	cut := readAnchor(kind, current.Material).cut(readAnchor(kind, after.Material))
+	journaled := readAnchor(kind, after.Material)
+	cut := readAnchor(kind, current.Material).cut(journaled)
 	switch {
-	case cut == nil:
-		r := anchorReplay{outcome: journal.Suspended, detail: details(after)}
-		if current.Enabled {
-			r.write = &AnchorState{Material: current.Material}
+	case cut == nil && !current.Enabled:
+		return anchorReplay{
+			outcome: journal.AlreadyInEffect, mark: true, detail: suspendedDetail(journaled, after.Enabled), note: journal.NoteKeepsMore,
 		}
-		return r
+	case cut == nil:
+		return anchorReplay{
+			outcome: journal.Suspended, write: &AnchorState{Material: current.Material}, mark: true, detail: suspendedDetail(journaled, after.Enabled),
+		}
 	case !cut.narrower && (after.Enabled || !current.Enabled):
 		return anchorReplay{outcome: journal.AlreadyInEffect}
 	}
@@ -74,6 +88,90 @@ func decideAnchor(kind string, current, after AnchorState) anchorReplay {
 			": the journaled state holds it under the same fingerprint with other content or another key ID. Compare the two and add it again if it belongs there."
 	}
 	return r
+}
+
+// anchorSubject names the anchor of an entry in the replay's line: a key is unique in a scope and a project alone, and an ID says nothing to
+// who reads the report.
+func anchorSubject(scope, projectKey, key string) string {
+	if scope == anchors.ScopeProject {
+		return "signature anchor " + projectKey + "/" + key
+	}
+	return "signature anchor " + key + " (" + scope + ")"
+}
+
+// The bounds of a suspended anchor's detail: one line that is read beside the anchor's page. The journal keeps the whole state.
+const (
+	maxDetailBytes        = 2 << 10
+	maxDetailFingerprints = 8
+)
+
+// suspendedAnchor is a journaled state as the replay prints it: what the anchor's page and the audit log show of one, without a certificate
+// and without a key.
+type suspendedAnchor struct {
+	Enabled          bool              `json:"enabled"`
+	Unreadable       bool              `json:"unreadable,omitempty"`
+	Kind             string            `json:"kind,omitempty"`
+	Fingerprints     []suspendedPiece  `json:"fingerprints,omitempty"`
+	FingerprintCount int               `json:"fingerprintCount,omitempty"`
+	Use              string            `json:"use,omitempty"`
+	Subject          map[string]string `json:"subject,omitempty"`
+	SubjectAltNames  []string          `json:"subjectAltNames,omitempty"`
+	Issuer           string            `json:"issuer,omitempty"`
+	Identity         string            `json:"identity,omitempty"`
+	IdentityPattern  string            `json:"identityPattern,omitempty"`
+}
+
+// suspendedPiece is a fingerprint, for a public key with the members that restrict it.
+type suspendedPiece struct {
+	Kind    string    `json:"kind"`
+	Value   string    `json:"value"`
+	KeyID   string    `json:"keyid,omitempty"`
+	Expires time.Time `json:"expires,omitzero"`
+}
+
+// suspendedDetail is the detail of a journaled state the anchor cannot be cut to, at most maxDetailBytes: its switch, the first
+// fingerprints with their count, and its restrictions, of which a longer one is cut and ends in "…". c is nil for material that does not
+// read.
+func suspendedDetail(c *anchorContent, enabled bool) json.RawMessage {
+	if c == nil {
+		return details(suspendedAnchor{Enabled: enabled, Unreadable: true})
+	}
+	for limit := maxDetailBytes; ; limit /= 2 {
+		if d := details(c.suspended(enabled, limit)); len(d) <= maxDetailBytes || limit == 0 {
+			return d
+		}
+	}
+}
+
+// suspended is suspendedDetail with each restriction cut to limit bytes.
+func (c *anchorContent) suspended(enabled bool, limit int) suspendedAnchor {
+	short := func(s string) string {
+		if len(s) <= limit {
+			return s
+		}
+		return strings.ToValidUTF8(s[:limit], "") + "…"
+	}
+	out := suspendedAnchor{Enabled: enabled, Kind: c.kind, FingerprintCount: len(c.parsed.Describes)}
+	for i, f := range c.parsed.Describes[:min(len(c.parsed.Describes), maxDetailFingerprints)] {
+		p := suspendedPiece{Kind: f.Kind, Value: f.Value}
+		if c.kind == anchors.KindPublicKey {
+			p.KeyID, p.Expires = c.parsed.Public[i].KeyID, c.parsed.Public[i].Expires
+		}
+		out.Fingerprints = append(out.Fingerprints, p)
+	}
+	if ca := c.parsed.CA; ca != nil {
+		out.Use, out.Subject = ca.Use, maps.Clone(ca.Subject)
+		for attr, v := range out.Subject {
+			out.Subject[attr] = short(v)
+		}
+		for _, p := range c.material.CA.SubjectAltNames {
+			out.SubjectAltNames = append(out.SubjectAltNames, short(p))
+		}
+	}
+	if s := c.material.Sigstore; s != nil {
+		out.Issuer, out.Identity, out.IdentityPattern = short(s.Issuer), short(s.Identity), short(s.IdentityPattern)
+	}
+	return out
 }
 
 // anchorContent is an anchor's material read for a comparison of all its members.

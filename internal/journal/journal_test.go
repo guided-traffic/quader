@@ -137,6 +137,19 @@ func TestApplyUpdate(t *testing.T) {
 			t.Fatalf("out=%s applied=%v suspended=%v err=%v", out, applied, suspended, err)
 		}
 	})
+	t.Run("R-HA-054 case 4 on an object that is switched off already: in effect, and neither action runs", func(t *testing.T) {
+		reset()
+		off := act
+		off.Off = true
+		out, detail, err := ApplyUpdate(setCmp{}, set("a", "x"), set("a", "b", "c"), set("a", "b"), off)
+		if err != nil || out != AlreadyInEffect || applied || suspended || detail != nil {
+			t.Fatalf("out=%s detail=%s applied=%v suspended=%v err=%v", out, detail, applied, suspended, err)
+		}
+		// The switch decides case 4 alone: what narrows the object's settings is applied to one that is off.
+		if out, _, err := ApplyUpdate(setCmp{}, set("a", "b"), set("a", "b"), set("a"), off); err != nil || out != Applied || !applied {
+			t.Fatalf("a narrowing of an object that is off: out=%s applied=%v err=%v", out, applied, err)
+		}
+	})
 	t.Run("R-HA-054 a change that only added access is skipped, also when the object is narrower", func(t *testing.T) {
 		reset()
 		out, _, err := ApplyUpdate(setCmp{}, set("a"), set("a", "b"), set("a", "b", "c"), act)

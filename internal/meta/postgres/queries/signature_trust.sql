@@ -68,6 +68,11 @@ SELECT id, scope, COALESCE(project_id::text, '')::text AS project_id, key, title
        COALESCE(note, '')::text AS note, version, suspended_at
   FROM signature_anchors WHERE id = sqlc.arg(id)::bigint FOR UPDATE;
 
+-- name: SignatureAnchorLockShipped :many
+-- A shipped anchor by its key, locked for a change: its ID is the one quader migrate gave it in this database.
+SELECT id, title, kind, material, enabled, COALESCE(note, '')::text AS note
+  FROM signature_anchors WHERE scope = 'shipped' AND project_id IS NULL AND key = sqlc.arg(key)::text FOR UPDATE;
+
 -- name: SignatureAnchorsOfScope :many
 -- Every anchor of a scope that names no project (shipped, configuration), locked, for quader migrate's declared state.
 SELECT id, key, title, kind, material, enabled, COALESCE(note, '')::text AS note, suspended_at
@@ -579,9 +584,10 @@ ON CONFLICT (kind, value, issuer) DO NOTHING
 RETURNING id;
 
 -- name: SignatureJournalRemoveAnchor :execrows
--- The replay of a removed anchor: the anchor of the id, scope and key goes again.
+-- The replay of a removed anchor: the anchor of the id, scope, project and key goes again.
 DELETE FROM signature_anchors
- WHERE id = sqlc.arg(id)::bigint AND scope = sqlc.arg(scope)::text AND key = sqlc.arg(key)::text;
+ WHERE id = sqlc.arg(id)::bigint AND scope = sqlc.arg(scope)::text AND key = sqlc.arg(key)::text
+   AND COALESCE(project_id::text, '') = sqlc.arg(project_id)::text;
 
 -- name: SignaturePublicProvenance :many
 -- The provenance bundles among stored files of a repository that npm may be served (R-SIG-028, Q-SIG-35), while the shipped anchor

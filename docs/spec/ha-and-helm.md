@@ -4239,6 +4239,10 @@ to this mechanism. At least these events are flagged:
 | `vulnerability.finding.status_changed`, `vulnerability.finding.reopened` when the change sets a download block (`block: set`) | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-012, R-VULN-013, R-VULN-026, Q-VULN-48 | Written by a triage, a reopen and every evaluation change that sets a block ([Q-VULN-130](vulnerability-scanning.md#q-vuln-130--every-change-of-the-evaluation-that-sets-a-download-block-records-vulnerabilityfindingstatus_changed-with-block-set-its-cause-and-the-journal-entry)). Block the finding of the journaled ID when it has the entry's repository, package version and advisory, else the finding of the entry's repository, package version and advisory, else a finding the replay creates; `subject unknown` when the restored database holds no such repository of the entry's ecosystem. A stored version's finding is set `blocked` whatever its status; the finding of a version the repository does not store becomes `resolved` with `version_removed` while `blocked`, which the remote miss and a commit count until the ecosystem has synced since the restore; `already in effect` when the finding has that shape ([Q-VULN-114](vulnerability-scanning.md#q-vuln-114--a-replayed-block-sets-blocked-on-the-restored-finding-whatever-its-status-so-a-block-lifted-after-the-restore-point-comes-back), [Q-VULN-115](vulnerability-scanning.md#q-vuln-115--a-replayed-block-names-its-finding-by-id-and-by-its-immutable-package-version-and-writes-the-findings-own-history), [Q-VULN-131](vulnerability-scanning.md#q-vuln-131--a-replayed-block-names-its-repository-and-package-version-creates-the-finding-the-restored-database-lacks-and-leaves-the-shape-both-download-gates-read), [Q-VULN-132](vulnerability-scanning.md#q-vuln-132--a-blocked-finding-whose-version-is-gone-counts-until-its-ecosystem-has-synced-since-the-restore-at-the-remote-miss-and-at-a-commit)). The entry is optional: a change that lifts a block or sets none is not journaled |
 | `system.storage.keys_destroyed` | [storage.md](storage.md) R-STOR-097, R-STOR-099 | Destroy the keys again, per identifier of the entry `{connection, keyIds, destroyedAt}`, unless the restoring configuration names the connection (`skipped` with its note); the rule below the table ([Q-HA-416](#q-ha-416--a-destruction-of-storage-keys-is-journaled-and-replayed-after-a-restore), [Q-HA-417](#q-ha-417--the-replay-destroys-the-keys-only-of-a-connection-the-restoring-configuration-does-not-name)) |
 | `proxy.global_offline_changed` when it switched the runtime switch on | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-031 | Switch the global offline switch on again with the entry's reason `{enabled: true, reason}`; `already in effect` when it is on; switching off is not journaled ([Q-REPO-578](repositories-and-proxy.md#q-repo-578--switching-on-is-journaled-switching-off-is-not)) |
+| `signature.anchor.removed`, `signature.anchor.updated` unless the change only adds | [signatures.md](signatures.md) R-SIG-039, R-SIG-041 | Remove the anchor again; cut it to what both states hold, or switch it off; of a shipped anchor keep the switch-off alone |
+| `signature.signer.blocked` | [signatures.md](signatures.md) R-SIG-020, R-SIG-041 | Block the signer again; `already in effect` when the block is there |
+| `signature.settings.changed` when it switched the project anchors off | [signatures.md](signatures.md) R-SIG-019, R-SIG-041 | Switch them off again; `already in effect` when they are off |
+| `signature.release.withdrawn` | [signatures.md](signatures.md) R-SIG-076 | Withdraw the release of the artifact for the repository's gate again; `already in effect` when there is none |
 | `signature.trust_root.updated` when the refresh took something from the public Sigstore root or npm's keys, or let a kept version go | [signatures.md](signatures.md) R-SIG-017, R-SIG-039 | Hold the narrowed document out of use where the restored one is older (`suspended`), and queue the refresh that ends the hold; `already in effect` when the state is reached or the document held ([Q-SIG-8430](signatures.md#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)) |
 | `remote.examination.discarded` | [remote-curation.md](remote-curation.md) R-CUR-016 | Evict what the restored repository stores of the entry's subject (`name`, and `version` or every version) and its rules still do not deliver, and remove the versions' examination rows; a version the rules deliver is left. The replay removes nothing itself: it makes the subject's examination rows due (a stored version without a row gets one) and queues a run of the task `remote-examination-cleanup` (`jobs.EnqueueTx`), whose run evicts each due version the rules still do not deliver, after the end of a deletion pause (R-HA-025) ([remote-curation.md](remote-curation.md) Q-CUR-144); a replay that finds the rows due already answers already in effect ([journal_replay.go](../../internal/remotecuration/retention/journal_replay.go)) |
 | `package.published`, `package.deleted` of local NuGet repositories (a push, a deletion, a copy or move into or out of one) | [formats/nuget.md](formats/nuget.md) R-NUGET-033 | Only for a version number no version of the restored database has, live or in the trash can. Addition: write a `reserved` tombstone for the journaled SHA-512; one that meets a `reserved` tombstone for other bytes turns it into `removed` and warns ([Q-NUGET-112](formats/nuget.md#q-nuget-112--two-replayed-additions-of-one-version-that-name-different-bytes-leave-its-number-refusing-every-package)). Removal: the tombstone becomes or is written as `removed`. The files follow the entries above ([Q-NUGET-259](formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)) |
@@ -4301,9 +4305,12 @@ restore does not revive it and it is not journaled.
      A trust anchor, a set of independent pieces, is not written through cases 1 and 4: its handler
      cuts it to what it and the after-state both hold and suspends it only where the two cannot be
      compared ([signatures.md](signatures.md) R-SIG-041, Q-SIG-8420).
-  4. False otherwise: the object is suspended (`suspended`). A policy loses all its entries, an
+  4. False otherwise: the object is suspended (`suspended`), unless it is switched off already. A policy loses all its entries, an
      issuer or mapping is disabled, an access setting takes its most restrictive value. The output
-     prints the journaled after-state, so an administrator can review and re-apply it.
+     prints the journaled after-state, so an administrator can review and re-apply it. An issuer, a mapping, a service account or an
+     exposure rule that is switched off already is `already in effect` and nothing is written; where it still stores more than the
+     after-state, its line carries a note and that state
+     ([Q-HA-77310](#q-ha-77310--suspended-is-said-by-the-run-that-switched-the-object-off)).
 
   Case 4 is a narrowing on top of a broadening that the restored database lacks, where the object
   still grants something the after-state does not. Applying it to the
@@ -4415,13 +4422,12 @@ is counted `skipped`, and is part of the closing `WARNING`, the last line of bot
   ([Q-REPO-61150](repositories-and-proxy.md#q-repo-61150--a-setting-tightened-after-the-backup-disables-its-repository-after-a-restore-until-an-administrator-has-looked-at-it)).
 - It prints one line per entry (`applied`, `already in effect`, `subject unknown`, `skipped`,
   `suspended`; a record of a completed backup has none) and writes the audit event `system.restore.journal_replayed` with the
-  count of each outcome ([Q-ARCH-1542](architecture.md#q-arch-1542--a-replay-says-of-a-removal-that-it-is-applied-or-already-in-effect-never-that-a-version-came-back)).
-- What a second pass prints for an update entry whose object the first pass suspended depends on what the suspension left. A repository
-  whose settings were taken to their most restrictive values reads `already in effect`, and so does a policy whose entries were
-  removed, when its selectors and patterns are within the after-state: neither holds anything the change removed. A CI issuer or
-  mapping, a service account, an exposure rule and a trust anchor, which are switched off and keep what they store, read `suspended`
-  again unless that is within the after-state; an issuer or a mapping does so in any case while the after-state is switched on. A
-  project member who was removed is `subject unknown`, and a public trust root that was held reads `already in effect`. The `suspended` lines of the first pass are the ones to review.
+  count of each outcome and `warnings`, the number of the run's warnings, the notes of its lines among them. A later run counts an object that
+  is switched off and still stores more there, not under `suspended` ([Q-ARCH-1542](architecture.md#q-arch-1542--a-replay-says-of-a-removal-that-it-is-applied-or-already-in-effect-never-that-a-version-came-back)).
+- What a second pass prints: `suspended` is said by the run that switched the object off or took its settings away; those lines are
+  the ones to review. A later run says `already in effect`, and adds a note where the object is switched off and still stores more than the
+  journaled state. An object that was switched on again since and stores more is suspended again. A project member who was removed is
+  `subject unknown` ([Q-HA-77310](#q-ha-77310--suspended-is-said-by-the-run-that-switched-the-object-off)).
 - The margin covers transactions whose last step came before *t* and whose commit came after it: `at` is the time of that step
   ([Q-BAS-52670](bastion.md#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step)).
 - With bucket versioning and the restore credential of R-HA-025 step 5 (`--credentials-file`),
@@ -16061,7 +16067,7 @@ narrowed further since the entry.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (A) The rule gets a case: an object that grants nothing beyond the after-state is `already in effect` (chosen) | The comparator is asked in the other direction before the object is suspended | Right on both databases without a stored state, also for a first replay whose margin holds both changes; one function, so it holds for every domain | An object that the replay itself disabled is still reported `suspended` where the comparator requires the enabled flag to be equal (CI), or where what it stores is wider than the after-state; it stays off |
+| (A) The rule gets a case: an object that grants nothing beyond the after-state is `already in effect` (chosen) | The comparator is asked in the other direction before the object is suspended | Right on both databases without a stored state, also for a first replay whose margin holds both changes; one function, so it holds for every domain | An object that is switched off and stores more than the after-state is not within it; [Q-HA-77310](#q-ha-77310--suspended-is-said-by-the-run-that-switched-the-object-off) says what its line reads |
 | (B) Remember the applied entries and skip them on a resumed replay | A table of entry IDs | Every entry of the second pass reads `already in effect`, without a comparator | A migration; the memory must survive what a resume survives and be void when the earlier steps ran again; a first replay inside the margin is not covered |
 | (C) Leave the rule and restate the pages | No code | Nothing to build | The replay is not idempotent, which R-BAK-024 asks |
 | (D) Each caller compares before it asks the rule | One line in each domain | The shared function stays | The same line in every domain; the next one forgets it |
@@ -16222,3 +16228,29 @@ caches and these slots, so a new figure there fails here. What the chart does no
 143 MiB of the Go limit beside the sum and what the other jobs leave.
 
 **Applied in the spec:** R-HA-036. Test: `TestR_HA_036_TheComposeServersMemoryHoldsWhatItMayUse`.
+
+### Q-HA-77310 · `suspended` is said by the run that switched the object off
+
+Status: **Decided by the development agent on 2026-12-29** (package N-REPLAYLINES) — selected from the options below; it stands until the
+owner objects.
+
+Context: a replay can run again (R-BAK-024). An object a run switched off keeps what it stores, which can be more than the journaled state; one
+whose settings were taken away keeps nothing of them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `suspended` in every run | The line to review comes again | Impossible for an object whose settings are gone: nothing is left to compare |
+| (b) `suspended` by the run that switched the object off, later `already in effect` with a note (chosen) | One word has one meaning for every kind; a later run writes and announces nothing | The note has to be read |
+| (c) The word depends on the kind of object | No change | The reader has to know each kind to know whether a line is new |
+
+**Choice:** (b). Whether a run acts is decided by the object's switch, read from the row locked in the entry's transaction, never by what an
+earlier run did: an object that was switched on again and stores more is suspended again. The note says "It is switched off and still holds more
+than the journaled state. Compare the two before you switch it on.", counts as a warning and stands with the journaled state, because the entry
+can be the first that meets an object the backup already holds switched off. No line says `already in effect` of an object that is on and
+stores more than the journaled state, except a shipped trust anchor's, whose material is the release's
+([Q-SIG-80750](signatures.md#q-sig-80750--the-replay-keeps-the-switch-of-a-shipped-anchor-found-by-its-key)).
+
+**Applied in the spec:** R-HA-054, Q-HA-35020, R-CI-020 ([ci-federation.md](ci-federation.md)), R-EP-020 ([endpoints.md](endpoints.md)),
+R-SIG-041 ([signatures.md](signatures.md)). Code: `UpdateActions.Off` and `Result.KeepsMore` of
+[replay.go](../../internal/journal/replay.go). Tests: `TestApplyUpdate`, `TestR_HA_054_TheReplayPrintsTheStateOfAnObjectThatKeepsMore`,
+`TestR_AUTHZ_039_TheReplaySwitchesAnAccountOffOnce`, `TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold`.

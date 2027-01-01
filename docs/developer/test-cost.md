@@ -13908,3 +13908,18 @@ With 25 formats the same: the item store calls one hook, whatever the format.
 | Integration, `debremote` | one subtest of `TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed`: one remote, five requests of one stored file under four sets of rules | about 0.5 s | one file of ten bytes | about 0.5 s in `integration` |
 
 With 25 formats the same: only Debian lists a file whose name lacks a part of its version.
+
+## 898. What the lines of a journal replay add (N-REPLAYLINES, 2027-01-01)
+
+Measured on the second development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/signatures/store` | `TestR_SIG_041_TheLineNamesTheAnchor`, `TestR_SIG_041_TheDetailOfASuspendedAnchorIsOneShortLine`; one pass more in the cases of an anchor without a cut | under 0.01 s | 32 public keys made in the test | none measurable |
+| Unit, `internal/journal`, `internal/journal/replay` | one case of `TestApplyUpdate`, `TestR_HA_054_TheReplayPrintsTheStateOfAnObjectThatKeepsMore` | under 0.01 s | literals | none measurable |
+| Integration, `test/integration/backup` | `TestR_AUTHZ_039_TheReplaySwitchesAnAccountOffOnce` | 1.8 s as the first test of its run | one account, one journal entry | at most 1.8 s in the leg with `backup` |
+| Integration, `test/integration/backup` | `TestR_SIG_041_AShippedAnchorStaysSwitchedOff` | 0.5 s | one anchor, six journal entries | 0.5 s in the leg with `backup` |
+| Integration, `test/integration/backup` | `TestR_SIG_041_AnEntryNamesTheAnchorOfItsProject` | 0.2 s | one anchor, two journal entries | 0.2 s in the leg with `backup` |
+| Integration, `test/integration/backup` | two passes more for a CI issuer, a mapping and an exposure rule in their existing tests | not measured apart: the two tests take 0.9 s and 0.4 s whole | the entries they have | under a second |
+
+With 25 formats the same: the replay of accounts, mappings, rules and trust anchors knows no format.

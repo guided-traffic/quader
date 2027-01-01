@@ -162,6 +162,9 @@ the same-bucket check of R-BAK-002 what it compares against the source.
    It must answer false in either position when it cannot tell, and the state it gets holds only what the entry names. Where it takes an
    object that is switched off for narrower, the handler compares what the object stores before it reports `already in effect`. What a
    handler does beyond the two actions it does for `Applied` and `Suspended` alone.
+   An object whose suspension is its switch sets `UpdateActions.Off` from the row it locked: the rule then suspends nothing that is off
+   already. Where such an object still stores more than the after-state, the handler returns `Result.KeepsMore`, the note and the journaled
+   state ([Q-HA-77310](../spec/ha-and-helm.md#q-ha-77310--suspended-is-said-by-the-run-that-switched-the-object-off)).
    An object that is a set of independent pieces can be cut instead: its handler keeps the object's own pieces that the journaled state holds
    too, returns the same outcomes and does not call the rule, and the writer asks the same function what to journal. The trust anchor is the
    one such object ([journal_anchor.go](../../internal/signatures/store/journal_anchor.go),

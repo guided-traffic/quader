@@ -2366,9 +2366,8 @@ reference to a PEM bundle, not key material.
   unknown`. A disable or delete entry of an object that is disabled already, and an update entry
   whose after-state the object already has or is already within, are `already in effect`, so a
   resumed replay reports them so ([endpoints.md](endpoints.md) Q-EP-77 decides the same for exposure
-  rules, [ha-and-helm.md](ha-and-helm.md) Q-HA-35020 for every update). One exception: an update entry of an issuer or a
-  mapping that the replay itself disabled, for a later entry or as a step of the fall-through rule above, is
-  reported `suspended` again and changes nothing more. Like every
+  rules, [ha-and-helm.md](ha-and-helm.md) Q-HA-35020 for every update). So is an update entry that would suspend an
+  issuer or a mapping that is disabled already, with a note where that still stores more than the after-state ([ha-and-helm.md](ha-and-helm.md) Q-HA-77310). Like every
   replayed change, the disables and the token revocations notify their change areas (`ci_mappings`,
   `authz`, `auth`) and write no audit event of their own
   ([authorization.md](authorization.md) Q-AUTHZ-232); `ci.token.revoked` is replayed with

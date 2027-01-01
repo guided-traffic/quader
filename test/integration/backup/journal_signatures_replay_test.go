@@ -3,18 +3,22 @@
 package backup
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store" // the replay handlers of the signatures
@@ -73,7 +77,7 @@ func TestR_SIG_041_WhatNarrowedTrustIsReplayedIntoARestore(t *testing.T) {
 	ids := map[string]string{
 		"removed": handWritten(t, store, audit.EventSignatureAnchorRemoved, sigEntry(t, sigstore.AnchorRemovedEntry{ID: id, Scope: "installation", Key: "release-key"})),
 		"narrowed": handWritten(t, store, audit.EventSignatureAnchorUpdated, sigEntry(t, sigstore.AnchorUpdatedEntry{
-			ID: build, Key: "build-keys", Kind: anchors.KindPublicKey,
+			ID: build, Scope: anchors.ScopeInstallation, Key: "build-keys", Kind: anchors.KindPublicKey,
 			After: sigstore.AnchorState{Enabled: true, Material: json.RawMessage(material(kept))},
 		})),
 		"blocked": handWritten(t, store, audit.EventSignatureSignerBlocked, sigEntry(t, sigstore.BlockEntry{
@@ -173,7 +177,7 @@ func TestR_SIG_041_ASuspendedAnchorIsMarked(t *testing.T) {
 			VALUES ('installation', $1, $1, 'public-key', $2::jsonb, $3) RETURNING id`, a.key, material(stored, spare), a.enabled)
 		for i, after := range a.after {
 			handWrittenAt(t, store, audit.EventSignatureAnchorUpdated, sigEntry(t, sigstore.AnchorUpdatedEntry{
-				ID: id, Key: a.key, Kind: anchors.KindPublicKey, After: sigstore.AnchorState{Enabled: true, Material: json.RawMessage(after)},
+				ID: id, Scope: anchors.ScopeInstallation, Key: a.key, Kind: anchors.KindPublicKey, After: sigstore.AnchorState{Enabled: true, Material: json.RawMessage(after)},
 			}), start.Add(time.Duration(i)*time.Second))
 		}
 	}
@@ -182,6 +186,10 @@ func TestR_SIG_041_ASuspendedAnchorIsMarked(t *testing.T) {
 			WHERE scope = 'installation'`)
 	}
 	_, printed := db.replay(store, time.Now().Add(-time.Minute), nil)
+	if !strings.Contains(printed, `"signature anchor was-off (installation)"`) || !strings.Contains(printed, "  warning: "+journal.NoteKeepsMore+"\n"+`  {"enabled":true,"kind":"public-key"`) ||
+		strings.Contains(printed, "BEGIN") {
+		t.Errorf("the anchor that was off has no line with its scope, the note and the journaled fingerprints, or a key is printed:\n%s", printed)
+	}
 	first := marks()
 	if got := db.text(`SELECT string_agg(key || ' ' || enabled || ' ' || (suspended_at IS NOT NULL), ', ' ORDER BY key) FROM signature_anchors
 		WHERE scope = 'installation'`); got != "cut true false, was-off false true, was-on false true" {
@@ -190,8 +198,140 @@ func TestR_SIG_041_ASuspendedAnchorIsMarked(t *testing.T) {
 	if n := db.number(`SELECT count(*) FROM signature_anchors WHERE key = 'was-on' AND material = $1::jsonb`, material(stored)); n != 1 {
 		t.Error("the later entry did not cut the suspended anchor")
 	}
-	db.replay(store, time.Now().Add(-time.Minute), nil)
+	second, _ := db.replay(store, time.Now().Add(-time.Minute), nil)
+	if n := second.Counts[journal.Applied] + second.Counts[journal.Suspended]; n != 0 {
+		t.Errorf("the second pass changed %d anchors", n)
+	}
 	if again := marks(); again != first {
 		t.Errorf("the marks after a second pass:\n%s\nwant\n%s", again, first)
 	}
+}
+
+// TestR_SIG_041_AShippedAnchorStaysSwitchedOff: a shipped anchor that an administrator switched off after the restore point is off after the
+// restore, whether the replay or the release's migration runs first, and holds the release's title and keys. A second replay writes nothing, a
+// release that does not ship the anchor removes it, and no entry switches one on, adds an anchor of another scope or of a key this release
+// does not ship, or brings in a title or a key. Integration, area backup, about a second, one row and one public key beside the release's.
+func TestR_SIG_041_AShippedAnchorStaysSwitchedOff(t *testing.T) {
+	ctx := context.Background()
+	tw := newTwin(t)
+	tw.snapshot() // t: the restored database holds no shipped anchor
+	src := tw.open(tw.src)
+	older := anchors.Material{PublicKey: &anchors.PublicKeyMaterial{Keys: []anchors.PublicKeyEntry{publicKeyEntry(t)}}}
+	migrate := func(s *twinSide, list []shipped.Anchor) {
+		t.Helper()
+		st := sigstore.New(sigstore.Options{Runner: s.db, Audit: s.rec})
+		if err := s.db.InTx(ctx, func(tx meta.Tx) error { return st.ApplyShipped(ctx, tx, list) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	migrate(src, []shipped.Anchor{{Key: shipped.KeyNPMJS, Title: "The keys of an older release", Kind: anchors.KindPublicKey, Material: older}})
+	id := src.number(`SELECT id FROM signature_anchors WHERE key = 'npmjs'`)
+	off := false
+	if _, err := sigstore.New(sigstore.Options{Runner: src.db, Audit: src.rec}).UpdateAnchor(ctx, audit.Actor{Kind: "system", Name: "system:signatures"}, id, signatures.AnchorPatch{Enabled: &off}, 0); err != nil {
+		t.Fatal(err)
+	}
+	store := newMemStore()
+	if n := src.ship(store); n != 1 {
+		t.Fatalf("%d entries shipped, want the one of the switch", n)
+	}
+	src.close()
+
+	db := tw.open(tw.restored)
+	release := slices.DeleteFunc(shipped.Anchors(), func(a shipped.Anchor) bool { return a.Key != shipped.KeyNPMJS })
+	replay := func(store journal.Store, want journal.Outcome) string {
+		t.Helper()
+		sum, printed := db.replay(store, tw.copied, nil)
+		if len(sum.Results) != 1 || sum.Results[0].Outcome != want {
+			t.Errorf("the replay printed, want %s:\n%s", want, printed)
+		}
+		return printed
+	}
+	epoch := func() int64 { t.Helper(); return db.number(`SELECT anchor_epoch FROM signature_settings`) }
+	// The anchor with the release's title and key, off.
+	isOff := func(when string) {
+		t.Helper()
+		if n := db.number(`SELECT count(*) FROM signature_anchors WHERE scope = 'shipped' AND key = 'npmjs' AND NOT enabled AND title = $1 AND material = $2::jsonb`,
+			release[0].Title, string(sigEntry(t, release[0].Material))); n != 1 {
+			t.Errorf("%s: the anchor is not off with the release's title and key", when)
+		}
+	}
+
+	if printed := replay(store, journal.Applied); !strings.Contains(printed, `"signature anchor npmjs (shipped)"`) || !strings.Contains(printed, "warning: Quader's release ships this anchor") {
+		t.Errorf("the line does not name the shipped anchor, or has no note:\n%s", printed)
+	}
+	isOff("the replay alone")
+	raised := epoch()
+	replay(store, journal.AlreadyInEffect)
+	if now := epoch(); now != raised {
+		t.Errorf("the second replay raised the anchor epoch from %d to %d", raised, now)
+	}
+	migrate(db, release)
+	isOff("the replay before the migration")
+
+	migrate(db, nil)
+	if n := db.number(`SELECT count(*) FROM signature_anchors WHERE key = 'npmjs'`); n != 0 {
+		t.Error("a release that does not ship the anchor left it")
+	}
+
+	migrate(db, release)
+	if stored := db.number(`SELECT id FROM signature_anchors WHERE key = 'npmjs' AND enabled`); stored == id {
+		t.Fatal("the restored anchor has the entry's ID, which this case needs to differ")
+	}
+	replay(store, journal.Applied)
+	isOff("the migration before the replay")
+	if n := db.number(`SELECT count(*) FROM signature_anchors WHERE key = 'npmjs' AND narrowed_epoch = $1`, epoch()); n != 1 {
+		t.Error("the switched-off anchor does not carry the epoch of the write")
+	}
+
+	// No entry switches a shipped anchor on, and only the switch-off of one this release ships is stored where no anchor stands.
+	entry := func(scope, key string, on bool) journal.Store {
+		s := newMemStore()
+		handWritten(t, s, audit.EventSignatureAnchorUpdated, sigEntry(t, sigstore.AnchorUpdatedEntry{
+			ID: id + 1000, Scope: scope, Key: key, Kind: anchors.KindPublicKey, After: sigstore.AnchorState{Enabled: on, Material: sigEntry(t, release[0].Material)},
+		}))
+		return s
+	}
+	replay(entry(anchors.ScopeShipped, shipped.KeyNPMJS, true), journal.AlreadyInEffect)
+	isOff("an entry whose state is on")
+	replay(entry(anchors.ScopeShipped, "other-keys", true), journal.AlreadyInEffect)
+	replay(entry(anchors.ScopeShipped, "other-keys", false), journal.AlreadyInEffect)
+	replay(entry(anchors.ScopeInstallation, "other-keys", false), journal.SubjectUnknown)
+	replay(entry(anchors.ScopeShipped, "no key", false), journal.Skipped)
+	if n := db.number(`SELECT count(*) FROM signature_anchors WHERE key <> 'npmjs'`); n != 0 {
+		t.Errorf("the replay stored %d anchors", n)
+	}
+}
+
+// TestR_SIG_041_AnEntryNamesTheAnchorOfItsProject: a restored database gives out again the IDs it gave after the backup, so an entry whose ID
+// belongs to another project's anchor of the same key and kind leaves that anchor as it is. Integration, area backup, under a second, one
+// anchor and one public key.
+func TestR_SIG_041_AnEntryNamesTheAnchorOfItsProject(t *testing.T) {
+	tw := newTwin(t)
+	db := tw.open(tw.src)
+	project := func(key string) string {
+		return db.text("INSERT INTO project (id, key, display_name) VALUES (gen_random_uuid(), $1, $1) RETURNING id::text", key)
+	}
+	acme, web := project("acme"), project("web")
+	material := sigEntry(t, anchors.Material{PublicKey: &anchors.PublicKeyMaterial{Keys: []anchors.PublicKeyEntry{publicKeyEntry(t)}}})
+	id := db.number(`INSERT INTO signature_anchors (scope, project_id, key, title, kind, material)
+		VALUES ('project', $1::uuid, 'release', 'Release', 'public-key', $2::jsonb) RETURNING id`, web, string(material))
+	replay := func(event string, entry any, want journal.Outcome) {
+		t.Helper()
+		store := newMemStore()
+		handWritten(t, store, event, sigEntry(t, entry))
+		sum, printed := db.replay(store, time.Now().Add(-time.Minute), nil)
+		if len(sum.Results) != 1 || sum.Results[0].Outcome != want {
+			t.Errorf("%s, want %s:\n%s", event, want, printed)
+		}
+		if n := db.number(`SELECT count(*) FROM signature_anchors WHERE id = $1 AND enabled`, id); n != 1 {
+			t.Errorf("%s of another project's anchor: %d anchors left on, want the one", event, n)
+		}
+	}
+	replay(audit.EventSignatureAnchorUpdated, sigstore.AnchorUpdatedEntry{
+		ID: id, Scope: anchors.ScopeProject, Key: "release", ProjectID: acme, ProjectKey: "acme", Kind: anchors.KindPublicKey,
+		After: sigstore.AnchorState{Material: material},
+	}, journal.SubjectUnknown)
+	replay(audit.EventSignatureAnchorRemoved, sigstore.AnchorRemovedEntry{
+		ID: id, Scope: anchors.ScopeProject, Key: "release", ProjectID: acme, ProjectKey: "acme",
+	}, journal.AlreadyInEffect)
 }

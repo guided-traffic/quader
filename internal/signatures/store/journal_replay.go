@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster"
@@ -19,9 +21,10 @@ import (
 // The replay of what narrowed trust (R-SIG-041, Q-SIG-42). A restore to t brings the anchors, the blocks and the switch back as they
 // were at t; the replay re-applies what narrowed after t:
 //
-//   - signature.anchor.removed removes the anchor of the id, scope and key again;
+//   - signature.anchor.removed removes the anchor of the id, scope, project and key again;
 //   - signature.anchor.updated cuts the anchor to what it and the journaled state both hold, or switches it off where the two cannot be
-//     compared ([decideAnchor]); it adds no certificate, no key and no looser restriction;
+//     compared ([decideAnchor]); it adds no certificate, no key and no looser restriction. Of a shipped anchor it keeps a switch-off alone
+//     ([replayShippedSwitch]);
 //   - signature.signer.blocked blocks the signer again;
 //   - signature.settings.changed that turned the switch off turns it off again;
 //   - signature.release.withdrawn withdraws the release of the repository's gate again (stage 3, R-SIG-076);
@@ -59,11 +62,13 @@ func replayAnchorRemoved(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 	if err != nil {
 		return journal.Result{}, err
 	}
-	n, err := qs.SignatureJournalRemoveAnchor(ctx, q.SignatureJournalRemoveAnchorParams{ID: e.ID, Scope: e.Scope, Key: e.Key})
+	n, err := qs.SignatureJournalRemoveAnchor(ctx, q.SignatureJournalRemoveAnchorParams{
+		ID: e.ID, Scope: e.Scope, Key: e.Key, ProjectID: e.ProjectID,
+	})
 	if err != nil {
 		return journal.Result{}, err
 	}
-	subject := "signature anchor " + e.Key
+	subject := anchorSubject(e.Scope, e.ProjectKey, e.Key)
 	if n == 0 {
 		return o.Result(journal.AlreadyInEffect, subject), nil
 	}
@@ -75,25 +80,30 @@ func replayAnchorRemoved(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 
 func replayAnchorUpdated(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {
 	var e AnchorUpdatedEntry
-	if !o.Into(&e) || e.ID <= 0 || !anchors.KindValid(e.Kind) {
+	if !o.Into(&e) || e.ID <= 0 || !anchorKey.MatchString(e.Key) || !anchors.KindValid(e.Kind) {
 		return o.Malformed("is not a signature.anchor.updated entry"), nil
+	}
+	if len(e.After.Material) == 0 || !json.Valid(e.After.Material) {
+		return o.Malformed("names no material"), nil
 	}
 	qs, err := queries(tx)
 	if err != nil {
 		return journal.Result{}, err
 	}
-	subject := "signature anchor " + e.Key
+	subject := anchorSubject(e.Scope, e.ProjectKey, e.Key)
+	if e.Scope == anchors.ScopeShipped {
+		return replayShippedSwitch(ctx, qs, tx, env, o.Result(journal.AlreadyInEffect, subject), e)
+	}
 	rows, err := qs.SignatureAnchorLock(ctx, e.ID)
 	if err != nil {
 		return journal.Result{}, err
 	}
-	if len(rows) == 0 || rows[0].Key != e.Key || rows[0].Kind != e.Kind {
+	// The ID alone does not name the entry's anchor: a restored database gives out again the IDs it gave after the backup. Scope, project,
+	// key and kind must be the entry's.
+	if len(rows) == 0 || rows[0].Scope != e.Scope || rows[0].ProjectID != e.ProjectID || rows[0].Key != e.Key || rows[0].Kind != e.Kind {
 		return o.Result(journal.SubjectUnknown, subject), nil
 	}
 	cur := rows[0]
-	if len(e.After.Material) == 0 || !json.Valid(e.After.Material) {
-		return o.Malformed("names no material"), nil
-	}
 	d := decideAnchor(e.Kind, AnchorState{Enabled: cur.Enabled, Material: cur.Material}, e.After)
 	if d.write != nil {
 		if _, err := qs.SignatureAnchorUpdate(ctx, q.SignatureAnchorUpdateParams{
@@ -109,7 +119,7 @@ func replayAnchorUpdated(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 			return journal.Result{}, err
 		}
 	}
-	if d.outcome == journal.Suspended {
+	if d.mark {
 		// The mark of its page (R-SIG-041), also for an anchor the backup holds switched off.
 		if err := qs.SignatureAnchorSuspended(ctx, cur.ID); err != nil {
 			return journal.Result{}, err
@@ -118,6 +128,64 @@ func replayAnchorUpdated(ctx context.Context, tx meta.Tx, env journal.Env, o jou
 	r := o.Result(d.outcome, subject)
 	r.Detail, r.Note = d.detail, d.note
 	return r, nil
+}
+
+// noteShippedStored is the note of a shipped anchor the restored database does not hold yet.
+const noteShippedStored = "Quader's release ships this anchor; it is stored switched off."
+
+// replayShippedSwitch keeps a shipped anchor switched off (R-SIG-041, Q-SIG-80750). Everything else of it is the release's: the row is found
+// by its key, whatever ID the entry names, and its material is never cut. Where the restored database does not hold the anchor yet, the
+// replay stores the anchor this release ships under the key, switched off; the migration keeps that switch ([Store.ApplyShipped]). A key this
+// release does not ship gets no row: the migration would store none. Nothing of an entry's material is stored, and no other entry makes the
+// replay store an anchor. An entry whose state is on changes nothing. r is the line of an entry that is in effect.
+func replayShippedSwitch(ctx context.Context, qs *q.Queries, tx meta.Tx, env journal.Env, r journal.Result, e AnchorUpdatedEntry) (journal.Result, error) {
+	if e.After.Enabled {
+		return r, nil
+	}
+	rows, err := qs.SignatureAnchorLockShipped(ctx, e.Key)
+	if err != nil || len(rows) > 0 && !rows[0].Enabled {
+		return r, err
+	}
+	if len(rows) == 0 {
+		return storeShippedOff(ctx, qs, tx, env, r, e.Key)
+	}
+	r.Outcome = journal.Applied
+	cur := rows[0]
+	if _, err := qs.SignatureAnchorUpdate(ctx, q.SignatureAnchorUpdateParams{
+		ID: cur.ID, Title: cur.Title, Kind: cur.Kind, Material: cur.Material, Note: cur.Note,
+	}); err != nil {
+		return r, err
+	}
+	epoch, err := replayed(ctx, qs, tx, env)
+	if err != nil {
+		return r, err
+	}
+	return r, qs.SignatureAnchorNarrowed(ctx, q.SignatureAnchorNarrowedParams{ID: cur.ID, Epoch: epoch})
+}
+
+// storeShippedOff stores the anchor this release ships under key, switched off, where the database holds none.
+func storeShippedOff(ctx context.Context, qs *q.Queries, tx meta.Tx, env journal.Env, r journal.Result, key string) (journal.Result, error) {
+	list := shipped.Anchors()
+	i := slices.IndexFunc(list, func(a shipped.Anchor) bool { return a.Key == key })
+	if i < 0 {
+		return r, nil
+	}
+	material, err := encodeMaterial(list[i].Material)
+	if err != nil {
+		return r, fmt.Errorf("shipped anchor %s: %w", key, err)
+	}
+	ids, err := qs.SignatureAnchorInsert(ctx, q.SignatureAnchorInsertParams{
+		Scope: anchors.ScopeShipped, Key: key, Title: list[i].Title, Kind: list[i].Kind, Material: material,
+	})
+	if err != nil {
+		return r, err
+	}
+	if len(ids) == 0 {
+		return r, fmt.Errorf("the shipped anchor %s was stored while its entry was replayed", key)
+	}
+	r.Outcome, r.Note = journal.Applied, noteShippedStored
+	_, err = replayed(ctx, qs, tx, env)
+	return r, err
 }
 
 func replayBlock(ctx context.Context, tx meta.Tx, env journal.Env, o journal.Object) (journal.Result, error) {

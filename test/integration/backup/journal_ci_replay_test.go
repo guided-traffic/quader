@@ -5,6 +5,7 @@ package backup
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -435,18 +436,12 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 	t.Run("R-BAK-024 a second replay applies nothing again", func(t *testing.T) {
 		rst := rst.at(t)
 		again, _ := rst.replay(store, tw.copied, rst.changes)
-		suspended := map[string]bool{}
-		for _, r := range sum.Results {
-			if r.Outcome == journal.Suspended {
-				suspended[r.Subject] = true
-			}
-		}
 		var infra []journal.Outcome
 		for _, r := range again.Results {
 			if !strings.HasPrefix(r.Event, "ci.") {
 				continue
 			}
-			if r.Outcome == journal.Applied || r.Outcome == journal.Suspended && !suspended[r.Subject] {
+			if r.Outcome == journal.Applied || r.Outcome == journal.Suspended {
 				t.Errorf("second pass: %s", r.Line())
 			}
 			if r.Event+" "+r.Subject == "ci.mapping.updated gitlab-g/provisioning:infra" {
@@ -570,6 +565,30 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		if got := rst.text(`SELECT extract(epoch FROM clock_skew)::bigint::text || ' ' || enabled::text FROM ci_issuers WHERE id = $1::uuid`, is.ID); got != "30 false" {
 			t.Errorf("gitlab-f = %s, want the skew of 30 s kept and the issuer disabled", got)
 		}
+		// Q-HA-77310: a later run finds both off, writes nothing and asks for a look; once they are on again, the next run switches them off.
+		moved := func() string {
+			return fmt.Sprint(rst.epoch(cluster.AreaCIMappings), rst.epoch(cluster.AreaAuth), rst.epoch(cluster.AreaAuthz))
+		}
+		pass := func(name string, want journal.Outcome, note string) {
+			t.Helper()
+			res, _ := rst.replay(forged, time.Now().Add(-time.Minute), rst.changes)
+			for _, r := range res.Results {
+				if r.Outcome != want || r.Note != note || len(r.Detail) == 0 {
+					t.Errorf("%s pass, %s: %s, want %s with the journaled state (note %q)", name, r.Subject, r.Outcome, want, r.Note)
+				}
+			}
+			if n := rst.number(`SELECT (SELECT count(*) FROM ci_mappings WHERE id = $1::uuid AND enabled) + (SELECT count(*) FROM ci_issuers WHERE id = $2::uuid AND enabled)`, m.ID, is.ID); n != 0 {
+				t.Errorf("%s pass: %d of the two are on", name, n)
+			}
+		}
+		before := moved()
+		pass("second", journal.AlreadyInEffect, journal.NoteKeepsMore)
+		if after := moved(); after != before {
+			t.Errorf("the second pass moved the change areas from %s to %s", before, after)
+		}
+		rst.exec(`UPDATE ci_issuers SET enabled = true WHERE id = $1::uuid`, is.ID)
+		rst.exec(`UPDATE ci_mappings SET enabled = true WHERE id = $1::uuid`, m.ID)
+		pass("third", journal.Suspended, "")
 	})
 	if t.Failed() {
 		t.Logf("replay:\n%s", printed)

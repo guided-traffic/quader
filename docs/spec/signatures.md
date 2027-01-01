@@ -2193,7 +2193,8 @@ Priority: **P1** · Covers: quader-only
 on or off: it is switched on, a certificate or key is added, a restriction loosened, an expiry moved later or cleared, or only the title or
 the note changes. Every other change carries an entry with the state after it: a switch-off, a certificate or key removed, replaced or with
 other content, a restriction set, tightened or changed, an earlier expiry, another Sigstore member, and material that does not read on
-either side.
+either side. The entry holds the anchor's `id`, `scope`, `key` and `kind`, and of a project's anchor the project's ID and key. So does a
+removal's, with the fingerprints in place of the kind and the state.
 
 **A refresh of the public root is journaled** when the stored root or npm's keys lost or changed an entry (R-SIG-066), or when it let a kept
 version go (R-SIG-017). The entry holds the TUF version, the version of the newest TUF root the refresh verified or knew kept, `letGo` (the kept
@@ -2310,13 +2311,29 @@ Priority: **P1** · Covers: quader-only
   | Outcome | When | The anchor |
   |---|---|---|
   | `already in effect` | the cut is the stored material, and the anchor is off or the journaled one is on | nothing is written |
+  | `already in effect`, with a note | there is no cut, and the anchor is off | keeps its material and is marked as below; the journaled state is printed |
   | `applied` | the cut is narrower, or the anchor is on and the journaled one is off | gets the cut; on only when both are on |
-  | `suspended` | there is no cut: no common piece, restrictions that do not order, or material that does not parse or holds a member this version does not know | is switched off, keeps its material and is marked with the time (`suspendedAt`), also where it was off; the journaled state is printed |
+  | `suspended` | there is no cut: no common piece, restrictions that do not order, or material that does not parse or holds a member this version does not know | is switched off and keeps its material; it is marked with the time (`suspendedAt`), and its line prints the journaled switch, fingerprints and restrictions |
 
   An `applied` line warns with the fingerprint of a certificate or key that was taken away although the journaled state holds it under the same
-  fingerprint, with other content or another `keyid`. A second pass writes nothing: it reports `already in effect` for what the first
-  applied and `suspended` again for what it suspended, whose first time stays. The mark ends with a decision about the anchor: it is switched
+  fingerprint, with other content or another `keyid`. A second pass writes nothing: it reports `already in effect` for all of it, with a note
+  for an anchor that is off and still holds more, whose first time stays
+  ([Q-HA-77310](ha-and-helm.md#q-ha-77310--suspended-is-said-by-the-run-that-switched-the-object-off)). One that was switched on again since
+  is suspended again. The mark ends with a decision about the anchor: it is switched
   on or gets other material, by an administrator, an Owner or the Helm values. No replay and no release of Quader ends it.
+
+  An entry whose ID names an anchor of another scope, project, key or kind is `subject unknown`; a removal of one is `already in effect`.
+  A line names the anchor as `acme/release` for a project's and `release (installation)`, `(configuration)` or `(shipped)` for the others. The
+  printed state is one line of at most 2 KiB: the switch, the first eight fingerprints with their count, for a public key its `keyid` and
+  expiry, and the restrictions, of which a long one is cut and ends in "…"; material that does not read is `"unreadable": true`. No certificate
+  and no key is printed; the whole state is in the journal
+  ([Q-SIG-80740](#q-sig-80740--a-line-of-the-replay-names-the-anchor-with-its-scope-or-project-and-prints-the-journaled-state-without-a-certificate-or-a-key)).
+
+  Of a shipped anchor the replay keeps the switch alone, found by its key: the rest is the release's. Where the restored database
+  does not hold the anchor yet, the replay stores the anchor the running release ships under that key, switched off, so that it is off
+  whether the replay or `quader migrate` runs first. For a key the release does not ship it stores nothing and the line reads
+  `already in effect`. One that was switched off and on again after the backup comes back off, since switching on is not journaled (Q-SIG-42)
+  ([Q-SIG-80750](#q-sig-80750--the-replay-keeps-the-switch-of-a-shipped-anchor-found-by-its-key)).
 - **The replay of a refresh holds the document it narrowed** ([Q-SIG-8430](#q-sig-8430--after-a-restore-a-public-root-that-a-later-refresh-narrowed-is-out-of-use-until-a-refresh-succeeds)):
   the public root, npm's keys or both, until a newer state is there. It never writes a document. `signature_settings` keeps the version each
   is held for (`trusted_root_held_for`, `npm_keys_held_for`) and when the refresh ran that they are held for (`roots_held_at`), the latest
@@ -10196,6 +10213,43 @@ page is where somebody switches it on again, perhaps weeks later and not the one
 | The anchors of the installation in a project's list | `suspendedAt` is null | Its readers need no `settings:read` |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-036, R-SIG-037, R-SIG-041; [H-5214](../security/artifact-signatures.md#h-5214--a-trust-anchor-the-replay-suspended-still-stores-what-it-held-at-the-restore-point).
+
+### Q-SIG-80740 · A line of the replay names the anchor with its scope or project and prints the journaled state without a certificate or a key
+
+Status: **Decided by the development agent on 2026-12-29** (package N-REPLAYLINES) — selected from the options below; it stands until the
+owner objects.
+
+Context: an anchor's key is unique in its scope and project alone. Its material holds up to a megabyte of certificates and keys, and who reads
+the line compares it with the anchor's page (R-SIG-041).
+
+| Question | Options | Choice and reason |
+|---|---|---|
+| Which anchor | (a) its ID; (b) the scope, or the project's key with the anchor's (chosen) | (b): an ID says nothing to who reads the report. The entry carries the project's key of the time of the change; the row is found by its ID |
+| The state of a line | (a) all of it; (b) the switch, the fingerprints and the restrictions on one line (chosen); (c) nothing | (b): it is what the page and the audit log show. The whole state stays in the journal |
+
+**Applied in the spec:** R-SIG-039, R-SIG-041. Code: `anchorSubject` and `suspendedDetail` of
+[journal_anchor.go](../../internal/signatures/store/journal_anchor.go). Tests: `TestR_SIG_041_TheLineNamesTheAnchor`,
+`TestR_SIG_041_TheDetailOfASuspendedAnchorIsOneShortLine`.
+
+### Q-SIG-80750 · The replay keeps the switch of a shipped anchor, found by its key
+
+Status: **Decided by the development agent on 2026-12-29** (package N-REPLAYLINES) — selected from the options below; it stands until the
+owner objects.
+
+Context: title, kind and material of a shipped anchor are the release's, and `quader migrate` stores it, under an ID of that database. Only the
+switch is an administrator's.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The replay finds the anchor by its scope and key and stores the release's, switched off, where none stands (chosen) | It is off whether the replay or the migration runs first; the migration keeps a stored switch and removes an anchor the release does not ship | The replay adds a row, for this scope and switched off alone |
+| (b) `subject unknown`, with a note to switch it off by hand | Nothing is written | Somebody has to read the line and act |
+
+**Choice:** (a). The row the replay stores is the release's own anchor, switched off; it stores none for a key the release does not ship and
+nothing of an entry's material. An entry whose state is on changes nothing: the replay never switches a shipped anchor on and never cuts its
+material. A platform restore by the chart runs `quader migrate` first and the replay after it; `quader backup restore` replays, and the next
+upgrade migrates.
+**Applied in the spec:** R-SIG-041. Code: `replayShippedSwitch` of [journal_replay.go](../../internal/signatures/store/journal_replay.go).
+Test: `TestR_SIG_041_AShippedAnchorStaysSwitchedOff`.
 
 ### Q-SIG-66870 · A blocked signature and an anchor of the installation say only what is known
 

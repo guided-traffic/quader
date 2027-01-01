@@ -37,8 +37,8 @@ type Result struct {
 	Outcome Outcome `json:"outcome"`
 	// Subject says what the entry was about, for display.
 	Subject string `json:"subject,omitempty"`
-	// Detail adds what an administrator needs: the journaled after-state of a suspended object, the name of a version
-	// withheld.
+	// Detail adds what an administrator needs: the journaled after-state of a suspended object or of one that keeps more
+	// ([Result.KeepsMore]), the name of a version withheld.
 	Detail json.RawMessage `json:"detail,omitempty"`
 	// Also are the results of further objects the entry's replay changed, each printed as a line of its own with the
 	// entry's ID and event: the later mappings of a tier that a replayed mapping disable suspends (R-CI-020, Q-CI-11).
@@ -47,6 +47,23 @@ type Result struct {
 	// Note is a warning the entry's replay raises beyond its outcome, for example a repository left above a limit. The replayer
 	// prints it on a line of its own and lists it among the summary's warnings.
 	Note string `json:"note,omitempty"`
+}
+
+// NoteKeepsMore is the note of an object that no run has to switch off any more and that an administrator has to look at before they
+// switch it on.
+const NoteKeepsMore = "It is switched off and still holds more than the journaled state. Compare the two before you switch it on."
+
+// KeepsMore makes r the line of an object that is switched off already and still stores more than the journaled state: the note, and that
+// state in the detail, as a suspension prints it. The entry of the line may be the first that says it: the object can be off in the
+// backup, or switched off for an earlier entry.
+func (r Result) KeepsMore(after json.RawMessage) Result {
+	r.Note, r.Detail = NoteKeepsMore, after
+	return r
+}
+
+// PrintsDetail reports whether the replay prints the detail of r: the journaled state somebody has to compare.
+func (r Result) PrintsDetail() bool {
+	return len(r.Detail) > 0 && (r.Outcome == Suspended || r.Note == NoteKeepsMore)
 }
 
 // Notifier records a change of a change area in the transaction that makes it. *cluster.Changes implements it.
@@ -195,6 +212,9 @@ type Narrower[T any] interface {
 // (never identifying fields), Suspend takes the object to its most restrictive state and returns what to print so that an
 // administrator can review and re-apply the after-state.
 type UpdateActions struct {
+	// Off says that the object is switched off already, for an object whose suspension is its switch: read from the row locked in the
+	// entry's transaction, never from an earlier run. Rule 4 then has nothing left to do.
+	Off     bool
 	Apply   func() error
 	Suspend func() (json.RawMessage, error)
 }
@@ -209,7 +229,9 @@ type UpdateActions struct {
 //     same object, or one the restored database holds together with that later one, ends here. A comparator that takes an object
 //     that is switched off for narrower says nothing of what the object stores: its handler compares that before it reports the
 //     outcome. A trust anchor, a set of independent pieces, is cut by its own handler instead (signatures.md R-SIG-041);
-//  4. otherwise the object is suspended: Suspended, with the after-state in the detail.
+//  4. otherwise the object is suspended: Suspended, with the after-state in the detail. One that is switched off already
+//     ([UpdateActions.Off]) is AlreadyInEffect, and neither action runs: Suspended is the word of the run that switched it off.
+//     Where such an object still stores more than the after-state, its handler says so ([Result.KeepsMore]).
 //
 // Rule 4 is a narrowing on top of a broadening that the restored database lacks; applying it to the older state could keep
 // access the narrowing removed, so replay fails closed. The before-state only decides whether the entry is skipped. A caller
@@ -220,7 +242,7 @@ func ApplyUpdate[T any](cmp Narrower[T], current, before, after T, act UpdateAct
 		return Applied, nil, act.Apply()
 	case cmp.Narrows(after, before):
 		return Skipped, nil, nil
-	case cmp.Narrows(after, current):
+	case cmp.Narrows(after, current), act.Off:
 		return AlreadyInEffect, nil, nil
 	}
 	detail, err := act.Suspend()

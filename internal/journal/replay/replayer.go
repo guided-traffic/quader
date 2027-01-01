@@ -76,7 +76,8 @@ func New(o Options) *Replayer {
 //     stay, and running the replay again reports them as already in effect;
 //   - a journal that cannot be listed ends the replay with an error, because an incomplete journal is not a journal.
 //
-// It prints one line per entry to opts.Out, none for the entry of a handler that only records, and writes system.restore.journal_replayed with the counts.
+// It prints one line per entry to opts.Out, none for the entry of a handler that only records, and writes system.restore.journal_replayed with the
+// counts of the outcomes and of the warnings.
 func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*journal.Summary, error) {
 	from := opts.RestoredTo
 	if newest, ok, err := r.newest(ctx); err != nil {
@@ -205,7 +206,7 @@ func emit(opts journal.ReplayOptions, sum *journal.Summary, res journal.Result) 
 			sum.Warnings = append(sum.Warnings, r.ID+": "+r.Note)
 			line(opts, "  warning: "+r.Note)
 		}
-		if len(r.Detail) > 0 && r.Outcome == journal.Suspended {
+		if r.PrintsDetail() {
 			line(opts, "  "+string(r.Detail))
 		}
 	}
@@ -323,7 +324,7 @@ func (r *Replayer) finish(ctx context.Context, sum *journal.Summary) error {
 		}
 		details := map[string]any{
 			"applied": c[journal.Applied], "alreadyInEffect": c[journal.AlreadyInEffect], "subjectUnknown": c[journal.SubjectUnknown],
-			"skipped": c[journal.Skipped], "suspended": c[journal.Suspended], "unreadable": unreadable,
+			"skipped": c[journal.Skipped], "suspended": c[journal.Suspended], "unreadable": unreadable, "warnings": len(sum.Warnings),
 		}
 		if refused != nil {
 			details["refused"] = refused

@@ -21,10 +21,12 @@ import (
 	pgp "github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
+	"github.com/google/uuid"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
@@ -187,15 +189,18 @@ func switchedOff(m json.RawMessage) AnchorState { return AnchorState{Material: m
 func journaled(t *testing.T, kind string, before, after AnchorState) (AnchorUpdatedEntry, bool) {
 	t.Helper()
 	row := func(s AnchorState) anchorRow {
-		return anchorRow{ID: 7, Key: "release-key", Kind: kind, Enabled: s.Enabled, Material: s.Material}
+		return anchorRow{ID: 7, Scope: anchors.ScopeProject, ProjectID: "p-1", Key: "release-key", Kind: kind, Enabled: s.Enabled, Material: s.Material}
 	}
-	ev := updatedEvent(audit.Actor{}, row(before), row(after), "")
+	ev := updatedEvent(audit.Actor{}, row(before), row(after), "acme")
 	var e AnchorUpdatedEntry
 	if len(ev.Journal) == 0 {
 		return e, false
 	}
 	if err := json.Unmarshal(ev.Journal, &e); err != nil {
 		t.Fatal(err)
+	}
+	if e.Scope != anchors.ScopeProject || e.ProjectID != "p-1" || e.ProjectKey != "acme" {
+		t.Errorf("the entry %s does not hold the anchor's scope and project", ev.Journal)
 	}
 	if e.ID != 7 || e.Key != "release-key" || e.Kind != kind || e.After.Enabled != after.Enabled || !sameJSON(e.After.Material, after.Material) {
 		t.Errorf("the entry %s does not hold the state after the change", ev.Journal)
@@ -268,7 +273,8 @@ func (a *anchorObject) replay(kind string, after AnchorState) anchorReplay {
 
 // TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold: the replay leaves an anchor what it and the journaled state both hold, on only when
 // both are; it stores no piece and no looser restriction the anchor did not store. Where the two cannot be compared the anchor is
-// suspended, switched off with its material, and nothing is written when it is off. A second pass writes nothing.
+// suspended, switched off with its material; one that is off is in effect with a note, and nothing is written. Both are marked and print the
+// journaled state. A second pass writes nothing, and an anchor that was switched on again since is suspended again.
 func TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold(t *testing.T) {
 	s := newSamples(t)
 	const pub, ca, gpg, sig = anchors.KindPublicKey, anchors.KindCA, anchors.KindOpenPGP, anchors.KindSigstore
@@ -290,7 +296,7 @@ func TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold(t *testing.T) {
 		{"off, with another key than the after-state", pub, off(s.keys(s.k1, s.k3)), on(s.keys(s.k1, s.k2)), applied, s.keys(s.k1), false},
 		{"on, with another key than the after-state", pub, on(s.keys(s.k1, s.k3)), on(s.keys(s.k1, s.k2)), applied, s.keys(s.k1), false},
 		{"on, with no key of the after-state", pub, on(s.keys(s.k1)), on(s.keys(s.k2)), suspended, nil, false},
-		{"off, with no key of the after-state", pub, off(s.keys(s.k1)), on(s.keys(s.k2)), suspended, nil, false},
+		{"off, with no key of the after-state", pub, off(s.keys(s.k1)), on(s.keys(s.k2)), inEffect, nil, true},
 		{"switched off since", pub, on(s.keys(s.k1)), off(s.keys(s.k1)), applied, nil, false},
 		{"switched off since, without a key it had by then", pub, on(s.keys(s.k1)), off(s.keys(s.k1, s.k2)), applied, nil, false},
 		{"switched off since, with other keys than it had by then", pub, off(s.keys(s.k1, s.k3)), off(s.keys(s.k1, s.k2)), applied, s.keys(s.k1), false},
@@ -314,10 +320,10 @@ func TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold(t *testing.T) {
 		{"on, the one certificate with other content", gpg, on(s.gpg(s.p1)), on(s.gpg(s.p1two, s.p2)), suspended, nil, false},
 		{"on, a certificate with other content beside an unchanged one", gpg, on(s.gpg(s.p1, s.p2)), on(s.gpg(s.p1two, s.p2)), applied, s.gpg(kept), true},
 		{"on, an unchanged certificate of several user IDs", gpg, on(s.gpg(s.p1two)), on(s.gpg(s.p1two, s.p2)), inEffect, nil, false},
-		{"off, another identity", sig, off(s.sigstore(nil)), on(s.sigstore(otherIdentity)), suspended, nil, false},
+		{"off, another identity", sig, off(s.sigstore(nil)), on(s.sigstore(otherIdentity)), inEffect, nil, true},
 		{"on, an own trust root in another spelling", sig, on(s.sigstore(ownRoot(s.respelt))), on(s.sigstore(ownRoot(s.root))), inEffect, nil, false},
 		{"on, material that does not parse", pub, on(s.unread), on(s.keys(s.k1)), suspended, nil, false},
-		{"off, material that does not parse", pub, off(s.unread), on(s.keys(s.k1)), suspended, nil, false},
+		{"off, material that does not parse", pub, off(s.unread), on(s.keys(s.k1)), inEffect, nil, true},
 		{"on, an after-state that does not parse", pub, on(s.keys(s.k1)), on(s.unread), suspended, nil, false},
 		{"on, neither parses, both alike", pub, on(s.unread), on(s.unread), suspended, nil, false},
 		{"on, an after-state with a member that is not known", pub, on(s.keys(s.k1)), on(s.member), suspended, nil, false},
@@ -331,8 +337,9 @@ func TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold(t *testing.T) {
 			if wrote, want := a.writes > 0, c.want == applied || c.want == suspended && c.stored.Enabled; wrote != want {
 				t.Errorf("first pass wrote: %v, want %v", wrote, want)
 			}
-			if (len(r.detail) > 0) != (c.want == suspended) || (r.note != "") != c.note {
-				t.Errorf("detail %s, note %q", r.detail, r.note)
+			noCut := c.want == suspended || c.want == inEffect && c.note
+			if (len(r.detail) > 0) != noCut || r.mark != noCut || (r.note != "") != c.note || (r.note == journal.NoteKeepsMore) != (noCut && !c.stored.Enabled) {
+				t.Errorf("detail %s, mark %v, note %q", r.detail, r.mark, r.note)
 			}
 			left := AnchorState{Enabled: c.stored.Enabled && c.after.Enabled && c.want != suspended, Material: c.left}
 			if left.Material == nil {
@@ -341,12 +348,16 @@ func TestR_SIG_041_AnAnchorIsCutToWhatBothStatesHold(t *testing.T) {
 			if a.Enabled != left.Enabled || string(a.Material) != string(left.Material) {
 				t.Errorf("afterwards on %v with %s, want on %v with %s", a.Enabled, a.Material, left.Enabled, left.Material)
 			}
-			writes, second := a.writes, c.want
-			if second == applied {
-				second = inEffect
+			writes := a.writes
+			if got := a.replay(c.kind, c.after); got.outcome != inEffect || (got.note == journal.NoteKeepsMore) != noCut || a.writes != writes {
+				t.Errorf("second pass: %s, want %s; note %q, %d writes", got.outcome, inEffect, got.note, a.writes-writes)
 			}
-			if got := a.replay(c.kind, c.after); got.outcome != second || a.writes != writes {
-				t.Errorf("second pass: %s, want %s; %d writes", got.outcome, second, a.writes-writes)
+			if !noCut {
+				return
+			}
+			a.Enabled = true
+			if got := a.replay(c.kind, c.after); got.outcome != suspended || got.note != "" || a.Enabled {
+				t.Errorf("switched on again: %s, note %q, on %v; want suspended and off", got.outcome, got.note, a.Enabled)
 			}
 		})
 	}
@@ -433,7 +444,7 @@ func TestR_SIG_041_TheWriterAndTheReplayAgree(t *testing.T) {
 						t.Errorf("%s %d to %d, on %v: not journaled, but %s when replayed", kind, i, j, on, first)
 					}
 					writes := a.writes
-					if again := a.replay(kind, after).outcome; again == journal.Applied || a.writes != writes {
+					if again := a.replay(kind, after).outcome; again != journal.AlreadyInEffect || a.writes != writes {
 						t.Errorf("%s %d to %d, on %v: the second pass is %s", kind, i, j, on, again)
 					}
 				}
@@ -536,7 +547,14 @@ func TestR_SIG_015_EveryStoredMaterialFitsAJournalEntry(t *testing.T) {
 	if entryFits("release-key", anchors.KindSigstore, zeros(*f.Max+1)) == nil {
 		t.Error("one byte more is accepted")
 	}
-	entry := details(AnchorUpdatedEntry{ID: math.MaxInt64, Key: "release-key", Kind: anchors.KindSigstore, After: switchedOff(largest)})
+	longest := "a" + strings.Repeat("b", maxProjectKey-1)
+	if !qname.ValidProjectKey(longest) || qname.ValidProjectKey(longest+"b") {
+		t.Errorf("the longest project key does not have %d bytes", maxProjectKey)
+	}
+	entry := details(AnchorUpdatedEntry{
+		ID: math.MaxInt64, Scope: anchors.ScopeProject, Key: "release-key", ProjectID: uuid.Max.String(), ProjectKey: longest,
+		Kind: anchors.KindSigstore, After: switchedOff(largest),
+	})
 	if len(entry) != audit.MaxDocument {
 		t.Errorf("its entry has %d bytes, the journal takes %d", len(entry), audit.MaxDocument)
 	}
@@ -562,5 +580,84 @@ func TestR_SIG_015_EveryStoredMaterialFitsAJournalEntry(t *testing.T) {
 	if _, err := st.checkDeclarations([]Declaration{{Key: "k", Title: "K", Kind: anchors.KindSigstore, Material: storedMaterial(big)}}); err == nil ||
 		!strings.Contains(err.Error(), "/sigstore") {
 		t.Errorf("a declaration answered %v", err)
+	}
+}
+
+// TestR_SIG_041_TheLineNamesTheAnchor: an anchor's key is unique in a scope and a project, so the line of the replay says both.
+func TestR_SIG_041_TheLineNamesTheAnchor(t *testing.T) {
+	seen := map[string]bool{}
+	for _, c := range []struct{ scope, project, want string }{
+		{anchors.ScopeProject, "acme", "signature anchor acme/release"},
+		{anchors.ScopeProject, "web", "signature anchor web/release"},
+		{anchors.ScopeInstallation, "", "signature anchor release (installation)"},
+		{anchors.ScopeConfiguration, "", "signature anchor release (configuration)"},
+		{anchors.ScopeShipped, "", "signature anchor release (shipped)"},
+	} {
+		got := anchorSubject(c.scope, c.project, "release")
+		if got != c.want || seen[got] {
+			t.Errorf("scope %s, project %q: %q, want %q", c.scope, c.project, got, c.want)
+		}
+		seen[got] = true
+	}
+	var e AnchorRemovedEntry
+	ev := removedEvent(audit.Actor{}, anchorRow{ID: 7, Scope: anchors.ScopeProject, ProjectID: "p-1", Key: "release", Kind: anchors.KindPublicKey}, "acme")
+	if err := json.Unmarshal(ev.Journal, &e); err != nil || e.ProjectKey != "acme" || e.ProjectID != "p-1" {
+		t.Errorf("the entry of a removal %s, %v: want the project's ID and key", ev.Journal, err)
+	}
+}
+
+// TestR_SIG_041_TheDetailOfASuspendedAnchorIsOneShortLine: the switch, the first fingerprints with their count and the restrictions of the
+// journaled state, never a certificate or a key, in at most 2 KiB.
+func TestR_SIG_041_TheDetailOfASuspendedAnchorIsOneShortLine(t *testing.T) {
+	s := newSamples(t)
+	detail := func(kind string, raw json.RawMessage, on bool) (suspendedAnchor, string) {
+		t.Helper()
+		line := string(suspendedDetail(readAnchor(kind, raw), on))
+		if len(line) > maxDetailBytes || strings.ContainsAny(line, "\r\n") || strings.Contains(line, "BEGIN") {
+			t.Errorf("the detail has %d bytes: %s", len(line), line)
+		}
+		var d suspendedAnchor
+		if err := json.Unmarshal([]byte(line), &d); err != nil {
+			t.Fatal(err)
+		}
+		return d, line
+	}
+
+	many := make([]anchors.PublicKeyEntry, 32)
+	for i := range many {
+		many[i] = until(named(publicKeyMaterial(t).PublicKey.Keys[0]), 1)
+	}
+	raw := s.keys(many...)
+	d, line := detail(anchors.KindPublicKey, raw, true)
+	if !d.Enabled || d.Kind != anchors.KindPublicKey || len(d.Fingerprints) != 8 || d.FingerprintCount != 32 {
+		t.Errorf("32 keys: %s", line)
+	}
+	first := readAnchor(anchors.KindPublicKey, raw).parsed.Describes[0]
+	if f := d.Fingerprints[0]; f.Kind != first.Kind || f.Value != first.Value || f.KeyID != many[0].KeyID || !f.Expires.Equal(*many[0].Expires) {
+		t.Errorf("the first key reads %+v", f)
+	}
+
+	d, line = detail(anchors.KindCA, s.ca(s.c1, subject("O", "Example"), names("build.example.com")), false)
+	if d.Enabled || d.FingerprintCount != 1 || d.Use != anchors.UseCodeSigning || d.Subject["O"] != "Example" ||
+		len(d.SubjectAltNames) != 1 || d.SubjectAltNames[0] != "build.example.com" {
+		t.Errorf("a CA: %s", line)
+	}
+	if d, line = detail(anchors.KindSigstore, s.sigstore(nil), true); d.Issuer != "https://ci.example.com" || d.Identity != "https://ci.example.com/a" {
+		t.Errorf("a Sigstore identity: %s", line)
+	}
+	if _, line = detail(anchors.KindPublicKey, s.unread, true); line != `{"enabled":true,"unreadable":true}` {
+		t.Errorf("material that does not read: %s", line)
+	}
+
+	// A restriction that is longer than the line is cut, at a whole character.
+	long := readAnchor(anchors.KindSigstore, s.sigstore(nil))
+	long.material.Sigstore.Identity = "https://ci.example.com/" + strings.Repeat("ä", maxDetailBytes)
+	cut := suspendedDetail(long, true)
+	d = suspendedAnchor{}
+	if err := json.Unmarshal(cut, &d); err != nil || len(cut) > maxDetailBytes {
+		t.Fatalf("%d bytes, %v", len(cut), err)
+	}
+	if kept, ok := strings.CutSuffix(d.Identity, "…"); !ok || !strings.HasPrefix(long.material.Sigstore.Identity, kept) || d.Issuer != "https://ci.example.com" {
+		t.Errorf("a long identity reads %q of %q", d.Identity, d.Issuer)
 	}
 }

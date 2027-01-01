@@ -189,7 +189,7 @@ flowchart LR
 A handler checks a signed entry all the same, because the entry may not fit the restored database and because whoever holds the key ring can
 sign any ([H-4751](#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)). Replay never grants access: a removal only removes, an
 update is applied only when the comparator proves that it grants nothing beyond the current state, an object that already grants nothing beyond
-the after-state is left as it is, and every other narrowing fails closed: the object is suspended
+the after-state or is switched off is left as it is, and every other narrowing fails closed: the object is suspended
 ([replay.go](../../internal/journal/replay.go), `ApplyUpdate`, tested in `TestApplyUpdate`). A trust anchor keeps only its own certificates
 and keys that the journaled state holds too ([artifact-signatures.md](artifact-signatures.md#who-decides-what-reads-as-trusted)).
 
@@ -425,7 +425,7 @@ The replay of an entry that was overwritten, and of one below a delete marker, r
 
 Only a holder of the key ring can sign an entry ([H-4751](#h-4751--whoever-holds-the-key-ring-can-sign-an-entry-that-a-later-restore-applies)). The handlers below
 bound what such an entry does: none grants a permission; each can deny something. The replay prints one line per entry with its outcome; it prints the detail of a result only when the
-result is `suspended` (for a repository: the repository, the parts, the part that suspended it, the whole entry, and the ID of a later entry whose value decided).
+result is `suspended` or says that an object is switched off and still holds more than the journaled state (for a repository: the repository, the parts, the part that suspended it, the whole entry, and the ID of a later entry whose value decided).
 An `applied` repository or claims result prints no detail beyond the names of the parts in the result itself, so the administrator
 reads what an applied entry changed from the audit trail of the source and from the repository, not from the output. A line prints
 the event name and the subject quoted, because both come from the object; the subject, the detail and the note pass the scrubber (R-OPS-013), in the output and in the stored report. Every recovery is a change that widens, which is never journaled, so a later restore does not undo it.
@@ -448,6 +448,8 @@ the event name and the subject quoted, because both come from the object; the su
 | `package.published`, `package.deleted` of a local NuGet repository | Takes a version number that the restored database does not hold out of use: reserves it for the bytes the entry names, or refuses it for every package (a removal, or an addition that names other bytes than another entry of the version, Q-NUGET-112); the genuine package cannot come back under that number, not even byte-identically | None: no operation removes a tombstone, the package takes a new version number |
 | `proxy.global_offline_changed` | Switches the global offline switch on with any reason of up to 500 characters: every remote repository answers from its cache and `404 not_cached_offline` for the rest (R-REPO-031) | `PUT /api/v1/system/proxy-offline` with `enabled: false`, or **Offline** in Settings › Storage |
 | `token.*`, `user.*`, `serviceaccount.*`, `bastion.*`, `ci.*`, `authz.*`, `endpoint.exposure.*`, `repository.disabled`, `repository.deleted` | Revokes, disables, deletes or narrows the object the entry names, if the restored database holds it | Create the token again, enable the object, restore the grant |
+| `signature.anchor.removed`, `signature.anchor.updated` | Removes a trust anchor, takes certificates and keys from it, or switches it off; a shipped anchor stays switched off, and no certificate, key or looser restriction comes in from the journal | Add the anchor again, or switch it on |
+| `signature.signer.blocked`, `signature.settings.changed`, `signature.release.withdrawn`, `signature.trust_root.updated` | Blocks a signer, switches the project anchors off, withdraws a release of the signature gate, or holds the public Sigstore root or npm's keys out of use until a refresh | Lift the block, switch the anchors on, grant the release again, or run the refresh |
 | `npm.unpublish` | Takes a version number of a local npm repository, whether the restored database holds it or not | A stored version: delete its tarball and restore it from the trash can. A number no version holds: none, the package takes the next one |
 | `npm.version.restored` | Frees a taken version number of a local npm repository when it names the integrity of its tombstone: who may publish the package can store other bytes under it | Publish the number once and unpublish it, which takes it again |
 | `npm.dist_tag.set`, `npm.dist_tag.delete`, `npm.deprecate` | Points a tag of a local npm package at another version the repository serves, `latest` included, also at one the tag was moved off because it was bad; removes another tag; sets or clears a version's deprecation | Set the tag or the deprecation again |

@@ -242,32 +242,33 @@ func (r exposureReplay) apply(ctx context.Context, tx meta.Tx, env journal.Env, 
 		res.Outcome = journal.Applied
 		return res, w.delete(ctx, tx, rule)
 	}
-	res.Outcome, res.Detail, err = r.update(ctx, tx, w, rule, e)
-	return res, err
+	return r.update(ctx, tx, w, rule, e, res)
 }
 
 // update is the update rule of R-HA-054 with the comparator of R-EP-020. An after-state the rule already has is in
 // effect (Q-EP-77), so a resumed replay reports it as such.
-func (r exposureReplay) update(ctx context.Context, tx meta.Tx, w exposureWriter, rule ExposureRule, e exposureJournalEntry) (journal.Outcome, json.RawMessage, error) {
+func (r exposureReplay) update(ctx context.Context, tx meta.Tx, w exposureWriter, rule ExposureRule, e exposureJournalEntry, res journal.Result) (journal.Result, error) {
 	cmp := exposureNarrower{Names: namesIn(r.reg, rule.Format)}
 	current := exposureJournalState{Valid: true, Endpoint: rule.Endpoint, RepositoryID: rule.RepositoryID, State: rule.ExposureRuleInput}
 	before, after := r.journalState(e.Before, rule), r.journalState(e.After, rule)
 	if cmp.Narrows(current, after) && cmp.Narrows(after, current) {
-		return journal.AlreadyInEffect, nil, nil
+		res.Outcome = journal.AlreadyInEffect
+		return res, nil
 	}
-	return journal.ApplyUpdate(cmp, current, before, after, journal.UpdateActions{
+	var err error
+	res.Outcome, res.Detail, err = journal.ApplyUpdate(cmp, current, before, after, journal.UpdateActions{
+		Off:   !rule.Enabled,
 		Apply: func() error { return w.update(ctx, tx, rule, after.State) },
 		Suspend: func() (json.RawMessage, error) {
-			if rule.Enabled {
-				off := rule.ExposureRuleInput
-				off.Enabled = false
-				if err := w.update(ctx, tx, rule, off); err != nil {
-					return nil, err
-				}
-			}
-			return exposureSuspendedDetail(e.After), nil
+			off := rule.ExposureRuleInput
+			off.Enabled = false
+			return exposureSuspendedDetail(e.After), w.update(ctx, tx, rule, off)
 		},
 	})
+	if res.Outcome == journal.AlreadyInEffect && !cmp.Narrows(after, current) {
+		res = res.KeepsMore(exposureSuspendedDetail(e.After))
+	}
+	return res, err
 }
 
 // exposureSuspendedDetail prints the journaled after-state of a suspended rule, so an administrator can review and re-apply
