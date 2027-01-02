@@ -118,7 +118,7 @@ The entry equals the Bastion's `config.server.base_url` (scheme, host, port). Wi
 the Bastion on its host, and **Set up client** offers the Bastion; without it the Bastion refuses to serve.
 
 To follow one request through both logs no setting is needed; for one trace ID in both see
-[Follow one request](../operate/monitor.md#follow-one-request).
+[Follow one request](../operate/diagnose.md#follow-one-request).
 
 ## Choose what it distributes
 

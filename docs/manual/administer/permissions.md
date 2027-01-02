@@ -1,6 +1,6 @@
 # Permissions
 
-Decide who reads, publishes and administers: project roles and permission policies for content, visibility levels for readers, system roles for administration.
+Decide who reads and publishes: project roles and permission policies for content, visibility levels for readers.
 
 ![The editor of a project's permission policy: its sections, what each action allows, and the first principal](../shots/policy-editor.light.webp)
 
@@ -10,8 +10,8 @@ Decide who reads, publishes and administers: project roles and permission polici
 - **Allow only.** Roles, policies and visibility levels only add rights. Only a policy's own exclude pattern, a token's scope and an
   endpoint's exposure rules narrow them.
 - **No action implies another.** `deploy` does not include `read`.
-- **Content and administration are apart.** Roles and policies decide repository actions; system roles and a project's Owner,
-  administration.
+- **Content and administration are apart.** Project roles and policies decide repository actions; [system
+  roles](users-and-roles.md#system-roles) and a project's Owner, administration.
 
 ## How a request is decided
 
@@ -113,7 +113,7 @@ A project has one level; a repository one for its **artifacts** and one for its 
 - The project list and **Settings** show the level as an icon.
 - **Public** needs `auth.anonymous: true` on the default endpoint (else `409 public_not_allowed`, and default **Public** means internal).
 - Anyone may fill a public remote's cache; `cacheFillAction: deploy` closes that.
-- External users: [Sign-in and identities](sign-in-and-identity.md#internal-and-external-users).
+- Who is external: [Internal and external users](users-and-roles.md#internal-and-external-users).
 
 ### Restrict who opens content
 
@@ -124,25 +124,6 @@ A project has one level; a repository one for its **artifacts** and one for its 
 3. **Save changes**. **Public now** lists what stays public; the lists' filter **Visibility** finds all.
 
 **Default project visibility** cannot be a restricted level.
-
-## System roles
-
-Fixed roles, bound to users, groups and service accounts of no project on **Admin area › Access › System roles** (**Bind to**,
-**Unbind**, `roles:write`). A token exercises them only with the administrator scope or listed capabilities.
-
-| Role | Holds |
-|---|---|
-| `admin` | Every capability, also `content:bypass` (every repository action) and `projects:write` |
-| `security-admin` | Changes identities, policies, CI issuers and mappings, endpoints, security settings; reads and revokes tokens; reads roles, configuration, projects, settings, audit log, download limits, usage; triage |
-| `auditor` | Reads everything not secret, also every repository's metadata (`content:metadata-read`), the audit log, limits and usage; triage; downloads and changes nothing: a tag's manifest it reads is no download |
-| `repository-admin` | Every repository's configuration of every project, also move; projects and endpoints: read |
-| `webhook-admin` | Reserved |
-
-Changing a role holder needs `roles:write`.
-
-`vulnerabilities:triage` sets or lifts download blocks. Without an administrator,
-[the local administrator](sign-in-and-identity.md#the-local-administrator) is the way back. A binding from the Helm values shows **Helm configuration** and no **Unbind**
-([Administrators from the Helm values](sign-in-and-identity.md#administrators-from-the-helm-values)).
 
 ## Write a policy
 

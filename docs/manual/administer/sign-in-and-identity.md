@@ -1,8 +1,6 @@
 # Sign-in and identities
 
-Connect an OpenID Connect provider, map its claims to users and groups, keep a local administrator, and manage identities.
-
-![A user's page in the admin area: name and e-mail from the identity provider, External user, its ID and origin, then its sections](../shots/admin-user.light.webp)
+Connect an OpenID Connect provider, map its claims to users and groups, set how sessions end, and keep a local administrator.
 
 ## Where the settings live
 
@@ -14,7 +12,7 @@ People sign in through a provider (Keycloak, Dex, GitLab); machines use service-
 | Sessions, sign-in page, local administrator | `auth.sessions`, `auth.login_page`, `auth.break_glass` | When a replica starts |
 | Default and restricted visibility levels | **Admin area › Settings › General** | For levels set later |
 | Token lifetimes | **Admin area › Settings › Authentication** | Within seconds, on every replica |
-| Users, groups, service accounts | **Admin area › Identity** | Likewise |
+| Users, groups, service accounts, system roles | [**Admin area**](users-and-roles.md) | Likewise |
 
 Every key and default: [`auth`](../reference/configuration.md#auth).
 
@@ -28,6 +26,8 @@ Every key and default: [`auth`](../reference/configuration.md#auth).
 3. Make the ID token or the userinfo answer carry the username claim and, for group synchronization, a groups claim.
 4. Require a second factor for this client at the provider: Quader checks none.
 5. Configure the provider, then check **Admin area › Settings › Authentication**: each provider shows **discovery document loaded**.
+
+![The sign-in page: the local administrator's form, and below it a button per provider](../shots/sign-in.light.webp)
 
 ```yaml
 auth:
@@ -130,29 +130,7 @@ auth:
 |---|---|
 | The groups claim stops arriving | **Group claim missing at sign-in** (`user.groups.claim_missing`), once per user and reason; a warning on the user's **Groups** |
 | It is back | **Group claim back at sign-in** (`user.groups.claim_returned`) |
-| A rule yields no valid group name | **Invalid group name skipped at sign-in** (`user.groups.result_skipped`), without a group |
-
-
-## Administrators from the Helm values
-
-`config.authz.role_bindings` declares which Quader group, user or service account holds a system role; `quader migrate` applies the
-list at every install and upgrade.
-
-```yaml
-config:
-  authz:
-    role_bindings:
-      # example; or security-admin, auditor, repository-admin, webhook-admin
-      - role: admin
-        # example: the Quader group a sync rule produces;
-        # or user: or service_account:, exactly one
-        group: platform-admins
-```
-
-- A missing group is created empty; a missing user or service account fails the Job.
-- Declare a user after that person signed in; it keeps the name when the provider renames it (reason `declared`).
-- **System roles** shows these bindings as **Helm configuration**, without **Unbind**; a removed entry is unbound at the next upgrade.
-- Whoever changes the group at the provider decides who administers Quader.
+| A rule yields no valid group name | **Invalid group name skipped at sign-in** (`user.groups.result_skipped`), without the group |
 
 ## Sessions
 
@@ -171,7 +149,7 @@ provider identity or group.
 2. Sign in at `https://quader.example.com/ui/login?auto_sign_in=false`.
 3. Remove the Secret once a provider administrator signs in.
 
-Without an administrator or project Owner, sign in here and bind `admin` (**System roles**) or the Owner (**Members**).
+Without an administrator or project Owner, sign in here and bind `admin` ([**System roles**](users-and-roles.md#system-roles)) or the Owner (**Members**).
 
 - Five failed attempts in 15 minutes from any address lock it for 15 minutes; **Unlock** (**Authentication settings**, user page) or
   `quader admin break-glass unlock` ends that.
@@ -205,30 +183,7 @@ Without a credential a request reads only what is **Public** in a **Public** pro
 writes; a refused one answers `401`. While something is public, the application opens without a sign-in and offers **Continue without
 signing in**. With `endpoints.default.auth.anonymous: false` only [the sign-in](../operate/endpoints.md#accepted-credentials) answers.
 
-## Internal and external users
-
-**Internal** admits every signed-in person and token, but external users and theirs. An external user reads its
-memberships, what a policy grants and what is **Public**, never the uploader. **External user** makes a user external, or a group with
-**Members are external**. Tick it on the provider's partners group: they start external. For a role holder, both need `roles:write`.
-One younger than a restored backup returns disabled: enable it.
-
-![A group's page with Members are external ticked](../shots/admin-group-external.light.webp)
-
-## Users, groups and service accounts
-
-**Who:** `identities:write` changes; granting or deleting a group needs a recent sign-in; `identities:read` reads
-
-| Screen | What you do |
-|---|---|
-| **Users** | Search finds username and email. An unverified address shows **Not verified**. **New user** pre-provisions an account with a pending link; a user's page corrects name and e-mail, has **Add to group** and **End all sessions** (and command-line logins awaiting a token), and under **Advanced** disables (**Also revoke all tokens of this user**), unlocks or deletes |
-| **Groups** | **New group**, **Add a member**. A group with **Every user joins this group automatically** holds no role and joins no project |
-| **Service accounts** | Accounts of no project, `sa:<name>`, with their technical tokens ([Tokens](tokens.md#tokens-of-users-and-service-accounts)); project accounts are their Owners' ([Projects](projects.md#policies-and-service-accounts-of-a-project)) |
-
-Another login for someone who already signs in (a link, or a pending link's address or subject) needs `roles:write`; **User
-changed** names it. Nobody disables or deletes themself. The provider no longer fills a
-group a restore marks **detached** until **Attach to group synchronization again**.
-
-`quader admin` recovers through the database: `break-glass unlock`, `sessions end`, `service-account create`, `user disable`.
+## A sign-in fails
 
 Sign-ins are recorded (`auth.login.succeeded`, `auth.login.failed`); **Sign-in failed** shows the reason:
 

@@ -389,23 +389,25 @@ export interface DocPages {
     | 'principals'
     | 'resources'
     | 'restrict-who-opens-content'
-    | 'system-roles'
     | 'the-model'
     | 'typical-setups'
     | 'visibility-levels'
     | 'write-a-policy';
   'administer/sign-in-and-identity':
     | 'a-security-key'
-    | 'administrators-from-the-helm-values'
+    | 'a-sign-in-fails'
     | 'connect-an-openid-connect-provider'
     | 'group-synchronization'
-    | 'internal-and-external-users'
     | 'public-content-and-requests-without-a-credential'
     | 'sessions'
     | 'the-local-administrator'
     | 'users-from-claims'
-    | 'users-groups-and-service-accounts'
     | 'where-the-settings-live';
+  'administer/users-and-roles':
+    | 'administrators-from-the-helm-values'
+    | 'internal-and-external-users'
+    | 'system-roles'
+    | 'users-groups-and-service-accounts';
   'administer/scim-provisioning':
     | 'a-scim-users-page'
     | 'connect-the-identity-provider'
@@ -473,10 +475,9 @@ export interface DocPages {
     | 'where-repositories-are';
   'administer/remote-repositories':
     | 'delivery-of-a-remote-repository'
-    | 'mirror'
     | 'test-connection'
-    | 'the-status-of-a-mirror'
     | 'the-upstream-of-a-remote-repository';
+  'administer/mirror': 'run-a-pass-now' | 'switch-a-mirror-on' | 'the-status-of-a-mirror';
   'administer/remote-downloads':
     | 'download-ahead-from-the-tab-upstream'
     | 'downloads-a-client-only-asked-about'
@@ -612,7 +613,6 @@ export interface DocPages {
     | 'the-migration-job'
     | 'what-the-chart-deploys';
   'operate/installation':
-    | 'bootstrap-and-recovery-commands'
     | 'create-the-secrets'
     | 'first-sign-in'
     | 'get-the-chart'
@@ -645,6 +645,7 @@ export interface DocPages {
   'operate/key-ring':
     | 'a-restore-stops-for-a-missing-key'
     | 'objects-quader-did-not-write'
+    | 'read-an-encrypted-bucket-without-quader'
     | 'rotate-the-key-ring';
   'operate/endpoints':
     | 'accepted-credentials'
@@ -694,7 +695,6 @@ export interface DocPages {
   'operate/monitor':
     | 'alerts'
     | 'downloads-from-upstreams'
-    | 'follow-one-request'
     | 'jobs'
     | 'logs'
     | 'metrics'
@@ -708,7 +708,6 @@ export interface DocPages {
     | 'what-is-recorded-and-for-how-long';
   'operate/maintenance':
     | 'banner-maintenance-mode-and-time-format'
-    | 'flush-every-cache'
     | 'leave-a-provider'
     | 'object-store-connections'
     | 'scale-the-roles'
@@ -719,7 +718,6 @@ export interface DocPages {
     | 'after-the-restore'
     | 'check-that-a-backup-restores'
     | 'only-the-database-was-lost'
-    | 'read-an-encrypted-bucket-without-quader'
     | 'restore-a-backup'
     | 'restore-to-a-point-in-time'
     | 'set-up-the-backup'
@@ -734,7 +732,6 @@ export interface DocPages {
   'operate/runbook':
     | 'a-signing-key-believed-taken'
     | 'alerts'
-    | 'an-image-scanner-that-does-not-answer'
     | 'backup-and-the-revocation-journal'
     | 'bastions'
     | 'malware-scanning'
@@ -752,14 +749,19 @@ export interface DocPages {
     | 'a-first-download-waits'
     | 'a-remotes-file-is-refused'
     | 'browser-login-of-a-command-line-tool'
-    | 'collect-a-support-bundle'
     | 'give-the-request-id-to-an-administrator'
     | 'how-quader-reports-an-error'
     | 'npm-pnpm-and-yarn'
     | 'nuget'
-    | 'raise-a-log-level-for-a-while'
     | 'requests-answered-503'
-    | 'status-codes'
+    | 'status-codes';
+  'operate/diagnose':
+    | 'an-image-scanner-that-does-not-answer'
+    | 'collect-a-support-bundle'
+    | 'flush-every-cache'
+    | 'follow-one-request'
+    | 'raise-a-log-level-for-a-while'
+    | 'recovery-commands'
     | 'who-holds-a-lock';
   'operate/limitations':
     | 'a-timestamping-authority-that-ends'

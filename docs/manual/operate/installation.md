@@ -14,7 +14,7 @@ The chart deploys none of these; Quader's pods need no persistent volume.
 | Need | Requirement |
 |---|---|
 | Kubernetes, Helm | Kubernetes 1.31 or later, tested on 1.34 and 1.37; Helm 4, or Helm 3 until its security support ends (2027-02-10). The pods meet the restricted Pod Security Standard. |
-| PostgreSQL | 18, a `UTF8` database that orders text like C ([below](#the-database)) and a login that is not a superuser. A [CloudNativePG](https://cloudnative-pg.io/documentation/) cluster gives what the chart reads: the read-write Service, the application Secret and the CA Secret. |
+| PostgreSQL | 18, the only supported version (an older server is refused): a `UTF8` database that orders text like C ([below](#the-database)) and a login that is not a superuser. A [CloudNativePG](https://cloudnative-pg.io/documentation/) cluster gives what the chart reads: the read-write Service, the application Secret and the CA Secret. |
 | Valkey | 9.0 or later over TLS: three or more [Sentinels](https://valkey.io/topics/sentinel/), or a managed primary endpoint without cluster mode (`config.valkey.mode: endpoint`); standalone is refused under `highAvailability.enforce`. Its network policy admits only the release's `api`, `packages` and `worker` pods; a Bastion has a Valkey of its own ([Bastion](../bastion/set-up-a-bastion.md#a-valkey-of-the-bastions-own)). |
 | Object storage | An S3-compatible bucket and its credentials; SeaweedFS, MinIO and Ceph RGW need `force_path_style: true`. |
 | Certificates | A [cert-manager](https://cert-manager.io/docs/) issuer of one CA, or a TLS Secret per kind of pod ([TLS and certificates](tls-and-certificates.md#without-cert-manager)). |
@@ -178,31 +178,11 @@ The Job `quader-migrate` creates the schema before any Deployment exists; if it 
 2. Open `https://quader.example.com/ui/login?auto_sign_in=false`: the password form instead of your provider.
 3. Sign in as `admin` (`auth.break_glass.username`).
 4. **Admin area › Access › System roles**, **Bind**: give the administrator role to your user or a group of your provider, or declare it
-   in `config.authz.role_bindings` ([Sign-in and identities](../administer/sign-in-and-identity.md#administrators-from-the-helm-values)).
+   in `config.authz.role_bindings` ([Administrators from the Helm values](../administer/users-and-roles.md#administrators-from-the-helm-values)).
 5. Sign out and sign in through your provider.
 
 The local administrator locks after repeated failures, its sessions are short, and it owns no token. A rotated password reaches the `api`
 pods within `auth.break_glass.check_interval` and ends its sessions. Without `secrets.breakGlass` the account is off.
-
-## Bootstrap and recovery commands
-
-`quader admin` works on the database with the pod's configuration, without Valkey, also while nobody can sign in:
-
-```shell
-kubectl -n quader exec deploy/quader-api -- /usr/local/bin/quader admin break-glass status
-```
-
-| Command | Does |
-|---|---|
-| `admin config validate [--format table\|json]` | Prints every key with its value and source, secrets redacted |
-| `admin break-glass status`, `unlock`, `end-sessions` | The local administrator's state, its lockout, its sessions |
-| `admin sessions end --user <name>` or `--all` | Ends browser sessions |
-| `admin service-account create <name> [--admin]` | A service account, with the administrator role when asked |
-| `admin token create --service-account <name> [--ttl 15m] [--scope-file <file>]` | Prints a new token once, for a script |
-| `admin token revoke --id <uuid>` or `--value-stdin` | Revokes a token |
-| `admin user disable <name> [--keep-tokens]` | Disables a user and ends the sessions |
-
-Each change is audited with the actor `admin-cli` and holds on every replica within `auth.revocation_bound`.
 
 ## Verify the installation
 

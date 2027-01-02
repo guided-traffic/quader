@@ -27,14 +27,13 @@ The project is part of every address of a repository:
 | Management API | `https://quader.example.com/api/v1/projects/web/repositories/npm-internal` |
 
 Outside its project a repository is named `<projectKey>/<repoKey>`, such as `web/npm-internal`: in a global policy, a token scope, an
-exposure rule and the configuration. Inside it the key alone names it. No repository is shared between projects: each
-proxies a public registry through a remote repository of its own.
+exposure rule and the configuration. Inside it the key alone names it.
 
 ## Members and roles
 
 **Who:** Owners of the project and administrators change members; every member reads the list
 
-Users and groups are members, each with one role. Each role holds what the role above it holds:
+Users and groups are members, each with one role. A role holds what the role above it holds:
 
 | Role | On every repository of the project | In the project |
 |---|---|---|
@@ -68,7 +67,7 @@ creating a project, needs a recent sign-in.
 | Members | Add, change and remove users and groups |
 | Repositories | Create, change and delete repositories of every class; test a remote's upstream; move one to another project it owns |
 | Permission policies | Grant any action to users, groups, the project's service accounts and CI mappings |
-| Service accounts | Create and manage them, issue their technical tokens unless [external](sign-in-and-identity.md#internal-and-external-users) ([Tokens](tokens.md#tokens-of-users-and-service-accounts)) |
+| Service accounts | Create and manage them, issue their technical tokens unless [external](users-and-roles.md#internal-and-external-users) ([Tokens](tokens.md#tokens-of-users-and-service-accounts)) |
 | CI mappings | Manage the project's mappings, write none while external, test them, read their issuances ([CI pipelines](../use/ci-pipelines.md)) |
 | **Settings** | Change the display name, description and icon; **Visibility** is shown read-only |
 
@@ -132,15 +131,10 @@ the project's policies go with it.
 
 **Projects** under **Your work** lists your projects first, with your role, then the others your level admits, each with its
 **Size** over the repositories you can read. **Visibility** filters by level. Holders of `projects:read` see every
-project and can **Show Owners**. The admin area has no list of projects.
-
-The project's side bar holds **Repositories**, **Packages**, **Vulnerabilities**, **Access** (**Members**, **Permission policies**,
-**Service accounts**, **Usage**, **CI identity**) and **Settings**, each as your role allows; a Reader sees neither **Members** nor
-**Settings**.
+project and can **Show Owners**.
 
 Reference: [API](../reference/api.md#projects), [error codes](../reference/error-codes.md).
 
 ## Limits
 
-- The four roles are fixed; there are no custom roles and no repository sharing.
-- The lookup behind **Add member** finds names by their start, so an Owner can list names by prefix; it shows no e-mail address.
+The four roles are fixed: there are no custom roles.

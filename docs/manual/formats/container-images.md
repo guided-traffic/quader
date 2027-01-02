@@ -90,7 +90,7 @@ Choose a key that reads well in image references (`docker-local`, `docker-hub`).
 - **Docker Hub** gets `auth.docker.io` as a further host that receives the credential. It limits pulls per address, shared by all clients: beyond a few an hour, or for a mirror, add an account and access token. Without one, [callers not signed in are limited](../administer/download-limits.md#the-built-in-profiles). A stale tag costs a `HEAD`, no pull.
 - **Another registry** with its token service elsewhere: **Test connection** names that host and offers **Allow**; else pulls fail with `foreign_host_denied`.
 - **Platforms** (default `linux/amd64`, `linux/arm64`, empty: all): what the remote downloads ahead of a multi-platform tag, and a mirror copies. Each platform manifest is a pull at Docker Hub; untick **Start the download when a version is asked for** when the allowance is tight; [pulls awaiting a scan](../administer/remote-downloads.md#downloads-a-client-only-asked-about) download anyway.
-- **Tags to mirror** (`latest`) and **Tags never mirrored**, read in the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)). Docker Hub and ghcr.io offer no catalog, so a mirror reads the exact names of **Mirror only these packages**. A mirror of Docker Hub needs patterns that start with a literal part, or a storage limit.
+- **Tags to mirror** (`latest`) and **Tags never mirrored**, read in the mode **Mirror** ([Mirror](../administer/mirror.md)). Docker Hub and ghcr.io offer no catalog, so a mirror reads the exact names of **Mirror only these packages**. A mirror of Docker Hub needs patterns that start with a literal part, or a storage limit.
 
 Every manifest and layer is stored only when its digest matches, else `502`.
 

@@ -1,11 +1,12 @@
 # Remote repositories
 
-Point a remote repository at its upstream, test, cache, mirror and choose what it delivers.
+Point a remote repository at its upstream, test the connection, and choose what it caches and delivers.
 
 ![The upstream of a new OCI remote: the well-known registries, the installation's own, and GitLab chosen with an account](../shots/remote-upstream-test.light.webp)
 
 A remote serves its cache and fetches the rest on request, [passing it on as it
-arrives](../operate/troubleshooting.md#a-first-download-waits); background work prefills it.
+arrives](../operate/troubleshooting.md#a-first-download-waits). Background work can fill the cache before anyone asks: a
+[mirror](mirror.md) copies what an upstream offers, [downloads and syncs](remote-downloads.md) single packages.
 
 **What the upstream deletes stays served** and listed from the cache; what was never cached answers `404`. A Debian remote lists it
 only through a virtual repository over it ([who signs, what is
@@ -29,7 +30,8 @@ flowchart TD
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-**Upstream** (creation form, settings page):
+Most remotes need three steps: press the button of a registry, **Test connection**, save. The rest of the section **Upstream**, in the
+creation form and in the settings:
 
 | Part | What it does |
 |---|---|
@@ -48,13 +50,13 @@ periods start at the format's values. A registry with provider terms shows a red
 Saving such an address (or one on `repo.anaconda.com`) asks to confirm them, audited. Packagist asks for a
 contact: an administrator [sets one](outbound-proxies.md#a-contact-address-for-registries-that-ask).
 
-**The password is write-only.** Sealed when saved: an empty field keeps it,
-**Remove the stored password** removes it. A new URL or receiving host needs it typed again; a new URL or further host, a recent sign-in.
-A changed URL, host or credential expires cached metadata and misses; files stay.
-**Invalidate cache** (section **Cache**, `manage`) does this, narrowed in **Advanced** to a path prefix, metadata or misses
-([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too). After a new URL, Quader asks
+**The password is write-only.** It is sealed when you save: an empty field keeps it, **Remove the stored password** removes it. A new URL
+or receiving host needs it typed again; a new URL or further host needs a recent sign-in.
+
+**Another upstream.** A changed URL, host or credential expires the cached metadata and misses; files stay. After a new URL, Quader asks
 the new upstream for the metadata and serves the stored copy only as it serves any expired one. Helm, CRAN, Debian, RPM, Alpine and
-Conda indexes are not kept.
+Conda indexes are not kept. **Invalidate cache** (section **Cache**, needs `manage`) expires the same on demand, narrowed in **Advanced**
+to a path prefix, metadata or misses ([refused files](../operate/troubleshooting.md#a-remotes-file-is-refused) too).
 
 **Who sees the address in a file's Origin.** Everyone, if a well-known registry was asked without an account; else the remote's
 configuration readers and managers.
@@ -103,54 +105,6 @@ The root each format expects:
 | VS Code extensions | `https://open-vsx.org/` |
 
 Allow only the registry's own token service.
-
-## Mirror
-
-The closed section **Mirror**, where the format can mirror ([What works with which format](../reference/formats.md#remote-repositories)).
-**Pull-through**, the default, stores what clients ask for; **Mirror** also stores, in background passes, every delivered package
-within these bounds:
-
-| Setting | Default | Range |
-|---|---|---|
-| **Mirror only these packages** | empty: every delivered package | up to 100 names or patterns by format |
-| **Pass interval in seconds** | 3600 | 300 to 604,800 |
-| **Full pass interval in seconds** | 604800 | 0, or 86,400 to 7,776,000 |
-| **Discovery** | **Automatic** | **Change feed**, **Listing**, **Names list** |
-| **Concurrent fetches** | 4 | 1 to 64; clients come first |
-| **Versions per package** | 0: all | 0 to 10,000 |
-| **Include prerelease versions** | on | |
-| **Storage limit in bytes** | empty: none of its own | at least 1,048,576 |
-| **Paused** | off | no pass starts |
-
-A well-known registry's mirror needs a bound: patterns that each start with a literal part (`@types/*`, not `*` or
-`@*/*`), or a storage limit. Otherwise it is refused; others save with a warning. Without
-`repositories:write-config` an Owner may only pause or turn off a mirror.
-
-Another upstream address restarts the mirror with a full pass at once.
-
-### The status of a mirror
-
-**Mirror status** refreshes itself:
-
-| State | Meaning |
-|---|---|
-| **Off** | Pull-through; no pass runs |
-| **Paused** | No pass starts |
-| **No bound** | A well-known registry without patterns or limit: no pass runs |
-| **Scheduled** | The next pass starts when due |
-| **Running**, **Waiting** | In progress; **Waiting** after a rate limit, a failure or a release |
-| **Bound reached** | The storage limit, a quota or the store's capacity stops additions |
-| **Failing** | Three passes in a row failed |
-
-Under it: running, last and next pass, last error, rate-limit waits (clients keep a limit's last tenth), bound. With
-`repositories:write-config` or as Owner, **Pause**, **Resume** and **Run a pass now** act at once; its arrow: **Run
-a full pass**. A Maintainer gets only **Run a pass now**; who may not read the configuration finds the status under the
-repository's facts. Without `repositories:write-config` wait 10 minutes after a pass (`mirror_pass_too_soon`). The job:
-`mirror-pass` ([Monitor](../operate/monitor.md#jobs)).
-
-**Show them** beside **Packages failed** lists each package, newest first: why, whether a pass retries it,
-[its stages](remote-downloads.md#the-tab-downloads). Beside **Versions left out**, what Quader cannot store:
-images in Docker's old format (schema 1) or with a layer outside the registry.
 
 ## Delivery of a remote repository
 

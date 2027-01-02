@@ -18,7 +18,7 @@ flowchart TD
 |---|---|---|
 | Quader's backup | One database snapshot and every blob it references | Everything since the last backup, by default a day |
 | Your platform's recovery | PostgreSQL to a chosen time; deleted blobs (bucket versioning) | Minutes |
-| What you keep yourself | The stored-secret keys (`secrets.encryption`), the export of the storage keys, the backups' public key and age identity, your Helm values and Secrets | Every sealed secret, encrypted blob or encrypted backup whose key is lost |
+| What you keep yourself | The [key ring](key-ring.md), the export of the storage keys, the backups' public key and age identity, your Helm values and Secrets | Every secret, blob or backup whose key is lost |
 
 A restore brings back the whole installation, never one package. A backup holds no Valkey data, keys, Secrets, sessions or uploads in
 progress, nor audit events after its snapshot (log stream `audit`).
@@ -48,7 +48,7 @@ A connection's bucket is refused. Prefer another account, with Object Lock of at
 
 > [!WARNING]
 > Keep a copy of `secrets.encryption` and the export of the storage keys (`quader admin storage keys export`) outside the cluster and
-> away from the target. A restore stops when the key ring cannot open the backup, and without it every encrypted blob is lost.
+> away from the target. Without them a restore stops, and an encrypted bucket [cannot be read](key-ring.md#read-an-encrypted-bucket-without-quader).
 
 Values: [`backup` keys](../reference/configuration.md#backup), [Helm values](../reference/helm-values.md#chart-quader).
 
@@ -61,7 +61,7 @@ Without a signing key, whoever can write to the target decides what a restore lo
 
 ![The Backups tab: the last success, the verification and the newest runs](../shots/backups.light.webp)
 
-The read-only tab shows the last success (**Overdue** past 1.5 expected intervals), **Last failure**, **Run in progress**,
+The tab shows the last success (**Overdue** past 1.5 expected intervals), **Last failure**, **Run in progress**,
 **Runs** and **Stored backups**. **Start a backup now** gives the `kubectl` command; one backup runs at a time. A drain ends a run as
 **Interrupted**; the Job retries it.
 
@@ -70,8 +70,7 @@ The read-only tab shows the last success (**Overdue** past 1.5 expected interval
 ## Check that a backup restores
 
 The CronJob `quader-backup-verify` checks the newest backup daily at 07:00, without a key, recording where
-the backup's login cannot write. Give it a read-only key with `secrets.backupTargetReader`. Alerts report its findings
-([runbook](runbook.md)). Deep, by hand:
+the backup's login cannot write. Give it a read-only key with `secrets.backupTargetReader`. Alerts report its findings. Deep, by hand:
 
 ```shell
 # example: verify the newest backup, deep
@@ -193,22 +192,3 @@ Credential-like parts of names read `[REDACTED]`.
 
 Entries not shipped (`QuaderRevocationJournalBacklog`), set aside (`QuaderRevocationJournalQuarantined`) or lost with the buckets
 are not replayed: repeat them from the log stream `audit`.
-
-## Read an encrypted bucket without Quader
-
-With the export of the storage keys, the key ring's files and read access, `quader admin storage offline` reads an
-encrypted connection without a database:
-
-```shell
-# example: one line per object, one blob by its SHA-256, a whole copy
-quader admin storage offline list --connection-file archive.yaml \
-  --keys quader-storage-keys.json --key-ring keyring/
-quader admin storage offline get <sha256> --out artifact.tgz \
-  --connection-file archive.yaml \
-  --keys quader-storage-keys.json --key-ring keyring/
-quader admin storage offline pull --connection-file archive.yaml \
-  --to archive-copy/
-```
-
-`archive.yaml` is the connection's element of `config.storage.connections`. Copy an encrypted bucket only with `pull` or a tool that keeps
-object metadata, which holds the keys.

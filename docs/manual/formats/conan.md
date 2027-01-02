@@ -99,7 +99,7 @@ conan install --requires="zlib/[>=1.3 <2]" -r center
 The tab **Upstream** [searches ConanCenter](../security/remote-curation.md#the-tab-upstream) for a part of a name, the exact name first.
 **Look up by exact name** also takes a reference, a copied `conan install` line and a recipe's page on conan.io.
 
-In the mode [**Mirror**](../administer/remote-repositories.md#mirror) a remote stores the newest recipe revision of each version of the
+In the mode [**Mirror**](../administer/mirror.md) a remote stores the newest recipe revision of each version of the
 names **Mirror only these packages** names, `conan_sources.tgz` included, so the version builds from source after ConanCenter dropped it.
 Binaries are stored when a client installs them. A **Download** on the tab **Upstream** stores the same of one version.
 

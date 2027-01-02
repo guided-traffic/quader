@@ -147,7 +147,7 @@ at its first install.
 
 ### Mirror
 
-In the mode [**Mirror**](../administer/remote-repositories.md#mirror) a remote stores, in background passes, the current source package
+In the mode [**Mirror**](../administer/mirror.md) a remote stores, in background passes, the current source package
 of each name **Mirror only these packages** lists. A pattern with `*` mirrors nothing: name packages exactly.
 Binaries and older versions come when a client first asks.
 

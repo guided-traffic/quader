@@ -277,6 +277,8 @@ export const docsShots: readonly DocsShot[] = [
   // Administer: repositories and content (docs/manual/administer/): the screen each page works on.
   { id: 'virtual-members', screen: 'repository-settings-npm-virtual', kind: 'power', state: '', region: 'main quader-virtual-members' },
   { id: 'remote-upstream-test', screen: 'upstream-oci', kind: 'power', state: 'test-accepted', region: 'main quader-upstream-settings' },
+  // A mirror's section of a remote's settings (docs/manual/administer/mirror.md): a bounded mirror between two passes, answered in the browser.
+  { id: 'remote-mirror', screen: 'files-mirror-delete', kind: 'admin', state: 'mirror-settings', region: 'main quader-disclosure#mirror', height: 640 },
   { id: 'remote-downloads', screen: 'repository-npm-remote-downloads', kind: 'power', state: 'queue', region: 'main quader-remote-downloads' },
   { id: 'upstream-registries', screen: 'admin-upstream', kind: 'admin', state: '', region: 'main quader-upstream-registries', masks: [STORED_SIZE] },
   { id: 'download-limits-rules', screen: 'admin-limits', kind: 'admin', state: '', region: 'main quader-limits-frame' },

@@ -9,7 +9,7 @@ Every alert of the chart, once.
 | The pods | `kubectl -n quader get pods,pdb` | A role down, restarting or `Terminating`; a drain that would block |
 | One replica | `/readyz?verbose=1` on port 8081 (below) | Which check fails and why; works while PostgreSQL is down |
 | **System status** | [Monitor](monitor.md#system-status) | Every replica, Valkey, tasks, jobs; needs PostgreSQL |
-| One request | `X-Request-Id`, then the log records with that `trace_id` | [What failed for it](monitor.md#follow-one-request) |
+| One request | `X-Request-Id`, then the log records with that `trace_id` | [What failed for it](diagnose.md#follow-one-request) |
 | An error code | [Errors and troubleshooting](troubleshooting.md#requests-answered-503), [Error codes](../reference/error-codes.md) | What the code means |
 
 ```shell
@@ -124,7 +124,7 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 | `QuaderVulnerabilityMaliciousRecordRejected` | C | A malicious-package record was rejected, so it flags nothing | The worker log |
 | `QuaderVulnerabilityClaimedNameMalicious` | C | A malicious advisory names a name you treat as internal | `GET /api/v1/vulnerabilities/claimed-name-matches`; treat it as dependency confusion |
 | `QuaderVulnerabilityImageScansFailing` | W | Images are scanned and none finishes | The codes of `quader_vuln_image_scans_total` |
-| `QuaderVulnerabilityImageScannerUnavailable` | W | Scans were put off for half an hour | [The image scanner](#an-image-scanner-that-does-not-answer) |
+| `QuaderVulnerabilityImageScannerUnavailable` | W | Scans were put off for half an hour | [The image scanner](diagnose.md#an-image-scanner-that-does-not-answer) |
 
 ### Malware scanning
 
@@ -154,7 +154,7 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
-| `QuaderMirrorFailing` | W | Three passes failed in a row | **Last error** of [the mirror's status](../administer/remote-repositories.md#the-status-of-a-mirror) |
+| `QuaderMirrorFailing` | W | Three passes failed in a row | **Last error** of [the mirror's status](../administer/mirror.md#the-status-of-a-mirror) |
 | `QuaderMirrorStale` | W | Over an hour behind | A worker claims the queue `mirror`; a rate limit, a reached bound, or **No bound** (needs a scope or limit) |
 | `QuaderFetchQueueFull` | W | A remote's downloads waited in vain for a fetch slot (`503 fetch_queue_timeout`) | A slow upstream holds slots. Else raise what `bound` names: `repository`, `limits.maxConcurrentFetches`; `replica`, `config.proxy.max_concurrent_fetches` or `packages` replicas |
 
@@ -169,25 +169,6 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 | `QuaderBastionAttackPassing` | W | Somebody attacks through it: `over_throughput`, `names_walked`, `credentials_tried` | [What to do](../bastion/run-a-bastion.md#an-attack-passes-through-it) |
 
 [The alerts of `quader-bastion`](../bastion/run-a-bastion.md#alerts).
-
-## An image scanner that does not answer
-
-The worker calls a `vuln-scanner-<tool>` pod per image, which pulls the image and the advisory database from the scan listener of the
-`packages` pods over mutual TLS. A postponed scan retries after a minute, spending no attempt.
-`quader_vuln_image_scans_total` counts the codes:
-
-| Code | Cause | Do |
-|---|---|---|
-| `scanner_unavailable` | No ready scanner pod, or the worker's certificate lacks `client auth` or its Service name | `kubectl describe pod`: Trivy's `Init:ImagePullBackOff` cannot pull `trivy.image`; the check `vulnScanner…` names the reason |
-| `registry_unavailable` | The scanner cannot reach port 8082 of `packages`, or its certificate is refused there | NetworkPolicies, the `packages` pods, the scanner's certificate names |
-| `pull_refused` | The scan token was refused | The key rings of worker and `packages`, the nodes' clocks |
-| `database_loading` | No pod holds the database in use yet | Minutes after a new database; for long, `kubectl logs <pod> -c database` |
-| `scanner_busy` | Every slot is taken | Raise `vulnScanner<Tool>.replicaCount` |
-| `scanner_disk_failed` | A pod could not write its spool | The pod's `spool` volume and node |
-| `scanner_versions_differ` | Two analyser versions answer during a rollout | Nothing; the scans repeat |
-
-A certificate refused on a link must list `TLS Web Client Authentication` beside server authentication
-([TLS](tls-and-certificates.md#the-links-of-the-image-scanning)).
 
 ## A signing key believed taken
 

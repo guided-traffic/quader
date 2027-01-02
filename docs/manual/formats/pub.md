@@ -107,7 +107,7 @@ A version is listed as the upstream lists it. The `pubspec.yaml` of an old packa
 kept as `0.0.1` and applies to that version.
 
 The tab **Upstream** [searches pub.dev](../security/remote-curation.md#the-tab-upstream). In the mode
-[**Mirror**](../administer/remote-repositories.md#mirror) a remote stores every version of the packages that **Mirror only these packages**
+[**Mirror**](../administer/mirror.md) a remote stores every version of the packages that **Mirror only these packages**
 names in full, and of those it already holds; a pattern such as `flutter_*` adds no name.
 
 ## A package's page

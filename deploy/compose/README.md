@@ -62,7 +62,7 @@ to [quader.yaml](quader.yaml) (`auth.oidc.providers`, see [Sign-in and identitie
 and mount its client secret into the service `quader` as a file. Then give your own user the administrator role under **Admin area › Access › System roles**.
 
 Clients need a token. Tokens of service accounts are issued with
-`docker compose run --rm --no-deps -T quader admin token create --service-account <name>`, see [Install](../../docs/manual/operate/installation.md#bootstrap-and-recovery-commands).
+`docker compose run --rm --no-deps -T quader admin token create --service-account <name>`, see [Recovery commands](../../docs/manual/operate/diagnose.md#recovery-commands).
 
 ## Turn on the malware scan
 

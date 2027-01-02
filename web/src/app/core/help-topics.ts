@@ -95,9 +95,9 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   // >>> M5b bastion
   ['/admin/bastions', 'bastion/set-up-a-bastion'],
   // <<< M5b bastion
-  ['/admin/users', 'administer/sign-in-and-identity'],
-  ['/admin/groups', 'administer/sign-in-and-identity'],
-  ['/admin/service-accounts', 'administer/sign-in-and-identity'],
+  ['/admin/users', 'administer/users-and-roles'],
+  ['/admin/groups', 'administer/users-and-roles'],
+  ['/admin/service-accounts', 'administer/users-and-roles'],
   ['/admin/settings', 'administer/sign-in-and-identity'],
   ['/admin/settings/general', 'operate/maintenance'],
   // >>> malware
@@ -122,7 +122,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/admin/ci/provisioning', 'administer/provisioning-pipelines'],
   // <<< M4 ci
   ['/admin/permissions', 'administer/permissions'],
-  ['/admin/roles', 'administer/permissions'],
+  ['/admin/roles', 'administer/users-and-roles'],
   ['/admin/dashboard', 'administer/dashboard'],
   ['/admin/system', 'operate/monitor'],
   ['/admin/system/backups', 'operate/backup-and-restore'],

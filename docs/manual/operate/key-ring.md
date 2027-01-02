@@ -61,3 +61,22 @@ A restore of a backup has changed nothing; after a restore to a point in time th
 |---|---|
 | Is in your copy outside the cluster | Add its file to the Secret and to the end of `secrets.encryption.keys`, and repeat the restore |
 | Is lost, or its ID was never yours | Set `restore.extraArgs` or `postRestore.extraArgs` to `[--without-journal-key=<key id>]` and repeat; then repeat the removals of that time from the log stream `audit` |
+
+## Read an encrypted bucket without Quader
+
+With the export of the storage keys, the key ring's files and read access, `quader admin storage offline` reads an
+encrypted connection without a database:
+
+```shell
+# example: one line per object, one blob by its SHA-256, a whole copy
+quader admin storage offline list --connection-file archive.yaml \
+  --keys quader-storage-keys.json --key-ring keyring/
+quader admin storage offline get <sha256> --out artifact.tgz \
+  --connection-file archive.yaml \
+  --keys quader-storage-keys.json --key-ring keyring/
+quader admin storage offline pull --connection-file archive.yaml \
+  --to archive-copy/
+```
+
+`archive.yaml` is the connection's element of `config.storage.connections`. Copy an encrypted bucket only with `pull` or a tool that keeps
+object metadata, which holds the keys.

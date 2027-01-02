@@ -33,7 +33,7 @@ A path the role does not serve answers `404`, as any unknown path. A pool is a f
 (`api.pools`, `packages.pools`) or job queues (`worker.pools`); an endpoint can have one too ([Endpoints and exposure](endpoints.md)).
 
 The other commands of the binary: `quader migrate up` and `status` ([Upgrade](upgrades.md#how-the-migrations-work)), `quader admin …`
-([Install](installation.md#bootstrap-and-recovery-commands)) and `quader backup …` ([Backup and restore](backup-and-restore.md)).
+([Recovery commands](diagnose.md#recovery-commands)) and `quader backup …` ([Backup and restore](backup-and-restore.md)).
 
 ## The dependencies
 

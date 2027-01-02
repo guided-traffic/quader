@@ -25,7 +25,7 @@ status: ask for the body with `curl` (without `-f`). Registry clients get `UNAVA
 ## Give the request ID to an administrator
 
 Every answer carries `X-Request-Id`, 32 hexadecimal digits, which leads an administrator to the request's log records ([Follow one
-request](monitor.md#follow-one-request)). The UI shows it as **Request ID** with a **Copy** button; `curl --include` prints it. A
+request](diagnose.md#follow-one-request)). The UI shows it as **Request ID** with a **Copy** button; `curl --include` prints it. A
 package client hides it: give the time, address, command and your user name instead. For a file Quader cannot read from its storage, a
 client that shows the server's message shows the ID.
 
@@ -92,7 +92,8 @@ and through a virtual repository the member that stores the artifact decides.
 A `502` can be Quader's own: the upstream's file breaks a rule of its format, is above a limit or does not match its digest. The
 message says which, and the tab **Downloads** lists the fetch with the origin **Client** ([Downloads into a remote's
 cache](../administer/remote-downloads.md#the-tab-downloads)). Quader repeats the answer for five minutes without a new
-download. A file whose digest did not match is downloaded twice first.
+download, and a repeated answer says how long ago the file was refused and when Quader asks the upstream again. A file whose digest did
+not match is downloaded twice first.
 
 | To ask the upstream sooner | Who |
 |---|---|
@@ -108,61 +109,6 @@ Clients receive a file while a remote fetches it, its end after the checks. They
 - above 16 MiB, in most formats, and asked for 256 MiB behind the fetch;
 - being fetched by another replica, up to 2 minutes (`proxy.fetch_wait_timeout_seconds`): then this replica fetches. Whole
   downloads do not wait longer; later parts do.
-
-## Raise a log level for a while
-
-An administrator with `settings:write` raises the level of named components on every replica, without a restart. At `expiresAt`, and
-after a restart or the deletion, `log.level` and `log.levels` hold again.
-
-| Request | Effect |
-|---|---|
-| `GET /api/v1/system/log-levels` | every registered component with its configured level, and the override in force |
-| `PUT /api/v1/system/log-levels/override` with `{"levels": {"blob": "debug"}, "duration": "30m"}` (example) | the override; the duration lies between `1m` and `log.override_max_duration` (24h by default) |
-| `DELETE /api/v1/system/log-levels/override` | the configured levels again |
-
-Every replica applies a change within seconds, and logs `log-level override in force` or `… ended` under the component `log-levels`. A
-setting and an early end are audit events `system.log_levels_changed`. An override changes which records are written, never what they
-keep: the redaction holds at `debug` too. The request log and the audit trail's log copy follow no level. A CI provisioning token
-cannot set one.
-
-## Who holds a lock
-
-`GET /api/v1/system/locks` (`settings:read`) lists the locks replicas hold or wait for. Each has its `category`
-(`lease`, `migration`, `config`, `repository`, `deb_coordinates`, `deb_remote_directory`, `go_module_fold`,
-`repository_settings`), `replica`, `class` and `granted`, `heldSince` for a lease and `waitStart` for a waiter. Its `key` is a lease's
-name, a repository's id, or `<repository id>:<name>` for a Debian remote's release directory and a Go module path's fold.
-`?category=lease` narrows it. If a job does not start, this shows which replica holds its lease.
-
-## Collect a support bundle
-
-An instance administrator collects every live replica's diagnostics into one archive for whoever investigates, through the API alone:
-
-```sh
-curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"name":"slow-npm-installs","include":{"cpuProfileSeconds":30}}' \
-  https://quader.example.com/api/v1/system/support-bundles                    # example
-# {"id":"0190d6f0-…","job":{…}}
-curl -H "Authorization: Bearer $TOKEN" https://quader.example.com/api/v1/system/support-bundles/0190d6f0-…   # state, parts
-curl -OJ -H "Authorization: Bearer $TOKEN" https://quader.example.com/api/v1/system/support-bundles/0190d6f0-…/download
-```
-
-| `include` member | Default | Adds |
-|---|---|---|
-| `systemInfo`, `effectiveConfig`, `database`, `jobs` | `true` | the system information, the configuration with secrets redacted, schema version and table sizes and sessions, tasks and the last 100 failed jobs |
-| `configExport` | `true` | listed as absent: configuration as code is not available yet |
-| `logs` | `true` | each replica's ring buffer (`log.ring_buffer_records`, `log.ring_buffer_bytes`) |
-| `goroutineDumps`, `goroutineDumpInterval` | `1`, `"0s"` | up to 10 goroutine dumps per replica, at most `10s` apart |
-| `heapProfile`, `metrics` | `true` | a heap profile and a metrics snapshot per replica |
-| `cpuProfileSeconds` | `0` | a CPU profile per replica, at most `support.max_cpu_profile_seconds` |
-| `slowQueries` | `false` | the top 20 statements of `pg_stat_statements`, where that extension is installed |
-
-The bundle is `ready` once every replica wrote its part, `partial` after `support.collect_timeout` (a replica that was drained or
-stopped meanwhile), `failed` without the cluster part; a download while it collects answers `409`. The download is a tar of
-`MANIFEST.json`, which lists every file and its state, `cluster.tar.gz` and one `replica/<name>.tar.gz` per replica. Secrets, tokens
-and passwords are redacted, profiles and goroutine dumps carry no profiling labels; audit events, users, groups, tokens, package
-content and request bodies are never included. Read the manifest before handing it on. Bundles are deleted after
-`support.bundle_retention_days` (7) by the task `support-bundle-expiry`, or with `DELETE /api/v1/system/support-bundles/{id}`.
-Creating, downloading and deleting are audit events `system.support_bundle_*`.
 
 ## Browser login of a command-line tool
 

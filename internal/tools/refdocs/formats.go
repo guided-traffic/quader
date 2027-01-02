@@ -609,7 +609,7 @@ func overviewPage(facts []formatFacts) ([]byte, error) {
 
 	d.heading("Remote repositories")
 	d.para("What a remote repository can do with its upstream: offer packages it has not stored yet ([the tab Upstream](../security/remote-curation.md#the-tab-upstream)), " +
-		"keep a [mirror](../administer/remote-repositories.md#mirror), or pass files through [without a copy](../administer/remote-without-a-copy.md).")
+		"keep a [mirror](../administer/mirror.md), or pass files through [without a copy](../administer/remote-without-a-copy.md).")
 	var remotes []formatFacts
 	for _, f := range all {
 		if f.remote() {

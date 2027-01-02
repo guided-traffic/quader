@@ -37,7 +37,7 @@ The classes are explained in [Repositories](../use/repositories.md). **Upload** 
 
 ## Remote repositories
 
-What a remote repository can do with its upstream: offer packages it has not stored yet ([the tab Upstream](../security/remote-curation.md#the-tab-upstream)), keep a [mirror](../administer/remote-repositories.md#mirror), or pass files through [without a copy](../administer/remote-without-a-copy.md).
+What a remote repository can do with its upstream: offer packages it has not stored yet ([the tab Upstream](../security/remote-curation.md#the-tab-upstream)), keep a [mirror](../administer/mirror.md), or pass files through [without a copy](../administer/remote-without-a-copy.md).
 
 | Format | Offered upstreams | Look up a name | Search | Mirror | Without a copy |
 |---|---|---|---|---|---|

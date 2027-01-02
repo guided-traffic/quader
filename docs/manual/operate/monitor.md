@@ -98,19 +98,8 @@ log:
 
 Tokens, passwords, cookies, URL credentials and the query parameters of `log.request.redact_query_params` are redacted. Probes and
 scrapes are logged only with `log.request.ops_listener: true`. The keys: [`log`](../reference/configuration.md#log).
-[Raise a log level for a while](troubleshooting.md#raise-a-log-level-for-a-while).
-
-## Follow one request
-
-Every answer carries `X-Request-Id`; a problem answer repeats it as `requestId`, the UI shows it as **Request ID**. It is the `trace_id`
-of the log records and spans of the request and of a job it started, and the **Trace ID** of its audit events
-(`GET /api/v1/audit/events?traceId=<id>`).
-
-A request through a Bastion is in both logs, without a setting: `main_request_id` of the Bastion's record is the `trace_id` at the main
-installation. For one trace ID in both, list in `tracing.trusted_peers` there the addresses only the Bastion's pods send from; it
-works only without a proxy between the two. The Bastion then chooses the trace ID of the log and audit records of its requests; it takes
-none from its clients. Never list an ingress controller, an egress gateway or NAT address other workloads share, or a network one of
-them shares with the Bastion: a client could then choose that ID.
+[Diagnose an installation](diagnose.md): [follow one request](diagnose.md#follow-one-request) through the log, or
+[raise a log level for a while](diagnose.md#raise-a-log-level-for-a-while).
 
 ## System status
 

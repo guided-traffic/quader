@@ -102,7 +102,7 @@ Another Hex repository is entered by its URL, its public key (the file at `publi
 
 The tab **Upstream** searches the upstream's signed package list, the exact name first, without sending what you type.
 
-A [mirror](../administer/remote-repositories.md#mirror) stores the tarballs of every release of the packages it is told to:
+A [mirror](../administer/mirror.md) stores the tarballs of every release of the packages it is told to:
 
 | **Mirror only these packages** | What a pass stores |
 |---|---|

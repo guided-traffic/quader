@@ -1,7 +1,6 @@
 # Maintenance and scaling
 
-Announce work with a banner or read-only mode, flush the caches, drain nodes and scale the roles safely, and add or remove object-store
-connections.
+Announce work with a banner or read-only mode, drain nodes and scale the roles safely, and add or remove object-store connections.
 
 ## Banner, maintenance mode and time format
 
@@ -10,7 +9,7 @@ connections.
 
 ![The section Maintenance mode of the general settings, opened, with the switch off](../shots/general-maintenance.light.webp)
 
-Each section has its own **Save changes**, and each change is audited. Banner and time format reach every screen within a minute; every
+Each change is audited. Banner and time format reach every screen within a minute; every
 replica enforces the mode within a poll of the change log.
 
 | Section | Does |
@@ -22,23 +21,6 @@ replica enforces the mode within a poll of the change log.
 In read-only mode downloads, sign-in, tokens, sessions, the CI token exchange and the switch itself keep working. The scheduler starts no
 garbage collection, OCI sweep, invalidation fold or cleanup policy; running ones finish. The banner cannot change while the mode is on.
 A backup taken in read-only mode restores in read-only mode. The section **Visibility** is in [Permissions](../administer/permissions.md#visibility-levels).
-
-## Flush every cache
-
-After a direct repair of the database or while you suspect a cache, an instance administrator drops every cache through the API:
-
-```sh
-curl -X POST -H "Authorization: Bearer $TOKEN" https://quader.example.com/api/v1/system/caches/flush   # example
-# {"inProcess":true,"negativeRepositories":12}
-```
-
-| Body member | Default | Does |
-|---|---|---|
-| `inProcess` | `true` | Every replica empties its in-process caches within `cluster.epoch_poll_interval` plus 1 s; counted as `quader_cache_flushes_total{reason="admin"}` |
-| `negative` | `true` | The cached misses of every remote repository count as expired |
-
-Quader deletes no Valkey key and no cached file; the replicas refill from PostgreSQL, so expect a short rise in database load. The flush
-works in read-only mode and is audited as `system.caches_flushed`.
 
 ## Shutdown and node drains
 
@@ -72,7 +54,8 @@ different nodes: check **Not drain-safe** on [System status](monitor.md#system-s
 
 A pod admits as many concurrent requests as its memory limit allows, so the chart requires one. With `highAvailability.enforce: true`
 every role needs at least two replicas. Scale with `helm upgrade`, not `kubectl scale`: the migration Job then checks the connections
-all replicas may open against PostgreSQL's `max_connections` and stops an upgrade that does not fit. Give the primary about 8 MiB for
+all replicas may open against PostgreSQL's `max_connections` and stops an upgrade that does not fit. It also stops on a server older
+than PostgreSQL 18, the only version Quader supports. Give the primary about 8 MiB for
 each connection of that budget beside its `shared_buffers`.
 
 A large RPM root needs room in `config.cache.rendition_bytes`: [RPM](../formats/rpm.md#size-the-cache-for-large-roots).
@@ -120,4 +103,5 @@ answers `404` in front of the store looks the same: check it first. A blob with 
 again, a local one answers `500 blob_unreadable`.
 
 Each replica caches sessions, tokens, permissions and package documents in memory; changes reach the other replicas through the change
-log within `cluster.epoch_poll_interval`. No cache needs clearing by hand.
+log within `cluster.epoch_poll_interval`. No cache needs clearing by hand, except after a direct repair of the
+database ([flush every cache](diagnose.md#flush-every-cache)).

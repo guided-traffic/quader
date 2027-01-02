@@ -150,7 +150,7 @@ A new file with one valid key replaces the stored ones.
 
 Each key shows its end. Compare its fingerprint with the archive's, and add the next key before then: a release no key verifies answers `502`.
 
-In the mode [**Mirror**](../administer/remote-repositories.md#mirror) a remote copies the named suites, components and architectures (`dep11`, `cnf` included). `Contents`, installer indexes and `.udeb` files stay pull-through. The page names what a pass left out and why; stored packages stay. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. Timings: [`deb`](../reference/configuration.md#deb).
+In the mode [**Mirror**](../administer/mirror.md) a remote copies the named suites, components and architectures (`dep11`, `cnf` included). `Contents`, installer indexes and `.udeb` files stay pull-through. The page names what a pass left out and why; stored packages stay. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. Timings: [`deb`](../reference/configuration.md#deb).
 
 After a restore, files deleted since lie in the trash can, their suites answer `503` until reindexed, and keys retired since stay withheld ([Backup and restore](../operate/backup-and-restore.md)).
 

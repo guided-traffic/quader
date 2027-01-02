@@ -1,0 +1,116 @@
+- heading "Mirror" [level=2]:
+  - button "Mirror" [expanded]
+- paragraph: Whether background passes store what the upstream offers, and within which bounds.
+- region "Mirror status":
+  - heading "Mirror status" [level=2]
+  - paragraph:
+    - strong: Scheduled
+    - text: No pass is in progress; the next one starts when it is due.
+  - button "Pause"
+  - button "Run a pass <time>"
+  - button "More ways to run a pass"
+  - status
+  - heading "Last complete pass" [level=3]
+  - term: Outcome
+  - definition: Complete
+  - term: Kind
+  - definition: Incremental
+  - term: Discovery method
+  - definition: Listing
+  - term: Started
+  - definition:
+    - time: <time>
+  - term: Finished
+  - definition:
+    - time: <time>
+  - term: Packages
+  - definition: "42"
+  - term: Packages failed
+  - definition: "0"
+  - term: Items stored
+  - definition: 1,318
+  - term: Bytes stored
+  - definition: 3.2 GiB
+  - term: Discovery saw everything
+  - definition: "Yes"
+  - heading "Next pass" [level=3]
+  - term: Due
+  - definition:
+    - time: <time>
+  - term: Last full pass
+  - definition:
+    - time: <time>
+  - heading "Last error" [level=3]
+  - paragraph: No error.
+  - heading "Rate-limit waits" [level=3]
+  - term: Waits
+  - definition: "3"
+  - term: Seconds waited
+  - definition: "95"
+  - term: Last answer
+  - definition:
+    - text: HTTP 429 at
+    - time: <time>
+  - heading "Bound" [level=3]
+  - term: Storage limit
+  - definition: 10.0 GiB
+  - term: Stored
+  - definition: 3.2 GiB
+  - term: Reached
+  - definition: "No"
+- group:
+  - paragraph: A remote repository fetches and stores what clients ask for. In mode mirror it also stores, in background passes, what the upstream offers within the packages and bounds below.
+  - group "Mode":
+    - text: Mode
+    - radio "Pull-through Fetches and stores what clients ask for. This is the default."
+    - text: Pull-through Fetches and stores what clients ask for. This is the default.
+    - radio "Mirror Also stores, in background passes, every package of the upstream that the list of packages and the bounds admit." [checked]
+    - text: Mirror Also stores, in background passes, every package of the upstream that the list of packages and the bounds admit.
+  - text: Mirror only these packages
+  - textbox "Mirror only these packages": tools/*
+  - paragraph:
+    - text: One name or pattern per line, such as
+    - code: library/nginx
+    - text: . Where the upstream offers a list of its packages, a
+    - code: "*"
+    - text: matches any characters and empty mirrors every package the repository delivers; elsewhere a line with
+    - code: "*"
+    - text: mirrors nothing.
+  - checkbox "Paused"
+  - text: Paused
+  - paragraph: No pass starts, and a running pass stops before its next package.
+  - text: Pass interval in seconds
+  - textbox "Pass interval in seconds": "3600"
+  - paragraph: From the start of one pass to the start of the next. 300 to 604800.
+  - text: Full pass interval in seconds
+  - textbox "Full pass interval in seconds": "604800"
+  - paragraph: Age of the last full pass after which the next pass is full. 0 means only when an incremental pass cannot run; otherwise 86400 to 7776000.
+  - text: Concurrent fetches
+  - textbox "Concurrent fetches": "4"
+  - paragraph: The most background fetches one pass runs at once. 1 to 64.
+  - text: Versions per package
+  - textbox "Versions per package": "0"
+  - paragraph: The newest versions of a package that a pass stores. 0 means all. 0 to 10000.
+  - text: Storage limit in bytes
+  - textbox "Storage limit in bytes": "10737418240"
+  - paragraph: Bytes of stored content beyond which a pass adds nothing. At least 1048576. Empty means no limit of its own.
+  - text: Discovery
+  - combobox "Discovery":
+    - option "Automatic" [selected]
+    - option "Change feed"
+    - option "Listing"
+    - option "Names list"
+  - paragraph: How a pass finds the names of the upstream. Automatic tries the feed, then the listing, then the names list.
+  - checkbox "Include prerelease versions" [checked]
+  - text: Include prerelease versions
+  - paragraph: Whether a pass stores prerelease versions.
+  - group:
+    - text: Tags to mirror
+    - textbox "Tags to mirror": latest
+    - paragraph: One entry per line.
+    - paragraph: The tags to mirror, one pattern per line, where a star matches any text and a question mark one character. A tag named without a wildcard is always kept, whatever the number of versions per package.
+    - text: Tags never mirrored
+    - textbox "Tags never mirrored"
+    - paragraph: One entry per line.
+    - paragraph: Tags never to mirror, even when they match a tag to mirror; the same wildcards apply.
+- button "Save changes (Mirror)" [disabled]
