@@ -11893,7 +11893,7 @@ Context: `EnsureLocked`, `DeleteItems` and the read stores take a `RepoRef` that
 
 **Choice:** (a), and (c) is the "e rest": it stays out of version 1 and is a version 2 change, to be taken by an ADR when the narrowed view exists (ADR-136). The read check applies to a context that carries a scope, which `ServeRoute` gives every handler; a hook, a fill and a job run without one and act on their event's repository, which the writer is bound to (`writerForEvent`; the fill path in `internal/formathost/remote.go` calls `writerFor` with no repository today and is handed over to the owner of that file). The kit's host refuses with the same error.
 
-**Rationale:** (a) closes the cross-repository road for formats and costs no signature; what it cannot close is the road inside the family of a virtual repository, which only (b) or (c) close. The development agent revisits this when `Resolver.Plan` (roadmap WP3.0c) hands out the members a caller may read: the scope can then be that list.
+**Rationale:** (a) closes the cross-repository road for formats and costs no signature; what it cannot close is the road inside the family of a virtual repository, which only (b) or (c) close. The development agent revisits this when `Resolver.Plan` hands out the members a caller may read: the scope can then be that list.
 
 **Applied in the spec:** R-ARCH-008 (`Target` comment, `RepositoryAllowed`), R-ARCH-009 (`PackageWriter`). Code: `internal/formats/scope.go`, `serve.go`, `internal/formathost/ingest.go`, `writer.go`, `hooks.go`, the kit's `store.go`. Tests: `TestR_ARCH_009_TheStoresRefuseARepositoryOutsideTheRequest`, `TestR_ARCH_009_AWriterWritesToItsOwnRepositoryOnly`, `TestR_ARCH_009_AFormatNamesItsOwnRepositoryOnly`. The open gap is [H-329](../security/repository-model.md#h-329--a-format-that-reads-a-member-without-rqmember-skips-the-per-member-read-check).
 
@@ -11995,7 +11995,7 @@ Context: NuGet clients send the credential of a push, an unlist and a relist in 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `Route.APIKey bool`, consumed by the stage that matches the route (chosen) | The format declares it per route; the field names no header: the header is `X-NuGet-ApiKey`, switched by `auth.clients.nuget_api_key_header` | The set of routes is the format's own fact, next to the route; a test over the route table shows it | The stage must learn the route before it authenticates (the later stage change, WP3.0x) |
+| (a) `Route.APIKey bool`, consumed by the stage that matches the route (chosen) | The format declares it per route; the field names no header: the header is `X-NuGet-ApiKey`, switched by `auth.clients.nuget_api_key_header` | The set of routes is the format's own fact, next to the route; a test over the route table shows it | The stage must learn the route before it authenticates (the later stage change) |
 | (b) A list of paths in the auth configuration | The stage matches paths | No contract field | A second table that drifts from the routes |
 | (c) The header on every NuGet route | The stage examines it everywhere | Simple | A credential header on a download route that no client sends there; R-NUGET-012 limits it to the API-key endpoints |
 
@@ -12930,7 +12930,7 @@ R-HA-062 and R-HA-064 are the contract between them.
 **Choice:** (a), with the work packages and their dependencies in [coverage/roadmap.md](../coverage/roadmap.md#phase-6a--task-areas).
 
 **Rationale:** the layers already separate the concerns, and the names that cross them are fixed in the spec before any of
-them is built. The development agent would revisit the cut if WP6a.1 has to change an environment variable or a label the
+them is built. The development agent would revisit the cut if the build has to change an environment variable or a label the
 chart already renders.
 
 **Applied in the spec:** [coverage/roadmap.md](../coverage/roadmap.md#phase-6a--task-areas).
@@ -13024,11 +13024,10 @@ nothing in the family table suggests.
 **Applied in the spec:** R-ARCH-001 (the `404` bullet and its acceptance criterion); [endpoints.md](endpoints.md) R-EP-005,
 R-EP-010; [internal/auth/stage.go](../../internal/auth/stage.go), [internal/httpserver/surface.go](../../internal/httpserver/surface.go).
 
-**Extended by Q-ARCH-306.** The decision covered the routes that are open without a credential. The security review of phase
-6a found the other path rules of the chain that answered an unserved family otherwise than `/does-not-exist`: the headers,
-CORS answers and rate-limit classes of the management API, the session cookie's path rule (an ended session's cookie on
-`/files/x` answered `session_expired` on `api`), the Basic challenge of `/files/` and the package protocols, `error="invalid_token"`
-of `/api/v1/`, and the hard limit on an unsafe anonymous request to `/api/v1/`. Q-ARCH-306 applies the same question to them.
+**Extended by Q-ARCH-306.** This decision covers the routes that are open without a credential. Q-ARCH-306 applies the same
+question to the other path rules of the chain: the headers, CORS answers and rate-limit classes of the management API, the
+session cookie's path rule, the Basic challenge of `/files/` and the package protocols, `error="invalid_token"` of `/api/v1/`,
+and the hard limit on an unsafe anonymous request to `/api/v1/`.
 
 ### Q-ARCH-303 · The replica count of the limiters per role and pool, and the Bastion's forward marking on `packages`
 
@@ -13046,7 +13045,7 @@ are dropped from the router of `packages`; the forwards are `packages` and `file
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The limiters divide by the live replicas of their own role in their own pool, plus every `all` replica; the proxy takes a count of its own (chosen) | `EndpointsCountServingReplicas` takes the role | A limiter's denominator is the replicas its clients are balanced over; the fetch share's denominator is the replicas that fill, which is not the same set once there are pools | The proxy's count is a second query, built with the registry (WP6a.4) |
+| (a) The limiters divide by the live replicas of their own role in their own pool, plus every `all` replica; the proxy takes a count of its own (chosen) | `EndpointsCountServingReplicas` takes the role | A limiter's denominator is the replicas its clients are balanced over; the fetch share's denominator is the replicas that fill, which is not the same set once there are pools | The proxy's count is a second query, built with the registry |
 | (b) One count for every client-serving replica of the pool | Keeps the query | Simple | `api` and `packages` replicas divide each other's budgets: a Valkey outage halves the limits of a role that has nothing to do with the other |
 | (c) One count per limiter | Each limiter counts what it limits | Exact | Many counters for the fallback of a fallback (Q-ARCH-147 removed them) |
 
@@ -13952,7 +13951,7 @@ The downloads that are GitHub release assets are: the buildx archive of [install
 
 **Revisit condition:** GitHub changes how it routes requests with an Authorization header on release URLs (a header that is checked and refused would show as a named HTTP error from the script; a switch to (c) is then the next step).
 
-**Applied:** [tools/github-download.sh](../../tools/github-download.sh) (new): the first request, with the token on stdin and `--max-redirs 0`, retries for 300 s; the second request to the redirect target, with `--retry-max-time 240`; a failed second request repeats the first, for a fresh redirect, up to three rounds; the whole download has a hard budget of 900 s (`QUADER_DOWNLOAD_BUDGET`), and before each curl call the time left sets its limits: the first request (headers only) gets attempts of at most 120 s and a retry window of at most 300 s, the last attempt reserved its time with the 20 s retry delay counted; the body request gets a retry window of at most 240 s (600 s unauthenticated) and at most half the time left, and its last attempt has the rest, so no attempt is capped below what the time left allows (a call with no retry window gets `--retry 0`, since curl reads `--retry-max-time 0` as no limit). `make dev-charts` shares one budget between its two archives. The download steps have a timeout of 16 minutes; the composite's step takes the budget as its input `download-budget` (900 s, and 600 s in `versions` and in the `chart` job, both 20 minutes long), so the named error comes before the job's timeout; the unauthenticated download keeps 600 s of retries within the same budget. [install-buildx](../../.github/actions/install-buildx/action.yml) and the Makefile rules of `promtool` and `trivy` call it. The token is given to the one step that downloads: the composite's install step (only when the runner's buildx is not the pinned file), a `make dev-charts` step before each `make dev-up` step, a `make promtool` step before the `make chart-test` step of [release.yml](../../.github/workflows/release.yml), and the `make trivy` step; the steps of `make dev-up` and `make chart-test` do not have it. [deploy/dev/lib.sh](../../deploy/dev/lib.sh) `haproxy_chart_tgz` and `cnpg_chart_tgz` fetch the two archives through `chart_release_tgz` and check the digest; [deploy/dev/charts.sh](../../deploy/dev/charts.sh) (`make dev-charts`) runs them; [deploy/dev/up.sh](../../deploy/dev/up.sh) uses the same functions, so an archive that is not in `.dev/charts` is still fetched there, unauthenticated. No permission is widened. The pre-flight step of the nightly and release jobs no longer checks the two GitHub Pages indexes that `up.sh` does not use. The security note is in [data-and-secret-flow.md](../security/data-and-secret-flow.md#the-release-pipelines-credentials). *Changed on 2026-12-03 (H-589 closed):* the job `build`, whose token can write, sends a placeholder in its place (`job-token: 'false'` of install-buildx), and `make dev-charts` runs `helm verify` on the cloudnative-pg archive with its provenance file and the publisher's pinned key (`CNPG_CHART_SIGNING_KEY`, [deploy/dev/keys/cloudnative-pg-charts.asc](../../deploy/dev/keys/cloudnative-pg-charts.asc)).
+**Applied:** [tools/github-download.sh](../../tools/github-download.sh) (new): the first request, with the token on stdin and `--max-redirs 0`, retries for 300 s; the second request to the redirect target, with `--retry-max-time 240`; a failed second request repeats the first, for a fresh redirect, up to three rounds; the whole download has a hard budget of 900 s (`QUADER_DOWNLOAD_BUDGET`), and before each curl call the time left sets its limits: the first request (headers only) gets attempts of at most 120 s and a retry window of at most 300 s, the last attempt reserved its time with the 20 s retry delay counted; the body request gets a retry window of at most 240 s (600 s unauthenticated) and at most half the time left, and its last attempt has the rest, so no attempt is capped below what the time left allows (a call with no retry window gets `--retry 0`, since curl reads `--retry-max-time 0` as no limit). `make dev-charts` shares one budget between its two archives. The download steps have a timeout of 16 minutes; the composite's step takes the budget as its input `download-budget` (900 s, and 600 s in `versions` and in the `chart` job, both 20 minutes long), so the named error comes before the job's timeout; the unauthenticated download keeps 600 s of retries within the same budget. [install-buildx](../../.github/actions/install-buildx/action.yml) and the Makefile rules of `promtool` and `trivy` call it. The token is given to the one step that downloads: the composite's install step (only when the runner's buildx is not the pinned file), a `make dev-charts` step before each `make dev-up` step, a `make promtool` step before the `make chart-test` step of [release.yml](../../.github/workflows/release.yml), and the `make trivy` step; the steps of `make dev-up` and `make chart-test` do not have it. [deploy/dev/lib.sh](../../deploy/dev/lib.sh) `haproxy_chart_tgz` and `cnpg_chart_tgz` fetch the two archives through `chart_release_tgz` and check the digest; [deploy/dev/charts.sh](../../deploy/dev/charts.sh) (`make dev-charts`) runs them; [deploy/dev/up.sh](../../deploy/dev/up.sh) uses the same functions, so an archive that is not in `.dev/charts` is still fetched there, unauthenticated. No permission is widened. The pre-flight step of the nightly and release jobs no longer checks the two GitHub Pages indexes that `up.sh` does not use. The security note is in [data-and-secret-flow.md](../security/data-and-secret-flow.md#the-release-pipelines-credentials). The job `build`, whose token can write, sends a placeholder in its place (`job-token: 'false'` of install-buildx), and `make dev-charts` runs `helm verify` on the cloudnative-pg archive with its provenance file and the publisher's pinned key (`CNPG_CHART_SIGNING_KEY`, [deploy/dev/keys/cloudnative-pg-charts.asc](../../deploy/dev/keys/cloudnative-pg-charts.asc)).
 
 **Digests:** [tools/versions.env](../../tools/versions.env) `DEV_HAPROXY_INGRESS_CHART_SHA256` and `CNPG_CHART_SHA256`. Both equal the digest the chart's own index lists for the pinned version (haproxy-ingress: the index of `haproxy-ingress.github.io/charts`; cloudnative-pg: the index of `cloudnative-pg.github.io/charts`, entry 0.29.1) and the digest GitHub reports for the release asset. The cloudnative-pg release also carries the helm provenance file `cloudnative-pg-0.29.1.tgz.prov` (uploaded by GitHub's Actions bot, like the archive); the haproxy-ingress 0.16.3 release has only the archive. `chart_verify` of [deploy/dev/lib.sh](../../deploy/dev/lib.sh) verifies it with `helm verify` on every use and requires the key `CNPG_CHART_SIGNING_KEY`, the project's `provenance.gpg` (`699875E6…5EC0`).
 
@@ -14757,7 +14756,7 @@ the pool waited for its cleanup. A poll of 1 s with a statement of a few millise
 which is the rate seen. The close of the pools ends a readiness probe's statement the same way, on purpose
 ([Q-HA-284](ha-and-helm.md#q-ha-284--a-readiness-probe-does-not-cut-its-statement-at-the-end-of-its-check)), and its connection was logged
 with the same warning. Forced on the integration stack: a poll held by a table lock at the change log's stop was cut at once and logged
-`a database connection came back closed and is discarded`, borrower `ListClusterEpochs`, the line of H-822's recurrences. Which loop
+`a database connection came back closed and is discarded`, borrower `ListClusterEpochs`, the line of the red run's recurrences. Which loop
 or probe it was in those five runs is not known; their logs predate the borrower's name. The 8 s the cleanup then waited in its read
 for the server's close (Test and Release 44213944004) is not the server's: the replicas of the integration tier connect to
 PostgreSQL directly over TLS, without PgBouncer, and PostgreSQL ends a backend at its terminate message. A cut that lands while the
@@ -15898,8 +15897,8 @@ The three shards hold 123.6 runner minutes, 41.2 per shard: no rule over three s
 
 **Choice:** (a). Expected from the model with the package times of that run: a 32.2, b 30.8, c 32.7 and d 31.3 minutes (c with the
 OCI conformance suite, 27 s); each shard has 12 to 14 minutes of room below 45 and 11 to 13 below the mark. The four shards hold about
-127.0 runner minutes against 123.6: the fourth shard costs its fixed part, about 3.5 minutes per push on the `self-hosted` class
-(wds18-small runners); since the shards run side by side, the tier's wall time falls from 43.4 to about 33 minutes. A new format adds its local area to a, its
+127.0 runner minutes against 123.6: the fourth shard costs its fixed part, about 3.5 minutes per push on the `self-hosted` class;
+since the shards run side by side, the tier's wall time falls from 43.4 to about 33 minutes. A new format adds its local area to a, its
 remote area to c and its virtual area to d; a new security check adds to d, every other new platform area to b. The suffixes
 `local`, `remote` and `virtual` decide before a name of another shard, so `bastionvirtual` would land in d and `cilocal` in a. A test of
 `internal/tools/ciworkflows` asks the Makefile for every shard of the matrix and fails when a package runs in none or in two, a shard
@@ -16235,7 +16234,7 @@ The details, decided by the development agent:
   whose task `malware-sync-db` verifies and stores them in `upstream/clamav`, from where the scanner's loader loads them. `freshclam`
   itself runs in a container of `CLAMAV_IMAGE` with the chart's `freshclam.conf`, into one cache per machine,
   `<main checkout>/.dev/clamav-signatures`, at most once a day under a lock, because ClamAV's network limits whole downloads per address
-  and this site's address is shared with the pipeline's runners and the owner's cluster; each instance copies the containers into its
+  and one address is often shared by many machines; each instance copies the containers into its
   updater's directory and writes nothing into the cache.
 - **Switches:** `UI_SCANNERS=0` runs no scanner (the render runs' default), `UI_MALWARE=0` leaves out the malware scanner alone.
 - **Names:** the containers `<project>-malware-scanner-clamav-quader` and `-clamd`, the replicas `<project>-malware-scanner-clamav` and
@@ -18255,8 +18254,8 @@ unit job without adding a queue. `TestR_ARCH_028_TheKitsTimeBoundsRunWithoutTheR
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until
 the owner objects.
 
-Context: the owner's installation ran Valkey 9.2 and PostgreSQL 18.7 (CloudNativePG's minimal image) while every tier pinned Valkey 9.1.3
-and PostgreSQL 18.6. Neither chart deploys a database: the installation's images come from its own manifests, by tag. In the repository
+Context: Valkey 9.2 and PostgreSQL 18.7 were in use while every tier pinned Valkey 9.1.3
+and PostgreSQL 18.6. Neither chart deploys a database: an installation's images come from its own manifests. In the repository
 Valkey was two lines of one image (`VALKEY_91_IMAGE`, `DEV_VALKEY_IMAGE`), PostgreSQL two images (the project's for the integration stack,
 the UI profile and the Compose setup; CloudNativePG's standard image for the dev profile), and nothing held either pair equal.
 
@@ -18266,10 +18265,9 @@ the UI profile and the Compose setup; CloudNativePG's standard image for the dev
 | (b) One pin `VALKEY_IMAGE` read by every tier, PostgreSQL's two images held to one version by `make versions-check`, the dev profile on CloudNativePG's minimal image (chosen) | `up.sh` takes the line from the pin's tag; the coverage profile carries no line | A second Valkey pin or a PostgreSQL version apart fails the release's `versions-check`; a new line is one edit, Renovate's | The dev profile loses the standard image's extensions (pgvector, pgaudit, all locales), which Quader does not use |
 | (c) Only one PostgreSQL image | — | One pin | CloudNativePG runs only its own images, the integration stack and Compose need no operator |
 
-**Choice:** (b). **Rationale:** the one-version rule asks for one pin, not two lines kept equal by hand. The minimal image is the one the
-owner's installation runs; it carries the C locale and the contrib extensions (`pg_trgm`, since 00376 `fuzzystrmatch`, checked against the pinned image).
-`TestServerPinsHoldOneVersion` holds the check. The installation's own manifests stay outside the repository: they follow the pins by
-hand until they are pinned by digest. **Applied:** [tools/versions.env](../../tools/versions.env),
+**Choice:** (b). **Rationale:** the one-version rule asks for one pin, not two lines kept equal by hand. The minimal image
+carries the C locale and the contrib extensions (`pg_trgm`, since 00376 `fuzzystrmatch`, checked against the pinned image).
+`TestServerPinsHoldOneVersion` holds the check. An installation's own manifests stay outside the repository. **Applied:** [tools/versions.env](../../tools/versions.env),
 [check-server-pins.sh](../../tools/check-server-pins.sh), [up.sh](../../test/integration/up.sh), R-ARCH-031, R-HA-013,
 [build-and-test.md](../developer/build-and-test.md).
 
@@ -18279,8 +18277,8 @@ Status: **Decided by the development agent on 2026-12-15** — selected from the
 the owner objects.
 
 Context: the integration stack and the UI profile ran `SEAWEEDFS_IMAGE`, the dev profile `DEV_SEAWEEDFS_IMAGE`; the two were equal and
-nothing held them so. The dev profile pinned the Valkey operator 1.14.12 (chart and image, two lines) while the owner's cluster ran
-1.15.11 and 1.15.13 was released; the operator's releases since 1.14.12 add the status condition `SentinelMasterDiverged` and change
+nothing held them so. The dev profile pinned the Valkey operator 1.14.12 (chart and image, two lines) while
+1.15.13 was released; the operator's releases since 1.14.12 add the status condition `SentinelMasterDiverged` and change
 nothing in the `Valkey` resource's spec or the chart's values (both charts compared).
 
 | Option | What it means | For | Against |
@@ -18289,8 +18287,7 @@ nothing in the `Valkey` resource's spec or the chart's values (both charts compa
 | (b) Keep both SeaweedFS pins and have the check refuse them unequal | No file of the dev profile changes | — | Two lines for one image, which every bump edits twice; the same check the one pin needs anyway |
 
 **Choice:** (a). **Rationale:** one pin holds by itself, as `VALKEY_IMAGE` does (Q-ARCH-1280); a check on two equal lines only reports
-the drift the one pin cannot have. The operator moves to 1.15.13, the newest release, which the owner's cluster also runs (its chart
-`"*"` follows every release). `TestServerPinsHoldOneVersion` holds the check. **Applied:** [tools/versions.env](../../tools/versions.env),
+the drift the one pin cannot have. The operator moves to 1.15.13, the newest release. `TestServerPinsHoldOneVersion` holds the check. **Applied:** [tools/versions.env](../../tools/versions.env),
 [check-server-pins.sh](../../tools/check-server-pins.sh), [s3.yaml](../../deploy/dev/s3.yaml), [renovate.json](../../renovate.json)
 (group `valkey-operator`), [local-profile.md](../developer/local-profile.md), [build-and-test.md](../developer/build-and-test.md).
 
@@ -20269,8 +20266,8 @@ CI exchange (R-NPM-022). ovsx's exchange needs the same port, and its `api/versi
 | (c) The audience as a field of `EndpointFacts` | No Host method | The exchange's switch and the base URL are not an endpoint's facts; the port is still needed for the route |
 
 **Choice:** (a). **Applied in the spec:** R-ARCH-008, [formats/npm.md](formats/npm.md) R-NPM-022, [formats/vsx.md](formats/vsx.md)
-R-VSX-027. **Changed in part** on 2026-12-22 by [Q-ARCH-1505](#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience):
-the port has no `Audience` any more.
+R-VSX-027. By [Q-ARCH-1505](#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience)
+the port has no `Audience`.
 
 ### Q-ARCH-1505 · The contract names a format's query credential, and the port of trusted publishing loses its audience
 
