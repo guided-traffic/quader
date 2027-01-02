@@ -16802,3 +16802,13 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Integration, `huggingfacelocal` | two requests in `TestR_HF_020_TheReadRoutesAnswerFromLocalCommits`, no installation of its own | milliseconds | the test's two commits | none measurable |
 
 With 25 formats the same: no other format is part of it.
+
+## 1148. What the texts of a provider's documentation page add (SRF-PROVIDERDOCTEXT-1, 2027-01-02)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/terraform/providerdocs` | `TestR_TF_023_ThePagesValuesHoldTextAColumnTakes` | milliseconds | a page of 100 bytes and one of 1 KB | none measurable |
+
+With 25 formats the same: no other format is part of it.

@@ -236,19 +236,24 @@ func quote(s string) string {
 }
 
 // Page makes the page of one Markdown file: its front matter's page_title, subcategory and description, each cut at its bound, and the
-// Markdown after the front matter, cut at MaxPageBytes on a character's start. Bytes that are no UTF-8 are replaced, and so is a NUL,
-// which a text column does not hold.
+// Markdown after the front matter, cut at MaxPageBytes on a character's start. The page and each value, whose escapes the front matter's
+// reader decodes, are text a column takes (columnText).
 func Page(kind, slug string, raw []byte) rows.DocPage {
-	text := strings.ReplaceAll(strings.ToValidUTF8(string(raw), "�"), "\x00", "�")
-	fm, body := FrontMatter(text)
+	fm, body := FrontMatter(columnText(string(raw)))
 	p := rows.DocPage{
 		Kind: kind, Slug: slug,
-		Title:       cut(oneLine(fm["page_title"]), maxTitleBytes),
-		Subcategory: cut(oneLine(fm["subcategory"]), maxSubcategoryBytes),
-		Description: cut(strings.TrimSpace(fm["description"]), maxDescriptionBytes),
+		Title:       cut(oneLine(columnText(fm["page_title"])), maxTitleBytes),
+		Subcategory: cut(oneLine(columnText(fm["subcategory"])), maxSubcategoryBytes),
+		Description: cut(strings.TrimSpace(columnText(fm["description"])), maxDescriptionBytes),
 	}
 	p.Body, p.Truncated = cutBody(body)
 	return p
+}
+
+// columnText replaces what a text column does not hold: bytes that are no UTF-8, and a NUL. Every text of a page and of an index passes it
+// after it is decoded and before it is cut (Q-TF-51480).
+func columnText(s string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "\uFFFD")
 }
 
 func cutBody(s string) (string, bool) {

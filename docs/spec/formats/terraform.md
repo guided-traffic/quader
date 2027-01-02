@@ -1576,7 +1576,8 @@ flowchart LR
   version is not published.
 - **A page** is its kind (the registries' category), its slug (the file name without extension), the front matter's `page_title`,
   `subcategory` and `description` (bounded to 512, 256 and 4,096 bytes, one line), and the Markdown after it, cut at 500 KB as the
-  registries cut it (`truncated`).
+  registries cut it (`truncated`). Bytes that are no UTF-8 and a NUL are replaced by U+FFFD, in the page and in each value as it reads
+  once its escapes are decoded ([Q-TF-51480](#q-tf-51480--every-text-of-a-documentation-page-is-replaced-after-it-is-decoded)).
 - **The stored set** ([Q-TF-78](#q-tf-78--the-set-is-a-head-row-and-a-row-per-page-whatever-its-source)) is `tf_doc_sets` (`source`
   `publish` or `registry`, the counts, `listed`, the licence a registry names, `built_at`) and `tf_doc_pages`, written in the publish's
   transaction, keyed by the version and removed with its row; delete, restore and reindex carry it (R-TF-011). Nothing in it depends on
@@ -3734,6 +3735,27 @@ again when the stored answer is older than a minute, one small request for each 
 [locations.go](../../../internal/formatdata/terraform/locations.go). Tests: `TestR_TF_017_ADownloadWithoutAClientStartsFromTheUpstreamsLocation`,
 `TestR_TF_017_ADownloadWithoutRoomForItsLocationWaits`, `TestR_TF_017_ALocationIsHeldForItsFetchAlone`,
 `TestR_TF_017_TheContextOfAGateEndsWithTheFill`, `TestR_TF_017_EveryParameterOfADownloadGrantIsACredential` (unit).
+
+### Q-TF-51480 · Every text of a documentation page is replaced after it is decoded
+
+Status: **Decided by the development agent** on 2027-01-02 (SRF-PROVIDERDOCTEXT-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-TF-023, R-TF-024.
+
+Context: a page is stored as text, which holds neither a NUL nor bytes that are no UTF-8. A quoted value of the front matter and a string
+of an index may spell either as an escape.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One replacement, by U+FFFD, for the page, for each value after its escapes are decoded and for the index's texts (chosen) | Every page is stored, whatever its header spells; one helper | The reader sees the replacement character |
+| (b) Refuse such a page | The author is told | A provider's documentation fails on one character of one page; a remote's author is not there to be told |
+
+**Choice:** (a). The values are cut after the replacement, so each stays within its bound.
+
+No fetched page is set aside because the database refuses it: a page's kind and name are checked before, its texts are replaced and cut to
+the bounds of the columns, and a page that is held already is passed over, so no content is left that the database refuses.
+
+**Applied in the spec:** R-TF-023, [terraform.md](../../security/terraform.md). Code: `columnText` of
+[read.go](../../../internal/formats/terraform/providerdocs/read.go). Test: `TestR_TF_023_ThePagesValuesHoldTextAColumnTakes` (unit).
 
 ## What this does not cover
 

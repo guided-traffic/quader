@@ -184,21 +184,18 @@ func (l *Listing) add(kind, slug string, it openTofuItem, file ...string) {
 	}
 	l.Entries = append(l.Entries, Listed{
 		Kind: kind, Slug: slug, file: file,
-		Title:       cut(oneLine(noNUL(it.Title)), maxTitleBytes),
-		Subcategory: cut(oneLine(noNUL(it.Subcategory)), maxSubcategoryBytes),
-		Description: cut(strings.TrimSpace(noNUL(it.Description)), maxDescriptionBytes),
+		Title:       cut(oneLine(columnText(it.Title)), maxTitleBytes),
+		Subcategory: cut(oneLine(columnText(it.Subcategory)), maxSubcategoryBytes),
+		Description: cut(strings.TrimSpace(columnText(it.Description)), maxDescriptionBytes),
 	})
 }
-
-// noNUL replaces a NUL, which JSON may carry as \u0000 and a text column does not hold, as Page does.
-func noNUL(s string) string { return strings.ReplaceAll(s, "\x00", "\uFFFD") }
 
 // licenseOf is the licence the index names: the SPDX identifiers in its order, and the first licence file with an https address.
 func licenseOf(ix openTofuIndex) rows.DocLicense {
 	var ids []string
 	var link string
 	for _, l := range ix.License {
-		if id := oneLine(noNUL(l.SPDX)); id != "" {
+		if id := oneLine(columnText(l.SPDX)); id != "" {
 			ids = append(ids, id)
 		}
 		if u, err := url.Parse(l.Link); link == "" && err == nil && u.Scheme == "https" && u.Host != "" && len(l.Link) <= maxLicenseURLBytes {

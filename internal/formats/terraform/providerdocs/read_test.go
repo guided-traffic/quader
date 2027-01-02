@@ -199,6 +199,19 @@ func TestR_TF_023_APageIsCutAtTheRegistrysBound(t *testing.T) {
 	}
 }
 
+// TestR_TF_023_ThePagesValuesHoldTextAColumnTakes: the values of the front matter and the page after it are UTF-8 without a NUL, whatever
+// their bytes and escapes spell, each within its bound once they are replaced. Unit, milliseconds; a page of 100 bytes and one of 1 KB.
+func TestR_TF_023_ThePagesValuesHoldTextAColumnTakes(t *testing.T) {
+	p := Page("guides", "x", []byte("---\npage_title: \"a\\x00b\\xffc\"\nsubcategory: \"\\000e\"\ndescription: \"d\\u0000e\"\n---\nbody\x00\xff"))
+	if p.Title != "a\uFFFDb\uFFFDc" || p.Subcategory != "\uFFFDe" || p.Description != "d\uFFFDe" || p.Body != "body\uFFFD\uFFFD" {
+		t.Errorf("title %q, subcategory %q, description %q, body %q; want each NUL and each byte that is no UTF-8 replaced", p.Title, p.Subcategory, p.Description, p.Body)
+	}
+	long := Page("guides", "x", []byte("---\npage_title: \""+strings.Repeat("\\x00", maxTitleBytes/2)+"\"\n---\n"))
+	if len(long.Title) > maxTitleBytes || !utf8.ValidString(long.Title) {
+		t.Errorf("a title of %d bytes, valid UTF-8 %v; want at most %d", len(long.Title), utf8.ValidString(long.Title), maxTitleBytes)
+	}
+}
+
 // TestR_TF_023_TheFrontMatter reads the subset of YAML the registries' front matter uses. Microseconds.
 func TestR_TF_023_TheFrontMatter(t *testing.T) {
 	cases := []struct {

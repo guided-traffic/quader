@@ -132,7 +132,7 @@ preamble and part rules, then read once by the documentation reader, never extra
 
 A refusal publishes nothing: the check runs before the commit, and the rows are written in the commit's transaction. The front matter is
 read by a small parser of its own (keys `page_title`, `subcategory`, `description`, one line each, bounded); no YAML library sees the
-bytes. A page's Markdown is cut at 500 KB and stored as text, and its bytes count into the repository's usage beside the files', so the
+bytes. Bytes that are no UTF-8 and a NUL are replaced in the page and in each decoded value (Q-TF-51480). A page's Markdown is cut at 500 KB and stored as text, and its bytes count into the repository's usage beside the files', so the
 storage quota measures what the archive expands to, not only the compressed archive (R-STOR-049).
 
 **What a reader gets.** A page is rendered by the README renderer of R-UI-008, which sanitizes the HTML and turns an external image into
@@ -160,7 +160,7 @@ zip stored ──▶ job (queue index) ──▶ api.opentofu.org index.json ─
   name it.
 - **What a fetched page may carry.** Whatever the provider's authors wrote in the `docs/` of their repository at the tag, as the
   registry copied it: Markdown with links anywhere and images. It is read as the publish's pages are: bytes that are no UTF-8 and a NUL
-  are replaced, the front matter is read by the small parser of the publish, title, subcategory and description are bounded (512, 256
+  are replaced, also in the decoded values, the front matter is read by the small parser of the publish, title, subcategory and description are bounded (512, 256
   and 4,096 bytes) also where they come from the index, and the Markdown is cut at 500 KB. The answers are bounded before they are read:
   the index at 8 MiB, a page at 2 MiB, at most 5,000 pages. A reader gets a page as a published one, through the README renderer of
   R-UI-008, sanitized, an external image as a link, under the remote's wiki level.
