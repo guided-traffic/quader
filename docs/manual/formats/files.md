@@ -9,11 +9,11 @@ A remote caches the files of an HTTP server and a virtual repository serves repo
 
 ## Browse
 
-A generic repository's page lists its root with **Name**, **Size** and **Last change**; select a folder to open it, the path above to go back. Each has its own address. A folder loads 200 entries at a time with **Load more**; **Filter files** searches the entries loaded.
+A generic repository's page lists its root; select a folder to open it, the path above to go back. A folder loads 200 entries at a time with **Load more**; **Filter files** searches the entries loaded.
 
 A repository of a package format lists its packages instead; its raw files are behind **More actions** › **Files**.
 
-A file's page shows its path, **Download**, **Delete**, **Size**, **Media type**, who created and changed it when, and its [malware scan](../security/malware-scanning.md) state. **Details** adds every checksum, the downloads, the last downloader if you manage the file, and the API request.
+A file's page shows its size, who created and changed it when, and its [malware scan](../security/malware-scanning.md) state. **Details** adds every checksum, the downloads, the last downloader if you manage the file, and the API request.
 
 | Action | Where | Permission |
 |---|---|---|
@@ -38,11 +38,11 @@ A stored file is not listed and answers `404` when:
 
 1. Open the folder to upload into and select **Upload files**.
 2. Check **Target folder**; missing folders are created.
-3. Drop files or select **Choose files**, tick **Replace files that already exist** if you mean to, and select **Upload**.
+3. Drop files or select **Choose files**, and select **Upload**. To change a stored file, tick **Replace files that already exist** first.
 
-The browser computes each file's SHA-256 and Quader checks it on arrival. It uploads files up to [`ui.deploy.max_upload_bytes`](../reference/configuration.md#ui); clients take files up to [`storage.upload.max_size`](../reference/configuration.md#storage). The repository's include and exclude patterns, which match paths, can refuse one.
+The browser computes each file's SHA-256 and Quader checks it on arrival. It uploads files up to [`ui.deploy.max_upload_bytes`](../reference/configuration.md#ui); clients take files up to [`storage.upload.max_size`](../reference/configuration.md#storage). The repository's include and exclude patterns can refuse one.
 
-**New folder** takes a name; `2026/q4` creates the folders in between. Deleting asks first, and a folder of more than 100 items asks you to type its name. The question says where the files go: to the [trash can](../use/trash-can.md), restorable for the days an administrator set (14 by default), or deleted for good when the trash can is off. A very large folder is deleted by a background job, and the folder above shows its progress.
+**New folder** takes a name; `2026/q4` creates the folders in between. Deleting asks first, and a folder of more than 100 items asks you to type its name. The question says where the files go: to the [trash can](../use/trash-can.md), restorable for the days an administrator set (14 by default), or deleted for good when the trash can is off. A very large folder is deleted in the background.
 
 ## Copy and move
 
@@ -62,7 +62,7 @@ Every file has the address `<base URL>/files/<project>/<repository>/<path>`. A p
 | `PUT` | Uploads it; the folders on the way are created | Creates an empty folder |
 | `DELETE` | Deletes it | Deletes the folder with everything below |
 
-The configure snippet keeps the token off every command line. For curl it defines `quader_curl`, which hands the header over standard input, so it cannot upload from standard input; wget's `quader_wget` writes it into a file only you can read, and PowerShell's `$QuaderHeaders` holds it for the session:
+The configure snippet keeps the token off every command line. `quader_curl` hands the header over standard input, so it cannot upload from standard input; wget's `quader_wget` reads it from a file only you can read, and PowerShell's `$QuaderHeaders` holds it for the session:
 
 ```shell
 quader_curl() {
@@ -145,6 +145,7 @@ The link's random part is the secret, so it also works for a private repository,
 - A link has no expiry and can be passed on.
 - A Bastion stops serving a revoked or paused link within seconds.
 - Replacing the file keeps its links: they serve the new bytes.
+- Only a file of a local repository has links: a remote's file changes with its upstream.
 
 ## Settings
 
