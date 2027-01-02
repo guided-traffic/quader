@@ -131,6 +131,13 @@ type LocalRef struct {
 	CreatedAt  time.Time
 }
 
+// CommitName is what names a commit of a local repository in a list (R-HF-014): some of the branches and tags on it, Name and Kind of each
+// set, and its time.
+type CommitName struct {
+	Refs []LocalRef
+	At   time.Time
+}
+
 // LocalView is what the screens name a local commit by (formats/huggingface.md R-HF-037): its summary and the branches and tags that
 // name it now, by kind and name (Name and Kind of each LocalRef set).
 type LocalView struct {

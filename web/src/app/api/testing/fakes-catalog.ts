@@ -1517,6 +1517,9 @@ export interface FakeNode {
   readonly label?: string;
   /** The time of the revision a folder holds whose name is a hash (R-UI-283); absent is a folder with a name of its own. */
   readonly revisedAt?: string;
+  /** The branches and tags on the commit a folder is named by, and its time (R-UI-283); absent is a folder that is no commit's. */
+  readonly refs?: Child['refs'];
+  readonly committedAt?: string;
   /** The package and version the file belongs to, as the description names it (R-STOR-016, Q-API-573); absent is none. */
   readonly package?: Item['package'];
   /** A cleanup rule's mark of a generic file, in its read and its folder's row (storage.md Q-STOR-798); absent is none. */
@@ -1565,8 +1568,8 @@ export class FakeFilesApi extends FilesApi {
   private toItem(repository: string, node: FakeNode): Item {
     const stamp = { at: '2026-10-28T09:14:03Z', by: 'user:alice' };
     const pathNames = (this.tree.get(repository) ?? [])
-      .filter((n) => n.kind === 'folder' && (n.label || n.revisedAt) && `${node.path}/`.startsWith(`${n.path}/`))
-      .map(({ path, label, revisedAt }) => ({ path, label, revisedAt }));
+      .filter((n) => n.kind === 'folder' && (n.label || n.revisedAt || n.refs || n.committedAt) && `${node.path}/`.startsWith(`${n.path}/`))
+      .map(({ path, label, revisedAt, refs, committedAt }) => ({ path, label, revisedAt, refs, committedAt }));
     return {
       repository,
       path: node.path,
@@ -1629,6 +1632,8 @@ export class FakeFilesApi extends FilesApi {
         ...(n.resolvedFrom ? { resolvedFrom: n.resolvedFrom } : {}),
         ...(n.label ? { label: n.label } : {}),
         ...(n.revisedAt ? { revisedAt: n.revisedAt } : {}),
+        ...(n.refs ? { refs: n.refs } : {}),
+        ...(n.committedAt ? { committedAt: n.committedAt } : {}),
         ...(n.cleanup ? { cleanup: n.cleanup } : {}),
       }));
     const inner = paged(all);

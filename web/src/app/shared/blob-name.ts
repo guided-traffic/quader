@@ -41,16 +41,27 @@ function conanFolder(path: string): string | null {
   return binary ? $localize`:@@blob.conan-package:Package of ${recipe}:recipe:` : recipe;
 }
 
+/** A manifest or a part of an image, or of an Ollama model, by its stored path (formats/oci.md R-OCI-007, formats/ollama.md R-OLL-005). */
+const IMAGE_FILE = /^.+\/_(manifests|blobs)\/sha256:[0-9a-f]{64}$/;
+
+/** Whether a path names a file an image or a model stores by its digest, which a screen names by what it is of ({@link fileTitle}). */
+export function isImageFile(path: string): boolean {
+  return IMAGE_FILE.test(path);
+}
+
 /**
  * A file's name outside its version (R-UI-283, Q-UI-2625): the last part of its path; a file whose upstream names it by a content address,
  * which the API gives a `label`, without the address and with what it is built for: "acme-1.0.gem, arm64-darwin, Ruby 4.0". The real name
- * is a detail of the file ({@link realName}). With the repository's `format`, a folder of a Conan repository by its recipe and version,
+ * is a detail of the file ({@link realName}). An image's manifest by the tags its `label` names, "Manifest of 1.4.0, latest", or by the tag
+ * of its index and its platform; one without a label, and a layer or a config, by its image (Q-UI-158560, {@link fileWords}). With the repository's `format`, a folder of a Conan repository by its recipe and version,
  * "acme/1.0.0", or as "Package of acme/1.0.0" (Q-UI-142700): its last part is a revision's or a package's hash. What tells it from the
  * folders beside it is its `label` then, "Package of acme/1.0.0, Linux · x86_64" (folder-names.ts, Q-UI-143390).
  */
 export function fileTitle(path: string, label?: string | null, format?: string): string {
   const conan = format === 'conan' ? conanFolder(path) : null;
   if (conan) return label ? `${conan}, ${label}` : conan;
+  const image = IMAGE_FILE.exec(path);
+  if (image) return label && image[1] === 'manifests' ? $localize`:@@blob.image-manifest-of:Manifest of ${label}:names:` : fileWords(path);
   const last = path.split('/').filter((p) => p !== '').pop() ?? path;
   return label ? `${last.replace(GEM_ADDRESS, '$1')}, ${label}` : last;
 }
@@ -86,8 +97,12 @@ export function pathWords(path: string): string {
   return /^sha256:[0-9a-f]{64}$/.test(last) || GEM_FILE.test(path) ? fileWords(path) : path;
 }
 
-/** A file's whole path for a line that names it: its folder and {@link fileTitle} where the answer labels it, else {@link pathWords}. */
+/**
+ * A file's whole path for a line that names it: its folder and {@link fileTitle} where the answer labels it, an image's file by its title
+ * alone, whose folder says nothing more; else {@link pathWords}.
+ */
 export function pathTitle(path: string, label?: string | null): string {
+  if (isImageFile(path)) return fileTitle(path, label);
   return label ? path.slice(0, path.lastIndexOf('/') + 1) + fileTitle(path, label) : pathWords(path);
 }
 

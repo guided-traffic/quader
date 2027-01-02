@@ -54,7 +54,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
   (`tiers.filesRoute`, [Q-GENERIC-46](../spec/formats/generic.md#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route)).
 - **The contract is frozen** ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): every change of its
   exported surface, an addition included, is an ADR, and [testdata/contract.txt](../../internal/formats/testdata/contract.txt) is
-  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 47; its comment in
+  regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 48; its comment in
   [formats.go](../../internal/formats/formats.go) names each version with its ADR or its decision.
 - **A format keeps nothing parsed of its own.** What is worth keeping of a stored document from one request to the next goes through
   `Host.Readings()` with `formats.LoadReading`: the key is the document's digest, the weight the bytes the reading holds, the budget
@@ -191,8 +191,9 @@ names, of the packages of a run's page, the versions a rule never removes beyond
 
 A format whose version is a hash no person recognises, a commit, implements `VersionNamer`
 ([version_names.go](../../internal/formats/version_names.go), Q-UI-128010): `VersionNames` answers the refs and the date that name each of
-the versions it is asked about, so that the download queue and the running downloads name them as the package's page does. Both lists are
-read again every few seconds: it asks its data port once for all the versions and bounds what one call reads. Hugging Face implements it.
+the versions it is asked about, so that the download queue, the running downloads and the folders of a repository's files name them as the
+package's page does (`FolderVersions` of [view.go](../../internal/formathost/view.go) finds the folders by `Classify`, Q-UI-158560). The lists
+are read again every few seconds: it asks its data port once for all the versions and bounds what one call reads. Hugging Face implements it.
 
 A format without package names may implement `ModuleLayouter` ([modulelayout.go](../../internal/formats/modulelayout.go), ADR-523): its
 `ModuleLayout(config)` returns the layout a repository's setting names, by which a repository's own rules name versions and the
@@ -273,7 +274,7 @@ the remote adapter's part, `RemoteCaps`, with `RemoteCapabilities(id)`): every o
 [the tables of R-ARCH-008](../spec/architecture.md#r-arch-008--format-plug-in-contract) list with their fields and what each is for. From seven
 of them `Register` derives a fact of `catalog.Entry`: `Ecosystem`, `ImageEcosystem`, `Spellings`, `SpellingRewrite`, `DocumentRewrite`, `Mirror`
 and `Hint`. The host's view bridge (`formathost.NewViewAdapters`) takes `Deprecations`, `ViewRanker`, `ViewWikiFinder` (the package search over wiki text, Q-API-568), `ViewEmbedder` (the management API's
-`…/icon` and `…/license`), `DependencyRanges`, `ViewLatest`, `ViewHolderMarks` (the marks of each repository's copy of a version, Q-UI-2184), `FileNames` (the words for a file or a folder named by a content address, the member `label`, Q-UI-2625, Q-UI-143390) and `ViewCurrent` (the version each remote's stored index lists as current, Q-CRAN-120); `createUploadToken` answers from `ScreenPublisher`; a file's `downloadUrl` takes the path `DownloadPather` answers, and the explanation of a virtual repository reads a client's path as the path `StoredPather` answers ([resolution_api.go](../../internal/api/v1/resolution_api.go), Q-REPO-689); `formathost.NewPackageScripts` takes `Scripts`
+`…/icon` and `…/license`), `DependencyRanges`, `ViewLatest`, `ViewHolderMarks` (the marks of each repository's copy of a version, Q-UI-2184), `FileNames` (the words for a file or a folder named by a content address, the member `label`, Q-UI-2625, Q-UI-143390; its argument `shown` is the caller's own decision, which a format that takes the words from another file, a manifest's from its tags, asks once for all of them, Q-UI-158560) and `ViewCurrent` (the version each remote's stored index lists as current, Q-CRAN-120); `createUploadToken` answers from `ScreenPublisher`; a file's `downloadUrl` takes the path `DownloadPather` answers, and the explanation of a virtual repository reads a client's path as the path `StoredPather` answers ([resolution_api.go](../../internal/api/v1/resolution_api.go), Q-REPO-689); `formathost.NewPackageScripts` takes `Scripts`
 ([packages_api.go](../../internal/api/v1/packages_api.go)); the files handler
 ([handler.go](../../internal/api/rawfiles/handler.go)) hands a `PUT` into a repository of a `RawDeployer` to the format dispatcher's route
 ([files.go](../../internal/api/dispatch/files.go)). A format

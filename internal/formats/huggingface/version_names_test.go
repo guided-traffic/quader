@@ -69,10 +69,40 @@ func TestR_UI_283_ACommitInAListIsNamedAsItsModelsPageNamesIt(t *testing.T) {
 	if st.nameReads != 1 {
 		t.Errorf("the documents were read %d times for one list", st.nameReads)
 	}
-	for _, class := range []formats.Class{formats.Local, formats.Virtual} {
-		if got, err := New().VersionNames(context.Background(), portsOf{st}, formats.RepoRef{ID: 4, Class: class, Format: ID}, asked); err != nil || len(got) != 0 {
-			t.Errorf("the class %s: %v, %v", class, got, err)
+	if got, err := New().VersionNames(context.Background(), portsOf{st}, formats.RepoRef{ID: 4, Class: formats.Virtual, Format: ID}, asked); err != nil || len(got) != 0 {
+		t.Errorf("a virtual repository: %v, %v", got, err)
+	}
+}
+
+// TestR_UI_283_ALocalCommitIsNamedByItsBranchesAndTags: a commit of a local repository is named by the branches and tags on it, the default
+// branch first and at most three, and by its time; one no name names has its time alone, and an unknown one is absent. Unit, milliseconds.
+func TestR_UI_283_ALocalCommitIsNamedByItsBranchesAndTags(t *testing.T) {
+	st := &memStore{}
+	named, bare := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	ctx := context.Background()
+	for v, c := range map[int64]string{1: named, 2: bare} {
+		if err := st.PutLocalCommit(ctx, nil, rows.NewLocalCommit{RepoID: 4, Package: testModel, Commit: c, VersionID: v}); err != nil {
+			t.Fatal(err)
 		}
+	}
+	for _, r := range []rows.LocalRef{{Name: "beta", Kind: refBranch}, {Name: "main", Kind: refBranch}, {Name: "v1.0", Kind: refTag}, {Name: "v1.1", Kind: refTag}} {
+		r.VersionID, r.Commit = 1, named
+		if err := st.SetLocalRef(ctx, nil, 4, testModel, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	name := func(c string) formats.NameVersion { return formats.NameVersion{Name: testModel, Version: c} }
+	got, err := New().VersionNames(ctx, portsOf{st}, formats.RepoRef{ID: 4, Class: formats.Local, Format: ID},
+		[]formats.NameVersion{name(named), name(bare), name(strings.Repeat("c", 40)), name("main")})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("named %v, %v, want the two commits", got, err)
+	}
+	want := []formats.VersionRef{{Name: "main", Kind: refBranch}, {Name: "beta", Kind: refBranch}, {Name: "v1.0", Kind: refTag}}
+	if n := got[name(named)]; !reflect.DeepEqual(n.Refs, want) || n.CommittedAt.IsZero() {
+		t.Errorf("the named commit = %+v, want %v and a time", n, want)
+	}
+	if n := got[name(bare)]; len(n.Refs) != 0 || n.CommittedAt.IsZero() {
+		t.Errorf("the commit without a name = %+v, want a time alone", n)
 	}
 }
 

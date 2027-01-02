@@ -1,4 +1,4 @@
-contract version 47
+contract version 48
 formats.AWSKey: field ID string
 formats.AWSKey: field Secret string
 formats.AWSKey: field Token string
@@ -319,7 +319,7 @@ formats.FactsGate: method BeforeArtifactWith(context.Context, Host, *Request, Pa
 formats.FileContent: type string
 formats.FileHandover: method Remote(context.Context, *Request, string) (*url.URL, error)
 formats.FileHandover: method ServeFile(http.ResponseWriter, *Request, string, string) error
-formats.FileNamer: method FileNames(context.Context, DataPorts, []FileRef) (map[FileRef]string, error)
+formats.FileNamer: method FileNames(context.Context, DataPorts, []FileRef, Shown) (map[FileRef]string, error)
 formats.FileRef: field Path string
 formats.FileRef: field Repo qname.Repo
 formats.FillBinder: method BindsFill(Path) bool
@@ -992,6 +992,8 @@ formats.ShadowProber: method ReadShadowProbe(RemoteContext, Path, int, []byte, b
 formats.ShadowProber: method ShadowProbe(RemoteContext, Path) (Path, int64, bool)
 formats.ShadowVerdict: type int
 formats.SharedContent: method SharedSource(context.Context, any, RepoRef, Path) (Path, bool, error)
+formats.Shown: method Of(context.Context, []FileRef) (map[FileRef]bool, error)
+formats.Shown: type func(context.Context, []FileRef) ([]bool, error)
 formats.SignatureAdapter: method AttestationSubjects(context.Context, Host, RepoRef, []AttestationItem) ([]AttestationSubject, error)
 formats.SignatureAdapter: method Declaration() SignatureDeclaration
 formats.SignatureAdapter: method Detect(context.Context, SignatureEvent) ([]SignatureCandidate, error)
@@ -1318,7 +1320,7 @@ formats.AuthSchemeToken: value AuthScheme = "token"
 formats.Computed: value = (repeated, place 2 of its group)
 formats.Content: value PathKind = iota + 1 (place 0 of its group)
 formats.ContentRuns: value = "runs"
-formats.ContractVersion: value = 47
+formats.ContractVersion: value = 48
 formats.Current: value Currency = iota + 1 (place 0 of its group)
 formats.Delete: value = (repeated, place 4 of its group)
 formats.DeprecatePackage: value DeprecationSubject = "package"

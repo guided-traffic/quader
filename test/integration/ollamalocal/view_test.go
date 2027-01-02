@@ -15,7 +15,7 @@ import (
 // modelPage checks what the package view reads of a model through PostgreSQL (formats/ollama.md R-OLL-018): the page of tag reads the
 // config and the template from the files of the version, and its size is the manifest's, the config's and the layers'. It then pushes
 // a model list of the model under the tag list and checks that the list's size adds its child's. Payloads of the model m and a list of
-// about 200 bytes.
+// about 200 bytes, and the names the files browser gives the two manifests.
 func (e *env) modelPage(t *testing.T, alice *ollamaclient.Client, base, name, tag, list string, m ollamaclient.Model) {
 	t.Helper()
 	version := func(ref string) map[string]any {
@@ -60,5 +60,24 @@ func (e *env) modelPage(t *testing.T, alice *ollamaclient.Client, base, name, ta
 	}
 	if got := v["sizeBytes"]; got != float64(len(doc)+model) {
 		t.Errorf("sizeBytes of the list = %v, want %d: the list and its child's model", got, len(doc)+model)
+	}
+
+	// The files browser names the two manifests, whose files are named by their digests, by their tags (R-OLL-005, R-UI-283).
+	a := e.st.Do(e.rep, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+private+"/children?path="+name+"/_manifests", e.alice, nil)
+	if a.Status != http.StatusOK {
+		t.Fatalf("the model's manifests: %d %s", a.Status, a.Body)
+	}
+	var folder struct {
+		Items []struct{ Path, Label string } `json:"items"`
+	}
+	if err := json.Unmarshal(a.Body, &folder); err != nil {
+		t.Fatal(err)
+	}
+	labels := map[string]string{}
+	for _, c := range folder.Items {
+		labels[c.Path] = c.Label
+	}
+	if labels[ollamaclient.Sha(m.Manifest)] != tag || labels[ollamaclient.Sha(doc)] != list {
+		t.Errorf("the names of the manifests = %v, want %s and %s", labels, tag, list)
 	}
 }

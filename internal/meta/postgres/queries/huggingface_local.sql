@@ -123,6 +123,24 @@ SELECT c.version_id, c.summary, COALESCE(r.name, '')::text AS name, COALESCE(r.k
  WHERE c.version_id = ANY(sqlc.arg(version_ids)::bigint[])
  ORDER BY c.version_id, r.kind, r.name;
 
+-- name: HuggingFaceLocalCommitNames :many
+-- What names the given live commits (package and commit, by position): each one's time, the one its version recorded, else when it was
+-- made, and at most max_refs of the branches and tags on it, the default branch first and then by kind and name (R-HF-014, api-and-ui.md
+-- R-UI-283). A commit no name names has one row with an empty name. One statement for the folders of a page: a commit by its unique key, its
+-- names by huggingface_refs_version.
+SELECT c.package::text AS package, c.commit_id::text AS commit_id, COALESCE(pv.attributes ->> 'committedAt', '')::text AS committed_at,
+       pv.created_at, COALESCE(r.name, '')::text AS name, COALESCE(r.kind, '')::text AS kind
+  FROM (SELECT DISTINCT unnest(sqlc.arg(packages)::text[]) AS package, unnest(sqlc.arg(commits)::text[]) AS commit_id) x
+  JOIN huggingface_commits c ON c.repo_id = sqlc.arg(repo_id)::bigint AND c.package = x.package AND c.commit_id = x.commit_id
+  JOIN package_versions pv ON pv.id = c.version_id AND pv.trashed_at IS NULL
+  LEFT JOIN LATERAL (
+       SELECT n.name, n.kind, row_number() OVER (ORDER BY (n.kind = 'branch' AND n.name = sqlc.arg(default_branch)::text) DESC, n.kind, n.name) AS place
+         FROM huggingface_refs n
+        WHERE n.version_id = c.version_id
+        ORDER BY place
+        LIMIT sqlc.arg(max_refs)::int) r ON true
+ ORDER BY c.package, c.commit_id, r.place;
+
 -- name: HuggingFaceLocalPackageNames :many
 -- The live commits the branches and tags of the given packages name, by package and name, at most max_rows per package: a cleanup run's
 -- protections of a page of packages in one statement (R-HF-004, storage.md Q-STOR-829). The names a deleted model left on its commits in

@@ -19,7 +19,7 @@ import { iconOf } from '../../features/repositories/content/file-paths';
 import { CleanupBadge } from '../packages/cleanup-badge';
 import { listLeftOutText } from '../packages/list-left-out';
 import { ClientCommandMenu } from '../packages/client-command-menu';
-import { fileTitle } from '../../shared/blob-name';
+import { fileTitle, isImageFile } from '../../shared/blob-name';
 import { folderHashes, folderWords } from '../../shared/folder-names';
 import { HashDetails, HashFact, checksumsOf, fileNameFact, realNameOf, sha256Fact } from '../../shared/ui/hash-details';
 
@@ -95,12 +95,13 @@ export const FILES_PAGE = 200;
               <span class="material-icons entry-icon" aria-hidden="true">{{ icon(c) }}</span>
               <span class="entry-name" translate="no">{{ title(c) }}</span>
             </a>
-            <!-- A file its upstream names by a content address is named by what it is built for, its real name a detail (Q-UI-2625); a
-                 folder whose name is a hash by its revision's time or its package's settings, the hash a detail (Q-UI-143390). -->
-            @if (c.label && c.kind === 'file') {
+            <!-- A file its upstream names by a content address is named by what it is built for, its real name a detail (Q-UI-2625); an
+                 entry whose name is a hash by what a person knows, the hash a detail: a folder by its revision's time, its package's
+                 settings or its commit's branches and tags, an image's file by its tags or its image (Q-UI-143390, Q-UI-158560). -->
+            @if (hashNamed(c)) {
+              <quader-hash-details [hashes]="ownHash(c)" [label]="checksumsOf(rowName(c))" />
+            } @else if (c.label && c.kind === 'file') {
               <quader-hash-details [hashes]="realName(c)" [label]="realNameOf(title(c))" />
-            } @else if (hashNamed(c)) {
-              <quader-hash-details [hashes]="ownHash(c)" [label]="checksumsOf(title(c))" />
             }
             <!-- A cleanup rule scheduled the file, or its version, for deletion (storage.md R-STOR-041, Q-STOR-798, Q-STOR-803), with Keep
                  for whoever may delete it in the repository the mark names (a merged entry's member). -->
@@ -146,7 +147,7 @@ export const FILES_PAGE = 200;
                   <!-- The row's act, where a package's row has its verb: the address and every client's command (R-GENERIC-017). -->
                   <quader-client-command-menu
                     format="generic"
-                    [name]="c.path"
+                    [name]="title(c)"
                     version=""
                     [repository]="repository()"
                     [path]="fullPath(c)"
@@ -310,19 +311,35 @@ export class FolderView {
   };
 
   /**
-   * An entry's name: its own, what a file its upstream names by a content address is built for, or what a person knows a folder by whose
-   * name is a hash.
+   * An entry's name: its own, what a file its upstream names by a content address is built for, or what a person knows a folder or an
+   * image's file by whose name is a hash.
    */
   protected title(c: Child): string {
-    if (c.kind === 'folder') return folderWords(this.fullPath(c), c, this.format()) ?? c.path;
-    return c.label ? fileTitle(c.path, c.label) : c.path;
+    const path = this.fullPath(c);
+    return (c.kind === 'folder' ? folderWords(path, c, this.format()) : fileTitle(path, c.label)) ?? c.path;
+  }
+  /** The entries' names that stand on more than one row: the parts of an image all read "Part of image web/app". */
+  private readonly alike = computed(() => {
+    const [seen, twice] = [new Set<string>(), new Set<string>()];
+    for (const c of this.list.items()) {
+      const title = this.title(c);
+      (seen.has(title) ? twice : seen).add(title);
+    }
+    return twice;
+  });
+  /** An entry's name for a control of its row, whose accessible name says which row it is: with its size where another row reads alike. */
+  protected rowName(c: Child): string {
+    const title = this.title(c);
+    return c.kind === 'file' && this.alike().has(title) ? `${title}, ${this.size(c.size ?? 0)}` : title;
   }
   protected hashNamed(c: Child): boolean {
-    return c.kind === 'folder' && folderWords(this.fullPath(c), c, this.format()) !== null;
+    const path = this.fullPath(c);
+    return c.kind === 'folder' ? folderWords(path, c, this.format()) !== null : isImageFile(path);
   }
-  /** The hash such a folder's own name is, the last of its path's. */
+  /** The hash such an entry's own name is, the last of its path's. */
   protected ownHash(c: Child): HashFact[] {
-    return folderHashes(this.fullPath(c), this.format()).slice(-1);
+    const path = this.fullPath(c);
+    return folderHashes(path, this.format(), [{ ...c, path }]).slice(-1);
   }
   protected readonly checksumsOf = checksumsOf;
   protected readonly realNameOf = realNameOf;
@@ -342,7 +359,7 @@ export class FolderView {
   }
 
   protected copyUrlLabel(c: Child): string {
-    return $localize`:@@files.copy-url-of:Copy the download address of ${this.title(c)}:name:`;
+    return $localize`:@@files.copy-url-of:Copy the download address of ${this.rowName(c)}:name:`;
   }
 
   protected size(bytes: number): string {

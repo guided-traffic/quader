@@ -392,6 +392,11 @@ name components (R-OCI-002), so the layout never collides with an image name:
 - **Packages.** The package is the image name (`packages.name`); a version is a tag (`package_versions.version`) whose lead
   item is the tag item (R-STOR-039). A manifest without a tag (a platform manifest of an index, a referrer) has no version
   row; it belongs to the units of R-STOR-039 through the format's references.
+- **The names of the files** ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail), Q-UI-158560): in the files browser a manifest is named
+  by the tags its caller is listed, or by its platform and such a tag of its index, and every other file named by a digest by its image
+  (`FileNames` of [file_names.go](../../../internal/formats/oci/file_names.go); unit
+  `TestR_UI_283_AManifestIsNamedByTheTagsTheCallerIsListed`, integration
+  `TestR_UI_283_TheFilesBrowserNamesAManifestByTheTagsItsCallerIsListed`).
 - **The format's tables** (data port `internal/formatdata/oci`, Q-OCI-7): a row per manifest of a name with its media type,
   `artifactType`, `subject`, size, the summed size of its config and layers and the annotations a referrers answer needs (at most
   64 KiB, the rest is cut and the cut is recorded in `annotations_cut`); a row per reference from a manifest to a manifest or a

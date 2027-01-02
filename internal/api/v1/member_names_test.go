@@ -349,7 +349,7 @@ func TestR_EP_018_AFileSearchShowsTheAddressedRepository(t *testing.T) {
 	} {
 		onEndpoint(t, c.rules, func(_ http.ResponseWriter, r *http.Request) {
 			hit := items.Hit{ID: 7, RepoID: 2, Addressed: c.addressed, Path: memberFile, Name: "ui-1.0.0.tgz"}
-			out, err := New(Options{}).fileHits(r.Context(), svc, searchScope{topo: topo}, []items.Hit{hit}, edge.Links{Base: "https://quader.example.com"})
+			out, err := New(Options{}).fileHits(r.Context(), svc, files.Caller{}, searchScope{topo: topo}, []items.Hit{hit}, edge.Links{Base: "https://quader.example.com"})
 			if err != nil {
 				t.Fatal(err)
 			}

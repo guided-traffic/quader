@@ -6,7 +6,7 @@ import { filesCommands } from '../../core/project-links';
 import { CopyButton } from '../../shared/copy-button';
 import { DownloadLink } from '../../shared/download-link';
 import { ClientCommandMenu } from '../packages/client-command-menu';
-import { fileTitle } from '../../shared/blob-name';
+import { fileTitle, isImageFile } from '../../shared/blob-name';
 import { PathName, folderHashes, folderWords } from '../../shared/folder-names';
 import { HashDetails, checksumsOf } from '../../shared/ui/hash-details';
 
@@ -62,7 +62,7 @@ import { HashDetails, checksumsOf } from '../../shared/ui/hash-details';
                 <span>{{ c.name }}</span>
               </span>
               <quader-copy-button class="on-line" [value]="path()" [label]="copyPathLabel" [quiet]="true" />
-              <!-- The hashes of the folders the path names by what a person knows, a detail (R-UI-283, Q-UI-143390). -->
+              <!-- The hashes of the folders and of the file the path names by what a person knows, a detail (R-UI-283, Q-UI-143390). -->
               @if (hashes().length > 0) {
                 <quader-hash-details class="here-hashes" [hashes]="hashes()" [label]="checksumsOf(c.name)" />
               }
@@ -148,9 +148,10 @@ export class FilesHead {
   /** The page's own segment: the folder or the file it shows. */
   protected readonly here = computed(() => {
     const last = this.trail().at(-1);
-    return last ? { ...last, name: this.file()?.label ? fileTitle(last.name, this.file()?.label) : last.name } : null;
+    const label = this.file()?.label;
+    return last ? { ...last, name: label || isImageFile(this.path()) ? fileTitle(this.path(), label) : last.name } : null;
   });
-  protected readonly hashes = computed(() => folderHashes(this.path(), this.format()));
+  protected readonly hashes = computed(() => folderHashes(this.path(), this.format(), this.pathNames()));
   protected readonly checksumsOf = checksumsOf;
   protected readonly betweenLabel = $localize`:@@files.trail.between:Show the folders in between`;
   protected readonly copyPathLabel = $localize`:@@files.copy-path:Copy path`;

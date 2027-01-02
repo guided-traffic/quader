@@ -368,8 +368,40 @@ type ViewCurrenter interface {
 // and for the folder of a Conan package its settings. A file absent from the answer keeps its own name. Two files of one version, and two
 // packages of one recipe revision, never get the same words. A file it is not sure of is absent; the paths alone decide whether anything is read, so a page of files
 // without such a name costs nothing. The words are the same in every language. [CapabilitiesOf] finds it.
+//
+// shown is the caller's own decision: which of the given files it is listed, in the repository and on the road the named files were read.
+// A format that takes its words from another file, an image's manifest from its tags (formats/oci.md R-OCI-007), asks it once per call for
+// all of them and uses none the caller is not listed; one whose words are of the named file itself asks nothing. nil is every file, for a
+// call that is no caller's.
 type FileNamer interface {
-	FileNames(ctx context.Context, ports DataPorts, files []FileRef) (map[FileRef]string, error)
+	FileNames(ctx context.Context, ports DataPorts, files []FileRef, shown Shown) (map[FileRef]string, error)
+}
+
+// Shown says of each given file, by its place, whether the caller is listed it ([FileNamer]).
+type Shown func(ctx context.Context, files []FileRef) ([]bool, error)
+
+// Of asks s for the files and answers those it shows; a nil s shows every one.
+func (s Shown) Of(ctx context.Context, files []FileRef) (map[FileRef]bool, error) {
+	out := make(map[FileRef]bool, len(files))
+	if len(files) == 0 {
+		return out, nil
+	}
+	if s == nil {
+		for _, f := range files {
+			out[f] = true
+		}
+		return out, nil
+	}
+	ok, err := s(ctx, files)
+	if err != nil {
+		return nil, err
+	}
+	for i, f := range files {
+		if i < len(ok) && ok[i] {
+			out[f] = true
+		}
+	}
+	return out, nil
 }
 
 // FileRef names a stored file by its repository and its path.

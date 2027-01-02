@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bidi"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/packages/dependents"
@@ -765,7 +766,11 @@ func (s *Server) GetPackageVersion(w http.ResponseWriter, r *http.Request, id ge
 	for i, f := range d.Files { // out.Files are d.Files in their order (versionOf)
 		labels[i] = labelledFile{repo: f.Repo, path: f.Path, to: &out.Files[i].Label}
 	}
-	if err := s.labelFiles(ctx, labels); err != nil {
+	var c files.Caller
+	if acc, ok := edge.AccessFrom(ctx); ok {
+		c.Access, c.Subject = acc, acc.Subject
+	}
+	if err := s.labelFiles(ctx, c, labels); err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}

@@ -268,6 +268,36 @@ func (m *memStore) LocalPackageNames(ctx context.Context, repoID int64, models [
 	return out, nil
 }
 
+// LocalCommitNames names the live commits of the twin by their refs, as the port's statement does.
+func (m *memStore) LocalCommitNames(ctx context.Context, repoID int64, of []rows.Commit, main string, maxRefs int) (map[rows.Commit]rows.CommitName, error) {
+	out := map[rows.Commit]rows.CommitName{}
+	for _, c := range of {
+		lc, ok, err := m.LocalCommit(ctx, repoID, c.Package, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		refs, err := m.LocalRefs(ctx, repoID, c.Package)
+		if err != nil {
+			return nil, err
+		}
+		refs = slices.DeleteFunc(refs, func(r rows.LocalRef) bool { return r.Commit != c.ID })
+		slices.SortStableFunc(refs, func(a, b rows.LocalRef) int {
+			rank := func(r rows.LocalRef) int {
+				if r.Name == main && r.Kind == refBranch {
+					return 0
+				}
+				return 1
+			}
+			return rank(a) - rank(b)
+		})
+		out[c] = rows.CommitName{Refs: refs[:min(len(refs), maxRefs)], At: lc.CreatedAt}
+	}
+	return out, nil
+}
+
 func (m *memStore) LiveVersionFiles(_ context.Context, _ formats.Tx, versionID int64, max int) ([]string, error) {
 	if m.h == nil {
 		return nil, nil

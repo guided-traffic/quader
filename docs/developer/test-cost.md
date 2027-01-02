@@ -16128,3 +16128,16 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Render | the check `card-over-mark` in every picture, over its open details cards | not measurable | none | none measurable |
 
 With 25 formats the same: one card serves every format.
+
+## 1093. What the names of commits and manifests in the files browser add (SRF-HASHFOLDERS-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit | six cases in `internal/api/v1`, `internal/formathost`, `internal/formats/{oci,ollama,huggingface}`, a step of the listing roads in `internal/files` | 0.1 s together | rows in memory | none measurable |
+| Integration | `ocilocal`: one case with an installation of its own; `ollamalocal`, `huggingfacelocal`: a step of a case each | 1 s; milliseconds | manifests under 1 KB | `ocilocal` 1 s |
+| Web unit | cases of `blob-name.spec.ts`, `folder-names.spec.ts`, `files-views.spec.ts` | 0.2 s | none | none measurable |
+| Render | `files-oci` (four pictures, English and German), `files-huggingface` (two) | 15 s in each language | the rows of the profile | none: the render job alone |
+
+With 25 formats the same: a format whose layout names a file by a hash adds a unit case of milliseconds.

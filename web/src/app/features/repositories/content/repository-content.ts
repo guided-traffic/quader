@@ -89,7 +89,7 @@ import { OllamaRemoteKeyBlock } from '../ollama-remote-key';
 import { TerraformSigningKeys } from '../terraform-signing-keys';
 import { withoutPackageNames } from '../upstream-model';
 import { uploadElsewhere } from './upload-elsewhere';
-import { PathName, itemTitle, recipeOf } from '../../../shared/folder-names';
+import { PathName, itemTitle, packageOf } from '../../../shared/folder-names';
 import { Sentence } from '../../../shared/sentence';
 
 /**
@@ -521,7 +521,7 @@ export class RepositoryContent {
   protected readonly title = computed(() => {
     const item = this.item();
     const format = this.repository()?.format ?? 'generic';
-    return item && recipeOf(item.path, format) !== null ? itemTitle(item, format) : undefined;
+    return item && packageOf(item.path, format, item.pathNames) !== null ? itemTitle(item, format) : undefined;
   });
   /**
    * The sentence of a path in the page's address that no repository can hold (`400 invalid_path`, R-STOR-016) in place of the code's,
@@ -910,7 +910,7 @@ export class RepositoryContent {
               : $localize`:@@files.delete.folder-count:The folder holds ${count}:count:\u00a0items.`,
         );
         lines.push(deleteFate(count === 1 && !capped ? 'item' : 'items', trash));
-        if (capped) typeToConfirm = recipeOf(path, format) ?? nameOf(path);
+        if (capped) typeToConfirm = packageOf(path, format, item.pathNames) ?? nameOf(path);
       } catch (e) {
         this.actionFailure.set(asApiError(e));
         return;

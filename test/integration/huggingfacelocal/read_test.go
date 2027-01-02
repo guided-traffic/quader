@@ -4,6 +4,7 @@ package huggingfacelocal
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -20,7 +21,8 @@ const (
 // TestR_HF_020_TheReadRoutesAnswerFromLocalCommits: a local repository's model of two commits, seeded through the item store and the
 // data port, answers the model info of main, the model info and the tree of a tag, the refs, and a file by its branch, its tag and its
 // commit, each with the commit it resolved to; a HEAD names the LFS file's SHA-256; an unknown model and an unknown revision answer
-// RepoNotFound and RevisionNotFound (formats/huggingface.md R-HF-020). Integration; two commits of two files of a few dozen bytes, about
+// RepoNotFound and RevisionNotFound (formats/huggingface.md R-HF-020); the files browser is told the branch and the tag of the two commits'
+// folders. Integration; two commits of two files of a few dozen bytes, about
 // 1 s beside the stack's start.
 func TestR_HF_020_TheReadRoutesAnswerFromLocalCommits(t *testing.T) {
 	e := newEnv(t)
@@ -65,10 +67,43 @@ func TestR_HF_020_TheReadRoutesAnswerFromLocalCommits(t *testing.T) {
 		hdr.Get("X-Linked-Size") != "17" {
 		t.Errorf("HEAD of the LFS file: %d %v", status, hdr)
 	}
+	checkCommitFolders(t, e)
 	for path, code := range map[string]string{"api/models/acme/nope": "RepoNotFound", "api/models/" + model + "/revision/dev": "RevisionNotFound"} {
 		if status, hdr, _ := get(http.MethodGet, path); status != http.StatusNotFound || hdr.Get("X-Error-Code") != code {
 			t.Errorf("%s: %d %s, want 404 %s", path, status, hdr.Get("X-Error-Code"), code)
 		}
+	}
+}
+
+// checkCommitFolders checks that the files browser is told what names the folders of the two commits: the branch on the second and the tag
+// on the first, each with the commit's time, in the model's folder and on the path of a file (R-HF-014, R-UI-283).
+func checkCommitFolders(t *testing.T, e *env) {
+	t.Helper()
+	type entry struct {
+		Path        string
+		Refs        []struct{ Name, Kind string }
+		CommittedAt string
+	}
+	var folder struct{ Items []entry }
+	var file struct{ PathNames []entry }
+	dir := "models/" + model
+	for path, out := range map[string]any{"children?folders=true&path=" + dir: &folder, "items?path=" + dir + "/" + first + "/config.json": &file} {
+		a := e.st.Do(e.r, http.MethodGet, "/api/v1/projects/"+project+"/repositories/"+repo+"/"+path, e.token, nil)
+		if a.Status != http.StatusOK {
+			t.Fatalf("%s: %d %s", path, a.Status, a.Body)
+		}
+		if err := json.Unmarshal(a.Body, out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names := map[string]string{}
+	for _, c := range append(folder.Items, file.PathNames...) {
+		if len(c.Refs) == 1 && c.CommittedAt != "" {
+			names[c.Path] = c.Refs[0].Kind + " " + c.Refs[0].Name
+		}
+	}
+	if want := map[string]string{first: "tag v1.0", second: "branch main", dir + "/" + first: "tag v1.0"}; !maps.Equal(names, want) || len(file.PathNames) != 1 {
+		t.Errorf("the names of the commits' folders = %v, %d on the file's path; want %v", names, len(file.PathNames), want)
 	}
 }
 

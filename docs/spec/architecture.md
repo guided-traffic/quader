@@ -1705,8 +1705,10 @@ package formats
 // repository's stored document and says whether its settings name the ecosystem.
 // Version 47 is the time of a package's advisories without a record of their changes (formats/pub.md Q-PUB-43620):
 // VulnerabilityData.LastWithdrawn goes.
+// Version 48 is the caller's decision of a file's name (api-and-ui.md Q-UI-158560): FileNamer.FileNames takes a Shown, which says of each
+// file the words come from whether the caller is listed it.
 // A format declares the literal it was written against.
-const ContractVersion = 47
+const ContractVersion = 48
 
 // The types of other packages under the names a format spells them: one type each, no mirrors
 // (Q-ARCH-188, Q-ARCH-189). A format imports this package and nothing else of the core.
@@ -3389,10 +3391,18 @@ type ViewHolderMarker interface {
 // FileNames answers for such a file the words a person knows it by, "arm64-darwin, Ruby 4.0", never the address (api-and-ui.md
 // R-UI-283), and for a folder the format's layout names by one, a Conan package's, its settings (formats/conan.md R-CONAN-027); a file
 // absent from the answer keeps its own name, and no two files of a version get the same words. The paths alone decide
-// whether anything is read. It is an addition: ContractVersion stays 35.
+// whether anything is read. A format that takes its words from another file, an image's manifest from its tags (formats/oci.md R-OCI-007),
+// asks shown once per call for all of them and uses none the caller is not listed (Q-UI-158560); nil is every file, for a call that is no
+// caller's.
 type FileNamer interface {
-	FileNames(ctx context.Context, ports DataPorts, files []FileRef) (map[FileRef]string, error)
+	FileNames(ctx context.Context, ports DataPorts, files []FileRef, shown Shown) (map[FileRef]string, error)
 }
+
+// Shown says of each given file, by its place, whether the caller is listed it, in the repository and on the road the named files were
+// read. Of answers those it shows; a nil Shown shows every one.
+type Shown func(ctx context.Context, files []FileRef) ([]bool, error)
+
+func (s Shown) Of(ctx context.Context, files []FileRef) (map[FileRef]bool, error)
 
 // FileRef names a stored file by its repository and its path.
 type FileRef struct {
@@ -3432,7 +3442,7 @@ type CleanupProtector interface {
 
 // VersionNamer is the optional interface of a Format whose version is a hash no person recognises, a commit (api-and-ui.md R-UI-283,
 // Q-UI-128010): VersionNames answers, of the given versions of a repository, what a person knows each by, for a list that holds no version
-// row (the download queue, the running downloads). A version nothing names is absent. The lists are read again every few seconds, so an
+// row (the download queue, the running downloads) and for the folder of a commit in a repository's files. A version nothing names is absent. The lists are read again every few seconds, so an
 // implementation asks its data port once for all the versions and bounds what one call reads; it never asks the upstream.
 type VersionNamer interface {
 	VersionNames(ctx context.Context, ports DataPorts, repo RepoRef, of []NameVersion) (map[NameVersion]VersionName, error)
@@ -4358,7 +4368,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `ViewWikiFinder` | `ViewWikiFinder` | the versions the package search finds by their wiki text, kept by the core for a reader of the wiki | R-API-029, [ADR-555](../decisions.md#adr-555--the-format-contract-gains-the-package-search-over-wiki-text) |
 | `ViewLatestNamer` | `ViewLatest` | a package's latest version where the order of the versions does not name it (a model's default branch) | R-HF-014, [ADR-370](../decisions.md#adr-370--the-format-contract-gains-the-formats-own-choice-of-a-packages-latest-version) |
 | `ViewHolderMarker` | `ViewHolderMarks` | the marks of each repository's copy of a version on its entry of the details (a module fetched over HTTP without TLS) | Q-TF-109, [Q-UI-2184](api-and-ui.md#q-ui-2184--a-module-fetched-without-encryption-is-marked-under-its-facts-with-a-warning-pill-and-its-sentence) |
-| `FileNamer` | `FileNames` | the words that name a file its upstream names by a content address, the member `label` of the answers that list files (a gem built for one Ruby, the folder of a Conan package) | R-GEMS-024, [R-CONAN-027](formats/conan.md#r-conan-027--recipe-facts-dependencies-cleanup-quotas-malware-no-advisories-and-no-runtime), [Q-UI-2625](api-and-ui.md#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for) |
+| `FileNamer` | `FileNames` | the words that name a file its upstream names by a content address, the member `label` of the answers that list files (a gem built for one Ruby, the folder of a Conan package, an image's manifest by the tags its caller is listed) | R-GEMS-024, R-OCI-007, R-OLL-005, [R-CONAN-027](formats/conan.md#r-conan-027--recipe-facts-dependencies-cleanup-quotas-malware-no-advisories-and-no-runtime), [Q-UI-2625](api-and-ui.md#q-ui-2625--a-file-its-upstream-names-by-a-content-address-is-named-by-what-it-is-built-for) |
 | `ScriptCarrier` | `Scripts` | the package files of a version whose scripts the host keeps, each with its label (a Debian package's maintainer scripts, an RPM package's scriptlets and triggers, an apk package's install scripts, a Conda package's link scripts) | R-UI-221, [ADR-949](../decisions.md#adr-949--the-format-contract-gains-the-scripts-of-a-package-file) |
 | `ViewCurrenter` | `ViewCurrent` | the version of a package each remote's stored index lists as current, for the mark on the version list (an R package) | R-CRAN-024, [Q-CRAN-120](formats/cran.md#q-cran-120--a-version-is-current-by-its-copies-a-remotes-by-the-index-the-remote-stores) |
 | `SignatureCoverage` | `SignatureCoverage` | the signed documents (an index) that name a stored file | R-SIG-030 |
@@ -4370,7 +4380,7 @@ tables and the three numbers to `CapabilitiesOf`.
 | `Yanker` | `Yanker` | a version yanked, its reason changed and unyanked in a local repository; the view reads `ViewData.Yanked` | R-API-085, [Q-ARCH-1178](#q-arch-1178--the-format-contract-gains-a-yank-and-artifacts-named-by-their-document) |
 | `VersionLiner` | `VersionLine` | a version's major, minor and line for the cleanup rules; a format without it answers `NoVersionLine` | R-STOR-038, [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules) |
 | `CleanupProtector` | `CleanupProtector` | the versions a cleanup rule never removes, each with a `Protection` (`ProtectedDistTag`, `ProtectedSuiteNewest`, `ProtectedRef`) | R-STOR-038, ADR-331, [ADR-499](../decisions.md#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule) |
-| `VersionNamer` | `VersionNamer` | the refs and the date a version that is a commit is known by, for the lists that hold no version row: the download queue and the running downloads | R-UI-283, [Q-UI-128010](api-and-ui.md#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it) |
+| `VersionNamer` | `VersionNamer` | the refs and the date a version that is a commit is known by, for the lists that hold no version row: the download queue, the running downloads and the folders of a repository's files | R-UI-283, [Q-UI-128010](api-and-ui.md#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it) |
 | `ModuleLayouter` | `ModuleLayout` | the layout a repository's setting names, by which a format without package names gives the cleanup rules and the latest-version lookup modules and versions (`Module`, `Version`, `VersionLine`, `Folder`); refused on a format with a view | R-GENERIC-012, [ADR-523](../decisions.md#adr-523--a-format-without-package-names-reads-modules-by-a-layout-its-repositorys-setting-names) |
 | `DependencyRanges` | `DependencyRanges` | a dependency's range read as the client does, a `RangeVerdict` (`RangeHolds`, `RangeOutside`, `RangeUnknown`), for "Used by" | R-API-086, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range) |
 | `ReferenceReader` | `ReferenceReader` | the text by which another format's document names an artifact of the format, and the name it has in a remote of its registry (a Helm chart's images) | R-HELM-022, [ADR-938](../decisions.md#adr-938--a-format-reads-the-texts-other-formats-documents-name-its-artifacts-by) |

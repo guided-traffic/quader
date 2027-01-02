@@ -21988,7 +21988,7 @@ export interface components {
         Item: {
             repository: string;
             path: string;
-            /** @description As `PackageFile.label`; absent for a file that has a name of its own. */
+            /** @description As `Child.label` of a file; absent for a file that has a name of its own. */
             label?: string;
             /**
              * @description The folders on the item's path whose own names are hashes, the item itself among them where it is such a folder, with what a
@@ -22057,8 +22057,9 @@ export interface components {
             cleanup?: components["schemas"]["ScheduledDeletion"];
         };
         /**
-         * @description A folder whose own name is a hash, with what tells it from the folders beside it (R-UI-283, formats/conan.md R-CONAN-027): a
-         *     revision's folder by its time, a package's by its configuration. The folder of a revision that is not complete has neither and is absent.
+         * @description A folder whose own name is a hash, with what tells it from the folders beside it (R-UI-283, formats/conan.md R-CONAN-027,
+         *     formats/huggingface.md R-HF-014): a revision's folder by its time, a package's by its configuration, a commit's by its branches and
+         *     tags and its time. The folder of a revision that is not complete has none of them and is absent.
          */
         PathName: {
             /** @description The folder's path in the repository. */
@@ -22073,17 +22074,38 @@ export interface components {
              * @description The time of the revision the folder holds; of a package's folder the time of its newest revision.
              */
             revisedAt?: string;
+            /**
+             * @description The branches and tags that name the commit a folder is named by, as the version list of its model gives them, the default branch
+             *     first, at most three; absent where none does, for a commit whose version the caller is not listed and for every other folder.
+             */
+            refs?: components["schemas"]["PackageVersionRef"][];
+            /**
+             * Format: date-time
+             * @description The time of that commit, absent where the repository does not hold it.
+             */
+            committedAt?: string;
         };
         Child: {
             /** @description Relative to the listed folder. */
             path: string;
-            /** @description As `PackageFile.label`, and for a folder whose name is a hash as `PathName.label`; absent for an entry that has a name of its own. */
+            /**
+             * @description As `PackageFile.label`, and for a folder whose name is a hash as `PathName.label`; absent for an entry that has a name of its own.
+             *     A manifest of an image or of a model is named by its tags, "1.4.0, latest", at most three, and one that an index lists for a
+             *     platform by a tag of the index and the platform, "1.4.0, linux/arm64": only by tags the caller is listed in the same repository.
+             */
             label?: string;
             /**
              * Format: date-time
              * @description As `PathName.revisedAt`; absent for every other entry.
              */
             revisedAt?: string;
+            /** @description As `PathName.refs`; absent for every other entry. */
+            refs?: components["schemas"]["PackageVersionRef"][];
+            /**
+             * Format: date-time
+             * @description As `PathName.committedAt`; absent for every other entry.
+             */
+            committedAt?: string;
             /** @enum {string} */
             kind: "file" | "folder";
             size?: number;

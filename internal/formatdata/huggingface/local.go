@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
@@ -271,6 +272,39 @@ func (s *Store) LocalPackageNames(ctx context.Context, repoID int64, pkgs []stri
 	out := map[string][]rows.LocalRef{}
 	for _, r := range found {
 		out[r.Package] = append(out[r.Package], rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID})
+	}
+	return out, nil
+}
+
+// LocalCommitNames implements the port.
+func (s *Store) LocalCommitNames(ctx context.Context, repoID int64, of []rows.Commit, defaultBranch string, maxRefs int) (map[rows.Commit]rows.CommitName, error) {
+	if len(of) == 0 {
+		return nil, nil
+	}
+	p := q.HuggingFaceLocalCommitNamesParams{RepoID: repoID, DefaultBranch: defaultBranch, MaxRefs: int32(min(max(maxRefs, 0), rows.MaxLocalRefs))} //nolint:gosec // bounded above
+	for _, c := range of {
+		p.Packages, p.Commits = append(p.Packages, c.Package), append(p.Commits, c.ID)
+	}
+	var found []q.HuggingFaceLocalCommitNamesRow
+	err := s.inTx(ctx, func(qs *q.Queries) (err error) {
+		found, err = qs.HuggingFaceLocalCommitNames(ctx, p)
+		return err
+	})
+	if err != nil {
+		return nil, wrap(err, fmt.Sprintf("the names of %d commits", len(of)))
+	}
+	out := make(map[rows.Commit]rows.CommitName, len(of))
+	for _, r := range found {
+		k := rows.Commit{Package: r.Package, ID: r.CommitID}
+		n := out[k]
+		n.At = r.CreatedAt.Time.UTC()
+		if at, err := time.Parse(time.RFC3339, r.CommittedAt); err == nil {
+			n.At = at.UTC()
+		}
+		if r.Name != "" {
+			n.Refs = append(n.Refs, rows.LocalRef{Name: r.Name, Kind: r.Kind, Commit: r.CommitID})
+		}
+		out[k] = n
 	}
 	return out, nil
 }

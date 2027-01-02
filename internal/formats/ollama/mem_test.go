@@ -182,6 +182,21 @@ func (t *twin) TagTargets(ctx context.Context, _ formats.Tx, _ int64, paths []st
 	return out, nil
 }
 
+// ManifestTags reads the tag items of the bound host by the manifests they hold.
+func (t *twin) ManifestTags(ctx context.Context, of []rows.ManifestName, perManifest, _ int) ([]rows.ManifestTag, error) {
+	var out []rows.ManifestTag
+	for _, m := range of {
+		tags, err := t.TagsPointingAt(ctx, nil, 0, m.Name, m.Digest)
+		if err != nil {
+			return nil, err
+		}
+		for _, tag := range tags[:min(len(tags), perManifest)] {
+			out = append(out, rows.ManifestTag{ManifestName: m, Tag: tag})
+		}
+	}
+	return out, nil
+}
+
 // CopyManifests writes the source's rows under the target name; the twin keeps one repository's rows, so a copy under the same name
 // changes nothing.
 func (t *twin) CopyManifests(_ context.Context, _ formats.Tx, in rows.ManifestCopy) error {

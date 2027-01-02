@@ -23,6 +23,20 @@ describe('A stored blob is named by the files that hold it, never by its digest 
     expect(fileWords('releases/sha256:notes.txt')).toBe('sha256:notes.txt');
   });
 
+  it('R-UI-283 an image\'s manifest is named by the tags its label names, one without a label and every part by the image, on its own and as a path', () => {
+    const cases: readonly [string, string | undefined, string][] = [
+      [`web/app/_manifests/${digest}`, '1.4.0, latest', 'Manifest of 1.4.0, latest'],
+      [`web/app/_manifests/${digest}`, '1.4.0, linux/arm64', 'Manifest of 1.4.0, linux/arm64'],
+      [`web/app/_manifests/${digest}`, undefined, 'Manifest of image web/app'],
+      [`web/app/_blobs/${digest}`, undefined, 'Part of image web/app'],
+    ];
+    for (const [path, label, name] of cases) {
+      expect(fileTitle(path, label), name).toBe(name);
+      expect(pathTitle(path, label), name).toBe(name);
+    }
+    expect(fileTitle(`releases/${digest}`)).toBe(digest); // a file of a generic repository keeps its name
+  });
+
   it('R-UI-283 a file its upstream names by a content address is named by its label, else as built for one Ruby, and every other file by its own name', () => {
     const native = 'gems/acme-1.0-a6fa4896.gem';
     expect(fileTitle(native, 'arm64-darwin, Ruby 4.0')).toBe('acme-1.0.gem, arm64-darwin, Ruby 4.0');

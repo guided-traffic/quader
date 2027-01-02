@@ -18305,9 +18305,14 @@ type CheckResultStatus string
 type Child struct {
 	// Cleanup As the file's own read carries it (`Item.cleanup`, storage.md Q-STOR-798); absent for a folder.
 	Cleanup *ScheduledDeletion `json:"cleanup,omitempty"`
-	Kind    ChildKind          `json:"kind"`
+
+	// CommittedAt As `PathName.committedAt`; absent for every other entry.
+	CommittedAt *time.Time `json:"committedAt,omitempty"`
+	Kind        ChildKind  `json:"kind"`
 
 	// Label As `PackageFile.label`, and for a folder whose name is a hash as `PathName.label`; absent for an entry that has a name of its own.
+	// A manifest of an image or of a model is named by its tags, "1.4.0, latest", at most three, and one that an index lists for a
+	// platform by a tag of the index and the platform, "1.4.0, linux/arm64": only by tags the caller is listed in the same repository.
 	Label *string `json:"label,omitempty"`
 
 	// Malware The member of a file (R-MAL-039, Q-API-466); absent for a folder, a generated file and while the scanning is off.
@@ -18316,6 +18321,9 @@ type Child struct {
 
 	// Path Relative to the listed folder.
 	Path string `json:"path"`
+
+	// Refs As `PathName.refs`; absent for every other entry.
+	Refs *[]PackageVersionRef `json:"refs,omitempty"`
 
 	// ResolvedFrom In the merged folder of a virtual repository whose format's protocol is `/files/` (R-STOR-017, Q-STOR-719): the member the
 	// entry comes from, the one a read of the path through the virtual repository is served by, named as `Quader-Resolved-From`
@@ -23213,7 +23221,7 @@ type Item struct {
 	ItemUrl  string   `json:"itemUrl"`
 	Kind     ItemKind `json:"kind"`
 
-	// Label As `PackageFile.label`; absent for a file that has a name of its own.
+	// Label As `Child.label` of a file; absent for a file that has a name of its own.
 	Label *string `json:"label,omitempty"`
 
 	// ListingUrl Folders only.
@@ -27339,15 +27347,23 @@ type PackageYankInput struct {
 	Version string  `json:"version"`
 }
 
-// PathName A folder whose own name is a hash, with what tells it from the folders beside it (R-UI-283, formats/conan.md R-CONAN-027): a
-// revision's folder by its time, a package's by its configuration. The folder of a revision that is not complete has neither and is absent.
+// PathName A folder whose own name is a hash, with what tells it from the folders beside it (R-UI-283, formats/conan.md R-CONAN-027,
+// formats/huggingface.md R-HF-014): a revision's folder by its time, a package's by its configuration, a commit's by its branches and
+// tags and its time. The folder of a revision that is not complete has none of them and is absent.
 type PathName struct {
+	// CommittedAt The time of that commit, absent where the repository does not hold it.
+	CommittedAt *time.Time `json:"committedAt,omitempty"`
+
 	// Label The configuration of a Conan package, "Linux · x86_64 · gcc 13 · Release", the same words in every language; two packages of one
 	// recipe revision never carry the same words. Absent for a package of no settings and no options.
 	Label *string `json:"label,omitempty"`
 
 	// Path The folder's path in the repository.
 	Path string `json:"path"`
+
+	// Refs The branches and tags that name the commit a folder is named by, as the version list of its model gives them, the default branch
+	// first, at most three; absent where none does, for a commit whose version the caller is not listed and for every other folder.
+	Refs *[]PackageVersionRef `json:"refs,omitempty"`
 
 	// RevisedAt The time of the revision the folder holds; of a package's folder the time of its newest revision.
 	RevisedAt *time.Time `json:"revisedAt,omitempty"`

@@ -378,6 +378,12 @@ func keptRoads() []keptRoad {
 			return slices.ContainsFunc(page.Hits, func(h items.Hit) bool { return h.Path == path }), err
 		}
 	}
+	listed := func(addressed qname.Repo) func(context.Context, *Service, Caller, string) (bool, error) {
+		return func(ctx context.Context, svc *Service, c Caller, path string) (bool, error) {
+			ok, err := svc.Listed(ctx, c, addressed, qr("pkg-remote"), []string{path})
+			return len(ok) == 1 && ok[0], err
+		}
+	}
 	return []keptRoad{
 		{name: "a download", finds: stat("pkg-remote", "")},
 		{name: "a checksum file", finds: stat("pkg-remote", ".sha256")},
@@ -407,6 +413,9 @@ func keptRoads() []keptRoad {
 			ok, err := found(err)
 			return ok && held == "", err
 		}},
+		{name: "a name that stands on another row", managed: true, finds: listed(qname.Repo{})},
+		{name: "a name that stands on another row through a virtual repository", finds: listed(qr("pkg-all"))},
+		{name: "a name that stands on another row of a merged listing", finds: listed(qr("files-all"))},
 		{name: "a download through a virtual repository", finds: stat("pkg-all", "")},
 		{name: "a description through a virtual repository", finds: describe("pkg-all")},
 		{name: "a search through a virtual repository", finds: search(qr("pkg-all"))},
@@ -453,7 +462,7 @@ func TestR_EP_014_EveryRoadHidesWhatIsKept(t *testing.T) {
 		// The decision point hides the folders of such a format on an endpoint with rules (Q-EP-59), and a virtual repository of the /files/
 		// protocol has rules over paths, which it decided as well.
 		{"R-EP-014 the endpoint's rules", Options{Exposure: exposure}, never, never, never, func(r keptRoad) bool {
-			return r.folder || r.name == "the merged listing of a virtual repository"
+			return r.folder || r.name == "the merged listing of a virtual repository" || r.name == "a name that stands on another row of a merged listing"
 		}},
 	} {
 		for _, road := range keptRoads() {

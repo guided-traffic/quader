@@ -33,6 +33,9 @@ type Store interface {
 	// TagTargets returns, for the tag paths among the given ones that the repository holds, the digest of the manifest each names: a
 	// local tag item's content, or a remote's stored tag document.
 	TagTargets(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string][32]byte, error)
+	// ManifestTags reads, in one statement, the live tags that name each of the manifests, the newest first (R-UI-283): a local tag's item or
+	// a remote's stored tag document; at most perManifest of one and limit in all.
+	ManifestTags(ctx context.Context, of []rows.ManifestName, perManifest, limit int) ([]rows.ManifestTag, error)
 	// CopyManifests writes the rows of the manifests a copy linked, and their references, under the target in tx; a manifest the target
 	// records already keeps its row (Q-OLL-61).
 	CopyManifests(ctx context.Context, tx formats.Tx, in rows.ManifestCopy) error

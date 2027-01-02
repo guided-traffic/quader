@@ -64,7 +64,7 @@ type env struct {
 	tokAdmin string
 	// tokEvict holds delete on the remote repoCache, tokManage manage without delete: the cache deletion asks for delete (Q-REPO-505).
 	tokEvict, tokManage string
-	// tokRead holds read alone on the local repository.
+	// tokRead holds read alone on the local repository and on the remote repoExam.
 	tokRead string
 	store   *ocidata.Store
 	events  *captured
@@ -111,7 +111,7 @@ func newEnv(t *testing.T, extra ...string) *env {
 	evictor, manager, reader := st.User("evictor"), st.User("manager"), st.User("reader")
 	st.Policy("cache-evictors", []string{"read", "delete"}, []string{repoCache}, evictor)
 	st.Policy("cache-managers", []string{"read", "manage"}, []string{repoCache}, manager)
-	st.Policy("image-readers", []string{"read"}, []string{repoLocal}, reader)
+	st.Policy("image-readers", []string{"read"}, []string{repoLocal, repoExam}, reader)
 	e.tokRead = st.Token(reader, scope.Scope{Inherit: true})
 	e.tokEvict = st.Token(evictor, scope.Scope{Inherit: true})
 	e.tokManage = st.Token(manager, scope.Scope{Inherit: true})

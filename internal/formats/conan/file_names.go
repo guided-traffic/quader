@@ -22,7 +22,7 @@ var _ formats.FileNamer = (*Format)(nil)
 // FileNames implements [formats.FileNamer] (R-CONAN-027, R-UI-283): the folder of a package, which the layout names by the package's ID,
 // is named by its configuration as the version's page names the binary, "Linux · x86_64 · gcc 13 · Release". One statement for all folders
 // given, none for other paths. A package of no settings and no options has no words, nor has a folder no finished package revision is in.
-func (f *Format) FileNames(ctx context.Context, ports formats.DataPorts, files []formats.FileRef) (map[formats.FileRef]string, error) {
+func (f *Format) FileNames(ctx context.Context, ports formats.DataPorts, files []formats.FileRef, _ formats.Shown) (map[formats.FileRef]string, error) {
 	type binary struct {
 		rows.RecipeRef
 		id string

@@ -16008,6 +16008,10 @@ sinnvolle Art, aber im UI immer ein Detail des Artefakts."
   it from the folders beside it: a revision by its time, a package by its settings. Its hash opens from the button of its row and of the
   path, and the address keeps it
   ([Q-UI-143390](#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings)).
+- **The files browser of Hugging Face, OCI and Ollama.** A commit's folder is named as the commit is on its model's page; an image's
+  manifest by its tags, or by its platform and a tag of its index; every other manifest and every layer by its image. A label names only
+  tags the caller is listed in the same repository. The hash stands behind the row's button; the address, the copied path and the API's
+  `path` keep it ([Q-UI-158560](#q-ui-158560--the-files-of-hugging-face-oci-and-ollama-name-a-commit-and-a-manifest-by-what-a-person-knows)).
 - **What keeps its hash.** The protocols, the API, the snippets and the addresses: a page's URL holds a commit's hash, a pull command an
   image's digest, an API answer every checksum; a client is given the hash it asks for before the download.
 - **A value of a hash's shape that is no hash** (a request ID an error notice shows for support, R-UI-042) is marked as such and stays
@@ -16041,6 +16045,7 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | An image's commit tag in the copy dialog's title and its dry run's line (COPY-NAME, 2026-12-19) | `copy-oci-commit-tag` | the tag's name as its page gives it, the hash behind the line's button (R-UI-013) |
 | A folder of a Conan recipe or package in the copy dialog's title (SRF-CONANCOPYTITLE-1, 2027-01-01) | the dialog state `copy-dialog-conan-refused` | the recipe and its version, or "Package of acme/1.0.0", the hash in the path under **Lands at** ([Q-UI-142700](#q-ui-142700--a-conan-folder-is-copied-under-its-recipes-name)) |
 | A folder of a Conan revision or package in a repository's files: its row, the path, the questions and the properties (SRF-CONANHASHNAMES-1, 2027-01-01) | `files-conan` | "Recipe revision of" its time, a package by its settings, the hashes behind the button ([Q-UI-143390](#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings)) |
+| A commit's folder, an image's manifest and its parts in a repository's files (SRF-HASHFOLDERS-1, 2027-01-02) | `files-huggingface`, `files-oci` | the commit's branches and tags or its date, "Manifest of 1.4.0, latest", "Part of image web/app", the hash behind the button ([Q-UI-158560](#q-ui-158560--the-files-of-hugging-face-oci-and-ollama-name-a-commit-and-a-manifest-by-what-a-person-knows)) |
 
 Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
 [hash-details.ts](../../web/src/app/shared/ui/hash-details.ts) (`<quader-hash-details>`); [commit-name.ts](../../web/src/app/views/packages/commit-name.ts)
@@ -51360,6 +51365,45 @@ sentence speaks of at least one claim; the number stands in the API's `detail`.
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts), `repositoryWarningText` of
 [repository-warnings.ts](../../web/src/app/features/repositories/repository-warnings.ts). Tests: a case R-UI-087 of
 `settings-sections.spec.ts`, the case of **Resume** in `mirror-tab.spec.ts`.
+
+### Q-UI-158560 · The files of Hugging Face, OCI and Ollama name a commit and a manifest by what a person knows
+
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until the owner objects.
+R-UI-283, R-HF-014, R-OCI-007, R-OLL-005.
+
+Context: these layouts name a commit's folder, a manifest, a layer and a config by a hash. A manifest is known by its tags, and a tag is a
+version of its own, which an endpoint's exposure, an examination or a rule may keep from a caller who is listed the manifest.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The API says each commit's refs and time and each manifest's tags, and of the tags only those the caller is listed (chosen)** | The words of the package's page; two manifests side by side are told apart; a name tells nothing a listing does not | One statement and one question of the caller's rights for a page with such names |
+| (b) "Commit", "Manifest of image web/app" from the path alone | Nothing to read | Every row of a folder reads alike |
+| (c) The tags of a manifest for everyone who is listed it | No question of the rights | A label could name a version that is kept from the caller |
+
+**Choice:** (a).
+
+| Entry | Named by | Example |
+|---|---|---|
+| A commit's folder | its branches and tags, else its date, as on the model's page | `main, v1.0` · `Commit from 03.12.2026 10:00` |
+| A manifest with a tag the caller is listed | those tags, the newest first, at most three | `Manifest of 1.4.0, latest` |
+| A manifest an index lists for a platform | such a tag of the index, and the platform | `Manifest of 1.4.0, linux/arm64` |
+| Any other manifest | its image | `Manifest of image web/app` |
+| A layer or a config | its image, with its size in the row | `Part of image web/app` |
+
+A tag that is a commit and a signature's tag name nothing. The caller's decision is the listings' own (`Listed` of
+[listed.go](../../internal/files/listed.go)), asked in the repository and on the road the row was read: directly, through a virtual
+repository or in its merged folder. A commit whose version is kept from the caller is not named either, also where its folder is listed. An
+Ollama list's child lies among the blobs and is named as a part. Where several rows read alike, the button's accessible name adds the
+row's size. The rows stay in the order of their paths.
+
+**Applied in the spec:** R-UI-283; [storage.md](storage.md) R-STOR-016, R-STOR-017; [architecture.md](architecture.md) R-ARCH-008
+(`FileNamer`, contract version 48). Code: `FileNames` of [oci](../../internal/formats/oci/file_names.go) and
+[ollama](../../internal/formats/ollama/file_names.go), `VersionNames` of
+[huggingface](../../internal/formats/huggingface/version_names.go), `FolderVersions` of [view.go](../../internal/formathost/view.go),
+[file_labels.go](../../internal/api/v1/file_labels.go); on the screens [folder-names.ts](../../web/src/app/shared/folder-names.ts) and
+[blob-name.ts](../../web/src/app/shared/blob-name.ts). Tests: `TestR_UI_283_*` of these packages, a case R-EP-014 of
+[kept_test.go](../../internal/files/kept_test.go) for each road; integration `ocilocal`, `ollamalocal`, `huggingfacelocal`;
+`folder-names.spec.ts`, `blob-name.spec.ts`, `files-views.spec.ts`; the renders `files-oci` and `files-huggingface`.
 
 ### Q-UI-158580 · A details card too tall for under and above stands beside its button
 

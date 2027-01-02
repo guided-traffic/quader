@@ -22440,7 +22440,7 @@
         <note category="location">src/app/features/system/backups/backups-page.ts:207</note>
         <note category="location">src/app/features/system/job-table.ts:153</note>
         <note category="location">src/app/features/system/tasks-card.ts:134</note>
-        <note category="location">src/app/views/files/folder-view.ts:257</note>
+        <note category="location">src/app/views/files/folder-view.ts:258</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:441</note>
         <note category="location">src/app/views/packages/package-table.ts:174</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1033</note>
@@ -57979,7 +57979,7 @@
     <unit id="trash.part.conan-recipe-at">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-model.ts:72</note>
-        <note category="location">src/app/shared/folder-names.ts:63</note>
+        <note category="location">src/app/shared/folder-names.ts:100</note>
       </notes>
       <segment>
         <source>Recipe revision of <ph id="0" equiv="time" disp="at"/></source>
@@ -57988,8 +57988,8 @@
     <unit id="trash.part.conan-recipe">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-model.ts:73</note>
-        <note category="location">src/app/shared/folder-names.ts:53</note>
-        <note category="location">src/app/shared/folder-names.ts:102</note>
+        <note category="location">src/app/shared/folder-names.ts:90</note>
+        <note category="location">src/app/shared/folder-names.ts:150</note>
       </notes>
       <segment>
         <source>Recipe revision</source>
@@ -64493,7 +64493,7 @@
     <unit id="repo.content.col.name">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:328</note>
-        <note category="location">src/app/views/files/folder-view.ts:251</note>
+        <note category="location">src/app/views/files/folder-view.ts:252</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -64519,7 +64519,7 @@
     <unit id="repo.content.col.modified">
       <notes>
         <note category="location">src/app/features/search/search-files.ts:336</note>
-        <note category="location">src/app/views/files/folder-view.ts:254</note>
+        <note category="location">src/app/views/files/folder-view.ts:255</note>
       </notes>
       <segment>
         <source>Last change</source>
@@ -92024,9 +92024,17 @@
         <source>Package of <ph id="0" equiv="recipe" disp="recipe"/></source>
       </segment>
     </unit>
+    <unit id="blob.image-manifest-of">
+      <notes>
+        <note category="location">src/app/shared/blob-name.ts:64</note>
+      </notes>
+      <segment>
+        <source>Manifest of <ph id="0" equiv="names" disp="label"/></source>
+      </segment>
+    </unit>
     <unit id="blob.one-ruby">
       <notes>
-        <note category="location">src/app/shared/blob-name.ts:69</note>
+        <note category="location">src/app/shared/blob-name.ts:80</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="file" disp="gem"/>, built for one Ruby version</source>
@@ -92034,7 +92042,7 @@
     </unit>
     <unit id="blob.image-manifest">
       <notes>
-        <note category="location">src/app/shared/blob-name.ts:75</note>
+        <note category="location">src/app/shared/blob-name.ts:86</note>
       </notes>
       <segment>
         <source>Manifest of image <ph id="0" equiv="image" disp="image"/></source>
@@ -92042,7 +92050,7 @@
     </unit>
     <unit id="blob.image-part">
       <notes>
-        <note category="location">src/app/shared/blob-name.ts:76</note>
+        <note category="location">src/app/shared/blob-name.ts:87</note>
       </notes>
       <segment>
         <source>Part of image <ph id="0" equiv="image" disp="image"/></source>
@@ -92050,7 +92058,7 @@
     </unit>
     <unit id="blob.unheld">
       <notes>
-        <note category="location">src/app/shared/blob-name.ts:100</note>
+        <note category="location">src/app/shared/blob-name.ts:115</note>
       </notes>
       <segment>
         <source>A blob no artifact holds</source>
@@ -92058,7 +92066,7 @@
     </unit>
     <unit id="blob.held">
       <notes>
-        <note category="location">src/app/shared/blob-name.ts:103</note>
+        <note category="location">src/app/shared/blob-name.ts:118</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="file" disp="file"/> in <ph id="1" equiv="repository" disp="repository"/></source>
@@ -93824,8 +93832,8 @@
     </unit>
     <unit id="hash.package-revision">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:52</note>
-        <note category="location">src/app/shared/folder-names.ts:105</note>
+        <note category="location">src/app/shared/folder-names.ts:89</note>
+        <note category="location">src/app/shared/folder-names.ts:153</note>
       </notes>
       <segment>
         <source>Package revision</source>
@@ -93833,7 +93841,7 @@
     </unit>
     <unit id="folder.package">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:53</note>
+        <note category="location">src/app/shared/folder-names.ts:90</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -93841,7 +93849,7 @@
     </unit>
     <unit id="folder.package-revision-at">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:57</note>
+        <note category="location">src/app/shared/folder-names.ts:94</note>
       </notes>
       <segment>
         <source>Package revision of <ph id="0" equiv="time" disp="at"/></source>
@@ -93849,7 +93857,7 @@
     </unit>
     <unit id="folder.package-revision-open">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:57</note>
+        <note category="location">src/app/shared/folder-names.ts:94</note>
       </notes>
       <segment>
         <source>Package revision, not complete</source>
@@ -93857,7 +93865,7 @@
     </unit>
     <unit id="folder.package-at">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:61</note>
+        <note category="location">src/app/shared/folder-names.ts:98</note>
       </notes>
       <segment>
         <source>Package of <ph id="0" equiv="time" disp="at"/></source>
@@ -93865,7 +93873,7 @@
     </unit>
     <unit id="folder.package-open">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:61</note>
+        <note category="location">src/app/shared/folder-names.ts:98</note>
       </notes>
       <segment>
         <source>Package, not complete</source>
@@ -93873,7 +93881,7 @@
     </unit>
     <unit id="folder.recipe-open">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:63</note>
+        <note category="location">src/app/shared/folder-names.ts:100</note>
       </notes>
       <segment>
         <source>Recipe revision, not complete</source>
@@ -93881,7 +93889,7 @@
     </unit>
     <unit id="folder.open">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:75</note>
+        <note category="location">src/app/shared/folder-names.ts:112</note>
       </notes>
       <segment>
         <source>not complete</source>
@@ -93889,7 +93897,7 @@
     </unit>
     <unit id="folder.within">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:89</note>
+        <note category="location">src/app/shared/folder-names.ts:128</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="f.within"/> in <ph id="1" equiv="folder" disp="folder"/></source>
@@ -93897,7 +93905,7 @@
     </unit>
     <unit id="hash.copy-recipe-revision">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:102</note>
+        <note category="location">src/app/shared/folder-names.ts:150</note>
       </notes>
       <segment>
         <source>Copy recipe revision</source>
@@ -93905,7 +93913,7 @@
     </unit>
     <unit id="hash.package-id">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:104</note>
+        <note category="location">src/app/shared/folder-names.ts:152</note>
       </notes>
       <segment>
         <source>Package ID</source>
@@ -93913,7 +93921,7 @@
     </unit>
     <unit id="hash.copy-package-id">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:104</note>
+        <note category="location">src/app/shared/folder-names.ts:152</note>
       </notes>
       <segment>
         <source>Copy package ID</source>
@@ -93921,7 +93929,7 @@
     </unit>
     <unit id="hash.copy-package-revision">
       <notes>
-        <note category="location">src/app/shared/folder-names.ts:105</note>
+        <note category="location">src/app/shared/folder-names.ts:153</note>
       </notes>
       <segment>
         <source>Copy package revision</source>
@@ -102699,7 +102707,7 @@
     </unit>
     <unit id="files.trail.between">
       <notes>
-        <note category="location">src/app/views/files/files-head.ts:155</note>
+        <note category="location">src/app/views/files/files-head.ts:156</note>
       </notes>
       <segment>
         <source>Show the folders in between</source>
@@ -102707,7 +102715,7 @@
     </unit>
     <unit id="files.copy-path">
       <notes>
-        <note category="location">src/app/views/files/files-head.ts:156</note>
+        <note category="location">src/app/views/files/files-head.ts:157</note>
       </notes>
       <segment>
         <source>Copy path</source>
@@ -102748,7 +102756,7 @@
     </unit>
     <unit id="files.from-member">
       <notes>
-        <note category="location">src/app/views/files/folder-view.ts:115,116</note>
+        <note category="location">src/app/views/files/folder-view.ts:116,117</note>
       </notes>
       <segment>
         <source>from <pc id="0" equivStart="START_LINK" equivEnd="CLOSE_LINK" type="link" dispStart="&lt;a [routerLink]=&quot;memberLink(member)&quot; translate=&quot;no&quot;&gt;" dispEnd="&lt;/a&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ member }}"/></pc></source>
@@ -102756,7 +102764,7 @@
     </unit>
     <unit id="files.unlisted">
       <notes>
-        <note category="location">src/app/views/files/folder-view.ts:235</note>
+        <note category="location">src/app/views/files/folder-view.ts:236</note>
       </notes>
       <segment>
         <source>This repository lists no files. A file opens by its address, which its publisher shares.</source>
@@ -102764,7 +102772,7 @@
     </unit>
     <unit id="repo.content.files-empty-filtered">
       <notes>
-        <note category="location">src/app/views/files/folder-view.ts:237</note>
+        <note category="location">src/app/views/files/folder-view.ts:238</note>
       </notes>
       <segment>
         <source>No file matches the filter.</source>
@@ -102772,7 +102780,7 @@
     </unit>
     <unit id="files.folder-empty">
       <notes>
-        <note category="location">src/app/views/files/folder-view.ts:238</note>
+        <note category="location">src/app/views/files/folder-view.ts:239</note>
       </notes>
       <segment>
         <source>This folder is empty.</source>
@@ -102780,7 +102788,7 @@
     </unit>
     <unit id="files.empty-upload">
       <notes>
-        <note category="location">src/app/views/files/folder-view.ts:239</note>
+        <note category="location">src/app/views/files/folder-view.ts:240</note>
       </notes>
       <segment>
         <source>This repository holds no files yet. Upload files here or with your client.</source>
@@ -102788,7 +102796,7 @@
     </unit>
     <unit id="repo.content.col.size">
       <notes>
-        <note category="location">src/app/views/files/folder-view.ts:252</note>
+        <note category="location">src/app/views/files/folder-view.ts:253</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -102796,10 +102804,10 @@
     </unit>
     <unit id="files.copy-url-of">
       <notes>
-        <note category="location">src/app/views/files/folder-view.ts:345</note>
+        <note category="location">src/app/views/files/folder-view.ts:362</note>
       </notes>
       <segment>
-        <source>Copy the download address of <ph id="0" equiv="name" disp="this.title(c)"/></source>
+        <source>Copy the download address of <ph id="0" equiv="name" disp="this.rowName(c)"/></source>
       </segment>
     </unit>
     <unit id="docs.pending">

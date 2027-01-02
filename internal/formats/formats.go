@@ -129,8 +129,10 @@ import (
 // repository's stored document and says whether its settings name the ecosystem.
 // Version 47 is the time of a package's advisories without a record of their changes (formats/pub.md Q-PUB-43620):
 // VulnerabilityData.LastWithdrawn goes.
+// Version 48 is the caller's decision of a file's name (api-and-ui.md Q-UI-158560): [FileNamer.FileNames] takes a [Shown], which says of each
+// file the words come from whether the caller is listed it.
 // A format declares the literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
-const ContractVersion = 47
+const ContractVersion = 48
 
 // The types of other packages under the names a format spells them: one type
 // each, no mirrors (Q-ARCH-188, Q-ARCH-189). A format imports this package and

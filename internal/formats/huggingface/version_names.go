@@ -11,15 +11,18 @@ import (
 
 var _ formats.VersionNamer = Format{}
 
-// VersionNames names commits of a remote's models as the model's page does (R-HF-014, api-and-ui.md R-UI-283): by the branches, tags and
-// revisions that resolve to the commit in the stored documents, a ref the upstream deleted among them, since the remote goes on answering
-// it; where none does and the commit is stored, by the ref it was stored through (Q-HF-42); and by its date, the one its version recorded,
-// else that of a stored model info that names it, so that a commit of whose files none is stored yet has its name while they are fetched.
+// VersionNames names commits as the model's page does (R-HF-014, api-and-ui.md R-UI-283). Those of a local repository by the branches and
+// tags on them and by their time, in one read (localNames); those of a virtual repository are its members'.
+//
+// A remote's commits are named by the branches, tags and revisions that resolve to the commit in the stored documents, a ref the upstream
+// deleted among them, since the remote goes on answering it; where none does and the commit is stored, by the ref it was stored through
+// (Q-HF-42); and by its date, the one its version recorded, else that of a stored model info that names it, so that a commit of whose files
+// none is stored yet has its name while they are fetched.
 // The documents of all the models are one read and the attributes of all the commits another. A model whose documents pass the bounds of
 // the read is named from its commits' attributes alone, as its page names it past its own bounds, and one the replica has no memory to read
-// is not named. Local commits are in no list that asks.
+// is not named.
 func (Format) VersionNames(ctx context.Context, ports formats.DataPorts, repo formats.RepoRef, of []formats.NameVersion) (map[formats.NameVersion]formats.VersionName, error) {
-	if repo.Class != formats.Remote {
+	if repo.Class != formats.Local && repo.Class != formats.Remote {
 		return nil, nil
 	}
 	var models []string
@@ -40,6 +43,9 @@ func (Format) VersionNames(ctx context.Context, ports formats.DataPorts, repo fo
 	st, err := storeOf(ports)
 	if err != nil {
 		return nil, err
+	}
+	if repo.Class == formats.Local {
+		return localNames(ctx, st, repo.ID, asked)
 	}
 	attrs, err := st.CommitAttributes(ctx, repo.ID, asked)
 	if err != nil {
@@ -76,6 +82,23 @@ func (Format) VersionNames(ctx context.Context, ports formats.DataPorts, repo fo
 				out[formats.NameVersion{Name: model, Version: c}] = n
 			}
 		}
+	}
+	return out, nil
+}
+
+// localNames names commits of a local repository by what its rows hold of them; one that is not live is absent.
+func localNames(ctx context.Context, st LocalStore, repoID int64, asked []rows.Commit) (map[formats.NameVersion]formats.VersionName, error) {
+	names, err := st.LocalCommitNames(ctx, repoID, asked, defaultBranch, formats.MaxVersionRefs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[formats.NameVersion]formats.VersionName, len(names))
+	for c, n := range names {
+		v := formats.VersionName{CommittedAt: n.At}
+		for _, r := range n.Refs {
+			v.Refs = append(v.Refs, formats.VersionRef{Name: r.Name, Kind: r.Kind})
+		}
+		out[formats.NameVersion{Name: c.Package, Version: c.ID}] = v
 	}
 	return out, nil
 }

@@ -232,3 +232,26 @@ func (s *Store) actorOf(ctx context.Context, id string) audit.Actor {
 	}
 	return audit.Actor{Kind: "user", ID: id}
 }
+
+// ManifestTags implements the port: the tags that lead to each manifest, in one statement (R-UI-283).
+func (s *Store) ManifestTags(ctx context.Context, of []rows.ManifestName, perManifest, limit int) ([]rows.ManifestTag, error) {
+	if len(of) == 0 || perManifest <= 0 || limit <= 0 {
+		return nil, nil
+	}
+	p := q.OCIManifestTagsParams{MaxTags: int64(perManifest), MaxRows: int32(min(limit, 1<<20))} //nolint:gosec // bounded above
+	for i := range of {
+		p.Repos, p.Names, p.Digests = append(p.Repos, of[i].Repo), append(p.Names, of[i].Name), append(p.Digests, of[i].Digest[:])
+	}
+	var out []rows.ManifestTag
+	err := s.read(ctx, nil, func(qs *q.Queries) error {
+		rs, err := qs.OCIManifestTags(ctx, p)
+		out = make([]rows.ManifestTag, 0, len(rs))
+		for _, r := range rs {
+			if d, ok := digestOf(r.Digest); ok {
+				out = append(out, rows.ManifestTag{ManifestName: rows.ManifestName{Repo: r.Repo, Name: r.Name, Digest: d}, Tag: r.Tag, Platform: r.Platform})
+			}
+		}
+		return err
+	})
+	return out, err
+}

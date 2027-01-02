@@ -25586,10 +25586,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1346 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1347 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1346 questions</summary>
+<summary>Q-UI: 1347 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26938,6 +26938,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-143050](spec/api-and-ui.md#q-ui-143050--a-snippet-that-is-a-part-of-a-file-is-copied-not-downloaded) | A snippet that is a part of a file is copied, not downloaded | Decided by the development agent on 2027-01-01 (package SRF-SNIPPETPART-1) | (a) The format says per template whether the text is the whole file or a part; a part has **Copy snippet** alone | — |
 | [Q-UI-143390](spec/api-and-ui.md#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings) | The files of a Conan repository name a revision by its time and a package by its settings | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-UI-143400](spec/api-and-ui.md#q-ui-143400--the-names-a-first-publish-claimed-are-listed-and-removed-in-the-section-names) | The names a first publish claimed are listed and removed in the section Names | Decided by the development agent on 2027-01-01 | (a) in each. | — |
+| [Q-UI-158560](spec/api-and-ui.md#q-ui-158560--the-files-of-hugging-face-oci-and-ollama-name-a-commit-and-a-manifest-by-what-a-person-knows) | The files of Hugging Face, OCI and Ollama name a commit and a manifest by what a person knows | Decided by the development agent on 2027-01-02 | (a). | — |
 | [Q-UI-158580](spec/api-and-ui.md#q-ui-158580--a-details-card-too-tall-for-under-and-above-stands-beside-its-button) | A details card too tall for under and above stands beside its button | Decided by the development agent on 2027-01-02 | (a). | — |
 
 </details>

@@ -36,7 +36,7 @@ func TestR_CONAN_027_APackagesFolderIsNamedByItsConfiguration(t *testing.T) {
 		ref(root + "/package/" + linux.PkgID + "/" + linux.PRev + "/conan_package.tgz"), ref("acme-zip/1.3.1/_/_"), ref("notes/" + linux.PkgID),
 		{Repo: qname.Repo{Project: "platform", Key: "other"}, Path: folder(linux).Path},
 	}
-	got, err := New().FileNames(context.Background(), h, append([]formats.FileRef{folder(linux), folder(windows), folder(newer)}, others...))
+	got, err := New().FileNames(context.Background(), h, append([]formats.FileRef{folder(linux), folder(windows), folder(newer)}, others...), nil)
 	want := map[formats.FileRef]string{
 		folder(linux):   "Linux · x86_64 · gcc 13 · Release (1)",
 		folder(newer):   "Linux · x86_64 · gcc 13 · Release (2)",
@@ -45,7 +45,7 @@ func TestR_CONAN_027_APackagesFolderIsNamedByItsConfiguration(t *testing.T) {
 	if err != nil || !maps.Equal(got, want) {
 		t.Fatalf("names = %v, %v\nwant %v", got, err, want)
 	}
-	if got, err := New().FileNames(context.Background(), nil, others[1:8]); err != nil || len(got) != 0 {
+	if got, err := New().FileNames(context.Background(), nil, others[1:8], nil); err != nil || len(got) != 0 {
 		t.Errorf("paths without a package's folder = %v, %v; want no read and no words", got, err)
 	}
 }

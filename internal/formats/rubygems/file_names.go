@@ -17,7 +17,7 @@ var _ formats.FileNamer = (*Format)(nil)
 // named by the platform and the Ruby its specification says it is built for (fileLabel). One statement for all files given, none for
 // files without an address. A FileRef states no class, so a name with a capital is asked for by the key of either class (keyOf), and the
 // file of the name as the path writes it answers.
-func (f *Format) FileNames(ctx context.Context, ports formats.DataPorts, files []formats.FileRef) (map[formats.FileRef]string, error) {
+func (f *Format) FileNames(ctx context.Context, ports formats.DataPorts, files []formats.FileRef, _ formats.Shown) (map[formats.FileRef]string, error) {
 	type file struct{ repo, name, version, address string }
 	asked := map[formats.FileRef]file{}
 	seen := map[rows.VersionRef]bool{}

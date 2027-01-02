@@ -61,14 +61,14 @@ func TestR_GEMS_024_AFileAtAContentAddressIsNamedByWhatItIsBuiltFor(t *testing.T
 	for r := range want {
 		asked = append(asked, r)
 	}
-	got, err := New().FileNames(context.Background(), twinPorts{st}, asked)
+	got, err := New().FileNames(context.Background(), twinPorts{st}, asked, nil)
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("%v, error %v, want %v", got, err, want)
 	}
 	if st.asked != 1 {
 		t.Errorf("%d reads for one page of files, want 1", st.asked)
 	}
-	if got, err := New().FileNames(context.Background(), twinPorts{st}, own); err != nil || len(got) != 0 || st.asked != 1 {
+	if got, err := New().FileNames(context.Background(), twinPorts{st}, own, nil); err != nil || len(got) != 0 || st.asked != 1 {
 		t.Errorf("files with a name of their own: %v, error %v, %d reads, want none", got, err, st.asked-1)
 	}
 }
@@ -95,7 +95,7 @@ func TestR_GEMS_024_AFileOfANameWithACapitalIsNamedInEveryClass(t *testing.T) {
 	for r := range want {
 		asked = append(asked, r)
 	}
-	got, err := New().FileNames(context.Background(), twinPorts{st}, asked)
+	got, err := New().FileNames(context.Background(), twinPorts{st}, asked, nil)
 	if err != nil || !maps.Equal(got, want) || st.asked != 1 {
 		t.Errorf("%v, error %v, %d reads, want %v in one", got, err, st.asked, want)
 	}

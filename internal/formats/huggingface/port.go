@@ -97,6 +97,10 @@ type LocalStore interface {
 	// rows.MaxLocalRefs + 1 per package, in one statement: a cleanup run's protections of a page of packages (R-HF-004, storage.md
 	// Q-STOR-829).
 	LocalPackageNames(ctx context.Context, repoID int64, pkgs []string) (map[string][]rows.LocalRef, error)
+	// LocalCommitNames reads, in one statement, what names each of the given live commits of the local repository repoID: at most maxRefs of
+	// the branches and tags on it, defaultBranch first and then by kind and name, and its time, the one its version recorded, else when it
+	// was made. A commit that is not live is absent. What names the folders of a page (R-HF-014).
+	LocalCommitNames(ctx context.Context, repoID int64, of []rows.Commit, defaultBranch string, maxRefs int) (map[rows.Commit]rows.CommitName, error)
 	// LiveVersionFiles reads, in tx, the paths of the live files of a version row, at most max: what a removal of some of a commit's
 	// files leaves (R-HF-036).
 	LiveVersionFiles(ctx context.Context, tx formats.Tx, versionID int64, max int) ([]string, error)

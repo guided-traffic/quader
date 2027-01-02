@@ -161,6 +161,34 @@ SELECT e.path::text, e.blob_sha256::bytea
    AND NOT EXISTS (SELECT 1 FROM items x WHERE x.repo_id = e.repo_id AND x.path = e.path AND x.kind = 'file' AND x.trashed_at IS NULL)
  ORDER BY 1;
 
+-- name: OllamaManifestTags :many
+-- The live tags that name each given manifest (the three arrays name one each by their place: the repository's qualified name, the name and
+-- the digest): what a screen names a manifest by (formats/ollama.md R-OLL-005, api-and-ui.md R-UI-283). A local tag by the content of its
+-- item, a remote's by its stored tag document. The newest first, at most max_tags per manifest and max_rows in all, the first of each
+-- manifest before the second of any. Read by the digests: items_blob and remote_cache_entries_tag_digest.
+WITH asked AS MATERIALIZED (
+    SELECT DISTINCT k.repo, pr.id AS repo_id, k.name, k.digest
+      FROM (SELECT unnest(sqlc.arg(repos)::text[]) AS repo, unnest(sqlc.arg(names)::text[]) AS name, unnest(sqlc.arg(digests)::bytea[]) AS digest) k
+      JOIN project rp ON rp.key = split_part(k.repo, '/', 1)
+      JOIN repositories pr ON pr.project_id = rp.id AND pr.key = split_part(k.repo, '/', 2)
+     WHERE pr.format = 'ollama'
+), named AS (
+    SELECT a.repo, a.name, a.digest, substr(i.path, length(a.name) + 8)::text AS tag, i.modified_at AS at
+      FROM asked a
+      JOIN items i ON i.blob_sha256 = a.digest AND i.repo_id = a.repo_id AND i.parent_path = a.name || '/_tags'
+                  AND i.kind = 'file' AND i.trashed_at IS NULL
+    UNION ALL
+    SELECT a.repo, a.name, a.digest, e.tag::text, e.fetched_at
+      FROM asked a
+      JOIN remote_cache_entries e ON e.repo_id = a.repo_id AND e.tag_name = a.name AND e.blob_sha256 = a.digest
+                                 AND e.tag_name IS NOT NULL AND e.kind = 'metadata' AND e.variant = ''
+)
+SELECT t.repo::text AS repo, t.name::text AS name, t.digest::bytea AS digest, t.tag::text AS tag
+  FROM (SELECT n.*, row_number() OVER (PARTITION BY n.repo, n.name, n.digest ORDER BY n.at DESC, n.tag) AS place FROM named n) t
+ WHERE t.place <= sqlc.arg(max_tags)::bigint
+ ORDER BY t.place, t.repo, t.name, t.digest
+ LIMIT sqlc.arg(max_rows)::int;
+
 -- name: OllamaCopyManifests :execrows
 -- The rows of the manifests a copy linked into another repository or under another name (formats/ollama.md Q-OLL-61): each row as the
 -- source records it, under the target's repository and name. A row is a function of the manifest's bytes, which are the target's bytes

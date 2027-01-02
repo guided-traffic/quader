@@ -118,19 +118,24 @@ func (s *Service) memberPage(ctx context.Context, v, m *kept, cq ChildrenQuery, 
 	return s.items.Children(ctx, items.RepoOf(m.repo), items.ChildrenQuery{
 		Path: cq.Path, Recursive: cq.Recursive, MaxDepth: cq.MaxDepth, Folders: cq.Folders, FoldersOnly: cq.FoldersOnly, After: after, Limit: cq.Limit,
 	}, func(ctx context.Context, rows []items.Child) ([]bool, error) {
-		through, err := s.visibleRows(ctx, v, true, rows)
-		if err != nil {
-			return nil, err
-		}
-		own, err := s.visibleRows(ctx, m, true, rows)
-		if err != nil {
-			return nil, err
-		}
-		for i := range through {
-			through[i] = through[i] && own[i]
-		}
-		return through, nil
+		return s.mergedRows(ctx, v, m, rows)
 	})
+}
+
+// mergedRows says which entries of the member m its caller is listed in the merged folder of v: decided on both.
+func (s *Service) mergedRows(ctx context.Context, v, m *kept, rows []items.Child) ([]bool, error) {
+	through, err := s.visibleRows(ctx, v, true, rows)
+	if err != nil {
+		return nil, err
+	}
+	own, err := s.visibleRows(ctx, m, true, rows)
+	if err != nil {
+		return nil, err
+	}
+	for i := range through {
+		through[i] = through[i] && own[i]
+	}
+	return through, nil
 }
 
 // resumed is the page of the member whose sealed position a cursor named: read first, because it turns the position into the path

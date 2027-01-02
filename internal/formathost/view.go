@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"path"
 	"sort"
 	"strings"
 
@@ -74,20 +75,90 @@ func (v *ViewAdapters) Formats() []string { return append([]string(nil), v.forma
 
 // FileNames answers the words that name each given file or folder whose own name is a content address (formats.FileNamer, R-UI-283), for
 // the answers of the management API that list files; one without such a name is absent. Each format with the hook reads the paths and
-// asks for the rows of its own files alone.
-func (v *ViewAdapters) FileNames(ctx context.Context, files []formats.FileRef) (map[formats.FileRef]string, error) {
+// asks for the rows of its own files alone, and shown, the caller's decision, for the files it takes its words from.
+func (v *ViewAdapters) FileNames(ctx context.Context, files []formats.FileRef, shown formats.Shown) (map[formats.FileRef]string, error) {
 	out := map[formats.FileRef]string{}
 	if len(files) == 0 {
 		return out, nil
 	}
 	for _, n := range v.namers {
-		got, err := n.FileNames(ctx, v.ports, files)
+		got, err := n.FileNames(ctx, v.ports, files, shown)
 		if err != nil {
 			return nil, fmt.Errorf("the names of files at a content address: %w", err)
 		}
 		maps.Copy(out, got)
 	}
 	return out, nil
+}
+
+// FolderVersions names the folders whose own name is a version no person recognises, a commit (formats.VersionNamer, R-UI-283), by the
+// refs and the time its package's page names the version by; a folder that is none, and one nothing names, is absent. repoOf answers the
+// repository of a name. A folder of a version is one whose files its format gives a version of that name and its parent's do not. shown is
+// the caller's decision over a file of each folder: a version that is kept from the caller is not named, whatever lists its folder. One read
+// per repository, none where no folder is such a one.
+func (v *ViewAdapters) FolderVersions(ctx context.Context, repoOf func(context.Context, qname.Repo) (formats.RepoRef, bool, error), folders []formats.FileRef, shown formats.Shown) (map[formats.FileRef]formats.VersionName, error) {
+	repos := map[qname.Repo]formats.RepoRef{}
+	of := map[formats.FileRef]formats.NameVersion{}
+	var probes []formats.FileRef
+	for _, f := range folders {
+		repo, asked := repos[f.Repo]
+		if !asked {
+			r, ok, err := repoOf(ctx, f.Repo)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				repo = r
+			}
+			repos[f.Repo] = repo
+		}
+		if nv, ok := folderVersion(repo.Format, f.Path); ok {
+			of[f] = nv
+			probes = append(probes, versionFile(f))
+		}
+	}
+	out := make(map[formats.FileRef]formats.VersionName, len(of))
+	listed, err := shown.Of(ctx, probes)
+	if err != nil {
+		return nil, err
+	}
+	byRepo := map[qname.Repo][]formats.NameVersion{}
+	for f, nv := range of {
+		if listed[versionFile(f)] {
+			byRepo[f.Repo] = append(byRepo[f.Repo], nv)
+		}
+	}
+	for name, asked := range byRepo {
+		names, err := formats.CapabilitiesFor(repos[name].Format).VersionNamer.VersionNames(ctx, v.ports, repos[name], asked)
+		if err != nil {
+			return nil, fmt.Errorf("the names of the versions of %s: %w", name, err)
+		}
+		for f, nv := range of {
+			if n, ok := names[nv]; ok && f.Repo == name {
+				out[f] = n
+			}
+		}
+	}
+	return out, nil
+}
+
+// versionFile is the path of a file in the folder, whose version is the folder's where the folder is a version's.
+func versionFile(f formats.FileRef) formats.FileRef {
+	return formats.FileRef{Repo: f.Repo, Path: path.Join(f.Path, "x")}
+}
+
+// folderVersion is the version a folder holds and is named by, in a format whose versions are hashes; ok is false for every other folder.
+func folderVersion(id formats.ID, folder string) (formats.NameVersion, bool) {
+	f, ok := formats.Lookup(string(id))
+	if !ok || folder == "" || formats.CapabilitiesFor(id).VersionNamer == nil {
+		return formats.NameVersion{}, false
+	}
+	parent, last := path.Split(folder)
+	in := f.Classify(formats.Path{Path: path.Join(folder, "x")})
+	if in.Package == "" || in.Version != last || f.Classify(formats.Path{Path: path.Join(parent, "x")}).Version == last {
+		return formats.NameVersion{}, false
+	}
+	return formats.NameVersion{Name: in.Package, Version: last}, true
 }
 
 // Stored implements [authz.StoredPackages]: the view adapter of the repository's format says what a

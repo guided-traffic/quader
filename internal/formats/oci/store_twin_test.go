@@ -281,3 +281,32 @@ func (t *twin) HeldTags(_ context.Context, _ int64, name string) ([]string, erro
 	sort.Strings(out)
 	return out, nil
 }
+
+// ManifestTags reads the seeded tags (putTag) and the references of the seeded indexes as the port's statement does; the repository of the
+// answer is the one asked for.
+func (t *twin) ManifestTags(_ context.Context, of []rows.ManifestName, perManifest, _ int) ([]rows.ManifestTag, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.calls["ManifestTags"]++
+	var out []rows.ManifestTag
+	for _, m := range of {
+		holders := map[[32]byte]string{m.Digest: ""}
+		for k, refs := range t.refs {
+			for _, r := range refs {
+				if k.name != m.Name || r.Target != m.Digest || r.Platform == "" || r.Platform == rows.AttestationPlatform {
+					continue
+				}
+				if !slices.ContainsFunc(refs, func(o rows.Reference) bool { return o.Platform == r.Platform && o.Target != r.Target }) {
+					holders[k.digest] = r.Platform
+				}
+			}
+		}
+		n := 0
+		for tag, d := range t.l().tags[m.Name] {
+			if platform, ok := holders[d]; ok && n < perManifest {
+				out, n = append(out, rows.ManifestTag{ManifestName: m, Tag: tag, Platform: platform}), n+1
+			}
+		}
+	}
+	return out, nil
+}

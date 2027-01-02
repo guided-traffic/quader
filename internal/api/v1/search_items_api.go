@@ -429,11 +429,12 @@ func (s *Server) searchItems(r *http.Request) (Page[gen.FileHit], error) {
 	if err != nil {
 		return Page[gen.FileHit]{}, err
 	}
-	page, err := svc.Search(ctx, files.Caller{Access: acc, Subject: acc.Subject}, sc.repos, fs.sq)
+	caller := files.Caller{Access: acc, Subject: acc.Subject}
+	page, err := svc.Search(ctx, caller, sc.repos, fs.sq)
 	if err != nil {
 		return Page[gen.FileHit]{}, err
 	}
-	hits, err := s.fileHits(ctx, svc, sc, page.Hits, s.links(ctx))
+	hits, err := s.fileHits(ctx, svc, caller, sc, page.Hits, s.links(ctx))
 	if err != nil {
 		return Page[gen.FileHit]{}, err
 	}
@@ -448,7 +449,7 @@ func (s *Server) searchItems(r *http.Request) (Page[gen.FileHit], error) {
 // fileHits makes the rows of a page: the repository and format of each hit, on an endpoint with exposure rules those of the virtual
 // repository the caller searched it through (R-EP-018), its package and version (one statement for the page) and
 // its malware member (R-MAL-039, one read for the page).
-func (s *Server) fileHits(ctx context.Context, svc *files.Service, sc searchScope, page []items.Hit, links edge.Links) ([]gen.FileHit, error) {
+func (s *Server) fileHits(ctx context.Context, svc *files.Service, c files.Caller, sc searchScope, page []items.Hit, links edge.Links) ([]gen.FileHit, error) {
 	out := make([]gen.FileHit, len(page))
 	if len(page) == 0 {
 		return out, nil
@@ -470,9 +471,9 @@ func (s *Server) fileHits(ctx context.Context, svc *files.Service, sc searchScop
 	}
 	labels := make([]labelledFile, len(page))
 	for i, h := range page {
-		labels[i] = labelledFile{repo: sc.topo.Name(h.RepoID), path: h.Path, to: &out[i].Label}
+		labels[i] = labelledFile{repo: sc.topo.Name(h.RepoID), through: h.Addressed, path: h.Path, to: &out[i].Label}
 	}
-	if err := s.labelFiles(ctx, labels); err != nil {
+	if err := s.labelFiles(ctx, c, labels); err != nil {
 		return nil, err
 	}
 	return out, s.hitsMalware(ctx, sc, page, out)
@@ -570,7 +571,8 @@ func (s *Server) suggestFiles(ctx context.Context, sr suggestRequest) (*gen.File
 	if !isChecksum && sr.wants(kindPackage) {
 		sc.repos = slices.DeleteFunc(sc.repos, func(r files.SearchRepo) bool { return formatHasPackageNames(r.Repo.Format) })
 	}
-	page, err := svc.Search(ctx, files.Caller{Access: acc, Subject: acc.Subject}, sc.repos, fs.sq)
+	caller := files.Caller{Access: acc, Subject: acc.Subject}
+	page, err := svc.Search(ctx, caller, sc.repos, fs.sq)
 	if err != nil {
 		return nil, err
 	}
@@ -583,7 +585,7 @@ func (s *Server) suggestFiles(ctx context.Context, sr suggestRequest) (*gen.File
 	}
 	labels := make([]labelledFile, len(page.Hits))
 	for i, h := range page.Hits {
-		labels[i] = labelledFile{repo: sc.topo.Name(h.RepoID), path: h.Path, to: &out.Items[i].Label}
+		labels[i] = labelledFile{repo: sc.topo.Name(h.RepoID), through: h.Addressed, path: h.Path, to: &out.Items[i].Label}
 	}
-	return out, s.labelFiles(ctx, labels)
+	return out, s.labelFiles(ctx, caller, labels)
 }

@@ -2788,8 +2788,8 @@ format without versions ([Q-STOR-798](#q-stor-798--a-marks-read-is-the-row-or-th
 version's with `version` ([Q-STOR-803](#q-stor-803--a-file-carries-the-mark-of-its-version-and-every-mark-names-its-repository)).
 
 `pathNames` names the folders on the item's path whose own names are hashes, the item itself among them, each with `path` and with the
-`label` or the `revisedAt` of its entry in a listing (R-STOR-017); absent where every folder has a name of its own
-([Q-UI-143390](api-and-ui.md#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings)).
+`label`, the `revisedAt`, the `refs` and the `committedAt` of its entry in a listing (R-STOR-017); absent where every folder has a name of its
+own ([Q-UI-143390](api-and-ui.md#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings)).
 
 Folders return `kind: "folder"`, `explicit`, timestamps and the URL of their listing; they do not
 embed their children (R-STOR-017). Through a virtual repository the item of the serving member is returned, for every format: the local
@@ -2833,7 +2833,10 @@ Priority: **P1** · Covers: ART-028, ART-042
   folders carry no size or digests. A file a cleanup rule marked, or whose version it marked, carries `cleanup` as its read does
   (R-STOR-016, Q-STOR-798, Q-STOR-803). An entry whose own name is a hash carries what a person knows it by: a file, and the folder of a
   Conan package, a `label`; the folder of a Conan revision the revision's time as `revisedAt`
-  ([formats/conan.md](formats/conan.md) R-CONAN-027).
+  ([formats/conan.md](formats/conan.md) R-CONAN-027); the folder of a Hugging Face commit its branches and tags as `refs` and its time as
+  `committedAt` ([formats/huggingface.md](formats/huggingface.md) R-HF-014). A `label` that names other files, an image's manifest by its
+  tags, names only those the caller is listed on the same road
+  ([Q-UI-158560](api-and-ui.md#q-ui-158560--the-files-of-hugging-face-oci-and-ollama-name-a-commit-and-a-manifest-by-what-a-person-knows)).
 - `GET /files/{projectKey}/{repoKey}/{folder}/` answers with a directory index: HTML for `Accept: text/html`
   (every name HTML-escaped, every link written as `./` followed by the percent-encoded name so that
   a name such as `javascript:x` stays a relative path, the same CSP as R-STOR-012 without

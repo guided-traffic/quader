@@ -133,6 +133,50 @@ describe('The views of a repository\'s files (R-UI-223)', () => {
     expect(trail(loading).slice(5)).toEqual(['Recipe revision', 'package', 'Package', 'Package revision']);
   });
 
+  it("R-UI-283 a commit's folder and an image's manifest and parts are named by what a person knows in the rows and in the path, and the address and the copied path keep the hash", async () => {
+    const at = '2026-12-03T10:00:00Z';
+    const [commit, older, manifest, child, layer] = ['9a'.repeat(20), '1b'.repeat(20), ...['3f', '4e', '5d'].map((h) => `sha256:${h.repeat(32)}`)] as [string, string, string, string, string];
+    const refs: Item['pathNames'] = [{ path: `models/acme/tiny/${commit}`, refs: [{ name: 'main', kind: 'branch' }, { name: 'v1.0', kind: 'tag' }], committedAt: at }];
+    const folder = (path: string, format: string) =>
+      renderScreen(FolderView, {
+        inputs: { repository: 'web/files', path, format, filesAddress: 'https://quader.example.net/files/web/files' },
+        setup: (get) =>
+          (get(FilesApi) as FakeFilesApi).tree.set('web/files', [
+            { ...refs[0]!, kind: 'folder' },
+            { path: `models/acme/tiny/${older}`, kind: 'folder', committedAt: at },
+            { path: `web/app/_manifests/${manifest}`, kind: 'file', size: 900, label: '1.4.0, latest' },
+            { path: `web/app/_manifests/${child}`, kind: 'file', size: 700 },
+            { path: `web/app/_blobs/${layer}`, kind: 'file', size: 2048 },
+            { path: `web/app/_blobs/${manifest}`, kind: 'file', size: 4096 },
+          ]),
+      });
+    const buttons = (root: HTMLElement): (string | null)[] => [...root.querySelectorAll('tbody quader-hash-details button')].map((b) => b.getAttribute('aria-label'));
+    const dated = `Commit from ${formatTime(at, { part: 'stamp' })}`;
+    for (const [path, format, names, labels] of [
+      ['models/acme/tiny', 'huggingface', ['main, v1.0', dated], ['main, v1.0', dated]],
+      ['models/acme/tiny', 'generic', ['main, v1.0', dated], ['main, v1.0', dated]],
+      ['web/app/_manifests', 'oci', ['Manifest of 1.4.0, latest', 'Manifest of image web/app'], ['Manifest of 1.4.0, latest', 'Manifest of image web/app']],
+      ['web/app/_blobs', 'ollama', ['Part of image web/app', 'Part of image web/app'], ['Part of image web/app, 2.0\u00a0KiB', 'Part of image web/app, 4.0\u00a0KiB']],
+    ] as const) {
+      const { root } = await folder(path, format);
+      expect([...root.querySelectorAll('tbody .entry-name')].map((e) => text(e)), path).toEqual(names);
+      expect(buttons(root), path).toEqual(labels.map((l) => `Checksums of ${l}`));
+      expect(root.querySelector('tbody')!.textContent, path).not.toMatch(/[0-9a-f]{12}/);
+      expect(root.querySelector('tbody a.entry')!.getAttribute('href'), path).toMatch(/(?:[0-9a-f]{40}|sha256:[0-9a-f]{64})$/);
+    }
+
+    const head = async (path: string, over: Record<string, unknown>): Promise<HTMLElement> =>
+      (await renderScreen(FilesHead, { inputs: { repository: 'web/files', path, root: ['/x'], verb: 'Download', named: true, ...over } })).root;
+    const inCommit = await head(`models/acme/tiny/${commit}/onnx`, { format: 'huggingface', pathNames: refs });
+    expect([...inCommit.querySelectorAll('.seg > a, .here-name')].map((e) => text(e))).toEqual(['Files', 'models', 'acme', 'tiny', 'main, v1.0', 'onnx']);
+    const path = `web/app/_manifests/${manifest}`;
+    const ofManifest = await head(path, { format: 'oci', file: file({ repository: 'web/files', path, label: '1.4.0, latest' }) });
+    expect(text(ofManifest.querySelector('.here-name')!)).toContain('Manifest of 1.4.0, latest');
+    expect(ofManifest.querySelector('.files-trail')!.textContent).not.toContain(manifest);
+    ofManifest.querySelector<HTMLButtonElement>('quader-hash-details button')!.click();
+    await vi.waitFor(() => expect(document.querySelector('.hash-facts')?.textContent).toContain(manifest));
+  });
+
   it('R-GENERIC-018 an unlisted repository whose listing is refused says what it is in a calm sentence, without an error or a filter; a refusal elsewhere stays an error', async () => {
     const refused = (unlisted: boolean) =>
       renderScreen(FolderView, {

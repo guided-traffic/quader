@@ -228,7 +228,7 @@ interface Chip extends ListChip {
                   ><a class="hit-folder" [routerLink]="folderLink(h)" [attr.aria-label]="folderLabel(h)"
                     ><span class="material-icons" aria-hidden="true">folder</span><span class="hit-folder-text">{{ folder ? folder + '/' : '/' }}</span></a
                   ><span class="hit-size">&ngsp;·&ngsp;{{ size(h.size) }}</span
-                  >@if (h.label) {&ngsp;<quader-hash-details [hashes]="realName(h)" [label]="realNameOf(title(h))" />}@if (h.package; as p) {<span class="hit-package"
+                  >@if (title(h) !== h.name) {&ngsp;<quader-hash-details [hashes]="realName(h)" [label]="realNameOf(title(h))" />}@if (h.package; as p) {<span class="hit-package"
                       >&ngsp;·&ngsp;<a [routerLink]="versionLink(h)">{{ p.name }}&nbsp;{{ p.version }}</a></span
                     >}</span
                 >
@@ -402,7 +402,7 @@ export class SearchFiles {
 
   /** The hit's name, or what a file its upstream names by a content address is built for (Q-UI-2625). */
   protected title(h: FileHit): string {
-    return h.label ? fileTitle(h.path, h.label) : h.name;
+    return fileTitle(h.path, h.label);
   }
   protected readonly realNameOf = realNameOf;
   protected realName(h: FileHit): HashFact[] {

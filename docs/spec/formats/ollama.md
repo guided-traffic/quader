@@ -235,6 +235,9 @@ trash can's cases in [trash_test.go](../../../internal/formats/ollama/trash_test
 - A name has exactly two segments, so the layout's folder is always the third and never meets a name, though a part may start with `_`. A package is a name, a version a tag whose lead item is its tag
   item (R-STOR-039). A blob is stored once, whatever names, repositories and formats hold it (R-STOR-005): the GGUF that a
   Hugging Face remote, an Ollama remote and an OCI repository fetched is one object.
+- **The names of the files** ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail), Q-UI-158560): in the files browser the manifest of a
+  model or a list is named by the tags its caller is listed, every other file named by a digest by its model (`FileNames` of
+  [file_names.go](../../../internal/formats/ollama/file_names.go)).
 - **Tables** (data port `internal/formatdata/ollama`, migration of OL-1):
 
 ```sql

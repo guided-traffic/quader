@@ -147,6 +147,7 @@ import { cargoCrate, cargoMacro, cargoRepos } from './cargo';
 import { gemFile, rubygemsGem, rubygemsRacc, rubygemsRails, rubygemsRepos, rubygemsTeamGem, rubygemsUpload } from './rubygems';
 import { composerAbandoned, composerPackage, composerPlugin, composerRepos, composerUploadArchive } from './composer';
 import { conanCachedPackage, conanChannel, conanDeleteWalk, conanDeprecated, conanFilesFolder, conanFilesWalk, conanGone, conanLocalPackage, conanNativeRepos, conanRecipe, conanRepos, conanRevisionsWalk, conanTrash, conanUnchecked } from './conan';
+import { huggingFaceFilesWalk, ociFilesWalk } from './hash-files';
 import { hexCached, hexPackage, hexRepos, hexUpload, hexUploadBytes } from './hex';
 import { pubArchive, pubDiscontinued, pubLongName, pubPackage, pubPath, pubRepos, pubUpload } from './pub';
 import { vsxDeprecated, vsxExtension, vsxFile, vsxOwn, vsxOwnFile, vsxRepos } from './vsx';
@@ -8709,7 +8710,10 @@ export const screens: readonly Screen[] = [
   // An npm version's file with its Download and its acts, in German too: the longest labels of the row (FU-7's leftover).
   { id: 'files-file-claimed', path: `${P}/repositories/${cachedSources.npmCache}/files/${cachedNpm.name}/-/${cachedNpm.name}-${cachedNpm.version}.tgz`, kinds: ['power'], walk: claimedFile, only: narrowAndWide, de: true },
   { id: 'files-npm-file', path: `${P}/repositories/npm-internal/files/@acme/ui-kit/-/ui-kit-1.1.0.tgz`, kinds: owners, de: true },
-  { id: 'files-oci', path: `${P}/repositories/images/files`, kinds: ['plain'] },
+  // The files whose names are hashes, by what a person knows (R-UI-283, Q-UI-158560, hash-files.ts): an image's manifests and parts, a
+  // model's commits. An Ollama repository's show the same words.
+  { id: 'files-oci', path: `${P}/repositories/images/files`, kinds: ['plain'], walk: ociFilesWalk, de: true },
+  { id: 'files-huggingface', path: `${O}/repositories/${hfModel.key}/files/models/${model.id}`, kinds: ['plain'], walk: huggingFaceFilesWalk, de: true },
   // A file of a system repository (R-UI-193): what only an administrator reaches.
   {
     id: 'files-system',

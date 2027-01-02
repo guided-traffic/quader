@@ -320,7 +320,7 @@ export function liveGroups(input: LiveInput): SearchGroup[] {
         id: `live-f-${f.project}/${f.repository}/${f.path}`,
         area: 'main',
         kind: 'file',
-        label: f.label ? fileTitle(f.path, f.label) : f.name,
+        label: fileTitle(f.path, f.label),
         secondary: `${f.project} / ${f.repository}`,
         icon: iconOf('file'),
         literal: true,

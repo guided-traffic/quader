@@ -135,3 +135,46 @@ SELECT e.path::text, e.blob_sha256::bytea
    AND e.blob_sha256 IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM items x WHERE x.repo_id = e.repo_id AND x.path = e.path AND x.kind = 'file' AND x.trashed_at IS NULL)
  ORDER BY 1;
+
+-- name: OCIManifestTags :many
+-- The live tags that lead to each given manifest (the three arrays name one each by their place: the repository's qualified name, the image
+-- name and the digest): what a screen names a manifest by (R-OCI-007, R-UI-283). A row with an empty platform is a tag of the manifest
+-- itself; one with a platform a tag of an index that lists it for that platform, left out where the index lists another manifest for the same
+-- platform too, which the words would not tell apart. Local tags by the content of their items, a remote's by its stored tag documents; an
+-- attachment tag names nothing. Numbered tags come first, then the newest, at most max_tags per manifest and max_rows in all, the first of
+-- each manifest before the second of any. Read by the digests: items_blob, remote_cache_entries_tag_digest and oci_references_target.
+WITH asked AS MATERIALIZED (
+    SELECT DISTINCT k.repo, pr.id AS repo_id, k.name, k.digest
+      FROM (SELECT unnest(sqlc.arg(repos)::text[]) AS repo, unnest(sqlc.arg(names)::text[]) AS name, unnest(sqlc.arg(digests)::bytea[]) AS digest) k
+      JOIN project rp ON rp.key = split_part(k.repo, '/', 1)
+      JOIN repositories pr ON pr.project_id = rp.id AND pr.key = split_part(k.repo, '/', 2)
+     WHERE pr.format = 'oci'
+), holder AS MATERIALIZED (
+    SELECT a.repo, a.repo_id, a.name, a.digest, a.digest AS tagged, ''::text AS platform FROM asked a
+    UNION ALL
+    SELECT a.repo, a.repo_id, a.name, a.digest, r.manifest, r.platform
+      FROM asked a
+      JOIN oci_references r ON r.repo_id = a.repo_id AND r.name = a.name AND r.target = a.digest AND r.kind = 'manifest'
+     WHERE r.platform <> '' AND r.platform <> 'unknown/unknown'
+       AND NOT EXISTS (SELECT 1 FROM oci_references t
+                        WHERE t.repo_id = r.repo_id AND t.name = r.name AND t.manifest = r.manifest AND t.platform = r.platform
+                          AND t.target <> r.target)
+), named AS (
+    SELECT h.repo, h.name, h.digest, h.platform, substr(i.path, length(h.name) + 8)::text AS tag, i.modified_at AS at
+      FROM holder h
+      JOIN items i ON i.blob_sha256 = h.tagged AND i.repo_id = h.repo_id AND i.parent_path = h.name || '/_tags'
+                  AND i.kind = 'file' AND i.trashed_at IS NULL
+    UNION ALL
+    SELECT h.repo, h.name, h.digest, h.platform, e.tag::text, e.fetched_at
+      FROM holder h
+      JOIN remote_cache_entries e ON e.repo_id = h.repo_id AND e.tag_name = h.name AND e.blob_sha256 = h.tagged
+                                 AND e.tag_name IS NOT NULL AND e.kind = 'metadata' AND e.variant = ''
+)
+SELECT t.repo::text AS repo, t.name::text AS name, t.digest::bytea AS digest, t.platform::text AS platform, t.tag::text AS tag
+  FROM (SELECT n.*, row_number() OVER (PARTITION BY n.repo, n.name, n.digest
+                                       ORDER BY n.platform <> '', n.tag !~ '^v?[0-9]+(\.[0-9]+)*(-|$)', n.at DESC, n.tag, n.platform) AS place
+          FROM named n
+         WHERE n.tag !~ '^sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$') t
+ WHERE t.place <= sqlc.arg(max_tags)::bigint
+ ORDER BY t.place, t.repo, t.name, t.digest
+ LIMIT sqlc.arg(max_rows)::int;

@@ -1,4 +1,4 @@
-import { PathName, folderHashes, folderWords, itemTitle, recipeOf } from './folder-names';
+import { PathName, folderHashes, folderWords, itemTitle, packageOf } from './folder-names';
 import { formatTime } from './time-format';
 
 // What the browser names the folders of a Conan repository by, whose own names are hashes (R-UI-283, Q-UI-143390). Pure functions, no data.
@@ -64,8 +64,38 @@ describe('A folder named by a hash is named by what a person knows (R-UI-283)', 
     expect(folderHashes(`${revision}/export`, 'conan').map((h) => h.value)).toEqual([rrev]);
     expect(folderHashes('acme/1.0.0/_/_', 'conan')).toEqual([]);
     expect(folderHashes(binary, 'generic')).toEqual([]);
-    expect(recipeOf(`${binary}/${prev}`, 'conan')).toBe('acme/1.0.0');
-    expect(recipeOf(`acme/1.0.0/team/stable/${rrev}`, 'conan')).toBe('acme/1.0.0@team/stable');
-    expect(recipeOf('acme/1.0.0', 'conan')).toBeNull();
+    expect(packageOf(`${binary}/${prev}`, 'conan')).toBe('acme/1.0.0');
+    expect(packageOf(`acme/1.0.0/team/stable/${rrev}`, 'conan')).toBe('acme/1.0.0@team/stable');
+    expect(packageOf('acme/1.0.0', 'conan')).toBeNull();
+  });
+
+  it("R-UI-283 a commit's folder is named by its branches and tags, else its date, in its repository and in a generic virtual one, and its hash is a detail", () => {
+    const commit = '9a04e1'.repeat(7).slice(0, 40);
+    const model = 'models/acme/tiny';
+    const folder = `${model}/${commit}`;
+    const refs = [{ name: 'main', kind: 'branch' }, { name: 'v1.0', kind: 'tag' }] as const;
+    const tagged: PathName = { path: folder, refs, committedAt: at };
+    const dated = `Commit from ${formatTime(at, { part: 'stamp' })}`;
+    for (const format of ['huggingface', 'generic']) {
+      expect(folderWords(folder, tagged, format), format).toBe('main, v1.0');
+      expect(folderWords(folder, { committedAt: at }, format), format).toBe(dated);
+      expect(folderWords(`${folder}/onnx`, undefined, format), format).toBeNull();
+      expect(folderHashes(`${folder}/onnx/model.onnx`, format, [tagged]).map((h) => [h.label, h.value]), format).toEqual([['Commit hash', commit]]);
+      expect(itemTitle({ path: folder, pathNames: [tagged] }, format), format).toBe('acme/tiny, main, v1.0');
+      expect(itemTitle({ path: `${folder}/onnx/model.onnx`, pathNames: [tagged] }, format), format).toBe('onnx/model.onnx in acme/tiny, main, v1.0');
+      expect(packageOf(folder, format, [tagged]), format).toBe('acme/tiny');
+    }
+    // Nothing names the commit, or the answer is not there yet; a model without an organization and a dataset have the same layout.
+    for (const path of [folder, `models/tiny/${commit}`, `datasets/acme/tickets/${commit}`]) {
+      expect([undefined, null].map((named) => folderWords(path, named, 'huggingface')), path).toEqual(['Commit', 'Commit']);
+      expect(folderWords(path, undefined, 'generic'), path).toBeNull();
+    }
+    expect(folderWords(model, undefined, 'huggingface')).toBeNull();
+    expect(packageOf(model, 'huggingface')).toBeNull();
+  });
+
+  it('R-UI-283 the digest an image\'s file is named by is its detail', () => {
+    const digest = `sha256:${'a1'.repeat(32)}`;
+    expect(folderHashes(`web/app/_blobs/${digest}`, 'oci').map((h) => [h.label, h.value])).toEqual([['Digest', digest]]);
   });
 });

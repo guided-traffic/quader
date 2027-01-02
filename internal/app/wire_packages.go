@@ -6,8 +6,12 @@ import (
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formathost"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/packages/readme"
 	"github.com/guided-traffic/quader/internal/packages/view"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -71,6 +75,31 @@ func (a *App) fileNames() v1.FileNamer {
 		return nil // no interface around a nil pointer
 	}
 	return v
+}
+
+// folderVersions is what names the folders named by a commit in the answers that list files (R-UI-283): the formats whose versions are
+// hashes, over the repositories of the replica's snapshot; nil in a role without them.
+func (a *App) folderVersions() v1.FolderVersioner {
+	views, repos := part[formatPortsArea](a.parts).views, part[repositoryArea](a.parts).reader
+	if views == nil || repos == nil {
+		return nil
+	}
+	return folderVersions{views: views, repos: repos}
+}
+
+type folderVersions struct {
+	views *formathost.ViewAdapters
+	repos repository.Reader
+}
+
+func (v folderVersions) FolderVersions(ctx context.Context, folders []formats.FileRef, shown formats.Shown) (map[formats.FileRef]formats.VersionName, error) {
+	return v.views.FolderVersions(ctx, func(ctx context.Context, name qname.Repo) (formats.RepoRef, bool, error) {
+		r, err := v.repos.ByName(ctx, name)
+		if errs.KindOf(err) == errs.NotFound {
+			return formats.RepoRef{}, false, nil
+		}
+		return formats.RepoRef{ID: r.NumericID(), Name: r.Name, Class: r.Class, Format: formats.ID(r.Format)}, err == nil, err
+	}, folders, shown)
 }
 
 // folderTimes is what tells the folders named by a revision's hash apart (R-UI-283): the item store, nil in a role without it.

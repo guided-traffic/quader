@@ -134,6 +134,10 @@ type Store interface {
 	// document. A path that holds no tag is absent. The removal of a manifest takes its attachment tags and what they point at
 	// (signatures.md R-SIG-025).
 	TagTargets(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string][32]byte, error)
+	// ManifestTags reads, in one statement, the live tags that lead to each of the manifests (R-UI-283): its own, and with the platform those
+	// of an index that lists it, and no other manifest, for that platform. The numbered tags first, then the newest; at most perManifest of
+	// one and limit in all. A tag of a remote is its stored tag document's.
+	ManifestTags(ctx context.Context, of []rows.ManifestName, perManifest, limit int) ([]rows.ManifestTag, error)
 	// HeldTags reads the tags of an image name a remote repository holds (its stored tag documents), in byte order: the tags list the
 	// remote serves keeps them when the upstream's list no longer names them (R-OCI-024, repositories-and-proxy.md Q-REPO-494).
 	HeldTags(ctx context.Context, repoID int64, name string) ([]string, error)

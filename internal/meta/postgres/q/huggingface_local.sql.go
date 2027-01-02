@@ -187,6 +187,75 @@ func (q *Queries) HuggingFaceLocalCommit(ctx context.Context, arg HuggingFaceLoc
 	return items, nil
 }
 
+const huggingFaceLocalCommitNames = `-- name: HuggingFaceLocalCommitNames :many
+SELECT c.package::text AS package, c.commit_id::text AS commit_id, COALESCE(pv.attributes ->> 'committedAt', '')::text AS committed_at,
+       pv.created_at, COALESCE(r.name, '')::text AS name, COALESCE(r.kind, '')::text AS kind
+  FROM (SELECT DISTINCT unnest($1::text[]) AS package, unnest($2::text[]) AS commit_id) x
+  JOIN huggingface_commits c ON c.repo_id = $3::bigint AND c.package = x.package AND c.commit_id = x.commit_id
+  JOIN package_versions pv ON pv.id = c.version_id AND pv.trashed_at IS NULL
+  LEFT JOIN LATERAL (
+       SELECT n.name, n.kind, row_number() OVER (ORDER BY (n.kind = 'branch' AND n.name = $4::text) DESC, n.kind, n.name) AS place
+         FROM huggingface_refs n
+        WHERE n.version_id = c.version_id
+        ORDER BY place
+        LIMIT $5::int) r ON true
+ ORDER BY c.package, c.commit_id, r.place
+`
+
+type HuggingFaceLocalCommitNamesParams struct {
+	Packages      []string
+	Commits       []string
+	RepoID        int64
+	DefaultBranch string
+	MaxRefs       int32
+}
+
+type HuggingFaceLocalCommitNamesRow struct {
+	Package     string
+	CommitID    string
+	CommittedAt string
+	CreatedAt   pgtype.Timestamptz
+	Name        string
+	Kind        string
+}
+
+// What names the given live commits (package and commit, by position): each one's time, the one its version recorded, else when it was
+// made, and at most max_refs of the branches and tags on it, the default branch first and then by kind and name (R-HF-014, api-and-ui.md
+// R-UI-283). A commit no name names has one row with an empty name. One statement for the folders of a page: a commit by its unique key, its
+// names by huggingface_refs_version.
+func (q *Queries) HuggingFaceLocalCommitNames(ctx context.Context, arg HuggingFaceLocalCommitNamesParams) ([]HuggingFaceLocalCommitNamesRow, error) {
+	rows, err := q.db.Query(ctx, huggingFaceLocalCommitNames,
+		arg.Packages,
+		arg.Commits,
+		arg.RepoID,
+		arg.DefaultBranch,
+		arg.MaxRefs,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HuggingFaceLocalCommitNamesRow{}
+	for rows.Next() {
+		var i HuggingFaceLocalCommitNamesRow
+		if err := rows.Scan(
+			&i.Package,
+			&i.CommitID,
+			&i.CommittedAt,
+			&i.CreatedAt,
+			&i.Name,
+			&i.Kind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const huggingFaceLocalCommitViews = `-- name: HuggingFaceLocalCommitViews :many
 SELECT c.version_id, c.summary, COALESCE(r.name, '')::text AS name, COALESCE(r.kind, '')::text AS kind
   FROM huggingface_commits c
