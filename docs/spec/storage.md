@@ -3030,7 +3030,7 @@ Q-ANS-156, Q-ANS-157).
 Built: Conan's closure and copier ([formats/conan.md](formats/conan.md) R-CONAN-015); the closure question carries the
 path the copy names and the target ([Q-ARCH-1403](architecture.md#q-arch-1403--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to)),
 so a path inside a Conan version copies the revisions at and below it; every other format's version goes whole.
-Out of a Conan remote the copy has the files a held revision lacks fetched, the way of LO-111 below, by the path the format serves a
+Out of a Conan remote the copy has the files a held revision lacks fetched, by the path the format serves a
 stored file at (Q-CONAN-57), after the upstream's own list of them
 ([Q-STOR-36070](#q-stor-36070--a-copy-out-of-a-remote-reads-the-upstreams-list-first-and-takes-the-documents-its-format-names)).
 
@@ -10331,7 +10331,7 @@ the merged files are its own and cannot be rendered per request.
 
 **Choice:** (a).
 
-**Rationale:** a virtual repository accepts generated items from the publication port and from nothing else (T-17's plan, WP8). The
+**Rationale:** a virtual repository accepts generated items from the publication port and from nothing else. The
 development agent would revisit it if a second format needed a stored merged document.
 
 **Applied in the spec:** R-STOR-003 (above), R-STOR-028 (the summary lists a virtual repository that holds generated items; built with the virtual class).
@@ -10531,7 +10531,7 @@ store, what a publication records, and how R-STOR-018 keeps a client from deleti
 **Choice:** (a). A path that holds a client's file takes the new content and becomes generated; a path in `remove` that holds a client's file is
 left alone; an identical blob changes only `modified_at`, which the caller sets (the `Release` date), and `updated_at`; a zero `ModifiedAt` is
 the transaction's time. `Publish` takes the repository it is given whatever its class: that a virtual repository accepts generated items from
-this port and from nothing else is the virtual class's rule (T-17 WP8), whose seam is this port. A client's upload to a path that holds a
+this port and from nothing else is the virtual class's rule, whose seam is this port. A client's upload to a path that holds a
 generated item and a client's delete of a subtree that holds one answer 409 `generated_item` (checked in the link step and in the delete's
 request and removing transaction), unless the generated item belongs to a version whose lead item the same delete takes (ADR-484); a
 companion committed as `Generated` replaces it as before.
@@ -10544,7 +10544,7 @@ publications.
 
 ### Q-STOR-215 · The storage summary counts the generated items of a virtual repository and lists the repository
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class of the Debian format (T-17 WP8).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a Debian virtual repository holds the generated items of its merged indexes (Q-STOR-180). R-STOR-028 said that virtual repositories hold no items
 and are not listed.
@@ -11186,8 +11186,8 @@ without an id names (`default`, R-STOR-050), but neither its bucket nor its pref
 |---|---|---|---|
 | (a) The migration writes the row `default` with an empty bucket, which no configured connection can have, and a copy per blob whose name lacks the prefix; the first replica that configures `default` binds the row to its element and writes its prefix in front of the names (chosen) | One `UPDATE` at the first start | Every existing blob is readable at once, whatever prefix the installation used | A row of the migration that only one start completes |
 | (b) The copies with the prefix `quader` assumed | No bind | Simple | An installation with another prefix reads nothing and marks every blob missing |
-| (c) No copies; the orphan sweep adopts the objects (R-STOR-026) | No migration of data | Uses the general mechanism | Every blob is unreadable until the sweep of package B has run over the bucket |
-| (d) No data kept: the installations are reset | Nothing to build | The rule of no backward compatibility | The owner's playground and the development stacks lose their content for no reason the code needs |
+| (c) No copies; the orphan sweep adopts the objects (R-STOR-026) | No migration of data | Uses the general mechanism | Every blob is unreadable until the sweep has run over the bucket |
+| (d) No data kept: the installations are reset | Nothing to build | The rule of no backward compatibility | The development stacks lose their content for no reason the code needs |
 
 **Choice:** (a). **Rationale:** the copies say what was true before the migration (one connection held every blob), and only the prefix is
 missing, which the first start knows. A blob in state `deleting` keeps its claim on its copy, and one whose object collection already
@@ -11262,7 +11262,7 @@ check` report results without an exit code.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `capabilities.serverSideCopyFrom` maps the id of each other connection on the same endpoint to the result, with `checkedAt` beside the four flags of R-STOR-061; the reasons are `not_found`, `unavailable` (a transient error or an open circuit) and `size`; `check` exits `5` when a check that is not optional failed and `2` for a usage or configuration error, and a missing capability is reported `absent`, not failed (chosen) | Names fixed in code | The API of package F and the alerts read fixed names; the check's exit codes are the operator commands' (R-BAK-013) | — |
+| (a) `capabilities.serverSideCopyFrom` maps the id of each other connection on the same endpoint to the result, with `checkedAt` beside the four flags of R-STOR-061; the reasons are `not_found`, `unavailable` (a transient error or an open circuit) and `size`; `check` exits `5` when a check that is not optional failed and `2` for a usage or configuration error, and a missing capability is reported `absent`, not failed (chosen) | Names fixed in code | The API and the alerts read fixed names; the check's exit codes are the operator commands' (R-BAK-013) | — |
 | (b) A list of pairs; one reason per error code | — | — | Unbounded label values; two shapes for one fact |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-035, R-STOR-055, R-STOR-061; code: `blob.Capabilities`, `blob/metrics.go`,
@@ -11307,7 +11307,7 @@ copy whose source was marked between the read and the record would otherwise lea
 |---|---|---|---|
 | (a) The record locks the blob as a mark does, finds it live, refuses a record later than the insert bound after the write, leaves a copy row claimed for deletion, writes the copy `present` (`PutBlobCopy`, Q-STOR-253), deletes the queue row, stamps the source of a streamed copy verified and sets the blob `ok` (chosen) | One transaction of six statements | The derivation holds after every record; the stream's read of its source is not lost evidence | The lock waits for a commit's `FOR SHARE` of the same blob for those statements |
 | (b) `FOR SHARE` as written, no derivation | The commit's lock | Never waits for a commit | A blob marked meanwhile stays damaged beside a present copy until its next mark |
-| (c) `FOR SHARE`, and the scrub derives again | Leave it to package D | — | Ties a statement's correctness to another job's period |
+| (c) `FOR SHARE`, and the scrub derives again | Leave it to the scrub | — | Ties a statement's correctness to another job's period |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-056 (recording); code: [queue.go](../../internal/blob/reconcile/queue.go) `run.record`.
 
