@@ -1243,7 +1243,7 @@ image:
 trivy:
   image: registry.example.com/mirror/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36   # example: the default's digest under the mirror's name
 clamav:
-  image: registry.example.com/mirror/clamav/clamav-debian:1.5.5_base@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7   # example
+  image: registry.example.com/mirror/clamav/clamav-debian:1.5.5_base@sha256:393e35d9bfa0bad89732073c2cff6d9ea73a31bb80d85207672b26fbf29c02de   # example
 global:
   imagePullSecrets: [{name: registry-pull}]   # example; reaches every container of every pod, the init container trivy included
 ```

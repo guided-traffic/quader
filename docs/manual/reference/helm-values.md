@@ -315,7 +315,7 @@ The analysis of container images for the worker's image scanning with Trivy, \<f
 
 | Value | Default and description |
 |---|---|
-| `clamav.image` | `docker.io/clamav/clamav-debian:1.5.5_base@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7`; the CLAMAV\_IMAGE of tools/versions.env, which a chart test holds it to: ClamAV's own multi-arch image without a database |
+| `clamav.image` | `docker.io/clamav/clamav-debian:1.5.5_base@sha256:393e35d9bfa0bad89732073c2cff6d9ea73a31bb80d85207672b26fbf29c02de`; the CLAMAV\_IMAGE of tools/versions.env, which a chart test holds it to: ClamAV's own multi-arch image without a database |
 | `clamav.pullPolicy` | `IfNotPresent` |
 
 </details>
