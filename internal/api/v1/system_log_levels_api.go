@@ -14,8 +14,9 @@ import (
 // components with their configured levels from the answering replica's logging, and the override stored in system_state behind
 // internal/sysstate, which every replica's follower puts in force. Read for settings:read, written for settings:write (Q-API-544).
 
-func overrideBody(o sysstate.LogLevelOverride) gen.LogLevelOverride {
-	out := gen.LogLevelOverride{Levels: map[string]gen.LogLevelOverrideLevels{}, ExpiresAt: o.ExpiresAt.UTC(), SetAt: o.SetAt.UTC(), SetBy: o.SetBy}
+// overrideBody is the stored override; who set it is told where names is set (internalCaller, Q-API-15270).
+func overrideBody(o sysstate.LogLevelOverride, names bool) gen.LogLevelOverride {
+	out := gen.LogLevelOverride{Levels: map[string]gen.LogLevelOverrideLevels{}, ExpiresAt: o.ExpiresAt.UTC(), SetAt: o.SetAt.UTC(), SetBy: nameFor(names, o.SetBy)}
 	for c, l := range o.Levels {
 		out.Levels[c] = gen.LogLevelOverrideLevels(l)
 	}
@@ -43,7 +44,7 @@ func (s *Server) GetLogLevels(w http.ResponseWriter, r *http.Request) {
 		out.Components = append(out.Components, gen.LogComponent{Name: c, Level: gen.LogComponentLevel(configured[c])})
 	}
 	if active {
-		body := overrideBody(o)
+		body := overrideBody(o, internalCaller(r.Context()))
 		out.Override = &body
 	}
 	writeJSON(w, r, http.StatusOK, out)
@@ -76,7 +77,7 @@ func (s *Server) PutLogLevelOverride(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, overrideBody(out))
+	writeJSON(w, r, http.StatusOK, overrideBody(out, internalCaller(r.Context())))
 }
 
 // DeleteLogLevelOverride implements DELETE /api/v1/system/log-levels/override (R-OPS-012).

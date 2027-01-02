@@ -2081,7 +2081,11 @@ A profile:
 *(example)* Every member of `figures` is present in an answer; `null` is unlimited. A write sends `key` (create only), `name`,
 `description` and `figures`; a figure missing from a write is `null`. `usedBy`, `builtin`, `version` and the times are read-only. An Owner
 without `limits:read` gets `usedBy`, `createdBy` and `updatedBy` as `null`
-([Q-LIM-663](#q-lim-663--a-profiles-use-and-authors-are-for-a-holder-of-limitsread)).
+([Q-LIM-663](#q-lim-663--a-profiles-use-and-authors-are-for-a-holder-of-limitsread)). Who wrote a profile, the settings, a project's maximum
+or a rule of the installation or of a Bastion, and who lifted a block there, is told to an internal account only
+([Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only));
+a rule, a ceiling and a block of a project or its repository name them to an internal account and to the project's Owner. The note of a rule
+follows the same rule.
 
 ### R-LIM-032 · Assignments and ceilings API
 Priority: **MVP** · Covers: BEYOND-030

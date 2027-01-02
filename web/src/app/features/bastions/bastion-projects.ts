@@ -119,7 +119,9 @@ export function distributedNote(repositories: number): string {
               </td>
               <td>
                 <quader-time-ago [at]="p.allowedAt" absolute="title" />
-                <span class="secondary" translate="no">{{ p.allowedBy }}</span>
+                @if (p.allowedBy; as by) {
+                  <span class="secondary" translate="no">{{ by }}</span>
+                }
               </td>
               @if (canWrite()) {
                 <td class="actions">

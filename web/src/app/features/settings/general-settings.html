@@ -335,8 +335,8 @@
             <ng-container i18n="@@general.mode.since">Since</ng-container>&ngsp;<time [attr.datetime]="m.since">{{ m.since | time }}</time>
           }
           @if (m.by) {
-            <ng-container i18n="@@general.mode.by">by</ng-container>&ngsp;<span translate="no" [attr.title]="m.by">{{ person(m.by) }}</span>.
-          }
+            &ngsp;<ng-container i18n="@@general.mode.by">by</ng-container>&ngsp;<span translate="no" [attr.title]="m.by">{{ person(m.by) }}</span>.
+          } @else if (m.since) {.}
         } @else {
           <span class="ok">
             <span class="material-icons" aria-hidden="true">check_circle</span>

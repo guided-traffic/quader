@@ -16269,3 +16269,14 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Render, `copy-helm-provenance` | the note in the dry run's report and in the copy's | part of its leg of `ui-layout` | none | one screen of the renders |
 
 With 25 formats the same: it is one format's capability.
+
+## 1105. What the audience of a setting's editor adds (SRF-EDITORNAME-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `ASettingNamesWhoKeepsItToInternalCallersOnly`: fourteen answers for four callers; `AProjectsLimitNamesItsWriterToItsOwner`: four answers for the same callers as Owner of no, another and that project; `ANoteThatIsWithheldOutlivesAWrite` | 0.02 s | literals | none measurable |
+| Unit, web | `limit-rules.spec.ts`: one rule whose note is withheld, its dialog and a save | 31 ms | literals | none measurable |
+
+With 25 formats the same: a setting of the installation has no format.

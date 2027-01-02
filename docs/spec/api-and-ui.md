@@ -11555,7 +11555,8 @@ One component (`<quader-limit-rules>`) lists the rules of a place and is used at
     a field whose value the person changed is an override and has a link **Use the profile's value**. An empty field reads
     "Unlimited"; emptying a field of a limited figure overrides it to unlimited. A rule writes only the figures that differ from the
     profile.
-  - **Note (optional)**.
+  - **Note (optional)**. Where the API withholds the note (Q-API-15270), the field is empty with the help "You do not see the note of this
+    rule. Left empty, it stays as it is."
   - At a project or a repository, for a caller without `limits:write`: a line under the profile names the cap, "You can set up to
     the instance's values for this caller, or up to the project's maximum (Technical)", and a `422 limit_above_maximum` marks each
     named field with its cap ("At most 30 GB per hour here").
@@ -39158,8 +39159,8 @@ Status: **Decided by the development agent on 2026-11-27** (W-37 P4).
 
 Title "Acknowledge the damaged copy?", the copy (connection, short digest, bytes) and when and how it was found, one sentence that it
 repairs nothing and the finding stays open until its copy is written again, found again or deleted, and an optional note with its hint
-("at most 500 characters. Every reader of this page sees it."); **Acknowledge** and **Cancel**. A second acknowledgement opens with the note
-before. **Applied in the spec:** R-UI-265.
+("at most 500 characters. Internal accounts that read this page see it."); **Acknowledge** and **Cancel**. A second acknowledgement opens
+with the note before, for who is told it (Q-API-15270). **Applied in the spec:** R-UI-265.
 
 ### Q-UI-1608 · The empty sentences
 
@@ -50393,6 +50394,36 @@ version's state, and a refusal kept on one endpoint made another answer **not fo
 **Choice:** (a). An endpoint is configuration, so a row's name may outlive it: the job deletes such a row.
 
 **Applied in the spec:** R-API-087.
+
+### Q-API-15270 · Who keeps a setting of the installation is told to an internal caller only
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-EDITORNAME-1) — selected from the options below; it stands until the
+owner objects. Tests: the unit tests `ASettingNamesWhoKeepsItToInternalCallersOnly`, `AProjectsLimitNamesItsWriterToItsOwner` and
+`ANoteThatIsWithheldOutlivesAWrite` of [release_names_test.go](../../internal/api/v1/release_names_test.go).
+
+Context: `settings:read`, `endpoints:read` and `limits:read` can be held by an external auditor or administrator, a project's Owner, who
+can be external, reads its project's maximum, and every signed-in account reads the maintenance mode. The settings name the accounts that
+administer the installation.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As the signature settings ([Q-SIG-139600](signatures.md#q-sig-139600--the-words-and-names-in-the-signature-settings-are-told-to-an-internal-caller-only)): to an internal caller at the main installation's own door, `null` for every other (chosen) | One rule for every settings page; no role changes it | An external administrator reads `null` for its own change |
+| (b) To every holder of the permission | No code | One settings page withholds what the next one tells |
+| (c) As (a), for the records of access too: role bindings, policies, CI mappings and delegations, technical tokens | The widest | Their matter is the accounts: who may read them is told the accounts anyway, and a mapping or a grant is judged by who made it |
+
+**Choice:** (a), for `updatedBy` of the malware scan's, the download links' and the limits' settings, of a limit profile and of a project's
+maximum; `changedBy` of the offline switch; `setBy` of the log levels' override; `by` of the maintenance mode; who acknowledged a storage
+finding, and the note; `createdBy` and `updatedBy` of an exposure rule, a limit
+profile and a limit of the installation or a Bastion, and that limit's note; `allowedBy` of a project a Bastion may distribute; `liftedBy` of a block of the
+installation or a Bastion. What is a project's own keeps its names for an internal caller and for the project's Owner:
+its limits with their notes, its ceilings and blocks; its cleanup, delivery and claim rules keep them for who may read those. A replace of a
+limit by a caller who reads `null` for its note keeps the note, unless it sends another. The note a built-in limit is shipped with is
+Quader's own text and is told to every reader until the limit's first change. The records of access keep theirs for who may read them, as
+[Q-AUTHZ-1142](authorization.md#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller) does for `policies:read`. The offline
+switch's reason stays for every reader: it says why the installation is offline, and a write replaces it. **Applied in the spec:** R-MAL-019,
+R-STOR-014, R-STOR-111, R-REPO-031, R-OPS-012, R-OPS-024, R-EP-016, R-BAS-134, R-LIM-031 to R-LIM-033, R-UI-179. Code: `nameFor` of
+[malware_controller_api.go](../../internal/api/v1/malware_controller_api.go), `toldAuthors` of
+[limits_api.go](../../internal/api/v1/limits_api.go).
 
 ### Q-API-20901 · A repository's Bastions say whether their web interface is on
 

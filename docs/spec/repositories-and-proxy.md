@@ -4806,7 +4806,7 @@ sequenceDiagram
 
 | Method and path | Body | Response | Permission |
 |---|---|---|---|
-| `GET /api/v1/system/proxy-offline` | — | `{"enabled": false, "fromConfiguration": false, "reason": "", "changedAt": …, "changedBy": …}`, `ETag: "<revision>"` | `settings:read` |
+| `GET /api/v1/system/proxy-offline` | — | `{"enabled": false, "fromConfiguration": false, "reason": "", "changedAt": …, "changedBy": …}`, `ETag: "<revision>"` | `settings:read`; `changedBy` only for an internal account ([Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)) |
 | `PUT /api/v1/system/proxy-offline` | `{"enabled": true, "reason": "upstream incident 2026-10-28"}`, `If-Match` required | 200 with the new `ETag`; 409 `offline_by_configuration`; 412 `precondition_failed`; 428 `precondition_required`; audit `proxy.global_offline_changed` | `settings:write` |
 
 Data model (one row, migration `00265_proxy_offline_switch`):

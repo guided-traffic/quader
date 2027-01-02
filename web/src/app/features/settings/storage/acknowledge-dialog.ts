@@ -19,7 +19,7 @@ export const ACKNOWLEDGE_NOTE_MAX = 500;
 
 /**
  * **Acknowledge** a damaged copy (api-and-ui.md R-UI-265, Q-UI-1607; storage.md R-STOR-111): the dialog names the copy, says in one
- * sentence that acknowledging repairs nothing (Q-STOR-530), and takes an optional note that every reader of the page sees (H-2436). The
+ * sentence that acknowledging repairs nothing (Q-STOR-530), and takes an optional note that internal readers of the page see (Q-API-15270). The
  * answer is the finding as acknowledged; a refusal of the API stays in the dialog with everything it carried (R-UI-216).
  */
 @Component({
@@ -98,7 +98,7 @@ export class AcknowledgeDialog {
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
 
-  protected readonly noteHint = $localize`:@@storage.ack.note-hint:Optional, at most 500\u00a0characters. Every reader of this page sees it.`;
+  protected readonly noteHint = $localize`:@@storage.ack.note-hint:Optional, at most 500\u00a0characters. Internal accounts that read this page see it.`;
   /** The check of the note before the request; the server's refusal stands at the field by its pointer until the note changes. */
   protected readonly noteError = computed(() =>
     this.note().trim().length > ACKNOWLEDGE_NOTE_MAX ? $localize`:@@storage.ack.note-long:The note is longer than 500\u00a0characters.` : null,

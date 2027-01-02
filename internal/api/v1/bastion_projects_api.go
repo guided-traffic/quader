@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/bastionmain/catalogue"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -13,6 +14,13 @@ import (
 // endpoints:write to change it, as the registration's other members, Q-BAS-325), the Bastions a project's Owner may choose among
 // (the Owner, or repositories:read-config), and the addresses of the repository's member bastions held to server.additional_base_urls.
 // The declarations are in the document; the rules are those of bastionmain.Registrations.
+
+// bastionProjectRep is a project of a registration's allow list; who allowed it is told where names is set (internalCaller, Q-API-15270).
+func bastionProjectRep(p bastionmain.AllowedProject, names bool) gen.BastionProject {
+	return gen.BastionProject{
+		Project: p.Key, DisplayName: p.DisplayName, AllowedAt: utc(p.AllowedAt), AllowedBy: nameFor(names, p.AllowedBy), Repositories: orEmpty(p.Repositories),
+	}
+}
 
 // ListBastionProjects implements GET /api/v1/bastions/{name}/projects.
 func (s *Server) ListBastionProjects(w http.ResponseWriter, r *http.Request, name string, _ gen.ListBastionProjectsParams) {
@@ -38,9 +46,7 @@ func (s *Server) ListBastionProjects(w http.ResponseWriter, r *http.Request, nam
 	}
 	out := gen.BastionProjectList{Items: make([]gen.BastionProject, 0, len(page.Items))}
 	for _, p := range page.Items {
-		out.Items = append(out.Items, gen.BastionProject{
-			Project: p.Key, DisplayName: p.DisplayName, AllowedAt: utc(p.AllowedAt), AllowedBy: p.AllowedBy, Repositories: orEmpty(p.Repositories),
-		})
+		out.Items = append(out.Items, bastionProjectRep(p, internalCaller(r.Context())))
 	}
 	out.Totals.Projects, out.Totals.Repositories = page.Projects, page.Repositories
 	if page.HasMore && len(page.Items) > 0 {

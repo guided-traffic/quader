@@ -103,10 +103,13 @@ const SHIPPED_NOTES: Readonly<Record<string, () => string>> = {
   'Callers without a credential.': () => $localize`:@@limits.builtin.note.anonymous:Callers without a credential.`,
 };
 
-/** The note a screen shows for a rule, and whether a person wrote it: a built-in rule's shipped note is the screen's own words. */
-export function ruleNote(rule: { builtin: boolean; note: string }): { text: string; written: boolean } {
-  const shipped = rule.builtin && Object.hasOwn(SHIPPED_NOTES, rule.note) ? SHIPPED_NOTES[rule.note] : undefined;
-  return shipped ? { text: shipped(), written: false } : { text: rule.note, written: true };
+/**
+ * The note a screen shows for a rule, and whether a person wrote it: a built-in rule's shipped note is the screen's own words. A note the
+ * reader is not told (null) shows as none.
+ */
+export function ruleNote(rule: { builtin: boolean; note: string | null }): { text: string; written: boolean } {
+  const shipped = rule.builtin && rule.note !== null && Object.hasOwn(SHIPPED_NOTES, rule.note) ? SHIPPED_NOTES[rule.note] : undefined;
+  return shipped ? { text: shipped(), written: false } : { text: rule.note ?? '', written: true };
 }
 
 /** The profiles in the order of the names a screen shows, in the reader's language: the API orders them by their stored names. */

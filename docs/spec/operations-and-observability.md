@@ -2255,7 +2255,7 @@ API:
 
 | Method and path | Request | Response | Permission |
 |---|---|---|---|
-| `GET /api/v1/system/log-levels` | — | `200` `log.level`, every registered component with its configured level, the override in force or `null` | `settings:read` |
+| `GET /api/v1/system/log-levels` | — | `200` `log.level`, every registered component with its configured level, the override in force or `null` | `settings:read`; `setBy` only for an internal account ([Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)) |
 | `PUT /api/v1/system/log-levels/override` | `{"levels":{"auth":"debug","proxy":"debug"},"duration":"15m"}` | `200` the stored override with `expiresAt`, `setAt`, `setBy` | `settings:write` ([Q-API-544](api-and-ui.md#q-api-544--the-log-level-override-is-written-with-settingswrite-and-never-by-a-ci-token)) |
 | `DELETE /api/v1/system/log-levels/override` | — | `204` | `settings:write` |
 
@@ -3826,7 +3826,7 @@ API:
 
 | Method and path | Request / response | Permission |
 |---|---|---|
-| `GET /api/v1/system/maintenance` | `200 {"mode":"read_only","cacheFill":true,"message":"Storage migration until 14:00 UTC","since":"…","by":"…"}` | any authenticated caller |
+| `GET /api/v1/system/maintenance` | `200 {"mode":"read_only","cacheFill":true,"message":"Storage migration until 14:00 UTC","since":"…","by":"…"}` | any authenticated caller; `by` only for an internal account ([Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)) |
 | `PUT /api/v1/system/maintenance` | `{"mode":"read_only" \| "normal","cacheFill":true,"message":"…","retryAfterSeconds":300}` → `200` | system administrator |
 
 In `read_only` mode:

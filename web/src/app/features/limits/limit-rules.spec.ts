@@ -46,4 +46,22 @@ describe('The rules of the download limits in German (R-UI-179)', () => {
     const saved = (get(LimitsApi) as FakeLimitsApi).rulesByPlace.get('instance')!.find((r) => r.who.kind === 'every' && r.who.callerKind === 'user')!;
     expect(saved.note).toBe('Signed-in users.');
   });
+
+  it('R-UI-179 a note the reader is not told shows as none, the dialog says so, and a save that leaves the field empty keeps it', async () => {
+    const { fixture, root, get } = await renderScreen(LimitRules, {
+      inputs: { place: { kind: 'instance' }, canWrite: true },
+      setup: (g) => {
+        (g(LimitsApi) as FakeLimitsApi).rulesByPlace.set('instance', [{ ...sampleInstanceRules().find((r) => r.id === 'r-v6')!, note: null }]);
+      },
+    });
+    expect(root.querySelector('.rule-note')).toBeNull();
+    root.querySelector<HTMLButtonElement>('tbody th button.link')!.click();
+    await settle(fixture);
+    const dialog = overlay().querySelector('quader-limit-rule-dialog') as HTMLElement;
+    expect(dialog.querySelector<HTMLInputElement>('input[name="note"]')!.value).toBe('');
+    expect(text(dialog)).toContain('You do not see the note of this rule.');
+    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await settle(fixture);
+    expect((get(LimitsApi) as FakeLimitsApi).rulesByPlace.get('instance')![0]!.note).toBeNull();
+  });
 });

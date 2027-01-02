@@ -149,8 +149,45 @@ func (s *Server) principalName(ctx context.Context, l LimitsServices, id string)
 	return p.Name
 }
 
+// toldAuthors reports whether the caller is told who wrote a limit at a place of project ("": the installation's or a Bastion's), who
+// lifted a block there, and the limit's note: an internal caller is (internalCaller, Q-API-15270), and an Owner of the project for the
+// project's own. A reader of the limits who is neither is not, a member of the project among them.
+func (s *Server) toldAuthors(ctx context.Context, project string) bool {
+	return internalCaller(ctx) || s.owns(ctx, project)
+}
+
+// authorName is the name of the account id, null where the caller is not told it (toldAuthors).
+func (s *Server) authorName(ctx context.Context, l LimitsServices, id string, told bool) any {
+	if !told {
+		return nil
+	}
+	return s.principalName(ctx, l, id)
+}
+
+// ruleNote is the note of a rule as an answer holds it: a person's words, null where the caller is not told them (toldAuthors), and for
+// every reader the one a built-in rule is shipped with, until its first change.
+func ruleNote(r limits.Rule, told bool) any {
+	if !told && (!r.Builtin || r.Version > 1) {
+		return nil
+	}
+	return r.Note
+}
+
+// noteToStore is the note a replace stores. One that is not sent, or sent as null, is none; of a caller who reads null in its place it
+// is the stored one, which a rule sent back as it was read must not take away.
+func noteToStore(in *string, stored string, told bool) string {
+	switch {
+	case in != nil:
+		return *in
+	case told:
+		return ""
+	}
+	return stored
+}
+
 // profileRep is a profile's answer. How many rules and maxima of the installation name it and which administrators wrote it are for a
-// holder of limits:read (reader); a project's Owner, who picks a profile for its rule, gets them null (Q-LIM-663).
+// holder of limits:read (reader); a project's Owner, who picks a profile for its rule, gets them null (Q-LIM-663). Who wrote it is null
+// for a caller who is not internal too (authorName).
 func (s *Server) profileRep(ctx context.Context, l LimitsServices, p limits.Profile, used [2]int64, reader bool) map[string]any {
 	out := map[string]any{
 		"key": p.Key, "name": p.Name, "description": p.Description, "builtin": p.Builtin, "figures": p.Figures, "version": p.Version,
@@ -158,7 +195,8 @@ func (s *Server) profileRep(ctx context.Context, l LimitsServices, p limits.Prof
 	}
 	if reader {
 		out["usedBy"] = map[string]int64{"assignments": used[0], "projectMaximums": used[1]}
-		out["createdBy"], out["updatedBy"] = s.principalName(ctx, l, p.CreatedBy), s.principalName(ctx, l, p.UpdatedBy)
+		told := internalCaller(ctx)
+		out["createdBy"], out["updatedBy"] = s.authorName(ctx, l, p.CreatedBy, told), s.authorName(ctx, l, p.UpdatedBy, told)
 	}
 	return out
 }
@@ -443,7 +481,7 @@ type ruleWrite struct {
 	Who       map[string]any   `json:"who"`
 	Profile   string           `json:"profile"`
 	Overrides limits.Overrides `json:"overrides"`
-	Note      string           `json:"note"`
+	Note      *string          `json:"note"`
 	ID        any              `json:"id"`
 	Place     any              `json:"place"`
 	Effective any              `json:"effective"`
@@ -664,11 +702,12 @@ func clampedRep(eff limits.Figures, clamped [limits.NumFigures]bool) map[string]
 
 func (s *Server) ruleRep(ctx context.Context, l LimitsServices, n store.Names, x *limits.Index, r limits.Rule) map[string]any {
 	eff, clamped := x.EffectiveOf(r)
+	told := s.toldAuthors(ctx, r.Place.ProjectKey)
 	return map[string]any{
 		"id": r.ID, "place": placeRep(r.Place), "who": s.whoRep(ctx, l, n, r), "profile": r.Profile, "overrides": r.Overrides,
-		"effective": eff, "clamped": clampedRep(eff, clamped), "capped": r.Capped, "builtin": r.Builtin, "note": r.Note,
-		"version": r.Version, "createdAt": r.CreatedAt.UTC(), "createdBy": s.principalName(ctx, l, r.CreatedBy),
-		"updatedAt": r.UpdatedAt.UTC(), "updatedBy": s.principalName(ctx, l, r.UpdatedBy),
+		"effective": eff, "clamped": clampedRep(eff, clamped), "capped": r.Capped, "builtin": r.Builtin, "note": ruleNote(r, told),
+		"version": r.Version, "createdAt": r.CreatedAt.UTC(), "createdBy": s.authorName(ctx, l, r.CreatedBy, told),
+		"updatedAt": r.UpdatedAt.UTC(), "updatedBy": s.authorName(ctx, l, r.UpdatedBy, told),
 	}
 }
 
@@ -762,7 +801,7 @@ func (s *Server) createRuleLimit(w http.ResponseWriter, r *http.Request, at plac
 	if err == nil {
 		err = StrictUnmarshal(body, &in)
 	}
-	rule := limits.Rule{Place: place, Profile: in.Profile, Overrides: in.Overrides, Note: in.Note}
+	rule := limits.Rule{Place: place, Profile: in.Profile, Overrides: in.Overrides, Note: strOf(in.Note)}
 	if err == nil {
 		rule.WhoKind, rule.WhoRef, err = s.whoToCreate(ctx, l, place, in.Who)
 	}
@@ -921,7 +960,8 @@ func (s *Server) replaceRuleLimit(w http.ResponseWriter, r *http.Request, at pla
 		err = DecodeJSON(w, r, &in, s.bodyLimit())
 	}
 	next := cur
-	next.Profile, next.Overrides, next.Note = in.Profile, in.Overrides, in.Note
+	next.Profile, next.Overrides = in.Profile, in.Overrides
+	next.Note = noteToStore(in.Note, cur.Note, s.toldAuthors(ctx, place.ProjectKey))
 	if err == nil && in.Who != nil {
 		kind, ref, werr := s.whoOf(ctx, l, place, in.Who)
 		if werr != nil || kind != cur.WhoKind || ref != cur.WhoRef {
@@ -1132,6 +1172,10 @@ func (s *Server) answerCeilings(w http.ResponseWriter, r *http.Request, projectK
 	}
 	v := ceilingsVersion(c)
 	SetETag(w, v, "")
+	writeJSON(w, r, http.StatusOK, s.ceilingsRep(ctx, l, place, c))
+}
+
+func (s *Server) ceilingsRep(ctx context.Context, l LimitsServices, place limits.Place, c [2]limits.Ceiling) map[string]any {
 	updated := c[0].UpdatedAt
 	by := c[0].UpdatedBy
 	if c[1].UpdatedAt.After(updated) {
@@ -1141,10 +1185,10 @@ func (s *Server) answerCeilings(w http.ResponseWriter, r *http.Request, projectK
 	if !updated.IsZero() {
 		at = updated.UTC()
 	}
-	writeJSON(w, r, http.StatusOK, map[string]any{
-		"repository": place.Repo.String(), "anonymous": ceilingRep(c[0]), "signedIn": ceilingRep(c[1]), "version": v,
-		"updatedAt": at, "updatedBy": s.principalName(ctx, l, by),
-	})
+	return map[string]any{
+		"repository": place.Repo.String(), "anonymous": ceilingRep(c[0]), "signedIn": ceilingRep(c[1]), "version": ceilingsVersion(c),
+		"updatedAt": at, "updatedBy": s.authorName(ctx, l, by, s.toldAuthors(ctx, place.Repo.Project)),
+	}
 }
 
 // GetLimitCeilings implements GET …/repositories/{repoKey}/limits/ceilings.
@@ -1223,7 +1267,7 @@ func (s *Server) ReplaceLimitCeilings(w http.ResponseWriter, r *http.Request, pr
 func (s *Server) settingsRep(ctx context.Context, l LimitsServices, st limits.Settings) map[string]any {
 	return map[string]any{
 		"mode": st.Mode, "blockSeconds": st.BlockSeconds, "version": st.Version, "updatedAt": st.UpdatedAt.UTC(),
-		"updatedBy": s.principalName(ctx, l, st.UpdatedBy),
+		"updatedBy": s.authorName(ctx, l, st.UpdatedBy, internalCaller(ctx)),
 	}
 }
 
@@ -1369,7 +1413,7 @@ func (s *Server) maximumRep(ctx context.Context, l LimitsServices, x *limits.Ind
 	eff, _ := x.FiguresOfProfile(m.Profile, m.Overrides)
 	return map[string]any{
 		"project": projectKey, "profile": m.Profile, "overrides": m.Overrides, "effective": eff,
-		"version": m.Version, "updatedAt": m.UpdatedAt.UTC(), "updatedBy": s.principalName(ctx, l, m.UpdatedBy),
+		"version": m.Version, "updatedAt": m.UpdatedAt.UTC(), "updatedBy": s.authorName(ctx, l, m.UpdatedBy, internalCaller(ctx)),
 	}
 }
 

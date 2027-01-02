@@ -176,15 +176,26 @@ func (s *Server) blockPlaceKeys(ctx context.Context, l LimitsServices, v string,
 	return []string{"repository:" + repo.ID}, nil
 }
 
+// projectOfPlace is the project a place as an answer names it (placeName) belongs to, "" for none and for one that is gone.
+func projectOfPlace(place map[string]any) string {
+	if key, ok := place["project"].(string); ok {
+		return key
+	}
+	repo, _ := place["repository"].(string)
+	name, _ := parseRepoName(repo)
+	return name.Project
+}
+
 func (s *Server) blockRep(ctx context.Context, l LimitsServices, n store.Names, b store.BlockRow) map[string]any {
 	var lifted any
 	if b.LiftedAt != nil {
 		lifted = b.LiftedAt.UTC()
 	}
+	place := s.placeName(ctx, l, b.PlaceKey)
 	return map[string]any{
-		"id": b.ID, "subject": s.subjectRep(ctx, l, n, b.Subject.Kind, b.Subject.Ref), "place": s.placeName(ctx, l, b.PlaceKey),
+		"id": b.ID, "subject": s.subjectRep(ctx, l, n, b.Subject.Kind, b.Subject.Ref), "place": place,
 		"startedAt": b.Started.UTC(), "until": b.Until.UTC(), "refused": b.Refused, "limit": b.Limit, "liftedAt": lifted,
-		"liftedBy": s.principalName(ctx, l, b.LiftedBy),
+		"liftedBy": s.authorName(ctx, l, b.LiftedBy, s.toldAuthors(ctx, projectOfPlace(place))),
 	}
 }
 
@@ -1217,11 +1228,7 @@ func (s *Server) ListLimitProjects(w http.ResponseWriter, r *http.Request) {
 	for _, k := range sorted {
 		var maximum any
 		if m, ok := maxima[k]; ok {
-			eff, _ := x.FiguresOfProfile(m.Profile, m.Overrides)
-			maximum = map[string]any{
-				"project": k, "profile": m.Profile, "overrides": m.Overrides, "effective": eff, "version": m.Version,
-				"updatedAt": m.UpdatedAt.UTC(), "updatedBy": s.principalName(ctx, l, m.UpdatedBy),
-			}
+			maximum = s.maximumRep(ctx, l, x, k, m)
 		}
 		items = append(items, map[string]any{"project": k, "maximum": maximum, "projectRules": projectRules[k], "repositoryRules": repoRules[k]})
 	}

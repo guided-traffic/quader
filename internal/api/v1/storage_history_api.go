@@ -245,7 +245,8 @@ func (s *Server) ListStorageFindings(w http.ResponseWriter, r *http.Request, p g
 	page := NewPage(lq, rows, func(f history.Finding) []string {
 		return []string{strconv.FormatInt(f.Detected.UnixMicro(), 10), strconv.FormatInt(f.ID, 10)}
 	})
-	WritePage(w, r, MapPage(page, storageFindingView))
+	names := internalCaller(r.Context())
+	WritePage(w, r, MapPage(page, func(f history.Finding) gen.StorageFinding { return storageFindingView(f, names) }))
 }
 
 // findingCursor is the detection and the id a cursor's values name.
@@ -261,7 +262,9 @@ func findingCursor(after []string) (time.Time, int64, error) {
 	return time.UnixMicro(us).UTC(), id, nil
 }
 
-func storageFindingView(f history.Finding) gen.StorageFinding {
+// storageFindingView is a damaged copy as an answer shows it; who acknowledged it and the note are told where names is set, which is
+// internalCaller (Q-API-15270).
+func storageFindingView(f history.Finding, names bool) gen.StorageFinding {
 	out := gen.StorageFinding{
 		Id: f.ID, DetectedAt: f.Detected.UTC(), Connection: f.Connection, Sha256: f.Digest.Hex(), Status: gen.StorageFindingStatus(f.Status),
 		Source: gen.StorageFindingSource(f.Source), Reason: f.Reason, StoredSize: f.StoredSize, Unavailable: f.Unavailable,
@@ -272,8 +275,11 @@ func storageFindingView(f history.Finding) gen.StorageFinding {
 		out.ResolvedAt, out.Resolution = &at, &res
 	}
 	if !f.Acknowledged.IsZero() {
-		ack := gen.StorageFindingAcknowledgement{At: f.Acknowledged.UTC(), Note: f.Note}
-		if f.AcknowledgedBy != "" {
+		ack := gen.StorageFindingAcknowledgement{At: f.Acknowledged.UTC()}
+		if names {
+			ack.Note = &f.Note
+		}
+		if names && f.AcknowledgedBy != "" {
 			ack.By = &struct {
 				Id   string `json:"id"`
 				Name string `json:"name"`
@@ -338,7 +344,7 @@ func (s *Server) AcknowledgeStorageFinding(w http.ResponseWriter, r *http.Reques
 	case err != nil:
 		httpserver.Problem(w, r, errs.Wrap(err, "api.acknowledgeStorageFinding"))
 	default:
-		writeJSON(w, r, http.StatusOK, storageFindingView(out))
+		writeJSON(w, r, http.StatusOK, storageFindingView(out, internalCaller(ctx)))
 	}
 }
 

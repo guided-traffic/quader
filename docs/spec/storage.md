@@ -1988,7 +1988,7 @@ switched per Bastion registration ([bastion.md](bastion.md) R-BAS-071).
 
   | Method | Path | What | Permission |
   |---|---|---|---|
-  | GET | `/api/v1/download-links/settings` | `{"enabled", "minSize", "linkLifeSeconds", "connections": [{"name", "encrypted", "endpoint", "publicAddress", "usable", "reasons": [{"code", "detail"}], "handoverUsable", "handoverReasons": [{"code", "detail"}]}], "routes": [{"format", "route"}], "version", "updatedAt", "updatedBy"}`: every connection with whether it can serve links now and why not (R-STOR-074), and whether it can serve a handover to a Bastion and why not (R-STOR-096), and the routes whose clients check a digest (R-STOR-071) | `settings:read` |
+  | GET | `/api/v1/download-links/settings` | `{"enabled", "minSize", "linkLifeSeconds", "connections": [{"name", "encrypted", "endpoint", "publicAddress", "usable", "reasons": [{"code", "detail"}], "handoverUsable", "handoverReasons": [{"code", "detail"}]}], "routes": [{"format", "route"}], "version", "updatedAt", "updatedBy"}`: every connection with whether it can serve links now and why not (R-STOR-074), and whether it can serve a handover to a Bastion and why not (R-STOR-096), and the routes whose clients check a digest (R-STOR-071) | `settings:read`; `updatedBy` only for an internal account ([Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)) |
   | PATCH | `/api/v1/download-links/settings` | a merge patch of `enabled`, `minSize`, `linkLifeSeconds` and `publicAddresses` (a connection's `null` returns it to its endpoint), `If-Match` | `settings:write` |
   | POST | `/api/v1/download-links/test` | `{"connection", "publicAddress"}` as entered, saved or not: a test link (R-STOR-074) | `settings:write` |
   | GET | `/api/v1/download-links/switch` | `{"enabled", "formats"}`: whether the switch is on and the formats with a route whose clients check a digest, for the repository's settings page (R-UI-201) | every signed-in caller |
@@ -7500,8 +7500,8 @@ under `settings:read` but the acknowledgement (`settings:write`). Nothing here d
   characters and records the time, the caller and the note on an unresolved finding; a second acknowledgement replaces the first. It never
   resolves ([Q-STOR-530](#q-stor-530--an-acknowledgement-never-resolves)): a finding resolves by what happens to its copy. A resolved
   finding answers `409 finding_resolved`, an unknown one `404`. It is audited as `storage.finding.acknowledged` in the same transaction
-  ([operations-and-observability.md](operations-and-observability.md) R-OPS-014, Q-OPS-472); the note is shown to every reader of the page
-  (H-2436).
+  ([operations-and-observability.md](operations-and-observability.md) R-OPS-014, Q-OPS-472); who acknowledged it and the note are told to an
+  internal caller only ([Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only); H-2436).
 - **The overview** (R-STOR-107) takes `period` and answers `problems` (see there).
 - **Bounded.** Every read is bounded by the history's caps (Q-STOR-516): the counts and the findings are folded by PostgreSQL per cell and
   per day, the intervals read as rows ([H-2437](../security/object-store-connections.md#h-2437--a-year-of-the-history-is-read-in-the-worst-case-from-tens-of-thousands-of-rows)).

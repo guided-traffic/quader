@@ -24,9 +24,10 @@ func (s *Server) proxyOffline() (*offline.Switch, error) {
 	return s.o.ProxyOffline, nil
 }
 
-func proxyOfflineRep(sw *offline.Switch, st offline.State) gen.ProxyOfflineSwitch {
+// proxyOfflineRep is the switch; who changed it last is told where names is set (internalCaller, Q-API-15270), the reason to every reader.
+func proxyOfflineRep(configured bool, st offline.State, names bool) gen.ProxyOfflineSwitch {
 	return gen.ProxyOfflineSwitch{
-		Enabled: st.Enabled, FromConfiguration: sw.Configured(), Reason: st.Reason, ChangedAt: st.ChangedAt, ChangedBy: optionalText(st.ChangedBy),
+		Enabled: st.Enabled, FromConfiguration: configured, Reason: st.Reason, ChangedAt: st.ChangedAt, ChangedBy: nameFor(names, st.ChangedBy),
 	}
 }
 
@@ -42,7 +43,7 @@ func (s *Server) GetProxyOffline(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	SetETag(w, st.Revision, "")
-	writeJSON(w, r, http.StatusOK, proxyOfflineRep(sw, st))
+	writeJSON(w, r, http.StatusOK, proxyOfflineRep(sw.Configured(), st, internalCaller(r.Context())))
 }
 
 // proxyOfflineRequest is the body of the PUT: enabled is a pointer, so that a body without it is told from one that switches off.
@@ -81,5 +82,5 @@ func (s *Server) PutProxyOffline(w http.ResponseWriter, r *http.Request, _ gen.P
 		return
 	}
 	SetETag(w, st.Revision, "")
-	writeJSON(w, r, http.StatusOK, proxyOfflineRep(sw, st))
+	writeJSON(w, r, http.StatusOK, proxyOfflineRep(sw.Configured(), st, internalCaller(r.Context())))
 }

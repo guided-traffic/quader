@@ -90,17 +90,18 @@ func (s *Server) GetDownloadLinkSettings(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	SetETag(w, st.Version, "")
-	writeJSON(w, r, http.StatusOK, downloadLinkSettingsRep(d.Links, st))
+	writeJSON(w, r, http.StatusOK, downloadLinkSettingsRep(d.Links.States(), st, internalCaller(r.Context())))
 }
 
 // downloadLinkSettingsRep is the answer: the row, the replica's state of each connection (its saved address from the row, which
-// may be newer than the replica's snapshot) and the routes.
-func downloadLinkSettingsRep(links *downloadlinks.Links, st downloadlinks.Settings) gen.DownloadLinkSettings {
+// may be newer than the replica's snapshot) and the routes. Who changed the row last is told where names is set (internalCaller,
+// Q-API-15270).
+func downloadLinkSettingsRep(states []downloadlinks.ConnectionState, st downloadlinks.Settings, names bool) gen.DownloadLinkSettings {
 	out := gen.DownloadLinkSettings{
 		Enabled: st.Enabled, MinSize: st.MinSize, LinkLifeSeconds: st.LinkLifeSeconds, Connections: []gen.DownloadLinkConnection{},
-		Routes: downloadLinkRoutes(), Version: st.Version, UpdatedAt: st.UpdatedAt, UpdatedBy: optionalText(st.UpdatedByName),
+		Routes: downloadLinkRoutes(), Version: st.Version, UpdatedAt: st.UpdatedAt, UpdatedBy: nameFor(names, st.UpdatedByName),
 	}
-	for _, c := range links.States() {
+	for _, c := range states {
 		conn := gen.DownloadLinkConnection{
 			Name: c.Name, Encrypted: c.Encrypted, Endpoint: c.Endpoint, Usable: c.Usable, Reasons: downloadLinkReasons(c.Reasons),
 			HandoverUsable: c.HandoverUsable, HandoverReasons: downloadLinkReasons(c.HandoverReasons),

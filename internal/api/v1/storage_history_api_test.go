@@ -258,7 +258,7 @@ func TestR_STOR_111_TheHistoryInTheAPI(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
 			t.Fatal(err)
 		}
-		if out.Acknowledged == nil || out.Acknowledged.By == nil || out.Acknowledged.By.Id != callerUUID || out.Acknowledged.Note != "The lifecycle rule removed it." ||
+		if a := out.Acknowledged; a == nil || a.By == nil || a.By.Id != callerUUID || a.Note == nil || *a.Note != "The lifecycle rule removed it." ||
 			out.ResolvedAt != nil || f.acked[42] != callerUUID+"|The lifecycle rule removed it." {
 			t.Errorf("finding = %s", w.Body.String())
 		}

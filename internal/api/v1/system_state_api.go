@@ -40,7 +40,8 @@ func bannerBody(b sysstate.Banner) gen.Banner {
 	return out
 }
 
-func maintenanceBody(m sysstate.Maintenance) gen.MaintenanceMode {
+// maintenanceBody is the mode as an answer holds it; who switched it on is told where names is set, which is internalCaller (Q-API-15270).
+func maintenanceBody(m sysstate.Maintenance, names bool) gen.MaintenanceMode {
 	out := gen.MaintenanceMode{Mode: gen.MaintenanceModeMode(m.Mode), CacheFill: m.CacheFill}
 	if m.Message != "" {
 		out.Message = &m.Message
@@ -49,9 +50,7 @@ func maintenanceBody(m sysstate.Maintenance) gen.MaintenanceMode {
 		retry := m.RetryAfterSeconds
 		out.RetryAfterSeconds = &retry
 		out.Since = optTime(m.Since)
-		if m.By != "" {
-			out.By = &m.By
-		}
+		out.By = nameFor(names, m.By)
 	}
 	return out
 }
@@ -116,7 +115,7 @@ func (s *Server) GetSystemMaintenance(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.getSystemMaintenance"))
 		return
 	}
-	writeJSON(w, r, http.StatusOK, maintenanceBody(st.Maintenance))
+	writeJSON(w, r, http.StatusOK, maintenanceBody(st.Maintenance, internalCaller(r.Context())))
 }
 
 // PutSystemMaintenance implements PUT /api/v1/system/maintenance (R-OPS-024); settings:write was decided by the shared step, and the
@@ -144,7 +143,7 @@ func (s *Server) PutSystemMaintenance(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, maintenanceBody(out))
+	writeJSON(w, r, http.StatusOK, maintenanceBody(out, internalCaller(r.Context())))
 }
 
 func (s *Server) sysCaller(r *http.Request) sysstate.Caller {

@@ -139,8 +139,9 @@ func TestR_LIM_035_AnOwnerExplainsNoCIProjectItsProjectNeverSaw(t *testing.T) {
 func TestR_LIM_031_AProfilesUseAndAuthorsAreForAReaderOfTheLimits(t *testing.T) {
 	l := LimitsServices{Principals: oneUser{"u-1", "ada"}}
 	p := limits.Profile{Key: "partners", Name: "Partners", CreatedBy: "u-1", UpdatedBy: "u-1"}
-	owner := (&Server{}).profileRep(context.Background(), l, p, [2]int64{3, 1}, false)
-	reader := (&Server{}).profileRep(context.Background(), l, p, [2]int64{3, 1}, true)
+	ctx := httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{ID: "u-2", Kind: httpcaller.KindUser, Name: "bo"})
+	owner := (&Server{}).profileRep(ctx, l, p, [2]int64{3, 1}, false)
+	reader := (&Server{}).profileRep(ctx, l, p, [2]int64{3, 1}, true)
 	for _, k := range []string{"usedBy", "createdBy", "updatedBy"} {
 		if v, has := owner[k]; !has || v != nil {
 			t.Errorf("an Owner reads %s = %v (present: %t), want null", k, v, has)

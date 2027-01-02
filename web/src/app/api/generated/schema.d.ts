@@ -1261,7 +1261,7 @@ export interface paths {
         /**
          * Acknowledge a damaged copy
          * @description Records that a person knows of an unresolved finding (storage.md R-STOR-111): the time, the caller and an optional note of at
-         *     most 500 characters, which every reader of the storage page reads (H-2436). It never resolves the finding: a finding resolves by
+         *     most 500 characters, which the internal readers of the storage page read (Q-API-15270). It never resolves the finding: a finding resolves by
          *     what happens to its copy, never by a click (Q-STOR-530); the overview counts it as acknowledged and no longer as needing an act.
          *     A second acknowledgement replaces the first. A resolved finding answers `409 finding_resolved`. Audited as
          *     `storage.finding.acknowledged` in the same transaction (Q-OPS-472). It deletes, drains and repairs nothing.
@@ -14791,7 +14791,10 @@ export interface components {
              * @description When the switch was changed last.
              */
             changedAt: string;
-            /** @description `<kind>:<name>` of the principal who changed the switch last; null for none and for the journal's replay after a restore. */
+            /**
+             * @description `<kind>:<name>` of the principal who changed the switch last; null for none, for the journal's replay after a restore, and for a
+             *     caller who is not internal or asks through a Bastion (Q-API-15270).
+             */
             changedBy: string | null;
         };
         ProxyOfflineSwitchInput: {
@@ -14812,7 +14815,10 @@ export interface components {
              * @description When the mode was switched on; present while the mode is `read_only`.
              */
             since?: string;
-            /** @description The name of the administrator who switched it on; present while the mode is `read_only`. */
+            /**
+             * @description The name of the administrator who switched it on; present while the mode is `read_only`, for an internal caller who does not ask
+             *     through a Bastion (Q-API-15270).
+             */
             by?: string;
         };
         DeletionPause: {
@@ -15391,8 +15397,11 @@ export interface components {
             expiresAt: string;
             /** Format: date-time */
             setAt: string;
-            /** @description The name of the administrator who set it. */
-            setBy: string;
+            /**
+             * @description The name of the administrator who set it; null for a caller who is not internal or
+             *     asks through a Bastion (Q-API-15270).
+             */
+            setBy: string | null;
         };
         LogLevelOverrideInput: {
             /** @description The level of each component to change; the others keep their configured level. */
@@ -16928,12 +16937,16 @@ export interface components {
         StorageFindingAcknowledgement: {
             /** Format: date-time */
             at: string;
-            /** @description The person who acknowledged it; `null` when that person no longer exists. */
+            /**
+             * @description The person who acknowledged it; `null` when that person no longer exists, and for a caller who is not internal or asks through a
+             *     Bastion (Q-API-15270).
+             */
             by: {
                 id: string;
                 name: string;
             } | null;
-            note: string;
+            /** @description The note, empty for none; `null` for a caller who is not internal or asks through a Bastion (Q-API-15270). */
+            note: string | null;
         };
         StorageFindingList: {
             items: components["schemas"]["StorageFinding"][];
@@ -22385,9 +22398,14 @@ export interface components {
             readonly revision?: number;
             /** Format: date-time */
             readonly createdAt?: string;
+            /**
+             * @description `<kind>:<name>` of who created it; null for a caller who is not internal or asks through a Bastion
+             *     (Q-API-15270).
+             */
             readonly createdBy?: string | null;
             /** Format: date-time */
             readonly updatedAt?: string;
+            /** @description Who changed it last, in the same form; null as `createdBy` is. */
             readonly updatedBy?: string | null;
         };
         ExposureRuleList: {
@@ -25843,8 +25861,11 @@ export interface components {
             displayName: string;
             /** Format: date-time */
             allowedAt: string;
-            /** @description The name of the administrator who allowed it, or the reference of an actor without a principal. */
-            allowedBy: string;
+            /**
+             * @description The name of the administrator who allowed it, or the reference of an actor without a principal; null for a caller who is not internal or
+             *     asks through a Bastion (Q-API-15270).
+             */
+            allowedBy: string | null;
             /** @description The keys of the project's repositories whose Owner chose the Bastion, sorted; empty for none yet. */
             repositories: string[];
         };
@@ -26760,7 +26781,10 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt: string;
-            /** @description `<kind>:<name>` of the principal who changed the switch last; null for none. */
+            /**
+             * @description `<kind>:<name>` of the principal who changed the switch last; null for none, and for a caller who is not internal or
+             *     asks through a Bastion (Q-API-15270).
+             */
             updatedBy: string | null;
             rescan: components["schemas"]["MalwareRescan"];
             /**
@@ -27325,7 +27349,10 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt: string;
-            /** @description `<kind>:<name>` of the principal who changed the row last; null for none. */
+            /**
+             * @description `<kind>:<name>` of the principal who changed the row last; null for none, and for a caller who is not internal or
+             *     asks through a Bastion (Q-API-15270).
+             */
             updatedBy: string | null;
         };
         /** @description One connection and whether it can serve links on the replica that answers (storage.md R-STOR-074, R-STOR-096). */
@@ -31448,9 +31475,14 @@ export interface components {
             version: number;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * @description The name of who created it; null for a profile of the release, without `limits:read`, and for a caller who is not internal or
+             *     asks through a Bastion (Q-API-15270).
+             */
             createdBy: string | null;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The name of who changed it last; null as `createdBy` is. */
             updatedBy: string | null;
         };
         LimitProfileWrite: {
@@ -31559,14 +31591,24 @@ export interface components {
             clamped: components["schemas"]["LimitFigureOverrides"];
             capped: boolean;
             builtin: boolean;
-            note: string;
+            /**
+             * @description The note, empty for none. It is a person's words: null for a caller who is not internal or asks through a Bastion, but for an
+             *     Owner of the project in a rule of the project or of its repositories (Q-API-15270). The note a built-in rule is shipped with is
+             *     told to every reader until the rule's first change.
+             */
+            note: string | null;
             /** Format: int64 */
             version: number;
             /** Format: date-time */
             createdAt: string;
+            /**
+             * @description The name of who created it; null for a rule of the release and for a caller who is not internal or asks through a Bastion, but
+             *     for an Owner of the project in a rule of the project or of its repositories (Q-API-15270).
+             */
             createdBy: string | null;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The name of who changed it last; null as `createdBy` is. */
             updatedBy: string | null;
         };
         /** @description A rule's write; `who` on create, immutable after (a different one on replace answers 409 `assignment_builtin`). */
@@ -31574,7 +31616,8 @@ export interface components {
             who?: components["schemas"]["LimitWho"];
             profile: string;
             overrides?: components["schemas"]["LimitFigureOverrides"];
-            note?: string;
+            /** @description Absent or null is no note; in a replace by a caller who reads null in its place, the stored note stays. */
+            note?: string | null;
             readonly id?: string;
             readonly place?: Record<string, never>;
             readonly effective?: Record<string, never>;
@@ -31608,6 +31651,10 @@ export interface components {
              * @description `null` while no ceiling was ever set.
              */
             updatedAt: string | null;
+            /**
+             * @description The name of who set them last; null while none was set, and for a caller who is neither an Owner of the project nor internal at
+             *     the main installation's own door (Q-API-15270).
+             */
             updatedBy: string | null;
         };
         LimitCeilingsWrite: {
@@ -31627,6 +31674,10 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * @description The name of who changed them last; null for none, and for a caller who is not internal or
+             *     asks through a Bastion (Q-API-15270).
+             */
             updatedBy: string | null;
         };
         LimitSettingsPatch: {
@@ -31670,6 +31721,10 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * @description The name of who changed it last; null for none, and for a caller who is not internal or
+             *     asks through a Bastion (Q-API-15270).
+             */
             updatedBy: string | null;
         };
         LimitProjectMaximumState: {
@@ -31752,6 +31807,10 @@ export interface components {
             limit: number;
             /** Format: date-time */
             liftedAt: string | null;
+            /**
+             * @description The name of who lifted it; null for a block nobody lifted and for a caller who is not internal or asks through a Bastion, but
+             *     for an Owner of the project at a place of the project or of its repositories (Q-API-15270).
+             */
             liftedBy: string | null;
         };
         LimitBlockList: {

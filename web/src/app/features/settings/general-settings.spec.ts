@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { ApiError } from '../../api/problem';
 import { SystemApi } from '../../api/system-api';
 import { FakeSystemApi, sampleReleaseCheck } from '../../api/testing/fakes';
@@ -287,6 +288,15 @@ describe('General settings (R-UI-033)', () => {
     await settle(fixture);
     expect(api.maintenanceWrites).toEqual([{ mode: 'normal' }]);
     expect(text(root.querySelector('[data-testid="mode-state"]')!)).toContain('Normal mode');
+  });
+
+  it('R-OPS-024 the mode says since when, and by whom only where the answer names the account', async () => {
+    const on = { mode: 'read_only', cacheFill: false, since: '2026-11-09T12:00:00Z' } as const;
+    for (const [by, end] of [['alice', /\) by alice\.$/], [undefined, /\)\.$/]] as const) {
+      TestBed.resetTestingModule();
+      const { root } = await render({ setup: (api) => (api.maintenanceResult = by ? { ...on, by } : on) });
+      expect(text(root.querySelector('[data-testid="mode-state"]')!)).toMatch(end);
+    }
   });
 
   it('R-UI-033 a caller without settings:write sees the values read-only and no save button', async () => {

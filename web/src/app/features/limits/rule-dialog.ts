@@ -191,6 +191,7 @@ export const ADDRESS_PATTERN = /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?|[0-9a-
           i18n-label="@@limits.rule.note"
           label="Note (optional)"
           name="note"
+          [hint]="noteHint"
           [(value)]="note"
           [refusal]="failure()"
           pointer="/note"
@@ -273,6 +274,8 @@ export class LimitRuleDialog {
   /** The note the field shows for the stored one: a built-in rule's shipped note in the reader's language (R-UI-179). */
   private readonly shownNote = this.data.rule ? ruleNote(this.data.rule).text : '';
   protected readonly note = signal(this.shownNote);
+  protected readonly noteHint =
+    this.data.rule?.note === null ? $localize`:@@limits.rule.note-withheld:You do not see the note of this rule. Left empty, it stays as it is.` : '';
 
   protected readonly profiles = signal<readonly LimitProfile[] | null>(null);
   /** A default is a value in the field: a technical token's first limit starts from the profile its kind gets (R-LIM-038). */
@@ -353,8 +356,11 @@ export class LimitRuleDialog {
     void this.loadProfiles();
   }
 
-  /** The note to store: a field that still shows a shipped note in the reader's language keeps the stored text, as a profile's does. */
-  private storedNote(): string {
+  /**
+   * The note to store: a field that still shows a shipped note in the reader's language keeps the stored text, as a profile's does, and
+   * one left empty where the reader is not told the note sends null, which keeps it.
+   */
+  private storedNote(): string | null {
     const note = this.note().trim();
     return this.data.rule && note === this.shownNote ? this.data.rule.note : note;
   }

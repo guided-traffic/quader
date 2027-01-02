@@ -9443,7 +9443,8 @@ while it is chosen there ([Q-BAS-520](#q-bas-520--every-level-needs-the-choice-n
 
 - **The administrator's list.** The rows of `bastion_project` (migration `00159`): a project per Bastion, since when and by whom. A new
   Bastion allows none. `GET /api/v1/bastions/{name}/projects` (`endpoints:read`) lists them by project key, each with its display name,
-  `allowedAt`, `allowedBy` and the keys of its repositories that chose the Bastion, `q` filtering by key or display name, paged by
+  `allowedAt`, `allowedBy` (only for an internal account, [Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only))
+  and the keys of its repositories that chose the Bastion, `q` filtering by key or display name, paged by
   cursor, with `totals` of the whole list (the projects allowed and the repositories distributed). `PUT …/projects/{projectKey}`
   (`endpoints:write`, a session after a recent sign-in, R-API-007; idempotent, no `If-Match`: it binds one pair) allows a project and records `bastion.project.allowed`; a repeat records
   nothing. `DELETE …/projects/{projectKey}` (`endpoints:write`) takes it off and, in the same transaction, deletes its repositories'

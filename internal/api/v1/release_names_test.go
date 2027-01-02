@@ -1,16 +1,29 @@
 package v1
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
+	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/history"
+	"github.com/guided-traffic/quader/internal/downloadlinks"
+	"github.com/guided-traffic/quader/internal/limits"
+	limitstore "github.com/guided-traffic/quader/internal/limits/store"
 	"github.com/guided-traffic/quader/internal/malware"
+	"github.com/guided-traffic/quader/internal/proxy/offline"
 	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signing"
 	signingstore "github.com/guided-traffic/quader/internal/signing/store"
+	"github.com/guided-traffic/quader/internal/sysstate"
 )
 
 // TestR_MAL_021_R_SIG_070_AReleaseNamesWhoAndWhyToInternalCallersOnly: a file's release, an artifact's release (R-SIG-070) and the release
@@ -122,7 +135,11 @@ func TestR_SIG_021_TheSettingsNamePeopleToInternalCallersOnly(t *testing.T) {
 	}
 }
 
-// wantMembers fails for every member of want that the JSON of rep does not hold with that value; a null member must be present.
+// absent is the value of a member the JSON of an answer must not have.
+type absent struct{}
+
+// wantMembers fails for every member of want that the JSON of rep does not hold with that value; a null member must be present, an absent
+// one must not.
 func wantMembers(t *testing.T, rep any, want map[string]any) {
 	t.Helper()
 	b, err := json.Marshal(rep)
@@ -134,8 +151,175 @@ func wantMembers(t *testing.T, rep any, want map[string]any) {
 		t.Fatal(err)
 	}
 	for member, v := range want {
-		if got, present := doc[member]; !present || got != v {
+		got, present := doc[member]
+		if v == any(absent{}) {
+			if present {
+				t.Errorf("%s = %v, want no such member", member, got)
+			}
+			continue
+		}
+		if !present || !reflect.DeepEqual(got, v) {
 			t.Errorf("%s = %v (present: %v), want %v", member, got, present, v)
+		}
+	}
+}
+
+// malwareSettingsFake answers what the settings of the malware scan are read from.
+type malwareSettingsFake struct {
+	malware.Store
+	by string
+}
+
+func (f malwareSettingsFake) Settings(context.Context) (malware.Settings, error) {
+	return malware.Settings{Version: 2, UpdatedByName: f.by}, nil
+}
+
+func (f malwareSettingsFake) Controller(context.Context) (malware.Controller, error) {
+	return malware.Controller{}, nil
+}
+
+func (f malwareSettingsFake) Database(context.Context) (malware.Database, error) {
+	return malware.Database{}, nil
+}
+
+// TestR_MAL_019_R_STOR_014_R_REPO_031_R_OPS_012_R_EP_016_R_BAS_134_R_LIM_033_ASettingNamesWhoKeepsItToInternalCallersOnly: who changed a
+// setting of the installation last, and who created it, is told to an internal caller at the main installation's own door and is null for
+// every other one, as are the note of a limit and of an acknowledged damaged copy; the setting stays (Q-API-15270). Unit with fakes,
+// microseconds.
+func TestR_MAL_019_R_STOR_014_R_REPO_031_R_OPS_012_R_EP_016_R_BAS_134_R_LIM_033_ASettingNamesWhoKeepsItToInternalCallersOnly(t *testing.T) {
+	const who = "user:olga"
+	s := New(Options{})
+	l := LimitsServices{Principals: oneUser{"u-9", "olga"}}
+	x := limits.NewIndex(limits.Snapshot{})
+	const why = "Asked for in ticket OPS-4711."
+	rule := limits.Rule{ID: "r-1", Place: limits.InstancePlace(), Builtin: true, Note: why, CreatedBy: "u-9", UpdatedBy: "u-9", Version: 2}
+	shipped := limits.Rule{ID: "r-2", Place: limits.InstancePlace(), Builtin: true, Note: "Signed-in users.", Version: 1}
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	readOnly := sysstate.Maintenance{Mode: sysstate.ModeReadOnly, By: "olga", Since: at}
+	damaged := history.Finding{ID: 7, Acknowledged: at, AcknowledgedBy: "u-9", ByName: "olga", Note: why}
+	for _, caller := range namesFor {
+		ctx := caller.ctx(t.Context())
+		names := internalCaller(ctx)
+		told := func(v string) any {
+			if caller.names {
+				return v
+			}
+			return nil
+		}
+		by, acknowledged := any(absent{}), map[string]any{"at": "2026-12-01T09:00:00Z", "by": nil, "note": nil}
+		if caller.names {
+			by = "olga"
+			acknowledged["by"], acknowledged["note"] = map[string]any{"id": "u-9", "name": "olga"}, why
+		}
+		scan, _, err := s.malwareSettingsRep(ctx, MalwareServices{Store: malwareSettingsFake{by: who}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for what, c := range map[string]struct {
+			rep  any
+			want map[string]any
+		}{
+			"the maintenance mode":         {maintenanceBody(readOnly, names), map[string]any{"mode": "read_only", "since": "2026-12-01T09:00:00Z", "by": by}},
+			"an acknowledged damaged copy": {storageFindingView(damaged, names), map[string]any{"id": 7.0, "acknowledged": acknowledged}},
+			"the malware scan's settings":  {scan, map[string]any{"version": 2.0, "updatedBy": told(who)}},
+			"the download links' settings": {
+				downloadLinkSettingsRep(nil, downloadlinks.Settings{Version: 2, UpdatedByName: who}, names), map[string]any{"version": 2.0, "updatedBy": told(who)},
+			},
+			"the offline switch": {
+				proxyOfflineRep(false, offline.State{Enabled: true, Reason: "INC-7", ChangedBy: who}, names),
+				map[string]any{"enabled": true, "reason": "INC-7", "changedBy": told(who)},
+			},
+			"the override of the log levels": {overrideBody(sysstate.LogLevelOverride{SetBy: "olga"}, names), map[string]any{"setBy": told("olga")}},
+			"an exposure rule": {
+				docOfRule(authz.ExposureRule{Name: "sdk", CreatedBy: who, UpdatedBy: who}, names), map[string]any{"name": "sdk", "createdBy": told(who), "updatedBy": told(who)},
+			},
+			"a project a Bastion may distribute": {
+				bastionProjectRep(bastionmain.AllowedProject{Key: "web", AllowedBy: "olga"}, names), map[string]any{"project": "web", "allowedBy": told("olga")},
+			},
+			"the limits' settings": {s.settingsRep(ctx, l, limits.Settings{Version: 2, UpdatedBy: "u-9"}), map[string]any{"version": 2.0, "updatedBy": told("olga")}},
+			"a limit profile": {
+				s.profileRep(ctx, l, limits.Profile{Key: "partners", CreatedBy: "u-9", UpdatedBy: "u-9"}, [2]int64{}, true),
+				map[string]any{"key": "partners", "createdBy": told("olga"), "updatedBy": told("olga")},
+			},
+			"a project's maximum": {
+				s.maximumRep(ctx, l, x, "web", limits.Maximum{ProjectKey: "web", Version: 2, UpdatedBy: "u-9"}), map[string]any{"project": "web", "updatedBy": told("olga")},
+			},
+			"a limit of the installation": {
+				s.ruleRep(ctx, l, limitstore.Names{}, x, rule),
+				map[string]any{"id": "r-1", "note": told(why), "createdBy": told("olga"), "updatedBy": told("olga")},
+			},
+			"a limit as the release ships it": {s.ruleRep(ctx, l, limitstore.Names{}, x, shipped), map[string]any{"id": "r-2", "note": "Signed-in users."}},
+			"a lifted block of the installation": {
+				s.blockRep(ctx, l, limitstore.Names{}, limitstore.BlockRow{ID: "b-1", PlaceKey: "instance", LiftedBy: "u-9"}),
+				map[string]any{"id": "b-1", "liftedBy": told("olga")},
+			},
+		} {
+			t.Run(what+" for "+caller.name, func(t *testing.T) { wantMembers(t, c.rep, c.want) })
+		}
+	}
+}
+
+// blockedRepo answers the repository of a block's place.
+type blockedRepo struct{ repository.Reader }
+
+func (blockedRepo) ByID(_ context.Context, id int64) (repository.Repository, error) {
+	return repository.Repository{ID: strconv.FormatInt(id, 10), Name: qname.Repo{Project: "web", Key: "npm"}}, nil
+}
+
+// TestR_LIM_031_R_LIM_033_AProjectsLimitNamesItsWriterToItsOwner: who wrote a limit or the ceilings of a project, its note, and who lifted
+// a block there are told to an internal caller at the main installation's own door and to an Owner of that project, an external one too;
+// every other reader, an Owner of another project among them, gets null (Q-API-15270). Unit with fakes, microseconds.
+func TestR_LIM_031_R_LIM_033_AProjectsLimitNamesItsWriterToItsOwner(t *testing.T) {
+	const why = "Asked for in ticket OPS-4711."
+	l := LimitsServices{Principals: oneUser{"u-9", "olga"}, Repos: blockedRepo{}}
+	x := limits.NewIndex(limits.Snapshot{})
+	project := limits.Place{Kind: limits.PlaceProject, ProjectKey: "web"}
+	repo := limits.Place{Kind: limits.PlaceRepository, ProjectKey: "web", RepoID: 7, Repo: qname.Repo{Project: "web", Key: "npm"}}
+	rule := func(p limits.Place) limits.Rule {
+		return limits.Rule{ID: "r-1", Place: p, Note: why, CreatedBy: "u-9", UpdatedBy: "u-9", Version: 1}
+	}
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	ceilings := [2]limits.Ceiling{{RepoID: 7, UpdatedBy: "u-9", UpdatedAt: at}, {RepoID: 7}}
+	for _, caller := range namesFor {
+		for _, owned := range []string{"", "other", "web"} {
+			s := New(Options{Access: projectCaller{owns: map[string]bool{owned: owned != ""}}})
+			ctx := caller.ctx(t.Context())
+			told := func(v string) any {
+				if caller.names || owned == "web" {
+					return v
+				}
+				return nil
+			}
+			limit := map[string]any{"id": "r-1", "note": told(why), "createdBy": told("olga"), "updatedBy": told("olga")}
+			for what, c := range map[string]struct {
+				rep  any
+				want map[string]any
+			}{
+				"a project's limit":    {s.ruleRep(ctx, l, limitstore.Names{}, x, rule(project)), limit},
+				"a repository's limit": {s.ruleRep(ctx, l, limitstore.Names{}, x, rule(repo)), limit},
+				"the ceilings":         {s.ceilingsRep(ctx, l, repo, ceilings), map[string]any{"repository": "web/npm", "updatedBy": told("olga")}},
+				"a lifted block": {
+					s.blockRep(ctx, l, limitstore.Names{}, limitstore.BlockRow{ID: "b-1", PlaceKey: "repository:7", LiftedBy: "u-9"}),
+					map[string]any{"id": "b-1", "liftedBy": told("olga")},
+				},
+			} {
+				t.Run(fmt.Sprintf("%s for %s, Owner of %q", what, caller.name, owned), func(t *testing.T) { wantMembers(t, c.rep, c.want) })
+			}
+		}
+	}
+}
+
+// TestR_LIM_031_ANoteThatIsWithheldOutlivesAWrite: a replace without a note, or with null, as a caller who is not told the note sends the
+// rule back, keeps the stored one; a caller who reads the note takes it away so, and a note that is sent is stored. Unit, microseconds.
+func TestR_LIM_031_ANoteThatIsWithheldOutlivesAWrite(t *testing.T) {
+	sent := func(s string) *string { return &s }
+	for _, c := range []struct {
+		in   *string
+		told bool
+		want string
+	}{{nil, false, "stored"}, {nil, true, ""}, {sent(""), false, ""}, {sent("new"), false, "new"}, {sent("new"), true, "new"}} {
+		if got := noteToStore(c.in, "stored", c.told); got != c.want {
+			t.Errorf("noteToStore(%v, told %v) = %q, want %q", c.in, c.told, got, c.want)
 		}
 	}
 }

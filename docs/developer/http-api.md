@@ -283,6 +283,9 @@ What the handlers decide and what they leave to the store:
   `409 block_exists` and `412` are the store's errors, passed through. The Owner's DELETE of a project anchor is refused in the handler
   while the switch is off (`ownerWhileSwitchOn`), because the store removes a project anchor for an administrator whatever it says. The note
   and the creator of an anchor that is no project's are null for a caller `edge.InternalCaller` refuses (`signatureAnchorRep`, Q-SIG-139600).
+- **Who keeps a setting of the installation** is null for the same callers in every other settings answer (Q-API-15270): a mapper takes
+  `names` and fills the member with `nameFor`. The limits ask `toldAuthors`, which admits an Owner of the project for the project's own;
+  a replace keeps a note its caller is not told (`noteToStore`).
 - **A project's list** carries the switch and, in `installation`, the installation's applied anchors without note, creator, number of
   signatures and mark of a restore, and without material but a Sigstore identity's issuer, identity and trust root (never `trustedRoot`),
   because the project's members read the page without `settings:read` (R-SIG-037).

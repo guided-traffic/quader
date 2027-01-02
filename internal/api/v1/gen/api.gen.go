@@ -17870,9 +17870,10 @@ type BastionPresetList struct {
 type BastionProject struct {
 	AllowedAt time.Time `json:"allowedAt"`
 
-	// AllowedBy The name of the administrator who allowed it, or the reference of an actor without a principal.
-	AllowedBy   string `json:"allowedBy"`
-	DisplayName string `json:"displayName"`
+	// AllowedBy The name of the administrator who allowed it, or the reference of an actor without a principal; null for a caller who is not internal or
+	// asks through a Bastion (Q-API-15270).
+	AllowedBy   *string `json:"allowedBy"`
+	DisplayName string  `json:"displayName"`
 
 	// Project The project's key.
 	Project string `json:"project"`
@@ -21734,7 +21735,8 @@ type DownloadLinkSettings struct {
 	Routes    []DownloadLinkRoute `json:"routes"`
 	UpdatedAt time.Time           `json:"updatedAt"`
 
-	// UpdatedBy `<kind>:<name>` of the principal who changed the row last; null for none.
+	// UpdatedBy `<kind>:<name>` of the principal who changed the row last; null for none, and for a caller who is not internal or
+	// asks through a Bastion (Q-API-15270).
 	UpdatedBy *string `json:"updatedBy"`
 
 	// Version The revision of the row; the `ETag` is its quoted form.
@@ -22336,9 +22338,12 @@ type ExposurePatterns struct {
 // ignored on a write. `name` and `repository` are required on a create and immutable after it;
 // every other member has the default shown.
 type ExposureRule struct {
-	CreatedAt   *time.Time `json:"createdAt,omitempty"`
-	CreatedBy   *string    `json:"createdBy,omitempty"`
-	Description *string    `json:"description,omitempty"`
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+
+	// CreatedBy `<kind>:<name>` of who created it; null for a caller who is not internal or asks through a Bastion
+	// (Q-API-15270).
+	CreatedBy   *string `json:"createdBy,omitempty"`
+	Description *string `json:"description,omitempty"`
 
 	// DistTags Include and exclude globs of R-AUTHZ-005; an empty include list leaves the dimension unrestricted.
 	DistTags *ExposurePatterns `json:"distTags,omitempty"`
@@ -22357,11 +22362,13 @@ type ExposureRule struct {
 	Prereleases *bool             `json:"prereleases,omitempty"`
 
 	// Repository The key of the repository the rule exposes; the rule is stored by the repository's ID (Q-EP-8).
-	Repository string            `json:"repository"`
-	Revision   *int64            `json:"revision,omitempty"`
-	UpdatedAt  *time.Time        `json:"updatedAt,omitempty"`
-	UpdatedBy  *string           `json:"updatedBy,omitempty"`
-	Versions   *ExposureVersions `json:"versions,omitempty"`
+	Repository string     `json:"repository"`
+	Revision   *int64     `json:"revision,omitempty"`
+	UpdatedAt  *time.Time `json:"updatedAt,omitempty"`
+
+	// UpdatedBy Who changed it last, in the same form; null as `createdBy` is.
+	UpdatedBy *string           `json:"updatedBy,omitempty"`
+	Versions  *ExposureVersions `json:"versions,omitempty"`
 
 	// Warnings `path_patterns_on_package_format`, `endpoint_not_in_rules_mode`.
 	Warnings *[]string `json:"warnings,omitempty"`
@@ -23462,12 +23469,19 @@ type LimitAssignment struct {
 	// In a profile's write, a figure left out is unlimited (R-LIM-031).
 	Clamped   LimitFigureOverrides `json:"clamped"`
 	CreatedAt time.Time            `json:"createdAt"`
-	CreatedBy *string              `json:"createdBy"`
+
+	// CreatedBy The name of who created it; null for a rule of the release and for a caller who is not internal or asks through a Bastion, but
+	// for an Owner of the project in a rule of the project or of its repositories (Q-API-15270).
+	CreatedBy *string `json:"createdBy"`
 
 	// Effective Every figure of R-LIM-004, each present in an answer; `null` is unlimited. Bytes are bytes.
 	Effective LimitFigures `json:"effective"`
 	Id        string       `json:"id"`
-	Note      string       `json:"note"`
+
+	// Note The note, empty for none. It is a person's words: null for a caller who is not internal or asks through a Bastion, but for an
+	// Owner of the project in a rule of the project or of its repositories (Q-API-15270). The note a built-in rule is shipped with is
+	// told to every reader until the rule's first change.
+	Note *string `json:"note"`
 
 	// Overrides Single figures (R-LIM-011): a named figure is set to its value, `null` to unlimited; a figure left out keeps the profile's.
 	// In a profile's write, a figure left out is unlimited (R-LIM-031).
@@ -23477,8 +23491,10 @@ type LimitAssignment struct {
 	Place     LimitPlace `json:"place"`
 	Profile   string     `json:"profile"`
 	UpdatedAt time.Time  `json:"updatedAt"`
-	UpdatedBy *string    `json:"updatedBy"`
-	Version   int64      `json:"version"`
+
+	// UpdatedBy The name of who changed it last; null as `createdBy` is.
+	UpdatedBy *string `json:"updatedBy"`
+	Version   int64   `json:"version"`
 
 	// Who The caller a rule names (R-LIM-011, R-LIM-032).
 	Who LimitWho `json:"who"`
@@ -23499,7 +23515,9 @@ type LimitAssignmentWrite struct {
 	CreatedBy *string                 `json:"createdBy,omitempty"`
 	Effective *map[string]interface{} `json:"effective,omitempty"`
 	Id        *string                 `json:"id,omitempty"`
-	Note      *string                 `json:"note,omitempty"`
+
+	// Note Absent or null is no note; in a replace by a caller who reads null in its place, the stored note stays.
+	Note *string `json:"note,omitempty"`
 
 	// Overrides Single figures (R-LIM-011): a named figure is set to its value, `null` to unlimited; a figure left out keeps the profile's.
 	// In a profile's write, a figure left out is unlimited (R-LIM-031).
@@ -23518,8 +23536,11 @@ type LimitAssignmentWrite struct {
 type LimitBlock struct {
 	Id       string     `json:"id"`
 	LiftedAt *time.Time `json:"liftedAt"`
-	LiftedBy *string    `json:"liftedBy"`
-	Limit    int64      `json:"limit"`
+
+	// LiftedBy The name of who lifted it; null for a block nobody lifted and for a caller who is not internal or asks through a Bastion, but
+	// for an Owner of the project at a place of the project or of its repositories (Q-API-15270).
+	LiftedBy *string `json:"liftedBy"`
+	Limit    int64   `json:"limit"`
 
 	// Place Where a rule is set and where its budget counts (R-LIM-011, R-LIM-014, R-LIM-043).
 	Place     LimitPlace `json:"place"`
@@ -23551,8 +23572,11 @@ type LimitCeilings struct {
 
 	// UpdatedAt `null` while no ceiling was ever set.
 	UpdatedAt *time.Time `json:"updatedAt"`
-	UpdatedBy *string    `json:"updatedBy"`
-	Version   int64      `json:"version"`
+
+	// UpdatedBy The name of who set them last; null while none was set, and for a caller who is neither an Owner of the project nor internal at
+	// the main installation's own door (Q-API-15270).
+	UpdatedBy *string `json:"updatedBy"`
+	Version   int64   `json:"version"`
 }
 
 // LimitCeilingsWrite defines model for LimitCeilingsWrite.
@@ -23728,17 +23752,22 @@ type LimitPlaceRepositoryKind string
 
 // LimitProfile defines model for LimitProfile.
 type LimitProfile struct {
-	Builtin     bool      `json:"builtin"`
-	CreatedAt   time.Time `json:"createdAt"`
-	CreatedBy   *string   `json:"createdBy"`
-	Description string    `json:"description"`
+	Builtin   bool      `json:"builtin"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedBy The name of who created it; null for a profile of the release, without `limits:read`, and for a caller who is not internal or
+	// asks through a Bastion (Q-API-15270).
+	CreatedBy   *string `json:"createdBy"`
+	Description string  `json:"description"`
 
 	// Figures Every figure of R-LIM-004, each present in an answer; `null` is unlimited. Bytes are bytes.
 	Figures   LimitFigures `json:"figures"`
 	Key       string       `json:"key"`
 	Name      string       `json:"name"`
 	UpdatedAt time.Time    `json:"updatedAt"`
-	UpdatedBy *string      `json:"updatedBy"`
+
+	// UpdatedBy The name of who changed it last; null as `createdBy` is.
+	UpdatedBy *string `json:"updatedBy"`
 
 	// UsedBy How many rules and project maxima of the installation name the profile; `null` without `limits:read`.
 	UsedBy *struct {
@@ -23791,8 +23820,11 @@ type LimitProjectMaximum struct {
 	Profile   string               `json:"profile"`
 	Project   string               `json:"project"`
 	UpdatedAt time.Time            `json:"updatedAt"`
-	UpdatedBy *string              `json:"updatedBy"`
-	Version   int64                `json:"version"`
+
+	// UpdatedBy The name of who changed it last; null for none, and for a caller who is not internal or
+	// asks through a Bastion (Q-API-15270).
+	UpdatedBy *string `json:"updatedBy"`
+	Version   int64   `json:"version"`
 }
 
 // LimitProjectMaximumState defines model for LimitProjectMaximumState.
@@ -23843,8 +23875,11 @@ type LimitSettings struct {
 	BlockSeconds int       `json:"blockSeconds"`
 	Mode         LimitMode `json:"mode"`
 	UpdatedAt    time.Time `json:"updatedAt"`
-	UpdatedBy    *string   `json:"updatedBy"`
-	Version      int64     `json:"version"`
+
+	// UpdatedBy The name of who changed them last; null for none, and for a caller who is not internal or
+	// asks through a Bastion (Q-API-15270).
+	UpdatedBy *string `json:"updatedBy"`
+	Version   int64   `json:"version"`
 }
 
 // LimitSettingsPatch defines model for LimitSettingsPatch.
@@ -24026,8 +24061,9 @@ type LogLevelOverride struct {
 	Levels map[string]LogLevelOverrideLevels `json:"levels"`
 	SetAt  time.Time                         `json:"setAt"`
 
-	// SetBy The name of the administrator who set it.
-	SetBy string `json:"setBy"`
+	// SetBy The name of the administrator who set it; null for a caller who is not internal or
+	// asks through a Bastion (Q-API-15270).
+	SetBy *string `json:"setBy"`
 }
 
 // LogLevelOverrideLevels defines model for LogLevelOverride.Levels.
@@ -24110,7 +24146,8 @@ type MaintenanceInputMode string
 
 // MaintenanceMode defines model for MaintenanceMode.
 type MaintenanceMode struct {
-	// By The name of the administrator who switched it on; present while the mode is `read_only`.
+	// By The name of the administrator who switched it on; present while the mode is `read_only`, for an internal caller who does not ask
+	// through a Bastion (Q-API-15270).
 	By *string `json:"by,omitempty"`
 
 	// CacheFill Whether remote repositories still fetch from their upstream while the mode is `read_only`.
@@ -24649,7 +24686,8 @@ type MalwareSettings struct {
 	Rescan    MalwareRescan `json:"rescan"`
 	UpdatedAt time.Time     `json:"updatedAt"`
 
-	// UpdatedBy `<kind>:<name>` of the principal who changed the switch last; null for none.
+	// UpdatedBy `<kind>:<name>` of the principal who changed the switch last; null for none, and for a caller who is not internal or
+	// asks through a Bastion (Q-API-15270).
 	UpdatedBy *string `json:"updatedBy"`
 
 	// Version The revision of the switch; the `ETag` is its quoted form.
@@ -28076,7 +28114,8 @@ type ProxyOfflineSwitch struct {
 	// ChangedAt When the switch was changed last.
 	ChangedAt time.Time `json:"changedAt"`
 
-	// ChangedBy `<kind>:<name>` of the principal who changed the switch last; null for none and for the journal's replay after a restore.
+	// ChangedBy `<kind>:<name>` of the principal who changed the switch last; null for none, for the journal's replay after a restore, and for a
+	// caller who is not internal or asks through a Bastion (Q-API-15270).
 	ChangedBy *string `json:"changedBy"`
 
 	// Enabled The runtime switch. The mode is on while it or `fromConfiguration` is.
@@ -32482,12 +32521,15 @@ type StorageFindingAcknowledgeInput struct {
 type StorageFindingAcknowledgement struct {
 	At time.Time `json:"at"`
 
-	// By The person who acknowledged it; `null` when that person no longer exists.
+	// By The person who acknowledged it; `null` when that person no longer exists, and for a caller who is not internal or asks through a
+	// Bastion (Q-API-15270).
 	By *struct {
 		Id   string `json:"id"`
 		Name string `json:"name"`
 	} `json:"by"`
-	Note string `json:"note"`
+
+	// Note The note, empty for none; `null` for a caller who is not internal or asks through a Bastion (Q-API-15270).
+	Note *string `json:"note"`
 }
 
 // StorageFindingList defines model for StorageFindingList.

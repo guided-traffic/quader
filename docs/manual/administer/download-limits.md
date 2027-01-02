@@ -18,13 +18,13 @@ out of a remote still fetches upstream is charged to who started it.
 | Requests per second (with a burst) and per hour | `429` with the time to wait; a refused request does not count |
 | From the cache, MB per second; from the upstream, MB per second | The transfer is slowed |
 | From the cache, GB per hour; GB per day | `429` before the next download starts |
-| From the upstream, GB per hour; upstream requests per hour | What is cached is still served, what needs the upstream is refused |
+| From the upstream, GB per hour; upstream requests per hour | Cached content is served, what needs the upstream refused |
 | Parallel transfers | A further one waits up to 10 seconds, then `429`. Each layer or package is one. Per replica, a caller gets at most half of an endpoint's `max_in_flight` |
 | Refused requests per hour | Blocked for the block time. Refusals of access, failed credentials and unknown repositories count; a `429` does not |
 
 A **profile** is a named set of these figures; an empty figure is unlimited. A **rule** gives a profile to a caller at a place,
-optionally with single figures changed. Quader tries the repository's rules, then the project's, then the instance's; at each place a
-rule for the caller, else its groups (users and technical tokens; per figure the most generous), else the rule of its kind. An
+optionally changing single figures. Internal accounts and a project's Owners read its note. Quader tries the repository's rules,
+then the project's, then the instance's; at each place a rule for the caller, else its groups (users and technical tokens; per figure the most generous), else the rule of its kind. An
 administrator is decided at the instance alone. A remote repository also has
 **ceilings**: what all anonymous and all signed-in callers may fetch from its upstream together per hour.
 
@@ -47,7 +47,7 @@ Without other rules a signed-in user gets **Standard**, a technical token and a 
 The last two apply at a [Bastion](../bastion/limits-and-blocking.md) alone; its upstream is the main installation.
 
 Anonymous, Restricted and Standard may use their rate all hour. On the internet, lower the rate of Anonymous, not
-its hour: an hour below the rate ends every build behind an address once used up.
+its hour: once used up, a lower hour ends every build behind an address.
 
 A large company's normal use never meets them: **Standard** takes two cold installs of 4,000 npm packages an hour, **Technical**
 twenty parallel cold CI jobs of 475 packages each.
@@ -61,7 +61,7 @@ twenty parallel cold CI jobs of 475 packages each.
 
 - **Enforce**, the default: the limits refuse and slow.
 - **Audit**: everything is counted, nothing refused or slowed on the package addresses; the overview shows who **Would have
-  been limited**. Even an anonymous caller of a public remote sends as many requests as it likes. The rate limits of
+  been limited**. Even an anonymous caller of a public remote sends unlimited requests. The rate limits of
   the management API, sign-in and token endpoints hold in both modes.
 
 **Switch to Audit…** and **Switch to Enforce…** are the administrator's and ask for a recent sign-in. The second first shows

@@ -3127,7 +3127,7 @@ paths:
       summary: Acknowledge a damaged copy
       description: |
         Records that a person knows of an unresolved finding (storage.md R-STOR-111): the time, the caller and an optional note of at
-        most 500 characters, which every reader of the storage page reads (H-2436). It never resolves the finding: a finding resolves by
+        most 500 characters, which the internal readers of the storage page read (Q-API-15270). It never resolves the finding: a finding resolves by
         what happens to its copy, never by a click (Q-STOR-530); the overview counts it as acknowledged and no longer as needing an act.
         A second acknowledgement replaces the first. A resolved finding answers `409 finding_resolved`. Audited as
         `storage.finding.acknowledged` in the same transaction (Q-OPS-472). It deletes, drains and repairs nothing.
@@ -37078,7 +37078,9 @@ components:
           description: When the switch was changed last.
         changedBy:
           type: [string, "null"]
-          description: "`<kind>:<name>` of the principal who changed the switch last; null for none and for the journal's replay after a restore."
+          description: |
+            `<kind>:<name>` of the principal who changed the switch last; null for none, for the journal's replay after a restore, and for a
+            caller who is not internal or asks through a Bastion (Q-API-15270).
     ProxyOfflineSwitchInput:
       type: object
       required: [enabled]
@@ -37114,7 +37116,9 @@ components:
           description: When the mode was switched on; present while the mode is `read_only`.
         by:
           type: string
-          description: The name of the administrator who switched it on; present while the mode is `read_only`.
+          description: |
+            The name of the administrator who switched it on; present while the mode is `read_only`, for an internal caller who does not ask
+            through a Bastion (Q-API-15270).
     DeletionPause:
       type: object
       required: [paused]
@@ -37963,8 +37967,10 @@ components:
           type: string
           format: date-time
         setBy:
-          type: string
-          description: The name of the administrator who set it.
+          type: [string, "null"]
+          description: |
+            The name of the administrator who set it; null for a caller who is not internal or
+            asks through a Bastion (Q-API-15270).
     LogLevelOverrideInput:
       type: object
       required: [levels, duration]
@@ -40302,7 +40308,9 @@ components:
           format: date-time
         by:
           type: [object, "null"]
-          description: The person who acknowledged it; `null` when that person no longer exists.
+          description: |
+            The person who acknowledged it; `null` when that person no longer exists, and for a caller who is not internal or asks through a
+            Bastion (Q-API-15270).
           required: [id, name]
           properties:
             id:
@@ -40310,8 +40318,9 @@ components:
             name:
               type: string
         note:
-          type: string
+          type: [string, "null"]
           maxLength: 500
+          description: The note, empty for none; `null` for a caller who is not internal or asks through a Bastion (Q-API-15270).
     StorageFindingList:
       type: object
       required: [items, nextCursor]
@@ -47973,6 +47982,9 @@ components:
           type: [string, "null"]
           maxLength: 256
           readOnly: true
+          description: |
+            `<kind>:<name>` of who created it; null for a caller who is not internal or asks through a Bastion
+            (Q-API-15270).
         updatedAt:
           type: string
           format: date-time
@@ -47981,6 +47993,8 @@ components:
           type: [string, "null"]
           maxLength: 256
           readOnly: true
+          description: |
+            Who changed it last, in the same form; null as `createdBy` is.
       example:
         name: acme-sdk
         description: SDK releases for customers
@@ -52893,8 +52907,10 @@ components:
           type: string
           format: date-time
         allowedBy:
-          type: string
-          description: The name of the administrator who allowed it, or the reference of an actor without a principal.
+          type: [string, "null"]
+          description: |
+            The name of the administrator who allowed it, or the reference of an actor without a principal; null for a caller who is not internal or
+            asks through a Bastion (Q-API-15270).
         repositories:
           type: array
           maxItems: 10000
@@ -54170,7 +54186,9 @@ components:
           format: date-time
         updatedBy:
           type: [string, "null"]
-          description: "`<kind>:<name>` of the principal who changed the switch last; null for none."
+          description: |
+            `<kind>:<name>` of the principal who changed the switch last; null for none, and for a caller who is not internal or
+            asks through a Bastion (Q-API-15270).
         rescan:
           $ref: "#/components/schemas/MalwareRescan"
         backlog:
@@ -55043,7 +55061,9 @@ components:
           format: date-time
         updatedBy:
           type: [string, "null"]
-          description: "`<kind>:<name>` of the principal who changed the row last; null for none."
+          description: |
+            `<kind>:<name>` of the principal who changed the row last; null for none, and for a caller who is not internal or
+            asks through a Bastion (Q-API-15270).
     DownloadLinkConnection:
       type: object
       additionalProperties: false
@@ -61080,9 +61100,16 @@ components:
             projectMaximums: {type: integer}
         version: {type: integer, format: int64}
         createdAt: {type: string, format: date-time}
-        createdBy: {type: [string, "null"]}
+        createdBy:
+          type: [string, "null"]
+          description: |
+            The name of who created it; null for a profile of the release, without `limits:read`, and for a caller who is not internal or
+            asks through a Bastion (Q-API-15270).
         updatedAt: {type: string, format: date-time}
-        updatedBy: {type: [string, "null"]}
+        updatedBy:
+          type: [string, "null"]
+          description: |
+            The name of who changed it last; null as `createdBy` is.
     LimitProfileWrite:
       type: object
       required: [name, figures]
@@ -61205,12 +61232,24 @@ components:
         clamped: {$ref: "#/components/schemas/LimitFigureOverrides"}
         capped: {type: boolean}
         builtin: {type: boolean}
-        note: {type: string}
+        note:
+          type: [string, "null"]
+          description: |
+            The note, empty for none. It is a person's words: null for a caller who is not internal or asks through a Bastion, but for an
+            Owner of the project in a rule of the project or of its repositories (Q-API-15270). The note a built-in rule is shipped with is
+            told to every reader until the rule's first change.
         version: {type: integer, format: int64}
         createdAt: {type: string, format: date-time}
-        createdBy: {type: [string, "null"]}
+        createdBy:
+          type: [string, "null"]
+          description: |
+            The name of who created it; null for a rule of the release and for a caller who is not internal or asks through a Bastion, but
+            for an Owner of the project in a rule of the project or of its repositories (Q-API-15270).
         updatedAt: {type: string, format: date-time}
-        updatedBy: {type: [string, "null"]}
+        updatedBy:
+          type: [string, "null"]
+          description: |
+            The name of who changed it last; null as `createdBy` is.
     LimitAssignmentWrite:
       type: object
       required: [profile]
@@ -61219,7 +61258,11 @@ components:
         who: {$ref: "#/components/schemas/LimitWho"}
         profile: {type: string, maxLength: 64}
         overrides: {$ref: "#/components/schemas/LimitFigureOverrides"}
-        note: {type: string, maxLength: 512}
+        note:
+          type: [string, "null"]
+          maxLength: 512
+          description: |
+            Absent or null is no note; in a replace by a caller who reads null in its place, the stored note stays.
         id: {type: string, readOnly: true, maxLength: 64}
         place: {type: object, readOnly: true}
         effective: {type: object, readOnly: true}
@@ -61254,7 +61297,11 @@ components:
         signedIn: {$ref: "#/components/schemas/LimitCeiling"}
         version: {type: integer, format: int64}
         updatedAt: {type: [string, "null"], format: date-time, description: "`null` while no ceiling was ever set."}
-        updatedBy: {type: [string, "null"]}
+        updatedBy:
+          type: [string, "null"]
+          description: |
+            The name of who set them last; null while none was set, and for a caller who is neither an Owner of the project nor internal at
+            the main installation's own door (Q-API-15270).
     LimitCeilingsWrite:
       type: object
       required: [anonymous, signedIn]
@@ -61276,7 +61323,11 @@ components:
         blockSeconds: {type: integer, minimum: 60, maximum: 86400}
         version: {type: integer, format: int64}
         updatedAt: {type: string, format: date-time}
-        updatedBy: {type: [string, "null"]}
+        updatedBy:
+          type: [string, "null"]
+          description: |
+            The name of who changed them last; null for none, and for a caller who is not internal or
+            asks through a Bastion (Q-API-15270).
     LimitSettingsPatch:
       type: object
       properties:
@@ -61327,7 +61378,11 @@ components:
         effective: {$ref: "#/components/schemas/LimitFigures"}
         version: {type: integer, format: int64}
         updatedAt: {type: string, format: date-time}
-        updatedBy: {type: [string, "null"]}
+        updatedBy:
+          type: [string, "null"]
+          description: |
+            The name of who changed it last; null for none, and for a caller who is not internal or
+            asks through a Bastion (Q-API-15270).
     LimitProjectMaximumState:
       type: object
       required: [project, maximum]
@@ -61421,7 +61476,11 @@ components:
         refused: {type: integer, format: int64}
         limit: {type: integer, format: int64}
         liftedAt: {type: [string, "null"], format: date-time}
-        liftedBy: {type: [string, "null"]}
+        liftedBy:
+          type: [string, "null"]
+          description: |
+            The name of who lifted it; null for a block nobody lifted and for a caller who is not internal or asks through a Bastion, but
+            for an Owner of the project at a place of the project or of its repositories (Q-API-15270).
     LimitBlockList:
       type: object
       required: [items, nextCursor]

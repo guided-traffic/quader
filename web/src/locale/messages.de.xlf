@@ -9012,7 +9012,7 @@
     <unit id="bastion.col.actions">
       <notes>
         <note category="location">src/app/features/bastions/bastion-card.ts:638</note>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:278</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:280</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -10990,7 +10990,7 @@
         <note category="location">src/app/features/limits/limit-mode.ts:123,124</note>
         <note category="location">src/app/features/limits/limits-rules-tab.ts:58,60</note>
         <note category="location">src/app/features/limits/maximum-dialog.ts:84,85</note>
-        <note category="location">src/app/features/limits/rule-dialog.ts:204,205</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:205,206</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -11073,8 +11073,8 @@
     </unit>
     <unit id="bastion.projects.remove">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:127,128</note>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:390</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:129,130</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:392</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -11083,7 +11083,7 @@
     </unit>
     <unit id="bastion.projects.all">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:138,139</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:140,141</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="INTERPOLATION" disp="{{ totals().projects }}"/> projects</source>
@@ -11092,9 +11092,9 @@
     </unit>
     <unit id="bastion.projects.none">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:149,152</note>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:263</note>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:268</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:151,154</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:265</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:270</note>
       </notes>
       <segment>
         <source>No project may distribute through it yet.</source>
@@ -11103,7 +11103,7 @@
     </unit>
     <unit id="bastion.projects.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:228</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:230</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:21</note>
       </notes>
       <segment>
@@ -11113,8 +11113,8 @@
     </unit>
     <unit id="bastion.help.projects">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:229</note>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:440</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:231</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:442</note>
       </notes>
       <segment>
         <source>The projects whose owners may distribute their repositories through this Bastion. A new Bastion allows none.</source>
@@ -11123,7 +11123,7 @@
     </unit>
     <unit id="bastion.projects.allow-label">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:230</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:232</note>
       </notes>
       <segment>
         <source>Allow a project</source>
@@ -11132,7 +11132,7 @@
     </unit>
     <unit id="bastion.projects.filter">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:231</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:233</note>
       </notes>
       <segment>
         <source>Filter projects</source>
@@ -11141,7 +11141,7 @@
     </unit>
     <unit id="bastion.projects.caption">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:237</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:239</note>
       </notes>
       <segment>
         <source>Projects of <ph id="0" equiv="name" disp="this.name()"/></source>
@@ -11150,7 +11150,7 @@
     </unit>
     <unit id="bastion.projects.failed">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:260</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:262</note>
       </notes>
       <segment>
         <source>The projects could not be read.</source>
@@ -11159,7 +11159,7 @@
     </unit>
     <unit id="limits.projects.no-match">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:268</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:270</note>
         <note category="location">src/app/features/limits/limits-projects-tab.ts:152</note>
       </notes>
       <segment>
@@ -11169,7 +11169,7 @@
     </unit>
     <unit id="bastion.projects.col-project">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:275</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:277</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -11178,7 +11178,7 @@
     </unit>
     <unit id="bastion.projects.col-repositories">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:276</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:278</note>
       </notes>
       <segment>
         <source>Distributed here</source>
@@ -11187,7 +11187,7 @@
     </unit>
     <unit id="bastion.projects.col-allowed">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:277</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:279</note>
       </notes>
       <segment>
         <source>Allowed</source>
@@ -11196,7 +11196,7 @@
     </unit>
     <unit id="bastion.projects.more">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:314</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:316</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="n"/> more</source>
@@ -11205,7 +11205,7 @@
     </unit>
     <unit id="bastion.projects.allowed-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:370</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:372</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="project" disp="project"/> may distribute through <ph id="1" equiv="name" disp="name"/>.</source>
@@ -11214,7 +11214,7 @@
     </unit>
     <unit id="bastion.projects.remove-text-zero">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:382</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:384</note>
       </notes>
       <segment>
         <source>None of its repositories is distributed there yet. Its owners can no longer choose this Bastion.</source>
@@ -11223,7 +11223,7 @@
     </unit>
     <unit id="bastion.projects.remove-text-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:384</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:386</note>
       </notes>
       <segment>
         <source>Its distributed repository is no longer served there, within seconds. Its owner&apos;s choice goes with it: allowing the project again distributes nothing until they choose again.</source>
@@ -11232,7 +11232,7 @@
     </unit>
     <unit id="bastion.projects.remove-text">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:385</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:387</note>
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="n"/> distributed repositories are no longer served there, within seconds. Their owners&apos; choices go with it: allowing the project again distributes nothing until they choose again.</source>
@@ -11241,7 +11241,7 @@
     </unit>
     <unit id="bastion.projects.remove-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:388</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:390</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="project" disp="project"/> from <ph id="1" equiv="name" disp="name"/>?</source>
@@ -11250,7 +11250,7 @@
     </unit>
     <unit id="bastion.projects.removed-done">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:393</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:395</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="project" disp="project"/> removed from <ph id="1" equiv="name" disp="name"/>.</source>
@@ -11259,7 +11259,7 @@
     </unit>
     <unit id="bastion.projects.count-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:412</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:414</note>
       </notes>
       <segment>
         <source>1 project may distribute through it</source>
@@ -11268,7 +11268,7 @@
     </unit>
     <unit id="bastion.projects.count">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:412</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:414</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> projects may distribute through it</source>
@@ -11277,7 +11277,7 @@
     </unit>
     <unit id="bastion.projects.page-title">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-projects.ts:439</note>
+        <note category="location">src/app/features/bastions/bastion-projects.ts:441</note>
       </notes>
       <segment>
         <source>Projects of <ph id="0" equiv="name" disp="this.name()"/></source>
@@ -32289,7 +32289,7 @@
     <unit id="limits.rule.loading-profiles">
       <notes>
         <note category="location">src/app/features/limits/maximum-dialog.ts:112</note>
-        <note category="location">src/app/features/limits/rule-dialog.ts:255</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:256</note>
       </notes>
       <segment>
         <source>Loading profiles…</source>
@@ -32308,7 +32308,7 @@
     <unit id="limits.rule.choose-profile">
       <notes>
         <note category="location">src/app/features/limits/maximum-dialog.ts:122</note>
-        <note category="location">src/app/features/limits/rule-dialog.ts:294</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:297</note>
       </notes>
       <segment>
         <source>Choose a profile</source>
@@ -32617,7 +32617,7 @@
     </unit>
     <unit id="limits.token.remove-confirm">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:202,204</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:203,205</note>
         <note category="location">src/app/features/limits/technical-token-limit.ts:171</note>
       </notes>
       <segment>
@@ -32627,7 +32627,7 @@
     </unit>
     <unit id="limits.rule.change-limit-title">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:245</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:246</note>
       </notes>
       <segment>
         <source>Change limit</source>
@@ -32636,7 +32636,7 @@
     </unit>
     <unit id="limits.rule.change-title">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:246</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:247</note>
       </notes>
       <segment>
         <source>Change rule</source>
@@ -32645,7 +32645,7 @@
     </unit>
     <unit id="limits.rule.set-title">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:248</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:249</note>
       </notes>
       <segment>
         <source>Set limit</source>
@@ -32654,7 +32654,7 @@
     </unit>
     <unit id="limits.rule.add-title">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:249</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:250</note>
       </notes>
       <segment>
         <source>Add rule</source>
@@ -32663,7 +32663,7 @@
     </unit>
     <unit id="limits.rule.save">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:251</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:252</note>
       </notes>
       <segment>
         <source>Save rule</source>
@@ -32672,7 +32672,7 @@
     </unit>
     <unit id="limits.rule.set">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:253</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:254</note>
       </notes>
       <segment>
         <source>Set limit</source>
@@ -32681,7 +32681,7 @@
     </unit>
     <unit id="limits.rule.add">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:254</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:255</note>
       </notes>
       <segment>
         <source>Add rule</source>
@@ -32690,7 +32690,7 @@
     </unit>
     <unit id="limits.rule.who-user">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:259</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:260</note>
       </notes>
       <segment>
         <source>A user</source>
@@ -32699,7 +32699,7 @@
     </unit>
     <unit id="limits.rule.who-group">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:260</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:261</note>
       </notes>
       <segment>
         <source>A group</source>
@@ -32708,7 +32708,7 @@
     </unit>
     <unit id="limits.rule.who-token">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:261</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:262</note>
       </notes>
       <segment>
         <source>A technical token</source>
@@ -32717,7 +32717,7 @@
     </unit>
     <unit id="limits.rule.who-ci">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:262</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:263</note>
       </notes>
       <segment>
         <source>A CI project</source>
@@ -32726,7 +32726,7 @@
     </unit>
     <unit id="limits.rule.who-address">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:263</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:264</note>
       </notes>
       <segment>
         <source>An address or range</source>
@@ -32735,16 +32735,25 @@
     </unit>
     <unit id="limits.rule.who-every">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:264</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:265</note>
       </notes>
       <segment>
         <source>Every caller of a kind</source>
         <target>Jeder Aufrufer einer Art</target>
       </segment>
     </unit>
+    <unit id="limits.rule.note-withheld">
+      <notes>
+        <note category="location">src/app/features/limits/rule-dialog.ts:278</note>
+      </notes>
+      <segment>
+        <source>You do not see the note of this rule. Left empty, it stays as it is.</source>
+        <target>Die Notiz dieser Regel sehen Sie nicht. Bleibt das Feld leer, bleibt sie, wie sie ist.</target>
+      </segment>
+    </unit>
     <unit id="limits.rule.one-changed">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:308</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:311</note>
       </notes>
       <segment>
         <source>1 changed</source>
@@ -32753,7 +32762,7 @@
     </unit>
     <unit id="limits.rule.n-changed">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:308</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:311</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> changed</source>
@@ -32762,7 +32771,7 @@
     </unit>
     <unit id="limits.rule.group">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:473</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:479</note>
       </notes>
       <segment>
         <source>Group</source>
@@ -32771,7 +32780,7 @@
     </unit>
     <unit id="limits.rule.token">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:475</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:481</note>
       </notes>
       <segment>
         <source>Technical token</source>
@@ -32780,7 +32789,7 @@
     </unit>
     <unit id="limits.rule.ci">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:477</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:483</note>
       </notes>
       <segment>
         <source>CI project</source>
@@ -32789,7 +32798,7 @@
     </unit>
     <unit id="limits.rule.user">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:479</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:485</note>
       </notes>
       <segment>
         <source>User</source>
@@ -32798,7 +32807,7 @@
     </unit>
     <unit id="limits.rule.token-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:486</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:492</note>
       </notes>
       <segment>
         <source>Type the token&apos;s name or its account.</source>
@@ -32807,7 +32816,7 @@
     </unit>
     <unit id="limits.rule.ci-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:488</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:494</note>
       </notes>
       <segment>
         <source>Type the project&apos;s path.</source>
@@ -32816,7 +32825,7 @@
     </unit>
     <unit id="limits.rule.group-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:490</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:496</note>
       </notes>
       <segment>
         <source>Type the group&apos;s name.</source>
@@ -32825,7 +32834,7 @@
     </unit>
     <unit id="limits.rule.user-hint">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:492</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:498</note>
       </notes>
       <segment>
         <source>Type a name or a username.</source>
@@ -32834,7 +32843,7 @@
     </unit>
     <unit id="limits.rule.who-required">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:499</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:505</note>
       </notes>
       <segment>
         <source>Choose who the rule applies to.</source>
@@ -32843,7 +32852,7 @@
     </unit>
     <unit id="limits.rule.address-required">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:507</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:513</note>
       </notes>
       <segment>
         <source>Type an address or a range.</source>
@@ -32852,7 +32861,7 @@
     </unit>
     <unit id="limits.rule.address-invalid">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:508</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:514</note>
       </notes>
       <segment>
         <source>An IPv4 or IPv6 address, optionally with a prefix length such as /24.</source>
@@ -32861,7 +32870,7 @@
     </unit>
     <unit id="limits.rule.at-most">
       <notes>
-        <note category="location">src/app/features/limits/rule-dialog.ts:592</note>
+        <note category="location">src/app/features/limits/rule-dialog.ts:598</note>
       </notes>
       <segment>
         <source>At most <ph id="0" equiv="limit" disp="limitText(figure, problem.max, this.locale)"/> here.</source>
@@ -80482,8 +80491,8 @@
         <note category="location">src/app/features/settings/storage/acknowledge-dialog.ts:101</note>
       </notes>
       <segment>
-        <source>Optional, at most 500 characters. Every reader of this page sees it.</source>
-        <target>Optional, höchstens 500 Zeichen. Jeder Leser dieser Seite sieht sie.</target>
+        <source>Optional, at most 500 characters. Internal accounts that read this page see it.</source>
+        <target>Optional, höchstens 500 Zeichen. Interne Konten, die diese Seite lesen, sehen sie.</target>
       </segment>
     </unit>
     <unit id="storage.ack.note-long">

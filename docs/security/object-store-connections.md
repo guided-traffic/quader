@@ -309,11 +309,13 @@ an outage. An interval ends 60 s after the connection is reachable again on its 
 interval open until the task `storage-history` ends it at the time it last saw it (within ten minutes plus an hour); meanwhile the list says
 **Ongoing** and the overview `ongoing`. It never shows an outage ended that lasts. Live for each outage until its replicas end it.
 
-### H-2436 · An acknowledgement's note is an administrator's free text shown to every reader
+### H-2436 · An acknowledgement's note is an administrator's free text
 
 Component: `POST /api/v1/storage/findings/{id}/acknowledge` (R-STOR-111) and the page's list of findings. Subject: the note, at most 500
-characters. An administrator writes it; every holder of `settings:read` reads it, and the audit event keeps it. Quader shows it as text (no
-markup, no link is followed), never runs it; what it says is the writer's. Whoever writes it should write nothing an auditor may not read.
+characters. An administrator writes it; every internal holder of `settings:read` reads it
+([Q-API-15270](../spec/api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)), and the
+audit event keeps it for who holds `audit:read`. Quader shows it as text (no markup, no link is followed), never runs it; what it says is
+the writer's. Whoever writes it should write nothing an auditor may not read.
 Live once a finding is acknowledged with a note.
 
 ### H-2437 · A year of the history is read, in the worst case, from tens of thousands of rows

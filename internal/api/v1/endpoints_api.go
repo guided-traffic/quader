@@ -138,7 +138,8 @@ func (d exposureRuleDoc) input() authz.ExposureRuleInput {
 	return in
 }
 
-func docOfRule(r authz.ExposureRule) exposureRuleDoc {
+// docOfRule is a rule as the API shows it; who created and changed it is told where names is set (internalCaller, Q-API-15270).
+func docOfRule(r authz.ExposureRule, names bool) exposureRuleDoc {
 	enabled := r.Enabled
 	created, updated := r.CreatedAt, r.UpdatedAt
 	return exposureRuleDoc{
@@ -147,7 +148,7 @@ func docOfRule(r authz.ExposureRule) exposureRuleDoc {
 		Versions:    &exposureVersions{Include: orEmpty(r.Versions.Include), Exclude: orEmpty(r.Versions.Exclude), Range: r.Versions.Range},
 		Prereleases: r.Prereleases, Tags: patternsOf(r.Tags),
 		Endpoint: r.Endpoint, Inert: r.Inert, Warnings: orEmpty(r.Warnings), Revision: r.Revision,
-		CreatedAt: &created, CreatedBy: optString(r.CreatedBy), UpdatedAt: &updated, UpdatedBy: optString(r.UpdatedBy),
+		CreatedAt: &created, CreatedBy: nameFor(names, r.CreatedBy), UpdatedAt: &updated, UpdatedBy: nameFor(names, r.UpdatedBy),
 	}
 }
 
@@ -408,7 +409,8 @@ func (s *Server) ListExposureRules(w http.ResponseWriter, r *http.Request, endpo
 		}
 	}
 	p := NewPage(lq, page, func(x authz.ExposureRule) []string { return []string{x.Name, x.ID} })
-	WritePage(w, r, MapPage(p, docOfRule))
+	names := internalCaller(r.Context())
+	WritePage(w, r, MapPage(p, func(x authz.ExposureRule) exposureRuleDoc { return docOfRule(x, names) }))
 }
 
 // GetExposureRule implements GET .../exposure-rules/{name} with ETag and 304.
@@ -427,7 +429,7 @@ func (s *Server) GetExposureRule(w http.ResponseWriter, r *http.Request, endpoin
 		return
 	}
 	SetETag(w, rule.Revision, "")
-	writeJSON(w, r, http.StatusOK, docOfRule(rule))
+	writeJSON(w, r, http.StatusOK, docOfRule(rule, internalCaller(r.Context())))
 }
 
 // CreateExposureRule implements POST .../exposure-rules: strict body, then the
@@ -459,7 +461,7 @@ func (s *Server) CreateExposureRule(w http.ResponseWriter, r *http.Request, endp
 			return Outcome{}, err
 		}
 		return Outcome{
-			Status: http.StatusCreated, Body: docOfRule(rule),
+			Status: http.StatusCreated, Body: docOfRule(rule, internalCaller(ctx)),
 			Header: map[string]string{"Location": ruleURL(ctx, endpoint, rule.Name), "ETag": ETag(rule.Revision, "")},
 			Finish: finishEpoch(&epoch),
 		}, nil
@@ -478,7 +480,7 @@ func (s *Server) replaceRule(w http.ResponseWriter, r *http.Request, svc *authz.
 	}
 	SetETag(w, rule.Revision, "")
 	setEpoch(w, epoch)
-	writeJSON(w, r, http.StatusOK, docOfRule(rule))
+	writeJSON(w, r, http.StatusOK, docOfRule(rule, internalCaller(r.Context())))
 }
 
 // ReplaceExposureRule implements PUT .../exposure-rules/{name}: 428 without
@@ -524,10 +526,10 @@ func (s *Server) PatchExposureRule(w http.ResponseWriter, r *http.Request, endpo
 	}
 	var next exposureRuleDoc
 	if err == nil {
-		next, err = ApplyMergePatch(docOfRule(current), raw)
+		next, err = ApplyMergePatch(docOfRule(current, true), raw)
 	}
 	if err == nil {
-		err = CheckImmutable(docOfRule(current), next, "name", "repository")
+		err = CheckImmutable(docOfRule(current, true), next, "name", "repository")
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.patchExposureRule"))
