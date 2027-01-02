@@ -14,7 +14,7 @@ name: quader                                # -p or COMPOSE_PROJECT_NAME picks a
 
 # The release to run: QUADER_VERSION, as v<version> or v<version>@sha256:<digest>. The default is a release by its digest, which
 # Renovate moves (Q-ARCH-1681).
-x-quader-image: &quader-image docker.io/guidedtraffic/quader:${QUADER_VERSION:-0.399.4@sha256:4a57c2b80de2305b20f72d80b324ea93d39864dbd044116243fc0ac7417d9a50}
+x-quader-image: &quader-image docker.io/guidedtraffic/quader:${QUADER_VERSION:-v0.441.0@sha256:282c41bd58c194fb20e3784816740c01152259968f3526f9c90539d5b584f906}
 
 # What every Quader container shares: the image's user, a read-only root, no capability, a /tmp of its own and the configuration.
 x-quader: &quader

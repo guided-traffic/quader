@@ -321,7 +321,7 @@ func TestTheComposeSetupsQuaderReleaseMovesWithItsDigest(t *testing.T) {
 	}
 	for _, updateType := range []string{"minor", "patch", "digest"} {
 		got := config.effective(renovateUpdate{
-			manager: "custom.regex", datasource: "docker", file: file, name: image, current: "0.399.4", updateType: updateType,
+			manager: "custom.regex", datasource: "docker", file: file, name: image, current: "v0.441.0", updateType: updateType,
 		})
 		if got.automerge != "true" || got.commit != `"chore"` || got.group != `"Quader in the Compose setup"` || got.branches != "0" || got.prs != "0" {
 			t.Errorf("%s: the rules combine to %+v, want a chore of a group of its own that merges by itself and waits behind no limit", updateType, got)
