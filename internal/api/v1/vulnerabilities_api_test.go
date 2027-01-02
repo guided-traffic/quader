@@ -1,14 +1,18 @@
 package v1
 
 import (
+	"encoding/json"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/packages/readme"
+	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/osv"
 	"github.com/guided-traffic/quader/internal/vuln/report"
 	"github.com/guided-traffic/quader/internal/vuln/store"
@@ -184,5 +188,68 @@ func TestR_VULN_030_TheFilterAndTheSortByTheScore(t *testing.T) {
 	}
 	if toEPSSSource(nil) != nil {
 		t.Error("a source while it is off")
+	}
+}
+
+// TestR_VULN_020_WhoTriagedIsToldToInternalCallersOnly: the detail of a finding names who triaged and blocked it, and carries what they
+// wrote, for an internal caller at the main installation's own door alone; another caller, a member of the project and a holder of
+// vulnerabilities:triage too, reads that an account did it and when, never an id, and a change of Quader's own stays one of Quader's.
+// Unit, fakes, milliseconds.
+func TestR_VULN_020_WhoTriagedIsToldToInternalCallersOnly(t *testing.T) {
+	const id, name, words = "0192f0c4-0000-4000-8000-00000000000a", "olga", "Not reachable, see ticket OPS-4711."
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	d := report.Detail{
+		Finding: report.Finding{Blocked: true, BlockReason: vuln.BlockTriage, Row: store.Row{
+			ID: "0192f0c4-0000-4000-8000-0000000000f1", Repository: "web/npm-local", Status: vuln.StatusBlocked,
+			Comment: words, StatusChangedAt: at, StatusChangedBy: id, StatusChangedByName: name,
+		}},
+		History: []store.Event{
+			{At: at, Change: "status_changed", From: "confirmed", To: "blocked", Comment: words, ActorID: id, ActorName: name},
+			{At: at, Change: "detected", To: "needs_triage"},
+		},
+	}
+	member := func(project string) projectCaller {
+		return projectCaller{members: map[string]authz.ProjectRole{project: authz.ProjectRoleReader}}
+	}
+	for what, access := range map[string]projectCaller{
+		"no member":                          {},
+		"a member of the project":            member("web"),
+		"a holder of projects:read":          {caps: map[string]bool{"projects:read": true}},
+		"a holder of vulnerabilities:triage": {caps: map[string]bool{"vulnerabilities:triage": true}},
+	} {
+		s := New(Options{Access: access})
+		for _, caller := range namesFor {
+			t.Run(caller.name+", "+what, func(t *testing.T) {
+				b, err := json.Marshal(s.toDetail(caller.ctx(t.Context()), d, nil))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var got struct {
+					Comment   any
+					BlockedBy map[string]any
+					History   []map[string]any
+				}
+				if err := json.Unmarshal(b, &got); err != nil {
+					t.Fatal(err)
+				}
+				var who any
+				actor, comment := map[string]any{"id": nil, "name": nil}, any(nil)
+				if caller.names {
+					actor = map[string]any{"id": id, "name": name}
+					who, comment = actor, words
+				}
+				if !reflect.DeepEqual(got.Comment, comment) || !reflect.DeepEqual(got.BlockedBy, map[string]any{"at": "2026-12-01T09:00:00Z", "principal": who, "comment": comment}) {
+					t.Errorf("comment %v, blockedBy %v; want %v by %v", got.Comment, got.BlockedBy, comment, who)
+				}
+				if len(got.History) != 2 || !reflect.DeepEqual(got.History[0]["actor"], any(actor)) || !reflect.DeepEqual(got.History[0]["comment"], comment) {
+					t.Errorf("history %v, want %v by %v first", got.History, comment, actor)
+				} else if got.History[1]["actor"] != nil {
+					t.Errorf("a change of Quader's own names %v", got.History[1]["actor"])
+				}
+				if told := strings.Contains(string(b), name) || strings.Contains(string(b), id); told != caller.names {
+					t.Errorf("the answer names the account: %v\n%s", told, b)
+				}
+			})
+		}
 	}
 }

@@ -28817,9 +28817,12 @@ export interface components {
         VulnerabilityFindingEvent: {
             /** Format: date-time */
             at: string;
-            /** @description The principal behind the change; `null` for Quader. */
+            /**
+             * @description The principal behind the change; `null` for Quader. Both members are `null` for a caller who is not internal or asks
+             *     through a Bastion (Q-VULN-15330).
+             */
             actor: {
-                id: string;
+                id: string | null;
                 name: string | null;
             } | null;
             /** @enum {string} */
@@ -28827,6 +28830,7 @@ export interface components {
             fromStatus: string | null;
             toStatus: string | null;
             reason: string | null;
+            /** @description What the principal wrote; `null` where `actor` names nobody. */
             comment: string | null;
             /**
              * @description What else the change carries: `bulk`, the identifier of a bulk change; `until`, the end of a dismissal (R-VULN-031);
@@ -28839,7 +28843,9 @@ export interface components {
         /**
          * @description A finding with its advisory, the readable virtual repositories whose effective member list contains its repository, without
          *     one that refuses the package's name to a remote under a global claim (Q-REPO-18850), for a block set in triage the principal
-         *     and time that set it, and the history (R-VULN-020).
+         *     and time that set it, and the history (R-VULN-020). Who triaged and what they wrote (`blockedBy.principal`, `comment`, the
+         *     history's `actor` and `comment`) are told to an internal caller at the main installation's own door only, and are `null` for every
+         *     other caller (Q-VULN-15330).
          */
         VulnerabilityFindingDetail: {
             finding: components["schemas"]["VulnerabilityFinding"];

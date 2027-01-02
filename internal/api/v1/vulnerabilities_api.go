@@ -439,7 +439,7 @@ func (s *Server) GetVulnerabilityFinding(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	SetETag(w, d.Finding.Revision, "")
-	writeJSON(w, r, http.StatusOK, s.toDetail(d, epss))
+	writeJSON(w, r, http.StatusOK, s.toDetail(ctx, d, epss))
 }
 
 func findingNotFound() error {
@@ -463,7 +463,10 @@ func (s *Server) findingDetail(r *http.Request, rep *report.Service, id string) 
 	return ctx, d, err
 }
 
-func (s *Server) toDetail(d report.Detail, epss *report.EPSSInfo) gen.VulnerabilityFindingDetail {
+// toDetail is a finding's detail for the caller: who triaged it, and what that person wrote, are told to an internal caller only
+// (vulnerability-scanning.md Q-VULN-15330).
+func (s *Server) toDetail(ctx context.Context, d report.Detail, epss *report.EPSSInfo) gen.VulnerabilityFindingDetail {
+	names := internalCaller(ctx)
 	f := toFinding(d.Finding)
 	withEPSS(&f, d.Finding)
 	out := gen.VulnerabilityFindingDetail{
@@ -472,10 +475,7 @@ func (s *Server) toDetail(d report.Detail, epss *report.EPSSInfo) gen.Vulnerabil
 	}
 	changed := d.Finding.StatusChangedAt
 	out.StatusChangedAt = &changed
-	if d.Finding.Comment != "" {
-		c := d.Finding.Comment
-		out.Comment = &c
-	}
+	out.Comment = nameFor(names, d.Finding.Comment)
 	if d.Finding.Blocked && d.Finding.BlockReason == vuln.BlockTriage {
 		by := &struct {
 			At        time.Time `json:"at"`
@@ -485,7 +485,7 @@ func (s *Server) toDetail(d report.Detail, epss *report.EPSSInfo) gen.Vulnerabil
 				Name *string `json:"name"`
 			} `json:"principal"`
 		}{At: changed, Comment: out.Comment}
-		if d.Finding.StatusChangedBy != "" {
+		if names && d.Finding.StatusChangedBy != "" {
 			by.Principal = &struct {
 				Id   string  `json:"id"`
 				Name *string `json:"name"`
@@ -496,13 +496,14 @@ func (s *Server) toDetail(d report.Detail, epss *report.EPSSInfo) gen.Vulnerabil
 	for _, e := range d.History {
 		ev := gen.VulnerabilityFindingEvent{
 			At: e.At, Change: gen.VulnerabilityFindingEventChange(e.Change), FromStatus: nonEmpty(e.From), ToStatus: nonEmpty(e.To),
-			Reason: nonEmpty(e.Reason), Comment: nonEmpty(e.Comment),
+			Reason: nonEmpty(e.Reason), Comment: nameFor(names, e.Comment),
 		}
+		// A withheld account keeps its member with both values null: null alone is a change of Quader's own.
 		if e.ActorID != "" {
 			ev.Actor = &struct {
-				Id   string  `json:"id"`
+				Id   *string `json:"id"`
 				Name *string `json:"name"`
-			}{Id: e.ActorID, Name: nonEmpty(e.ActorName)}
+			}{Id: nameFor(names, e.ActorID), Name: nameFor(names, e.ActorName)}
 		}
 		if len(e.Details) > 0 {
 			var m map[string]any
@@ -703,7 +704,7 @@ func (s *Server) UpdateVulnerabilityFinding(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	SetETag(w, d.Finding.Revision, "")
-	writeJSON(w, r, http.StatusOK, s.toDetail(d, epss))
+	writeJSON(w, r, http.StatusOK, s.toDetail(ctx, d, epss))
 }
 
 // setStatusBody is the body of POST /api/v1/vulnerabilities/findings/set-status (R-VULN-013).

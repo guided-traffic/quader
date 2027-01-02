@@ -16285,3 +16285,14 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Integration, `backup` (SRF-REPLAYACTOR-1) | one more query in `AReplayedUnpublishLeavesTheUsageExact`: the actor of npm's event | milliseconds | none of its own | nothing measurable |
 
 With 25 formats the same: a setting of the installation has no format.
+
+## 1106. What the audience of a triage adds (SRF-TRIAGENAMES-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_VULN_020_WhoTriagedIsToldToInternalCallersOnly`: one answer for four callers with four rights | 0.01 s | literals | none measurable |
+| Unit, web | One page with a triage whose account is withheld | 17 ms | literals | none measurable |
+
+With 25 formats the same: a finding's detail has no format.

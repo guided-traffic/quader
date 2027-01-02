@@ -34,12 +34,12 @@ Select **Vulnerabilities** in a project's side bar.
 | Severity bar | The open findings (needs triage, confirmed, blocked) from **Critical** to **Unknown**; segments filter the list |
 | **Malicious**, **Needs triage**, **Blocked versions** | Filter the list |
 | **About these counts** | Which repositories are scanned, hold only internal names, wait for data or are not covered; *Advisory data not current* |
-| Trend | Open findings per day over 30, 90 or 365 days; **Show as table** for numbers |
-| List | Per finding: severity and status (and [EPSS](vulnerability-sources.md) where on), identifier (**Malicious**, **Known exploited**), package with version and repository, fixed versions, detection time |
+| Trend | Open findings per day over 30, 90 or 365 days; **Show as table** |
+| List | Per finding: severity, status (and [EPSS](vulnerability-sources.md) where on), identifier (**Malicious**, **Known exploited**), package with version and repository, fixed versions, detection time |
 | **Filter findings**, **Filters** | Search name, identifier, summary or CVE; by severity, status, repository, format, advisory or alias, fix, block and dates |
 | **Export CSV** | The current filter's rows, CVEs included; refused above the size bound |
 
-A link keeps filters, sort and the trend's period.
+A link keeps filters, sort and period.
 
 A finding's page shows its history and the advisory (aliases, CVEs, CVSS vector, affected ranges, references, source, licence),
 rendered inert. **Where else is it used?** lists its findings you may read. An advisory without one opens only if you read every
@@ -55,10 +55,11 @@ repository.
 | **Confirmed** | **Block downloads**, **Dismiss**, **Mark as needs triage** |
 | **Blocked** | **Lift block**, **Dismiss** |
 | **Dismissed** | **Confirm**, **Mark as needs triage** |
-| **Resolved** | None: the version is no longer affected, the advisory withdrawn, the version removed (with its last file or its archive) or scanning off; reopened if it returns |
+| **Resolved** | None: the version is no longer affected, the advisory withdrawn, the version removed (with its last file or archive) or scanning off; reopened if it returns |
 
 **Dismiss** takes a reason (**Not exploitable**, **False positive**, **Risk accepted**, **Mitigated elsewhere**, **Test code only**); a
-comment (up to 4,000 characters) stays in the history. **Change status** changes ticked rows and reports each result.
+comment (up to 4,000 characters) stays in the history. External users see neither author nor
+comment. **Change status** changes ticked rows and reports each result.
 
 **Dismissed for** sets how long: **Permanently**, **30 days**, **90 days**, **1 year** or **Until a date**. It starts at
 **90 days** for **Risk accepted**, else **Permanently**; meanwhile the status reads **Dismissed until**. Then, within the hour, the
@@ -89,7 +90,7 @@ A version shows a **grade**: a shield with a letter, the number of open findings
 |---|---|
 | **Queued**, **Scanning** | On its own |
 | **No scanner**, **No database**, **No advisory data** | Once an administrator provides it |
-| **Scan failed** | Tried again, or waits for raised limits; its details say why, **Technical details** the code |
+| **Scan failed** | Tried again, or waits for raised limits; details say why, **Technical details** the code |
 | **Scanning off**, **Not imported**, **Not matched**, **Internal**, **No release**, **Not scanned**, **Not an image**, **No packages found** | Never by itself: a setting, or what the artifact is |
 
 **No packages found**: often an image of one program, of which the scan says nothing; **C** past its OS's end of life. It can be pulled.

@@ -36217,7 +36217,9 @@ type VulnerabilityFinding struct {
 
 // VulnerabilityFindingDetail A finding with its advisory, the readable virtual repositories whose effective member list contains its repository, without
 // one that refuses the package's name to a remote under a global claim (Q-REPO-18850), for a block set in triage the principal
-// and time that set it, and the history (R-VULN-020).
+// and time that set it, and the history (R-VULN-020). Who triaged and what they wrote (`blockedBy.principal`, `comment`, the
+// history's `actor` and `comment`) are told to an internal caller at the main installation's own door only, and are `null` for every
+// other caller (Q-VULN-15330).
 type VulnerabilityFindingDetail struct {
 	// Advisory One advisory (R-VULN-020). `details` is Markdown from an untrusted source and has to be rendered through the sanitizer (R-UI-008).
 	Advisory VulnerabilityAdvisory `json:"advisory"`
@@ -36247,14 +36249,17 @@ type VulnerabilityFindingDetail struct {
 
 // VulnerabilityFindingEvent One row of a finding's history (R-VULN-012).
 type VulnerabilityFindingEvent struct {
-	// Actor The principal behind the change; `null` for Quader.
+	// Actor The principal behind the change; `null` for Quader. Both members are `null` for a caller who is not internal or asks
+	// through a Bastion (Q-VULN-15330).
 	Actor *struct {
-		Id   string  `json:"id"`
+		Id   *string `json:"id"`
 		Name *string `json:"name"`
 	} `json:"actor"`
-	At      time.Time                       `json:"at"`
-	Change  VulnerabilityFindingEventChange `json:"change"`
-	Comment *string                         `json:"comment"`
+	At     time.Time                       `json:"at"`
+	Change VulnerabilityFindingEventChange `json:"change"`
+
+	// Comment What the principal wrote; `null` where `actor` names nobody.
+	Comment *string `json:"comment"`
 
 	// Details What else the change carries: `bulk`, the identifier of a bulk change; `until`, the end of a dismissal (R-VULN-031);
 	// for `reopened`, the material change of the advisory, or `{"change": "dismissal_expired"}` when a dismissal ended.

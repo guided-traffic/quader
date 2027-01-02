@@ -89713,7 +89713,7 @@
     </unit>
     <unit id="vuln.blocked.by">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:31,32</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:32,33</note>
       </notes>
       <segment>
         <source>Set by</source>
@@ -89721,15 +89721,23 @@
     </unit>
     <unit id="vuln.blocked.at">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:33,34</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:34,35</note>
       </notes>
       <segment>
         <source>on</source>
       </segment>
     </unit>
+    <unit id="vuln.blocked.set-at">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:36,38</note>
+      </notes>
+      <segment>
+        <source>Set on</source>
+      </segment>
+    </unit>
     <unit id="vuln.triage.group">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:46</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:50</note>
       </notes>
       <segment>
         <source>Triage</source>
@@ -89737,7 +89745,7 @@
     </unit>
     <unit id="vuln.finding.facts">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:57,59</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:61,63</note>
       </notes>
       <segment>
         <source>Finding</source>
@@ -89745,7 +89753,7 @@
     </unit>
     <unit id="vuln.finding.status">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:59,60</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:63,64</note>
       </notes>
       <segment>
         <source>Status</source>
@@ -89753,7 +89761,7 @@
     </unit>
     <unit id="vuln.finding.severity">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:61,62</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:65,66</note>
       </notes>
       <segment>
         <source>Severity</source>
@@ -89761,7 +89769,7 @@
     </unit>
     <unit id="vuln.finding.epss">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:65,66</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:69,70</note>
       </notes>
       <segment>
         <source>Exploit probability</source>
@@ -89769,7 +89777,7 @@
     </unit>
     <unit id="vuln.finding.epss-none">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:70,72</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:74,76</note>
       </notes>
       <segment>
         <source>None. EPSS scores CVEs, and it has no score for this advisory&apos;s names.</source>
@@ -89777,7 +89785,7 @@
     </unit>
     <unit id="vuln.finding.package">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:75,77</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:79,81</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -89785,7 +89793,7 @@
     </unit>
     <unit id="vuln.finding.repository">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:79,80</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:83,84</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -89793,7 +89801,7 @@
     </unit>
     <unit id="vuln.finding.virtual">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:82,83</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:86,87</note>
       </notes>
       <segment>
         <source>Exposed through</source>
@@ -89801,7 +89809,7 @@
     </unit>
     <unit id="vuln.finding.fix">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:85,86</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:89,90</note>
       </notes>
       <segment>
         <source>Fixed in</source>
@@ -89809,7 +89817,7 @@
     </unit>
     <unit id="vuln.finding.detected">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:87,88</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:91,92</note>
       </notes>
       <segment>
         <source>Detected</source>
@@ -89817,7 +89825,7 @@
     </unit>
     <unit id="vuln.finding.dismissal">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:90,91</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:94,95</note>
       </notes>
       <segment>
         <source>Dismissed because</source>
@@ -89825,7 +89833,7 @@
     </unit>
     <unit id="vuln.finding.dismissed-until">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:94,96</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:98,100</note>
       </notes>
       <segment>
         <source>Dismissed until</source>
@@ -89833,7 +89841,7 @@
     </unit>
     <unit id="vuln.finding.dismissed-permanently">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:99,102</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:103,106</note>
       </notes>
       <segment>
         <source>Permanently</source>
@@ -89841,7 +89849,7 @@
     </unit>
     <unit id="vuln.finding.resolved">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:104,106</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:108,110</note>
       </notes>
       <segment>
         <source>Resolved</source>
@@ -89849,7 +89857,7 @@
     </unit>
     <unit id="vuln.finding.comment">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:115,116</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:119,120</note>
       </notes>
       <segment>
         <source>Comment</source>
@@ -89857,7 +89865,7 @@
     </unit>
     <unit id="vuln.finding.advisory">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:123,124</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:127,128</note>
       </notes>
       <segment>
         <source>Advisory</source>
@@ -89865,7 +89873,7 @@
     </unit>
     <unit id="vuln.finding.where-used">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:124,126</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:128,130</note>
       </notes>
       <segment>
         <source>Where else is it used?</source>
@@ -89873,10 +89881,18 @@
     </unit>
     <unit id="vuln.finding.history">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:130,131</note>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:134,135</note>
       </notes>
       <segment>
         <source>History</source>
+      </segment>
+    </unit>
+    <unit id="vuln.history.account">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/vulnerability-finding.html:153,155</note>
+      </notes>
+      <segment>
+        <source>An account</source>
       </segment>
     </unit>
     <unit id="vuln.action.confirm">
