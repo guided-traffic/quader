@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, resource, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { repoRef } from '../../../api/repositories-api';
-import { TrashApi, TrashEntry } from '../../../api/trash-api';
+import { TrashApi, TrashEntry, TrashOperation } from '../../../api/trash-api';
 import { Breadcrumbs } from '../../../core/breadcrumbs';
 import { LIVE_SLOW_MS, live } from '../../../core/live-refresh';
 import { fileWords, fileTitle } from '../../../shared/blob-name';
@@ -12,7 +12,7 @@ import { HashDetails, HashFact, fileNameFact, realNameOf } from '../../../shared
 import { Loading } from '../../../shared/ui/loading';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { formatSize } from '../../packages/format-size';
-import { deletionName, entryName } from './trash-model';
+import { deletionName, entryHashes, entryName } from './trash-model';
 
 /**
  * The files of one deletion, `/projects/<project>/repositories/<key>/trash/<id>` (api-and-ui.md R-UI-014, Q-UI-2091): the trash can's row
@@ -61,7 +61,7 @@ import { deletionName, entryName } from './trash-model';
             <th scope="row" class="file-name" translate="no">{{ entry(op, e.path, e.label) }}</th>
             <td class="num">{{ size(e.size) }}</td>
             <td class="end">
-              <quader-hash-details [hashes]="hashes(e)" [label]="checksumsLabel(e)" />
+              <quader-hash-details [hashes]="hashes(op, e)" [label]="checksumsLabel(e)" />
             </td>
           </tr>
         }
@@ -141,7 +141,7 @@ export class TrashDeletion {
     return $localize`:@@trash.details.checksums:Checksums of ${fileWords(e.path)}:name:`;
   }
 
-  protected hashes(e: TrashEntry): readonly HashFact[] {
+  protected hashes(op: TrashOperation, e: TrashEntry): readonly HashFact[] {
     return [
       ...(e.label ? [fileNameFact(e.path)] : []),
       {
@@ -149,6 +149,7 @@ export class TrashDeletion {
         value: e.sha256,
         copyLabel: $localize`:@@trash.details.copy-sha256:Copy SHA-256`,
       },
+      ...entryHashes(op, e.path),
     ];
   }
 }

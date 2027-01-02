@@ -6048,10 +6048,13 @@ flowchart LR
   version, "lib 4.3", or for an image its tag, "app latest", [Q-API-540](#q-api-540--an-images-deletion-is-named-by-its-tag); else the
   path the person named; a digest path only in words, "Manifest of image app"; below the name of a Conan version which part went,
   "Recipe revision of 19.12.2026 11:37:00 (Sat.)" or "Binary of …", named by the time of the revision the server sends as `revisedAt`, never by
-  its hash, [R-CONAN-015](formats/conan.md#r-conan-015--removing-restoring-copying-and-moving), [Q-UI-2432](#q-ui-2432--a-deleted-conan-revision-is-named-by-its-time)), then who deleted, replaced or which cleanup rule removed
+  its hash, [R-CONAN-015](formats/conan.md#r-conan-015--removing-restoring-copying-and-moving), [Q-UI-2432](#q-ui-2432--a-deleted-conan-revision-is-named-by-its-time);
+  a commit of a Hugging Face model by its time, "acme/tiny, Commit from 03.12.2026 10:00", which the server sends as `committedAt`, and an
+  image whose tag is a commit "web/app, Commit tag"), then who deleted, replaced or which cleanup rule removed
   it, when, the size and the files' count, and the days it is still kept. **Folder or path** filters by the path's prefix (`?path=`).
   The admin page adds the column **Repository**.
-- A row's details (the chevron): the path the deletion named where the name is a version's, the time it is kept until, and its first
+- A row's details (the chevron): the path the deletion named where the name is a version's, a commit's hash with its copy action, the time
+  it is kept until, and its first
   eight files with their sizes; each file's SHA-256 stands behind **Checksums**, with a copy action (R-UI-283), never as a name
   (Q-UI-2086). The count of the rest, "and N more files", links to the deletion's page `…/trash/{id}`, headed by the deletion's name,
   which lists every file with its size and checksums a page at a time with **Load more**, reads itself again while it is seen and says
@@ -16012,6 +16015,9 @@ sinnvolle Art, aber im UI immer ein Detail des Artefakts."
   manifest by its tags, or by its platform and a tag of its index; every other manifest and every layer by its image. A label names only
   tags the caller is listed in the same repository. The hash stands behind the row's button; the address, the copied path and the API's
   `path` keep it ([Q-UI-158560](#q-ui-158560--the-files-of-hugging-face-oci-and-ollama-name-a-commit-and-a-manifest-by-what-a-person-knows)).
+- **A deleted commit.** The trash can, its questions and notices name it by its model and its time, "acme/tiny, Commit from 03.12.2026
+  10:00": its branches may name another commit by then. The audit log, whose events hold no time of the commit, reads "acme/tiny Commit",
+  and a file of it "config.json in acme/tiny, Commit". The hash stands in the deletion's details and behind the button of a file.
 - **What keeps its hash.** The protocols, the API, the snippets and the addresses: a page's URL holds a commit's hash, a pull command an
   image's digest, an API answer every checksum; a client is given the hash it asks for before the download.
 - **A value of a hash's shape that is no hash** (a request ID an error notice shows for support, R-UI-042) is marked as such and stays
@@ -16046,6 +16052,7 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | A folder of a Conan recipe or package in the copy dialog's title (SRF-CONANCOPYTITLE-1, 2027-01-01) | the dialog state `copy-dialog-conan-refused` | the recipe and its version, or "Package of acme/1.0.0", the hash in the path under **Lands at** ([Q-UI-142700](#q-ui-142700--a-conan-folder-is-copied-under-its-recipes-name)) |
 | A folder of a Conan revision or package in a repository's files: its row, the path, the questions and the properties (SRF-CONANHASHNAMES-1, 2027-01-01) | `files-conan` | "Recipe revision of" its time, a package by its settings, the hashes behind the button ([Q-UI-143390](#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings)) |
 | A commit's folder, an image's manifest and its parts in a repository's files (SRF-HASHFOLDERS-1, 2027-01-02) | `files-huggingface`, `files-oci` | the commit's branches and tags or its date, "Manifest of 1.4.0, latest", "Part of image web/app", the hash behind the button ([Q-UI-158560](#q-ui-158560--the-files-of-hugging-face-oci-and-ollama-name-a-commit-and-a-manifest-by-what-a-person-knows)) |
+| A deleted commit of a model in the trash can and the audit log, and its files there (SRF-TRASHCOMMITNAME-1, 2027-01-02) | `trash-huggingface`, `admin-audit-commit` | the model and the commit's time, "acme/tiny, Commit from 03.12.2026 10:00"; "Commit" in the audit log; the hash in the row's details and behind the button |
 
 Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
 [hash-details.ts](../../web/src/app/shared/ui/hash-details.ts) (`<quader-hash-details>`); [commit-name.ts](../../web/src/app/views/packages/commit-name.ts)

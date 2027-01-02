@@ -10,6 +10,7 @@ import { LIVE_FAST_MS, LIVE_SLOW_MS, live } from '../../../core/live-refresh';
 import { Notifier } from '../../../core/notifier';
 import { fileWords, fileTitle } from '../../../shared/blob-name';
 import { Confirm } from '../../../shared/confirm-dialog';
+import { CopyButton } from '../../../shared/copy-button';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { InFront, InFrontNotice } from '../../../shared/in-front';
 import { JobProgress } from '../../../shared/job-progress';
@@ -27,7 +28,9 @@ import {
   causeText,
   daysLeft,
   deletedPart,
+  deletionHashes,
   deletionName,
+  entryHashes,
   entryName,
   keptText,
   namedByPath,
@@ -70,6 +73,7 @@ interface RowFiles {
     CdkMenu,
     CdkMenuItem,
     CdkMenuTrigger,
+    CopyButton,
     DataTable,
     ErrorNotice,
     HashDetails,
@@ -277,6 +281,12 @@ interface RowFiles {
                           <code translate="no">{{ op.path }}</code>
                         </dd>
                       }
+                      @for (h of versionHashes(op); track h.value) {
+                        <dt>{{ h.label }}</dt>
+                        <dd class="with-copy">
+                          <code translate="no">{{ h.value }}</code><quader-copy-button class="on-line" [value]="h.value" [label]="h.copyLabel" [quiet]="true" />
+                        </dd>
+                      }
                       <dt i18n="@@trash.details.until">Kept until</dt>
                       <dd><quader-time-ago [at]="op.expiresAt" /></dd>
                     </dl>
@@ -290,7 +300,7 @@ interface RowFiles {
                             <span class="file-name" translate="no">{{ entryName(op, e.path, e.label) }}</span>
                             <span class="muted">{{ size(e.size) }}</span>
                             <quader-hash-details
-                              [hashes]="hashes(e)"
+                              [hashes]="hashes(op, e)"
                               [label]="checksumsLabel(e)"
                             />
                           </li>
@@ -335,6 +345,16 @@ interface RowFiles {
     code,
     .file-name {
       overflow-wrap: anywhere;
+    }
+    /* A hash with its copy action: the button stands on the value's first line (R-UI-175, .on-line). */
+    .with-copy {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--quader-space-2);
+      min-inline-size: 0;
+    }
+    .with-copy > quader-copy-button {
+      flex: none;
     }
     .secondary {
       display: block;
@@ -432,6 +452,7 @@ export class TrashList {
   protected readonly size = formatSize;
   protected readonly name = deletionName;
   protected readonly byPath = namedByPath;
+  protected readonly versionHashes = deletionHashes;
   protected readonly fileName = fileWords;
   protected readonly entryName = entryName;
   protected readonly refusal = restoreRefusalText;
@@ -684,7 +705,7 @@ export class TrashList {
     return $localize`:@@trash.details.checksums:Checksums of ${fileWords(e.path)}:name:`;
   }
 
-  protected hashes(e: TrashEntry): readonly HashFact[] {
+  protected hashes(op: TrashOperation, e: TrashEntry): readonly HashFact[] {
     return [
       ...(e.label ? [fileNameFact(e.path)] : []),
       {
@@ -692,6 +713,7 @@ export class TrashList {
         value: e.sha256,
         copyLabel: $localize`:@@trash.details.copy-sha256:Copy SHA-256`,
       },
+      ...entryHashes(op, e.path),
     ];
   }
 }

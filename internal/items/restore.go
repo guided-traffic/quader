@@ -859,6 +859,9 @@ type TrashOperation struct {
 	// RevisedAt is the time of the revision the deletion took, in a format whose versions have revisions (a Conan recipe revision or
 	// binary, Q-UI-2432); zero for none.
 	RevisedAt time.Time
+	// CommittedAt is the time of the commit the deletion took, in a format whose versions are commits (formats/huggingface.md R-HF-014):
+	// the one the version recorded, else when it was made; zero for none.
+	CommittedAt time.Time
 	// Failure is why the purge could not remove the deletion, nil for none (Q-STOR-859).
 	Failure *PurgeFailure
 }
@@ -911,6 +914,10 @@ func (s *Store) TrashOperations(ctx context.Context, in TrashOperationsQuery) ([
 				ID: r.ID, Repo: RepoRef{ID: r.RepoID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: r.Class, Format: r.Format},
 				Path: r.Path, Cause: r.Cause, Package: r.Package, Version: r.Version, Items: r.Items, Bytes: r.Bytes,
 				TrashedAt: r.TrashedAt.Time, TrashedBy: r.TrashedBy, ExpiresAt: r.ExpiresAt.Time, RevisedAt: r.RevisedAt.Time,
+				CommittedAt: r.CommitMadeAt.Time,
+			}
+			if at, err := time.Parse(time.RFC3339, r.CommittedAt); err == nil {
+				out[i].CommittedAt = at
 			}
 			if r.PurgeFailures > 0 {
 				out[i].Failure = &PurgeFailure{

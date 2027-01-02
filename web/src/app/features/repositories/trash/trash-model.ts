@@ -1,6 +1,9 @@
 import { TrashOperation, TrashRestoreResult, TrashSettings } from '../../../api/trash-api';
 import { fileTitle, fileWords } from '../../../shared/blob-name';
+import { commitOf, storedPathWords } from '../../../shared/folder-names';
 import { formatTime } from '../../../shared/time-format';
+import { VersionWords, versionWords } from '../../../shared/upstream-downloads/download-subject';
+import { HashFact } from '../../../shared/ui/hash-details';
 
 /*
  * The pure part of the trash screens (api-and-ui.md R-UI-014, Q-UI-2076): what a deletion is named by, how long it is kept, what a
@@ -9,30 +12,53 @@ import { formatTime } from '../../../shared/time-format';
 
 const DAY_MS = 86_400_000;
 
+/** The version a deletion took as a person reads it, and the hash it is written as. */
+function versionOf(op: Pick<TrashOperation, 'format' | 'version' | 'committedAt'>): VersionWords {
+  return versionWords(op.format, { version: op.version ?? '', committedAt: op.committedAt });
+}
+
 /**
- * What a deletion is named by (Q-UI-2076, R-UI-283): the version it took, "lib 4.3"; the package alone where its files are one package's
- * and name no version (an image without a tag); otherwise the path the person named, a file named by its digest by the image it belongs
- * to ("Manifest of image web/app"). Never a hash: a digest stands in the row's details.
+ * What a deletion is named by (Q-UI-2076, R-UI-283): the version it took, "lib 4.3", a model's commit by its time, "acme/tiny, Commit from
+ * 03.12.2026 10:00", since its branches may name another commit now; the package alone where its files are one package's and name no
+ * version (an image without a tag); otherwise the path the person named, a file named by its digest by the image it belongs to ("Manifest
+ * of image web/app"). Never a hash: it stands in the row's details ({@link deletionHashes}).
  */
-export function deletionName(op: Pick<TrashOperation, 'package' | 'version' | 'path' | 'label'>): string {
-  if (op.package && op.version) return `${op.package} ${op.version}`;
+export function deletionName(op: Pick<TrashOperation, 'format' | 'package' | 'version' | 'path' | 'label' | 'committedAt'>): string {
+  if (op.package && op.version) {
+    const v = versionOf(op);
+    return v.hash ? `${op.package}, ${v.text}` : `${op.package} ${v.text}`;
+  }
   if (op.package) return op.package;
   if (op.label) return fileTitle(op.path, op.label);
   return fileWords(op.path) === lastSegment(op.path) ? op.path : fileWords(op.path);
 }
 
+/** The hash the version a deletion took is written as (a model's commit, an image's commit tag), a detail of the row; none for another. */
+export function deletionHashes(op: Pick<TrashOperation, 'format' | 'version' | 'committedAt'>): readonly HashFact[] {
+  const { hash } = versionOf(op);
+  return hash ? [hash] : [];
+}
+
+/** The hash of the commit a deletion's file lies in, beside the file's own in its checksums; none for a file of no commit. */
+export function entryHashes(op: Pick<TrashOperation, 'format'>, path: string): readonly HashFact[] {
+  const commit = commitOf(path, op.format);
+  return commit ? [commit] : [];
+}
+
 /**
  * A file of a deletion as its details name it: by its path below the deleted folder, by its name where the deletion was the file, and a
- * file named by its digest by the image it belongs to (R-UI-283), an image's tag (`<image>/_tags/<tag>`) by its tag and image, and a
- * file its upstream names by a content address by its `label` (Q-UI-2625).
+ * file named by its digest by the image it belongs to (R-UI-283), an image's tag (`<image>/_tags/<tag>`) by its tag and image, a file of a
+ * model deleted whole by its name in its commit, and a file its upstream names by a content address by its `label` (Q-UI-2625).
  */
-export function entryName(op: Pick<TrashOperation, 'path'>, path: string, label?: string): string {
+export function entryName(op: Pick<TrashOperation, 'format' | 'path'>, path: string, label?: string): string {
   if (label) return fileTitle(path, label);
   const tag = /^(.+)\/_tags\/([^/]+)$/.exec(path);
   if (tag) return $localize`:@@trash.details.tag:Tag ${tag[2]}:tag: of image ${tag[1]}:image:`;
   const words = fileWords(path);
   if (path === op.path || !path.endsWith(words)) return words;
-  return path.startsWith(`${op.path}/`) ? path.slice(op.path.length + 1) : path;
+  const inside = path.startsWith(`${op.path}/`);
+  if (commitOf(path, op.format) && !(inside && commitOf(op.path, op.format))) return storedPathWords(path, op.format);
+  return inside ? path.slice(op.path.length + 1) : path;
 }
 
 /**
@@ -95,7 +121,7 @@ export function conanAlsoDeleted(path: string): string | null {
 }
 
 /** Whether the row's name is the path itself: then the details need not repeat it. */
-export function namedByPath(op: Pick<TrashOperation, 'package' | 'version' | 'path' | 'label'>): boolean {
+export function namedByPath(op: Pick<TrashOperation, 'format' | 'package' | 'version' | 'path' | 'label' | 'committedAt'>): boolean {
   return deletionName(op) === op.path;
 }
 

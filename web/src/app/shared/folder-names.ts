@@ -153,3 +153,18 @@ export function folderHashes(path: string, format: string, names: readonly PathN
   if (f.prev) facts.push({ label: $localize`:@@hash.package-revision:Package revision`, value: f.prev, copyLabel: $localize`:@@hash.copy-package-revision:Copy package revision` });
   return facts;
 }
+
+/**
+ * A path as a list names it that carries no names of the folders (the audit log, a deletion's files): what lies in a commit's folder by its
+ * name there and the model, "config.json in acme/tiny, Commit", the folder "acme/tiny, Commit"; any other by {@link pathWords}. Without the
+ * format, which is not read yet or belongs to a repository that is gone, the path's layout says it. The hash is {@link commitOf}.
+ */
+export function storedPathWords(path: string, format: string | null): string {
+  return commitFolder(path, format ?? MODEL_FORMAT, []) ? itemTitle({ path }, MODEL_FORMAT) : pathWords(path);
+}
+
+/** The commit whose folder a path names or lies in, as a detail with its copy action; null for another path. */
+export function commitOf(path: string, format: string | null): HashFact | null {
+  const commit = commitFolder(path, format ?? MODEL_FORMAT, []);
+  return commit && commitHashFact(commit.commit);
+}

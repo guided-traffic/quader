@@ -137,7 +137,7 @@ import { badgeHead, clientHead, formsHead, headLoading, longReadmeHead, longestN
 import { abandonedSuggestion, deprecatedCollection, deprecatedHit, deprecatedNpm, deprecationActs, deprecationRefused } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
 import { commitTagCopy, fileMove, folderCopy, goUnverifiedCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
-import { adminTrash, deletionFiles, imageTrash, repositoryTrash } from './trash';
+import { adminTrash, deletionFiles, imageTrash, modelTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
 import { rpmFinding, rpmKeysAndIndex, rpmLongList, rpmPackage, rpmRemoteForm, rpmRemoteIndex, rpmRemoteSetup, rpmRemoteTest, rpmRemoteTree, rpmRemoteUnchecked, rpmRepos, rpmScripts, rpmScriptStates, rpmSetupFolder, rpmUpload, rpmVirtualForm, rpmVirtualIndex } from './rpm';
 import { helmChart, helmChartImages, helmRepos, helmSigned } from './helm';
@@ -190,7 +190,7 @@ import {
   forbiddenLink,
   seededBastion,
 } from './bastions';
-import { auditRows } from './audit-rows';
+import { auditCommit, auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
 import { avatarCrop } from './avatar';
 import { answerUnlistedRemote, debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
@@ -7961,6 +7961,8 @@ export const screens: readonly Screen[] = [
   },
   { id: 'trash-deletion', path: `${P}/repositories/assets/trash`, kinds: ['power'], walk: deletionFiles, de: true, tables: 'quader-trash-deletion' },
   { id: 'trash-image', path: `${P}/repositories/images/trash`, kinds: ['power'], walk: imageTrash, de: true, tables: 'quader-trash-list' },
+  // A local Hugging Face repository's with a deleted commit, named by its time, and a model deleted whole (R-UI-283).
+  { id: 'trash-huggingface', path: `${O}/repositories/${localModel.key}/trash`, kinds: ['admin'], walk: modelTrash, de: true, tables: 'quader-trash-list' },
   { id: 'trash-admin', path: '/ui/admin/trash', kinds: ['admin'], walk: adminTrash, de: true, tables: 'quader-trash-list', states: { empty: { widths: narrowAndWide, dark: [1440] }, 'purge-failed': { widths: narrowAndWide, dark: narrowAndWide } } },
   { id: 'package-deb', path: pkg(O, debPackage), kinds: all, de: ['plain'], tables: versionList },
   // The cleanup rules (storage.md R-STOR-037 to R-STOR-042, the owner's #82): a repository's tab Cleanup with its rules, scheduled
@@ -9556,6 +9558,9 @@ export const screens: readonly Screen[] = [
   // upstream replaced and events of before;
   // then the log of one pull's events. In the German pass too: the action's words stand whole at 1,440, 1,024 and 390 px (Q-UI-1490).
   { id: 'admin-audit-rows', path: '/ui/admin/audit', kinds: admins, walk: auditRows, tables: 'quader-audit-log quader-data-table', de: true },
+  // The events of a local Hugging Face repository as the server wrote them (R-UI-283, models.ts): a commit by "Commit", its files by their
+  // names in it, a deletion opened with the hashes of an item.
+  { id: 'admin-audit-commit', path: `/ui/admin/audit?repository=${otherProject}%2F${localModel.key}`, kinds: ['admin'], walk: auditCommit, tables: 'quader-audit-log quader-data-table', de: true, only: narrowAndWide },
   // The search by person, token and address and the strip of the counts (R-UI-037, the owner's review of 2026-12-04), answered in the
   // browser: the day, the month, the search open, a steady month and a burst; then (-chips) a token, an address, a person and a /24 at
   // 30 days and a token and a /24 at 24 hours. Two screens, which the parts of the renders take apart (run 47509819494). Under the admin

@@ -1,7 +1,8 @@
 import { AuditAct, AuditEvent, AuditGroup } from '../../api/audit-api';
 import { formatSize } from '../packages/format-size';
 import { elapsedText } from '../../shared/duration-text';
-import { isDigest } from '../../shared/upstream-downloads/download-subject';
+import { VersionWords, isDigest, versionWords } from '../../shared/upstream-downloads/download-subject';
+import { MODEL_FORMAT } from '../../views/packages/model-commit';
 
 /*
  * The words of a row of several events in the audit log (api-and-ui.md R-UI-037, operations-and-observability.md R-OPS-055, R-OPS-056):
@@ -32,8 +33,8 @@ export function actLabel(act: AuditAct): string {
 }
 
 /**
- * A group's subject: its name, the reference muted beside it, whether that reference is a count ("3 versions", "and 2 more") rather
- * than a version or a digest, and both in one line for a title.
+ * A group's subject: its name, the reference muted beside it, whether that reference is words ("3 versions", "and 2 more", "by digest",
+ * "Commit") rather than a version, and both in one line for a title.
  */
 export interface GroupSubject {
   readonly name: string;
@@ -43,12 +44,22 @@ export interface GroupSubject {
 }
 
 /**
+ * A version of an event in the words of the row (R-UI-283): a model's commit "Commit", an image's tag that is a commit "Commit tag", each
+ * with the hash it is written as; every other version as it is written. Without the `format`, which is not read yet or belongs to a
+ * repository that is gone, a whole commit hash is a commit's.
+ */
+export function auditVersion(version: string, format: string | null): VersionWords {
+  if (isDigest(version)) return { text: version, hash: null };
+  return versionWords(format ?? (/^[0-9a-f]{40}$/.test(version) ? MODEL_FORMAT : ''), { version });
+}
+
+/**
  * What a group's row names: the package and its version or tag, muted beside it; several versions by their number (a delete of a
  * package of five versions); an image pulled by its digest, which names no tag, as pulled "by digest", its digest a detail of its items
- * (R-OPS-055, R-UI-283); the unit alone where the events name no package (a folder of files); a run's removals of several
- * units by the first and the number of the others (R-OPS-056).
+ * (R-OPS-055, R-UI-283); a commit in the words of {@link auditVersion}, its hash a detail of the items too; the unit alone where the
+ * events name no package (a folder of files); a run's removals of several units by the first and the number of the others (R-OPS-056).
  */
-export function groupSubject(g: AuditGroup): GroupSubject {
+export function groupSubject(g: AuditGroup, format: string | null = null): GroupSubject {
   const name = g.package ?? g.unit;
   if (g.units > 1) {
     const reference = $localize`:@@audit.group.units:and ${g.units - 1}:count:\u00a0more`;
@@ -58,7 +69,10 @@ export function groupSubject(g: AuditGroup): GroupSubject {
     const reference = $localize`:@@audit.group.versions:${g.versions}:count:\u00a0versions`;
     return { name, reference, count: true, title: `${name} ${reference}` };
   }
-  if (g.version && !isDigest(g.version)) return { name, reference: g.version, count: false, title: `${name} ${g.version}` };
+  if (g.version && !isDigest(g.version)) {
+    const { text, hash } = auditVersion(g.version, format);
+    return { name, reference: text, count: hash !== null, title: `${name} ${text}` };
+  }
   // An image pulled by its digest names no tag: "by digest", the digest itself a detail of the row's items (R-UI-283), whether the
   // events carry it as the version or name no version at all.
   const first = g.first[0]?.sha256;

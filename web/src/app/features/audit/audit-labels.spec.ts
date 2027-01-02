@@ -1,7 +1,8 @@
 import { REGISTERED_AUDIT_ACTIONS } from './audit-actions.fixture';
 import { actionSuggestions, auditActionLabel } from './audit-labels';
 import { groupSubject } from './audit-group';
-import { AuditGroup } from '../../api/audit-api';
+import { AuditEvent, AuditGroup } from '../../api/audit-api';
+import { auditPathHashes, eventTarget } from './audit-target';
 
 describe('Audit action names', () => {
   // The fixture is the audit registry itself (internal/audit), written and kept current by a Go test: a new event type fails it
@@ -39,5 +40,16 @@ describe('What a row of several events names', () => {
     const digest = `sha256:${'1a2b'.repeat(16)}`;
     expect(groupSubject(group({ version: digest }))).toEqual({ name: 'library/ubuntu', reference: 'by digest', count: true, title: 'library/ubuntu by digest' });
     expect(groupSubject(group({ version: '26.10' }))).toEqual({ name: 'library/ubuntu', reference: '26.10', count: false, title: 'library/ubuntu 26.10' });
+  });
+
+  it('R-UI-283 a model\'s commit reads "Commit", and a file of one by its name there, never by the hash', () => {
+    const commit = '9a04e1'.repeat(6) + 'beef';
+    const deleted = group({ package: 'acme/tiny', unit: 'acme/tiny', version: commit });
+    expect(groupSubject(deleted)).toEqual({ name: 'acme/tiny', reference: 'Commit', count: true, title: 'acme/tiny Commit' });
+    const e = { repository: 'ml/hub', path: `models/acme/tiny/${commit}/config.json`, resource: { type: 'artifact', id: null, name: null } } as AuditEvent;
+    const [, file] = eventTarget(e, null, null).lines;
+    expect(file!.map((p) => p.text)).toEqual(['config.json in acme/tiny, Commit']);
+    expect(file![0]!.link).toContain(commit);
+    expect(auditPathHashes(e.path!)).toEqual([expect.objectContaining({ value: commit })]);
   });
 });

@@ -18,6 +18,7 @@ SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS 
        COALESCE(CASE tb.kind WHEN 'ci_mapping' THEN 'ci' ELSE tb.kind END || ':' || tb.name, '')::text AS trashed_by,
        (o.trashed_at + make_interval(days => $1::integer))::timestamptz AS expires_at,
        rv.revised_at::timestamptz AS revised_at,
+       COALESCE(cv.committed_at, '')::text AS committed_at, cv.made_at::timestamptz AS commit_made_at,
        o.purge_failures, o.purge_failed_at, o.purge_retry_at, o.purge_code, o.purge_error
   FROM trash_operations o
   JOIN repositories r ON r.id = o.repo_id
@@ -33,6 +34,13 @@ SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS 
                                       AND rr.package_id = ''
         WHERE r.format = 'conan' AND ti.trash_operation = o.id
   ) rv ON true
+  LEFT JOIN LATERAL (
+       SELECT v.attributes ->> 'committedAt' AS committed_at, v.created_at AS made_at
+         FROM items ti
+         JOIN package_versions v ON v.id = ti.version_id
+        WHERE r.format = 'huggingface' AND ti.trash_operation = o.id AND v.version = o.version
+        LIMIT 1
+  ) cv ON true
  WHERE ($2::bigint = 0 OR o.repo_id = $2::bigint)
    AND ($3::text = '' OR o.path = $3::text OR starts_with(o.path, $3::text || '/'))
    AND ($4::text = '' OR o.id = NULLIF($4::text, '')::uuid)
@@ -72,6 +80,8 @@ type ListTrashOperationsRow struct {
 	TrashedBy     string
 	ExpiresAt     pgtype.Timestamptz
 	RevisedAt     pgtype.Timestamptz
+	CommittedAt   string
+	CommitMadeAt  pgtype.Timestamptz
 	PurgeFailures int32
 	PurgeFailedAt pgtype.Timestamptz
 	PurgeRetryAt  pgtype.Timestamptz
@@ -86,7 +96,9 @@ type ListTrashOperationsRow struct {
 // not remove (failed, Q-STOR-859), after the cursor (the last row's time and id). expires_at is the deletion's
 // time plus the retention in force (R-STOR-022). revised_at is the time of the revision the deletion took, in a format whose versions have
 // revisions (Q-UI-2432): of a Conan package revision where its files are one's, else of the recipe revision they lie below (formats/conan.md
-// R-CONAN-015); NULL for every other format. A repository being deleted is left out. trash: lists the trash operations.
+// R-CONAN-015); NULL for every other format. committed_at and commit_made_at are the time the deleted version recorded and when it was
+// made, in a format whose versions are commits (formats/huggingface.md R-HF-014, api-and-ui.md R-UI-283). A repository being deleted is left
+// out. trash: lists the trash operations.
 func (q *Queries) ListTrashOperations(ctx context.Context, arg ListTrashOperationsParams) ([]ListTrashOperationsRow, error) {
 	rows, err := q.db.Query(ctx, listTrashOperations,
 		arg.Days,
@@ -123,6 +135,8 @@ func (q *Queries) ListTrashOperations(ctx context.Context, arg ListTrashOperatio
 			&i.TrashedBy,
 			&i.ExpiresAt,
 			&i.RevisedAt,
+			&i.CommittedAt,
+			&i.CommitMadeAt,
 			&i.PurgeFailures,
 			&i.PurgeFailedAt,
 			&i.PurgeRetryAt,

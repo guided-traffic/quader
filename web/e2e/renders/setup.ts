@@ -57,6 +57,7 @@ import { seedNames } from './names';
 import { seedOwners } from './owners';
 import { seedExplain } from './explain';
 import { seedDelegations } from './ci-delegations';
+import { deleteDrafts } from './models';
 import { seedVsxOwn } from './vsx';
 import { seedInstance } from './older-seed';
 
@@ -289,6 +290,7 @@ async function publishAsPowerUser(browser: Browser, admin: Api): Promise<LinkDow
     let linkDownloads: LinkDownloads;
     try {
       await seedContent(context.request, edge, value);
+      await deleteDrafts((url) => admin.delete(url), otherProject);
       await seedVsxOwn(admin, context.request, otherProject, value);
       await seedCachedVersions(context.request, edge, value);
       // After the CRAN uploads beside the offline remote, which then stores no index (R-REPO-048 step 3).

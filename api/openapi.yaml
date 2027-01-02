@@ -18261,6 +18261,7 @@ paths:
                 items:
                   - id: 3f6c2a1e-6c1d-4b7e-9a51-0e4f2d7c9b10
                     repository: web/npm-local
+                    format: npm
                     path: "@acme/widget/-/widget-1.4.0.tgz"
                     cause: delete
                     package: "@acme/widget"
@@ -39094,7 +39095,7 @@ components:
       type: object
       additionalProperties: false
       description: One deletion of the trash can (storage.md R-STOR-023, Q-STOR-748).
-      required: [id, repository, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt]
+      required: [id, repository, format, path, cause, package, version, items, bytes, trashedAt, trashedBy, expiresAt]
       properties:
         id:
           type: string
@@ -39102,6 +39103,9 @@ components:
         repository:
           type: string
           description: The qualified name `<projectKey>/<repoKey>` of the repository the deletion was made in.
+        format:
+          type: string
+          description: The format of that repository, which says how a version is written.
         path:
           type: string
           description: The path the deletion named.
@@ -39146,6 +39150,13 @@ components:
             The time of the revision the deletion took, in a format whose versions have revisions (Q-UI-2432): a Conan binary's package
             revision, or the recipe revision a deletion of a recipe revision or of its binaries took (formats/conan.md R-CONAN-015);
             `null` for every other deletion. The screens name such a deletion by this time, never by the revision's hash.
+        committedAt:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            The time of the commit the deletion took, in a format whose versions are commits (formats/huggingface.md R-HF-014): the one the
+            version recorded, else when it was made; `null` for every other deletion. The screens name such a deletion by this time, never by
+            the commit's hash.
         purgeFailure:
           oneOf:
             - $ref: "#/components/schemas/TrashPurgeFailure"

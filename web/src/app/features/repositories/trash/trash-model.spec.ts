@@ -1,6 +1,6 @@
 import { restoreResult, trashOperation } from '../../../api/testing/fakes-trash';
 import { formatTime } from '../../../shared/time-format';
-import { causeText, conanAlsoDeleted, daysLeft, deleteFate, deletedPart, deletionName, entryName, keptText, restoreOutcome, restoreRefusalText, trashApplies } from './trash-model';
+import { causeText, conanAlsoDeleted, daysLeft, deleteFate, deletedPart, deletionHashes, deletionName, entryName, keptText, restoreOutcome, restoreRefusalText, trashApplies } from './trash-model';
 
 // The pure part of the trash screens (api-and-ui.md R-UI-014, Q-UI-2076): a deletion's name, the days it is kept, a restore's outcome and
 // the delete dialog's sentence. Plain functions, milliseconds.
@@ -19,7 +19,23 @@ describe('The trash model', () => {
     // A file its upstream names by a content address (Q-UI-2625).
     const gem = { path: 'gems/acme-1.0-a6fa4896.gem', label: 'java' };
     expect(deletionName(trashOperation(gem))).toBe('acme-1.0.gem, java');
-    expect(entryName({ path: 'gems' }, gem.path, gem.label)).toBe('acme-1.0.gem, java');
+    expect(entryName({ format: 'rubygems', path: 'gems' }, gem.path, gem.label)).toBe('acme-1.0.gem, java');
+  });
+
+  it('R-UI-283 a deleted commit is named by its model and its time, never by its hash', () => {
+    const commit = '9a04e1'.repeat(6) + 'beef';
+    const path = `models/acme/tiny/${commit}`;
+    const op = { format: 'huggingface', package: 'acme/tiny', version: commit, path, committedAt: '2026-12-03T10:00:00Z' };
+    const shown = formatTime(op.committedAt, { part: 'stamp' });
+    expect(deletionName(trashOperation(op))).toBe(`acme/tiny, Commit from ${shown}`);
+    expect(deletionName(trashOperation({ ...op, committedAt: null }))).toBe('acme/tiny, Commit');
+    expect(deletionHashes(trashOperation(op))).toEqual([expect.objectContaining({ value: commit })]);
+    expect(deletionHashes(trashOperation({ package: 'lib', version: '4.3', path: 'lib/-/lib-4.3.tgz' }))).toEqual([]);
+    // An image's tag that is a commit, by the words of its pages (Q-OCI-356).
+    expect(deletionName(trashOperation({ format: 'oci', package: 'portal/api', version: 'sha-4f2a9c1', path: 'portal/api/_tags/sha-4f2a9c1' }))).toBe('portal/api, Commit tag');
+    // A file of it by its place there; one of a model deleted whole with the commit it lay in, the hash among its checksums.
+    expect(entryName({ format: op.format, path }, `${path}/onnx/model.onnx`)).toBe('onnx/model.onnx');
+    expect(entryName({ format: op.format, path: 'models/acme/tiny' }, `${path}/onnx/model.onnx`)).toBe('onnx/model.onnx in acme/tiny, Commit');
   });
 
   it('R-CONAN-015 R-UI-283 a deletion of a part of a Conan version says which part in words, and its refused restore what to do first', () => {

@@ -323,6 +323,7 @@ export async function seedModels(ctx: APIRequestContext, project: string, token:
   const hub = await startHub();
   try {
     await seedLocalModel(ctx, project, token);
+    await seedDeletedModels(ctx, project, token);
     const auth = { Authorization: `Bearer ${token}` };
     const at = `/api/huggingface/${project}/${model.key}`;
     const get = async (path: string, what: string): Promise<void> => {
@@ -589,4 +590,45 @@ async function seedLocalModel(ctx: APIRequestContext, project: string, token: st
   await sent(() => ctx.post(`${api}/tag/main`, { data: tag, headers: auth }), [200, 409], `the tag ${localModel.tag} of ${localModel.id}`);
   await sent(() => ctx.post(`${api}/branch/${localModel.branch}`, { data: {}, headers: auth }), [200, 409], `the branch ${localModel.branch}`);
   await commit(localModel.branch, 'Try four layers', [regular('config.json', localConfig(4))]);
+}
+
+/**
+ * Two drafts of the support team in the trash can of the local repository (R-UI-283), which no list shows: of `reply-drafts` one commit
+ * deleted by its folder, then the model whole with its other two; `reply-sketch`, of one commit with files, deleted whole, so the audit
+ * log has a row of one commit. The power user writes them while the stub answers the shadowing check; the administrator deletes them
+ * ({@link deleteDrafts}), since the power user may not delete there.
+ */
+export const deletedModel = { id: 'acme/reply-drafts', sketch: 'acme/reply-sketch', key: localModel.key } as const;
+/** The draft's commit that is deleted alone; none where the trash can holds the drafts of an earlier seed. */
+let draftCommit: string | undefined;
+
+async function seedDeletedModels(ctx: APIRequestContext, project: string, token: string): Promise<void> {
+  const auth = { Authorization: `Bearer ${token}` };
+  const at = `/api/huggingface/${project}/${deletedModel.key}`;
+  const q = new URLSearchParams({ repository: `${project}/${deletedModel.key}`, path: `models/${deletedModel.id}` });
+  const gone = await sent(() => ctx.get(`/api/v1/trash-can/operations?${q}`, { headers: auth }), [200], `the trash can of ${deletedModel.key}`);
+  if (((await gone.json()) as { items: unknown[] }).items.length > 0) return;
+  for (const id of [deletedModel.sketch, deletedModel.id]) {
+    const [organization, name] = id.split('/');
+    await sent(() => ctx.post(`${at}/api/repos/create`, { data: { name, organization }, headers: auth }), [200, 409], `create ${id}`);
+  }
+  const commit = async (id: string, summary: string, layers: number): Promise<string> => {
+    const data = [line('header', { summary, description: '' }), regular('config.json', localConfig(layers)), regular('labels.json', localLabels)].join('\n') + '\n';
+    const headers = { ...auth, 'Content-Type': 'application/x-ndjson' };
+    const res = await sent(() => ctx.post(`${at}/api/models/${id}/commit/main`, { data, headers }), [200], `the commit "${summary}"`);
+    return ((await res.json()) as { commitOid: string }).commitOid;
+  };
+  await commit(deletedModel.sketch, 'Try one layer', 1);
+  draftCommit = await commit(deletedModel.id, 'Try two layers', 2);
+  await commit(deletedModel.id, 'Try three layers', 3);
+  await commit(deletedModel.id, 'Try four layers', 4);
+}
+
+/** Deletes the draft's commit, then both drafts, as the administrator, who sends a request through `remove`. */
+export async function deleteDrafts(remove: (url: string) => Promise<APIResponse>, project: string): Promise<void> {
+  if (!draftCommit) return;
+  const folder = `/files/${project}/${deletedModel.key}/models/`;
+  for (const path of [`${deletedModel.id}/${draftCommit}/`, `${deletedModel.id}/`, `${deletedModel.sketch}/`]) {
+    await sent(() => remove(folder + path), [204], `delete ${path}`);
+  }
 }

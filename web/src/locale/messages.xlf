@@ -110,7 +110,7 @@
     <unit id="pkg.meta.new-tab">
       <notes>
         <note category="location">src/app/app.html:58,61</note>
-        <note category="location">src/app/features/audit/audit-log.ts:615</note>
+        <note category="location">src/app/features/audit/audit-log.ts:630</note>
         <note category="location">src/app/features/repositories/remote-cache.ts:383,385</note>
         <note category="location">src/app/features/search/search-field.ts:139</note>
         <note category="location">src/app/shared/legal-bar.ts:40,42</note>
@@ -4115,7 +4115,7 @@
     </unit>
     <unit id="audit.act.download">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:16</note>
+        <note category="location">src/app/features/audit/audit-group.ts:17</note>
       </notes>
       <segment>
         <source>Downloaded</source>
@@ -4123,7 +4123,7 @@
     </unit>
     <unit id="audit.act.datakeys">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:18</note>
+        <note category="location">src/app/features/audit/audit-group.ts:19</note>
       </notes>
       <segment>
         <source>Data keys handed</source>
@@ -4131,7 +4131,7 @@
     </unit>
     <unit id="audit.act.push">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:20</note>
+        <note category="location">src/app/features/audit/audit-group.ts:21</note>
       </notes>
       <segment>
         <source>Pushed</source>
@@ -4139,7 +4139,7 @@
     </unit>
     <unit id="audit.act.publish">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:22</note>
+        <note category="location">src/app/features/audit/audit-group.ts:23</note>
       </notes>
       <segment>
         <source>Published</source>
@@ -4147,7 +4147,7 @@
     </unit>
     <unit id="audit.act.upload">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:24</note>
+        <note category="location">src/app/features/audit/audit-group.ts:25</note>
       </notes>
       <segment>
         <source>Uploaded</source>
@@ -4155,7 +4155,7 @@
     </unit>
     <unit id="audit.act.delete">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:26</note>
+        <note category="location">src/app/features/audit/audit-group.ts:27</note>
       </notes>
       <segment>
         <source>Deleted</source>
@@ -4163,7 +4163,7 @@
     </unit>
     <unit id="audit.act.writes">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:28</note>
+        <note category="location">src/app/features/audit/audit-group.ts:29</note>
       </notes>
       <segment>
         <source>Writes allowed</source>
@@ -4171,7 +4171,7 @@
     </unit>
     <unit id="audit.act.reads">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:30</note>
+        <note category="location">src/app/features/audit/audit-group.ts:31</note>
       </notes>
       <segment>
         <source>Reads allowed</source>
@@ -4179,7 +4179,7 @@
     </unit>
     <unit id="audit.group.units">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:54</note>
+        <note category="location">src/app/features/audit/audit-group.ts:65</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="g.units - 1"/> more</source>
@@ -4187,7 +4187,7 @@
     </unit>
     <unit id="audit.group.versions">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:58</note>
+        <note category="location">src/app/features/audit/audit-group.ts:69</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="g.versions"/> versions</source>
@@ -4195,7 +4195,7 @@
     </unit>
     <unit id="audit.group.by-digest">
       <notes>
-        <note category="location">src/app/features/audit/audit-group.ts:66</note>
+        <note category="location">src/app/features/audit/audit-group.ts:80</note>
       </notes>
       <segment>
         <source>by digest</source>
@@ -6972,8 +6972,8 @@
     <unit id="audit.filter.category">
       <notes>
         <note category="location">src/app/features/audit/audit-log.html:99,100</note>
-        <note category="location">src/app/features/audit/audit-log.html:403,404</note>
-        <note category="location">src/app/features/audit/audit-log.ts:262</note>
+        <note category="location">src/app/features/audit/audit-log.html:409,410</note>
+        <note category="location">src/app/features/audit/audit-log.ts:263</note>
       </notes>
       <segment>
         <source>Category</source>
@@ -6994,8 +6994,8 @@
     <unit id="audit.filter.repository">
       <notes>
         <note category="location">src/app/features/audit/audit-log.html:108,109</note>
-        <note category="location">src/app/features/audit/audit-log.html:431,432</note>
-        <note category="location">src/app/features/audit/audit-log.ts:264</note>
+        <note category="location">src/app/features/audit/audit-log.html:437,438</note>
+        <note category="location">src/app/features/audit/audit-log.ts:265</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -7004,7 +7004,7 @@
     <unit id="audit.filter.resource-type">
       <notes>
         <note category="location">src/app/features/audit/audit-log.html:114,116</note>
-        <note category="location">src/app/features/audit/audit-log.ts:266</note>
+        <note category="location">src/app/features/audit/audit-log.ts:267</note>
       </notes>
       <segment>
         <source>Resource kind</source>
@@ -7013,7 +7013,7 @@
     <unit id="audit.filter.resource-id">
       <notes>
         <note category="location">src/app/features/audit/audit-log.html:131,132</note>
-        <note category="location">src/app/features/audit/audit-log.ts:268</note>
+        <note category="location">src/app/features/audit/audit-log.ts:269</note>
       </notes>
       <segment>
         <source>Resource ID</source>
@@ -7077,7 +7077,7 @@
     </unit>
     <unit id="audit.group.all-more">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:357,358</note>
+        <note category="location">src/app/features/audit/audit-log.html:363,364</note>
       </notes>
       <segment>
         <source>All items of the row</source>
@@ -7085,7 +7085,7 @@
     </unit>
     <unit id="audit.download.all">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:359</note>
+        <note category="location">src/app/features/audit/audit-log.html:365</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="INTERPOLATION" disp="{{ gr.group.items }}"/> items</source>
@@ -7093,7 +7093,7 @@
     </unit>
     <unit id="audit.detail.heading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:377,378</note>
+        <note category="location">src/app/features/audit/audit-log.html:383,384</note>
       </notes>
       <segment>
         <source>Event</source>
@@ -7101,7 +7101,7 @@
     </unit>
     <unit id="audit.detail.close">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:379,381</note>
+        <note category="location">src/app/features/audit/audit-log.html:385,387</note>
       </notes>
       <segment>
         <source> Close </source>
@@ -7109,8 +7109,8 @@
     </unit>
     <unit id="audit.col.time">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:386,388</note>
-        <note category="location">src/app/features/audit/audit-log.ts:191</note>
+        <note category="location">src/app/features/audit/audit-log.html:392,394</note>
+        <note category="location">src/app/features/audit/audit-log.ts:192</note>
         <note category="location">src/app/features/audit/audit-log.ts:401</note>
       </notes>
       <segment>
@@ -7119,9 +7119,9 @@
     </unit>
     <unit id="audit.col.action">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:392,393</note>
-        <note category="location">src/app/features/audit/audit-log.ts:196</note>
-        <note category="location">src/app/features/audit/audit-log.ts:260</note>
+        <note category="location">src/app/features/audit/audit-log.html:398,399</note>
+        <note category="location">src/app/features/audit/audit-log.ts:197</note>
+        <note category="location">src/app/features/audit/audit-log.ts:261</note>
       </notes>
       <segment>
         <source>Action</source>
@@ -7129,9 +7129,9 @@
     </unit>
     <unit id="audit.col.outcome">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:405,407</note>
-        <note category="location">src/app/features/audit/audit-log.ts:199</note>
-        <note category="location">src/app/features/audit/audit-log.ts:270</note>
+        <note category="location">src/app/features/audit/audit-log.html:411,413</note>
+        <note category="location">src/app/features/audit/audit-log.ts:200</note>
+        <note category="location">src/app/features/audit/audit-log.ts:271</note>
       </notes>
       <segment>
         <source>Outcome</source>
@@ -7139,8 +7139,8 @@
     </unit>
     <unit id="audit.col.actor">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:413,415</note>
-        <note category="location">src/app/features/audit/audit-log.ts:194</note>
+        <note category="location">src/app/features/audit/audit-log.html:419,421</note>
+        <note category="location">src/app/features/audit/audit-log.ts:195</note>
         <note category="location">src/app/features/audit/audit-search.ts:495</note>
       </notes>
       <segment>
@@ -7149,7 +7149,7 @@
     </unit>
     <unit id="audit.detail.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:427,428</note>
+        <note category="location">src/app/features/audit/audit-log.html:433,434</note>
       </notes>
       <segment>
         <source>Token</source>
@@ -7157,7 +7157,7 @@
     </unit>
     <unit id="audit.detail.resource">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:444,446</note>
+        <note category="location">src/app/features/audit/audit-log.html:452,454</note>
       </notes>
       <segment>
         <source>Resource</source>
@@ -7165,7 +7165,7 @@
     </unit>
     <unit id="audit.col.source">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:461,462</note>
+        <note category="location">src/app/features/audit/audit-log.html:469,470</note>
       </notes>
       <segment>
         <source>Source address</source>
@@ -7173,7 +7173,7 @@
     </unit>
     <unit id="audit.detail.endpoint">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:466,468</note>
+        <note category="location">src/app/features/audit/audit-log.html:474,476</note>
       </notes>
       <segment>
         <source>Endpoint</source>
@@ -7181,7 +7181,7 @@
     </unit>
     <unit id="audit.detail.replica">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:472,473</note>
+        <note category="location">src/app/features/audit/audit-log.html:480,481</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -7189,7 +7189,7 @@
     </unit>
     <unit id="audit.detail.event-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:475,477</note>
+        <note category="location">src/app/features/audit/audit-log.html:483,485</note>
       </notes>
       <segment>
         <source>Event ID</source>
@@ -7197,7 +7197,7 @@
     </unit>
     <unit id="audit.detail.trace">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:482,484</note>
+        <note category="location">src/app/features/audit/audit-log.html:490,492</note>
       </notes>
       <segment>
         <source>Trace ID</source>
@@ -7205,7 +7205,7 @@
     </unit>
     <unit id="audit.detail.details">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:489,490</note>
+        <note category="location">src/app/features/audit/audit-log.html:497,498</note>
       </notes>
       <segment>
         <source>Details</source>
@@ -7213,7 +7213,7 @@
     </unit>
     <unit id="audit.detail.loading">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.html:492,494</note>
+        <note category="location">src/app/features/audit/audit-log.html:500,502</note>
       </notes>
       <segment>
         <source>Loading the event.</source>
@@ -7221,7 +7221,7 @@
     </unit>
     <unit id="audit.caption">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:173</note>
+        <note category="location">src/app/features/audit/audit-log.ts:174</note>
       </notes>
       <segment>
         <source>Audit events, newest first</source>
@@ -7229,7 +7229,7 @@
     </unit>
     <unit id="audit.group.caption">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:174</note>
+        <note category="location">src/app/features/audit/audit-log.ts:175</note>
       </notes>
       <segment>
         <source>The events of one row, in the order they were written</source>
@@ -7237,7 +7237,7 @@
     </unit>
     <unit id="audit.empty-none">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:176</note>
+        <note category="location">src/app/features/audit/audit-log.ts:177</note>
       </notes>
       <segment>
         <source>There is no event in this time range.</source>
@@ -7245,7 +7245,7 @@
     </unit>
     <unit id="audit.empty">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:177</note>
+        <note category="location">src/app/features/audit/audit-log.ts:178</note>
       </notes>
       <segment>
         <source>No event matches.</source>
@@ -7253,7 +7253,7 @@
     </unit>
     <unit id="audit.col.target">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:186</note>
+        <note category="location">src/app/features/audit/audit-log.ts:187</note>
       </notes>
       <segment>
         <source>Target</source>
@@ -7261,7 +7261,7 @@
     </unit>
     <unit id="audit.help.target">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:187</note>
+        <note category="location">src/app/features/audit/audit-log.ts:188</note>
       </notes>
       <segment>
         <source>What the event was about. Each part with a page of its own, the project, the repository, the package, its namespace and its version, a person or a group, opens that page in a new tab, so the log stays where it is.</source>
@@ -7269,7 +7269,7 @@
     </unit>
     <unit id="audit.help.time">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:192</note>
+        <note category="location">src/app/features/audit/audit-log.ts:193</note>
       </notes>
       <segment>
         <source>Events are listed newest first. Choose a longer time range above the strip to reach older ones.</source>
@@ -7277,7 +7277,7 @@
     </unit>
     <unit id="audit.help.outcome">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:200</note>
+        <note category="location">src/app/features/audit/audit-log.ts:201</note>
       </notes>
       <segment>
         <source>Success: the action was carried out. Failure: it was allowed but did not work. Denied: the caller was not permitted. Warning: it was carried out, and an administrator should look at it.</source>
@@ -7285,7 +7285,7 @@
     </unit>
     <unit id="audit.filter.range">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:258</note>
+        <note category="location">src/app/features/audit/audit-log.ts:259</note>
       </notes>
       <segment>
         <source>Time range</source>
@@ -7293,7 +7293,7 @@
     </unit>
     <unit id="audit.filter.group">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:271</note>
+        <note category="location">src/app/features/audit/audit-log.ts:272</note>
       </notes>
       <segment>
         <source>Events of</source>
@@ -7301,7 +7301,7 @@
     </unit>
     <unit id="audit.group.open">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:383</note>
+        <note category="location">src/app/features/audit/audit-log.ts:384</note>
       </notes>
       <segment>
         <source>Show the items: <ph id="0" equiv="act" disp="this.act(r.group)"/> <ph id="1" equiv="subject" disp="s.title"/></source>
@@ -7333,7 +7333,7 @@
     </unit>
     <unit id="storage.period.24h">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:479</note>
+        <note category="location">src/app/features/audit/audit-log.ts:489</note>
         <note category="location">src/app/features/settings/storage/storage-history.ts:31</note>
       </notes>
       <segment>
@@ -7342,7 +7342,7 @@
     </unit>
     <unit id="storage.period.7d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:481</note>
+        <note category="location">src/app/features/audit/audit-log.ts:491</note>
         <note category="location">src/app/features/settings/storage/storage-history.ts:33</note>
       </notes>
       <segment>
@@ -7351,7 +7351,7 @@
     </unit>
     <unit id="storage.period.30d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:483</note>
+        <note category="location">src/app/features/audit/audit-log.ts:493</note>
         <note category="location">src/app/features/settings/storage/storage-history.ts:35</note>
       </notes>
       <segment>
@@ -7360,7 +7360,7 @@
     </unit>
     <unit id="storage.period.90d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:485</note>
+        <note category="location">src/app/features/audit/audit-log.ts:495</note>
         <note category="location">src/app/features/settings/storage/storage-history.ts:37</note>
       </notes>
       <segment>
@@ -7369,7 +7369,7 @@
     </unit>
     <unit id="storage.period.1y">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:487</note>
+        <note category="location">src/app/features/audit/audit-log.ts:497</note>
         <note category="location">src/app/features/settings/storage/storage-history.ts:39</note>
       </notes>
       <segment>
@@ -7378,7 +7378,7 @@
     </unit>
     <unit id="audit.horizon.24h">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:493</note>
+        <note category="location">src/app/features/audit/audit-log.ts:503</note>
       </notes>
       <segment>
         <source>Events of the last 24 hours</source>
@@ -7386,7 +7386,7 @@
     </unit>
     <unit id="audit.horizon.7d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:495</note>
+        <note category="location">src/app/features/audit/audit-log.ts:505</note>
       </notes>
       <segment>
         <source>Events of the last 7 days</source>
@@ -7394,7 +7394,7 @@
     </unit>
     <unit id="audit.horizon.30d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:497</note>
+        <note category="location">src/app/features/audit/audit-log.ts:507</note>
       </notes>
       <segment>
         <source>Events of the last 30 days</source>
@@ -7402,7 +7402,7 @@
     </unit>
     <unit id="audit.horizon.90d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:499</note>
+        <note category="location">src/app/features/audit/audit-log.ts:509</note>
       </notes>
       <segment>
         <source>Events of the last 90 days</source>
@@ -7410,7 +7410,7 @@
     </unit>
     <unit id="audit.horizon.1y">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:501</note>
+        <note category="location">src/app/features/audit/audit-log.ts:511</note>
       </notes>
       <segment>
         <source>Events of the last year</source>
@@ -7418,7 +7418,7 @@
     </unit>
     <unit id="audit.horizon.label">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:503</note>
+        <note category="location">src/app/features/audit/audit-log.ts:513</note>
       </notes>
       <segment>
         <source>Time range</source>
@@ -7426,7 +7426,7 @@
     </unit>
     <unit id="audit.details.label">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:619</note>
+        <note category="location">src/app/features/audit/audit-log.ts:634</note>
       </notes>
       <segment>
         <source>Details of the event of <ph id="0" equiv="time" disp="r.event.occurredAt"/></source>
@@ -7434,7 +7434,7 @@
     </unit>
     <unit id="audit.copy-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:749</note>
+        <note category="location">src/app/features/audit/audit-log.ts:764</note>
       </notes>
       <segment>
         <source>Copy the event ID</source>
@@ -7442,7 +7442,7 @@
     </unit>
     <unit id="audit.copy-trace">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:750</note>
+        <note category="location">src/app/features/audit/audit-log.ts:765</note>
       </notes>
       <segment>
         <source>Copy the trace ID</source>
@@ -7450,7 +7450,7 @@
     </unit>
     <unit id="audit.copy-details">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:756</note>
+        <note category="location">src/app/features/audit/audit-log.ts:771</note>
       </notes>
       <segment>
         <source>Copy the details</source>
@@ -7458,7 +7458,7 @@
     </unit>
     <unit id="audit.copy-resource">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:757</note>
+        <note category="location">src/app/features/audit/audit-log.ts:772</note>
       </notes>
       <segment>
         <source>Copy the resource ID</source>
@@ -57590,7 +57590,7 @@
     <unit id="trash.details.loading">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:48,49</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:309,310</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:319,320</note>
       </notes>
       <segment>
         <source>Loading the files.</source>
@@ -57615,7 +57615,7 @@
     <unit id="trash.col.size">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:102</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:465</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:486</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -57632,7 +57632,7 @@
     <unit id="trash.details.files">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:108</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:679</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:700</note>
       </notes>
       <segment>
         <source>Files of <ph id="0" equiv="name" disp="deletionName(op)"/></source>
@@ -57657,7 +57657,7 @@
     <unit id="trash.details.checksums">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:141</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:684</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:705</note>
       </notes>
       <segment>
         <source>Checksums of <ph id="0" equiv="name" disp="fileWords(e.path)"/></source>
@@ -57666,7 +57666,7 @@
     <unit id="trash.details.copy-sha256">
       <notes>
         <note category="location">src/app/features/repositories/trash/trash-deletion.ts:150</note>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:693</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:714</note>
       </notes>
       <segment>
         <source>Copy SHA-256</source>
@@ -57674,7 +57674,7 @@
     </unit>
     <unit id="trash.loading">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:93,94</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:97,98</note>
       </notes>
       <segment>
         <source>Loading the trash can.</source>
@@ -57682,7 +57682,7 @@
     </unit>
     <unit id="trash.restore">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:151,152</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:155,156</note>
       </notes>
       <segment>
         <source>Restore</source>
@@ -57690,7 +57690,7 @@
     </unit>
     <unit id="trash.remove">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:179,180</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:183,184</note>
       </notes>
       <segment>
         <source> Delete permanently </source>
@@ -57698,7 +57698,7 @@
     </unit>
     <unit id="trash.purge-failed.at">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:196,197</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:200,201</note>
       </notes>
       <segment>
         <source>Last attempt</source>
@@ -57706,7 +57706,7 @@
     </unit>
     <unit id="trash.purge-failed.failures">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:198,199</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:202,203</note>
       </notes>
       <segment>
         <source>Failed attempts</source>
@@ -57714,7 +57714,7 @@
     </unit>
     <unit id="trash.replace">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:252,253</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:256,257</note>
       </notes>
       <segment>
         <source> Restore and replace </source>
@@ -57722,7 +57722,7 @@
     </unit>
     <unit id="trash.replace.hint">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:255,257</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:259,261</note>
       </notes>
       <segment>
         <source>The files at those paths now go to the trash can in their place.</source>
@@ -57730,7 +57730,7 @@
     </unit>
     <unit id="trash.details.path">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:275,276</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:279,280</note>
       </notes>
       <segment>
         <source>Deleted path</source>
@@ -57738,7 +57738,7 @@
     </unit>
     <unit id="trash.details.until">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:280,281</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:290,291</note>
       </notes>
       <segment>
         <source>Kept until</source>
@@ -57746,7 +57746,7 @@
     </unit>
     <unit id="trash.restore.job">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:438</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:459</note>
       </notes>
       <segment>
         <source>Restore</source>
@@ -57754,7 +57754,7 @@
     </unit>
     <unit id="trash.caption.all">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:451</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:472</note>
       </notes>
       <segment>
         <source>Deletions of every repository</source>
@@ -57762,7 +57762,7 @@
     </unit>
     <unit id="trash.caption.repository">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:452</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:473</note>
       </notes>
       <segment>
         <source>Deletions of this repository</source>
@@ -57770,7 +57770,7 @@
     </unit>
     <unit id="trash.empty.path">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:456</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:477</note>
       </notes>
       <segment>
         <source>Nothing deleted at this path is in the trash can.</source>
@@ -57778,7 +57778,7 @@
     </unit>
     <unit id="trash.empty">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:457</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:478</note>
       </notes>
       <segment>
         <source>The trash can is empty.</source>
@@ -57786,7 +57786,7 @@
     </unit>
     <unit id="trash.col.name">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:460</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:481</note>
       </notes>
       <segment>
         <source>Deleted item</source>
@@ -57794,7 +57794,7 @@
     </unit>
     <unit id="trash.col.repository">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:462</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:483</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -57802,7 +57802,7 @@
     </unit>
     <unit id="trash.col.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:464</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:485</note>
       </notes>
       <segment>
         <source>Deleted</source>
@@ -57810,7 +57810,7 @@
     </unit>
     <unit id="trash.col.kept">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:466</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:487</note>
       </notes>
       <segment>
         <source>Kept for</source>
@@ -57818,7 +57818,7 @@
     </unit>
     <unit id="trash.col.actions">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:467</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:488</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -57826,7 +57826,7 @@
     </unit>
     <unit id="trash.restored">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:568</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:589</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="deletionName(op)"/> is restored.</source>
@@ -57834,7 +57834,7 @@
     </unit>
     <unit id="trash.restore.failed">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:580</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:601</note>
       </notes>
       <segment>
         <source>The restore of <ph id="0" equiv="name" disp="deletionName(op)"/> did not finish. What it restored stays restored.</source>
@@ -57842,7 +57842,7 @@
     </unit>
     <unit id="trash.remove.title">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:592</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:613</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="name" disp="name"/> permanently?</source>
@@ -57850,7 +57850,7 @@
     </unit>
     <unit id="trash.remove.line-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:595</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:616</note>
       </notes>
       <segment>
         <source>Its file is removed for good and cannot be restored.</source>
@@ -57858,7 +57858,7 @@
     </unit>
     <unit id="trash.remove.line">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:596</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:617</note>
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="op.items"/> files are removed for good and cannot be restored.</source>
@@ -57866,7 +57866,7 @@
     </unit>
     <unit id="trash.remove.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:598</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:619</note>
       </notes>
       <segment>
         <source>Delete permanently</source>
@@ -57874,7 +57874,7 @@
     </unit>
     <unit id="trash.removed">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:605</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:626</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="name"/> is deleted permanently.</source>
@@ -57882,7 +57882,7 @@
     </unit>
     <unit id="trash.purge-failed.later">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:640</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:661</note>
       </notes>
       <segment>
         <source>An error in Quader keeps it from being removed for good. The next attempt is <ph id="0" equiv="when" disp="timeAgo(f.retryAt, now)"/>.</source>
@@ -57890,7 +57890,7 @@
     </unit>
     <unit id="trash.purge-failed.next">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:641</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:662</note>
       </notes>
       <segment>
         <source>An error in Quader keeps it from being removed for good. The next cleanup tries again.</source>
@@ -57898,7 +57898,7 @@
     </unit>
     <unit id="trash.files-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:651</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:672</note>
       </notes>
       <segment>
         <source>1 file</source>
@@ -57906,7 +57906,7 @@
     </unit>
     <unit id="trash.files">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:652</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:673</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> files</source>
@@ -57914,7 +57914,7 @@
     </unit>
     <unit id="trash.more-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:657</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:678</note>
       </notes>
       <segment>
         <source>and 1 more file</source>
@@ -57922,7 +57922,7 @@
     </unit>
     <unit id="trash.more">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:658</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:679</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="count" disp="n"/> more files</source>
@@ -57930,7 +57930,7 @@
     </unit>
     <unit id="trash.outcome.none-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:664</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:685</note>
       </notes>
       <segment>
         <source>Not restored: its file stays in the trash can.</source>
@@ -57938,7 +57938,7 @@
     </unit>
     <unit id="trash.outcome.none">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:665</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:686</note>
       </notes>
       <segment>
         <source>Not restored: its <ph id="0" equiv="count" disp="o.skipped"/> files stay in the trash can.</source>
@@ -57946,7 +57946,7 @@
     </unit>
     <unit id="trash.outcome.part">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:667</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:688</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="restored" disp="o.restored"/> restored, <ph id="1" equiv="skipped" disp="o.skipped"/> left in the trash can.</source>
@@ -57954,7 +57954,7 @@
     </unit>
     <unit id="trash.acts">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:671</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:692</note>
       </notes>
       <segment>
         <source>More actions for <ph id="0" equiv="name" disp="this.name(op)"/></source>
@@ -57962,7 +57962,7 @@
     </unit>
     <unit id="trash.details.label">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-list.ts:675</note>
+        <note category="location">src/app/features/repositories/trash/trash-list.ts:696</note>
       </notes>
       <segment>
         <source>Details of <ph id="0" equiv="name" disp="deletionName(op)"/></source>
@@ -57970,7 +57970,7 @@
     </unit>
     <unit id="trash.details.tag">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:32</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:56</note>
       </notes>
       <segment>
         <source>Tag <ph id="0" equiv="tag" disp="tag[2]"/> of image <ph id="1" equiv="image" disp="tag[1]"/></source>
@@ -57978,7 +57978,7 @@
     </unit>
     <unit id="trash.part.conan-recipe-at">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:72</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:98</note>
         <note category="location">src/app/shared/folder-names.ts:100</note>
       </notes>
       <segment>
@@ -57987,7 +57987,7 @@
     </unit>
     <unit id="trash.part.conan-recipe">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:73</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:99</note>
         <note category="location">src/app/shared/folder-names.ts:90</note>
         <note category="location">src/app/shared/folder-names.ts:150</note>
       </notes>
@@ -57997,7 +57997,7 @@
     </unit>
     <unit id="trash.part.conan-binaries-at">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:76</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:102</note>
       </notes>
       <segment>
         <source>Every binary of the recipe revision of <ph id="0" equiv="time" disp="at"/></source>
@@ -58005,7 +58005,7 @@
     </unit>
     <unit id="trash.part.conan-binaries">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:77</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:103</note>
       </notes>
       <segment>
         <source>Every binary of a recipe revision</source>
@@ -58013,7 +58013,7 @@
     </unit>
     <unit id="trash.part.conan-binary-at">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:79</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:105</note>
       </notes>
       <segment>
         <source>Binary of <ph id="0" equiv="time" disp="at"/></source>
@@ -58021,7 +58021,7 @@
     </unit>
     <unit id="trash.part.conan-binary">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:79</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:105</note>
       </notes>
       <segment>
         <source>Binary</source>
@@ -58029,7 +58029,7 @@
     </unit>
     <unit id="files.delete.conan-recipe">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:90</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:116</note>
       </notes>
       <segment>
         <source>A recipe revision goes whole: its other files and its binaries go with it.</source>
@@ -58037,7 +58037,7 @@
     </unit>
     <unit id="files.delete.conan-binary">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:93</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:119</note>
       </notes>
       <segment>
         <source>A binary goes whole: its other files go with it.</source>
@@ -58045,7 +58045,7 @@
     </unit>
     <unit id="trash.kept.next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:118</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:144</note>
       </notes>
       <segment>
         <source>Until the next cleanup</source>
@@ -58053,7 +58053,7 @@
     </unit>
     <unit id="trash.kept.one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:120</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:146</note>
       </notes>
       <segment>
         <source>1 more day</source>
@@ -58061,7 +58061,7 @@
     </unit>
     <unit id="trash.kept.days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:121</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:147</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="days" disp="days"/> more days</source>
@@ -58069,7 +58069,7 @@
     </unit>
     <unit id="trash.cause.overwrite">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:131</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:157</note>
       </notes>
       <segment>
         <source>Replaced by <ph id="0" equiv="person" disp="person(op.trashedBy)"/></source>
@@ -58077,7 +58077,7 @@
     </unit>
     <unit id="trash.cause.cleanup">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:133</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:159</note>
       </notes>
       <segment>
         <source>Removed by a cleanup rule</source>
@@ -58085,7 +58085,7 @@
     </unit>
     <unit id="trash.cause.unfinished">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:135</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:161</note>
       </notes>
       <segment>
         <source>Unfinished upload, removed automatically</source>
@@ -58093,7 +58093,7 @@
     </unit>
     <unit id="trash.cause.delete">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:137</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:163</note>
       </notes>
       <segment>
         <source>Deleted by <ph id="0" equiv="person" disp="person(op.trashedBy)"/></source>
@@ -58101,7 +58101,7 @@
     </unit>
     <unit id="trash.refusal.exists">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:183</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:209</note>
       </notes>
       <segment>
         <source>Another file is at this path now.</source>
@@ -58109,7 +58109,7 @@
     </unit>
     <unit id="trash.refusal.type-conflict">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:185</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:211</note>
       </notes>
       <segment>
         <source>A folder is at this path now.</source>
@@ -58117,7 +58117,7 @@
     </unit>
     <unit id="trash.refusal.republished">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:187</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:213</note>
       </notes>
       <segment>
         <source>This version was published again after it was deleted.</source>
@@ -58125,7 +58125,7 @@
     </unit>
     <unit id="trash.refusal.gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:189</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:215</note>
       </notes>
       <segment>
         <source>It left the trash can meanwhile.</source>
@@ -58133,7 +58133,7 @@
     </unit>
     <unit id="trash.refusal.not-admitted">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:191</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:217</note>
       </notes>
       <segment>
         <source>The repository&apos;s include and exclude patterns no longer admit this path.</source>
@@ -58141,7 +58141,7 @@
     </unit>
     <unit id="trash.refusal.quota">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:193</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:219</note>
       </notes>
       <segment>
         <source>The repository&apos;s storage quota would be exceeded.</source>
@@ -58149,7 +58149,7 @@
     </unit>
     <unit id="trash.refusal.shadows">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:195</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:221</note>
       </notes>
       <segment>
         <source>A remote repository beside it serves this package name now.</source>
@@ -58157,7 +58157,7 @@
     </unit>
     <unit id="trash.refusal.shadow-check">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:197</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:223</note>
       </notes>
       <segment>
         <source>Whether a remote repository serves this package name could not be checked. Try again later. If it stays so, someone who may manage the repository restores it or claims the name.</source>
@@ -58165,7 +58165,7 @@
     </unit>
     <unit id="trash.refusal.package-owned">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:199</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:225</note>
       </notes>
       <segment>
         <source>This package has other owners: one of them, or someone who manages the repository, restores it.</source>
@@ -58173,7 +58173,7 @@
     </unit>
     <unit id="trash.refusal.conan-recipe">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:201</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:227</note>
       </notes>
       <segment>
         <source>The recipe revision of this binary is not in the repository: restore that first.</source>
@@ -58181,7 +58181,7 @@
     </unit>
     <unit id="trash.refusal.nuget-package">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:203</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:229</note>
       </notes>
       <segment>
         <source>The package of these symbols is not in the repository: restore that first.</source>
@@ -58189,7 +58189,7 @@
     </unit>
     <unit id="trash.refusal.huggingface-refs">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:205</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:231</note>
       </notes>
       <segment>
         <source>The model or dataset would then have more than 10,000 branches and tags: delete some of them first.</source>
@@ -58197,7 +58197,7 @@
     </unit>
     <unit id="trash.refusal.package-exists">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:207</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:233</note>
       </notes>
       <segment>
         <source>It was created again under the same name after the deletion: delete the new one first.</source>
@@ -58205,7 +58205,7 @@
     </unit>
     <unit id="trash.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:209</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:235</note>
       </notes>
       <segment>
         <source>The repository refused it.</source>
@@ -58213,7 +58213,7 @@
     </unit>
     <unit id="files.delete.fate.file-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:232</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:258</note>
       </notes>
       <segment>
         <source>The file is deleted for good.</source>
@@ -58221,7 +58221,7 @@
     </unit>
     <unit id="files.delete.fate.item-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:234</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:260</note>
       </notes>
       <segment>
         <source>It is deleted for good.</source>
@@ -58229,7 +58229,7 @@
     </unit>
     <unit id="files.delete.fate.items-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:236</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:262</note>
       </notes>
       <segment>
         <source>They are deleted for good.</source>
@@ -58237,7 +58237,7 @@
     </unit>
     <unit id="files.delete.fate.file-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:242</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:268</note>
       </notes>
       <segment>
         <source>The file goes to the trash can until the next cleanup.</source>
@@ -58245,7 +58245,7 @@
     </unit>
     <unit id="files.delete.fate.file-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:244</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:270</note>
       </notes>
       <segment>
         <source>The file goes to the trash can and can be restored for 1 day.</source>
@@ -58253,7 +58253,7 @@
     </unit>
     <unit id="files.delete.fate.file-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:245</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:271</note>
       </notes>
       <segment>
         <source>The file goes to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -58261,7 +58261,7 @@
     </unit>
     <unit id="files.delete.fate.item-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:247</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:273</note>
       </notes>
       <segment>
         <source>It goes to the trash can until the next cleanup.</source>
@@ -58269,7 +58269,7 @@
     </unit>
     <unit id="files.delete.fate.item-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:249</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:275</note>
       </notes>
       <segment>
         <source>It goes to the trash can and can be restored for 1 day.</source>
@@ -58277,7 +58277,7 @@
     </unit>
     <unit id="files.delete.fate.item-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:250</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:276</note>
       </notes>
       <segment>
         <source>It goes to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -58285,7 +58285,7 @@
     </unit>
     <unit id="files.delete.fate.items-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:252</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:278</note>
       </notes>
       <segment>
         <source>They go to the trash can until the next cleanup.</source>
@@ -58293,7 +58293,7 @@
     </unit>
     <unit id="files.delete.fate.items-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:254</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:280</note>
       </notes>
       <segment>
         <source>They go to the trash can and can be restored for 1 day.</source>
@@ -58301,7 +58301,7 @@
     </unit>
     <unit id="files.delete.fate.items-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:255</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:281</note>
       </notes>
       <segment>
         <source>They go to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>

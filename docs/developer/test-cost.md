@@ -16231,3 +16231,15 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Integration | `ocilocal`: a statement in the case of the names | milliseconds | none | none measurable |
 
 With 25 formats the same: only a format that names a manifest by its tags has the case.
+
+## 1102. What the name of a deleted commit adds (SRF-TRASHCOMMITNAME-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | a case each of `trash-model.spec.ts` and `audit-labels.spec.ts` | 0.02 s together | strings | none measurable |
+| Integration | `huggingfacelocal`: a deletion and a read of the trash can in the case of the write routes | milliseconds | none | none measurable |
+| Render | `trash-huggingface` (three pictures), `admin-audit-commit` (two), English and German | about 12 s in each language | two models of four commits with files, under 2 KB | none: the render job alone |
+
+With 25 formats the same: one format's versions are commits.

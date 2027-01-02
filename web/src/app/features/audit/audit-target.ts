@@ -3,7 +3,8 @@ import { filesCommands, repositoryCommands } from '../../core/project-links';
 import { NamespaceRule, nameParts, namespaceCommands } from '../../views/packages/namespaces';
 import { packageCommands, versionCommands } from '../packages/package-links';
 import type { GroupSubject } from './audit-group';
-import { pathWords } from '../../shared/blob-name';
+import { commitOf, storedPathWords } from '../../shared/folder-names';
+import { HashFact, digestFact } from '../../shared/ui/hash-details';
 
 /*
  * The target of a row of the audit log, part by part (api-and-ui.md R-UI-037, the owner's word of 2026-12-04): every part of its path
@@ -101,7 +102,7 @@ export function groupTarget(
   if (g.package && project) {
     parts.push(...packageParts(project, format, rule, name, ''));
   } else if (repository) {
-    parts.push(part(pathWords(name), filesCommands(repository, name.split('/')), '', false, true));
+    parts.push(part(storedPathWords(name, format), filesCommands(repository, name.split('/')), '', false, true));
   } else {
     parts.push(part(name, null));
   }
@@ -133,7 +134,7 @@ export function eventTarget(e: AuditEvent, format: string | null, rule: Namespac
     if (pkg && project) {
       lines.push(packageParts(project, format, rule, pkg, ''));
     } else if (e.path) {
-      lines.push([part(pathWords(e.path), filesCommands(e.repository, e.path.split('/')), '', false, true)]);
+      lines.push([part(storedPathWords(e.path, format), filesCommands(e.repository, e.path.split('/')), '', false, true)]);
     }
     return { lines, kind: null };
   }
@@ -191,4 +192,14 @@ function kindPage(kind: string): string[] | null {
       return ['/admin/roles'];
   }
   return null;
+}
+
+/**
+ * The hashes an event's path holds, behind the button beside its words (R-UI-283): the digest an image's layer, config or manifest is named
+ * by, and the commit a model's file lies in; none for a path a person named.
+ */
+export function auditPathHashes(path: string, format: string | null = null): readonly HashFact[] {
+  const last = path.slice(path.lastIndexOf('/') + 1);
+  const commit = commitOf(path, format);
+  return [...(/^(?:sha256:)?[0-9a-f]{64}$/.test(last) ? [digestFact(last)] : []), ...(commit ? [commit] : [])];
 }

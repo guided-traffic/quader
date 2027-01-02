@@ -201,6 +201,28 @@ export async function* imageTrash(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The trash can of a local Hugging Face repository (models.ts seedDeletedModels): a commit by its time, the model deleted after it and a
+ * model of one commit; the commit's details with its hash; the page of the files of the model deleted whole, each in its commit.
+ */
+export async function* modelTrash(page: Page): AsyncGenerator<string> {
+  const rows = page.locator('main [data-testid="trash-row"]');
+  await expect(rows).toHaveCount(3);
+  await page.waitForLoadState('networkidle');
+  yield '';
+  await rows.nth(2).locator('[data-testid="trash-row-toggle"]').click();
+  await expect(page.locator('main [data-testid="trash-details"] ul.files li').first()).toBeVisible();
+  await settleAct(page);
+  yield 'details';
+  const repository = new URL(page.url()).pathname.split('/').slice(-4);
+  const q = new URLSearchParams({ repository: `${repository[0]}/${repository[2]}` });
+  const list = await read<'TrashOperationList'>(await page.request.get(`/api/v1/trash-can/operations?${q}`));
+  await page.goto(`${page.url()}/${list.items.find((d) => d.version === null)?.id}`);
+  await expect(page.locator('main [data-testid="trash-deletion-file"]').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield 'files';
+}
+
+/**
  * The admin area's trash can of every repository, then the question of Empty trash can, cancelled; then the taken path's deletion as one
  * the purge could not remove for good (Q-STOR-859), its technical details open: the walk adds the failure to the server's own list, since
  * no act of a user makes a purge fail.

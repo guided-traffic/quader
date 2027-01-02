@@ -39,12 +39,13 @@ import { StickyWhenFits } from '../../shared/ui/sticky-when-fits';
 import { ADDRESS_MARKS, IDENTITY_MARKS, KEY_MARKS, PartsText, VersionText, breakParts } from '../../shared/break-parts';
 import { Loading } from '../../shared/ui/loading';
 import { localAdministratorName } from '../../shared/access/local-administrator';
-import { actLabel, groupSize, groupSubject, groupTook, isFileItem } from './audit-group';
+import { actLabel, auditVersion, groupSize, groupSubject, groupTook, isFileItem } from './audit-group';
 import { AuditSearch, SearchChoice, SearchKind, tokenStateWord } from './audit-search';
 import { AuditStrip } from './audit-strip';
-import { Target, eventTarget, groupTarget, serviceAccountCommands } from './audit-target';
-import { pathWords } from '../../shared/blob-name';
-import { HashDetails, checksumsOf, digestFact, fingerprintFact, fingerprintsOf, sha256Fact } from '../../shared/ui/hash-details';
+import { Target, auditPathHashes, eventTarget, groupTarget, serviceAccountCommands } from './audit-target';
+import { commitOf, storedPathWords } from '../../shared/folder-names';
+import { VersionWords } from '../../shared/upstream-downloads/download-subject';
+import { HashDetails, HashFact, checksumsOf, digestFact, fingerprintFact, fingerprintsOf, sha256Fact } from '../../shared/ui/hash-details';
 
 /**
  * The kinds of resource the events name most (the `resource.type` of an event), offered by the filter's field; any other kind can be
@@ -278,7 +279,7 @@ export class AuditLog {
     const d = (first?.details ?? {}) as Record<string, unknown>;
     const name = typeof d['package'] === 'string' ? d['package'] : typeof d['unit'] === 'string' ? d['unit'] : null;
     if (!name) return this.group() ?? '';
-    return typeof d['version'] === 'string' ? `${name} ${d['version']}` : name;
+    return first && typeof d['version'] === 'string' ? `${name} ${this.versionWords(first, d['version']).text}` : name;
   });
   /** The exports of the filter, or of the one row whose events the list shows (R-OPS-055). */
   protected readonly csvUrl = computed(() => this.exportUrl('csv'));
@@ -379,7 +380,7 @@ export class AuditLog {
   }
 
   protected openLabel(r: AuditRow & { group: AuditGroup }): string {
-    const s = groupSubject(r.group);
+    const s = groupSubject(r.group, this.formatOf(r.event));
     return $localize`:@@audit.group.open:Show the items: ${this.act(r.group)}:act: ${s.title}:subject:`;
   }
 
@@ -390,9 +391,8 @@ export class AuditLog {
   protected act(g: AuditGroup): string {
     return actLabel(g.act);
   }
-  protected readonly pathWords = pathWords;
+  protected readonly pathHashes = auditPathHashes;
   protected readonly checksumsOf = checksumsOf;
-  protected readonly sha256Fact = sha256Fact;
   protected readonly digestFact = digestFact;
   protected readonly fingerprintFact = fingerprintFact;
   protected readonly fingerprintsOf = fingerprintsOf;
@@ -408,10 +408,20 @@ export class AuditLog {
     return r.group ? (r as AuditRow & { group: AuditGroup }) : null;
   }
 
-  /** The digest a path ends in (an image's layer, config or manifest), or null for a path a person named. */
-  protected pathDigest(path: string): string | null {
-    const last = path.slice(path.lastIndexOf('/') + 1);
-    return this.isDigest(last) ? last : null;
+  /** A path of an event as the log names it (R-UI-283): a file a layout names by a hash by what it is of. */
+  protected pathText(e: AuditEvent, path: string): string {
+    return storedPathWords(path, this.formatOf(e));
+  }
+
+  /** The hashes of a file of an opened row: its own, and the commit it lies in. */
+  protected fileHashes(e: AuditEvent, path: string, sha256: string): readonly HashFact[] {
+    const commit = commitOf(path, this.formatOf(e));
+    return [sha256Fact(sha256), ...(commit ? [commit] : [])];
+  }
+
+  /** A version of an event in the log's words, and the hash it is written as. */
+  protected versionWords(e: AuditEvent, version: string): VersionWords {
+    return auditVersion(version, this.formatOf(e));
   }
 
   /** Whether an identifier is a digest: `sha256:` and 64 hex digits, or the 64 hex digits alone. */
@@ -604,12 +614,17 @@ export class AuditLog {
     );
   }
 
+  /** The format of an event's repository; null while it is not read, and where it cannot be read. */
+  protected formatOf(e: AuditEvent): string | null {
+    return e.repository ? (this.formats().get(e.repository) ?? null) : null;
+  }
+
   /** A row's target, part by part, each with its page where it has one (`audit-target.ts`). */
   protected targetOf(r: AuditRow): Target {
     const e = r.event;
-    const format = e.repository ? (this.formats().get(e.repository) ?? null) : null;
+    const format = this.formatOf(e);
     const rule = format ? this.namespaces.of(format) : null;
-    return r.group ? groupTarget(e, r.group, format, rule, groupSubject(r.group)) : eventTarget(e, format, rule);
+    return r.group ? groupTarget(e, r.group, format, rule, groupSubject(r.group, format)) : eventTarget(e, format, rule);
   }
 
   protected readonly newTab = $localize`:@@pkg.meta.new-tab:(opens in a new tab)`;

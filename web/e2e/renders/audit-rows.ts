@@ -1,5 +1,6 @@
 import { Page, expect } from '@playwright/test';
 import { Schema, answer } from './answer';
+import { deletedModel } from './models';
 import { settleAct } from './settle';
 
 /*
@@ -297,4 +298,19 @@ export async function* auditRows(page: Page): AsyncGenerator<string> {
   yield 'download';
   await page.unroute(isRows);
   await page.unroute(isItems);
+}
+
+/** The log of a local Hugging Face repository as the server wrote it: its rows, then the deletion of a model of one commit opened with an item's hashes. */
+export async function* auditCommit(page: Page): AsyncGenerator<string> {
+  const toggle = page.locator('main th.target', { hasText: deletedModel.sketch }).first().locator('button[aria-expanded]');
+  await expect(toggle).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield '';
+  await toggle.click();
+  const hashes = page.locator('main .download-items quader-hash-details button').first();
+  await expect(hashes).toBeVisible();
+  await settleAct(page);
+  await hashes.click();
+  await expect(page.locator('.cdk-overlay-container .hash-facts code').first()).toBeVisible();
+  yield 'opened';
 }

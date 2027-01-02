@@ -17,6 +17,7 @@ export function trashOperation(over: Partial<TrashOperation> = {}): TrashOperati
   return {
     id: '3f6c2a1e-6c1d-4b7e-9a51-0e4f2d7c9b10',
     repository: 'web/generic-local',
+    format: 'generic',
     path: 'installers/1.4/QuaderSetup.msi',
     cause: 'delete',
     package: null,

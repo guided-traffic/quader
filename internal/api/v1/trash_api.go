@@ -142,9 +142,9 @@ func trashOperationRep(op items.TrashOperation) gen.TrashOperation {
 		failure = &gen.TrashPurgeFailure{Failures: f.Failures, FailedAt: f.FailedAt.UTC(), RetryAt: f.RetryAt.UTC(), Code: f.Code, Reason: f.Reason}
 	}
 	return gen.TrashOperation{
-		Id: id, Repository: op.Repo.Name.String(), Path: op.Path, Cause: gen.TrashOperationCause(op.Cause), Package: optString(op.Package),
+		Id: id, Repository: op.Repo.Name.String(), Format: op.Repo.Format, Path: op.Path, Cause: gen.TrashOperationCause(op.Cause), Package: optString(op.Package),
 		Version: optString(op.Version), Items: op.Items, Bytes: op.Bytes, TrashedAt: op.TrashedAt.UTC(), TrashedBy: optString(op.TrashedBy),
-		ExpiresAt: op.ExpiresAt.UTC(), RevisedAt: optTime(op.RevisedAt), PurgeFailure: failure,
+		ExpiresAt: op.ExpiresAt.UTC(), RevisedAt: optTime(op.RevisedAt), CommittedAt: optTime(op.CommittedAt), PurgeFailure: failure,
 	}
 }
 

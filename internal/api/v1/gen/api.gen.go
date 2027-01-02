@@ -33905,9 +33905,15 @@ type TrashOperation struct {
 	// Cause A person's delete, the content an overwrite replaced, a cleanup rule's removal, or an unfinished upload the sweep took (`conan-sweep`).
 	Cause TrashOperationCause `json:"cause"`
 
+	// CommittedAt The time of the commit the deletion took, in a format whose versions are commits (formats/huggingface.md R-HF-014): the one the version recorded, else when it was made; `null` for every other deletion. The screens name such a deletion by this time, never by the commit's hash.
+	CommittedAt *time.Time `json:"committedAt,omitempty"`
+
 	// ExpiresAt When a collection run removes the deletion for good under the retention in force.
-	ExpiresAt time.Time          `json:"expiresAt"`
-	Id        openapi_types.UUID `json:"id"`
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Format The format of that repository, which says how a version is written.
+	Format string             `json:"format"`
+	Id     openapi_types.UUID `json:"id"`
 
 	// Items The files the deletion still holds in the trash can.
 	Items int64 `json:"items"`

@@ -7,12 +7,15 @@
 -- not remove (failed, Q-STOR-859), after the cursor (the last row's time and id). expires_at is the deletion's
 -- time plus the retention in force (R-STOR-022). revised_at is the time of the revision the deletion took, in a format whose versions have
 -- revisions (Q-UI-2432): of a Conan package revision where its files are one's, else of the recipe revision they lie below (formats/conan.md
--- R-CONAN-015); NULL for every other format. A repository being deleted is left out. trash: lists the trash operations.
+-- R-CONAN-015); NULL for every other format. committed_at and commit_made_at are the time the deleted version recorded and when it was
+-- made, in a format whose versions are commits (formats/huggingface.md R-HF-014, api-and-ui.md R-UI-283). A repository being deleted is left
+-- out. trash: lists the trash operations.
 SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, r.class::text AS class, r.format::text AS format,
        o.path::text AS path, o.cause, o.package, o.version, o.items, o.bytes, o.trashed_at,
        COALESCE(CASE tb.kind WHEN 'ci_mapping' THEN 'ci' ELSE tb.kind END || ':' || tb.name, '')::text AS trashed_by,
        (o.trashed_at + make_interval(days => sqlc.arg(days)::integer))::timestamptz AS expires_at,
        rv.revised_at::timestamptz AS revised_at,
+       COALESCE(cv.committed_at, '')::text AS committed_at, cv.made_at::timestamptz AS commit_made_at,
        o.purge_failures, o.purge_failed_at, o.purge_retry_at, o.purge_code, o.purge_error
   FROM trash_operations o
   JOIN repositories r ON r.id = o.repo_id
@@ -28,6 +31,13 @@ SELECT o.id::text AS id, o.repo_id, pr.key::text AS project_key, r.key::text AS 
                                       AND rr.package_id = ''
         WHERE r.format = 'conan' AND ti.trash_operation = o.id
   ) rv ON true
+  LEFT JOIN LATERAL (
+       SELECT v.attributes ->> 'committedAt' AS committed_at, v.created_at AS made_at
+         FROM items ti
+         JOIN package_versions v ON v.id = ti.version_id
+        WHERE r.format = 'huggingface' AND ti.trash_operation = o.id AND v.version = o.version
+        LIMIT 1
+  ) cv ON true
  WHERE (sqlc.arg(repo_id)::bigint = 0 OR o.repo_id = sqlc.arg(repo_id)::bigint)
    AND (sqlc.arg(path)::text = '' OR o.path = sqlc.arg(path)::text OR starts_with(o.path, sqlc.arg(path)::text || '/'))
    AND (sqlc.arg(operation)::text = '' OR o.id = NULLIF(sqlc.arg(operation)::text, '')::uuid)

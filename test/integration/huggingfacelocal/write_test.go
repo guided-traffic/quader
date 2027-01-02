@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/journal"
@@ -133,6 +134,22 @@ func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 	}
 	if status, _, _ = do(http.MethodPost, api+"/commit/main", e.token, ndjson(`{"key":"header","value":{"summary":"Read only"}}`)); status != http.StatusForbidden {
 		t.Errorf("a reader's commit: %d, want 403", status)
+	}
+
+	// A commit deleted by its folder is one deletion of the trash can, which says the commit's time beside its version (R-UI-283).
+	if a := e.st.Do(e.r, http.MethodDelete, "/files/"+project+"/"+repo+"/models/"+model+"/"+c1.CommitOID+"/", e.writer, nil); a.Status != http.StatusNoContent {
+		t.Fatalf("delete of the first commit's folder: %d %s", a.Status, a.Body)
+	}
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/trash-can/operations?repository="+project+"/"+repo, e.admin, nil)
+	var list struct {
+		Items []struct {
+			Format, Package, Version string
+			CommittedAt              time.Time
+		}
+	}
+	if err := json.Unmarshal(a.Body, &list); err != nil || len(list.Items) != 1 || list.Items[0].Format != "huggingface" || list.Items[0].Package != model ||
+		list.Items[0].Version != c1.CommitOID || time.Since(list.Items[0].CommittedAt).Abs() > time.Hour {
+		t.Errorf("the trash can after the first commit's deletion: %d %s (%v)", a.Status, a.Body, err)
 	}
 
 	trashed := func() string {

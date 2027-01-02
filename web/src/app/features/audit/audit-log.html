@@ -320,6 +320,7 @@
                         [empty]="gr.group.first.length === 0"
                       >
                         @for (it of gr.group.first; track it.id) {
+                          @let words = pathText(e, it.path);
                           <tr [class.current]="it.id === event()">
                             <td class="nowrap">
                               <button
@@ -335,16 +336,21 @@
                             <th scope="row" class="wrap-name item-path">
                               @if (!isFile(it.action)) {
                                 <!-- An item that is no file names what its event did, and the version it did it to: the version a push
-                                     published, a version or a manifest a delete removed, a write allowed (R-OPS-056). -->
-                                <span class="item-act">{{ actionLabel(it.action) }}@if (it.version) {&ngsp;<span class="subject-version" translate="no"><quader-version-text [value]="it.version" /></span>}</span>
+                                     published, a version or a manifest a delete removed, a write allowed (R-OPS-056); a commit's hash
+                                     is a detail beside it (R-UI-283). -->
+                                <span class="item-act">{{ actionLabel(it.action) }}@if (it.version) {&ngsp;<span class="subject-version" translate="no"><quader-version-text [value]="versionWords(e, it.version).text" /></span>}</span>
+                                @if (it.version && versionWords(e, it.version).hash; as hash) {
+                                  <quader-hash-details [hashes]="[hash]" [label]="checksumsOf(versionWords(e, it.version).text)" />
+                                }
                               } @else if (e.repository) {
-                                <!-- A file named by its digest is named by the image it is part of; the digest is a detail beside it (R-UI-283). -->
-                                <a [routerLink]="fileLink(e.repository, it.path)" translate="no"><quader-parts-text [value]="pathWords(it.path)" [marks]="pathMarks" /></a>
+                                <!-- A file named by its digest is named by the image it is part of, a model's file by its name in its commit;
+                                     the hashes are a detail beside it (R-UI-283). -->
+                                <a [routerLink]="fileLink(e.repository, it.path)" translate="no"><quader-parts-text [value]="words" [marks]="pathMarks" /></a>
                               } @else {
-                                <span translate="no"><quader-parts-text [value]="pathWords(it.path)" [marks]="pathMarks" /></span>
+                                <span translate="no"><quader-parts-text [value]="words" [marks]="pathMarks" /></span>
                               }
                               @if (it.sha256) {
-                                <quader-hash-details [hashes]="[sha256Fact(it.sha256)]" [label]="checksumsOf(pathWords(it.path))" />
+                                <quader-hash-details [hashes]="fileHashes(e, it.path, it.sha256)" [label]="checksumsOf(words)" />
                               }
                             </th>
                             <td class="num">{{ size({ size: it.size }) ?? '–' }}</td>
@@ -433,9 +439,11 @@
                  line holds the slash alone (it stood on a line of its own beside a long path). -->
             <dd>
               <a [routerLink]="repositoryLink(e.repository)" translate="no">{{ e.repository }}</a
-              >@if (e.path) {<a [routerLink]="fileLink(e.repository, e.path)" translate="no">/{{ pathWords(e.path) }}</a>}
-              @if (e.path && pathDigest(e.path); as d) {
-                <quader-hash-details [hashes]="[digestFact(d)]" [label]="checksumsOf(pathWords(e.path))" />
+              >@if (e.path) {<a [routerLink]="fileLink(e.repository, e.path)" translate="no">/{{ pathText(e, e.path) }}</a>}
+              @if (e.path && pathHashes(e.path, formatOf(e)); as hashes) {
+                @if (hashes.length > 0) {
+                  <quader-hash-details [hashes]="hashes" [label]="checksumsOf(pathText(e, e.path))" />
+                }
               }
             </dd>
           }

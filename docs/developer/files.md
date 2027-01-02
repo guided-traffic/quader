@@ -508,7 +508,7 @@ The trash can ([R-UI-014](../spec/api-and-ui.md#r-ui-014--trash-can)) lives in
 | [repository-trash.ts](../../web/src/app/features/repositories/trash/repository-trash.ts) | `…/repositories/{key}/trash`: the description from `GET /api/v1/trash-can/settings`, the path filter, the permissions anywhere in the repository |
 | [trash-deletion.ts](../../web/src/app/features/repositories/trash/trash-deletion.ts) | `…/repositories/{key}/trash/{id}`: one deletion's files with **Load more**, linked from a row's "and N more files" (Q-UI-2091) |
 | [admin-trash.ts](../../web/src/app/features/repositories/trash/admin-trash.ts) | `/admin/trash`: every repository's deletions and **Empty trash can** (`POST /api/v1/trash-can/purge`) |
-| [trash-model.ts](../../web/src/app/features/repositories/trash/trash-model.ts) | a deletion's name, the days kept, the cause, a restore's outcome and refusals, and the delete dialog's sentence (`deleteFate`), which `remove` in repository-content.ts uses |
+| [trash-model.ts](../../web/src/app/features/repositories/trash/trash-model.ts) | a deletion's name, its commit's hash as a detail, the days kept, the cause, a restore's outcome and refusals, and the delete dialog's sentence (`deleteFate`), which `remove` in repository-content.ts uses |
 
 ```mermaid
 flowchart LR

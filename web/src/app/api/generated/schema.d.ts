@@ -16093,6 +16093,8 @@ export interface components {
             id: string;
             /** @description The qualified name `<projectKey>/<repoKey>` of the repository the deletion was made in. */
             repository: string;
+            /** @description The format of that repository, which says how a version is written. */
+            format: string;
             /** @description The path the deletion named. */
             path: string;
             /** @description As `PackageFile.label`; absent for a file that has a name of its own. */
@@ -16127,6 +16129,11 @@ export interface components {
              * @description The time of the revision the deletion took, in a format whose versions have revisions (Q-UI-2432): a Conan binary's package revision, or the recipe revision a deletion of a recipe revision or of its binaries took (formats/conan.md R-CONAN-015); `null` for every other deletion. The screens name such a deletion by this time, never by the revision's hash.
              */
             revisedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description The time of the commit the deletion took, in a format whose versions are commits (formats/huggingface.md R-HF-014): the one the version recorded, else when it was made; `null` for every other deletion. The screens name such a deletion by this time, never by the commit's hash.
+             */
+            committedAt?: string | null;
             /** @description Why the purge could not remove the deletion for good (Q-STOR-859); answered to a system administrator, who acts on it, and `null` for every other caller and for a deletion whose purge did not fail. */
             purgeFailure?: components["schemas"]["TrashPurgeFailure"] | null;
         };
@@ -48501,6 +48508,7 @@ export interface operations {
                      *         {
                      *           "id": "3f6c2a1e-6c1d-4b7e-9a51-0e4f2d7c9b10",
                      *           "repository": "web/npm-local",
+                     *           "format": "npm",
                      *           "path": "@acme/widget/-/widget-1.4.0.tgz",
                      *           "cause": "delete",
                      *           "package": "@acme/widget",
