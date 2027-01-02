@@ -232,8 +232,8 @@ type Omitted struct {
 }
 
 // TagFacts is a tag's manifest with what the version page shows of it beyond TagView (R-OCI-039 to R-OCI-041): its annotations and,
-// for an image manifest, its blobs and its configuration; an index adds the same of every child the repository holds, in platform
-// order.
+// for an image manifest, its blobs and its configuration; an index adds the same of its children the repository holds, in platform
+// order, no more than asked for: a summary the first platform alone (Q-OCI-86080).
 type TagFacts struct {
 	VersionID int64
 	// RepoID is the repository that holds the tag.

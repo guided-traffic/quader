@@ -116,7 +116,7 @@ func (viewAdapter) Find(ctx context.Context, ports formats.DataPorts, f formats.
 //
 //	digest, mediaType, size (the summed size of the config and the layers; of an index, of its children), artifactType (the
 //	manifest's own, else its config's media type), kind (R-OCI-041) and, for an index, platforms: one object per child with platform,
-//	digest, mediaType and size.
+//	digest, mediaType and size, of at most maxPlatforms children, with the number of the others (platformsMore).
 //
 // The version page asks for the facts as well (formats.ViewFacts): the image's facts of its annotations, every held manifest's blobs,
 // and, as content of the config blobs, the configurations and the facts of the labels (describeFacts). A tag the repository holds no
@@ -137,7 +137,7 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 	}
 	out := make(map[formats.VersionID]formats.ViewData, len(vs))
 	if want.Has(formats.ViewDetails) {
-		views, err := st.TagViews(ctx, ids)
+		views, err := st.TagViews(ctx, ids, maxPlatforms)
 		if err != nil {
 			return nil, err
 		}
@@ -151,11 +151,16 @@ func (viewAdapter) Describe(ctx context.Context, ports formats.DataPorts, vs []f
 		}
 	}
 	// The blobs and the configurations: for the version's page, and for the README of a Helm chart, read from its content layer.
-	full := want.Has(formats.ViewDetails|formats.ViewFacts) || want.Has(formats.ViewReadme)
+	page := want.Has(formats.ViewDetails | formats.ViewFacts)
+	full := page || want.Has(formats.ViewReadme)
 	if !want.Has(formats.ViewSummary) && !full {
 		return out, nil
 	}
-	facts, err := st.TagFacts(ctx, ids, full)
+	children := 1 // the one that stands for the image
+	if page {
+		children = maxPlatforms
+	}
+	facts, err := st.TagFacts(ctx, ids, full, children)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +259,7 @@ func tagMetadata(tv rows.TagView) map[string]any {
 	}
 	// The size of the image follows the version's (imageSize): absent while it is not known, with sizePartial while it counts only
 	// the platforms the repository holds.
-	if size := imageSize(rows.SizeOf(tv)); !size.Unknown {
+	if size := imageSize(tv.Sizes); !size.Unknown {
 		md["size"] = size.Bytes
 		if size.Partial {
 			md["sizePartial"] = true
@@ -288,18 +293,28 @@ func tagMetadata(tv rows.TagView) map[string]any {
 	if len(attestations) > 0 {
 		md["attestations"] = attestations
 	}
+	if more := tv.Sizes.Platforms - int64(len(platforms)); more > 0 {
+		md["platformsMore"], md["platformsStored"] = more, tv.Sizes.PlatformsStored
+	}
+	if more := tv.Sizes.Children - tv.Sizes.Platforms - int64(len(attestations)); more > 0 {
+		md["attestationsMore"] = more
+	}
 	return md
 }
+
+// maxPlatforms bounds the children of an index that the details and the version page read of one tag (Q-OCI-86080): the platforms in
+// their order, then the attestation entries; platformsMore and attestationsMore count the others.
+const maxPlatforms = 100
 
 // maxEarlier bounds the earlier images of a tag its version page reads (R-OCI-058); earlierCount names them all.
 const maxEarlier = 100
 
 // earlierImages adds to the version page of each tag the manifests it named before and the repository still holds (R-OCI-058):
 // `earlier`, newest first, at most maxEarlier, each with replacedAt, replacedBy (absent for no principal), digest, size (absent while
-// not known), platforms and keptUntil (absent while a tag names it), and `earlierCount`. A tag never moved, and a remote's tag, gets
-// neither. A caller who is not told who uploaded reads the list without replacedBy: the replacement was the next image's push.
+// not known), platforms (at most maxPlatforms, platformsMore counts the others) and keptUntil (absent while a tag names it), and
+// `earlierCount`. A tag never moved, and a remote's tag, gets neither. A caller who is not told who uploaded reads the list without replacedBy: the replacement was the next image's push.
 func earlierImages(ctx context.Context, st Store, ids []int64, out map[formats.VersionID]formats.ViewData) error {
-	got, err := st.EarlierImages(ctx, ids, maxEarlier)
+	got, err := st.EarlierImages(ctx, ids, maxEarlier, maxPlatforms)
 	if err != nil {
 		return err
 	}
@@ -316,6 +331,9 @@ func earlierImages(ctx context.Context, st Store, ids []int64, out map[formats.V
 			}
 			if size := imageSize(im.Size); !size.Unknown {
 				m["size"] = size.Bytes
+			}
+			if im.MorePlatforms > 0 {
+				m["platformsMore"] = im.MorePlatforms
 			}
 			if im.KeptUntil != nil {
 				m["keptUntil"] = im.KeptUntil.UTC().Format(time.RFC3339)

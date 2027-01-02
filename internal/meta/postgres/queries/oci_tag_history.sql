@@ -16,7 +16,7 @@ ON CONFLICT (repo_id, name, tag, digest) DO UPDATE SET replaced_at = EXCLUDED.re
 -- The earlier images of the tags with the given version ids, newest first, at most per_version each, with their number (total): the
 -- recorded manifests the tag does not name now whose manifest item is live (one in the trash is not pullable). Per image what the page
 -- shows: who replaced it, what its size is made of (as OCITagSizes counts it), its platforms (an index's children without the attestation
--- entries, an image's configuration's own), whether a tag names it or an index a tag names lists it (tagged: the retention does not run),
+-- entries, at most max_platforms with the number of the others in platform_names_more; an image's configuration's own), whether a tag names it or an index a tag names lists it (tagged: the retention does not run),
 -- and from when the retention counts: the later of the sweep's mark (else the replacement) and the manifest's last pull by digest (else
 -- its creation). retention_days is the repository's own value, 0 for the installation's. A remote's tag (a negative id) has none.
 WITH tags AS (
@@ -31,7 +31,7 @@ WITH tags AS (
 )
 SELECT t.id AS version_id, t.retention_days, e.digest, e.replaced_at, e.replaced_by, e.content_size,
        e.children, e.children_stored, e.children_size, e.platforms, e.platforms_stored, e.platforms_size,
-       e.platform_names, e.tagged, e.kept_from, e.total
+       e.platform_names, e.platform_names_more, e.tagged, e.kept_from, e.total
 FROM tags t
 CROSS JOIN LATERAL (
   SELECT h.digest, h.replaced_at, COALESCE(pr.name, '')::text AS replaced_by, m.content_size,
@@ -39,6 +39,7 @@ CROSS JOIN LATERAL (
          COALESCE(k.platform_names, CASE WHEN m.config_facts -> 'image' ->> 'os' <> '' THEN ARRAY[concat_ws('/',
            m.config_facts -> 'image' ->> 'os', NULLIF(m.config_facts -> 'image' ->> 'architecture', ''),
            NULLIF(m.config_facts -> 'image' ->> 'variant', ''))] END, '{}')::text[] AS platform_names,
+         GREATEST(k.platform_names_total - sqlc.arg(max_platforms)::int, 0)::bigint AS platform_names_more,
          EXISTS (SELECT 1 FROM items g
                   WHERE g.repo_id = h.repo_id AND g.parent_path = h.name || '/_tags' AND g.kind = 'file' AND g.trashed_at IS NULL
                     AND g.path !~ '/_tags/sha256-[0-9a-f]{64}(\.(sig|att|sbom))?$'
@@ -63,8 +64,9 @@ CROSS JOIN LATERAL (
              (count(c.digest) FILTER (WHERE r.platform IS DISTINCT FROM 'unknown/unknown'))::bigint AS platforms_stored,
              LEAST(COALESCE(sum(c.content_size) FILTER (WHERE r.platform IS DISTINCT FROM 'unknown/unknown'), 0), 9223372036854775807)::bigint
                AS platforms_size,
-             array_agg(DISTINCT r.platform ORDER BY r.platform)
-               FILTER (WHERE r.platform IS NOT NULL AND r.platform <> 'unknown/unknown') AS platform_names
+             (array_agg(DISTINCT r.platform ORDER BY r.platform)
+               FILTER (WHERE r.platform IS NOT NULL AND r.platform <> 'unknown/unknown'))[1:sqlc.arg(max_platforms)::int] AS platform_names,
+             count(DISTINCT r.platform) FILTER (WHERE r.platform IS NOT NULL AND r.platform <> 'unknown/unknown') AS platform_names_total
         FROM oci_references r
         LEFT JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
        WHERE r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest AND r.kind = 'manifest'

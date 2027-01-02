@@ -1293,6 +1293,7 @@
                   [files]="d.files"
                   [artifact]="heading()"
                   [platforms]="imagePlatforms()"
+                  [platformTotal]="storedPlatforms()?.total ?? 0"
                   (changed)="details.reload()"
                 />
               }
@@ -1858,6 +1859,9 @@
                         }
                       }
                     </quader-data-table>
+                    @if (img.platformCount.total > img.platforms.length) {
+                      <p class="hint" data-testid="platforms-shown" i18n="@@pkg.image.platforms-shown">{img.platformCount.total, plural, =1 {{{ img.platforms.length | number }} of 1&nbsp;platform is shown.} other {{{ img.platforms.length | number }} of {{ img.platformCount.total | number }}&nbsp;platforms are shown.}}</p>
+                    }
                   } @else if (parts()[0]; as part) {
                     <quader-disclosure class="image-details-fold" [heading]="imageDetailsHeading()">
                       <quader-image-details [part]="part" />

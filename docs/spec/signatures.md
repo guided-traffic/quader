@@ -4704,7 +4704,8 @@ In `api/openapi.yaml` under the tag `signatures`:
   `anchors` is empty for any anchor and `null` for a caller who neither manages the repository nor reads its configuration; the decision and
   its reason are every reader's ([Q-SIG-2080](#q-sig-2080--the-accepted-anchors-are-told-to-who-reads-the-repositorys-configuration-and-an-anchors-count-to-who-reads-the-installations-settings)).
   A version's answer of an image index adds `platforms`: per platform, in the index's order, `{"platform", "digest", "decision", "reason",
-  "passedBy"}`, what the gate decides of a pull of that platform's manifest by its digest (R-SIG-063); `not_stored` for one no holder stores
+  "passedBy"}`, what the gate decides of a pull of that platform's manifest by its digest (R-SIG-063); `not_stored` for one no holder stores;
+  at most the 100 platforms the version lists ([Q-OCI-86080](formats/oci.md#q-oci-86080--a-list-reads-one-platform-of-an-index-its-page-at-most-100-and-both-count-all))
   ([Q-SIG-226](#q-sig-226--an-images-platforms-are-said-to-pass-through-their-index-where-the-answer-decides-it)).
 - **The repository document** carries the member of R-SIG-061, validated as the other members (R-REPO-004).
 

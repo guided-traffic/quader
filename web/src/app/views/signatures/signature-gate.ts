@@ -1,5 +1,5 @@
 import { personName } from '../../shared/person-name';
-import { NgComponentOutlet } from '@angular/common';
+import { DecimalPipe, NgComponentOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, resource, signal } from '@angular/core';
 import { ApiError } from '../../api/problem';
 import { SignatureReads } from '../../api/signature-reads';
@@ -43,7 +43,7 @@ export interface GateSigning {
 @Component({
   selector: 'quader-signature-gate',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HashDetails, ErrorNotice, NgComponentOutlet, TimeAgo],
+  imports: [DecimalPipe, HashDetails, ErrorNotice, NgComponentOutlet, TimeAgo],
   template: `
     @let g = gate();
     <section class="sig-gate" [class.refused]="g.decision === 'refused'" data-testid="signature-gate" [attr.aria-label]="label">
@@ -154,6 +154,9 @@ export interface GateSigning {
                     </li>
                   }
                 </ul>
+                @if (platformTotal() > ps.length) {
+                  <p class="muted" data-testid="gate-platforms-listed" i18n="@@sig.gate.platforms-listed">{platformTotal(), plural, =1 {This covers {{ ps.length | number }} of the image's 1&nbsp;platform.} other {This covers the first {{ ps.length | number }} of the image's {{ platformTotal() | number }}&nbsp;platforms.}}</p>
+                }
                 @if (shownPlatforms().length < ps.length) {
                   <button type="button" class="btn btn-tertiary" data-testid="gate-platforms-all" (click)="allPlatforms.set(true)">
                     <ng-container i18n="@@sig.gate.platforms-all">Show all {{ ps.length }}&nbsp;platforms</ng-container>
@@ -208,6 +211,9 @@ export interface GateSigning {
                   <li><span class="dot-separated"><span translate="no">{{ p }}</span><span i18n="@@sig.gate.through-index">Signed through its image index</span></span></li>
                 }
               </ul>
+              @if (platformTotal() > platforms().length) {
+                <p class="muted" i18n="@@sig.gate.platforms-listed">{platformTotal(), plural, =1 {This covers {{ platforms().length | number }} of the image's 1&nbsp;platform.} other {This covers the first {{ platforms().length | number }} of the image's {{ platformTotal() | number }}&nbsp;platforms.}}</p>
+              }
             }
           }
         }
@@ -313,6 +319,8 @@ export class SignatureGate {
   readonly signatures = input<readonly SignatureEntry[]>([]);
   /** An image index's platforms, each signed through the index when the index passes on its own signature. */
   readonly platforms = input<readonly string[]>([]);
+  /** How many platforms the index names: more than are listed past the server's bound (Q-OCI-86080). */
+  readonly platformTotal = input(0);
   /** The version a signature added here signs; null where none can be added (a remote repository, a file's page). */
   readonly signing = input<GateSigning | null>(null);
   /** A release was granted or withdrawn: the page reads the answers again. */

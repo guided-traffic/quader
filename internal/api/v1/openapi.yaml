@@ -49083,15 +49083,17 @@ components:
               version's `moduleDocs` (what it documents beside its README); both wiki content, absent for a caller who may not read the
               wiki of the repository.
             - OCI (formats/oci.md R-OCI-031, R-OCI-039 to R-OCI-042, R-OCI-047 to R-OCI-049): `digest`, `mediaType`, `size`,
-              `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms`, `attestations`, the
+              `artifactType`, `kind`, a model's `modelPackaging` (`docker`, `modelpack`, `kitops`), `platforms` and `attestations` (of an
+              index at most 100 entries together, the platforms first; `platformsMore` and `attestationsMore` are the numbers of the
+              others and `platformsStored` the platforms held of all of them, each only where some are left out, Q-OCI-86080), the
               facts of the annotations (`description`, `title`, `homepage`, `documentationUrl`, `repositoryUrl`, `revision`, `created`,
               `imageVersion`, `vendor`, `authors`, `baseName`, `baseDigest`), `blobs` (each held image manifest's config and layers, a
               layer with the `path` it names), and `configs`, `labeled` and a model's `modelFacts` (the configurations, a model's as
               `configs[<digest>].model`, the facts of the labels, and a model's facts as `key`, `value` and `plain` for the four of the
               facts line), which are content of the config blobs and absent for a caller who may not read them (Q-OCI-273); a Helm
               chart's `chartFiles`; a tag's `earlier` images (R-OCI-058: at most the 100 newest the tag named before, newest
-              first, each `replacedAt`, `replacedBy` (only for an internal caller), `digest`, `size`, `platforms`, `keptUntil`) and
-              their number `earlierCount`.
+              first, each `replacedAt`, `replacedBy` (only for an internal caller), `digest`, `size`, `platforms` (at most 100, with the
+              number of the others in `platformsMore`), `keptUntil`) and their number `earlierCount`.
             - ClamAV definitions (R-CLAMAV-003, R-UI-194): `database`, `version`, `state`, `storedAt`, `file`, `filesRemovedAt` and
               the facts of the container's header (`builtAt`, `buildTimeText`, `signatures`, `functionalityLevel`, `builder`, …).
             - Conan (formats/conan.md R-CONAN-026, R-CONAN-027): `kind` (`conan-recipe`), `recipe`, `revision`, `dependencies`,

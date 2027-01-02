@@ -1956,9 +1956,8 @@ export class PackageVersionView {
    * of one platform and every other format.
    */
   protected readonly storedPlatforms = computed(() => {
-    const platforms = this.image()?.platforms ?? [];
-    if (platforms.length === 0) return null;
-    return { stored: platforms.filter((p) => p.stored).length, total: platforms.length };
+    const count = this.image()?.platformCount;
+    return count === undefined || count.total === 0 ? null : count;
   });
   /**
    * The verdict of each of an image's parts by its digest (R-MAL-039): its files' (the tag's manifest document) and the parts its files

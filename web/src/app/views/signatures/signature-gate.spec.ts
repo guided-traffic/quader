@@ -22,7 +22,7 @@ const platform = (p: string, digest: string, over: Partial<SignatureGatePlatform
   ...over,
 });
 
-async function gate(view: SignatureGateView, setup?: (api: FakeSignaturesApi) => void) {
+async function gate(view: SignatureGateView, setup?: (api: FakeSignaturesApi) => void, platformTotal = 0) {
   const r = await renderScreen(SignatureGate, {
     setup: (get) => setup?.(get(SignaturesApi) as FakeSignaturesApi),
     providers: [{ provide: SignatureReads, useExisting: SignaturesApi }],
@@ -31,6 +31,7 @@ async function gate(view: SignatureGateView, setup?: (api: FakeSignaturesApi) =>
       repository: 'portal/docker-local',
       artifacts: [{ name: 'portal/api 1.4.0', sha256: 'd'.repeat(64), refusedReason: 'missing' }],
       platforms: view.platforms?.map((p) => p.platform) ?? [],
+      platformTotal,
     },
   });
   await settle(r.fixture);
@@ -129,6 +130,13 @@ describe('A refused image index names each platform\'s decision (R-SIG-074, R-SI
     await settle(fixture);
     expect(rows(root)).toHaveLength(14);
     expect(root.querySelector('[data-testid="gate-platforms-all"]')).toBeNull();
+    expect(root.querySelector('[data-testid="gate-platforms-listed"]')).toBeNull();
+  });
+
+  it('R-SIG-074 an index of more platforms than the server lists says how many the answers cover', async () => {
+    const one = refusedIndex([platform('linux/amd64', AMD, { decision: 'refused', reason: 'missing', passedBy: null })]);
+    const { root } = await gate(one, undefined, 1240);
+    expect(text(root.querySelector('[data-testid="gate-platforms-listed"]')!)).toBe("This covers the first 1 of the image's 1,240 platforms.");
   });
 
   it('R-SIG-063 an index that passes on its own signature keeps saying each platform is signed through it, and lists no decisions', async () => {

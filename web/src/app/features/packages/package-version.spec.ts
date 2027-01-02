@@ -1534,7 +1534,29 @@ describe('The page of a version (R-UI-111)', () => {
       expect(cells[0]?.[2]).toBe('30.0 MiB');
       expect(cells[1]?.[1]).toBe('–None');
       expect(cells[1]?.[2]).toBe('Not fetched');
+      // Every platform is listed, so nothing says how many are.
+      expect(r.root.querySelector('[data-testid="platforms-shown"]')).toBeNull();
       await expectAccessible(r.root);
+    });
+
+    it('R-OCI-031 an index of more platforms than the page lists says under them how many it shows', async () => {
+      const r = await image({ tab: 'details' }, (fake) => {
+        for (const v of fake.versionList) {
+          if (v.format === 'oci') {
+            v.metadata = {
+              digest: 'sha256:' + 'a'.repeat(64),
+              mediaType: 'application/vnd.oci.image.index.v1+json',
+              platforms: [
+                { platform: 'linux/amd64', digest: 'sha256:' + 'b'.repeat(64), stored: true, mediaType: 'application/vnd.oci.image.manifest.v1+json', size: 1 },
+                { platform: 'linux/arm64', digest: 'sha256:' + 'c'.repeat(64), stored: false },
+              ],
+              platformsMore: 1238,
+              platformsStored: 7,
+            };
+          }
+        }
+      });
+      expect(text(r.root.querySelector('[data-testid="platforms-shown"]')!)).toBe('2 of 1,240 platforms are shown.');
     });
   });
 

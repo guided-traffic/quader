@@ -25,16 +25,16 @@ func (s *Store) RecordTagReplaced(ctx context.Context, tx meta.Tx, in rows.TagRe
 }
 
 // EarlierImages reads, for the tags with the given version ids, the manifests each named before and the repository still holds, newest
-// first, at most limit each, with their number. A remote's tag records none and is absent, as is a tag never moved. The day the
+// first, at most limit each, with their number; of an index's platforms it names at most maxPlatforms. A remote's tag records none and is absent, as is a tag never moved. The day the
 // retention removes an image at the earliest is counted with the repository's own retention, else the installation's.
-func (s *Store) EarlierImages(ctx context.Context, versionIDs []int64, limit int) (map[int64]rows.EarlierImages, error) {
+func (s *Store) EarlierImages(ctx context.Context, versionIDs []int64, limit, maxPlatforms int) (map[int64]rows.EarlierImages, error) {
 	out := map[int64]rows.EarlierImages{}
 	if len(versionIDs) == 0 || limit <= 0 {
 		return out, nil
 	}
 	var got []q.OCIEarlierImagesRow
 	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
-		got, err = qs.OCIEarlierImages(ctx, q.OCIEarlierImagesParams{VersionIds: versionIDs, PerVersion: int32(min(limit, 1<<20))}) //nolint:gosec // bounded above
+		got, err = qs.OCIEarlierImages(ctx, q.OCIEarlierImagesParams{VersionIds: versionIDs, PerVersion: rowLimit(limit), MaxPlatforms: rowLimit(maxPlatforms)})
 		return err
 	}); err != nil {
 		return nil, err
@@ -46,7 +46,7 @@ func (s *Store) EarlierImages(ctx context.Context, versionIDs []int64, limit int
 			continue
 		}
 		im := rows.EarlierImage{
-			Digest: d, ReplacedAt: r.ReplacedAt.Time.UTC(), ReplacedBy: r.ReplacedBy, Platforms: r.PlatformNames,
+			Digest: d, ReplacedAt: r.ReplacedAt.Time.UTC(), ReplacedBy: r.ReplacedBy, Platforms: r.PlatformNames, MorePlatforms: int(r.PlatformNamesMore),
 			Size: rows.TagSize{
 				ContentSize: r.ContentSize,
 				Children:    r.Children, ChildrenStored: r.ChildrenStored, ChildrenSize: r.ChildrenSize,

@@ -96,7 +96,7 @@ func (t *twin) RecordTagReplaced(_ context.Context, tx formats.Tx, in rows.TagRe
 	return nil
 }
 
-func (t *twin) EarlierImages(_ context.Context, ids []int64, limit int) (map[int64]rows.EarlierImages, error) {
+func (t *twin) EarlierImages(_ context.Context, ids []int64, limit, _ int) (map[int64]rows.EarlierImages, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	out := map[int64]rows.EarlierImages{}
@@ -331,7 +331,7 @@ func (t *twin) TagSizes(ctx context.Context, versionIDs []int64) (map[int64]rows
 	out := map[int64]rows.TagSize{}
 	views, err := t.tagViews(ctx, versionIDs)
 	for _, tv := range views {
-		out[tv.VersionID] = rows.SizeOf(tv)
+		out[tv.VersionID] = tv.Sizes
 	}
 	return out, err
 }
@@ -413,9 +413,35 @@ func (t *twin) NamedLatest(ctx context.Context, versionIDs []int64, limit int) (
 	return out, nil
 }
 
-func (t *twin) TagViews(ctx context.Context, versionIDs []int64) ([]rows.TagView, error) {
+func (t *twin) TagViews(ctx context.Context, versionIDs []int64, maxChildren int) ([]rows.TagView, error) {
 	t.note("TagViews")
-	return t.tagViews(ctx, versionIDs)
+	views, err := t.tagViews(ctx, versionIDs)
+	for i := range views {
+		views[i].Children = views[i].Children[:min(len(views[i].Children), maxChildren)]
+	}
+	return views, err
+}
+
+// countOf counts children the way the statement of TagSizes counts them.
+func countOf(contentSize int64, children []rows.Child) rows.TagSize {
+	out := rows.TagSize{ContentSize: contentSize}
+	for _, c := range children {
+		out.Children++
+		attestation := c.Platform == rows.AttestationPlatform
+		if !attestation {
+			out.Platforms++
+		}
+		if !c.Stored {
+			continue
+		}
+		out.ChildrenStored++
+		out.ChildrenSize += c.ContentSize
+		if !attestation {
+			out.PlatformsStored++
+			out.PlatformsSize += c.ContentSize
+		}
+	}
+	return out
 }
 
 func (t *twin) tagViews(ctx context.Context, versionIDs []int64) ([]rows.TagView, error) {
@@ -447,7 +473,7 @@ func (t *twin) tagViews(ctx context.Context, versionIDs []int64) ([]rows.TagView
 			}
 			tv := rows.TagView{
 				VersionID: int64(v.ID), Tag: v.Version, Digest: d, MediaType: m.MediaType, ArtifactType: m.ArtifactType, Image: m.Image,
-				Size: m.Size, ContentSize: m.ContentSize,
+				Size: m.Size,
 			}
 			t.mu.Lock()
 			for _, r := range t.refs[mkey{repo, name, d}] {
@@ -458,7 +484,20 @@ func (t *twin) tagViews(ctx context.Context, versionIDs []int64) ([]rows.TagView
 				tv.Children = append(tv.Children, rows.Child{Platform: r.Platform, Digest: r.Target, Stored: stored, MediaType: c.MediaType, Size: c.Size, ContentSize: c.ContentSize})
 			}
 			t.mu.Unlock()
-			sort.SliceStable(tv.Children, func(i, j int) bool { return tv.Children[i].Platform < tv.Children[j].Platform })
+			tv.Sizes = countOf(m.ContentSize, tv.Children)
+			rank := func(c rows.Child) int {
+				switch c.Platform {
+				case rows.AttestationPlatform:
+					return 2
+				case "":
+					return 1
+				}
+				return 0
+			}
+			sort.SliceStable(tv.Children, func(i, j int) bool {
+				a, b := tv.Children[i], tv.Children[j]
+				return rank(a) < rank(b) || rank(a) == rank(b) && a.Platform < b.Platform
+			})
 			out = append(out, tv)
 		}
 	}
@@ -635,8 +674,9 @@ func (proceedResolver) ShadowCheck(context.Context, *formats.Request, string) (f
 // Resolved counts nothing.
 func (proceedResolver) Resolved(*formats.Request, formats.ResolutionSource) {}
 
-// TagFacts is the twin of the statement OCITagFacts: the tag's manifest row and the rows of the children it holds, in platform order.
-func (t *twin) TagFacts(ctx context.Context, versionIDs []int64, full bool) ([]rows.TagFacts, error) {
+// TagFacts is the twin of the statement OCITagFacts: the tag's manifest row and the rows of the children it holds, in platform order and as
+// many as the statement reads.
+func (t *twin) TagFacts(ctx context.Context, versionIDs []int64, full bool, maxChildren int) ([]rows.TagFacts, error) {
 	t.note("TagFacts")
 	views, err := t.tagViews(ctx, versionIDs)
 	if err != nil {
@@ -671,6 +711,9 @@ func (t *twin) TagFacts(ctx context.Context, versionIDs []int64, full bool) ([]r
 		}
 		tf := rows.TagFacts{VersionID: tv.VersionID, Image: of("", t.manifests[mkey{repo, name, tv.Digest}])}
 		for _, c := range tv.Children {
+			if !full && (len(tf.Children) == 1 || c.Platform == rows.AttestationPlatform) || len(tf.Children) == maxChildren {
+				continue
+			}
 			if m, ok := t.manifests[mkey{repo, name, c.Digest}]; ok {
 				tf.Children = append(tf.Children, of(c.Platform, m))
 			}

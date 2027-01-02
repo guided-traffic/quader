@@ -354,7 +354,7 @@ func TestTheViewReadsTheTagsTheirManifestsAndThePlatformsOfAnIndex(t *testing.T)
 	vSolo := e.tag("multi", "2", "solo")
 	vNone := e.tag("multi", "3", "no row at all") // a tag whose manifest was never recorded
 
-	views, err := e.store.TagViews(ctx, []int64{vIdx, vSolo, vNone, vNone + 1000})
+	views, err := e.store.TagViews(ctx, []int64{vIdx, vSolo, vNone, vNone + 1000}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -370,7 +370,7 @@ func TestTheViewReadsTheTagsTheirManifestsAndThePlatformsOfAnIndex(t *testing.T)
 		idx.Children[0].ContentSize != 1000 || idx.Children[1].Platform != "linux/arm64" || idx.Children[1].Digest != sum("arm") {
 		t.Fatalf("index view = %+v", idx)
 	}
-	if solo.VersionID != vSolo || solo.ContentSize != 500 || solo.ArtifactType != "application/vnd.example.config+json" || len(solo.Children) != 0 {
+	if solo.VersionID != vSolo || solo.Sizes.ContentSize != 500 || solo.ArtifactType != "application/vnd.example.config+json" || len(solo.Children) != 0 {
 		t.Fatalf("image view = %+v", solo)
 	}
 	sizes, err := e.store.TagSizes(ctx, []int64{vIdx, vSolo, vNone, vNone + 1000})
@@ -409,14 +409,14 @@ func TestTheViewReadsTheTagsTheirManifestsAndThePlatformsOfAnIndex(t *testing.T)
 	if got, wantHalf := half[vHalf], (rows.TagSize{ContentSize: 1000, Children: 3, ChildrenStored: 1, ChildrenSize: 1000, Platforms: 2, PlatformsStored: 1, PlatformsSize: 1000}); got != wantHalf {
 		t.Fatalf("the half-held index = %+v, want %+v", got, wantHalf)
 	}
-	hv, err := e.store.TagViews(ctx, []int64{vHalf})
-	if err != nil || len(hv) != 1 || len(hv[0].Children) != 3 || rows.SizeOf(hv[0]) != half[vHalf] {
-		t.Fatalf("the view of the half-held index = %+v, %v: its children counted the way TagSizes counts them", hv, err)
+	hv, err := e.store.TagViews(ctx, []int64{vHalf}, 100)
+	if err != nil || len(hv) != 1 || len(hv[0].Children) != 3 || hv[0].Sizes != half[vHalf] {
+		t.Fatalf("the view of the half-held index = %+v, %v: its children counted as TagSizes counts them", hv, err)
 	}
 	if none, err := e.store.TagSizes(ctx, nil); err != nil || len(none) != 0 {
 		t.Fatalf("no tags: %v %v", none, err)
 	}
-	if v, err := e.store.TagViews(ctx, nil); err != nil || len(v) != 0 {
+	if v, err := e.store.TagViews(ctx, nil, 100); err != nil || len(v) != 0 {
 		t.Fatalf("no tags: %v %v", v, err)
 	}
 

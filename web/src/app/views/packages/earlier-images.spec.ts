@@ -17,6 +17,7 @@ function images(n: number): EarlierImage[] {
     digest: digest(i + 1),
     size: i === 2 ? null : 1_048_576 + i,
     platforms: i === 1 ? [] : ['linux/amd64', 'linux/arm64'],
+    morePlatforms: i === 2 ? 40 : 0,
     keptUntil: i === 0 ? null : '2027-03-12T12:00:00Z',
   }));
 }
@@ -45,7 +46,7 @@ describe('Earlier images of this tag', () => {
     expect(earlierImagesOf({ earlier: [], earlierCount: 0 })).toBeNull();
     const got = earlierImagesOf({
       earlier: [
-        { replacedAt: '2026-12-12T12:00:00Z', replacedBy: 'mover', digest: digest(1), size: 42, platforms: ['linux/amd64'], keptUntil: '2027-03-12T12:00:00Z' },
+        { replacedAt: '2026-12-12T12:00:00Z', replacedBy: 'mover', digest: digest(1), size: 42, platforms: ['linux/amd64'], platformsMore: 3, keptUntil: '2027-03-12T12:00:00Z' },
         { replacedAt: '2026-12-11T12:00:00Z', digest: digest(2), platforms: [] },
         { digest: digest(3) },
       ],
@@ -53,8 +54,8 @@ describe('Earlier images of this tag', () => {
     });
     expect(got?.count).toBe(150);
     expect(got?.images).toEqual([
-      { replacedAt: '2026-12-12T12:00:00Z', replacedBy: 'mover', digest: digest(1), size: 42, platforms: ['linux/amd64'], keptUntil: '2027-03-12T12:00:00Z' },
-      { replacedAt: '2026-12-11T12:00:00Z', replacedBy: '', digest: digest(2), size: null, platforms: [], keptUntil: null },
+      { replacedAt: '2026-12-12T12:00:00Z', replacedBy: 'mover', digest: digest(1), size: 42, platforms: ['linux/amd64'], morePlatforms: 3, keptUntil: '2027-03-12T12:00:00Z' },
+      { replacedAt: '2026-12-11T12:00:00Z', replacedBy: '', digest: digest(2), size: null, platforms: [], morePlatforms: 0, keptUntil: null },
     ]);
   });
 
@@ -62,11 +63,13 @@ describe('Earlier images of this tag', () => {
     const { root } = await render(images(3));
     const rows = [...root.querySelectorAll('tbody tr')];
     expect(rows).toHaveLength(3);
-    const [first, second] = rows as [Element, Element, Element];
+    const [first, second, third] = rows as [Element, Element, Element];
     expect(text(first.querySelector('th .replaced')!)).toMatch(/^Replaced .+ by mover$/);
     expect(text(second.querySelector('th .replaced')!)).toMatch(/^Replaced .+ ago$/);
     expect(text(first)).toContain('1.0 MiB');
     expect(text(first)).toContain('linux/amd64, linux/arm64');
+    expect(text(first)).not.toContain('more');
+    expect(text(third)).toContain('linux/amd64, linux/arm64 and 40 more');
     expect(text(first)).toContain('while another tag names it');
     expect(text(second)).toMatch(/until \S+/);
     expect(second.querySelector('quader-no-value')).not.toBeNull(); // no platform known

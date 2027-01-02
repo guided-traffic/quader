@@ -1791,7 +1791,7 @@ blobs, so [00226](../../internal/meta/postgres/migrations/00226_oci_blobs_unread
 manifests without them. The rows are derived from the manifest's
 and the config's bytes; the table keeps its export class `data` ([tables.go](../../internal/formatdata/oci/tables.go)). Expand phase only.
 The statements are `OCIPutManifest`, `OCIConfigWaiting`, `OCIDescribeTarget`, `OCIPutConfigFacts`,
-`OCIUndescribedManifests`, `OCITagFacts` and `OCIViewDeprecated` (the tags of a Helm chart its `Chart.yaml` marks deprecated, R-API-085) in [oci_manifests.sql](../../internal/meta/postgres/queries/oci_manifests.sql).
+`OCIUndescribedManifests`, `OCITagFacts` (with `OCITagFactsBytes`, asked before it for its size) and `OCIViewDeprecated` (the tags of a Helm chart its `Chart.yaml` marks deprecated, R-API-085) in [oci_manifests.sql](../../internal/meta/postgres/queries/oci_manifests.sql).
 
 ## What the reader of a Debian data archive kept (00132)
 

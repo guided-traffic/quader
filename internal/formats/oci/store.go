@@ -72,12 +72,13 @@ type Store interface {
 	// deletion (Q-OCI-340). A path that holds no file at all is not returned. With a transaction it reads in it.
 	TrashedOnly(ctx context.Context, tx formats.Tx, repoID int64, paths []string) (map[string]bool, error)
 	// TagViews reads, for the tags with the given version ids (of any number of image names), the facts of the manifests they point at
-	// and, for an index, its children (R-OCI-031); a version that is not a stored tag of a recorded manifest is absent.
-	TagViews(ctx context.Context, versionIDs []int64) ([]rows.TagView, error)
-	// TagFacts reads, for the tags with the given version ids, the facts of the manifests they point at and of the children of an index
-	// the repository holds, in platform order: the annotations always, the blobs and the configuration with full (R-OCI-039, R-OCI-040).
-	// A version that is not a stored tag of a recorded manifest is absent.
-	TagFacts(ctx context.Context, versionIDs []int64, full bool) ([]rows.TagFacts, error)
+	// and, for an index, its children, at most maxChildren of each tag, counted over all (R-OCI-031); a version that is not a stored tag
+	// of a recorded manifest is absent.
+	TagViews(ctx context.Context, versionIDs []int64, maxChildren int) ([]rows.TagView, error)
+	// TagFacts reads, for the tags with the given version ids, the facts of the manifests they point at and of an index's first platform
+	// the repository holds; with full the blobs and the configurations too, of at most maxChildren of the held children in platform order
+	// (R-OCI-039, R-OCI-040), charged to the request's memory. A version that is not a stored tag of a recorded manifest is absent.
+	TagFacts(ctx context.Context, versionIDs []int64, full bool, maxChildren int) ([]rows.TagFacts, error)
 	// NamedLatest names, for each of the tags with the given version ids (stored ones and a remote's) whose manifest is BuildKit's cache
 	// (R-OCI-053) or that is a commit tag (Q-OCI-357), the tags of its package row that are neither, in the order a latest is picked
 	// (releases highest first, then pre-releases, then the tags no order ranks newest first), a cache's commit tags after them, at most
@@ -149,7 +150,7 @@ type Store interface {
 	RecordTagReplaced(ctx context.Context, tx formats.Tx, in rows.TagReplaced) error
 	// EarlierImages reads, for the tags with the given version ids, the manifests each named before and the repository still holds,
 	// newest first, at most limit each, with their number (R-OCI-058). A tag never moved and a remote's tag are absent.
-	EarlierImages(ctx context.Context, versionIDs []int64, limit int) (map[int64]rows.EarlierImages, error)
+	EarlierImages(ctx context.Context, versionIDs []int64, limit, maxPlatforms int) (map[int64]rows.EarlierImages, error)
 
 	// EnqueueSignatureFetch queues the background fetch of a remote's signatures for a top-level manifest (signatures.md R-SIG-026):
 	// target is SignatureFetchTarget's, subject the manifest's digest. A target fetched before is fetched again only with refresh,

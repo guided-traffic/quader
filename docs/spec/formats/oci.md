@@ -1377,7 +1377,7 @@ a commit tag only while the image has no other tag, [Q-OCI-357](#q-oci-357--a-co
 platforms with each child's digest and size, from the rows of R-OCI-007. The `sizeBytes` of the version, in the list and in the details, is the same summed size (Q-OCI-130), not the size of the tag item; of an index the sum over the platforms the repository holds, with `sizePartial` while some are missing and `null` while none is (Q-OCI-221, R-API-080). The image's description, licence and links, its configuration, layers and history, the word for its kind and its files are [R-OCI-039 to R-OCI-041](#an-images-facts).
 The version `metadata` of a tag holds `digest`, `mediaType`, `size` (the summed size of the config and the layers; of an index the sum over the platforms held, absent while none is, with `sizePartial` while some are missing, Q-OCI-221;
 at any depth), `artifactType` (the manifest's own, else the media type of its config, so every image shows its config type) and `kind` (R-OCI-041); an index adds `platforms`, one object per child with
-`platform` (`os/arch[/variant]`, `unknown/unknown` for an attestation, `""` for a child the index names without a platform), `digest`, `stored` and, when stored, `mediaType` and `size`. `Compare` is the tag order
+`platform` (`os/arch[/variant]`, `unknown/unknown` for an attestation, `""` for a child the index names without a platform), `digest`, `stored` and, when stored, `mediaType` and `size`. At most 100 children of an index are listed, the platforms in their order, then the attestations; `platformsMore` and `attestationsMore` count the others, `platformsStored` the platforms held of all, and the page says "100 of 240 platforms are shown." (Q-OCI-86080). `Compare` is the tag order
 of the format (Q-OCI-17, Q-OCI-64) for the versions; a tag that is no version and a string that is no tag are no version of the format
 (`versionkey.NotVersion`) and sort before every version and among themselves by their bytes, and the lists order them by their time
 (Q-OCI-269).
@@ -1402,6 +1402,9 @@ Acceptance criteria:
   image of commit tags alone its newest commit tag (Q-OCI-357; `TestR_OCI_031_ACommitTagIsTheLatestOnlyOfAnImageThatHasNothingElse`, area
   `postgres`, about 0.6 s, rows of bytes). The filters `deprecated` and `signed` and the sort `grade` of the package list read the same
   latest: an image whose newest tag is a build cache is found by `signed` when its `main` is signed (the same test).
+- A list reads of each tag its manifest and its first platform; the page of an index reads the bounded number of platforms, says how many
+  there are, and counts and sums over all of them (Q-OCI-86080; `TestR_OCI_031_AListReadsTheFirstPlatformOfAnIndex`,
+  `TestR_OCI_031_APageReadsABoundedNumberOfPlatforms`, area `oci`; `TestR_OCI_031_AnIndexOfMorePlatformsThanThePageReadsSaysHowMany`, unit).
 
 ### R-OCI-032 · OCI on n replicas, without Valkey and during a drain
 Priority: **P1** · Covers: quader-only
@@ -2773,7 +2776,7 @@ flowchart LR
   holds the digest. A row whose manifest is in the trash is not listed.
 - **API**: the version's view data gain `metadata.earlier` (at most the 100 newest: `replacedAt`, `replacedBy`, `digest`, `size`, `platforms`,
   `keptUntil`; `replacedBy`, `size` and `keptUntil` absent when unknown or not counting, `replacedBy` also for a caller who is not internal) and `metadata.earlierCount`. `platforms` are an
-  index's entries, a single image's the `os/architecture` of its configuration; that pair is no member of the configuration Q-OCI-273 keeps
+  index's entries, at most 100 with the number of the others in `platformsMore` (Q-OCI-86080), a single image's the `os/architecture` of its configuration; that pair is no member of the configuration Q-OCI-273 keeps
   from a caller who may not read the config blob. No act of its own: a tag is set back by a push (`oras tag`, `docker buildx imagetools create`), which the
   guide's part "Set a tag back" names.
 
@@ -7711,6 +7714,34 @@ every other caller has it recorded.
 [enforce.go](../../../internal/vuln/enforce/enforce.go). Tests: `TestR_OCI_027_ADigestAMemberDoesNotHaveIsServedByTheNext`,
 `TestR_OCI_022_ADigestTheUpstreamLacksIsUnknownAndNotUnscanned`, `TestR_VULN_015_ABlockIsRecordedOfAManifestTheRepositoryHolds` (unit),
 `TestR_OCI_027_AMemberRefusesAsUnscannedOnlyWhatItsUpstreamHas` (area `ocivirtual`).
+
+### Q-OCI-86080 · A list reads one platform of an index, its page at most 100, and both count all
+
+Status: **Decided by the development agent** on 2027-01-02 (SRF-OCITAGCHILDREN-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-OCI-031, R-OCI-058. Q-OCI-221 stands: a size is the sum over the platforms held.
+
+Context: an index names up to 1,000 manifests. A list shows of them what one platform says of the image, and a page shows each.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A list reads the first platform that is no attestation; the page reads at most 100 children, platforms before attestations, and says how many there are (chosen) | Every list reads at most two manifests a tag; an image of up to 100 children shows all of them | The platforms past the bound are not named on the page; each stays pullable and `docker buildx imagetools inspect` lists it |
+| (b) The platforms in pages of their own | Every platform is reachable on the page | An endpoint and a pager for images nobody was seen to build |
+| (c) A smaller bound on what an index may name | One bound | A client's push of an index the format allows is refused |
+
+**Choice:** (a).
+
+- The size, the number of platforms and the number held are summed by the statement over all children, never over the listed ones.
+- What the version page reads of the manifests (blobs, configurations, chart files) is asked for in bytes first and charged to the
+  request's memory until its answer is written; a request the replica has no room for gets the answer of
+  [architecture.md](../architecture.md) R-ARCH-005, step 4.
+- An earlier image of a tag (R-OCI-058) names at most 100 platforms, with the number of the others.
+- The signature answers of a version (R-SIG-063) cover the platforms listed, and the page says so; the signature gate decides each pull by
+  its digest and knows no such bound.
+
+**Applied in the spec:** R-OCI-031, R-OCI-058, [signatures.md](../signatures.md) R-SIG-073. Code: `maxPlatforms` of
+[view.go](../../../internal/formats/oci/view.go), `TagViews` and `TagFacts` of
+[store_manifests.go](../../../internal/formatdata/oci/store_manifests.go), `OCITagViews`, `OCIChildPlatforms`, `OCITagFacts` and
+`OCITagFactsBytes` of [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql). Tests: those named in R-OCI-031.
 
 ### H-5166 · A chart's dependency on a chart of the other kind of repository is not under Used by
 

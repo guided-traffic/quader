@@ -41,6 +41,7 @@ import { Loading } from '../../shared/ui/loading';
             [artifacts]="artifactsOf(rep)"
             [signatures]="rep.signatures"
             [platforms]="platforms()"
+            [platformTotal]="platformTotal()"
             [signing]="signingOf(rep)"
             (changed)="reload()"
           />
@@ -79,6 +80,8 @@ export class VersionSignatures {
   readonly artifact = input('');
   /** An image index's platforms (R-SIG-063). */
   readonly platforms = input<readonly string[]>([]);
+  /** How many platforms the index names, the listed ones and the others (Q-OCI-86080). */
+  readonly platformTotal = input(0);
   /** A release was granted or withdrawn here: the page reads the version again for its banner and its facts. */
   readonly changed = output<void>();
 

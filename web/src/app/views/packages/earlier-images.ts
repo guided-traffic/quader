@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { CopyButton } from '../../shared/copy-button';
 import { formatTime } from '../../shared/time-format';
@@ -19,6 +20,8 @@ export interface EarlierImage {
   /** The image's size in bytes; null when it is not known. */
   readonly size: number | null;
   readonly platforms: readonly string[];
+  /** The platforms the server left out of the list (Q-OCI-86080). */
+  readonly morePlatforms: number;
   /** When the untagged retention removes it at the earliest; null while a tag names it. */
   readonly keptUntil: string | null;
 }
@@ -50,6 +53,7 @@ export function earlierImagesOf(m: Readonly<Record<string, unknown>>): EarlierIm
       digest,
       size: typeof r['size'] === 'number' ? r['size'] : null,
       platforms: Array.isArray(r['platforms']) ? r['platforms'].filter((p): p is string => typeof p === 'string' && p !== '') : [],
+      morePlatforms: typeof r['platformsMore'] === 'number' ? r['platformsMore'] : 0,
       keptUntil: text(r['keptUntil']) || null,
     });
   }
@@ -69,7 +73,7 @@ export function earlierImagesOf(m: Readonly<Record<string, unknown>>): EarlierIm
 @Component({
   selector: 'quader-earlier-images',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ClientCommand, CopyButton, DataTable, DetailPopover, NoValue, TimeAgo, TimePipe, VersionSize],
+  imports: [ClientCommand, CopyButton, DataTable, DecimalPipe, DetailPopover, NoValue, TimeAgo, TimePipe, VersionSize],
   template: `
     <h2 class="earlier-heading" i18n="@@pkg.earlier.heading">Earlier images of this tag</h2>
     <p class="hint" i18n="@@pkg.earlier.hint">Each stays pullable by its digest while it is kept. A push of the tag sets it back.</p>
@@ -118,6 +122,9 @@ export function earlierImagesOf(m: Readonly<Record<string, unknown>>): EarlierIm
           <td>
             @if (e.platforms.length > 0) {
               <span class="platforms" translate="no">{{ e.platforms.join(', ') }}</span>
+              @if (e.morePlatforms > 0) {
+                &ngsp;<span i18n="@@pkg.earlier.platforms-more">and {{ e.morePlatforms | number }}&nbsp;more</span>
+              }
             } @else {
               <quader-no-value />
             }

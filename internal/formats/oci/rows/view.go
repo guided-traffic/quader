@@ -14,11 +14,12 @@ type TagView struct {
 	// Image is whether the manifest is an image the image scanning scans, as recorded at its commit (oci_manifests.image): such a
 	// manifest is no model, whatever it calls itself (R-OCI-047).
 	Image bool
-	// Size is the size of the manifest document; ContentSize the size of the image: the summed size of the config and layers of an image manifest, the sum of its
-	// children's ContentSize for an index (Q-OCI-130).
-	Size        int64
-	ContentSize int64
-	// Children are what an index names, in platform order; empty for an image manifest.
+	// Size is the size of the manifest document; Sizes what the image's is made of, counted over every child of an index as TagSizes
+	// counts them (Q-OCI-130).
+	Size  int64
+	Sizes TagSize
+	// Children are what an index names, in platform order, the attestations last and no more than asked for (Q-OCI-86080); empty for an
+	// image manifest.
 	Children []Child
 }
 
@@ -46,26 +47,4 @@ type TagSize struct {
 	// size; Platforms, PlatformsStored and PlatformsSize the same over the children whose platform is not AttestationPlatform.
 	Children, ChildrenStored, ChildrenSize    int64
 	Platforms, PlatformsStored, PlatformsSize int64
-}
-
-// SizeOf counts the children of a TagView the way the statement of TagSizes counts them.
-func SizeOf(v TagView) TagSize {
-	out := TagSize{ContentSize: v.ContentSize}
-	for _, c := range v.Children {
-		out.Children++
-		attestation := c.Platform == AttestationPlatform
-		if !attestation {
-			out.Platforms++
-		}
-		if !c.Stored {
-			continue
-		}
-		out.ChildrenStored++
-		out.ChildrenSize += c.ContentSize
-		if !attestation {
-			out.PlatformsStored++
-			out.PlatformsSize += c.ContentSize
-		}
-	}
-	return out
 }

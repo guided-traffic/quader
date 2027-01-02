@@ -269,8 +269,8 @@ content size of the tag's manifest (an image manifest's config and layers) and, 
 holds and their summed content size, once over all children and once over those that are no attestation (`unknown/unknown`). `imageSize` turns that
 into the size: an image's is known; an index's is the sum over the platforms held, `Partial` while some are missing and `Unknown` while none is
 (Q-OCI-221). The sum is read at read time and not from the index's own `content_size`, which `OCISetIndexContentSize` writes once, when the index is
-stored: in a remote the platforms arrive later, one per client pull. `Describe` counts the children of `TagViews` the same way (`rows.SizeOf`) for
-`metadata.size` and `sizePartial`, and marks each platform `stored`. The blobs are not linked to a version, on purpose.
+stored: in a remote the platforms arrive later, one per client pull. `TagViews` counts the children the same way (`rows.TagSize`) for
+`metadata.size` and `sizePartial`, lists at most `maxPlatforms` of them (Q-OCI-86080) and marks each platform `stored`. The blobs are not linked to a version, on purpose.
 
 **What a pull counts** (`VersionFetch: FetchDocument`, R-API-079, Q-OCI-222): the package view counts a tag's downloads on the tag item and the item
 of its manifest under `<name>/_manifests/<digest>` (a pull by digest). A remote tag has no item: `remoteManifestGet` answers it from the metadata
@@ -1005,8 +1005,9 @@ later (`describeChart`, `OCIPutChartFiles`; `readsChart` decides), `OCIPutManife
 layer, and `CopyManifests` carries it and queues the job for a copy its source had not read (`OCIUnreadAmong`). The view never opens the
 layer; a row not read shows neither, until the task `describe` reads it (Q-OCI-349).
 
-The view reads the facts with `TagFacts`: the annotations for a list's summary, and with `full` the blobs and the configurations for the
-version's page (`formats.ViewFacts`). The members `configs` and `labeled` are content of the config blobs (`ContentMetadata`,
+The view reads the facts with `TagFacts`: for a list's summary the annotations of the tag's manifest and of its first platform, and with
+`full` the blobs and the configurations for the version's page (`formats.ViewFacts`), of at most `maxPlatforms` children (Q-OCI-86080). The
+full read asks `OCITagFactsBytes` first and charges the request's memory with it (`workmem.Hold`). The members `configs` and `labeled` are content of the config blobs (`ContentMetadata`,
 `ContentPaths`): `Service.Version` drops them unless `authz.PathReader.MayReadPath` allows the read of every config blob's path. The
 security view is [oci-image-facts.md](../security/oci-image-facts.md).
 

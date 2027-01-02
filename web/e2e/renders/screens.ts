@@ -7034,6 +7034,26 @@ async function* imageRepeatedPlatform(page: Page): AsyncGenerator<string> {
   yield '';
 }
 
+/**
+ * An index of more platforms than the page lists (Q-OCI-86080), answered in the browser from the real one: 100 of 240, of which the
+ * repository holds seven, as an index of one image for many systems names them. The sentence under the platforms says how many are shown.
+ */
+async function* imageManyPlatforms(page: Page): AsyncGenerator<string> {
+  await reloadWith<'PackageVersion'>(page, `**/versions/${factsImages.tags[0]}`, (b) => {
+    const md = { ...(b['metadata'] as Record<string, unknown>) };
+    const platforms = (md['platforms'] as Record<string, unknown>[]) ?? [];
+    const named = ['linux/arm64', 'linux/riscv64', 'linux/s390x', 'windows/amd64'];
+    const others = Array.from({ length: 100 - platforms.length }, (_, i) => ({
+      platform: `${named[i % named.length]}/v${Math.floor(i / named.length) + 1}`,
+      digest: `sha256:${(i + 1).toString(16).padStart(64, '0')}`,
+      stored: false,
+    }));
+    return { ...b, metadata: { ...md, platforms: [...platforms, ...others], platformsMore: 140, platformsStored: 7 } };
+  });
+  await expect(page.locator('main [data-testid="platforms-shown"]')).toBeVisible();
+  yield '';
+}
+
 /** A single image's configuration, layers and history behind the section that opens them (R-OCI-040). */
 async function* imageDetailsOpened(page: Page): AsyncGenerator<string> {
   const fold = page.locator('main quader-disclosure.image-details-fold button.toggle');
@@ -8361,6 +8381,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-oci-facts-open', path: `${ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0])}?tab=details`, kinds: ['plain'], walk: imagePlatformOpened, de: true },
   // An index with two images of the platform windows/amd64: each told apart by its place, never by its digest (R-UI-283).
   { id: 'package-version-oci-facts-repeated', path: `${ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0])}?tab=details`, kinds: ['plain'], walk: imageRepeatedPlatform, de: true },
+  // An index of more platforms than the page lists: how many it shows of how many (Q-OCI-86080).
+  { id: 'package-version-oci-facts-many', path: `${ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0])}?tab=details`, kinds: ['plain'], walk: imageManyPlatforms, de: true },
   { id: 'package-version-oci-facts-hidden', path: `${ver(P, { format: 'oci', name: factsImages.index }, factsImages.tags[0])}?tab=details`, kinds: ['plain'], walk: imageConfigHidden },
   { id: 'package-version-oci-bare', path: `${ver(P, { format: 'oci', name: factsImages.bare }, '1.0')}?tab=details`, kinds: ['plain'], walk: imageDetailsOpened, de: true },
   // A Helm chart (R-OCI-042): it opens on its README; its values, its facts, the chart that builds on it (R-API-086); a deprecated chart

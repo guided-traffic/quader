@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/textfold"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The statements of the manifests a push writes and of the checks and reads around them (internal/meta/postgres/queries/
@@ -392,9 +393,9 @@ func (s *Store) TrashedOnly(ctx context.Context, tx meta.Tx, repoID int64, paths
 	return out, err
 }
 
-// TagViews reads the tags with the given version ids with the facts of their manifests and, for an index, its children, in two
-// statements however many packages the ids belong to.
-func (s *Store) TagViews(ctx context.Context, versionIDs []int64) ([]rows.TagView, error) {
+// TagViews reads the tags with the given version ids with the facts of their manifests and, for an index, its children, at most
+// maxChildren of each tag and counted over all, in two statements however many packages the ids belong to.
+func (s *Store) TagViews(ctx context.Context, versionIDs []int64, maxChildren int) ([]rows.TagView, error) {
 	if len(versionIDs) == 0 {
 		return nil, nil
 	}
@@ -409,7 +410,12 @@ func (s *Store) TagViews(ctx context.Context, versionIDs []int64) ([]rows.TagVie
 		for _, r := range rs {
 			v := rows.TagView{
 				VersionID: r.VersionID, Tag: r.Tag, MediaType: r.MediaType, ArtifactType: r.ArtifactType, ConfigMediaType: r.ConfigMediaType,
-				Image: r.Image, Size: r.Size, ContentSize: r.ContentSize,
+				Image: r.Image, Size: r.Size,
+				Sizes: rows.TagSize{
+					ContentSize: r.ContentSize,
+					Children:    r.Children, ChildrenStored: r.ChildrenStored, ChildrenSize: r.ChildrenSize,
+					Platforms: r.Platforms, PlatformsStored: r.PlatformsStored, PlatformsSize: r.PlatformsSize,
+				},
 			}
 			copy(v.Digest[:], r.Digest)
 			at[v.VersionID] = len(out)
@@ -418,7 +424,7 @@ func (s *Store) TagViews(ctx context.Context, versionIDs []int64) ([]rows.TagVie
 		if len(out) == 0 {
 			return nil
 		}
-		children, err := qs.OCIChildPlatforms(ctx, versionIDs)
+		children, err := qs.OCIChildPlatforms(ctx, q.OCIChildPlatformsParams{VersionIds: versionIDs, MaxChildren: rowLimit(maxChildren)})
 		if err != nil {
 			return err
 		}
@@ -510,16 +516,36 @@ func (s *Store) QueueBlobReads(ctx context.Context, tx meta.Tx, repoID int64, na
 	return nil
 }
 
-// TagFacts reads, for the tags with the given version ids, the facts of the manifests they point at and of the children an index
-// names that the repository holds, in platform order (R-OCI-039, R-OCI-040); full adds the blobs and the configurations.
-func (s *Store) TagFacts(ctx context.Context, versionIDs []int64, full bool) ([]rows.TagFacts, error) {
+// rowLimit is a caller's bound as a statement's LIMIT.
+func rowLimit(n int) int32 { return int32(min(max(n, 0), math.MaxInt32)) } //nolint:gosec // bounded here
+
+// factsCost is what a full read of TagFacts holds for each byte of its JSON values: the row, what the format decodes of it and the
+// answer.
+const factsCost = 3
+
+// TagFacts reads, for the tags with the given version ids, the facts of the manifests they point at and, of an index, of the first child
+// in platform order that stands for the image (R-OCI-039, R-OCI-040); full adds the blobs and the configurations, reads at most
+// maxChildren of the children the repository holds, and charges what it reads to the request's memory first, outside a transaction.
+func (s *Store) TagFacts(ctx context.Context, versionIDs []int64, full bool, maxChildren int) ([]rows.TagFacts, error) {
 	if len(versionIDs) == 0 {
 		return nil, nil
+	}
+	if full {
+		var size int64
+		if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+			size, err = qs.OCITagFactsBytes(ctx, q.OCITagFactsBytesParams{VersionIds: versionIDs, MaxChildren: rowLimit(maxChildren)})
+			return err
+		}); err != nil {
+			return nil, err
+		}
+		if err := workmem.Hold(ctx, factsCost*size); err != nil {
+			return nil, err
+		}
 	}
 	var out []rows.TagFacts
 	err := s.read(ctx, nil, func(qs *q.Queries) error {
 		out = out[:0]
-		rs, err := qs.OCITagFacts(ctx, q.OCITagFactsParams{VersionIds: versionIDs, WithFacts: full})
+		rs, err := qs.OCITagFacts(ctx, q.OCITagFactsParams{VersionIds: versionIDs, WithFacts: full, MaxChildren: rowLimit(maxChildren)})
 		if err != nil {
 			return err
 		}

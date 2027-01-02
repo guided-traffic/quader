@@ -125,22 +125,33 @@ const oCIChildPlatforms = `-- name: OCIChildPlatforms :many
 WITH tags AS (
   SELECT pv.id, pv.package_id, i.blob_sha256 AS manifest_sha256
     FROM package_versions pv JOIN items i ON i.id = pv.lead_item_id
-   WHERE pv.id = ANY($1::bigint[]) AND pv.trashed_at IS NULL AND i.trashed_at IS NULL
+   WHERE pv.id = ANY($2::bigint[]) AND pv.trashed_at IS NULL AND i.trashed_at IS NULL
   UNION ALL
   SELECT -e.id, p.id, e.blob_sha256
     FROM remote_cache_entries e
     JOIN packages p ON p.repo_id = e.repo_id AND p.name = e.tag_name
-   WHERE e.id = ANY(SELECT -x FROM unnest($1::bigint[]) AS x)
+   WHERE e.id = ANY(SELECT -x FROM unnest($2::bigint[]) AS x)
 )
 SELECT t.id AS version_id, COALESCE(r.platform, '')::text AS platform, r.target AS digest, (c.digest IS NOT NULL)::boolean AS stored,
        COALESCE(c.media_type, '')::text AS media_type, COALESCE(c.size, 0)::bigint AS size,
        COALESCE(c.content_size, 0)::bigint AS content_size
 FROM tags t
 JOIN packages p ON p.id = t.package_id
-JOIN oci_references r ON r.repo_id = p.repo_id AND r.name = p.name AND r.manifest = t.manifest_sha256 AND r.kind = 'manifest'
-LEFT JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
-ORDER BY t.id, r.platform NULLS LAST, r.target
+CROSS JOIN LATERAL (
+  SELECT e.platform, e.target
+    FROM oci_references e
+   WHERE e.repo_id = p.repo_id AND e.name = p.name AND e.manifest = t.manifest_sha256 AND e.kind = 'manifest'
+   ORDER BY e.platform IS NOT DISTINCT FROM 'unknown/unknown', e.platform NULLS LAST, e.target
+   LIMIT $1::int
+) r
+LEFT JOIN oci_manifests c ON c.repo_id = p.repo_id AND c.name = p.name AND c.digest = r.target
+ORDER BY t.id, r.platform IS NOT DISTINCT FROM 'unknown/unknown', r.platform NULLS LAST, r.target
 `
+
+type OCIChildPlatformsParams struct {
+	MaxChildren int32
+	VersionIds  []int64
+}
 
 type OCIChildPlatformsRow struct {
 	VersionID   int64
@@ -154,9 +165,10 @@ type OCIChildPlatformsRow struct {
 
 // The children the indexes of the given versions name, with the platform of the edge and, when this repository holds the child's
 // manifest, its own facts (R-OCI-031): a remote repository holds a platform once a client fetched it, and the page lists the others as
-// not fetched (Q-OCI-221).
-func (q *Queries) OCIChildPlatforms(ctx context.Context, versionIds []int64) ([]OCIChildPlatformsRow, error) {
-	rows, err := q.db.Query(ctx, oCIChildPlatforms, versionIds)
+// not fetched (Q-OCI-221). At most max_children of each tag, in platform order, one without a platform after the others and the
+// attestation entries last (Q-OCI-86080).
+func (q *Queries) OCIChildPlatforms(ctx context.Context, arg OCIChildPlatformsParams) ([]OCIChildPlatformsRow, error) {
+	rows, err := q.db.Query(ctx, oCIChildPlatforms, arg.MaxChildren, arg.VersionIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1068,8 +1080,16 @@ WITH tags AS (
                          AND ci.kind = 'file' AND ci.trashed_at IS NULL))
     FROM tags t
     JOIN packages p ON p.id = t.package_id
-    JOIN oci_references r ON r.repo_id = p.repo_id AND r.name = p.name AND r.manifest = t.manifest_sha256 AND r.kind = 'manifest'
-    JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
+    CROSS JOIN LATERAL (
+      SELECT e.platform, e.target
+        FROM oci_references e
+        JOIN oci_manifests h ON h.repo_id = e.repo_id AND h.name = e.name AND h.digest = e.target
+       WHERE e.repo_id = p.repo_id AND e.name = p.name AND e.manifest = t.manifest_sha256 AND e.kind = 'manifest'
+         AND ($2::boolean OR e.platform IS DISTINCT FROM 'unknown/unknown')
+       ORDER BY e.platform IS NOT DISTINCT FROM 'unknown/unknown', e.platform NULLS LAST, e.target
+       LIMIT CASE WHEN $2::boolean THEN $3::int ELSE 1 END
+    ) r
+    JOIN oci_manifests c ON c.repo_id = p.repo_id AND c.name = p.name AND c.digest = r.target
 )
 SELECT version_id::bigint AS version_id, repo_id::bigint AS repo_id, child::boolean AS child, platform::text AS platform, digest,
        media_type::text AS media_type, artifact_type::text AS artifact_type, config_media_type::text AS config_media_type, image, annotations,
@@ -1077,12 +1097,13 @@ SELECT version_id::bigint AS version_id, repo_id::bigint AS repo_id, child::bool
        config_facts::jsonb AS config_facts, chart_files::jsonb AS chart_files, config_stored::boolean AS config_stored,
        chart_deprecated::boolean AS chart_deprecated
 FROM facts
-ORDER BY version_id, child, platform = '', platform, digest
+ORDER BY version_id, child, platform = 'unknown/unknown', platform = '', platform, digest
 `
 
 type OCITagFactsParams struct {
-	VersionIds []int64
-	WithFacts  bool
+	VersionIds  []int64
+	WithFacts   bool
+	MaxChildren int32
 }
 
 type OCITagFactsRow struct {
@@ -1105,13 +1126,14 @@ type OCITagFactsRow struct {
 }
 
 // The facts of the manifests the tags with the given version ids point at, for the package screens (R-OCI-039, R-OCI-040): the tag's own
-// manifest (child false) and, for an index, every child the repository holds, in platform order. The media types (the config's among them,
+// manifest (child false) and, for an index, the children the repository holds, in the order of OCIChildPlatforms: without with_facts
+// the first that is no attestation, whose facts stand for the image, with it at most max_children (Q-OCI-86080). The media types (the config's among them,
 // which names a model, R-OCI-047, unless the row says it is an image) and the annotations are read always (the kind and the description of a package list, R-OCI-041), and the
 // flag `deprecated` of a Helm chart's Chart.yaml, one bit
 // of the configuration that marks the version in every list (R-API-085); the blobs and the configuration only with with_facts, which the
 // version page asks for: a configuration can hold what only a caller who may read its blob may see.
 func (q *Queries) OCITagFacts(ctx context.Context, arg OCITagFactsParams) ([]OCITagFactsRow, error) {
-	rows, err := q.db.Query(ctx, oCITagFacts, arg.VersionIds, arg.WithFacts)
+	rows, err := q.db.Query(ctx, oCITagFacts, arg.VersionIds, arg.WithFacts, arg.MaxChildren)
 	if err != nil {
 		return nil, err
 	}
@@ -1145,6 +1167,46 @@ func (q *Queries) OCITagFacts(ctx context.Context, arg OCITagFactsParams) ([]OCI
 		return nil, err
 	}
 	return items, nil
+}
+
+const oCITagFactsBytes = `-- name: OCITagFactsBytes :one
+WITH tags AS (
+  SELECT pv.id, pv.package_id, i.blob_sha256 AS manifest_sha256
+    FROM package_versions pv JOIN items i ON i.id = pv.lead_item_id
+   WHERE pv.id = ANY($2::bigint[]) AND pv.trashed_at IS NULL AND i.trashed_at IS NULL
+  UNION ALL
+  SELECT -e.id, p.id, e.blob_sha256
+    FROM remote_cache_entries e
+    JOIN packages p ON p.repo_id = e.repo_id AND p.name = e.tag_name
+   WHERE e.id = ANY(SELECT -x FROM unnest($2::bigint[]) AS x)
+)
+SELECT COALESCE(sum(octet_length(concat(m.annotations::text, m.blobs::text, m.config_facts::text, m.chart_files::text)) + k.bytes), 0)::bigint AS bytes
+  FROM tags t
+  JOIN packages p ON p.id = t.package_id
+  JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = t.manifest_sha256
+  CROSS JOIN LATERAL (
+    SELECT COALESCE(sum(octet_length(concat(c.annotations::text, c.blobs::text, c.config_facts::text, c.chart_files::text))), 0)::bigint AS bytes
+      FROM (SELECT h.annotations, h.blobs, h.config_facts, h.chart_files
+              FROM oci_references e
+              JOIN oci_manifests h ON h.repo_id = e.repo_id AND h.name = e.name AND h.digest = e.target
+             WHERE e.repo_id = m.repo_id AND e.name = m.name AND e.manifest = m.digest AND e.kind = 'manifest'
+             ORDER BY e.platform IS NOT DISTINCT FROM 'unknown/unknown', e.platform NULLS LAST, e.target
+             LIMIT $1::int) c
+  ) k
+`
+
+type OCITagFactsBytesParams struct {
+	MaxChildren int32
+	VersionIds  []int64
+}
+
+// The bytes of the JSON values OCITagFacts reads with_facts for the same versions and max_children: asked before them, so that the
+// request's memory is charged first.
+func (q *Queries) OCITagFactsBytes(ctx context.Context, arg OCITagFactsBytesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, oCITagFactsBytes, arg.MaxChildren, arg.VersionIds)
+	var bytes int64
+	err := row.Scan(&bytes)
+	return bytes, err
 }
 
 const oCITagSizes = `-- name: OCITagSizes :many
@@ -1235,10 +1297,23 @@ WITH tags AS (
    WHERE e.id = ANY(SELECT -x FROM unnest($1::bigint[]) AS x)
 )
 SELECT t.id AS version_id, t.version::text AS tag, m.digest, m.media_type, COALESCE(m.artifact_type, '')::text AS artifact_type,
-       COALESCE(m.blobs->'config'->>'mediaType', '')::text AS config_media_type, m.image, m.size, m.content_size
+       COALESCE(m.blobs->'config'->>'mediaType', '')::text AS config_media_type, m.image, m.size, m.content_size,
+       k.children, k.children_stored, k.children_size, k.platforms, k.platforms_stored, k.platforms_size
 FROM tags t
 JOIN packages p ON p.id = t.package_id
 JOIN oci_manifests m ON m.repo_id = p.repo_id AND m.name = p.name AND m.digest = t.manifest_sha256
+CROSS JOIN LATERAL (
+  SELECT count(r.target)::bigint AS children,
+         count(c.digest)::bigint AS children_stored,
+         LEAST(COALESCE(sum(c.content_size), 0), 9223372036854775807)::bigint AS children_size,
+         (count(r.target) FILTER (WHERE r.platform IS DISTINCT FROM 'unknown/unknown'))::bigint AS platforms,
+         (count(c.digest) FILTER (WHERE r.platform IS DISTINCT FROM 'unknown/unknown'))::bigint AS platforms_stored,
+         LEAST(COALESCE(sum(c.content_size) FILTER (WHERE r.platform IS DISTINCT FROM 'unknown/unknown'), 0), 9223372036854775807)::bigint
+           AS platforms_size
+    FROM oci_references r
+    LEFT JOIN oci_manifests c ON c.repo_id = r.repo_id AND c.name = r.name AND c.digest = r.target
+   WHERE r.repo_id = m.repo_id AND r.name = m.name AND r.manifest = m.digest AND r.kind = 'manifest'
+) k
 ORDER BY t.id
 `
 
@@ -1252,11 +1327,18 @@ type OCITagViewsRow struct {
 	Image           bool
 	Size            int64
 	ContentSize     int64
+	Children        int64
+	ChildrenStored  int64
+	ChildrenSize    int64
+	Platforms       int64
+	PlatformsStored int64
+	PlatformsSize   int64
 }
 
 // The tags with the given version ids and the rows of the manifests they point at, for the package view (R-OCI-031): the lead item
 // of the version is the tag item, whose blob is the manifest's; the tag of a remote repository (a negative id, R-OCI-036) is its cache
-// entry, whose document is the manifest. Any number of packages in one statement.
+// entry, whose document is the manifest. An index's children are counted and summed over all of them, as OCITagSizes does, whatever
+// number OCIChildPlatforms lists. Any number of packages in one statement.
 func (q *Queries) OCITagViews(ctx context.Context, versionIds []int64) ([]OCITagViewsRow, error) {
 	rows, err := q.db.Query(ctx, oCITagViews, versionIds)
 	if err != nil {
@@ -1276,6 +1358,12 @@ func (q *Queries) OCITagViews(ctx context.Context, versionIds []int64) ([]OCITag
 			&i.Image,
 			&i.Size,
 			&i.ContentSize,
+			&i.Children,
+			&i.ChildrenStored,
+			&i.ChildrenSize,
+			&i.Platforms,
+			&i.PlatformsStored,
+			&i.PlatformsSize,
 		); err != nil {
 			return nil, err
 		}

@@ -99,7 +99,10 @@ export interface ImageFacts {
   readonly size: number | null;
   /** The size counts only the platforms the repository holds (Q-OCI-221). */
   readonly sizePartial: boolean;
+  /** The platforms the server lists, at most its bound of one page (Q-OCI-86080). */
   readonly platforms: readonly ImagePlatform[];
+  /** How many platforms the index names, and how many of them the repository holds: of all of them, the listed ones and the others. */
+  readonly platformCount: { readonly stored: number; readonly total: number };
 }
 
 export function stringRecord(value: unknown): [string, string][] {
@@ -163,6 +166,10 @@ export function imageFacts(m: Record<string, unknown>): ImageFacts | null {
     size: num(m['size']),
     sizePartial: m['sizePartial'] === true,
     platforms,
+    platformCount: {
+      stored: num(m['platformsStored']) ?? platforms.filter((p) => p.stored).length,
+      total: platforms.length + (num(m['platformsMore']) ?? 0),
+    },
   };
 }
 

@@ -23337,10 +23337,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-206 questions on [spec/formats/oci.md](spec/formats/oci.md).
+207 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 206 questions</summary>
+<summary>Q-OCI: 207 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23550,6 +23550,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-57050](spec/formats/oci.md#q-oci-57050--a-mount-is-recorded-at-its-source-and-counts-no-download) | A mount is recorded at its source and counts no download | Decided by the development agent on 2026-12-31 (package SRF-MOUNTAUDIT-1) | (a) `artifact.downloaded` at the source with `delivery: mount`, without a count | — |
 | [Q-OCI-57110](spec/formats/oci.md#q-oci-57110--a-copy-leaves-quaders-receipt-behind-and-the-target-gets-its-own) | A copy leaves Quader's receipt behind, and the target gets its own | Decided by the development agent on 2026-12-31 | (a). | — |
 | [Q-OCI-70660](spec/formats/oci.md#q-oci-70660--a-digest-is-called-not-scanned-yet-only-when-the-repository-or-its-upstream-has-it) | A digest is called "not scanned yet" only when the repository or its upstream has it | Decided by the development agent on 2027-01-01 (SRF-VIRTUALDIGESTHELD-1) | (c) The manifest is fetched and stored for nobody, then judged, as by tag | — |
+| [Q-OCI-86080](spec/formats/oci.md#q-oci-86080--a-list-reads-one-platform-of-an-index-its-page-at-most-100-and-both-count-all) | A list reads one platform of an index, its page at most 100, and both count all | Decided by the development agent on 2027-01-02 (SRF-OCITAGCHILDREN-1) | (a) A list reads the first platform that is no attestation; the page reads at most 100 children, platforms before attestations, and says how many there are | — |
 
 </details>
 

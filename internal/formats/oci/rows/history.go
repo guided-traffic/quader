@@ -26,8 +26,10 @@ type EarlierImage struct {
 	ReplacedBy string
 	// Size is what the image's size is made of, counted as TagSize counts a tag's.
 	Size TagSize
-	// Platforms are the platforms of an index's children (no attestation entry), or an image's own; empty when none is known.
-	Platforms []string
+	// Platforms are the platforms of an index's children (no attestation entry), or an image's own; empty when none is known. An index of more
+	// platforms than asked for names the first, and MorePlatforms counts the others.
+	Platforms     []string
+	MorePlatforms int
 	// KeptUntil is when the untagged retention (R-OCI-018) removes the image at the earliest; nil while a tag names it, directly or
 	// through an index.
 	KeptUntil *time.Time

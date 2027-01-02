@@ -10,13 +10,12 @@ import (
 // TestR_OCI_031_TheMetadataSizeIsTheStoredImageSize: the size of the tag's metadata is the image's (the config and layers of an image
 // manifest, the sum over the children of an index), and the platforms keep each child's own.
 func TestR_OCI_031_TheMetadataSizeIsTheStoredImageSize(t *testing.T) {
-	image := rows.TagView{Size: 400, ContentSize: 30 << 20}
+	image := rows.TagView{Size: 400, Sizes: rows.TagSize{ContentSize: 30 << 20}}
 	if got := tagMetadata(image)["size"]; got != int64(30<<20) {
 		t.Fatalf("image size = %v", got)
 	}
-	index := rows.TagView{Size: 300, ContentSize: 30, Children: []rows.Child{
-		{Platform: "linux/amd64", Stored: true, ContentSize: 10}, {Platform: "linux/arm64", Stored: true, ContentSize: 20},
-	}}
+	children := []rows.Child{{Platform: "linux/amd64", Stored: true, ContentSize: 10}, {Platform: "linux/arm64", Stored: true, ContentSize: 20}}
+	index := rows.TagView{Size: 300, Sizes: countOf(30, children), Children: children}
 	md := tagMetadata(index)
 	if md["size"] != int64(30) || md["sizePartial"] != nil {
 		t.Fatalf("index size = %v, partial %v", md["size"], md["sizePartial"])
@@ -46,8 +45,8 @@ func TestR_OCI_031_AnIndexCountsThePlatformsTheRepositoryHolds(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			tv := rows.TagView{Size: 300, ContentSize: 999, Children: c.children}
-			if got := imageSize(rows.SizeOf(tv)); got != c.want {
+			tv := rows.TagView{Size: 300, Sizes: countOf(999, c.children), Children: c.children}
+			if got := imageSize(tv.Sizes); got != c.want {
 				t.Fatalf("size = %+v, want %+v", got, c.want)
 			}
 			md := tagMetadata(tv)
@@ -61,7 +60,7 @@ func TestR_OCI_031_AnIndexCountsThePlatformsTheRepositoryHolds(t *testing.T) {
 			}
 		})
 	}
-	md := tagMetadata(rows.TagView{Children: []rows.Child{amd, arm}})
+	md := tagMetadata(rows.TagView{Sizes: countOf(0, []rows.Child{amd, arm}), Children: []rows.Child{amd, arm}})
 	ps := md["platforms"].([]map[string]any)
 	if ps[1]["stored"] != false || ps[1]["size"] != nil || ps[1]["mediaType"] != nil || ps[0]["stored"] != true {
 		t.Fatalf("the platforms = %v, want the one not held without a size", ps)
@@ -69,5 +68,25 @@ func TestR_OCI_031_AnIndexCountsThePlatformsTheRepositoryHolds(t *testing.T) {
 	// An image manifest states its config and layers: its size is known whether the layers are held or not.
 	if got := imageSize(rows.TagSize{ContentSize: 77}); got != (formats.ViewSize{Bytes: 77}) {
 		t.Fatalf("image = %+v", got)
+	}
+}
+
+// TestR_OCI_031_AnIndexOfMorePlatformsThanThePageReadsSaysHowMany: the metadata lists the children that were read, counts the platforms and
+// the attestation entries that were not, and sizes the image over all of them.
+func TestR_OCI_031_AnIndexOfMorePlatformsThanThePageReadsSaysHowMany(t *testing.T) {
+	amd := rows.Child{Platform: "linux/amd64", Stored: true, ContentSize: 10}
+	sizes := rows.TagSize{Children: 9, ChildrenStored: 5, ChildrenSize: 50, Platforms: 7, PlatformsStored: 4, PlatformsSize: 40}
+	md := tagMetadata(rows.TagView{Sizes: sizes, Children: []rows.Child{amd, amd}})
+	if ps := md["platforms"].([]map[string]any); len(ps) != 2 || md["platformsMore"] != int64(5) || md["platformsStored"] != int64(4) || md["attestationsMore"] != int64(2) {
+		t.Errorf("the platforms left out: %v", md)
+	}
+	if md["size"] != int64(40) || md["sizePartial"] != true {
+		t.Errorf("the size over every platform: %v, partial %v", md["size"], md["sizePartial"])
+	}
+	all := tagMetadata(rows.TagView{Sizes: countOf(0, []rows.Child{amd}), Children: []rows.Child{amd}})
+	for _, member := range []string{"platformsMore", "platformsStored", "attestationsMore"} {
+		if v, there := all[member]; there {
+			t.Errorf("an index whose children are all listed says %s %v", member, v)
+		}
 	}
 }
