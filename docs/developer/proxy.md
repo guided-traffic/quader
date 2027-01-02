@@ -608,7 +608,9 @@ entry whose `validated_at` differs from the one the request read first as fresh,
 
 A follower takes the flight's error as its own answer: `errs.ForRequest` puts its request ID where the leader's stands. It looks again and leads or
 fetches for itself instead, at most `maxRounds` times, where the outcome is the leader's own: its budget, its share of the spool, or the
-refusal of settings older than the follower's (`flight.staleSettings`, Q-REPO-8400).
+refusal of settings older than the follower's (`flight.staleSettings`, Q-REPO-8400). After the last round it fetches outside any flight
+(`fetchDirect`), which nobody joins. That fetch runs as a flight's does (`runDetached`): on a goroutine of its own, left by a request whose
+client has gone or whose refresh timeout ended, and waited for by `Quiesce`.
 
 A client's request takes an artifact from a background fetch whose exchange runs (R-REPO-078 rule 1, [background.go](../../internal/proxy/background.go)).
 It pre-empts that fetch alone and opens no yield window (Q-REPO-604): only a client fetch that waits for a slot raises `mirror_yield`.

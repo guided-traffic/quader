@@ -158,7 +158,7 @@ func TestR_REPO_025_AnArtifactWhoseContentTheRepositoryHoldsUnderAnotherPathIsLi
 			e.o.Clients = staticClients{c.cl}
 			before := gets.Load()
 			rq := Request{Remote: rem, Path: want, Kind: Artifact, Adapter: sharingAdapter{source: c.source}, Expected: Digests{SHA256: c.expect}}
-			res := e.fetchDirect(context.Background(), rq, &reqState{role: roleLeader})
+			res, _ := e.fetchDirect(context.Background(), rq, &reqState{role: roleLeader}, time.Time{})
 			sent := gets.Load() - before
 			if !c.link {
 				if sent != 1 || len(st.links) != 0 || res.linked {
@@ -331,7 +331,7 @@ func TestR_REPO_047_OnlyARequestThatAskedTheUpstreamAnswersForwarded(t *testing.
 		rq := w.artifact("b")
 		rq.Adapter, rq.Expected = sharingAdapter{source: "a"}, Digests{SHA256: sum[:]}
 		own := &reqState{}
-		if res := w.e.fetchDirect(t.Context(), rq, own); !res.stored || res.linked || storedStatus(own, res).Header() != "quader; hit" {
+		if res, _ := w.e.fetchDirect(t.Context(), rq, own, time.Time{}); !res.stored || res.linked || storedStatus(own, res).Header() != "quader; hit" {
 			t.Fatalf("%+v answered as %q, want a hit", res, storedStatus(own, res).Header())
 		}
 	})

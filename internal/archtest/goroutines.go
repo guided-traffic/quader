@@ -86,7 +86,7 @@ var GoroutineAllowed = map[string]string{
 	"internal/proxy/body.go newIdleBody AfterFunc":                "sets a flag and cancels a context",
 	"internal/proxy/exchange.go underCut AfterFunc":               "cancels a context",
 	"internal/proxy/flight.go detached AfterFunc":                 "cancels a context",
-	"internal/proxy/flight.go runFlight AfterFunc":                "cancels a context with its cause",
+	"internal/proxy/flight.go runDetached AfterFunc":              "cancels a context with its cause",
 	"internal/virtual/shadow_config.go askUntil AfterFunc":        "cancels a context",
 	"internal/vuln/scanner/detect.go detect AfterFunc":            "cancels a context with its cause",
 	"internal/vuln/scanner/scanner.go analyse AfterFunc":          "cancels a context with its cause",

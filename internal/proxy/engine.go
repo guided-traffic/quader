@@ -210,6 +210,8 @@ type Engine struct {
 
 	fmu     sync.Mutex
 	flights map[string]*flight
+	// direct counts the fetches outside any flight ([Engine.fetchDirect]), for which Quiesce waits as for the flights.
+	direct atomic.Int64
 	// releaseHold, when set, takes the place of release for the holds lead gives back: a test sees them without a Valkey behind.
 	releaseHold func(*kv.FlightHold, kv.Outcome)
 	// shortenHold, when set, takes the place of [kv.FlightHold.Shorten], as releaseHold does of release.
@@ -371,7 +373,7 @@ func (e *Engine) Quiesce(ctx context.Context) {
 		e.fmu.Lock()
 		n := len(e.flights)
 		e.fmu.Unlock()
-		if n == 0 {
+		if n == 0 && e.direct.Load() == 0 {
 			return
 		}
 		select {

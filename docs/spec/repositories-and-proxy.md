@@ -4320,7 +4320,8 @@ PostgreSQL advisory lock. The protocol:
   fetches for itself. A request that serves its stale copy at the refresh timeout (R-REPO-027) still counts as waiting. So the
   fetches that wait for a slot are bounded by the clients that wait, which `server.max_in_flight` and the memory guard bound,
   and the fetches that outlive their clients by the slots; a caller that leaves at once, from however many addresses, leaves
-  nothing queued behind it.
+  nothing queued behind it. The same holds for a request that waited for three flights, each of which left it nothing, and fetches
+  outside any: it leaves its fetch when its client has gone or its refresh timeout (R-REPO-027) ends.
 - **Shutdown and drain** (Q-REPO-7). From `SIGTERM` on, a replica leads no new cross-replica
   flight.
   - A request on a draining replica joins a flight that another replica holds, as a waiter (steps 4

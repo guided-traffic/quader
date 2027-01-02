@@ -371,17 +371,28 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 		}
 		st.role = roleFollower
 		if round+1 >= maxRounds {
-			return e.fetchDirect(ctx, rq, st), endDone
+			return e.fetchDirect(ctx, rq, st, deadline)
 		}
 	}
 }
 
 // fetchDirect fetches outside any flight: the request has waited for flights that
-// left nothing to read and nothing is shared afterwards.
-func (e *Engine) fetchDirect(ctx context.Context, rq Request, st *reqState) flightResult {
-	fctx, cancel := e.detached(ctx)
-	defer cancel()
-	return e.quiesced(e.contained(func() flightResult { return e.fetch(fctx, rq, st, &flight{done: make(chan struct{})}) }))
+// left nothing to read and nothing is shared afterwards. The fetch runs as a flight's does, on a goroutine of its own, and the request
+// leaves it as it leaves a flight: when its client has gone or its refresh timeout ends.
+func (e *Engine) fetchDirect(ctx context.Context, rq Request, st *reqState, deadline time.Time) (flightResult, waitEnd) {
+	fl := &flight{done: make(chan struct{})}
+	fl.enter()
+	e.direct.Add(1)
+	panics.Go(e.log, "a remote's fetch", func() {
+		e.runDetached(ctx, fl, rq, func(ctx context.Context) flightResult { return e.fetch(ctx, rq, st, fl) }, func() {
+			e.direct.Add(-1)
+			close(fl.done)
+		})
+	}, nil)
+	if end := e.awaitOrLeave(ctx, fl, deadline); end != endDone {
+		return flightResult{}, end
+	}
+	return fl.res, endDone
 }
 
 // contained runs a fetch, and the format's code under it, so that a panic there is the fetch's failure: the internal error a
@@ -445,6 +456,11 @@ func (e *Engine) detached(ctx context.Context) (context.Context, context.CancelF
 // format's code included, ends the flight with the internal error every waiter answers, as a handler's panic would (R-ARCH-028);
 // the flight is released all the same.
 func (e *Engine) runFlight(reqCtx context.Context, f kv.FlightKey, key string, fl *flight, rq Request, st *reqState) {
+	e.runDetached(reqCtx, fl, rq, func(ctx context.Context) flightResult { return e.lead(ctx, f, rq, st, fl) }, func() { e.endFlight(key, fl) })
+}
+
+// runDetached runs fetch for fl, a flight or a fetch outside any, writes its result to fl, and then calls end, which releases who waits.
+func (e *Engine) runDetached(reqCtx context.Context, fl *flight, rq Request, fetch func(context.Context) flightResult, end func()) {
 	dctx, cancel := e.detached(reqCtx)
 	defer cancel()
 	ctx, abandon := fl.bind(dctx)
@@ -461,9 +477,9 @@ func (e *Engine) runFlight(reqCtx context.Context, f kv.FlightKey, key string, f
 	}
 	defer func() {
 		cancel() // the flight's memory is given back before its waiters read what it stored
-		e.endFlight(key, fl)
+		end()
 	}()
-	fl.res = e.contained(func() flightResult { return e.quiesced(e.lead(ctx, f, rq, st, fl)) })
+	fl.res = e.contained(func() flightResult { return e.quiesced(fetch(ctx)) })
 	switch {
 	case errors.Is(context.Cause(ctx), errAbandoned) && dctx.Err() == nil:
 		// Every waiter left before the fetch held its slot: nothing was sent, and whatever step saw the cancellation answers nobody.

@@ -96,7 +96,7 @@ func TestR_REPO_031_TheOfflineSwitchCutsTheFetchesAlreadyRunning(t *testing.T) {
 		out := make(chan flightResult, 1)
 		go func() {
 			before := w.runner.n.Load()
-			res := w.e.fetchDirect(context.Background(), w.artifact(path), &reqState{role: roleLeader})
+			res, _ := w.e.fetchDirect(context.Background(), w.artifact(path), &reqState{role: roleLeader}, time.Time{})
 			w.e.bg.Wait()
 			txs = w.runner.n.Load() - before
 			out <- res

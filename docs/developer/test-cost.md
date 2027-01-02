@@ -16428,3 +16428,6 @@ With 25 formats: each format runs the check once over its own fixture.
 | Web unit, `remote-cache.spec.ts` | one sentence in a case that is there | milliseconds | none | none measurable |
 
 With 25 formats: each format runs its one check.
+
+The fetch of a request outside any flight (SRF-DIRECTLEAVE-1): `TestR_REPO_026_ARequestLeavesItsFetchOutsideAnyFlight` in
+`internal/proxy`, unit tier, 0.3 s, bodies of bytes from a loopback upstream; the same for any number of formats.

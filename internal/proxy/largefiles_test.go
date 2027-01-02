@@ -451,7 +451,7 @@ func TestR_REPO_078_AFormatReadsAnUpstreamsRefusalAsAnAnswerOfItsOwn(t *testing.
 		rq := w.artifact(path)
 		rq.Adapter = a
 		before := w.runner.n.Load()
-		res := w.e.fetchDirect(context.Background(), rq, &reqState{role: roleLeader})
+		res, _ := w.e.fetchDirect(context.Background(), rq, &reqState{role: roleLeader}, time.Time{})
 		w.e.bg.Wait()
 		txs = w.runner.n.Load() - before
 		return res

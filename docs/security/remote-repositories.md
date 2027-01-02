@@ -367,7 +367,8 @@ Concurrent misses of one entry cause one upstream fetch per cluster ([flight.go]
   `max_in_flight` and the memory guard bound, so callers from many addresses that leave at once leave nothing queued
   (`TestR_REPO_026_AFetchWhoseClientsLeftBeforeItsSlotGivesItsPlaceUp`: 200 such callers left 200 fetches queued for the 30 s of the
   queue timeout before, none after). A fetch that holds its slot outlives its clients, bounded by the slots
-  ([the fetch slots](#the-fetch-slots)). Fetches still running 5 s before the shutdown deadline are cancelled and their flights released with `failed`,
+  ([the fetch slots](#the-fetch-slots)). A request that fetches outside any flight leaves its fetch in the same way, so its handler ends with
+  its client (`fetchDirect`). Fetches still running 5 s before the shutdown deadline are cancelled and their flights released with `failed`,
   so waiters on other replicas take over (`Quiesce`); a draining replica leads no new cross-replica flight (`Drain`).
 - **A panic.** The flight runs on a goroutine of its own, outside the recovery of the handler. A panic of the format's code under it
   (`Discover`, `AcceptResponse`, `PrepareFill`, `OnFill`, a document hook) on what a hostile upstream or package sent ends the flight with
