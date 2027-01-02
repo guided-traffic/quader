@@ -151,8 +151,9 @@ eingestellten Settings hält, weil er zum Beispiel gehakt wurde und jetzt über 
 werden. Wenn eine Bastion API Calls gegen Quader nutzt, die nicht dem vorgesehenen Verhalten eines Bastion entsprechen, muss das
 bemerkt werden, das muss zu Audit Events und zu Alarmen führen."
 
-It becomes five packages and a measurement ([open.md](open.md#1--next-in-this-order)); the first, SRF-BASTIONFORWARD-1, landed
-with chain 73, SRF-BASTIONSIGNS-1 with chain 75, and SRF-BASTIONSIGNCARD-1 with chain 76. What is built:
+It became five packages and a measurement, which was made on 2027-01-01: the first, SRF-BASTIONFORWARD-1, landed with chain 73,
+SRF-BASTIONSIGNS-1 with chain 75, SRF-BASTIONSIGNCARD-1 with chain 76, and the limits a Bastion was handed and the likely signs
+with chain 90. What is built:
 
 - **What it judges by:** what the main installation sees itself, not what a Bastion reports of itself.
 - **Three kinds of signs, each with an audit event and an alarm:** certain ones, a call that no Bastion makes for example, which

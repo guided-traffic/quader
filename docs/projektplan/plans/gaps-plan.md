@@ -1,6 +1,6 @@
 # Item 9 · The open H gaps, planned as one effort
 
-**State (2026-12-29): planned on 2026-12-21; eighty-six of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
+**State (2027-01-02): planned on 2026-12-21; eighty-seven of its 89 packages have landed, GAP-48 with chain 71 ("Ja, GAP-48 ist
 freigegeben"), GAP-49 with chain 30, GAP-23 with chain 31, GAP-50 and GAP-39 with chain 33, GAP-13, GAP-14 and GAP-18 with chain
 35, GAP-21 whole with chain 36, GAP-37, GAP-7, GAP-10, GAP-36 and GAP-41 with chain 39, GAP-35, GAP-74 and GAP-12 with chain 40,
 GAP-6 with chain 42, GAP-24, GAP-25, GAP-15 and GAP-67 whole with chain 43, GAP-33 and GAP-9 with chain 44, GAP-38, GAP-65,
@@ -18,10 +18,9 @@ changes, chain 61 the part GAP-53a, and chain 62 the second of those changes and
 [added eight](#the-30-headings-triaged-on-2026-12-26), GAP-90 to GAP-97, of which GAP-90 landed with chain 35, GAP-94 with chain
 52, GAP-92, GAP-93 and GAP-97 with chain 53, GAP-91 with chain 57, GAP-96 with chain 60 and GAP-95 with chain 64, and the owner
 pulled three more the same day, [GAP-98 to GAP-100](#g--pulled-by-the-owner-on-2026-12-26), of which GAP-98 landed with chain
-36, GAP-99 with chain 37 and GAP-100 with chain 50. So 2 packages are left, GAP-43 and GAP-64, about 3.5 builder-days [I], in
-which GAP-43 still counts whole, though its two changes have landed. The owner released them into the current fix run on
+36, GAP-99 with chain 37 and GAP-100 with chain 50. GAP-43 is whole with chain 90. So one package is left, GAP-64, about 2 builder-days [I]. The owner released them into the current fix run on
 2026-12-25** ("Ist hiermit teil der aktuellen Session. Plan das also in den aktuellen fix lauf mit ein.",
-[step 4](#continue-in-a-separate-session)) and both are to build. A planner took the count again on 2026-12-25 (step 5) and
+[step 4](#continue-in-a-separate-session)) and it is to build. A planner took the count again on 2026-12-25 (step 5) and
 placed them [beside the run's other packages](#read-against-main-on-2026-12-25). The 1,410 open `H-…` headings of `05ce724f4`
 are triaged and consolidated: 1,045 ACCEPT, 215 CLOSE, 90 DORMANT, 36 DUP, 10 STALE, 9 OWNER, 5 PLANNED. 89 packages of 173.5
 builder-days [I] (80 code packages of 163.5 days, 9 documentation packages of 10 days). The plan's one question for the owner,
@@ -175,7 +174,10 @@ H-2480, H-3385, H-3630, H-4003, H-4580, H-4685, H-4852, H-5002, H-5018, H-5065, 
 chain 88 removes H-2497, H-4578, H-4925 and H-4930, adds H-5284, narrows H-4173, H-5042 and H-5218, each with a new title, and
 amends H-133, H-294, H-568, H-851, H-1173, H-1196, H-4355, H-4852, H-4974, H-5026, H-5085 and H-5204, which left 1,159; chain 89
 removes H-5032, adds H-5290 and H-5296, and amends H-385, H-1170, H-1724, H-2276, H-2492, H-2493, H-3701, H-4036, H-4305,
-H-4853, H-4986, H-5081, H-5110, H-5126 and H-5210, which leaves 1,160.
+H-4853, H-4986, H-5081, H-5110, H-5126 and H-5210, which left 1,160; chain 90 removes H-5156, H-5241 and H-5280, adds H-5297,
+H-5298, H-5299, H-5300, H-5301, H-5302 and H-5303, and amends H-313, H-386, H-472, H-486, H-1007, H-1175, H-1195, H-1276,
+H-1682, H-2261, H-2276, H-2289, H-2291, H-2311, H-2315, H-2317, H-2422, H-2436, H-2455, H-2480, H-3300, H-4751, H-5013, H-5068,
+H-5180, H-5260, H-5281 and H-5290, of which H-1682, H-2436, H-5068 and H-5180 have a new title, which leaves 1,164.
 
 **The packages:** other work has finished none of them. GAP-47 was taken over by SRF-RANGEWAIT-1, which landed with chain 38;
 its rest went into SRF-RANGESTAGED-1, which landed with chain 61, and SRF-RANGEOTHERREPLICA-1 with SRF-HOLDERPACE-1, which
@@ -195,8 +197,7 @@ run without this plan: 87 items, 107 builder hours, 47 hours by the clock. With 
 or 135 if everything takes half as long again. So these packages add about 2.0 to 3.4 days, and the whole run ends after about
 4.0 to 5.6 days if it goes on through the nights. What limits it is the number of builders, not the landing.
 
-**The lanes.** Packages that change the same files follow one another; the lanes run beside each other: fourteen when this was
-read, two now, since the lanes of the sign-in, the endpoints and the limits, of the shared readers of archives, of the
+**The lanes.** Packages that change the same files follow one another; the lanes run beside each other: fourteen when this was read, one now, since the lanes of the sign-in, the endpoints and the limits, of the shared readers of archives, of the
 documentation, of RPM and Debian, of the restore, the storage and the files, of RubyGems, npm, Maven and pub, of Alpine, of the
 screens, of the Bastion, of the downloads from a remote, of the single formats and of Conda and CRAN are through. The order in a
 lane, with this plan's packages alone:
@@ -204,12 +205,10 @@ lane, with this plan's packages alone:
 | Lane | Order |
 |---|---|
 | CI and tests | GAP-64: its two tests landed with chain 68, GitHub's image proxy was measured on 2027-01-01, and the measurement at the public registries waits |
-| Malware, models, images, advisories | GAP-43b: measured on 2027-01-01; whether the edge's default rises is left |
 
 **In work:** GAP-64. Its first part, GAP-64a, landed with chain 68: two tests, the alert of the Sentinels in the nightly run and
 Podman through a mirror with a path in the OCI set. The OCI leg of the push has shown the second; the set `alerts` of the next
-nightly shows the first. GAP-43 counts as landed only with GAP-43b: its measurement was taken on 2027-01-01 (chain 89), and
-whether the edge's default rises with it is left. GAP-64 counts as landed with both its parts. Of GAP-64b's two measurements the
+nightly shows the first. GAP-43 is whole: GAP-43b's measurement was taken on 2027-01-01, and the edge's default rose to 5,000 requests a second with it (SRF-EDGEDEFAULT-1, chain 90). GAP-64 counts as landed with both its parts. Of GAP-64b's two measurements the
 one of the image proxy was taken on 2027-01-01 and closed H-2497; the one at the public registries (H-2264) waits until
 measurements run again, after the run. GAP-22b was started on 2026-12-27 and is not built, by the deciding agent's decision of
 that day ([its row](#decided-by-the-development-agent)).
@@ -247,9 +246,7 @@ that lists more than `max_record_size` holds, where no range of the record cover
 scanner that loads a signature set is not ready for that time;
 [H-1105](../../security/malware-scanning.md#h-1105--a-taken-over-clamd-reaches-every-artifact-its-pod-scans-at-the-same-time)
 holds what is left: the only scanner, or two that refuse, still put a set back. GAP-59 has a migration, where its triage named
-none, and opens
-[H-5156](../../spec/formats/rubygems.md#h-5156--a-virtuals-versions-names-a-gem-whose-last-version-is-gone-until-the-months-rewrite).
-GAP-30's block sits in the file layer and not in the format's serve check, so a copy and a move of a blocked image are refused
+none. GAP-30's block sits in the file layer and not in the format's serve check, so a copy and a move of a blocked image are refused
 too; and the releases of a Debian version stand in its package details and not on its grade card, since a suite's release
 changes no grade. GAP-44 has no next folder to go on to for Debian, whose lookup names one suite: its notice says when a lookup
 reads that suite again.
@@ -614,8 +611,9 @@ Three small Bastion and limits fixes.
   SRF-SPELLEDGUARD-1: it closes H-2544. A rule on the virtual repository is read, for each member, in that member's own names,
   and a claim and a pin rule named an image as it is typed until SRF-SPELLEDCLAIM-1 (`H-5198`; `H-5203` is closed with chain
   72). A [question for the owner](../open.md#4--waiting-for-the-owner) belongs to it and holds nothing back.
-- **Left, of GAP-43b:** whether the edge's default rises. The measurement was taken on 2027-01-01 (chain 89): the restore passes, and its
-  busiest second, 3,048 requests cold and 3,282 warm, lies above the default of 2,500, which each replica of the edge counts on its own.
+- **Landed, GAP-43b** (Q-BAS-151200), with chain 90 as SRF-EDGEDEFAULT-1: the measurement was taken on 2027-01-01. The restore
+  passes, and its busiest second, 3,048 requests cold and 3,282 warm, lay above the default of 2,500, which each replica of the
+  edge counts on its own. The default is 5,000.
 - **Change, as planned:** A virtual OCI repository decides an official image's short name as the one package `library/<name>` when a member is a Docker Hub remote (Q-OCI-279). The limits' writer caps the RateLimit `t` at the format's `Retry-After` cap. One measurement, run once on a quiet host and written into the page: a signed-in `dotnet restore` of 1,000 packages through a Bastion behind its edge; the default rises if it passes 2,500 a second.
 - **Files:** `internal/formats/oci/` (the virtual's decision), `internal/bastionmain/shape.go`, `internal/limits/httplimit/httplimit.go`, `deploy/helm/quader-bastion/values.yaml`; spec `bastion.md`, `formats/oci.md`; `docs/developer/bastion.md`.
 - **Tests:** unit (ms) each; the measurement is no test (about 10 minutes once; it counts as a builder while it loads the host).
