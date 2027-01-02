@@ -391,7 +391,12 @@ func (s *ExposureService) validateForFormat(in ExposureRuleInput, format, prefix
 		return ps
 	}
 	if !f.Packages && len(in.Packages.Include)+len(in.Packages.Exclude) > 0 {
-		add("/packages", errs.ReasonNotForKind, fmt.Sprintf("%s repositories have no package names; narrow them with paths", format))
+		detail := fmt.Sprintf("%s repositories have no package names; narrow them with paths", format)
+		if noPackagePaths(s.o.Ceiling.reg, format) != "" {
+			// Its paths are refused as well (Q-AUTHZ-343), so they are no way to narrow it.
+			detail = fmt.Sprintf("a rule narrows no package of a %s repository: it exposes it whole, so leave the packages empty", format)
+		}
+		add("/packages", errs.ReasonNotForKind, detail)
 	}
 	versions := len(in.Versions.Include)+len(in.Versions.Exclude) > 0 || in.Versions.Range != nil
 	if !f.Versions && versions {

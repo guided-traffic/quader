@@ -83,6 +83,15 @@ func TestR_AUTHZ_005_APathPatternThatRestrictsIsRefusedWhereThePackagesHaveNoPat
 			t.Fatalf("an include of everything is refused: %+v", ps)
 		}
 	})
+	t.Run("R-EP-012 a refused package pattern names no path as the way where the packages have none", func(t *testing.T) {
+		es := NewExposureService(ExposureServiceOptions{Ceiling: NewExposureCeiling(map[string]string{"customers": ExposureModeRules}, testRegistry())})
+		for format, want := range map[string]string{"defs": "exposes it whole, so leave the packages empty", "generic": "narrow them with paths"} {
+			ps := es.validateForFormat(ExposureRuleInput{Name: "r", Repository: "sys/" + format, Packages: PatternLists{Include: []string{"daily"}}}, format, "")
+			if len(ps) != 1 || ps[0].Pointer != "/packages" || !strings.Contains(ps[0].Detail, want) {
+				t.Errorf("%s: %+v does not say %q", format, ps, want)
+			}
+		}
+	})
 }
 
 // TestR_AUTHZ_005_AnIncludeOfEveryPathAdmitsAPackageWithoutAPath: "**" admits every path, so a path set whose include holds it
