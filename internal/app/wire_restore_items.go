@@ -52,7 +52,7 @@ func restoreItemStore(cfg *config.Config, db meta.Runner, rec audit.Recorder, qu
 	if !ok {
 		return nil, errRestoreRunner
 	}
-	ports, _, err := formatPorts(db, rec, nil, queue, nil, formatConfigs{Replay: true}, signaturePorts{}, log, nil)
+	ports, _, err := formatPorts(db, rec, nil, queue, nil, replayConfigs(), signaturePorts{}, log, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -71,6 +71,12 @@ func restoreItemStore(cfg *config.Config, db meta.Runner, rec audit.Recorder, qu
 	})
 	return store, err
 }
+
+// restoreActor is the actor of the events the data ports of a restore record, as the item store's own are.
+func restoreActor(context.Context) audit.Actor { return audit.Actor{Kind: "system", Name: "restore"} }
+
+// replayConfigs are the configurations of the data ports a restore and the journal's replay remove and bring back through.
+func replayConfigs() formatConfigs { return formatConfigs{Replay: true, Actor: restoreActor} }
 
 var (
 	errRestoreOnly   = errors.New("the restore's item store only removes cached files")

@@ -167,6 +167,10 @@ func TestR_STOR_047_AReplayedUnpublishLeavesTheUsageExact(t *testing.T) {
 	if res := e.st.Replay(audit.EventArtifactDeleted, string(entry)); res.Outcome != journal.Applied {
 		t.Fatalf("outcome %q, want applied: %+v", res.Outcome, res)
 	}
+	// The event npm's hook records names the restore, as the replay's own do (R-HA-054).
+	if by := e.st.Text(`SELECT string_agg(actor_type || ':' || coalesce(actor_name, ''), ', ') FROM audit_event WHERE action = 'npm.unpublish'`); by != "system:restore" {
+		t.Errorf("the replay's npm.unpublish names %q, want system:restore", by)
+	}
 
 	const usage = `SELECT coalesce(string_agg(u.repo_id || ': ' || u.logical || ' bytes, ' || u.files || ' files, ' || u.folders || ' folders, ' ||
 		u.trashed || ' trashed', '; ' ORDER BY u.repo_id), '') || ' | ' || (SELECT physical_bytes || ' bytes, ' || blobs || ' blobs' FROM storage_usage_totals)

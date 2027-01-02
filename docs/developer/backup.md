@@ -264,6 +264,8 @@ session. `Check` (check 8) reads the whole replay window without applying anythi
 key ring cannot authenticate an entry, before the restore changes anything. `app.BindReplayHooks` binds the process hooks the replay reaches (the
 signing-key bindings, Debian's and Hex's hooks of removed keys); the item store binds none, so a test process keeps its replica's
 ([Q-ARCH-1511](../spec/architecture.md#q-arch-1511--the-restores-item-store-binds-nothing-of-the-process-and-its-commands-bind-what-the-replay-reaches)).
+The ports of a restore record their events as `system:restore` (`restoreActor`), for no request stands behind them; a format's port takes
+the `actor` of `formatPorts` (`TestR_HA_054_EveryFormatsEventOfAReplayNamesTheRestore`).
 Their ports and `app.ReplayContent`'s item store queue through `jobs.DeclaredQueue`: an index build of Debian, RPM or Alpine is a job row
 of the entry's transaction, which the first replica's worker finds by polling; a kind no package declares is refused
 ([Q-ARCH-1512](../spec/architecture.md#q-arch-1512--the-replay-of-a-restore-queues-its-follow-up-work-as-declared-jobs)). So every kind a

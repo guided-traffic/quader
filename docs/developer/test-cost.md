@@ -16281,5 +16281,7 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Renders (SRF-SIGNINGFACTS-1) | The state `replace` of `admin-settings-signing`: a key request beside the identity it replaces, one reload and its pictures more for two kinds of user | one reload per kind, not timed alone | none | the legs `ui-layout` as much |
 | Integration, `backup` (SRF-REPLAYSTART-1) | `TheRestoreItselfDoesNotMoveTheStartOfTheReplay`: five writers between a restore and its replay | 1.0 to 2.9 s | one token and one journal entry a case | the integration leg as much |
 | Integration, `backup` (SRF-REPLAYSTART-1) | `TheStartOfAReplayIsDecidedOncePerRestorePoint`: an event between two runs of a post-restore, after a broken replay and after a run without the journal | 0.7 to 2.3 s | one token and one journal entry a case | the integration leg as much |
+| Unit, `internal/app` (SRF-REPLAYACTOR-1) | `EveryFormatsEventOfAReplayNamesTheRestore`: the actor of every data port of a restore; a new format adds a port | under 0.1 s | none | nothing measurable |
+| Integration, `backup` (SRF-REPLAYACTOR-1) | one more query in `AReplayedUnpublishLeavesTheUsageExact`: the actor of npm's event | milliseconds | none of its own | nothing measurable |
 
 With 25 formats the same: a setting of the installation has no format.

@@ -519,6 +519,8 @@ type formatConfigs struct {
 	Offline func() bool
 	// Replay says that the ports serve a restore: what a storage hook takes out then is missing from indexes built before the backup.
 	Replay bool
+	// Actor is the actor of the events the ports record; nil is the caller of the request (requestActor).
+	Actor func(context.Context) audit.Actor
 	// Raised attaches the signal of a package whose revision a data port raised (packageRaised); nil in a command, which signals nothing.
 	Raised packages.Raised
 }
@@ -528,10 +530,14 @@ type formatConfigs struct {
 // (BindReplayHooks).
 func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, ring *secrets.KeyRing, cfg formatConfigs, sig signaturePorts, log *slog.Logger, caches *cache.Registry) (map[formats.ID]any, *repokeys.Custody, error) {
 	debCfg, ociCfg := cfg.Deb, cfg.OCI
+	actor := cfg.Actor
+	if actor == nil {
+		actor = requestActor
+	}
 	// The custody of the signing keys of every format that declares them (R-REPO-080); the formats' ports read the keys through it.
 	custody, err := repokeys.New(repokeys.Options{
 		DB: db, Ring: ring, Recorder: rec, Source: caller.SourceFrom,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: signing-key custody: %w", err)
@@ -541,7 +547,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	npmOpts := npm.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: npmBlobs(blobs),
 		Unread: npmReader(cfg.NPM), Log: log.With("component", "formats"), Raised: cfg.Raised,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	}
 	// The description of the versions a remote cached (R-NPM-050), queued by a fill; a restore fills nothing.
 	if queue != nil {
@@ -566,14 +572,14 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	nuget, err := nugetdata.New(nugetdata.Options{
 		DB: db, Recorder: rec, Blobs: nugetBlobs(blobs), Limits: nugetformat.ArchiveLimits(cfg.NuGet), Jobs: queue,
 		Source: caller.SourceFrom, Raised: cfg.Raised,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: nuget data port: %w", err)
 	}
 	ociOpts := ocidata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom,
-		Actor:                     func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor:                     actor,
 		DeclaredUntaggedRetention: ociCfg.UntaggedManifestRetention, Registry: cfg.Registry, Raised: cfg.Raised,
 	}
 	if fetches != nil {
@@ -595,7 +601,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	debOpts := debdata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody, IndexDelay: debCfg.IndexDelay, Log: log.With("component", "deb-mirror"),
 		Blobs: debBlobs(blobs), Replay: cfg.Replay, Offline: cfg.Offline, Raised: cfg.Raised,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	}
 	// The index build's queue: a replica's, the replay's (jobs.DeclaredQueue, Q-ARCH-1512), or the removal of cached files', which refuses.
 	if jq, ok := queue.(debdata.Jobs); ok {
@@ -607,7 +613,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	ansibleOpts := ansibledata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs), Raised: cfg.Raised,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 		// A signature a client posts for a version is recorded in the signature store (signatures.md R-SIG-031) with the bounds of the
 		// configuration, and wakes the job signature-verify in the post's transaction (R-SIG-011).
 		Signatures: sigstore.New(sig.storeOptions(db)),
@@ -634,7 +640,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	tfOpts := terraformdata.Options{
 		DB: db, Ring: ring, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs), Ranges: terraformRanges(blobs),
 		Rechecks: rechecks,
-		Actor:    func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor:    actor,
 	}
 	// The reindex queue; the removal of cached files' refuses every enqueue, the replay's writes declared kinds only.
 	if jq, ok := queue.(terraformdata.Jobs); ok {
@@ -651,13 +657,13 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// A model's first create that shadows a remote member's model is recorded in its transaction (formats/huggingface.md R-HF-022).
 	hf.Audited(hfdata.Audit{
 		Recorder: rec, Source: caller.SourceFrom,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	})
 	// A push of a tag is recorded as package.published in its transaction (formats/ollama.md R-OLL-009).
 	// A remote's own key is sealed with the stored-secret key ring (formats/ollama.md R-OLL-011).
 	ollama, err := ollamadata.New(ollamadata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Ring: ring, Blobs: ansibleBlobs(blobs),
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: ollama data port: %w", err)
@@ -666,7 +672,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// the stored core metadata (R-PYPI-021).
 	pypiOpts := pypidata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: pypiBlobs(blobs),
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	}
 	// A remote file's fill queues the fetch of its provenance (R-PYPI-029).
 	if fetches != nil {
@@ -680,7 +686,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// brings (R-HELM-023); the shadowing check queues the fill of a remote's index (R-HELM-015).
 	helm, err := helmdata.New(helmdata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: chartBlobs(blobs), Jobs: queue,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: helm data port: %w", err)
@@ -689,12 +695,12 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// The replica's cache keeps the checksum databases' tiles (R-GO-012).
 	gomod, err := gomoddata.New(gomoddata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Caches: caches,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: go data port: %w", err)
 	}
-	recorded, err := recordedPorts(db, rec, blobs, queue, sig, caches)
+	recorded, err := recordedPorts(db, rec, actor, blobs, queue, sig, caches)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -702,7 +708,7 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// the indexes the job apk-index builds (R-APK-009, R-APK-010).
 	apkOpts := apkdata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody, IndexDelay: cfg.Apk.IndexDelay, Replay: cfg.Replay,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	}
 	// The index build's queue: a replica's, the replay's (jobs.DeclaredQueue, Q-ARCH-1512), or the removal of cached files', which refuses.
 	if jq, ok := queue.(indexjob.Queue); ok {
@@ -716,12 +722,12 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// reads a remote's stored indexes (R-CONDA-016).
 	conda, err := condadata.New(condadata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: condaBlobs(blobs), Ranges: condaRanges(blobs),
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("formats: conda data port: %w", err)
 	}
-	keyed, err := keyedPorts(db, rec, queue, blobs, custody, cfg.RPM, cfg.Replay)
+	keyed, err := keyedPorts(db, rec, actor, queue, blobs, custody, cfg.RPM, cfg.Replay)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -735,17 +741,20 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	return ports, custody, nil
 }
 
+// requestActor is the actor of the events of a request: its caller.
+func requestActor(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) }
+
 // keyedPorts are the data ports that read the repository's signing keys from the custody: RPM's, and Hex's, whose primary key signs every
 // registry resource the format renders (formats/hex.md R-HEX-006) and whose publish is recorded as package.published in its transaction
 // (R-HEX-010).
-func keyedPorts(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, blobs *blob.Store, custody *repokeys.Custody, cfg config.RPM, replay bool) (map[formats.ID]any, error) {
-	rpm, err := rpmPort(db, rec, queue, blobs, custody, cfg, replay)
+func keyedPorts(db meta.Runner, rec audit.Recorder, actor func(context.Context) audit.Actor, queue nugetdata.Jobs, blobs *blob.Store, custody *repokeys.Custody, cfg config.RPM, replay bool) (map[formats.ID]any, error) {
+	rpm, err := rpmPort(db, rec, actor, queue, blobs, custody, cfg, replay)
 	if err != nil {
 		return nil, err
 	}
 	hex, err := hexdata.New(hexdata.Options{
 		DB: db, Recorder: rec, Source: caller.SourceFrom, Keys: custody,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
+		Actor: actor,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("formats: hex data port: %w", err)
@@ -755,8 +764,7 @@ func keyedPorts(db meta.Runner, rec audit.Recorder, queue nugetdata.Jobs, blobs 
 
 // recordedPorts are the data ports that need the database and the audit recorder, the blob store for what a remote stored, and the
 // signature store's bounds and wake-ups for a key a remote stores.
-func recordedPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nugetdata.Jobs, sig signaturePorts, caches *cache.Registry) (map[formats.ID]any, error) {
-	actor := func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) }
+func recordedPorts(db meta.Runner, rec audit.Recorder, actor func(context.Context) audit.Actor, blobs *blob.Store, queue nugetdata.Jobs, sig signaturePorts, caches *cache.Registry) (map[formats.ID]any, error) {
 	// A deployed file is recorded as package.published in its transaction (formats/maven.md R-MVN-006).
 	maven, err := mavendata.New(mavendata.Options{DB: db, Recorder: rec, Source: caller.SourceFrom, Actor: actor})
 	if err != nil {

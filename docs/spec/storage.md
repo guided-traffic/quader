@@ -15411,7 +15411,8 @@ sequenceDiagram
 **Choice:** (a). An entry is written on the last file of each slice of a removal's batch, at most 1,000 files and about 256 KiB of paths,
 so a removal of many files writes few entries. Journaled is a removal that asked for the trash can (a person's, a format's protocol
 delete, a person's rule's) in a local repository, also with the trash can off: the replay withholds a removal for good into the trash too.
-Not journaled: a cascade, a system removal, a remote's cache and the replay's own removal. The replay's operation has the cause `delete`,
+Not journaled: a cascade, a system removal, a remote's cache and the replay's own removal. The events of a replay, the item store's and those
+a format's hooks record, have the actor `system:restore`. The replay's operation has the cause `delete`,
 the deletion's principal and the replay's time, and the retention ends it as any deletion; its `replay_of` is the deletion's operation, or
 the entry's id for a removal for good. A hook's refusal leaves the files and is reported `skipped` with its code.
 A restore's replay lifts what its deletion holds, withheld by the replay or trashed before the restore point (since [Q-ARCH-1522](architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too); until then only

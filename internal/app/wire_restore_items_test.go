@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats"
+	clamavformat "github.com/guided-traffic/quader/internal/formats/clamav"
 	debformat "github.com/guided-traffic/quader/internal/formats/deb"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -85,6 +86,11 @@ func TestR_HA_054_ARestoreOrAReplayTakesOverNoHookOfTheProcess(t *testing.T) {
 	if after[1] == bound[1] {
 		t.Error("BindReplayHooks left Debian's hook of removed keys on the replica's port")
 	}
+	for _, f := range actorsOf(reflect.ValueOf(after[1]), map[uintptr]bool{}) {
+		if f != reflect.ValueOf(restoreActor).Pointer() {
+			t.Error("Debian's hook of a replay records its events with the actor of a request")
+		}
+	}
 	if after[6] == bound[6] {
 		t.Error("BindReplayHooks bound no hook of Hex's removed upstream keys")
 	}
@@ -137,4 +143,59 @@ func TestR_HA_054_TheReplaysQueueTakesTheIndexBuildOfEveryFormatWithKeys(t *test
 	if !slices.Equal(built, []string{"apk", "deb", "rpm"}) {
 		t.Errorf("the formats whose key change builds an index: %v, want apk, deb and rpm", built)
 	}
+}
+
+// TestR_HA_054_EveryFormatsEventOfAReplayNamesTheRestore: no request stands behind a removal the replay repeats, so every data port of a
+// restore that records an event records it as system:restore, never as an anonymous caller. Milliseconds; ports over a runner that runs
+// nothing, read by their functions of the type of an actor.
+func TestR_HA_054_EveryFormatsEventOfAReplayNamesTheRestore(t *testing.T) {
+	ports, custody, err := formatPorts(noRunner{}, audit.Nop{}, nil, jobs.DeclaredQueue{}, nil, replayConfigs(), signaturePorts{},
+		slog.New(slog.DiscardHandler), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(name string, port any) int {
+		found := actorsOf(reflect.ValueOf(port), map[uintptr]bool{})
+		for _, f := range found {
+			if f != reflect.ValueOf(restoreActor).Pointer() {
+				t.Errorf("%s records the events of a replay with the actor of a request", name)
+			}
+		}
+		return len(found)
+	}
+	check("the custody of the signing keys", custody)
+	for id, port := range ports {
+		// ClamAV's mirror records no event of its own.
+		if check(string(id), port) == 0 && id != clamavformat.ID {
+			t.Errorf("no actor found in the port of %s", id)
+		}
+	}
+	if a := restoreActor(t.Context()); a.Kind != "system" || a.Name != "restore" {
+		t.Errorf("the restore's actor is %s:%s", a.Kind, a.Name)
+	}
+}
+
+// actorsOf are the functions in v that give the actor of an event.
+func actorsOf(v reflect.Value, seen map[uintptr]bool) []uintptr {
+	switch v.Kind() {
+	case reflect.Interface:
+		return actorsOf(v.Elem(), seen)
+	case reflect.Pointer:
+		if v.IsNil() || seen[v.Pointer()] {
+			return nil
+		}
+		seen[v.Pointer()] = true
+		return actorsOf(v.Elem(), seen)
+	case reflect.Struct:
+		var out []uintptr
+		for i := range v.NumField() {
+			out = append(out, actorsOf(v.Field(i), seen)...)
+		}
+		return out
+	case reflect.Func:
+		if v.Type() == reflect.TypeFor[func(context.Context) audit.Actor]() && !v.IsNil() {
+			return []uintptr{v.Pointer()}
+		}
+	}
+	return nil
 }
