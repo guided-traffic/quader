@@ -296,16 +296,16 @@ DELETE FROM vuln_finding_event WHERE finding_id = sqlc.arg(finding_id)::text::uu
 -- name: VulnResolveFindings :many
 -- quader resolves findings: the previous status is kept in status_before_resolution. Only a finding that is not resolved yet
 -- changes, so a batch retried after a lost commit changes nothing the second time. A finding is resolved only as the caller read it, at its
--- revision, and only where it points to the version the caller evaluated (0 for none) or to no stored one (R-VULN-011, Q-VULN-15540). The
--- old status is returned for the events.
+-- revision, and only where it points to no stored version or to the one the caller evaluated (0 for none), which still says of fetched
+-- files what the caller read (R-VULN-011, Q-VULN-15540, Q-VULN-15570). The old status is returned for the events.
 WITH old AS (
     SELECT f.id, f.status
       FROM vuln_finding f
       JOIN (SELECT unnest(sqlc.arg(ids)::text[]::uuid[]) AS id, unnest(sqlc.arg(revisions)::bigint[]) AS revision) h
         ON h.id = f.id AND h.revision = f.revision
      WHERE f.status <> 'resolved'
-       AND (f.version_id = sqlc.arg(version_id)::bigint
-            OR NOT EXISTS (SELECT 1 FROM package_versions pv WHERE pv.id = f.version_id AND pv.trashed_at IS NULL))
+       AND NOT EXISTS (SELECT 1 FROM package_versions pv WHERE pv.id = f.version_id AND pv.trashed_at IS NULL
+                          AND (pv.id <> sqlc.arg(version_id)::bigint OR pv.fetched <> sqlc.arg(fetched)::boolean))
        FOR UPDATE OF f
 )
 UPDATE vuln_finding f
@@ -314,6 +314,18 @@ UPDATE vuln_finding f
   FROM old
  WHERE f.id = old.id
 RETURNING f.id::text AS id, old.status::text AS old_status;
+
+-- name: VulnRaiseOpenFindings :exec
+-- The revision of the open findings of versions that hold fetched files from this transaction on (Q-VULN-15570): an evaluation that read
+-- one before does not resolve it. A finding another transaction holds is waited for; one that is resolved by then stays as it is.
+-- trash: the versions are those whose row the transaction wrote.
+UPDATE vuln_finding f
+   SET revision = f.revision + 1
+  FROM package_versions v
+  JOIN packages p ON p.id = v.package_id
+ WHERE v.id = ANY(sqlc.arg(version_ids)::bigint[])
+   AND f.repo_id = p.repo_id AND f.ecosystem = sqlc.arg(ecosystem)::text AND f.package_name = p.name AND f.version = v.version
+   AND f.status <> 'resolved';
 
 -- name: VulnFindingsOfVersions :many
 -- The findings of the versions, resolved ones too, read before a removal's format hook: a version row it deletes clears their version_id,

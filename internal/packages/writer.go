@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,11 +24,13 @@ import (
 type bumpsKey struct{}
 
 // bumps is the record of one attempt of a transaction: the revision each raised
-// package holds, and the package refs the writers came to know, which the signal of a
-// raise names.
+// package holds, the package refs the writers came to know, which the signal of a
+// raise names, and the versions marked as holding fetched files that nobody took yet
+// (TakeMarkedFetched).
 type bumps struct {
-	rev  map[int64]int64
-	refs map[int64]Ref
+	rev    map[int64]int64
+	refs   map[int64]Ref
+	marked []int64
 }
 
 var _ meta.Rewindable = (*bumps)(nil)
@@ -35,8 +38,8 @@ var _ meta.Rewindable = (*bumps)(nil)
 // Checkpoint implements meta.Rewindable: a raise rolled back to a savepoint (a copy's refused unit, storage.md Q-STOR-763) is forgotten
 // with it, so a later unit of the same package raises the revision again instead of taking one the database no longer holds (Q-STOR-776).
 func (b *bumps) Checkpoint() func() {
-	rev, refs := maps.Clone(b.rev), maps.Clone(b.refs)
-	return func() { b.rev, b.refs = rev, refs }
+	rev, refs, marked := maps.Clone(b.rev), maps.Clone(b.refs), slices.Clone(b.marked)
+	return func() { b.rev, b.refs, b.marked = rev, refs, marked }
 }
 
 func bumpsOf(tx meta.Tx) *bumps {
@@ -58,6 +61,18 @@ func Holds(tx meta.Tx, pkg int64) bool {
 	_, locked := b.refs[pkg]
 	_, raised := b.rev[pkg]
 	return locked || raised
+}
+
+// TakeMarkedFetched returns the stored versions that the transaction's writers marked as holding fetched files (LinkItem of a Fetched
+// writer) since the last call.
+func TakeMarkedFetched(tx meta.Tx) []int64 {
+	b, ok := tx.Value(bumpsKey{}).(*bumps)
+	if !ok {
+		return nil
+	}
+	marked := b.marked
+	b.marked = nil
+	return marked
 }
 
 // Raised is called once for every package whose revision a transaction raised, at the
@@ -398,6 +413,8 @@ func (w *Writer) LinkItem(ctx context.Context, item, version int64, lead bool) e
 		if err := w.qs.MarkVersionFetched(ctx, version); err != nil {
 			return err
 		}
+		b := bumpsOf(w.tx)
+		b.marked = append(b.marked, version)
 	}
 	if lead {
 		if _, err := w.qs.SetLeadItem(ctx, q.SetLeadItemParams{ItemID: item, VersionID: version, Document: w.documents}); err != nil {

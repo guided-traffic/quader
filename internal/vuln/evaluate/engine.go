@@ -586,11 +586,12 @@ func findingOfAdvisory(list []*store.Finding, gone map[*store.Finding]bool, self
 }
 
 // resolve resolves findings of the version as the run read them and writes their history. A finding it leaves was written meanwhile, or
-// belongs to another stored row of the version. A job then judges the name again (run.again): the version, or what it is matched under, may
-// not be what the job read. The version of a commit and an image are what they were, so there the finding alone is read again.
+// belongs to another stored row of the version, or to one that a copy has brought fetched files into since. A job then judges the name again
+// (run.again): the version, or what it is matched under, may not be what the job read. The version of a commit and an image are what they
+// were, so there the finding alone is read again.
 func (r *run) resolve(ctx context.Context, v store.StoredVersion, read []store.ReadFinding, reason vuln.ResolvedReason) error {
 	for range transitionAttempts {
-		done, err := r.ev.Resolve(ctx, read, v.VersionID, reason)
+		done, err := r.ev.Resolve(ctx, read, v, reason)
 		if err != nil {
 			return err
 		}

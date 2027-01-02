@@ -1571,6 +1571,29 @@ func (q *Queries) VulnPruneClaimedMatches(ctx context.Context, arg VulnPruneClai
 	return err
 }
 
+const vulnRaiseOpenFindings = `-- name: VulnRaiseOpenFindings :exec
+UPDATE vuln_finding f
+   SET revision = f.revision + 1
+  FROM package_versions v
+  JOIN packages p ON p.id = v.package_id
+ WHERE v.id = ANY($1::bigint[])
+   AND f.repo_id = p.repo_id AND f.ecosystem = $2::text AND f.package_name = p.name AND f.version = v.version
+   AND f.status <> 'resolved'
+`
+
+type VulnRaiseOpenFindingsParams struct {
+	VersionIds []int64
+	Ecosystem  string
+}
+
+// The revision of the open findings of versions that hold fetched files from this transaction on (Q-VULN-15570): an evaluation that read
+// one before does not resolve it. A finding another transaction holds is waited for; one that is resolved by then stays as it is.
+// trash: the versions are those whose row the transaction wrote.
+func (q *Queries) VulnRaiseOpenFindings(ctx context.Context, arg VulnRaiseOpenFindingsParams) error {
+	_, err := q.db.Exec(ctx, vulnRaiseOpenFindings, arg.VersionIds, arg.Ecosystem)
+	return err
+}
+
 const vulnRecentFindingEvents = `-- name: VulnRecentFindingEvents :many
 SELECT seq::bigint AS seq, change::text AS change, extract(epoch FROM now() - at)::float8 AS age_seconds
   FROM vuln_finding_event
@@ -1775,8 +1798,8 @@ WITH old AS (
       JOIN (SELECT unnest($2::text[]::uuid[]) AS id, unnest($3::bigint[]) AS revision) h
         ON h.id = f.id AND h.revision = f.revision
      WHERE f.status <> 'resolved'
-       AND (f.version_id = $4::bigint
-            OR NOT EXISTS (SELECT 1 FROM package_versions pv WHERE pv.id = f.version_id AND pv.trashed_at IS NULL))
+       AND NOT EXISTS (SELECT 1 FROM package_versions pv WHERE pv.id = f.version_id AND pv.trashed_at IS NULL
+                          AND (pv.id <> $4::bigint OR pv.fetched <> $5::boolean))
        FOR UPDATE OF f
 )
 UPDATE vuln_finding f
@@ -1792,6 +1815,7 @@ type VulnResolveFindingsParams struct {
 	Ids       []string
 	Revisions []int64
 	VersionID int64
+	Fetched   bool
 }
 
 type VulnResolveFindingsRow struct {
@@ -1801,14 +1825,15 @@ type VulnResolveFindingsRow struct {
 
 // quader resolves findings: the previous status is kept in status_before_resolution. Only a finding that is not resolved yet
 // changes, so a batch retried after a lost commit changes nothing the second time. A finding is resolved only as the caller read it, at its
-// revision, and only where it points to the version the caller evaluated (0 for none) or to no stored one (R-VULN-011, Q-VULN-15540). The
-// old status is returned for the events.
+// revision, and only where it points to no stored version or to the one the caller evaluated (0 for none), which still says of fetched
+// files what the caller read (R-VULN-011, Q-VULN-15540, Q-VULN-15570). The old status is returned for the events.
 func (q *Queries) VulnResolveFindings(ctx context.Context, arg VulnResolveFindingsParams) ([]VulnResolveFindingsRow, error) {
 	rows, err := q.db.Query(ctx, vulnResolveFindings,
 		arg.Reason,
 		arg.Ids,
 		arg.Revisions,
 		arg.VersionID,
+		arg.Fetched,
 	)
 	if err != nil {
 		return nil, err

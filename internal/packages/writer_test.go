@@ -3,6 +3,7 @@ package packages
 import (
 	"encoding/json"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -47,6 +48,22 @@ func TestR_VULN_011_ATransactionHoldsThePackagesItsWritersLocked(t *testing.T) {
 	tx.Discard(mark)
 	if !Holds(tx, 1) || Holds(tx, 2) {
 		t.Errorf("after the rollback the packages 1 and 2 are held: %t, %t; want the first alone", Holds(tx, 1), Holds(tx, 2))
+	}
+}
+
+// TestR_VULN_011_AMarkedVersionIsTakenOnce: a version marked as holding fetched files is handed out once, and one marked inside a savepoint
+// that is rolled back not at all.
+func TestR_VULN_011_AMarkedVersionIsTakenOnce(t *testing.T) {
+	tx := &meta.TxState{}
+	if got := TakeMarkedFetched(tx); got != nil {
+		t.Errorf("a transaction without a writer marked %v", got)
+	}
+	bumpsOf(tx).marked = []int64{4}
+	mark := tx.Mark()
+	bumpsOf(tx).marked = append(bumpsOf(tx).marked, 5)
+	tx.Discard(mark)
+	if got, again := TakeMarkedFetched(tx), TakeMarkedFetched(tx); !slices.Equal(got, []int64{4}) || again != nil {
+		t.Errorf("taken are %v, then %v; want the version 4 once", got, again)
 	}
 }
 

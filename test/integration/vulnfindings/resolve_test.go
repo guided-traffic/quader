@@ -14,9 +14,11 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/apk"
 	"github.com/guided-traffic/quader/internal/formats/apk/apktest"
+	"github.com/guided-traffic/quader/internal/formats/pypi"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/evaluate"
+	"github.com/guided-traffic/quader/internal/vuln/store"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -58,14 +60,18 @@ func (e *env) linked(name string) string {
 
 // TestR_VULN_011_AJobResolvesOnlyWhatItJudged: a job resolves a finding as it read it, and of the version it evaluated. A version that is
 // stored again while the job runs, published, restored or with files of another origin, keeps its finding and its block. An advisory that
-// is withdrawn resolves its findings, also where a person changed one meanwhile and where one points to a row in the trash can. Data: five
-// apk packages of about 575 bytes, one npm tarball, about a dozen version rows, eight advisory rows.
+// is withdrawn resolves its findings, also where a person changed one meanwhile and where one points to a row in the trash can. A version of
+// one's own that a copied file of a remote joins keeps its finding too, whenever the job read it. Data: five apk packages of about 575 bytes,
+// six wheels and one npm tarball of a few hundred, about twenty version rows, eleven advisory rows.
 func TestR_VULN_011_AJobResolvesOnlyWhatItJudged(t *testing.T) {
 	const apkRepo = "apk-local"
 	e := newEnvSeeded(t, func(st *testenv.Stack) {
 		st.Repository(apkRepo, "local", "apk", `{"vulnerabilities":{"matchPublicAdvisories":"always"}}`)
+		st.Repository("pypi-local", "local", "pypi", `{"local":{"autoClaim":false}}`)
+		st.Repository("pypi-copies", "local", "pypi", `{"local":{"autoClaim":false}}`)
 	}, "web")
 	e.setComplete("Alpine", true)
+	e.setComplete("PyPI", true)
 	e.setComplete("npm", true)
 	alpine := evaluate.Options{Ecosystems: []evaluate.Ecosystem{{Name: "Alpine", Formats: []string{"apk"}, Adapter: apk.New(), Keys: evaluate.AlpineKeys}}}
 
@@ -152,6 +158,69 @@ func TestR_VULN_011_AJobResolvesOnlyWhatItJudged(t *testing.T) {
 		if got := e.linked(name); got != "blocked, the stored row" {
 			t.Errorf("after the job the finding is %q, want blocked, the stored row", got)
 		}
+	})
+
+	// joined is an own wheel under a blocked finding and a fetched wheel of its version in another repository; the returned function copies it.
+	const own = "pypi-local"
+	joined := func(e *env, name, advisory string) (copied func()) {
+		e.addAdvisory("PyPI", advisory, "", "vulnerability", "high")
+		e.addAffected("PyPI", advisory, 0, name, everyVersionRange, nil, true, nil)
+		e.uploadWheel(own, name, "1.0.1", "")
+		e.triage(own, name, "1.0.1", "confirmed", "blocked")
+		e.uploadWheel("pypi-copies", name, "1.0.1", "-1")
+		e.st.Exec(`UPDATE package_versions v SET arrived_by = 'copy', upstream = true, fetched = true FROM packages p JOIN repositories r ON r.id = p.repo_id
+			WHERE p.id = v.package_id AND r.key = 'pypi-copies' AND p.name = $1`, name)
+		return func() {
+			if a := e.st.Do(e.rep, http.MethodPost, "/api/v1/projects/it/repositories/pypi-copies/packages/"+name+"/versions/1.0.1/copy", e.adm,
+				map[string]any{"target": "it/" + own}); a.Status != http.StatusOK {
+				e.t.Errorf("the copy: %d %s", a.Status, a.Body)
+			}
+		}
+	}
+	blockedJoined := func(e *env, name string) {
+		e.t.Helper()
+		if got := e.st.Text(`SELECT f.status || COALESCE(' ' || f.resolved_reason, '') || CASE WHEN v.fetched THEN ', fetched files' ELSE '' END FROM vuln_finding f
+			JOIN repositories r ON r.id = f.repo_id JOIN package_versions v ON v.id = f.version_id WHERE r.key = $1 AND f.package_name = $2`, own, name); got != "blocked, fetched files" {
+			e.t.Errorf("the finding is %q, want blocked, of a version with fetched files", got)
+		}
+		file := strings.ReplaceAll(name, "-", "_") + "-1.0.1-1-py3-none-any.whl"
+		if a := e.st.Do(e.rep, http.MethodGet, "/api/pypi/it/"+own+"/packages/"+name+"/"+file, e.adm, nil); a.Status != http.StatusForbidden ||
+			!strings.Contains(string(a.Body), "vulnerability_blocked") {
+			e.t.Errorf("the download of the copied wheel answers %d, want 403 vulnerability_blocked", a.Status)
+		}
+	}
+	for _, c := range []struct{ when, name, advisory, at string }{
+		{"before the findings were read", "acme-joined-before", "GHSA-aaaa-aaaa-1561", "VulnFindingsOfRepoNames"},
+		{"after the findings were read", "acme-joined-after", "GHSA-aaaa-aaaa-1562", "VulnResolveFindings"},
+	} {
+		t.Run("R_VULN_011 a version a copied file joins "+c.when, func(t *testing.T) {
+			e := e.at(t)
+			tr := &atStatement{}
+			tr.before(c.at, joined(e, c.name, c.advisory))
+			e.runRescan(own, evaluate.Options{
+				Ecosystems: []evaluate.Ecosystem{{Name: "PyPI", Formats: []string{"pypi"}, Adapter: pypi.New()}},
+				Claims:     ownClaim{"it/" + own, e.st.Number(`SELECT id FROM repositories WHERE key = $1`, own)},
+			}, tr)
+			blockedJoined(e, c.name)
+		})
+	}
+
+	t.Run("R_VULN_011 a version a copied file joins while the finding is resolved", func(t *testing.T) {
+		e := e.at(t)
+		const name = "acme-joined-wait"
+		copied := joined(e, name, "GHSA-aaaa-aaaa-1563")
+		_, db := e.serviceDB(evaluate.Options{}, nil)
+		of := ` FROM vuln_finding f JOIN repositories r ON r.id = f.repo_id WHERE r.key = $1 AND f.package_name = $2`
+		read := store.ReadFinding{ID: e.st.Text(`SELECT f.id::text`+of, own, name), Revision: e.st.Number(`SELECT f.revision`+of, own, name)}
+		v := store.StoredVersion{VersionID: e.st.Number(`SELECT f.version_id`+of, own, name)}
+		e.whileOpen(db, func(ctx context.Context, ev *store.Eval) error {
+			done, err := ev.Resolve(ctx, []store.ReadFinding{read}, v, vuln.ResolvedNoLongerAffected)
+			if err == nil && len(done) != 1 {
+				err = fmt.Errorf("%d findings resolved, want 1", len(done))
+			}
+			return err
+		}, `-- name: VulnRaiseOpenFindings :`, copied)
+		blockedJoined(e, name)
 	})
 
 	t.Run("R_VULN_011 a withdrawn advisory, nothing beside the job", func(t *testing.T) {

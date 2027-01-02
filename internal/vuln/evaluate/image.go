@@ -128,7 +128,7 @@ func (s *Service) ResolveImageFindings(ctx context.Context, tx meta.Tx, gone []s
 	if err != nil {
 		return err
 	}
-	done, err := ev.Resolve(ctx, gone, 0, vuln.ResolvedVersionRemoved)
+	done, err := ev.Resolve(ctx, gone, store.StoredVersion{}, vuln.ResolvedVersionRemoved)
 	if err != nil {
 		return err
 	}

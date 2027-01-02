@@ -16683,10 +16683,24 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Integration, `vulnfindings` | `TestR_VULN_011_AJobResolvesOnlyWhatItJudged`, eight cases on one stack | 1.6 s, 1 s of it past the stack | five apk packages of about 575 bytes, one npm tarball, about a dozen version rows, eight advisories | the `integration` leg 2 s |
+| Integration, `vulnfindings` | `TestR_VULN_011_AJobResolvesOnlyWhatItJudged`, eight of its eleven cases on one stack | 1.6 s, 1 s of it past the stack | five apk packages of about 575 bytes, one npm tarball, about a dozen version rows, eight advisories | the `integration` leg 2 s |
 | Integration, `vulnfindings` | `TestR_VULN_012_AMergeTakesTheStatusTheFindingHas` | 0.7 s | one version row, two advisories | the `integration` leg 1 s |
 
 A rescan of one package with one finding that it resolves runs 14 statements, as many as a resolve by id alone
 ([Q-VULN-15540](../spec/vulnerability-scanning.md#q-vuln-15540--a-job-evaluates-a-name-again-when-a-finding-it-would-resolve-was-written-meanwhile)).
 
 With 25 formats the same: the resolve is one for every format, and the apk cases stand for the formats matched by their files' packages.
+
+## 1138. What the cases of a copied file that joins a version beside a job add (SRF-FETCHEDMARK-1, 2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnfindings` | three cases more of `TestR_VULN_011_AJobResolvesOnlyWhatItJudged`, on its stack | 0.5 s | six wheels of a few hundred bytes, two repositories, three advisories | the `integration` leg 1 s |
+| Unit, `internal/packages` | `TestR_VULN_011_AMarkedVersionIsTakenOnce` | milliseconds | none | `test` nothing |
+
+A copy that marks a stored version runs one statement more, in the round trip of its evaluation; a job and any other copy run as many
+as before ([Q-VULN-15570](../spec/vulnerability-scanning.md#q-vuln-15570--a-job-resolves-a-finding-only-while-its-version-holds-the-files-it-read-fetched-or-not)).
+
+With 25 formats the same: the mark and the resolve are one for every format.

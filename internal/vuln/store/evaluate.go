@@ -411,9 +411,10 @@ type ReadFinding struct {
 	Revision int64
 }
 
-// Resolve resolves with a reason the findings that are not resolved yet, still have the revision that was read, and point to the version the
-// caller evaluated (0 for none) or to no stored one; the findings it changed are returned.
-func (e *Eval) Resolve(ctx context.Context, read []ReadFinding, versionID int64, reason vuln.ResolvedReason) ([]Resolved, error) {
+// Resolve resolves with a reason the findings that are not resolved yet, still have the revision that was read, and point to no stored version
+// or to the one the caller evaluated as it read it, with fetched files or without (the zero value for none); the findings it changed are
+// returned.
+func (e *Eval) Resolve(ctx context.Context, read []ReadFinding, v StoredVersion, reason vuln.ResolvedReason) ([]Resolved, error) {
 	if len(read) == 0 {
 		return nil, nil
 	}
@@ -421,7 +422,9 @@ func (e *Eval) Resolve(ctx context.Context, read []ReadFinding, versionID int64,
 	for i, f := range read {
 		ids[i], revisions[i] = f.ID, f.Revision
 	}
-	rows, err := e.qs.VulnResolveFindings(ctx, q.VulnResolveFindingsParams{Ids: ids, Revisions: revisions, VersionID: versionID, Reason: string(reason)})
+	rows, err := e.qs.VulnResolveFindings(ctx, q.VulnResolveFindingsParams{
+		Ids: ids, Revisions: revisions, VersionID: v.VersionID, Fetched: v.Fetched, Reason: string(reason),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("resolve findings: %w", err)
 	}
@@ -430,6 +433,12 @@ func (e *Eval) Resolve(ctx context.Context, read []ReadFinding, versionID int64,
 		out[i] = Resolved{ID: r.ID, Old: vuln.Status(r.OldStatus)}
 	}
 	return out, nil
+}
+
+// RaiseOpenFindings raises the revision of the open findings of the versions, so that an evaluation that read one before does not resolve it
+// (Q-VULN-15570).
+func (e *Eval) RaiseOpenFindings(ctx context.Context, ecosystem string, versionIDs []int64) error {
+	return e.qs.VulnRaiseOpenFindings(ctx, q.VulnRaiseOpenFindingsParams{Ecosystem: ecosystem, VersionIds: versionIDs})
 }
 
 // FindingsOfVersions returns the ids of the findings of the versions, resolved ones too.

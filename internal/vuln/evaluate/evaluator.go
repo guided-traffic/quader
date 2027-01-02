@@ -84,7 +84,15 @@ func (s *Service) OnVersionCommitted(ctx context.Context, tx meta.Tx, c vuln.Com
 	// replica's snapshot, claim index and state cache load through the pool on a miss, so they are not read.
 	started := time.Now()
 	var rd commitReads
-	if err := ev.Pipeline(ctx, rd.steps(ctx, tx, eco, c)...); err != nil {
+	steps := rd.steps(ctx, tx, eco, c)
+	if c.Copied {
+		// A version that holds fetched files from this copy on is matched whatever a claim says: a job that read it before resolves none of
+		// its open findings (Q-VULN-15570). The raise goes first, so the reads see what such a job resolved until then.
+		if joined := packages.TakeMarkedFetched(tx); len(joined) > 0 {
+			steps = slices.Insert(steps, 0, func(e *store.Eval) error { return e.RaiseOpenFindings(ctx, eco.Name, joined) })
+		}
+	}
+	if err := ev.Pipeline(ctx, steps...); err != nil {
 		return err
 	}
 	err = s.evaluateCommit(ctx, tx, ev, eco, c, &rd, started)
