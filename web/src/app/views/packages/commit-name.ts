@@ -73,13 +73,25 @@ export function commitParts(
     const today = isToday(committedAt, { now });
     const sentence = (dated: string): string => {
       if (said !== '') return $localize`:@@pkg.commit.summary:${said}:summary:, ${dated}:date:`;
-      return today ? $localize`:@@pkg.commit.today:Commit from ${dated}:today:` : $localize`:@@pkg.commit.of:Commit from ${dated}:date:`;
+      return today ? $localize`:@@pkg.commit.today:Commit from ${dated}:today:` : commitFrom(dated);
     };
     return timed(committedAt, sentence, now);
   }
   if (said !== '') return plain(said);
-  if (!hasTime(storedAt)) return plain($localize`:@@pkg.commit.plain:Commit`);
+  if (!hasTime(storedAt)) return plain(plainCommit());
   return timed(storedAt, (stored) => $localize`:@@pkg.commit.stored:Commit stored ${stored}:date:`, now);
+}
+
+const commitFrom = (dated: string): string => $localize`:@@pkg.commit.of:Commit from ${dated}:date:`;
+const plainCommit = (): string => $localize`:@@pkg.commit.plain:Commit`;
+
+/**
+ * A deleted commit's name in the trash can (R-UI-283): by its time in full, "Commit from 02.01.2027 04:25:33 (Sat.)", also on the
+ * reader's today, since its branches may name another commit now and two commits of one minute stand there beside each other; "Commit"
+ * without a time.
+ */
+export function deletedCommitName(committedAt: string | null | undefined): string {
+  return hasTime(committedAt) ? commitFrom(formatTime(committedAt)) : plainCommit();
 }
 
 /** A commit's name as one text (commitParts): a title, a cell of another list, a report. */

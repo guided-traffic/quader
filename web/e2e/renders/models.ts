@@ -621,6 +621,8 @@ async function seedDeletedModels(ctx: APIRequestContext, project: string, token:
   await commit(deletedModel.sketch, 'Try one layer', 1);
   draftCommit = await commit(deletedModel.id, 'Try two layers', 2);
   await commit(deletedModel.id, 'Try three layers', 3);
+  // In the next second, as a person's commits are: the trash can tells two commits of one model by their time.
+  await new Promise((r) => setTimeout(r, 1000));
   await commit(deletedModel.id, 'Try four layers', 4);
 }
 

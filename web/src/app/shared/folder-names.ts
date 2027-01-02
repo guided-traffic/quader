@@ -1,5 +1,5 @@
 import type { PackageVersionRef } from '../api/packages-api';
-import { commitName } from '../views/packages/commit-name';
+import { commitName, deletedCommitName } from '../views/packages/commit-name';
 import { MODEL_FORMAT } from '../views/packages/model-commit';
 import { fileTitle, isImageFile, pathWords } from './blob-name';
 import { formatTime } from './time-format';
@@ -125,7 +125,12 @@ export function itemTitle(item: { readonly path: string; readonly label?: string
   const f = commit ?? hashFolder(item.path, format);
   if (!f) return pathWords(item.path);
   const folder = 'commit' in f ? `${f.id}, ${commitWords(names.find((n) => n.path === f.folder))}` : fileTitle(f.folder, folderLabel(f, names), format);
-  return f.within ? $localize`:@@folder.within:${f.within}:name: in ${folder}:folder:` : folder;
+  return inFolder(f.within, folder);
+}
+
+/** What lies in a folder by its name there and the folder's words; the folder's alone where `within` is ''. */
+function inFolder(within: string, folder: string): string {
+  return within ? $localize`:@@folder.within:${within}:name: in ${folder}:folder:` : folder;
 }
 
 /**
@@ -167,16 +172,16 @@ function storedFolder(path: string, format: string | null): CommitFolder | HashF
  * A path as a list names it that carries no names of the folders (the audit log, a deletion's files, a find's): what lies in a commit's
  * folder by its name there and the model, "config.json in acme/tiny, Commit", what lies in a revision's by its name and the recipe,
  * "export/conanfile.py in acme/1.0.0", "conaninfo.txt in Package of acme/1.0.0"; any other by {@link pathWords}. `at` is the time of that
- * commit or revision where the list has it, which tells it from the others. The `format` is null where the list does not say it, it is not
- * read yet or the repository is gone. The hashes are {@link pathHashes}.
+ * commit or revision where the list has it (a deletion's files), written in full, which tells it from the others.
+ * The `format` is null where the list does not say it, it is not read yet or the repository is gone. The hashes are {@link pathHashes}.
  */
 export function storedPathWords(path: string, format: string | null = null, at?: string | null): string {
   const f = storedFolder(path, format);
   if (!f) return pathWords(path);
-  if ('commit' in f) return itemTitle({ path, pathNames: at ? [{ path: f.folder, committedAt: at }] : [] }, MODEL_FORMAT);
+  if ('commit' in f) return inFolder(f.within, `${f.id}, ${deletedCommitName(at)}`);
   if (at) return itemTitle({ path, pathNames: [{ path: f.folder, revisedAt: at }] }, 'conan');
   const folder = fileTitle(f.folder, f.pkg || f.within ? null : $localize`:@@trash.part.conan-recipe:Recipe revision`, 'conan');
-  return f.within ? $localize`:@@folder.within:${f.within}:name: in ${folder}:folder:` : folder;
+  return inFolder(f.within, folder);
 }
 
 /** The hashes of the folders a stored path names or lies in, each a detail with its copy action: a commit, a recipe revision, a package. */

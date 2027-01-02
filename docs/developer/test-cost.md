@@ -16461,8 +16461,8 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Web unit | a case each of `trash-model.spec.ts`, `audit-labels.spec.ts` and `search-files.spec.ts` | 0.1 s together | strings | none measurable |
+| Web unit | two cases of `trash-model.spec.ts`, one each of `audit-labels.spec.ts` and `search-files.spec.ts` | 0.1 s together | strings | none measurable |
 | Integration | `conanlocal`, `huggingfacelocal`: a read of a deletion's files in the cases of the deletes | milliseconds | none | none measurable |
-| Render | `trash-conan` (a second picture), `admin-audit-conan` (three), English and German | about 10 s in each language | one binary more in the seed, under 1 KB | none: the render job alone |
+| Render | `trash-conan` (a second picture), `admin-audit-conan` (three), English and German | about 10 s in each language, and 1 s of the seed between two commits | one binary more in the seed, under 1 KB | none: the render job alone |
 
 With 25 formats the same: two formats name folders by a hash.

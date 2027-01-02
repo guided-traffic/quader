@@ -4,6 +4,8 @@ import { hashFolderOf, pathHashes, storedPathWords } from '../../../shared/folde
 import { formatTime } from '../../../shared/time-format';
 import { VersionWords, versionWords } from '../../../shared/upstream-downloads/download-subject';
 import { HashFact } from '../../../shared/ui/hash-details';
+import { deletedCommitName } from '../../../views/packages/commit-name';
+import { MODEL_FORMAT } from '../../../views/packages/model-commit';
 
 /*
  * The pure part of the trash screens (api-and-ui.md R-UI-014, Q-UI-2076): what a deletion is named by, how long it is kept, what a
@@ -12,16 +14,17 @@ import { HashFact } from '../../../shared/ui/hash-details';
 
 const DAY_MS = 86_400_000;
 
-/** The version a deletion took as a person reads it, and the hash it is written as. */
+/** The version a deletion took as a person reads it, a model's commit by its time in full, and the hash it is written as. */
 function versionOf(op: Pick<TrashOperation, 'format' | 'version' | 'committedAt'>): VersionWords {
-  return versionWords(op.format, { version: op.version ?? '', committedAt: op.committedAt });
+  const words = versionWords(op.format, { version: op.version ?? '' });
+  return words.hash && op.format === MODEL_FORMAT ? { ...words, text: deletedCommitName(op.committedAt) } : words;
 }
 
 /**
  * What a deletion is named by (Q-UI-2076, R-UI-283): the version it took, "lib 4.3", a model's commit by its time, "acme/tiny, Commit from
- * 03.12.2026 10:00", since its branches may name another commit now; the package alone where its files are one package's and name no
- * version (an image without a tag); otherwise the path the person named, a file named by its digest by the image it belongs to ("Manifest
- * of image web/app"). Never a hash: it stands in the row's details ({@link deletionHashes}).
+ * 03.12.2026 10:00:00 (Thu.)", since its branches may name another commit now; the package alone where its files are one package's and
+ * name no version (an image without a tag); otherwise the path the person named, a file named by its digest by the image it belongs to
+ * ("Manifest of image web/app"). Never a hash: it stands in the row's details ({@link deletionHashes}).
  */
 export function deletionName(op: Pick<TrashOperation, 'format' | 'package' | 'version' | 'path' | 'label' | 'committedAt'>): string {
   if (op.package && op.version) {
@@ -51,7 +54,7 @@ export function entryHashes(op: Pick<TrashOperation, 'format'>, path: string): r
  * A file of a deletion as its details name it: by its path below the deleted folder, by its name where the deletion was the file, and a
  * file named by its digest by the image it belongs to (R-UI-283), an image's tag (`<image>/_tags/<tag>`) by its tag and image, a file of a
  * commit or a revision that is not the deleted folder's own by its name there and the time of it (`at`), "config.json in acme/tiny, Commit
- * from 03.12.2026 10:00", and a file its upstream names by a content address by its `label` (Q-UI-2625).
+ * from 03.12.2026 10:00:00 (Thu.)", and a file its upstream names by a content address by its `label` (Q-UI-2625).
  */
 export function entryName(op: Pick<TrashOperation, 'format' | 'path'>, path: string, label?: string, at?: string | null): string {
   if (label) return fileTitle(path, label);

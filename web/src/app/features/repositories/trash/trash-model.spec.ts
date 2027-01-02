@@ -26,7 +26,7 @@ describe('The trash model', () => {
     const commit = '9a04e1'.repeat(6) + 'beef';
     const path = `models/acme/tiny/${commit}`;
     const op = { format: 'huggingface', package: 'acme/tiny', version: commit, path, committedAt: '2026-12-03T10:00:00Z' };
-    const shown = formatTime(op.committedAt, { part: 'stamp' });
+    const shown = formatTime(op.committedAt);
     expect(deletionName(trashOperation(op))).toBe(`acme/tiny, Commit from ${shown}`);
     expect(deletionName(trashOperation({ ...op, committedAt: null }))).toBe('acme/tiny, Commit');
     expect(deletionHashes(trashOperation(op))).toEqual([expect.objectContaining({ value: commit })]);
@@ -39,6 +39,18 @@ describe('The trash model', () => {
     expect(entryName(whole, `${path}/onnx/model.onnx`)).toBe('onnx/model.onnx in acme/tiny, Commit');
     // With the time of its own commit, which tells it from the same file of another commit.
     expect(entryName(whole, `${path}/onnx/model.onnx`, undefined, op.committedAt)).toBe(`onnx/model.onnx in acme/tiny, Commit from ${shown}`);
+  });
+
+  it('R-UI-283 two commits of one minute read differently in the trash can: their time stands in full, with its seconds', () => {
+    const [first, second] = ['a1'.repeat(20), 'b2'.repeat(20)];
+    const times = ['2027-01-02T04:25:07Z', '2027-01-02T04:25:33Z'] as const;
+    const op = { format: 'huggingface', package: 'acme/tiny', path: 'models/acme/tiny' };
+    expect([first, second].map((version, i) => deletionName(trashOperation({ ...op, version, committedAt: times[i] })))).toEqual(
+      times.map((at) => `acme/tiny, Commit from ${formatTime(at)}`),
+    );
+    const files = [first, second].map((commit, i) => entryName(op, `${op.path}/${commit}/labels.json`, undefined, times[i]));
+    expect(files).toEqual(times.map((at) => `labels.json in acme/tiny, Commit from ${formatTime(at)}`));
+    expect(new Set(files).size).toBe(2);
   });
 
   it('R-UI-283 a file of a deleted Conan version is named by its name, the recipe and its revision\'s time, and the hashes are details', () => {
