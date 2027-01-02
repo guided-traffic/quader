@@ -2918,7 +2918,7 @@ item's answer in the browser), the search's results for `upstream` (`search-syst
 
 The settings page of the malware scanning in the admin area (R-MAL-023), the page **Malware** under Security audit (`/security/malware`, Q-UI-1005) with the release
 (R-MAL-025), the fact of a file and the banner of a version (R-MAL-024) and a repository's section **Malware scan** (R-MAL-020). The
-files, the decisions and the tests are on [malware.md](malware.md#the-screens-package-4). Two things the rest of the app does with
+files, the decisions and the tests are on [malware.md](malware.md#the-screens). Two things the rest of the app does with
 them: the side bar's entry and the repository's section read `getMalwareSwitch` once per page load through `MalwareSwitchStore` and
 are hidden until it answers that the scanning is on (Q-UI-874), and the malware finds are a page of their own under the side bar's
 **Security audit**, beside the security dashboard and the signatures (Q-UI-1005). The settings page reads the scan controller through
