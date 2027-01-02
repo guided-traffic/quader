@@ -39,8 +39,6 @@ Select **Vulnerabilities** in a project's side bar.
 | **Filter findings**, **Filters** | Search name, identifier, summary or CVE; by severity, status, repository, format, advisory or alias, fix, block and dates |
 | **Export CSV** | The current filter's rows, CVEs included; refused above the size bound |
 
-A link keeps filters, sort and period.
-
 A finding's page shows its history and the advisory (aliases, CVEs, CVSS vector, affected ranges, references, source, licence),
 rendered inert. **Where else is it used?** lists its findings you may read. An advisory without one opens only if you read every
 repository.
@@ -69,8 +67,6 @@ earlier status returns, a block included; the history says **Dismissal ended**. 
 > **Block downloads** refuses the version with `403` in that repository and the virtual repositories over it.
 > A malicious package is blocked without triage; dismissing its finding lifts the block.
 
-Changing a finding changed meanwhile is refused; the page shows its state.
-
 ## Grades
 
 A version shows a **grade**: a shield with a letter, the number of open findings and how many have a fix, such as **E · 1,145 findings
@@ -96,11 +92,9 @@ A version shows a **grade**: a shield with a letter, the number of open findings
 **No packages found**: often an image of one program, of which the scan says nothing; **C** past its OS's end of life. It can be pulled.
 
 An unchecked format keeps N/A, with **runtime end of life** beside it once that ended: Ansible's `requires_ansible`, Helm's
-`kubeVersion`, Terraform's `required_version`, Conda's Python. A NuGet target such as `net6.0` whose release ended runs on .NET 10,
-uncapped; its card says so.
+`kubeVersion`, Terraform's `required_version`, Conda's Python.
 
-An image's details name the scanner, its version, the scan's database and today's, and **How current** it is: its oldest
-platform scan decides. A package's grade is computed from today's advisories.
+An image's details name the scanner, its version and database, and **How current** the scan is. A package's grade is computed from today's advisories.
 A version in several repositories shows the worst grade, a package in a list its latest version's.
 
 ## A version's tab Vulnerabilities

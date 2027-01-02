@@ -18,12 +18,8 @@ A signed version carries a badge, files in their facts.
 | **Signed** | No anchor knows the signer or its key (**signer not trusted**), an administrator blocked it (**signer blocked**), or the signature **expired** |
 | **Invalid signature** | The only signatures do not match the content or the named publisher |
 
-Otherwise: **Not checked yet**, **Could not be checked** (retried daily), **Scheme not supported**, **Weak signature algorithm**,
-**Not verified: files without a signature** or **No signature**. What Quader cannot read is **Not verified: unknown version** (or key:
-**Verifier's note**), **Not verified: too large** (signature or artifact) or **Signature could not be read**. A registry's signature
-(**Registry signature verified**) or a receipt alone reads **No signature of the publisher**.
-
-After a remote's **Upstream keys** change, unmatched signatures are checked again; matched ones stay.
+Otherwise the words say why there is none, such as **Not checked yet**, **Could not be checked** (retried daily), **Scheme not supported** or
+**No signature**. A registry's signature (**Registry signature verified**) or a receipt alone reads **No signature of the publisher**.
 
 The tab **Signatures** names the origin, to your company the uploader and a block's reason, and each signature's signer, time, certificate, anchor and CI job
 (**Published from**). A virtual repository lists each readable member.
@@ -58,7 +54,7 @@ something asks first, with numbers. Managers and settings readers see the accept
 A refused download gets `signature_not_verified`; the version's page shows why, tab **Files** says **Refused here**.
 An unsigned Ansible collection offers publishers **Add signature**. Images are decided
 per platform, a passing one served by digest. During a check the client retries.
-An image's pushers may read it unsigned to sign it, audited. Holders of `vulnerabilities:triage` can
+An image's pushers may read it unsigned to sign it. Holders of `vulnerabilities:triage` can
 **Release for this repository** with a reason, valid until withdrawn, even with its signer blocked.
 
 ## Under Security audit
@@ -89,8 +85,7 @@ cosign verify-attestation --trusted-root root.json \
   quader.example.com/web/docker-local/app@sha256:<digest>
 ```
 
-No log entry or timestamp, hence `--insecure-ignore-…`. Under
-[exposure rules](../operate/endpoints.md#exposure-rules), a virtual repository shows it only if a rule names the local one too.
+No log entry or timestamp, hence `--insecure-ignore-…`.
 
 A copied or promoted image gets its own receipt; a move deletes the source's. Verify its origin at the source. Pin
 `predicate.repository` in your `--policy`: clients can push another repository's receipt.
@@ -123,10 +118,9 @@ cosign 3 with your CA's certificate writes a format neither `cosign verify` nor 
 
 **Project owners may add trust anchors for their project** (off by default): under
 **Settings › Trust anchors**, at most 32. They judge the project's repositories and its virtual
-repositories' members, from when listed or moved in. With chosen anchors, its timestamping authority counts for its
-own anchors only (for others: an administrator's).
+repositories' members, from when listed or moved in.
 **Block signer** (fingerprint, key ID or issuer and serial as under **Key identifiers**, or identity; with reason) makes its signatures
-**Signed · signer blocked**. **Withdraw these releases** covers its artifacts. Removing an anchor, blocking a signer or switching project anchors off counts refusals first.
+**Signed · signer blocked**. Removing an anchor, blocking a signer or switching project anchors off counts refusals first.
 Ending a timestamping authority [holds downloads](../operate/limitations.md#a-timestamping-authority-that-ends) for minutes.
 
 ## Signing identity
@@ -147,7 +141,6 @@ meanwhile stay unsigned until it is on.
 
 The public Sigstore root and npm's keys refresh daily (**Checked**: last success); offline the release's snapshot holds.
 [`signatures.trust_root.url`](../reference/configuration.md#signatures) names a mirror.
-**Last failure** about older metadata: the mirror lags, the root stays.
 **Out of use since a restore**: retried hourly; [what ends it](../operate/limitations.md#trust-anchors-after-a-restore).
 
 ## Signatures of a remote's content

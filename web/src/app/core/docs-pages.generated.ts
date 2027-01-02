@@ -354,7 +354,6 @@ export interface DocPages {
   'security/remote-curation':
     | 'allow-and-block'
     | 'ask-for-a-package'
-    | 'npm-tags'
     | 'the-tab-upstream'
     | 'what-a-remote-repository-delivers'
     | 'what-your-client-shows-when-the-rules-refuse'

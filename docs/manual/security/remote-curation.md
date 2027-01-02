@@ -61,9 +61,6 @@ refused package counts as not found in that member.
 > refused. A virtual repository over one lists only what the rules deliver, from its next build on. A folder whose build fails
 > keeps its last list until it builds again; a refused package is not delivered, whatever a list names.
 
-With the checksum policy `ignore` or `pass-through`, a remote that stores no packages decides an RPM or a Debian package by the
-upstream's list alone: Quader does not check the file against it.
-
 Before **Only what is allowed** is saved, Quader offers, ticked, to allow every stored package no rule allows.
 Back to **Everything except what is blocked**, the allow rules stay.
 
@@ -96,13 +93,8 @@ Terraform, Go, Maven, PyPI, Ollama, ghcr.io and GitLab answer no search, so the 
 | **Search … on** *the registry's site* | Opens the registry's search in a new tab with your text, unless a block or claim protects a name here |
 | **How to find a package's name** | Where the site shows the name, and the forms with an example each |
 | "The upstream has no package named …" | The registry lacks it: check the name there |
-| "The lookup does not read this name" | The name has none of the forms listed |
 | "Quader has not read a package index …" | Debian, RPM, Alpine: click **Read the package index of …**, or a client's install reads one |
 | "Reading the package index of … failed" | The lookup left that index out: **Try again** reads it |
-
-### npm tags
-
-An npm tag such as `latest` stands as a badge on its version's row; **Filter versions and npm tags** finds it.
 
 ## Ask for a package
 
@@ -134,7 +126,7 @@ The client gets `403` with the code `not_allowed_in_repository` and a text that 
 where to ask: `left-pad any version is not allowed in web/npmjs: this repository delivers only what is allowed. Ask
 for it at https://quader.example.com/ui/projects/web/repositories/npmjs/upstream?name=left-pad`.
 
-A refusal is never cached: an allow reaches every client within seconds, through a Bastion too. Measured on 2026-11-24:
+A refusal is never cached: an allow reaches every client within seconds, through a Bastion too:
 
 | Client | Prints | Exit |
 |---|---|---|
