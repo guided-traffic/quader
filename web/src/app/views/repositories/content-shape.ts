@@ -64,7 +64,7 @@ export interface ContentShape {
 /**
  * Why the versions of a format are not checked for vulnerabilities (Q-UI-1244), the reason of each format that is not: an Ansible
  * collection has no public advisory source that lists it by version (Q-ANS-15, H-841); a file has no package identity an advisory could
- * name; a Terraform module has no advisory source that names it (formats/terraform.md Q-TF-17); nor has a Hugging Face model
+ * name; a Terraform module or provider has no advisory source that names it (formats/terraform.md Q-TF-17); nor has a Hugging Face model
  * (formats/huggingface.md, no vulnerability matching in L1), nor an Ollama model, which never goes to the image scanner (formats/ollama.md
  * R-OLL-017); nor a Helm chart, whose vulnerabilities are its images' (formats/helm.md R-HELM-022); nor a conda package, which OSV has no ecosystem of
  * (formats/conda.md Q-CONDA-19), nor a Conan package (Q-CONAN-32). A Debian package is matched against
@@ -79,7 +79,7 @@ export function notScannedText(format: string | null | undefined): string {
     case 'generic':
       return $localize`:@@repo.content.no-scanning.generic:Files are not checked for vulnerabilities: a file has no package name and version that an advisory could name.`;
     case 'terraform':
-      return $localize`:@@repo.content.no-scanning.terraform:Modules are not checked for vulnerabilities: no public advisory source lists Terraform modules by version.`;
+      return $localize`:@@repo.content.no-scanning.terraform:Modules and providers are not checked for vulnerabilities: no public advisory source lists them by version.`;
     case 'huggingface':
       return $localize`:@@repo.content.no-scanning.huggingface:Models and datasets are not checked for vulnerabilities: no public advisory source lists them by commit.`;
     case 'ollama':

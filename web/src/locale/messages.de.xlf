@@ -126669,8 +126669,8 @@
         <note category="location">src/app/views/repositories/content-shape.ts:82</note>
       </notes>
       <segment>
-        <source>Modules are not checked for vulnerabilities: no public advisory source lists Terraform modules by version.</source>
-        <target>Module werden nicht auf Schwachstellen geprüft: Keine öffentliche Advisory-Quelle führt Terraform-Module nach Version.</target>
+        <source>Modules and providers are not checked for vulnerabilities: no public advisory source lists them by version.</source>
+        <target>Module und Provider werden nicht auf Schwachstellen geprüft: Keine öffentliche Advisory-Quelle führt sie nach Version.</target>
       </segment>
     </unit>
     <unit id="repo.content.no-scanning.huggingface">

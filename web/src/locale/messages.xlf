@@ -112764,7 +112764,7 @@
         <note category="location">src/app/views/repositories/content-shape.ts:82</note>
       </notes>
       <segment>
-        <source>Modules are not checked for vulnerabilities: no public advisory source lists Terraform modules by version.</source>
+        <source>Modules and providers are not checked for vulnerabilities: no public advisory source lists them by version.</source>
       </segment>
     </unit>
     <unit id="repo.content.no-scanning.huggingface">
