@@ -45,10 +45,10 @@ an attacker who controls one of the inputs gains. The mechanics are in
 | Virtual repositories | `read` on the virtual repository is a gate, not a source of content rights. The gate is decided on the virtual repository with no package and no path, so a package or path pattern would narrow nothing there: a policy whose every selector names only virtual repositories (a key of one, or `@any-virtual`) and that carries one is refused with 422 `not_for_kind`, and a limit to some packages goes on a policy of the members (Q-AUTHZ-452). A policy stored before the rule still loads; its patterns never narrowed, so its decisions are unchanged. A member is decided on the request's coordinate; for a document the format filters by name (a Conda index, a Cargo search, a Helm index, RubyGems' `versions`, `names` and specs files, an Ansible remote's API root, role lookup and role search) anywhere in the member, so a caller whose grants name packages uses it and is shown its names alone ([Q-AUTHZ-456](../spec/authorization.md#q-authz-456--a-virtuals-member-is-decided-anywhere-in-it-for-a-document-the-format-filters-by-name)); a signed index of Debian, RPM or apk stays refused to it (H-4174) | `evaluate`, [validate.go](../../internal/authz/validate.go) (`virtualPatternFields`), [virtual/engine.go](../../internal/virtual/engine.go) (`memberCoordinate`) |
 | Virtual repositories at `/files/` | A file read through a virtual repository is decided on the member that stores it, as a read through the virtual repository (the coordinate's `Addressed`): a caller who may read the virtual repository and not the member gets the `404` of a missing file, and the member's format, gates and delivery rules decide as at the member. Where the member does not serve the file, the next one that stores it is decided the same way, by the walk of the format's address; malware, a vulnerability block, a signature gate and a pending check end it (storage.md Q-STOR-795, Q-STOR-21500, `TestR_STOR_012_AFilesReadOfAPackageVirtualRepositoryServesItsMembersFile`) | [files/properties.go](../../internal/files/properties.go) (`servingMember`, `mayReadThrough`), [files/download.go](../../internal/files/download.go) (`memberWalk`) |
 | Populate check | Bringing new content into a remote cache needs `read` plus the repository's `cacheFillAction`; the session cookie never populates, so a link or an image in another site cannot make an administrator's browser fill a frozen mirror (a screen's renewal asks the check without that refusal, [Q-REPO-626](../spec/repositories-and-proxy.md#q-repo-626--a-screens-refresh-asks-the-remotes-populate-check-without-the-session-cookies-refusal): through it a cross-site request can cause one revalidation, conditional where the copy has a validator, of each page of the package or version the remote already stores past its period, at most once per page, replica and 30 s pause, and never a new fill: a page the remote does not store is not read, not even one the renewed page links to; the renewed page's fill queues what every fill of it queues, such as npm's keys and OCI's signatures); an endpoint with `cache_fill: false` refuses every subject, the setting travelling in the subject so a collapsed or fanned-out decision keeps it; a Conda remote's index or shard asked by a caller whose read depends on the name is decided on the repository level, since such a grant matches no such path ([Q-CONDA-68](../spec/formats/conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere)), also as a member of a virtual repository ([Q-CONDA-74](../spec/formats/conda.md#q-conda-74--a-virtual-decides-its-members-for-a-caller-whose-read-depends-on-the-name-anywhere-in-each-member)) | [populate.go](../../internal/authz/populate.go), [formathost/remote.go](../../internal/formathost/remote.go) (`populate.on`) |
-| Package ownership | On an enforcing repository a name is changed by its owners, `manage` holders and `content:bypass` only, however wide a `deploy` grant's patterns are; a new name under a reservation (a manual claim with owners, writable with `manage` and recent authentication) is started by the reservation's owners, `manage` and `content:bypass` only and belongs to the reservation's owners, so a project role's `deploy` no longer reaches another team's prefix (`TestR_AUTHZ_018_AReservationRefusesAndAdmits`); an imported name with versions and no owner needs `manage`; the claim of a first publish is decided by the primary key in the commit transaction, so two replicas cannot both claim. A file that joins a held version is such a change, by an upload (asked in its commit; kit check 27 refuses a format that does not) or by a copy (`copyWriter.copied`, `TestR_STOR_019_TheHostDecidesTheOwnershipACopierDidNot`). A delete through `/files/` or the items API is a change of every package whose files it removes, asked under each package's row lock in the transaction that removes them or queues their job; one refusal refuses the whole delete (`TestR_AUTHZ_018_RawRemovalsAskOwnership`, `TestR_STOR_018_ARawRemovalAboveTheSyncLimitAsksOwnershipBeforeItsJob`) | [ownership.go](../../internal/authz/ownership.go), [hooks.go](../../internal/formathost/hooks.go) (`FilesSeam.CheckRemoval`), [copy.go](../../internal/formathost/copy.go) |
+| Package ownership | On an enforcing repository a name is changed by its owners, `manage` holders and `content:bypass` only, however wide a `deploy` grant's patterns are; a new name under a reservation (a manual claim with owners, writable with `manage` and recent authentication) is started by the reservation's owners, `manage` and `content:bypass` only and belongs to the reservation's owners, so a project role's `deploy` does not reach another team's prefix (`TestR_AUTHZ_018_AReservationRefusesAndAdmits`); an imported name with versions and no owner needs `manage`; the claim of a first publish is decided by the primary key in the commit transaction, so two replicas cannot both claim. A file that joins a held version is such a change, by an upload (asked in its commit; kit check 27 refuses a format that does not) or by a copy (`copyWriter.copied`, `TestR_STOR_019_TheHostDecidesTheOwnershipACopierDidNot`). A delete through `/files/` or the items API is a change of every package whose files it removes, asked under each package's row lock in the transaction that removes them or queues their job; one refusal refuses the whole delete (`TestR_AUTHZ_018_RawRemovalsAskOwnership`, `TestR_STOR_018_ARawRemovalAboveTheSyncLimitAsksOwnershipBeforeItsJob`) | [ownership.go](../../internal/authz/ownership.go), [hooks.go](../../internal/formathost/hooks.go) (`FilesSeam.CheckRemoval`), [copy.go](../../internal/formathost/copy.go) |
 | Paths that name nothing the repository holds | A path the format declares an answer for the repository as a whole (`catalog.Exposure.RepositoryPaths`: Go's relayed `supported`, `latest` and tiles of the public checksum database) matches every grant, token scope and CI mapping's grant of the repository, whatever its patterns, as the repository-level coordinate does: what it answers is the public database's, the same whatever the repository holds, and a lookup is still decided on its module, so a caller whose grants name modules learns nothing of another; without it such a caller read `404` from `supported` and its go command asked the public database itself ([Q-AUTHZ-460](../spec/authorization.md#q-authz-460--a-path-that-names-nothing-the-repository-holds-matches-every-grant-of-the-repository)) | [pattern.go](../../internal/authz/pattern.go) (`matchesIn`), [index.go](../../internal/authz/index.go) (`ofRepository`) |
 | Raw paths of package formats | `/files/` and the items API decide a path of an npm repository on the package and the version the format gives it, so a grant's name patterns, a token scope's and an exposure rule's apply to the tarball as to the package; a path the format places in no package does not match a name set with any pattern (Q-AUTHZ-160, `TestR_AUTHZ_005_FilesDecideNpmItemsOnTheirPackage`) | [files.go](../../internal/files/files.go) (`locate`), [paths.go](../../internal/authz/paths.go), [pattern.go](../../internal/authz/pattern.go) |
-| Paths on protocol routes | A format's handler names, with the package, the canonical path of the document or file it serves or writes (npm `<name>` or the tarball's path; NuGet `{id}/index.json`, `{id}/.registration/index.json`, the file's path, the version's `.nupkg` for a write; OCI the tag, manifest and blob paths, `<name>/_taglist` for the tags list and the catalog, and the subject's manifest path for referrers, Q-OCI-140), so a grant's, a token scope's and an exposure rule's path patterns decide each protocol read of a file and of a document on that path, as `/files/` decides it. A coordinate that names a package and no path does not match a path set with any pattern; the decision point's own package questions (a listing row, the ownership of a name, a forwarded audit's names, `POST /authz/check` without a path) and an exposure rule's document view and check-exposure are decided on the package document's path, and a check that names a path on the path's package. A version is decided as its package, on the package document's path: a path pattern names a package or a folder, never a version or a file of one, and the writers of grants, token scopes, CI inline grants and exposure rules refuse a pattern the format places inside a package (`catalog.Entry.InPackage`, Q-AUTHZ-255, [below](#versions-and-writes-decided-on-their-files-f-83)). A write is decided on every file it writes or removes (Q-AUTHZ-256, Q-AUTHZ-257). Kit check 13 fails a format whose handler authorizes a package without a path ([below](#path-patterns-on-the-protocol-routes), Q-AUTHZ-250 to Q-AUTHZ-254, Q-NPM-81, Q-NUGET-121) | [pattern.go](../../internal/authz/pattern.go) (`matchPath`), [package_path.go](../../internal/authz/package_path.go) (`atPackage`), [visible.go](../../internal/authz/visible.go) (`MayRead`), [exposure.go](../../internal/authz/exposure.go) (`ExposureView`), [path_inpackage.go](../../internal/authz/path_inpackage.go) (`inPackagePathFields`), [path_patterns.go](../../internal/authz/path_patterns.go) (`PathPatternProblems`), [inpackage.go](../../internal/formats/inpackage.go), [host.go](../../internal/formathost/host.go) (`removalAllowed`), [delete.go](../../internal/items/delete.go) (`RemoveSpec.Check`), [checks_authz.go](../../internal/formats/formattest/checks_authz.go) |
+| Paths on protocol routes | A format's handler names, with the package, the canonical path of the document or file it serves or writes (npm `<name>` or the tarball's path; NuGet `{id}/index.json`, `{id}/.registration/index.json`, the file's path, the version's `.nupkg` for a write; OCI the tag, manifest and blob paths, `<name>/_taglist` for the tags list and the catalog, and the subject's manifest path for referrers, Q-OCI-140), so a grant's, a token scope's and an exposure rule's path patterns decide each protocol read of a file and of a document on that path, as `/files/` decides it. A coordinate that names a package and no path does not match a path set with any pattern; the decision point's own package questions (a listing row, the ownership of a name, a forwarded audit's names, `POST /authz/check` without a path) and an exposure rule's document view and check-exposure are decided on the package document's path, and a check that names a path on the path's package. A version is decided as its package, on the package document's path: a path pattern names a package or a folder, never a version or a file of one, and the writers of grants, token scopes, CI inline grants and exposure rules refuse a pattern the format places inside a package (`catalog.Entry.InPackage`, Q-AUTHZ-255, [below](#versions-and-writes-decided-on-their-files)). A write is decided on every file it writes or removes (Q-AUTHZ-256, Q-AUTHZ-257). Kit check 13 fails a format whose handler authorizes a package without a path ([below](#path-patterns-on-the-protocol-routes), Q-AUTHZ-250 to Q-AUTHZ-254, Q-NPM-81, Q-NUGET-121) | [pattern.go](../../internal/authz/pattern.go) (`matchPath`), [package_path.go](../../internal/authz/package_path.go) (`atPackage`), [visible.go](../../internal/authz/visible.go) (`MayRead`), [exposure.go](../../internal/authz/exposure.go) (`ExposureView`), [path_inpackage.go](../../internal/authz/path_inpackage.go) (`inPackagePathFields`), [path_patterns.go](../../internal/authz/path_patterns.go) (`PathPatternProblems`), [inpackage.go](../../internal/formats/inpackage.go), [host.go](../../internal/formathost/host.go) (`removalAllowed`), [delete.go](../../internal/items/delete.go) (`RemoveSpec.Check`), [checks_authz.go](../../internal/formats/formattest/checks_authz.go) |
 
 Principals are referenced by their immutable ID in `authz_policy_entry` and `authz_role_binding`, so a deleted and
 re-created user, group or service account of the same name inherits nothing, and a repository deleted and re-created under
@@ -56,62 +56,39 @@ the same key is not covered by the old key selector (the policy reports `inert`)
 
 ## Path patterns on the protocol routes
 
-A grant's `paths` dimension is only as good as the path the decision point is given. Until 2026-11-08 the
-npm and NuGet handlers authorized a package without a path, the dispatcher's coarse check is repository-level, and
-`globSet.match` let a coordinate without a path pass a path set that had no include list. A grant or a token scope with
-`read` (and `deploy`) and `paths.exclude: ["acme.secret/**"]` therefore:
+A grant's `paths` dimension is only as good as the path the decision point is given. Every target of a format's handler therefore
+carries the canonical path of the document or file it reads or writes (Q-AUTHZ-250). `resourceSet.matches`
+([pattern.go](../../internal/authz/pattern.go)) refuses a coordinate below the repository level that has no path once its path set holds
+any pattern, and the decision point decides its own package questions on the package document's path (`Engine.atPackage`, from
+`catalog.Entry.DocumentPath`). So a format that forgot a path would refuse every caller with path patterns, not admit them. Tests:
+`TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`
+([path_patterns_test.go](../../test/integration/nuget/path_patterns_test.go)) and
+`TestR_AUTHZ_005_APathPatternDecidesAPackageOnItsPath`.
 
-- read the version list, every registration document, the `.nupkg` and the `.nuspec` of `acme.secret`, and npm's package
-  document, version documents, dist-tags and tarballs of an excluded package, through the protocol, while `/files/`
-  refused the same principal the same file;
-- found the excluded ID in the NuGet search, counted in `totalHits` (`unrestrictedPackages` read an exclude-only path set
-  as no restriction, so the listing did not even decide row by row);
-- pushed and published new versions of the excluded package and moved its dist-tags.
+The conformance kit's check 13 holds every format to it. It runs every content and change case of a format, the documents of its
+`Remote` fixture on a remote repository and the cases of its `Merge` fixture on a virtual one, and fails a handler that authorizes a
+package without a path, with a path `Classify` does not place in the package, a served file it did not authorize at its own path, or a
+package's request at the repository level, whether the request was served or refused after asking the decision point. A `Remote`
+document or `Merge` case that matches no route fails as well.
 
-A set with `paths.include` refused every package through the protocol, the included ones too. An exposure rule's path
-exclude on an npm or NuGet repository was passed the same way by the endpoint ceiling.
+Four other places decide on the same path:
 
-Now (Q-AUTHZ-250) every target of the npm and NuGet handlers carries the canonical path, `resourceSet.matches` refuses a
-non-repository coordinate without a path once its path set holds any pattern, and the decision point decides its own
-package-level questions on the package document's path (`Engine.atPackage`, from `catalog.Entry.DocumentPath`). The
-reproduction was an npm and a NuGet integration test, red before the change on every read, the search, the push, the
-publish and the dist-tag write; NuGet's stays as `TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`
-([path_patterns_test.go](../../test/integration/nuget/path_patterns_test.go)), npm's is the npm run of kit check 13 below,
-and `TestR_AUTHZ_005_APathPatternDecidesAPackageOnItsPath` holds the decision point to it. The
-conformance kit's check 13 runs every content and change case of a format, the documents of its `Remote` fixture on a
-remote repository and the cases of its `Merge` fixture on a virtual one, and fails a handler that authorizes a package
-without a path, with a path `Classify` does not place in the package, a served file it did not authorize at its own path,
-or a package's request at the repository level, whether the request was served or refused after asking the decision point; a `Remote` document or `Merge` case that matches no route fails as well (both found by the third penetration test), so the next format (OCI included) cannot repeat it. A format that still
-forgot a path would refuse every caller with path patterns, not admit them.
-
-A second penetration test of the change (2026-11-08) found the same blind spot in four neighbours, closed with it:
-
-- an exposure rule's document view and check-exposure evaluated a package without a path, so `paths.include:
-  ["open-pkg/**"]` hid `open-pkg` on its endpoint and check-exposure reported an excluded package as exposed; both now
-  decide on the package document's path (Q-AUTHZ-251, `TestR_EP_018_TheViewDecidesAPackageOnItsDocumentPath`);
-- `POST /api/v1/authz/check` answered a check that named a package together with a path of another package on that path;
-  a path is now classified and a mismatch answers false (Q-AUTHZ-252);
-- a forwarded npm audit sent a name the caller's grant hides to the provider and answered with its advisories, and its
-  notice told whether the remote had fetched the name; such a name is now withheld like one never fetched (Q-NPM-81,
-  `TestR_NPM_038_ANameTheCallerMayNotReadIsNotForwarded`);
-- a NuGet path pattern with an upper-case letter (`Acme.Secret/**`) matched nothing, because NuGet stores lower-case paths
-  and the path dimension was compared as written, and was saved without a word. The path dimension of a NuGet repository
-  is now compared in lower case, pattern and path alike, where it is compiled (Q-AUTHZ-254), so the result depends
-  neither on when a grant was written nor on the selector or CI template that brought it: the third penetration test's
-  case of a policy with the selector `it/later-*` saved before the NuGet repository existed, whose token then read
-  `acme.secret`, now refuses it. The pattern is also refused where it is written, as feedback (Q-AUTHZ-253).
-  A name pattern is folded with its format's name rule, as the names are; the format kit checks it for every format
+- **An exposure rule's document view and check-exposure** decide on the package document's path (Q-AUTHZ-251,
+  `TestR_EP_018_TheViewDecidesAPackageOnItsDocumentPath`).
+- **`POST /api/v1/authz/check`** classifies a path it is given, and answers false for a check that names a package together with a path
+  of another package (Q-AUTHZ-252).
+- **A forwarded npm audit** withholds a name the caller's grant hides like one never fetched, so neither the provider nor the notice
+  tells of it (Q-NPM-81, `TestR_NPM_038_ANameTheCallerMayNotReadIsNotForwarded`).
+- **A NuGet path pattern** is compared in lower case, pattern and path alike, where it is compiled, because NuGet stores lower-case
+  paths (Q-AUTHZ-254); the result depends neither on when a grant was written nor on the selector or CI template that brought it. A
+  pattern with an upper-case letter is also refused where it is written, as feedback (Q-AUTHZ-253). A name pattern is folded with its
+  format's name rule, as the names are; the format kit checks it for every format
   ([Q-ANS-250](../spec/formats/ansible.md#q-ans-250--a-name-pattern-is-folded-as-the-name-it-is-compared-with)).
 
-The same test found two gaps the change left, which finding F-83 closed (below).
+### Versions and writes decided on their files
 
-### Versions and writes decided on their files (F-83)
-
-The second penetration test of F-82 found that a pattern finer than a package's folder hid a file and not the version: with
-`paths.exclude: ["hidden/-/hidden-2.0.0.tgz"]` the tarball answered 404 while every document listed 2.0.0 with its manifest and
-README, and a write removed or stored files the caller's grant excluded. The first answer (Q-AUTHZ-255 (a), 2026-11-08) decided a
-version on its file's path as well and filtered every local document per caller; remote and virtual documents and the other files
-of a hidden version through `/files/` stayed open. The owner reversed it on 2026-11-29 (Q-AUTHZ-255 (d)):
+A path pattern names a package or a folder of packages, never a version or a file of one (the owner's decision of 2026-11-29,
+Q-AUTHZ-255 (d)):
 
 - **A version is decided as its package.** A listing row, a document, the search, the package screens, the findings and an exposure
   view decide a version on the package document's path; only an exposure rule's versions dimension tells one version from another.
@@ -136,8 +113,8 @@ of a hidden version through `/files/` stayed open. The owner reversed it on 2026
 ### Packages without a path (Q-AUTHZ-343)
 
 An APT archive, an RPM, apk, Conda or Helm repository and a ClamAV database have no document per package, so the decision point decides
-such a package without a path, and any path pattern on the repository hid every package from the package screens and the search while the
-pool route served the files the pattern admitted. Nothing was exposed. The owner chose to refuse such a pattern with a word of why (Q-AUTHZ-343, 2026-12-01):
+such a package without a path, and a path pattern on the repository would hide every package from the package screens and the search
+while the pool route serves the files the pattern admits. Such a pattern is refused with a word of why (the owner, Q-AUTHZ-343):
 a format says that its packages have no document (`catalog.Facts.NoPackageDocument`, held to `PackageDocumentPath` by kit check 10),
 and the writers of a policy, an exposure rule, a token scope and a CI inline grant refuse every pattern that restricts there, with the
 repository named on the problem (a token scope and a CI grant only for a repository their writer may read,
@@ -302,8 +279,8 @@ database epoch at most every 50 ms however many requests carry an unknown epoch.
 ## A token scope on a virtual repository
 
 A virtual repository is read through its members: the gate is `read` on the virtual repository, and the content is decided on the
-member that holds it (R-AUTHZ-009). A token scope is checked at both steps, so a scope that named only the virtual repository, which
-is what **Create a token for this setup** creates, used to pass the gate and be refused by every member (Q-AUTHZ-163).
+member that holds it (R-AUTHZ-009). A token scope is checked at both steps, so a scope that names only the virtual repository, which
+is what **Create a token for this setup** creates, would pass the gate and be refused by every member (Q-AUTHZ-163).
 
 `scopeAdmitsThrough` in [decide.go](../../internal/authz/decide.go) lifts that refusal under four conditions, all required:
 
@@ -623,7 +600,7 @@ repository its scan token names, while that repository exists, is of the format 
 else. No grant, level, scope or exposure rule enters the decision, so no policy, binding or level change can widen it, and `MayPopulate`
 refuses every system subject, so it never fills a remote. It reads `private` repositories and, because the vulnerability block is not asked
 for it, blocked images: what bounds it is the token, one manifest by its digest and the blobs of its name for minutes, accepted only on the
-scan listener ([oci-registry.md](oci-registry.md#scan-tokens)). The level `internal`, which since 2026-11-20 admits technical subjects as
+scan listener ([oci-registry.md](oci-registry.md#scan-tokens)). The level `internal`, which admits technical subjects as
 well, could not do this: no level opens a `private` repository or lifts a block.
 
 ## The cleanup rules
@@ -709,7 +686,7 @@ Stage: [storage.md](../spec/storage.md) R-STOR-037, R-STOR-040. Subject: every r
 `delete` on the repository is withdrawn later. A rule is decided when it is written, replaced, run by a person or executed by a person;
 its scheduled runs and the executions whose time came run as `system:cleanup` and decide nothing about the author again, unlike the job
 `items-delete`, which decides every batch on the subject that asked (Q-STOR-190). A maintainer who leaves the project leaves the rules
-they wrote running. Live from the cleanup rules for every permanent rule and every timed execution. What bounds it: the rule acts
+they wrote running. Live for every permanent rule and every timed execution. What bounds it: the rule acts
 only within its own repository and conditions, it is listed on the repository with its author, a holder of `manage` and `delete` can
 disable or delete it, and `POST /api/v1/cleanup-rules/disable-all` disables every rule and stops every open run at once.
 
@@ -724,7 +701,7 @@ that format cannot place in a package. What the caller learns is that the file e
 
 ### H-299 · The cost of a package list for a caller with row-level grants depends on versions the caller cannot read
 
-Narrowed on 2026-12-03 (api-and-ui.md Q-API-489). A caller whose read of a repository is narrowed (`authz.ReadRows`) has the decision compiled
+Narrowed (api-and-ui.md Q-API-489). A caller whose read of a repository is narrowed (`authz.ReadRows`) has the decision compiled
 into the statements of R-API-029 (`CompileRows`; `readable_packages` and `row_readable` of 00193): no bound refuses it. What remains:
 
 - **Go-decided forms.** Where the decision point cannot state the decision exactly (an exposure rule with a version range or without
@@ -765,7 +742,7 @@ All of this stays inside the owner's own rights; the bound is the owner, the lif
 
 ### H-335 · A NuGet search by a caller with row-level grants scans up to 200,000 matches per request
 
-Narrowed on 2026-12-03 (Q-API-489). The scan of a caller whose read of a NuGet repository is narrowed row by row, or of a repository with
+Narrowed (Q-API-489). The scan of a caller whose read of a NuGet repository is narrowed row by row, or of a repository with
 include or exclude patterns over the name (Q-NUGET-77), applies the compiled read in its statement (`NuGetSearchScan` with
 `readable_packages`, or `row_readable` for a filter with version globs), so it hands the format only versions the caller may read and
 spends no budget; measured on 200,000 versions it takes less time than a whole reader's search (H-299's table). The scan is one statement
