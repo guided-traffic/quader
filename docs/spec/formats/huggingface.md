@@ -4404,7 +4404,7 @@ Not verified: no client was run against a tree of several pages of Quader's; tha
 
 ### Q-HF-56220 · A list of commits reads their sizes in one statement
 
-Status: **Decided by the development agent** on 2027-01-02 (SRF-HFCOMMITSIZE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until the
 owner objects. **Built.** R-HF-037, R-HF-014.
 
 Context: a list of a local model's or dataset's commits names the size of each. A commit holds the files of its whole tree.

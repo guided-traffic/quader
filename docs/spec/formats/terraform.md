@@ -3730,7 +3730,7 @@ again when the stored answer is older than a minute, one small request for each 
 
 ### Q-TF-51480 · Every text of a documentation page is replaced after it is decoded
 
-Status: **Decided by the development agent** on 2027-01-02 (SRF-PROVIDERDOCTEXT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until the
 owner objects. **Built.** R-TF-023, R-TF-024.
 
 Context: a page is stored as text, which holds neither a NUL nor bytes that are no UTF-8. A quoted value of the front matter and a string

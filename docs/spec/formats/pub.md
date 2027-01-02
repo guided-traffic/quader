@@ -2444,7 +2444,7 @@ whose clocks differ state two hours around the turn of one, which costs a client
 
 ### Q-PUB-59100 · A shared cache keeps the list every caller without a credential gets
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-LISTCACHEHEADER-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands
 until the owner objects. Built: `keptPublic` of [handlers_local.go](../../../internal/formats/pub/handlers_local.go) and `cacheControl` of
 [index.go](../../../internal/formats/cran/index.go); tests
 `TestR_PUB_007_ASharedCacheKeepsTheListingOfEveryCallerWithoutACredential` and

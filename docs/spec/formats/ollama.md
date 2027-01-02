@@ -2076,7 +2076,7 @@ Context: a remote's manifest declares its sizes before any layer is there. Two l
 
 ### Q-OLL-15530 · A model's page reads at most eight texts and 1 MiB of them
 
-Status: **Decided by the development agent** on 2027-01-02 (SRF-OLLAMATEXTS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until the
 owner objects. **Built.** R-OLL-018. Q-OLL-14 stands: the page reads the layers when it is shown, each up to 256 KiB.
 
 Context: a manifest may name any number of text layers. A model carries up to five: a template, a system prompt, parameters and licences.

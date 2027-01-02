@@ -7223,7 +7223,7 @@ sends or too high for the event. 256 repository IDs of 1,024 letters beside 256 
 
 ### Q-CI-37750 · A project sees the claims that name the job, by the roles of the CI system
 
-Status: **Decided by the development agent** on 2027-01-02 (SRF-ISSUANCEVIEW-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until the
 owner objects. **Built.** R-CI-019, R-CI-020. Q-CI-52 stands: who ran a job and on what is the system administrators' business.
 
 Context: each CI system names the claims of its tokens its own way, and some nest them. The record keeps an allowlisted snapshot (R-CI-020).

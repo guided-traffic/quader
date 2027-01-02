@@ -7665,7 +7665,7 @@ every other caller has it recorded.
 
 ### Q-OCI-86080 · A list reads one platform of an index, its page at most 100, and both count all
 
-Status: **Decided by the development agent** on 2027-01-02 (SRF-OCITAGCHILDREN-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until the
 owner objects. **Built.** R-OCI-031, R-OCI-058. Q-OCI-221 stands: a size is the sum over the platforms held.
 
 Context: an index a client pushes names up to 10,000 manifests (R-OCI-020), one a mirror plans up to 1,000. A list shows of them what one

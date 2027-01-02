@@ -9099,7 +9099,7 @@ not covered ([H-5180](../security/visibility.md#h-5180--a-person-who-was-externa
 
 ### Q-AUTH-88200 · A failed request to the provider says what was answered to the administrator and whose the fault is to the person
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-TOKENREFUSAL-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until
 the owner objects. Code: [answer.go](../../internal/auth/oidc/answer.go), [page.go](../../internal/api/login/page.go),
 [provider-answer.ts](../../web/src/app/features/audit/provider-answer.ts).
 

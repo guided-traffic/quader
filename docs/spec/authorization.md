@@ -9877,7 +9877,7 @@ The delete of its repository ends it too, and the role Owner may delete the repo
 
 ### Q-AUTHZ-15550 · A change its service refuses is recorded once, with the repository it is of
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-SHADOWAUDIT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until
 the owner objects. **Built:** `RecordRefused` of [audit.go](../../internal/authz/audit.go), `RefusedChange` of
 [refused_change.go](../../internal/repository/refused_change.go), `WithShadowing` of
 [shadowing.go](../../internal/repository/shadowing.go), `globalClaimGuard` of [claims_api.go](../../internal/api/v1/claims_api.go),
