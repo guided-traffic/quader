@@ -838,6 +838,7 @@ The upstream's documents are untrusted (R-ARCH-028):
 | One page of a listing: entries | 100,000 | remote fill, every read |
 | One page of a tree Quader answers | 16 MiB less 64 KiB | R-HF-005 |
 | A path (R-HF-002's file path, not the rules of a stored name) / an `oid` / an `lfs.oid` | 1,024 bytes / 40 hex / 64 hex | R-HF-005 |
+| The cursor of a listing's next page, of a search's | 2,400 bytes: a page may end on a path of 1,024 bytes | remote fill, every read |
 | A size | 0 to 2^53 − 1 | R-HF-005 |
 | A form of `paths-info`: paths | 1,000 | R-HF-005 |
 
@@ -865,9 +866,9 @@ Status: **Built**: the test upstream [test/hfstub](../../../test/hfstub) and the
 
 Each behaviour once, at the cheapest tier that shows it ([Test plan](#test-plan)); payloads of bytes to kilobytes; "large" by a declared
 size and a few streamed bytes. The test upstream `test/hfstub` is built on `test/stubkit` and generates its models in code: three tiny
-models (a safetensors model of four files, a GGUF model, a gated model), a branch that moves, a tree of three pages, every Xet signal,
-a redirect to a second host for LFS files, a model card with a front matter of the three facts (R-HF-018, R-HF-019),
-`additional_chat_templates` absent, and the rate limit of `stubkit`. It answers as the Hub
+models (a safetensors model of four files, a GGUF model, a gated model), a branch that moves, a tree of three pages, a page that ends on
+a path of 1,024 bytes, every Xet signal, a redirect to a second host for LFS files, a model card with a front matter of the three facts
+(R-HF-018, R-HF-019), `additional_chat_templates` absent, and the rate limit of `stubkit`. It answers as the Hub
 answered on 2026-12-11 and is stricter where the Hub showed less
 ([Q-HF-33](#q-hf-33--the-test-upstream-generates-its-models-and-answers-as-the-hub-answered-on-2026-12-11)). The stub's GGUF is a header
 without tensors, so `llama-cli -hf` ends after its download with exit status 1 and `failed to load model` for the file of its cache; the

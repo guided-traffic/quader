@@ -27,6 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/huggingface/rows"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/test/hfstub"
 )
 
 // TestR_HF_009_WhoamiNamesTheCaller: whoami-v2 names a signed-in caller as a user, so that hf auth login accepts a Quader token, in an
@@ -219,6 +220,54 @@ func TestR_HF_005_R_HF_016_AnUpstreamTreePageIsStoredWithTheMembersTheFormatKeep
 		if _, err := convertPage(free(), []byte(bad), nil, self); err == nil {
 			t.Errorf("%s was taken", bad)
 		}
+	}
+}
+
+// TestR_HF_005_R_HF_016_APageMayEndOnTheLongestPath: the test upstream's page that ends on a path of MaxFilePathBytes, whose cursor is as
+// long as a cursor may be, is stored with that cursor, and the request its variant leads to brings the page after it (R-HF-005, R-HF-016).
+// Unit tier, no network, two pages of five entries.
+func TestR_HF_005_R_HF_016_APageMayEndOnTheLongestPath(t *testing.T) {
+	stub, err := hfstub.New(hfstub.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := stub.Commit(hfstub.DatasetLongPaths, hfstub.DefaultBranch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := mustURL(t, "https://127.0.0.1/")
+	path := ListingPath(hfstub.DatasetLongPaths, c.SHA)
+	read := func(cursor string) listingPage {
+		t.Helper()
+		u, err := upstreamURL(base, formats.Path{Path: path}, pageVariant(cursor))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		stub.ServeHTTP(w, httptest.NewRequest(http.MethodGet, u.String(), nil))
+		if w.Code != http.StatusOK {
+			t.Fatalf("the upstream's page: %d %s", w.Code, w.Body)
+		}
+		doc, err := convertPage(free(), w.Body.Bytes(), w.Header().Values("Link"), u)
+		if err != nil {
+			t.Fatalf("the page is refused: %v", err)
+		}
+		page, err := parsePage(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+	first := read("")
+	last := first.Entries[len(first.Entries)-1].Path
+	if len(last) != MaxFilePathBytes || last != hfstub.LongPath() || len(first.Next) != maxCursorBytes || maxCursorBytes != hfstub.LongCursor {
+		t.Fatalf("the first page ends on a path of %d bytes, its cursor has %d", len(last), len(first.Next))
+	}
+	if second := read(first.Next); len(second.Entries) != 1 || second.Entries[0].Path != CardFile || second.Next != "" {
+		t.Errorf("the second page: %+v", second)
+	}
+	if validCursor(first.Next + "=") {
+		t.Errorf("a cursor of %d bytes is taken", len(first.Next)+1)
 	}
 }
 

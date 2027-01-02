@@ -126,7 +126,8 @@ func TestR_HF_004_AModelTheUpstreamDroppedAnswersItsLastCommit(t *testing.T) {
 }
 
 // TestR_HF_005_AListingOfThreeUpstreamPagesIsServedInOnePage: a model whose tree spans three upstream pages is listed in one page
-// without Link; a second request sends nothing upstream. Integration, shard c; nine entries.
+// without Link; a second request sends nothing upstream. So is a dataset whose first page ends on a path of 1,024 bytes, with the longest
+// cursor the format takes in the key of the page after it. Integration, shard c; nine entries and five.
 func TestR_HF_005_AListingOfThreeUpstreamPagesIsServedInOnePage(t *testing.T) {
 	e := newEnv(t, nil)
 	r := e.start()
@@ -148,6 +149,17 @@ func TestR_HF_005_AListingOfThreeUpstreamPagesIsServedInOnePage(t *testing.T) {
 	}
 	if n := e.stub.Counts().Total() - before; n != 0 {
 		t.Errorf("the second listing sent %d requests upstream", n)
+	}
+
+	// The cursor is part of the stored page's key, an index row of at most 2,704 bytes: the longest one of the longest ID is stored.
+	c := e.commit(hfstub.DatasetLongPaths, hfstub.DefaultBranch)
+	a = e.get(r, repo, "api/"+hfstub.DatasetLongPaths+"/tree/main?recursive=true&expand=false")
+	if err := json.Unmarshal(a.Body, &entries); a.Status != http.StatusOK || err != nil || len(entries) != 5 || entries[3].Path != hfstub.LongPath() {
+		t.Fatalf("the tree with a path of 1,024 bytes: %d %v %s", a.Status, err, a.Body)
+	}
+	if n := e.st.Number(`SELECT max(length(e.variant)) FROM remote_cache_entries e WHERE e.path = $1`,
+		"api/"+hfstub.DatasetLongPaths+"/tree/"+c.SHA); n != int64(len("cursor=")+hfstub.LongCursor) {
+		t.Errorf("the longest variant of the stored pages has %d bytes", n)
 	}
 }
 

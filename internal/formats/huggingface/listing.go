@@ -30,8 +30,19 @@ const (
 	MaxListingPages   = 1_000
 	// MaxSize is the largest size a listing may declare: 2^53 − 1, the largest integer a JSON number holds exactly.
 	MaxSize = 1<<53 - 1
-	// maxCursorBytes bounds the cursor of a page as the variant of its stored document.
-	maxCursorBytes = 1024
+	// maxCursorBytes bounds the cursor of a page, which is the variant of its stored document, and that of a search.
+	//
+	// From below: a page may end on a path of MaxFilePathBytes, and the Hub's cursor names that path. It is base64 of
+	// "<base64 of {"file_name":"<path>","tree_oid":"<40 hex>"}>:<entries so far>": 1,024 bytes of path make 1,094 of JSON, 1,460 of
+	// base64, 1,467 with ":100000" (MaxListingEntries) and 1,956 as the cursor.
+	//
+	// From above: the variant is part of the primary key of remote_cache_entries, and PostgreSQL takes an index row of at most 2,704
+	// bytes. The row's header and the repository take 16, the longest path of a listing (a dataset's ID of 193 bytes) 256 with its length,
+	// the variant's length and "cursor=" 11: 2,421 are left.
+	//
+	// What is between the two is for the characters JSON escapes: a path of 1,024 bytes may hold 253 quotation marks. A page that ends
+	// on one with more is refused.
+	maxCursorBytes = 2400
 )
 
 // The types of an entry.
@@ -98,7 +109,7 @@ func cursorOf(variant string) (string, bool) {
 	return c, ok && validCursor(c)
 }
 
-// validCursor is a cursor the format sends upstream: printable ASCII without spaces, at most 1,024 bytes.
+// validCursor is a cursor the format sends upstream: printable ASCII without spaces, at most maxCursorBytes.
 func validCursor(c string) bool {
 	if c == "" || len(c) > maxCursorBytes {
 		return false

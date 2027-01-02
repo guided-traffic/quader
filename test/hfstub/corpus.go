@@ -43,6 +43,12 @@ const (
 	DatasetTickets = datasetPrefix + "t/tickets"
 	// DatasetGated is gated ("auto"): its info, tree and card answer anyone, its data file TicketsTrain and its refs need the account's token.
 	DatasetGated = datasetPrefix + "t/gated-tickets"
+	// DatasetLongPaths has an ID of two segments of 96 characters and two files, LongPath and README.md: its first page of PageSize
+	// entries ends on LongPath, and the cursor of its second page is LongCursor bytes long.
+	DatasetLongPaths = datasetPrefix + longSegment + "/" + longSegment
+	longSegment      = "long-paths-long-paths-long-paths-long-paths-long-paths-long-paths-long-paths-long-paths-long-pat"
+	// LongCursor is the length of the cursor that names LongPath (formats/huggingface.md R-HF-016).
+	LongCursor = 2400
 
 	// MovedModel and MovedDataset are former names, of ModelTiny and of DatasetTickets: names of one segment, as the Hub's oldest models
 	// and datasets had, which every route answers with a redirect to the current name but resolve of a model, which serves the file.
@@ -89,7 +95,7 @@ var movedNames = map[string]string{MovedModel: ModelTiny, MovedDataset: DatasetT
 // modelNames and datasetNames list the corpus in the order /-/stub/models shows it.
 var (
 	modelNames   = []string{ModelTiny, ModelGGUF, ModelLarge, ModelPaged, ModelGated, ModelPrivate, ModelXet, ModelTickets}
-	datasetNames = []string{DatasetTickets, DatasetGated}
+	datasetNames = []string{DatasetTickets, DatasetGated, DatasetLongPaths}
 )
 
 // File is a file of a commit as the stub serves it. Body is shorter than Size only for LargeFile, whose answer is cut.
@@ -227,6 +233,10 @@ func defaultCorpus() map[string]*model {
 		{
 			id: strings.TrimPrefix(DatasetGated, datasetPrefix), dataset: true, gated: true, tags: ticketsTags,
 			cardData: map[string]any{"license": "mit"}, description: "Gated tickets.", build: gatedTicketsFiles,
+		},
+		{
+			id: strings.TrimPrefix(DatasetLongPaths, datasetPrefix), dataset: true, cardData: map[string]any{"license": "mit"},
+			description: "A path of 1,024 bytes.", build: longPathFiles,
 		},
 	}
 	out := make(map[string]*model, len(defs))
@@ -540,6 +550,37 @@ func xetFiles(gen int) []fileSpec {
 		return b
 	}
 	return []fileSpec{{path: XetFile, body: body(XetSize)}, {path: XetSmallFile, body: body(XetSmallSize)}}
+}
+
+// LongPath is a path of 1,024 bytes, the longest a listing may hold (formats/huggingface.md R-HF-016): three folders of 255 bytes and a
+// name of 256. 252 of its characters are quotation marks, which JSON writes as two bytes in the cursor; the others follow from a digest,
+// so that a database finds nothing in it to compress.
+func LongPath() string {
+	const (
+		size    = 1024
+		quotes  = 252
+		letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+	)
+	b := make([]byte, size)
+	var sum [sha256.Size]byte
+	for i := range b {
+		if i%len(sum) == 0 {
+			sum = sha256.Sum256(fmt.Appendf(nil, "hfstub long path %d", i))
+		}
+		b[i] = letters[int(sum[i%len(sum)])%len(letters)]
+		if i%4 == 1 && i/4 < quotes {
+			b[i] = '"'
+		}
+	}
+	b[0] = 'A' // before README.md
+	for _, i := range []int{255, 511, 767} {
+		b[i] = '/'
+	}
+	return string(b)
+}
+
+func longPathFiles(gen int) []fileSpec {
+	return []fileSpec{{path: LongPath(), body: []byte("long\n")}, {path: cardFile, body: fmt.Appendf(nil, "---\nlicense: mit\n---\n# Long paths\n\nGeneration %d.\n", gen)}}
 }
 
 // ticketsTags are the tags the Hub derives from a dataset's card and files, as it lists them for stanfordnlp/imdb.
