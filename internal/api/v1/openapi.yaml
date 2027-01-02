@@ -55962,6 +55962,9 @@ components:
           format: date-time
         updatedBy:
           type: [string, "null"]
+          description: |
+            `<kind>:<name>` of who changed them last; null before the first change, and for a caller who is not internal or asks through a
+            Bastion (Q-SIG-139600).
         trustRoot:
           $ref: "#/components/schemas/SignatureTrustRoot"
         backlog:
@@ -56065,7 +56068,9 @@ components:
           format: date-time
         createdBy:
           type: [string, "null"]
-          description: '`<kind>:<name>` of the principal that made it; null for the files of the Helm values.'
+          description: |
+            `<kind>:<name>` of the principal that made it; null for the files of the Helm values, and for a caller who is not internal or
+            asks through a Bastion (Q-SIG-139600).
         announcedAt:
           type: [string, "null"]
           format: date-time
@@ -56355,6 +56360,9 @@ components:
             (R-SIG-041); null once it was switched on or its material changed, and for every other anchor.
         note:
           type: [string, "null"]
+          description: |
+            The words of who keeps the anchor; null without one. In an anchor that is no project's also null for a caller who is not
+            internal or asks through a Bastion (Q-SIG-139600): a `PATCH` that leaves `note` out keeps it.
         version:
           type: integer
           format: int64
@@ -56366,7 +56374,9 @@ components:
           format: date-time
         createdBy:
           type: [string, "null"]
-          description: The principal that created it; null for the release and the Helm values.
+          description: |
+            The principal that created it; null for the release and the Helm values, and in an anchor that is no project's for a caller who
+            is not internal or asks through a Bastion (Q-SIG-139600).
         fingerprints:
           type: array
           items:

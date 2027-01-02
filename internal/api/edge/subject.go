@@ -93,7 +93,7 @@ func SubjectOf(ctx context.Context) authz.Subject {
 
 // InternalCaller reports whether an answer may name the installation's hosts (Q-MAL-131), a project's people (Q-AUTHZ-470), who changed a
 // signing key (Q-API-652), who added an owner to a package name (Q-AUTHZ-1142), who released a file and why (Q-MAL-179), and who uploaded
-// it (Q-SIG-2240): an internal subject at the main installation's own door.
+// it (Q-SIG-2240), why a signer is blocked (Q-SIG-138360) and who keeps the trust anchors and the signing identity (Q-SIG-139600): an internal subject at the main installation's own door.
 func InternalCaller(ctx context.Context) bool {
 	_, viaBastion := bastionmain.RecognitionFrom(ctx)
 	return SubjectOf(ctx).Internal() && !viaBastion

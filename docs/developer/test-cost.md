@@ -15850,3 +15850,14 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Renders | `files-file-claimed`: one screen as one kind of user at 1,440 and 390 px, in both languages | 4 s per language | none | the legs `ui-layout` as much |
 
 With 25 formats the same: a claim has no format's code.
+
+## 1069. What the audience of an anchor's note adds (SRF-ANCHORNOTE-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | `TestR_SIG_021_TheSettingsNamePeopleToInternalCallersOnly`: four answers for four callers; `TestR_SIG_021_AnExternalManagersEditKeepsTheNoteItIsNotTold`: five requests to fakes | 0.01 s | literals | none measurable |
+| Renders | The state `external` of the settings an auditor reads holds the signing identity too; no picture more | two reloads | none | none measurable |
+
+With 25 formats the same: an anchor has no format.

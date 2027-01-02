@@ -24585,10 +24585,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-345 questions on [spec/signatures.md](spec/signatures.md).
+346 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 345 questions</summary>
+<summary>Q-SIG: 346 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24937,6 +24937,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-139340](spec/signatures.md#q-sig-139340--a-trust-row-names-the-authorities-that-proved-its-time-and-waits-while-none-of-them-stands) | A trust row names the authorities that proved its time and waits while none of them stands | Decided by the development agent on 2027-01-01 | (a), and the wait instead of a refusal for the reason of Q-SIG-432: without cryptography the gate cannot tell whether another authority proves another time or the certificate is valid at the receipt. | — |
 | [Q-SIG-139341](spec/signatures.md#q-sig-139341--a-trust-row-says-what-its-time-rests-on-or-is-not-written) | A trust row says what its time rests on, or is not written | Decided by the development agent on 2027-01-01 | (a) The migration removes every trust row, and the column has no default, so a write that does not name it fails | — |
 | [Q-SIG-139350](spec/signatures.md#q-sig-139350--a-timestamping-authority-counts-the-signatures-whose-time-it-proved) | A timestamping authority counts the signatures whose time it proved | Decided by the development agent on 2027-01-01 | (a) Both read the rows by either list of anchors; where a counted artifact waits for a new judgement the impact is an upper bound | — |
+| [Q-SIG-139600](spec/signatures.md#q-sig-139600--the-words-and-names-in-the-signature-settings-are-told-to-an-internal-caller-only) | The words and names in the signature settings are told to an internal caller only | Decided by the development agent on 2027-01-02 (package SRF-ANCHORNOTE-1) | (a), for `note` and `createdBy` of an installation's anchor, `updatedBy` of the signature settings and `createdBy` of a signing identity. | — |
 
 </details>
 

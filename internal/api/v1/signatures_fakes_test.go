@@ -291,6 +291,8 @@ type sigCaller struct {
 	caps  []authz.Capability
 	roles map[string]string
 	anon  bool
+	// external is the account's flag (R-AUTH-044).
+	external bool
 }
 
 func (c sigCaller) holds(p string) bool { return slices.Contains(c.caps, authz.Capability(p)) }

@@ -1324,10 +1324,10 @@ Priority: **P1** · Covers: quader-only
 | Action | Who |
 |---|---|
 | Read the signatures and the origin of an artifact | whoever may read the artifact's metadata in the repository: `read` on it, `content:metadata-read` |
-| List the anchors of the installation and the shipped ones, the blocks, the switch | `settings:read`: `admin`, `security-admin`, `auditor`; who blocked a signer and why only for an internal account (R-SIG-020) |
+| List the anchors of the installation and the shipped ones, the blocks, the switch | `settings:read`: `admin`, `security-admin`, `auditor`; only for an internal account: who blocked a signer and why (R-SIG-020), an anchor's note and creator, who changed the switch last ([Q-SIG-139600](#q-sig-139600--the-words-and-names-in-the-signature-settings-are-told-to-an-internal-caller-only)) |
 | Write an anchor of the installation, switch a shipped one, block a signer, change the switch | `security-settings:write`: `admin`, `security-admin`; adding or changing an anchor, lifting a block and the switch with a recent authentication, removing an anchor and blocking a signer without ([Q-API-1400](api-and-ui.md#q-api-1400--a-write-that-adds-trust-a-route-or-a-key-asks-for-a-recent-sign-in-a-write-that-takes-one-away-does-not)) |
 | List every project's anchors and remove one | read: `settings:read`; remove: `security-settings:write` |
-| A project's anchors | read: the project's members (their names and fingerprints are what a member sees at a signature; the number of signatures an anchor of the installation knows is `null` to them, Q-SIG-2080); write: the project's Owner while the switch is on, and a holder of `security-settings:write`; adding and changing with a recent authentication |
+| A project's anchors | read: the project's members, with each own anchor's note and creator (their names and fingerprints are what a member sees at a signature; the number of signatures an anchor of the installation knows is `null` to them, Q-SIG-2080); write: the project's Owner while the switch is on, and a holder of `security-settings:write`; adding and changing with a recent authentication |
 | The trust anchors a repository's gate accepts (R-SIG-073) | `manage` on the repository, `repositories:read-config`, `repositories:write-config`, the project's Owner ([Q-SIG-2080](#q-sig-2080--the-accepted-anchors-are-told-to-who-reads-the-repositorys-configuration-and-an-anchors-count-to-who-reads-the-installations-settings)) |
 | The page Signatures under Security audit | `content:metadata-read` (the dashboard's rule, [api-and-ui.md](api-and-ui.md) R-UI-158) |
 | Attach a signature to a local Ansible version, or remove one (R-SIG-031) | `deploy`, or `delete`, on the version's path and its ownership, as a publish |
@@ -3383,7 +3383,7 @@ In `api/openapi.yaml` under the tag `signatures`:
 
 | Method | Path | What | Permission |
 |---|---|---|---|
-| GET | `/api/v1/signing/identity` | `state` (`none`, `configuration`, `upload`), the current, announced, pending and previous identities, each with `id`, `source`, `state`, `subject`, `issuer`, `names`, `notBefore`, `notAfter`, `fingerprint` (the certificate's SHA-256), `npmKeyId` and its times; the pending one's `csr`; `refused` (the last refusal of the files with its reason and time); `backlog` per kind | `settings:read` |
+| GET | `/api/v1/signing/identity` | `state` (`none`, `configuration`, `upload`), the current, announced, pending and previous identities, each with `id`, `source`, `state`, `subject`, `issuer`, `names`, `notBefore`, `notAfter`, `fingerprint` (the certificate's SHA-256), `npmKeyId` and its times; the pending one's `csr`; `refused` (the last refusal of the files with its reason and time); `backlog` per kind | `settings:read`; who made an identity (`createdBy`) only for an internal account (Q-SIG-139600) |
 | POST | `/api/v1/signing/identity/key` | creates a pending key: `{"subject": {"CN", "O", "OU", "L", "ST", "C"}, "uris": [], "emails": []}`; answers the identity with its `csr`; `409 signing_identity_managed` while the Helm values name one, `409 signing_identity_pending` while one is pending | `security-settings:write` and a recent authentication |
 | PUT | `/api/v1/signing/identity/certificate` | `{"chain": "<PEM>", "ca": "<PEM>"}` for the pending key; `422 signing_key_mismatch`, `422 invalid_value` naming the check of R-SIG-045 | as above |
 | POST | `/api/v1/signing/identity/import` | `{"key", "passphrase", "chain", "ca"}` | as above |
@@ -11079,6 +11079,27 @@ leaves the lines out; the dialog **Block signer** says who reads the reason. The
 built from the anonymous answer, so it holds no reason; the form of its documents stays. **Applied in the spec:** R-SIG-020, R-SIG-021;
 R-BAS-106 ([bastion.md](bastion.md)). Code: `sigBlockRef` of [signatures_views.go](../../internal/api/v1/signatures_views.go),
 `signatureBlockRep` of [signatures_api.go](../../internal/api/v1/signatures_api.go).
+
+### Q-SIG-139600 · The words and names in the signature settings are told to an internal caller only
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-ANCHORNOTE-1) — selected from the options below; it stands until the
+owner objects.
+
+Context: `settings:read` can be held by an external auditor or administrator. An anchor's note is a person's free text, and the anchors, the
+switch and the signing identity name who keeps them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) As a block's reason ([Q-SIG-138360](#q-sig-138360--why-a-signer-is-blocked-is-told-to-an-internal-caller-only)): to an internal caller at the main installation's own door, `null` for every other (chosen) | One rule for the page; no role changes it | An external manager does not read back a note they wrote |
+| (b) To every holder of `settings:read` | No code | One list of the page withholds what the one beside it tells |
+| (c) As (a), with a member that says a note exists | The manager knows of it | A member for a case few installations have; the screens show no note |
+
+**Choice:** (a), for `note` and `createdBy` of an installation's anchor, `updatedBy` of the signature settings and `createdBy` of a signing
+identity. An anchor of a project keeps both: its readers are told the project's people anyway
+([Q-AUTHZ-470](authorization.md#q-authz-470--a-project-names-its-people-to-an-internal-caller-and-to-its-members)). Times, material and state
+stay for every reader. A change by who is not told the note keeps it: a `PATCH` changes the members it names, and the screens' only change of
+an anchor is its switch. **Applied in the spec:** R-SIG-021, R-SIG-055. Code: `signatureAnchorRep` and `signatureSettingsRep` of
+[signatures_api.go](../../internal/api/v1/signatures_api.go), `signingIdentityRep` of [signing_api.go](../../internal/api/v1/signing_api.go).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

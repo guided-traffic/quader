@@ -30815,7 +30815,8 @@ type SignatureAnchor struct {
 	Ca        *SignatureAnchorCa `json:"ca,omitempty"`
 	CreatedAt time.Time          `json:"createdAt"`
 
-	// CreatedBy The principal that created it; null for the release and the Helm values.
+	// CreatedBy The principal that created it; null for the release and the Helm values, and in an anchor that is no project's for a caller who
+	// is not internal or asks through a Bastion (Q-SIG-139600).
 	CreatedBy    *string                `json:"createdBy"`
 	Enabled      bool                   `json:"enabled"`
 	Fingerprints []SignatureFingerprint `json:"fingerprints"`
@@ -30823,7 +30824,10 @@ type SignatureAnchor struct {
 	Key          string                 `json:"key"`
 
 	// Kind The kind of a trust anchor (R-SIG-015); the anchor carries the member of its kind (`ca`, `openpgp`, `publicKey`, `sigstore`).
-	Kind    SignatureAnchorKind     `json:"kind"`
+	Kind SignatureAnchorKind `json:"kind"`
+
+	// Note The words of who keeps the anchor; null without one. In an anchor that is no project's also null for a caller who is not
+	// internal or asks through a Bastion (Q-SIG-139600): a `PATCH` that leaves `note` out keeps it.
 	Note    *string                 `json:"note"`
 	Openpgp *SignatureAnchorOpenpgp `json:"openpgp,omitempty"`
 
@@ -31765,8 +31769,11 @@ type SignatureSettings struct {
 	// TrustRoot Where the public Sigstore root and npm's keys in use come from (R-SIG-017).
 	TrustRoot SignatureTrustRoot `json:"trustRoot"`
 	UpdatedAt time.Time          `json:"updatedAt"`
-	UpdatedBy *string            `json:"updatedBy"`
-	Version   int64              `json:"version"`
+
+	// UpdatedBy `<kind>:<name>` of who changed them last; null before the first change, and for a caller who is not internal or asks through a
+	// Bastion (Q-SIG-139600).
+	UpdatedBy *string `json:"updatedBy"`
+	Version   int64   `json:"version"`
 }
 
 // SignatureSettingsPatch defines model for SignatureSettingsPatch.
@@ -31898,7 +31905,8 @@ type SigningIdentity struct {
 	AnnouncedAt *time.Time `json:"announcedAt"`
 	CreatedAt   time.Time  `json:"createdAt"`
 
-	// CreatedBy `<kind>:<name>` of the principal that made it; null for the files of the Helm values.
+	// CreatedBy `<kind>:<name>` of the principal that made it; null for the files of the Helm values, and for a caller who is not internal or
+	// asks through a Bastion (Q-SIG-139600).
 	CreatedBy *string `json:"createdBy"`
 
 	// Csr The PEM certificate request of a pending key (R-SIG-047).

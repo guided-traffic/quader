@@ -9,6 +9,8 @@ import (
 	"github.com/guided-traffic/quader/internal/malware"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/signatures"
+	"github.com/guided-traffic/quader/internal/signing"
+	signingstore "github.com/guided-traffic/quader/internal/signing/store"
 )
 
 // TestR_MAL_021_R_SIG_070_AReleaseNamesWhoAndWhyToInternalCallersOnly: a file's release, an artifact's release (R-SIG-070) and the release
@@ -85,6 +87,37 @@ func TestR_SIG_020_ABlockNamesWhoAndWhyToInternalCallersOnly(t *testing.T) {
 				}
 				wantMembers(t, c.rep, want)
 			})
+		}
+	}
+}
+
+// TestR_SIG_021_TheSettingsNamePeopleToInternalCallersOnly: the note and the creator of an installation's anchor, who changed the signature
+// settings and who made a signing identity are told to an internal caller at the main installation's own door and are null for every other
+// one; a project's own anchor tells its readers both. Unit, microseconds.
+func TestR_SIG_021_TheSettingsNamePeopleToInternalCallersOnly(t *testing.T) {
+	const who, why = "user:olga", "Asked for in ticket OPS-4711."
+	anchor := func(scope string) signatures.AnchorRecord {
+		return signatures.AnchorRecord{ID: 3, Scope: scope, Key: "release", Kind: "openpgp", Note: why, CreatedBy: who}
+	}
+	overview := signingstore.Overview{Identities: []signing.Identity{{ID: 4, State: signing.StateCurrent, Source: signing.SourceUpload, CreatedBy: who}}}
+	for _, caller := range namesFor {
+		names := internalCaller(caller.ctx(t.Context()))
+		told := func(v string) any {
+			if caller.names {
+				return v
+			}
+			return nil
+		}
+		for what, c := range map[string]struct {
+			rep  any
+			want map[string]any
+		}{
+			"an installation's anchor": {signatureAnchorRep(anchor("installation"), true, names), map[string]any{"key": "release", "note": told(why), "createdBy": told(who)}},
+			"a project's own anchor":   {signatureAnchorRep(anchor("project"), true, names), map[string]any{"key": "release", "note": why, "createdBy": who}},
+			"the signature settings":   {signatureSettingsRep(SignatureServices{}, signatures.Settings{Version: 2, UpdatedBy: who}, names), map[string]any{"version": 2.0, "updatedBy": told(who)}},
+			"a signing identity":       {signingOverviewRep(SigningServices{}, overview, names).Current, map[string]any{"id": 4.0, "createdBy": told(who)}},
+		} {
+			t.Run(what+" for "+caller.name, func(t *testing.T) { wantMembers(t, c.rep, c.want) })
 		}
 	}
 }

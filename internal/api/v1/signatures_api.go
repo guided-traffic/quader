@@ -80,17 +80,18 @@ func (s *Server) GetSignatureSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	SetETag(w, st.Version, "")
-	writeJSON(w, r, http.StatusOK, signatureSettingsRep(sv, st))
+	writeJSON(w, r, http.StatusOK, signatureSettingsRep(sv, st, internalCaller(r.Context())))
 }
 
-func signatureSettingsRep(sv SignatureServices, st signatures.Settings) gen.SignatureSettings {
+// signatureSettingsRep renders the settings; who changed them last is told where names is set.
+func signatureSettingsRep(sv SignatureServices, st signatures.Settings, names bool) gen.SignatureSettings {
 	source := gen.SignatureTrustRootSourceRelease
 	if st.TrustRoot.Source == signatures.TrustRootRefreshed {
 		source = gen.SignatureTrustRootSourceRefreshed
 	}
 	return gen.SignatureSettings{
 		Enabled: sv.Enabled, ProjectAnchors: st.ProjectAnchors, AnchorEpoch: st.AnchorEpoch, Version: st.Version,
-		UpdatedAt: st.UpdatedAt, UpdatedBy: optionalText(st.UpdatedBy),
+		UpdatedAt: st.UpdatedAt, UpdatedBy: nameFor(names, st.UpdatedBy),
 		TrustRoot: gen.SignatureTrustRoot{
 			Source: source, Refresh: sv.TrustRootRefresh, TufVersion: st.TrustRoot.TUFVersion,
 			FetchedAt: optionalTime(st.TrustRoot.FetchedAt), CheckedAt: optionalTime(st.TrustRoot.CheckedAt),
@@ -146,7 +147,7 @@ func (s *Server) UpdateSignatureSettings(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	SetETag(w, st.Version, "")
-	writeJSON(w, r, http.StatusOK, signatureSettingsRep(sv, st))
+	writeJSON(w, r, http.StatusOK, signatureSettingsRep(sv, st, internalCaller(r.Context())))
 }
 
 // ---- anchors (R-SIG-015 to R-SIG-019)
@@ -161,8 +162,9 @@ type anchorMaterial struct {
 
 // signatureAnchorRep renders an anchor. full false leaves out the note, the creator, the mark of a restore, the number of signatures it
 // knows, which is counted over the whole installation, and the material but a Sigstore identity without its own root's document: the
-// installation's anchors as a project's page lists them (R-SIG-037), which the project's members read without settings:read.
-func signatureAnchorRep(a signatures.AnchorRecord, full bool) gen.SignatureAnchor {
+// installation's anchors as a project's page lists them (R-SIG-037), which the project's members read without settings:read. The note and the
+// creator of an installation's anchor are told where names is set; a project's own anchor tells its readers both (Q-SIG-139600).
+func signatureAnchorRep(a signatures.AnchorRecord, full, names bool) gen.SignatureAnchor {
 	out := gen.SignatureAnchor{
 		Id: a.ID, Scope: gen.SignatureAnchorScope(a.Scope), Project: optionalText(a.ProjectKey), Key: a.Key, Title: a.Title,
 		Kind: gen.SignatureAnchorKind(a.Kind), Enabled: a.Enabled, Applied: a.Applied, Version: a.Version,
@@ -186,7 +188,8 @@ func signatureAnchorRep(a signatures.AnchorRecord, full bool) gen.SignatureAncho
 		out.Sigstore = m.Sigstore
 		return out
 	}
-	out.Note, out.CreatedBy, out.Signatures = optionalText(a.Note), optionalText(a.CreatedBy), &a.Signatures
+	names = names || a.Scope == "project"
+	out.Note, out.CreatedBy, out.Signatures = nameFor(names, a.Note), nameFor(names, a.CreatedBy), &a.Signatures
 	out.SuspendedAt = optionalTime(a.SuspendedAt)
 	out.Ca, out.Openpgp, out.PublicKey, out.Sigstore = m.CA, m.OpenPGP, m.PublicKey, m.Sigstore
 	return out
@@ -414,7 +417,7 @@ func writeAnchor(w http.ResponseWriter, r *http.Request, status int, a signature
 	if status == http.StatusCreated {
 		w.Header().Set("Location", anchorLocation(r, a))
 	}
-	writeJSON(w, r, status, signatureAnchorRep(a, true))
+	writeJSON(w, r, status, signatureAnchorRep(a, true, internalCaller(r.Context())))
 }
 
 // ListSignatureAnchors implements GET /api/v1/signatures/anchors.
@@ -439,7 +442,7 @@ func (s *Server) ListSignatureAnchors(w http.ResponseWriter, r *http.Request, pa
 	}
 	out := gen.SignatureAnchorList{Items: make([]gen.SignatureAnchor, 0, len(list))}
 	for _, a := range list {
-		out.Items = append(out.Items, signatureAnchorRep(a, true))
+		out.Items = append(out.Items, signatureAnchorRep(a, true, internalCaller(r.Context())))
 	}
 	writeJSON(w, r, http.StatusOK, out)
 }
@@ -613,13 +616,13 @@ func (s *Server) ListProjectSignatureAnchors(w http.ResponseWriter, r *http.Requ
 		ProjectAnchors: st.ProjectAnchors, Items: make([]gen.SignatureAnchor, 0, len(own)), Installation: make([]gen.SignatureAnchor, 0, len(inst)),
 	}
 	for _, a := range own {
-		out.Items = append(out.Items, signatureAnchorRep(a, true))
+		out.Items = append(out.Items, signatureAnchorRep(a, true, internalCaller(r.Context())))
 	}
 	for _, a := range inst {
 		// Only what judges in the project's scope: an anchor switched off judges nowhere, and a timestamping anchor proves times but
 		// knows no signer; the store marks both not applied where it says so.
 		if a.Applied && a.Scope != "project" {
-			out.Installation = append(out.Installation, signatureAnchorRep(a, false))
+			out.Installation = append(out.Installation, signatureAnchorRep(a, false, false))
 		}
 	}
 	writeJSON(w, r, http.StatusOK, out)

@@ -80,16 +80,16 @@ func (s *Server) GetSigningIdentity(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, signingOverviewRep(sv, ov))
+	writeJSON(w, r, http.StatusOK, signingOverviewRep(sv, ov, internalCaller(r.Context())))
 }
 
-func signingOverviewRep(sv SigningServices, ov signingstore.Overview) gen.SigningOverview {
+func signingOverviewRep(sv SigningServices, ov signingstore.Overview, names bool) gen.SigningOverview {
 	out := gen.SigningOverview{
 		State: gen.SigningOverviewStateNone, Enabled: sv.Enabled, Managed: sv.Managed, AnnouncePeriodSeconds: int64(sv.AnnouncePeriod / time.Second),
 		Previous: []gen.SigningIdentity{}, Backlog: signingBacklogRep(ov.Backlog),
 	}
 	for _, i := range ov.Identities {
-		rep := signingIdentityRep(i, sv.AnnouncePeriod)
+		rep := signingIdentityRep(i, sv.AnnouncePeriod, names)
 		switch i.State {
 		case signing.StateCurrent:
 			out.Current = &rep
@@ -112,7 +112,8 @@ func signingOverviewRep(sv SigningServices, ov signingstore.Overview) gen.Signin
 	return out
 }
 
-func signingIdentityRep(i signing.Identity, announce time.Duration) gen.SigningIdentity {
+// signingIdentityRep renders an identity; who made it is told where people is set (Q-SIG-139600).
+func signingIdentityRep(i signing.Identity, announce time.Duration, people bool) gen.SigningIdentity {
 	names := i.Names
 	if names == nil {
 		names = []string{}
@@ -122,7 +123,7 @@ func signingIdentityRep(i signing.Identity, announce time.Duration) gen.SigningI
 		Names: names, NotBefore: optionalTime(i.NotBefore), NotAfter: optionalTime(i.NotAfter), Fingerprint: i.Fingerprint(),
 		KeyType: gen.SigningKeyType(i.KeyType), NpmKeyId: optionalText(i.NPMKeyID), KeySha256: i.KeyFingerprint(), Csr: optionalText(i.CSR),
 		CreatedAt: i.CreatedAt,
-		CreatedBy: optionalText(i.CreatedBy), AnnouncedAt: optionalTime(i.AnnouncedAt), CurrentAt: optionalTime(i.CurrentAt),
+		CreatedBy: nameFor(people, i.CreatedBy), AnnouncedAt: optionalTime(i.AnnouncedAt), CurrentAt: optionalTime(i.CurrentAt),
 		ExpiresAt: optionalTime(i.ExpiresAt), RetiredAt: optionalTime(i.RetiredAt),
 	}
 	if i.State == signing.StateAnnounced && !i.AnnouncedAt.IsZero() {
@@ -176,7 +177,7 @@ func (s *Server) CreateSigningKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Location", location(r, "/api/v1/signing/identity"))
-	writeJSON(w, r, http.StatusCreated, signingIdentityRep(id, sv.AnnouncePeriod))
+	writeJSON(w, r, http.StatusCreated, signingIdentityRep(id, sv.AnnouncePeriod, internalCaller(r.Context())))
 }
 
 func keyRequest(b gen.SigningKeyRequest) signing.KeyRequest {
@@ -217,7 +218,7 @@ func (s *Server) UploadSigningCertificate(w http.ResponseWriter, r *http.Request
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, signingIdentityRep(id, sv.AnnouncePeriod))
+	writeJSON(w, r, http.StatusOK, signingIdentityRep(id, sv.AnnouncePeriod, internalCaller(r.Context())))
 }
 
 // ImportSigningIdentity implements POST /api/v1/signing/identity/import (R-SIG-047). The key and the passphrase reach the store and
@@ -240,7 +241,7 @@ func (s *Server) ImportSigningIdentity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Location", location(r, "/api/v1/signing/identity"))
-	writeJSON(w, r, http.StatusCreated, signingIdentityRep(id, sv.AnnouncePeriod))
+	writeJSON(w, r, http.StatusCreated, signingIdentityRep(id, sv.AnnouncePeriod, internalCaller(r.Context())))
 }
 
 // DiscardSigningKey implements DELETE /api/v1/signing/identity/pending (R-SIG-047).
@@ -284,7 +285,7 @@ func (s *Server) RetireSigningIdentity(w http.ResponseWriter, r *http.Request, i
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, signingIdentityRep(out, sv.AnnouncePeriod))
+	writeJSON(w, r, http.StatusOK, signingIdentityRep(out, sv.AnnouncePeriod, internalCaller(r.Context())))
 }
 
 // GetSigningTrustedRoot implements GET /api/v1/signing/trusted-root.json (R-SIG-052, Q-SIG-72): public, from the replica's snapshot.

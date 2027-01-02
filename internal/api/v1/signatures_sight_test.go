@@ -28,7 +28,7 @@ func TestR_SIG_037_AProjectsListKeepsTheInstallationsCountsToItself(t *testing.T
 		suspended any
 	}{{true, float64(7), "2026-12-31T08:00:00Z"}, {false, nil, nil}} {
 		var got map[string]any
-		raw, err := json.Marshal(signatureAnchorRep(a, c.full))
+		raw, err := json.Marshal(signatureAnchorRep(a, c.full, true))
 		if err != nil || json.Unmarshal(raw, &got) != nil {
 			t.Fatal(err, string(raw))
 		}
@@ -56,7 +56,7 @@ func TestR_SIG_037_AProjectsListNamesASigstoreIdentityWithoutItsRoot(t *testing.
 		{"sigstore", `{"sigstore":{"identityPattern":".*","trustRoot":"public"}}`, false, `{"issuer":"","identityPattern":".*","trustRoot":"public"}`},
 		{"ca", `{"ca":{"certificates":"PEM"}}`, false, ``},
 	} {
-		rep := signatureAnchorRep(signatures.AnchorRecord{ID: 1, Scope: "installation", Kind: c.kind, Material: []byte(c.material)}, c.full)
+		rep := signatureAnchorRep(signatures.AnchorRecord{ID: 1, Scope: "installation", Kind: c.kind, Material: []byte(c.material)}, c.full, true)
 		var want, got any
 		raw, err := json.Marshal(rep.Sigstore)
 		if err != nil || json.Unmarshal(raw, &got) != nil || c.want != "" && json.Unmarshal([]byte(c.want), &want) != nil {

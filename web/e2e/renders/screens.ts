@@ -6097,16 +6097,26 @@ const withExpired = (items: readonly Schema<'SignatureAnchor'>[], key: string): 
 const withSuspended = (items: readonly Schema<'SignatureAnchor'>[], key: string): Schema<'SignatureAnchor'>[] =>
   items.map((a) => (a.key === key ? { ...a, enabled: false, applied: false, suspendedAt: '2026-12-30T21:14:00Z' } : a));
 
-/** The settings as an auditor reads them, then the blocks as an external one does: neither who blocked nor why (Q-SIG-138360). */
+/**
+ * The settings as an auditor reads them, then as an external one does, answered in the browser: neither who blocked a signer nor why
+ * (Q-SIG-138360), nor who changed the settings and made the signing identity (Q-SIG-139600).
+ */
 async function* signatureSettingsRead(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-anchor-table tbody tr').first()).toBeVisible();
   yield '';
+  const settings = '**/api/v1/signatures/settings';
+  const signing = '**/api/v1/signing/identity';
   const blocks = '**/api/v1/signatures/blocks';
+  await reloadWith<'SignatureSettings'>(page, settings, { updatedBy: null });
+  await reloadWith<'SigningOverview'>(page, signing, (b) => {
+    const shown = signingAnswer('upload')(b);
+    return { ...shown, current: shown.current && { ...shown.current, createdBy: null } };
+  });
   await reloadWith<'SignatureBlockList'>(page, blocks, (b) => ({ items: b.items.map((i) => ({ ...i, reason: null, createdBy: null })) }));
   await signatureBlocks(page).locator('button.toggle').first().click();
   await expect(signatureBlocks(page).locator('tbody tr').first()).toBeVisible();
   yield 'external';
-  await page.unroute(blocks);
+  for (const url of [settings, signing, blocks]) await page.unroute(url);
 }
 
 /**

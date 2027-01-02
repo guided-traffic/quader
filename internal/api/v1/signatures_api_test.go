@@ -38,7 +38,7 @@ func (e sigEnv) setup(t *testing.T, st *fakeSigStore, c sigCaller, opts ...func(
 	t.Helper()
 	authn := func(*http.Request) (httpcaller.Principal, error) {
 		return httpcaller.Principal{
-			Kind: httpcaller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: c.name,
+			Kind: httpcaller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: c.name, External: c.external,
 			Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11"},
 		}, nil
 	}
@@ -539,4 +539,53 @@ func TestR_SIG_038_Findings(t *testing.T) {
 			t.Fatalf("%d %s", w.Code, w.Body.String())
 		}
 	})
+}
+
+// TestR_SIG_021_AnExternalManagersEditKeepsTheNoteItIsNotTold: an external security-admin reads the installation's anchors and the settings
+// without their people and their words, and a change of an anchor's title or switch leaves the note as it is, since a merge patch changes the
+// members it names. The project's own anchors keep both. Fakes, milliseconds.
+func TestR_SIG_021_AnExternalManagersEditKeepsTheNoteItIsNotTold(t *testing.T) {
+	st := withAnchors(newFakeSigStore())
+	st.settings.ProjectAnchors, st.settings.UpdatedBy = true, "user:alice"
+	c := sigCallers()["security-admin"]
+	c.external = true
+	s := newSigEnv(t).setup(t, st, c)
+	type people struct {
+		Key       string  `json:"key"`
+		Note      *string `json:"note"`
+		CreatedBy *string `json:"createdBy"`
+		UpdatedBy *string `json:"updatedBy"`
+	}
+	silent := func(what string, p people) {
+		t.Helper()
+		if p.Note != nil || p.CreatedBy != nil || p.UpdatedBy != nil {
+			t.Errorf("%s: note %v, created by %v, changed by %v; want none of them", what, p.Note != nil, p.CreatedBy != nil, p.UpdatedBy != nil)
+		}
+	}
+	var settings, one people
+	var list, project struct {
+		Items []people `json:"items"`
+	}
+	sigBody(t, s.get("/api/v1/signatures/settings"), &settings)
+	silent("the settings", settings)
+	sigBody(t, s.get("/api/v1/signatures/anchors"), &list)
+	if len(list.Items) != 3 {
+		t.Fatalf("%d anchors, want 3", len(list.Items))
+	}
+	for _, a := range list.Items {
+		silent("the anchor "+a.Key+" of the list", a)
+	}
+	w := s.do("PATCH", "/api/v1/signatures/anchors/3", `{"title":"Release key of 2027","enabled":true}`, map[string]string{"If-Match": `"4"`, "Content-Type": MediaMergePatch})
+	if w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	sigBody(t, w, &one)
+	silent("the changed anchor", one)
+	if len(st.patched) != 1 || st.patched[0].Note != nil || st.anchors[3].Note != "rotated in 2027" {
+		t.Errorf("the changes %+v, the note %q; want one change that leaves the note", st.patched, st.anchors[3].Note)
+	}
+	sigBody(t, s.get("/api/v1/projects/web/signatures/anchors"), &project)
+	if len(project.Items) != 1 || project.Items[0].CreatedBy == nil || *project.Items[0].CreatedBy != "olga" {
+		t.Errorf("the project's own anchors: %+v", project.Items)
+	}
 }

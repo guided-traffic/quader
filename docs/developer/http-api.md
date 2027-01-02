@@ -281,7 +281,8 @@ What the handlers decide and what they leave to the store:
   merges into the stored material of the kind (`anchorPatch`) and hands the store only the members the patch names, with the If-Match
   revision as the version (`*` is 0, no check). `409 anchor_managed`, `403 project_anchors_disabled`, `409 anchor_exists`, `409 anchor_limit_reached` (32 per project),
   `409 block_exists` and `412` are the store's errors, passed through. The Owner's DELETE of a project anchor is refused in the handler
-  while the switch is off (`ownerWhileSwitchOn`), because the store removes a project anchor for an administrator whatever it says.
+  while the switch is off (`ownerWhileSwitchOn`), because the store removes a project anchor for an administrator whatever it says. The note
+  and the creator of an anchor that is no project's are null for a caller `edge.InternalCaller` refuses (`signatureAnchorRep`, Q-SIG-139600).
 - **A project's list** carries the switch and, in `installation`, the installation's applied anchors without note, creator, number of
   signatures and mark of a restore, and without material but a Sigstore identity's issuer, identity and trust root (never `trustedRoot`),
   because the project's members read the page without `settings:read` (R-SIG-037).

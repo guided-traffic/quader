@@ -27944,6 +27944,10 @@ export interface components {
             version: number;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * @description `<kind>:<name>` of who changed them last; null before the first change, and for a caller who is not internal or asks through a
+             *     Bastion (Q-SIG-139600).
+             */
             updatedBy: string | null;
             trustRoot: components["schemas"]["SignatureTrustRoot"];
             backlog: components["schemas"]["SignatureBacklog"];
@@ -28001,7 +28005,10 @@ export interface components {
             csr: string | null;
             /** Format: date-time */
             createdAt: string;
-            /** @description `<kind>:<name>` of the principal that made it; null for the files of the Helm values. */
+            /**
+             * @description `<kind>:<name>` of the principal that made it; null for the files of the Helm values, and for a caller who is not internal or
+             *     asks through a Bastion (Q-SIG-139600).
+             */
             createdBy: string | null;
             /** Format: date-time */
             announcedAt: string | null;
@@ -28169,6 +28176,10 @@ export interface components {
              *     (R-SIG-041); null once it was switched on or its material changed, and for every other anchor.
              */
             suspendedAt: string | null;
+            /**
+             * @description The words of who keeps the anchor; null without one. In an anchor that is no project's also null for a caller who is not
+             *     internal or asks through a Bastion (Q-SIG-139600): a `PATCH` that leaves `note` out keeps it.
+             */
             note: string | null;
             /** Format: int64 */
             version: number;
@@ -28176,7 +28187,10 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            /** @description The principal that created it; null for the release and the Helm values. */
+            /**
+             * @description The principal that created it; null for the release and the Helm values, and in an anchor that is no project's for a caller who
+             *     is not internal or asks through a Bastion (Q-SIG-139600).
+             */
             createdBy: string | null;
             fingerprints: components["schemas"]["SignatureFingerprint"][];
             /**

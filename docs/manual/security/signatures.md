@@ -2,7 +2,7 @@
 
 See who signed an artifact, serve only verified ones, set Quader's signing identity.
 
-A signature says who signed, not that the artifact is safe: see [malware scan](malware-scanning.md) and
+A signature says who signed, not that the artifact is safe: [malware scan](malware-scanning.md) and
 [vulnerabilities](vulnerabilities.md).
 
 ## The badge
@@ -59,7 +59,7 @@ A refused download gets `signature_not_verified`; the version's page shows why, 
 An unsigned Ansible collection offers publishers **Add signature**. An image is decided
 per platform: a passing one is served by digest. During a check the client retries.
 An image's pushers may read it unsigned to sign it, audited. Holders of `vulnerabilities:triage` can
-**Release for this repository** with a reason; it holds until withdrawn, even with its signer blocked.
+**Release for this repository** with a reason, valid until withdrawn, even with its signer blocked.
 
 ## Under Security audit
 
@@ -92,12 +92,12 @@ cosign verify-attestation --trusted-root root.json \
 It has no log entry or timestamp, hence `--insecure-ignore-…`. Under
 [exposure rules](../operate/endpoints.md#exposure-rules), a virtual repository shows it only if a rule names the local one too.
 
-A copied or promoted image gets its own receipt; a move deletes the source's. Verify an image's origin at the source. Pin
+A copied or promoted image gets its own receipt; a move deletes the source's. Verify its origin at the source. Pin
 `predicate.repository` in your `--policy`: clients can push another repository's receipt.
 
 ## Trust anchors
 
-**Who:** `settings:read` reads them; changes need `security-settings:write` (admin, security-admin), adding trust a recent sign-in
+**Who:** `settings:read` reads them (notes and names: your company); changes need `security-settings:write` (admin, security-admin), adding trust a recent sign-in
 **Where:** **Admin area › Settings › Signatures**
 
 | Anchor | You can |
@@ -151,7 +151,7 @@ The public Sigstore root and npm's keys refresh daily (**Checked**: last success
 
 ## Signatures of a remote's content
 
-A remote asks its upstream for signatures, at most 600 requests an hour: for an image its referrers and cosign's
+A remote asks its upstream for signatures, at most 600 requests hourly: for an image its referrers and cosign's
 `.sig` and `.att` tags, by `HEAD` (no pull at Docker Hub), at most daily per tag. A generic remote asks only where a
 [gate](#repositories-that-serve-only-verified-artifacts) would refuse the file; the first download waits.
 With **Fetch the upstream's signatures** (**Settings › Signatures**) off, a gate refuses artifacts whose signature no client downloaded.
