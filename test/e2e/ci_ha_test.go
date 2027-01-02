@@ -21,6 +21,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/cikeys"
 )
 
 // pipelineOnce runs both jobs of the reference pipeline on a protected tag and requires that both pass, publish and leave no
@@ -196,6 +198,7 @@ func TestCIHASingleUse(t *testing.T) {
 		okCount  atomic.Int64
 		repeats  atomic.Int64
 		next     atomic.Int64
+		handled  cikeys.Handled // the ID tokens and the CI tokens, which Valkey must not hold
 	)
 	fail := func(format string, args ...any) {
 		mu.Lock()
@@ -221,6 +224,12 @@ func TestCIHASingleUse(t *testing.T) {
 				if err != nil {
 					fail("mint %d: %v", i, err)
 					continue
+				}
+				mu.Lock()
+				err = handled.IDToken(idToken)
+				mu.Unlock()
+				if err != nil {
+					fail("token %d: %v", i, err)
 				}
 				type result struct {
 					r   reply
@@ -260,6 +269,12 @@ func TestCIHASingleUse(t *testing.T) {
 					continue
 				}
 				okCount.Add(1)
+				mu.Lock()
+				err = handled.CIToken(citoken)
+				mu.Unlock()
+				if err != nil {
+					fail("token %d: %v", i, err)
+				}
 				for range 2 {
 					p, err := newAPI(t).withToken(citoken).send(http.MethodGet, npmAddr(ciNpmAll)+"/-/ping", nil)
 					if err != nil || p.Status != 200 {
@@ -287,12 +302,20 @@ func TestCIHASingleUse(t *testing.T) {
 	if got := okCount.Load(); got < tokens {
 		t.Errorf("only %d of %d tokens ended with exactly one success", got, tokens)
 	}
-	// R-CI-029: this page's only Valkey keys are the counters of the two limiters
-	keys := valkeyPrimaryCLI(t, "--scan", "--pattern", "quader:*")
-	for _, k := range strings.Fields(keys) {
-		if strings.Contains(k, "ci") && !strings.Contains(k, "ci_exchange_address") && !strings.Contains(k, "ci_exchange_subject") && strings.Contains(k, "ci_") {
-			t.Errorf("R-CI-029: Valkey key %q is not a counter of ci_exchange_address or ci_exchange_subject", k)
+	// R-CI-029: the exchange's only Valkey keys are the counters of its two limiters, and no key holds a token, a jti or a hash of one. The
+	// installation's other mechanisms have keys here too, as the download limits of the package requests; cikeys tells them apart.
+	keys := strings.Fields(valkeyPrimaryCLI(t, "--scan", "--pattern", "quader:*"))
+	counters := map[string]int{}
+	for _, k := range keys {
+		counters[cikeys.Limiter(k)]++
+	}
+	for _, l := range cikeys.Limiters {
+		if counters[l] == 0 {
+			t.Errorf("R-CI-029: no counter of %s among %d Valkey keys: the listing shows nothing of the exchange", l, len(keys))
 		}
+	}
+	for _, r := range handled.Refused(keys) {
+		t.Errorf("R-CI-029: %s", r)
 	}
 }
 

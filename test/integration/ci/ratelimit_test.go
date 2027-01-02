@@ -9,6 +9,7 @@ package ci
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os/exec"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/test/cikeys"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/oidcstub"
 )
@@ -247,62 +249,94 @@ func (x *xenv) keyspace() string {
 	return strings.ToLower(id[:12])
 }
 
-// valkeyKeys lists the keys of the installation's keyspace on the stack's Valkey (valkey-cli --scan with the
-// administrator of the stack), from the first of the primary and the replica containers that answers.
-func (x *xenv) valkeyKeys() []string {
+// valkeyCLI runs valkey-cli with the administrator of the stack in the first of the primary and the replica containers that answers.
+func (x *xenv) valkeyCLI(args ...string) string {
 	x.t.Helper()
-	pattern := testenv.Get(x.t, "QUADER_TEST_VALKEY_KEY_PREFIX") + x.keyspace() + ":*"
 	user, pass := testenv.Get(x.t, "QUADER_TEST_VALKEY_ADMIN_USERNAME"), testenv.Get(x.t, "QUADER_TEST_VALKEY_ADMIN_PASSWORD")
 	nodes := strings.Split(testenv.Get(x.t, "QUADER_TEST_VALKEY_NODES"), ",")
 	for i, c := range strings.Split(testenv.Get(x.t, "QUADER_TEST_VALKEY_CONTAINERS"), ",")[:len(nodes)] {
 		_, port, _ := strings.Cut(nodes[i], ":")
-		out, err := exec.Command("docker", "exec", c, "valkey-cli", "--tls", "--cacert", "/certs/ca.crt", "-p", port, "--user", user, "--pass", pass,
-			"--no-auth-warning", "--scan", "--pattern", pattern).Output()
+		out, err := exec.Command("docker", append([]string{
+			"exec", c, "valkey-cli", "-e", "--tls", "--cacert", "/certs/ca.crt", "-p", port, "--user", user, "--pass", pass,
+			"--no-auth-warning",
+		}, args...)...).Output()
 		if err == nil {
-			return strings.Fields(string(out))
+			return string(out)
 		}
 	}
 	x.t.Fatal("no Valkey container of the stack answers valkey-cli")
-	return nil
+	return ""
 }
+
+// keyPattern matches the keys of the installation's keyspace.
+func (x *xenv) keyPattern() string {
+	return testenv.Get(x.t, "QUADER_TEST_VALKEY_KEY_PREFIX") + x.keyspace() + ":*"
+}
+
+// valkeyKeys lists the keys of the installation's keyspace on the stack's Valkey.
+func (x *xenv) valkeyKeys() []string {
+	x.t.Helper()
+	return strings.Fields(x.valkeyCLI("--scan", "--pattern", x.keyPattern()))
+}
+
+// valkeyValues is a script that reads the value of every key a pattern matches, whatever its type.
+const valkeyValues = `local out = {}
+for _, k in ipairs(redis.call('KEYS', ARGV[1])) do
+  local t = redis.call('TYPE', k).ok
+  local v
+  if t == 'string' then v = {redis.call('GET', k)}
+  elseif t == 'zset' then v = redis.call('ZRANGE', k, 0, -1)
+  elseif t == 'set' then v = redis.call('SMEMBERS', k)
+  elseif t == 'list' then v = redis.call('LRANGE', k, 0, -1)
+  elseif t == 'hash' then v = redis.call('HGETALL', k)
+  else return redis.error_reply('no reader for the type ' .. t .. ' of ' .. k) end
+  out[#out + 1] = k .. ' = ' .. table.concat(v, ' ')
+end
+return out`
 
 func TestR_CI_029_TheExchangeLeavesOnlyItsLimitersInValkey(t *testing.T) {
 	x := newXEnv(t, options{valkey: true})
 	a, b := x.web("web-a"), x.web("web-b")
 	x.issuer(a, map[string]any{"singleUseSubjectTokens": true})
 	x.addMapping(a, releaseMapping("acme-release-publish", 100))
-	var jtis []string
+	// What every request leaves (the throttle marker of its credential, a limit) is here before the first exchange.
+	before := map[string]bool{}
+	for _, k := range x.valkeyKeys() {
+		before[cikeys.Mechanism(k)] = true
+	}
+	var handled cikeys.Handled
 	for i := range 6 {
-		jti := fmt.Sprintf("jti-valkey-%d", i)
-		jtis = append(jtis, jti)
-		tok := x.mint(oidcstub.MintOptions{Claims: map[string]any{"jti": jti}})
-		wantToken(t, x.exchange([]*testenv.Replica{a, b}[i%2], tok))
+		tok := x.mint(oidcstub.MintOptions{Claims: map[string]any{"jti": fmt.Sprintf("jti-valkey-%d", i)}})
+		got := wantToken(t, x.exchange([]*testenv.Replica{a, b}[i%2], tok))
 		wantOAuth(t, x.exchange([]*testenv.Replica{a, b}[(i+1)%2], tok), 400, "invalid_request", "subject_token_replayed")
+		if err := errors.Join(handled.IDToken(tok), handled.CIToken(got.Token)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	wantOAuth(t, x.exchange(a, x.mint(oidcstub.MintOptions{ForeignSignature: true})), 400, "invalid_request", "signature_invalid")
 	keys := x.valkeyKeys()
+	for _, r := range handled.Refused(keys) {
+		t.Error(r)
+	}
 	seen := map[string]bool{}
 	for _, k := range keys {
-		for _, jti := range jtis {
-			if strings.Contains(k, jti) {
-				t.Errorf("a Valkey key names a jti: %s", k)
-			}
-		}
-		_, rest, _ := strings.Cut(k, x.keyspace()+":")
-		fields := strings.Split(rest, ":")
-		if len(fields) >= 3 && fields[0] == "rl" && strings.HasPrefix(fields[2], "ci") {
-			seen[fields[2]] = true
-			if fields[2] != "ci_exchange_address" && fields[2] != "ci_exchange_subject" {
-				t.Errorf("a rate-limit key of another CI limiter: %s", k)
-			}
-			continue
-		}
-		if strings.Contains(strings.ToLower(rest), "ci") {
-			t.Errorf("a Valkey key of the CI federation that is no limiter counter: %s", k)
+		if l := cikeys.Limiter(k); l != "" {
+			seen[l] = true
+		} else if !before[cikeys.Mechanism(k)] {
+			t.Errorf("an exchange leaves a Valkey key that is no counter of its two limiters: %s", k)
 		}
 	}
-	if !seen["ci_exchange_address"] || !seen["ci_exchange_subject"] {
-		t.Errorf("the counters of both limiters are expected among %d keys: %v", len(keys), seen)
+	for _, l := range cikeys.Limiters {
+		if !seen[l] {
+			t.Errorf("no counter of %s among %d keys: %v", l, len(keys), keys)
+		}
+	}
+	values := x.valkeyCLI("eval", valkeyValues, "0", x.keyPattern())
+	if !strings.Contains(values, cikeys.Limiters[0]) {
+		t.Errorf("the values read hold no counter of the exchange:\n%s", values)
+	}
+	for _, what := range handled.Held(values) {
+		t.Errorf("Valkey holds %s in a value:\n%s", what, values)
 	}
 }
 
