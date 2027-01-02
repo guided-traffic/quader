@@ -468,7 +468,7 @@ layout family by family is on the [developer page](../developer/bastion.md#the-c
 | Entries | encrypted, their plaintext the object's name and the signed entry, named by an HMAC of the cache key's hash | Moves or rewrites: refused, deleted, counted as `stale`. The entry is bound to its name besides its signature, so pointing one at other bytes needs the cache key besides the signing key ([H-387](../spec/bastion.md#h-387--the-signing-key-and-write-access-to-the-bastions-valkey-or-bucket-together-forge-answers-and-entries)) |
 | Access markers | empty objects named by their object's keyed name | Steers the order of eviction as without a key ([H-453](../spec/bastion.md#h-453--objects-and-markers-are-not-signed-a-replaced-object-is-found-only-when-it-is-read-and-markers-steer-eviction)) |
 | Markers of the running replicas | empty objects under `r/<replica>/<UUID of the start>` | As without a key |
-| The audit spool | encrypted and bound to its name `s/<replica>/<unix ms>` | Deletes events; a forged or moved file is refused, deleted and counted corrupt, so events can no longer be made up through the store (H-386's capability through the bucket); a copy of a genuine file put back is delivered again and records nothing, since the main installation holds its events' IDs until they expire ([Q-BAS-546](../spec/bastion.md#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once)) |
+| The audit spool | encrypted and bound to its name `s/<replica>/<unix ms>` | Deletes events; a forged or moved file is refused, deleted and counted corrupt, so events cannot be made up through the store (H-386's capability through the bucket); a copy of a genuine file put back is delivered again and records nothing, since the main installation holds its events' IDs until they expire ([Q-BAS-546](../spec/bastion.md#q-bas-546--a-spooled-download-event-carries-an-id-and-the-main-installation-records-each-id-once)) |
 | An object of another key or another tree put into the tree | refused for its key identifier (`unknown_key` counts as a refusal here: the tree holds only what its key wrote) | Deleted when read |
 
 A holder of the store learns sizes, counts, times, the key's identifier and the replica names of the spool's files and the markers
@@ -563,8 +563,7 @@ R-BAS-093 to R-BAS-099, [ADR-300](../decisions.md#adr-300--a-bastion-is-a-place-
 | Change | What it means for trust | Held by |
 |---|---|---|
 | The configuration comes from the main installation | The Bastion applies what its link delivers: its figures, its switches and its place's rules are the main installation's word, as every answer already is. Whoever can answer as the main installation sets them ([H-2280](#h-2280--whoever-answers-as-the-main-installation-sets-a-bastions-limits-and-switches)); a replica that cannot reach it keeps its last configuration, stored and signed in its cache backend, or fails closed ([H-2285](#h-2285--a-replica-restarted-during-an-outage-without-its-stored-configuration-applies-the-built-in-one)) | R-BAS-093, Q-BAS-327 |
-| Less of the internet reaches the main installation | Writes are refused at the Bastion, anonymous token requests and the anonymous catalog are answered there (the catalog from the public catalogue, which lists only what the registration already shows anonymous callers, Q-BAS-565), anonymous documents are kept for the metadata period, and a ceiling bounds what all anonymous callers of a Bastion cause together; a write never reaches the main installation's routing, so Q-BAS-118's admission of probes goes. *Built by E14a:* the anonymous token and the anonymous documents. *Built by E15:* the refusal of writes at the Bastion and the end of the
-probes' admission; a write costs the Bastion its request limit and nothing of the main installation. The Bastion issues a token without a key: it is worth a request without a credential, anyone can mint one, and the main installation refuses it ([H-2350](#h-2350--anyone-can-mint-an-anonymous-registry-token-of-a-bastion)); a withdrawal reaches a kept anonymous document through the feed ([H-2351](#h-2351--a-withdrawal-reaches-an-anonymous-callers-kept-document-within-the-feeds-bound-no-longer-at-its-next-read)) | R-BAS-094, R-BAS-095, Q-BAS-435 |
+| Less of the internet reaches the main installation | Writes are refused at the Bastion, anonymous token requests and the anonymous catalog are answered there (the catalog from the public catalogue, which lists only what the registration already shows anonymous callers, Q-BAS-565), anonymous documents are kept for the metadata period, and a ceiling bounds what all anonymous callers of a Bastion cause together; a write never reaches the main installation's routing; a write costs the Bastion its request limit and nothing of the main installation. The Bastion issues a token without a key: it is worth a request without a credential, anyone can mint one, and the main installation refuses it ([H-2350](#h-2350--anyone-can-mint-an-anonymous-registry-token-of-a-bastion)); a withdrawal reaches a kept anonymous document through the feed ([H-2351](#h-2351--a-withdrawal-reaches-an-anonymous-callers-kept-document-within-the-feeds-bound-no-longer-at-its-next-read)) | R-BAS-094, R-BAS-095, Q-BAS-435 |
 | Budgets per subject at the Bastion | A hit is counted against the caller's budget at the Bastion's place; the subject key and the applying rule come from the main installation, which names more of each caller to the Bastion than the marking did ([H-2281](#h-2281--the-check-answer-names-each-callers-subject-key-and-rule-to-the-bastion)) | R-BAS-096, Q-BAS-328 |
 | A cap on the bytes between the two | The Bastion paces every body it reads, from the main installation and from the object store, to its registration's throughput, 200 MB/s by default with a quarter for anonymous callers, so a flood of distinct artifacts fills neither the transfer network nor the store's egress beyond it; a Bastion that was taken over ignores its own cap ([H-2289](#h-2289--a-bastion-that-was-taken-over-ignores-its-throughput-cap)); without Valkey each replica holds its share ([H-2360](#h-2360--without-valkey-the-throughputs-replicas-hold-their-shares-as-bastionreplicas-says)); the hourly volume refuses the next miss, not a running transfer ([H-2361](#h-2361--the-throughputs-hourly-volume-is-checked-when-a-miss-is-admitted-not-while-it-reads)) | R-BAS-097, Q-BAS-455 |
 | The Bastion reports usage and state | The main installation stores what a Bastion says it served; it is the Bastion's word ([H-2282](#h-2282--the-usage-and-the-state-a-bastion-reports-are-its-word)). A batch carries at most 10,000 usage rows and its body at most about 20 MiB with the defaults (Q-BAS-555), refused `413` beyond before it is decoded; a replica sends a larger report in several batches ([Q-BAS-552](../spec/bastion.md#q-bas-552--a-bastion-sends-its-usage-in-batches-of-at-most-10000-rows)). A block's reason is one of three words, so no free text of it reaches a screen (Q-BAS-851); U+0000 in any text refuses the batch for good (`400`, R-API-003) | R-BAS-016, R-LIM-045, Q-BAS-552, Q-BAS-555, Q-BAS-851 |
@@ -1075,7 +1074,7 @@ and neither fill protects it. What makes it real: a working set that had been pu
 and is read again on the same replica within the hour. What would close it: the serve comparing the object's own time with its throttle
 (option (b) of Q-BAS-464).
 
-*Kept on 2026-12-02 by the development agent (decision #92):* the cost is a fetch again from the main installation, not a wrong answer, so
+*Kept on 2026-12-02 by the development agent:* the cost is a fetch again from the main installation, not a wrong answer, so
 Q-BAS-464 (a) stands.
 
 ### H-2370 · A Bastion token takes a counted document's download out of the count
@@ -1432,7 +1431,7 @@ so nothing wrong is served, only nothing.
 per replica" or warns when the Valkey is unreachable or refused as the main installation's, so the setup this needs is visible. Open: a
 replica of a bucket without Valkey that lags for more than an hour can still find its documents swept.
 
-*Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
+*Kept on 2026-12-02 by the development agent (as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
 chart rule requires it. The documents are content-addressed, so the cost is a fetch again, not a wrong answer.
 
 ### H-2321 · A package still public in another repository shows what a narrowed one held until the run
@@ -1644,9 +1643,9 @@ so requests decided at the same instant may each pass a full hour: at most the r
 anonymous slots (16 by default), beyond the figure. What makes it real: an operator who sizes the ceiling from the main installation's
 capacity and runs several replicas without Valkey errs toward less, never toward more, except for the in-flight overshoot. Valkey closes
 the first; the second is the cost of counting without a script (the Bastion's Valkey user runs none).
-*Narrowed (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card says under **Now** whose the limits are, and warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey the ceiling is still a share per replica; the in-flight overshoot of the hour stays with Valkey too.
+A Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card says under **Now** whose the limits are, and warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey the ceiling is still a share per replica; the in-flight overshoot of the hour stays with Valkey too.
 
-*Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
+*Kept on 2026-12-02 by the development agent (as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
 chart rule requires it.
 
 ### H-2360 · Without Valkey the throughput's replicas hold their shares as bastion.replicas says
@@ -1659,9 +1658,9 @@ running fewer replicas reads below the figure, never above it. While Valkey cann
 to what it already claimed of the same slice in Valkey: during the slice of the failure, at most its share more than the figure [derived].
 What makes it real: an operator who sizes the figure to the link and runs several replicas without Valkey errs toward less, except for the
 slice of a failure. Valkey closes it, as for the anonymous ceiling (H-2356).
-*Narrowed (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card says under **Now** whose the limits are, and warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey the shares still hold per replica, and the slice of a Valkey failure still allows a share more.
+A Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card says under **Now** whose the limits are, and warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey the shares still hold per replica, and the slice of a Valkey failure still allows a share more.
 
-*Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
+*Kept on 2026-12-02 by the development agent (as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
 chart rule requires it.
 
 ### H-2361 · The throughput's hourly volume is checked when a miss is admitted, not while it reads
@@ -1719,11 +1718,11 @@ repository's item of the admin area carries the same member, for the readers of 
 Stage: the populate check of a forward ([bastion.md](../spec/bastion.md) Q-BAS-531, R-AUTHZ-008). Subject: the upstream's allowance of a
 remote repository a Bastion distributes (Docker Hub's pull limit, a vendor's rate limit), the stored bytes and the scanner's work of
 each fill. Live by the owner's decision of 2026-12-01: whoever may fill a remote at the main installation may fill it through a Bastion
-that accepts his credential, at the same figures (the signed-in limits of the Bastion and of the remote); only the anonymous caller is
+that accepts their credential, at the same figures (the signed-in limits of the Bastion and of the remote); only the anonymous caller is
 kept from it. What makes it real: a token that leaves its holder's hands, or a holder who asks for many names that are not stored,
 against an upstream with a small allowance; every caller of that remote, the internal ones too, then gets what the remote already holds
-and an error for the rest until the allowance is back. The owner's own Docker Hub account has no pull limit by its plan (his statement,
-not verified here). Revoking the token ends it at the Bastion within one poll of the revocation feed.
+and an error for the rest until the allowance is back.
+Revoking the token ends it at the Bastion within one poll of the revocation feed.
 
 ### H-2449 · Without Valkey every limit and block counts per replica
 
@@ -1741,7 +1740,7 @@ flood or a guesser against several replicas and no Valkey; in a test one replica
 included. A deployment scaled by hand above `bastion.replicas` admits more than the configured figure in total; the card and its folded
 head say so 10 minutes later (R-BAS-137, Q-BAS-115930), and nothing prevents it.
 
-*Kept on 2026-12-02 by the development agent (decision #56):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no chart rule
+*Kept on 2026-12-02 by the development agent:* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no chart rule
 requires it.
 
 ### H-5256 · A cut-off replica leaves the page after 7 days where the wanted number is not known

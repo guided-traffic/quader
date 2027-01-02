@@ -165,7 +165,7 @@ images, the parser of the most hostile input Quader reads, has the smallest foot
 What an analyser that an image took over can do with this footprint is on [image-scanning.md](image-scanning.md). What it does not bound is
 the network: [H-1036](image-scanning.md#h-1036--the-chart-restricts-no-egress-of-the-scanner).
 
-With the detection in the scanner and the analyser from its own image (built on 2026-11-21;
+With the detection in the scanner and the analyser from its own image (
 [R-HA-070](../spec/ha-and-helm.md#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod)) the pod keeps this
 footprint and gains three things, none of them a credential: an init container of the analyser's own image that mounts one volume and
 copies the binary; a container `database` of the Quader image with the scanner's own pair, which reads the database routes of the scan
@@ -249,7 +249,7 @@ tables, which in this mode are writable by the same login.
 What makes it real: a SQL injection in any path that builds SQL from input (none is known; the code uses parameters and
 `pgx.Identifier`), or a leaked runtime password. The two-role mode removes the DDL right; the chart does not enforce it.
 
-*Kept on 2026-12-02 by the development agent (decision #18):* single-role mode stays allowed, because R-HA-014 serves managed databases that
+*Kept on 2026-12-02 by the development agent:* single-role mode stays allowed, because R-HA-014 serves managed databases that
 provide one role (the CloudNativePG `app` owner), and a required migration login would be a new installation step nobody asked for. The
 warning at start stays, and the manual's [limitations](../manual/operate/limitations.md) name `secrets.databaseMigration` as the remedy.
 

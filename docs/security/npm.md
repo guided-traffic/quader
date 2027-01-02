@@ -235,8 +235,7 @@ publishes through the generic exchange as a pipeline step.
   and a local version's provenance only when it verified against the public Sigstore ([signatures.md](../spec/signatures.md) R-SIG-028,
   R-SIG-050); a local document names `dist.attestations` for exactly those versions, and the signature job raises the package's revision
   with every verdict it writes of one, and once per change of anchors or blocks with every provenance held to another repository, whose
-  block the endpoint reads when it answers, so no cached rendition names what the endpoint no longer serves (Q-SIG-103,
-  revised on 2026-12-13). A key in a virtual repository's union vouches for nothing but the packages it signed: npm checks each signature against the
+  block the endpoint reads when it answers, so no cached rendition names what the endpoint no longer serves (Q-SIG-103). A key in a virtual repository's union vouches for nothing but the packages it signed: npm checks each signature against the
   key its keyid names, so a remote's upstream key cannot make a local package verify, nor Quader's key an upstream's (H-32).
 
 ## What an upstream registry can make an npm remote store and serve
@@ -329,7 +328,7 @@ decompressed, gzip or no content coding, at most 100,000 names and 500,000 versi
 (Q-NPM-139). One statement decides which names leave and which are withheld as
 local, claimed, pinned or not proxied (Q-NPM-63; the table is on [data-and-secret-flow.md](data-and-secret-flow.md#the-audit-forward)),
 and a name the caller may not read on the forwarding remote is withheld as not proxied too, so the answer and its notice do not tell
-whether the remote fetched a name the caller's grants hide (Q-NPM-81; until 2026-11-08 they did).
+whether the remote fetched a name the caller's grants hide (Q-NPM-81).
 The provider is `npm.audit.providerURL`, `https` without user info, query or fragment, else the remote's upstream URL; the request goes
 through the remote's upstream client with its egress, TLS, redirect and credential rules, within `npm.audit.timeout` (default 30 s, 1 to
 300 s, shortened to the replica's shutdown bound). The engine's exchange takes no fetch slot and neither reads nor moves the remote's

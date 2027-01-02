@@ -1,8 +1,8 @@
 # The status badges: an anonymous address another site embeds
 
-Status: built on 2026-12-01 for the main installation ([api-and-ui.md](../spec/api-and-ui.md) R-API-087,
+Status: built for the main installation ([api-and-ui.md](../spec/api-and-ui.md) R-API-087,
 [vulnerability-scanning.md](../spec/vulnerability-scanning.md) R-VULN-055, [malware-scanning.md](../spec/malware-scanning.md) R-MAL-043,
-[signatures.md](../spec/signatures.md) R-SIG-079), and for a Bastion on the same day (the status badges' package 2).
+[signatures.md](../spec/signatures.md) R-SIG-079) and for a Bastion.
 
 The perspective of this page is what changes when a public package's state is offered as a picture that any site may load and any script
 may read: what the address tells, to whom, what it costs, and what it never reads.
@@ -73,7 +73,7 @@ Not measured: whether each of the proxy's locations keeps a copy of its own. Eac
 
 ### H-2491 · An address's first request reads the package live, and an unknown name once a minute per replica
 
-Component: `keptBadge` (R-API-087). Subject: any anonymous caller. Live, narrowed by the status badges' package 2. An address that no one
+Component: `keptBadge` (R-API-087). Subject: any anonymous caller. Live, narrowed. An address that no one
 asked before is read as the anonymous reads answer it, 29 statements for an npm package, once per endpoint. A name that names nothing public
 costs 5 statements and keeps no row; each replica keeps its endpoint's refusal for the minute its **not found** is fresh, in a cache of
 16,384 addresses apart from the kept pictures, each by its hash (Q-API-633): about 3.3 MB however long the addresses are. So a walk costs

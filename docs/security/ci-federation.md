@@ -1,10 +1,9 @@
 # CI federation: issuers, signing keys and mappings
 
-Status: the issuer record, its read-only configuration form and the signing-key store (work package W1 of
-[ci-federation.md](../developer/ci-federation.md)), the identity mappings with their save-time rules (work package W3), the token exchange (work
-package W4) and the use time of a CI token (work package W5) are built; the other CI systems and the rule for writes where a CI system
-asserts no protection (R-CI-031 to R-CI-034) are built by package P1, the read of every job of an issuer (R-CI-039) by package P7, the
-grants derived from the job's subject (R-CI-024) on 2026-12-09. Their gaps are H-2572 to H-2574 and H-2858 to H-2860 below. This page answers three questions: what does Quader trust when it
+Status: the issuer record, its read-only configuration form and the signing-key store
+([ci-federation.md](../developer/ci-federation.md)), the identity mappings with their save-time rules, the token exchange, the use time
+of a CI token, the other CI systems and the rule for writes where a CI system asserts no protection (R-CI-031 to R-CI-034), the read of
+every job of an issuer (R-CI-039) and the grants derived from the job's subject (R-CI-024) are built. The gaps of the last three are H-2572 to H-2574 and H-2858 to H-2860 below. This page answers three questions: what does Quader trust when it
 trusts a CI issuer, and what can reach or change that trust; what an anonymous caller of the exchange can cause; and what decides what a
 verified job receives.
 
@@ -535,7 +534,7 @@ progress; the cost is a retryable 400 `unknown_signing_key` for that interval, a
 on the replica. Live for holders of `ci:write` only, which the role `admin` and the role `security-admin` hold; the variable form is
 limited to the `QUADER_CIC_` prefix and gives no such probe.
 
-*Kept on 2026-12-02 by the development agent (decision #22):* only holders of `ci:write` (`admin`, `security-admin`) can probe, and they
+*Kept on 2026-12-02 by the development agent:* only holders of `ci:write` (`admin`, `security-admin`) can probe, and they
 learn only whether a readable PEM file exists at a path. Confining `file:` to one directory would add a mounting rule for every operator;
 the `env:` form is already bounded by its prefix.
 
@@ -587,7 +586,7 @@ Component: the rule of [R-CI-032](../spec/ci-federation.md#r-ci-032--writes-wher
 decision of 2026-12-04 ([Q-CI-73](../spec/ci-federation.md#q-ci-73--a-write-where-the-ci-system-asserts-no-protection-pins-repository-and-branch)).
 Subject: a write mapping on an issuer whose `protection_claim` is null (Bitbucket, CircleCI, Buildkite, Jenkins). The token says which
 repository and branch a job ran on, not that the branch is protected, so the pinned repository ID and branch are all Quader checks.
-Live once such a write mapping exists (built by package P1). What makes it real: anyone who can push the pinned branch at the provider, or open a pipeline on it, publishes through
+Live once such a write mapping exists. What makes it real: anyone who can push the pinned branch at the provider, or open a pipeline on it, publishes through
 the mapping. What bounds it: the pins (one repository by its immutable ID, one exact branch, the environment where the system has one),
 the note saved with the mapping and shown in the mapping list and the CI view, and the provider's own branch rules.
 
@@ -596,7 +595,7 @@ the note saved with the mapping and shown in the mapping list and the CI view, a
 Component: the second row of [R-CI-032](../spec/ci-federation.md#r-ci-032--writes-where-the-ci-system-asserts-no-protection), the
 owner's decision of 2026-12-04 ([Q-CI-86](../spec/ci-federation.md#q-ci-86--a-write-where-the-token-names-no-repository-or-branch-pins-the-identity)).
 Subject: a write mapping on an Azure DevOps (Entra) or Kubernetes service-account issuer. The token names a service connection, or a
-namespace and service account, never a repository or a branch. Live once such a write mapping exists (built by package P1). What makes it real: anyone who can run a pipeline under that service connection, or a pod in that namespace
+namespace and service account, never a repository or a branch. Live once such a write mapping exists. What makes it real: anyone who can run a pipeline under that service connection, or a pod in that namespace
 with that service account, publishes through the mapping. What bounds it: the pin on the identity's ID, the note shown with the mapping,
 and the provider's own checks on who may use the connection or create pods in the namespace.
 
@@ -606,7 +605,7 @@ Component: the `every-job` tier of [R-CI-039](../spec/ci-federation.md#r-ci-039-
 ([Q-CI-87](../spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)). Subject:
 an `every-job` mapping. Every valid job of the issuer reads what the mapping names, and, being an internal subject, every `internal`
 repository ([H-1052](visibility.md#h-1052--a-technical-token-or-a-private-cis-token-reads-every-internal-repository-not-only-what-it-was-made-for)).
-Live once such a mapping exists (built by package P7: [mappings_every_job.go](../../internal/ci/mappings_every_job.go)). What makes it real: anyone who may create a project or
+Live once such a mapping exists ([mappings_every_job.go](../../internal/ci/mappings_every_job.go)). What makes it real: anyone who may create a project or
 run a pipeline on that instance, today or later, reads through it. What bounds it: the mapping is refused on a public issuer, so it
 exists only where an administrator set `public_issuer: false` under its criterion (R-CI-005), and it grants `read` only; the issuer page
 shows it above the mappings with the sentence that a private issuer's token also reads every `internal` repository, and its create, replace and
@@ -641,7 +640,7 @@ user instead of a group where one person should decide.
 Component: the project tier's mappings written by a Maintainer ([Q-CI-97](../spec/ci-federation.md#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights), [Q-CI-98](../spec/ci-federation.md#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change)). Subject: a mapping
 whose creator later leaves the project, is lowered to Developer or Reader, or loses the token through which it wrote it. The mapping
 keeps granting what its creator held at the save, as an Owner's mapping does after its Owner leaves: a mapping is a credential of the
-pipeline, not of the person, and its save proved the bound once. Live for every Maintainer's mapping since 2026-12-08. What makes it
+pipeline, not of the person, and its save proved the bound once. Live for every Maintainer's mapping. What makes it
 real: a Maintainer who leaves the project and whose pipelines keep publishing, or a person removed for cause whose mapping is not
 reviewed. What bounds it: the mapping grants only on the project's repositories and only what its creator held; the project's list
 shows its creator under its name ("Created by …") to the Owners, who see, change and delete it; every save, change and delete is an audit event with

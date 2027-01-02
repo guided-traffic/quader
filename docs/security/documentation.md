@@ -1,8 +1,8 @@
 # The documentation site
 
-Status: implemented on 2026-11-28 (R-API-054, R-UI-050 of [api-and-ui.md](../spec/api-and-ui.md#r-api-054--the-documentation-is-served-under-docs),
+Status: implemented (R-API-054, R-UI-050 of [api-and-ui.md](../spec/api-and-ui.md#r-api-054--the-documentation-is-served-under-docs),
 [ADR-318](../decisions.md#adr-318--the-documentation-leaves-the-application)). Every installation serves its documentation under `/docs/`;
-since 2026-11-29 every release also publishes it as a public site of its own ([below](#the-public-site-of-a-release), R-ARCH-039).
+every release also publishes it as a public site of its own ([below](#the-public-site-of-a-release), R-ARCH-039).
 This page says what both expose, to whom, and what a page may run in the browser.
 
 It describes [internal/docserver](../../internal/docserver/docserver.go), [internal/manual](../../internal/manual/manual.go), the composition

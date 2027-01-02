@@ -2,12 +2,13 @@
 
 Perspective: how much one caller can take from Quader and from the upstreams behind its remote repositories, who can change that,
 what the usage overview records about people and addresses, and where the bounds stop. The mechanisms are specified on
-[spec/usage-and-limits.md](../spec/usage-and-limits.md) (walk item W-26, the owner's decisions of 2026-11-19) and
+[spec/usage-and-limits.md](../spec/usage-and-limits.md) (the owner's decisions of 2026-11-19) and
 [identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-045 and R-AUTH-046 (technical tokens, a
-repository's service accounts). All of it is built but [a Bastion as a place](#a-bastion-as-a-place), specified on 2026-11-26: the technical tokens and a repository's service accounts (the code is described
+repository's service accounts). All of it is built: the technical tokens and a repository's service accounts (the code is described
 on [tokens-and-credentials.md](tokens-and-credentials.md) and [permissions.md](permissions.md#account-grants)), the accounting, the
-enforcement, the usage store and the screens ([developer/usage-and-limits.md](../developer/usage-and-limits.md)). Where the code
-differs from what the specification promises, the gap is named below. What was built before on the same paths is on
+enforcement, the usage store, the screens and [a Bastion as a place](#a-bastion-as-a-place)
+([developer/usage-and-limits.md](../developer/usage-and-limits.md)). Where the code
+differs from what the specification promises, the gap is named below. What else bounds the same paths is on
 [api-edge.md](api-edge.md) (the request classes of R-API-016) and [endpoints-and-exposure.md](endpoints-and-exposure.md) (the
 endpoint's class).
 
@@ -41,7 +42,7 @@ refused with 429 or slowed; it is never given a 403 or a 404 by a limit, so a li
   ([Q-STOR-15190](../spec/storage.md#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy)).
 - A request forwarded by a Bastion with a caller's credential spends that caller's budget; an anonymous one spends the forwarded
   client address, which the main installation reads only from the Bastions it trusts (R-BAS-017).
-- A download ahead of a client (specified on 2026-11-23, not built, [remote-curation.md](remote-curation.md)): one version that a person starts, and the
+- A download ahead of a client ([remote-curation.md](remote-curation.md)): one version that a person starts, and the
   examination a person's request for an allow starts, spend that person's budget and the ceiling of the person's class; a probe's
   background download spends no budget, only the remote's ceiling of its caller's class (R-LIM-037); a bulk of a holder of `manage` is
   system work and spends no budget
@@ -163,9 +164,9 @@ counts its share from zero (H-1005).
 
 ## A Bastion as a place
 
-The owner's decisions of 2026-11-26 (W-34; [spec/usage-and-limits.md](../spec/usage-and-limits.md#a-bastion-as-a-place) R-LIM-043 to
-R-LIM-046, [spec/bastion.md](../spec/bastion.md) R-BAS-096), built by E8 and E9b
-([developer/bastion-limits.md](../developer/bastion-limits.md)): each Bastion is a place of the rules, and what it serves, its hits
+The owner's decisions of 2026-11-26 ([spec/usage-and-limits.md](../spec/usage-and-limits.md#a-bastion-as-a-place) R-LIM-043 to
+R-LIM-046, [spec/bastion.md](../spec/bastion.md) R-BAS-096;
+[developer/bastion-limits.md](../developer/bastion-limits.md)): each Bastion is a place of the rules, and what it serves, its hits
 included, is counted against the caller's budget at that place, in the Bastion's memory or its Valkey
 ([internal/bastion/budget](../../internal/bastion/budget/budget.go)). What changes for this page's perspective:
 
@@ -190,7 +191,7 @@ included, is counted against the caller's budget at that place, in the Bastion's
 
 ## What this does not cover
 
-The gaps of a Bastion's budgets (W-34) are recorded on this page, each with the package whose mechanism has it: H-2286, H-2287,
+The gaps of a Bastion's budgets are recorded on this page: H-2286, H-2287,
 H-2369 and H-5302; those of a Bastion's other mechanisms are on [bastion.md](bastion.md#what-this-does-not-cover).
 
 The gaps of the spec page whose mechanisms this page describes:
@@ -236,7 +237,7 @@ holds in `enforce` only). Subject: every caller of a protocol path, above all ev
 on an endpoint the internet reaches. Dormant in the default state, `enforce`; live from the moment an administrator switches to
 `audit`. What makes it real: a caller without a credential makes such a remote fetch from its upstream as many artifacts as it asks
 for, unbounded, spending the installation's upstream quota (Docker Hub's pull limit) and storage, and a client with a token sends
-reads and publishes at any rate, until an administrator switches back to `enforce`. The plan's finding F-155 is open in `audit` by
+reads and publishes at any rate, until an administrator switches back to `enforce`. That is open in `audit` by
 the owner's decision. The limits of the management API (R-API-016's `read`, `write`, `anonymous`), of the sign-in (R-AUTH-038) and
 of the token endpoints are not modes of the download limits and hold in both.
 
@@ -263,35 +264,34 @@ rule with smaller request figures holds both.
 
 ### H-2286 · Without Valkey a Bastion's budgets hold per replica, and a restart forgets them
 
-Stage: R-BAS-096 (package E9b). Subject: every budget key at a Bastion's place. Live since E9b (2026-11-26), on a Bastion without
+Stage: R-BAS-096. Subject: every budget key at a Bastion's place. Live on a Bastion without
 Valkey. Each
 replica counts its share of every figure (the rule of R-ARCH-034), so a caller spread over the replicas by the Service gets its whole budget,
 and a caller pinned to one replica its share only; a replica's restart starts its counters empty (the counterpart of H-1005). A replica's
 memory holds at most 100,000 counters (`maxLocalCounters` in [bytes.go](../../internal/bastion/shared/bytes.go)), about ten per subject that
 moves bytes; a flood from more addresses than that empties them, and every subject starts its windows again. With Valkey the counters are
 shared and survive a replica, not Valkey's loss.
-*Narrowed on 2026-11-28 (R-BAS-137, as H-2449):* a Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card says under **Now** whose the limits are, and warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey every budget still holds per replica and a restart still forgets it.
+A Bastion's own Valkey is a documented setup, each replica's status carries `sharedState`, and the card says under **Now** whose the limits are, and warns when the Valkey is unreachable or refused as the main installation's. Open: without Valkey every budget still holds per replica and a restart still forgets it.
 
-*Kept on 2026-12-02 by the development agent (decision #56, as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
+*Kept on 2026-12-02 by the development agent (as H-2449):* Valkey stays optional for a Bastion (the owner, 2026-11-28), so no
 chart rule requires it.
 
 ### H-2287 · Many addresses are many anonymous budgets at a Bastion too
 
-Stage: R-BAS-096 (package E9b), the anonymous subject by address. Subject: everything an anonymous caller can read through a Bastion. Live
-since E9b (2026-11-26), as [H-1007](../spec/usage-and-limits.md#h-1007--many-addresses-are-many-anonymous-budgets) is at the main installation: a
+Stage: R-BAS-096, the anonymous subject by address. Subject: everything an anonymous caller can read through a Bastion. Live as [H-1007](../spec/usage-and-limits.md#h-1007--many-addresses-are-many-anonymous-budgets) is at the main installation: a
 caller with many IPv4 addresses or IPv6 `/64` prefixes gets a budget per prefix. What bounds them together: the anonymous ceiling for what
 reaches the main installation (R-BAS-094), the throughput's anonymous share for what crosses the link (R-BAS-097), and for hits nothing but
 the replicas' `max_in_flight` and the network (the Bastion's own H-382).
 
-*Kept on 2026-12-02 by the development agent (decision #60):* bounding many addresses together is flood defence, which belongs to the coarse
+*Kept on 2026-12-02 by the development agent:* bounding many addresses together is flood defence, which belongs to the coarse
 limit at the ingress (R-BAS-038) and the network in front, as H-1007 does at the main installation; the anonymous ceiling and the
 throughput's anonymous share already bound what reaches the main installation, and the Bastion keeps its smallest footprint.
 
 ### H-2369 · A Bastion charges a caller it does not know yet only after the main installation's answer
 
-Stage: R-BAS-096, Q-BAS-470 and Q-BAS-471 (package E9b; `learnSubject` in [budget.go](../../internal/bastion/engine/budget.go),
+Stage: R-BAS-096, Q-BAS-470 and Q-BAS-471 (`learnSubject` in [budget.go](../../internal/bastion/engine/budget.go),
 `budget.SubjectOf`). Subject: a caller with a token the Bastion holds no answer for, and a caller the main installation names no limits for.
-Live since E9b, in Enforce. A token's first request within the answer period (`bastion.answers.period`, 5 minutes by default) is counted when
+Live, in Enforce. A token's first request within the answer period (`bastion.answers.period`, 5 minutes by default) is counted when
 the main installation's answer names its subject and is refused by none of the request figures; a download it starts is checked before its
 first byte. A caller whose answer names no key and rule (a registration the main installation's index does not hold yet, a replica without
 the limits' index) is charged by the users' kind rule under `user:<principal ID>`, so a technical token or a CI project is charged and
@@ -299,7 +299,7 @@ reported as a user meanwhile. What makes it real: a client that presents a new t
 registry token per pull, R-BAS-052) passes the first request of each command past the request figures; the flood protection per address
 and the main installation's own budget for every forward hold it (two budgets, Q-LIM-306).
 
-*Kept on 2026-12-02 by the development agent (decision #61):* it rests on the owner's two budgets (Q-LIM-306, decided by him on 2026-11-26):
+*Kept on 2026-12-02 by the development agent:* it rests on the owner's two budgets (Q-LIM-306, decided by him on 2026-11-26):
 the main installation's budget holds every forward, the first request of a token the Bastion does not know yet included.
 
 ### H-5302 · A document from a Bastion's cache is bounded by the request figures alone

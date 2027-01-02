@@ -164,9 +164,9 @@ almost done, and repeated every few seconds keeps that one item from being fetch
 client short of a slot until it ends. Subject: the progress of a mirror (R-REPO-053) and of a
 background download (R-REPO-065), not their content and not the clients: they are served as before.
 
-A yield used to make a pass record a failure when the signal cancelled one of its discovery requests; the engine now reads a pre-emption of
+The engine reads a pre-emption of
 a discovery request like one of a fill (the item or the call is repeated, never counted as a failure, Q-REPO-181). The windows the signal
-opens are purged when they have passed and capped at 4096 per replica, so a flood of forged ids no longer grows the memory of every
+opens are purged when they have passed and capped at 4096 per replica, so a flood of forged ids does not grow the memory of every
 replica (Q-REPO-182); it can still hide a real window for 30 s while 4096 forged ones are live.
 
 What makes it real: write access to the Valkey Pub/Sub of the installation. Such an account can already delay jobs with a forged

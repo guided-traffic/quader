@@ -202,7 +202,7 @@ matching names of every repository before the filter on the repositories the cal
 repository of the index before the decision, so the time of an answer grows with matching names the caller cannot read; the answer
 of a caller who reads its repositories whole does not. In a repository the caller reads in part, the 200 candidate rows of a
 statement are cut before each is decided, so many unreadable names that sort before a readable one can keep it out of the answer
-and out of `more`. Live since the suggestions are built; the same kind of gap as
+and out of `more`. Live; the same kind of gap as
 [H-299](permissions.md#h-299--the-cost-of-a-package-list-for-a-caller-with-row-level-grants-depends-on-versions-the-caller-cannot-read).
 What bounds it: the rate classes, the noise of the network against a difference of milliseconds, and the results page, whose
 package list decides every candidate version. What makes it real: a very large repository the caller cannot read and a caller that
@@ -215,7 +215,7 @@ Component: the request log of R-OPS-010 in [operations-and-observability.md](../
 its query string, `log.request.redact_query_params`).
 
 Subject: every user of the field. Each settled text is one request, so the log holds a trail of what a person typed, with its
-principal ID. Live since the suggestions are built. An operator can add `q` to `log.request.redact_query_params`, which redacts the
+principal ID. Live. An operator can add `q` to `log.request.redact_query_params`, which redacts the
 `q` of every list as well. What makes it real: a reader of the logs who should not learn what users search, such as the name of an
 unreleased product.
 
@@ -227,7 +227,7 @@ Subject: a user on a shared operating-system account or browser profile. Sign-ou
 ([frequent-places.ts](../../web/src/app/core/frequent-places.ts)), so whoever can read the profile's storage reads the qualified names of
 the repositories and the keys of the projects the user opened, and how often. Live. What makes it real: a shared workstation.
 
-*Kept on 2026-12-02 by the development agent (decision #27):* the browser's own history holds the same repository and project names, so
+*Kept on 2026-12-02 by the development agent:* the browser's own history holds the same repository and project names, so
 clearing the store at sign-out would end the feature for every user without closing what a shared profile shows.
 
 ### H-2220 · In a repository read row by row, the rows the reader may not read are walked

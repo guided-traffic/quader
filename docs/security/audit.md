@@ -1,9 +1,9 @@
 # Audit trail
 
-Status: implemented in M1: the writer, the append-only grants, the partition and retention maintenance, the revocation journal
-row and (phase 7) its shipper, the store-side query and the three management operations that expose it (`GET /api/v1/audit/events`, `/{id}` and
-`/export`), each behind the capability `audit:read`; since 2026-11-26 the two reads of the audit log's screen, `GET /api/v1/audit/rows` and
-`GET /api/v1/audit/rows/{id}/events` (R-OPS-055, R-OPS-056), behind the same capability; since 2026-12-04 the strip's counts,
+Status: implemented: the writer, the append-only grants, the partition and retention maintenance, the revocation journal
+row and its shipper, the store-side query and the three management operations that expose it (`GET /api/v1/audit/events`, `/{id}` and
+`/export`), each behind the capability `audit:read`; the two reads of the audit log's screen, `GET /api/v1/audit/rows` and
+`GET /api/v1/audit/rows/{id}/events` (R-OPS-055, R-OPS-056), behind the same capability; the strip's counts,
 `GET /api/v1/audit/timeline` (R-UI-037), behind it too, and the screen under Security audit (`/security/audit`) as under the admin area.
 The search's token suggestions (`GET /api/v1/search/suggestions?kind=token`) need `tokens:read`: a reader of the log without it searches
 a token by its ID.
@@ -213,7 +213,7 @@ their retention (R-OPS-015). Nothing makes the records tamper-evident, though:
 
 Integrity against those holders rests on shipping the `log: audit` stream to a store outside
 Quader's control, for example object storage with object lock or a SIEM. Neither Quader nor the
-chart enforces that (Q-OPS-4). The gap is live from the first release for every installation that
+chart enforces that (Q-OPS-4). The gap is live for every installation that
 does not ship logs externally. For single-role installations it also covers a compromised replica.
 It becomes real for anyone who obtains the owner credential of the migration Job, a superuser
 login, or, in single-role mode, the runtime credential.

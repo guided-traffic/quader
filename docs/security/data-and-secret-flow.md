@@ -84,7 +84,7 @@ the process through the kubelet's swap and the next read (see [transport-encrypt
 
 ## Upstream credentials of remote repositories
 
-Specified on 2026-11-23, not built: the upstream catalogue of a remote asks with the same credential, to the same hosts, so its answers are
+The upstream catalogue of a remote asks with the same credential, to the same hosts, so its answers are
 that account's view ([remote-curation.md](remote-curation.md),
 [H-1722](remote-curation.md#h-1722--the-catalogue-shows-what-the-upstream-credential-sees)); a catalogue host of a preset receives no
 credential.
@@ -246,7 +246,7 @@ profile through the Secret `quader-upstream-docker-hub` that `secrets.upstreamAc
 - **What stays exposed** on the machine and in the kind cluster is below:
   [H-1942](#h-1942--the-development-profiles-keep-the-owners-upstream-token-in-plaintext-files-of-the-machine),
   [H-1943](#h-1943--the-kind-profiles-cluster-holds-the-owners-upstream-token-where-its-kubeconfig-and-its-nodes-reach), and the shared
-  allowance, [H-1944](#h-1944--the-profiles-and-the-owners-installation-draw-on-one-docker-hub-accounts-allowance). Whoever can read
+  allowance, [H-1944](#h-1944--the-development-profiles-and-an-installation-can-draw-on-one-docker-hub-accounts-allowance). Whoever can read
   `upstream/docker-hub` of a profile pulls with the account (H-1025); the UI profile listens on the loopback address only.
 
 ## The stored-secret key ring
@@ -493,10 +493,10 @@ what that job holds:
 | `APP_CLIENT_ID`, `APP_PRIVATE_KEY`, the organisation's GitHub App | an installation token for this repository: tags, releases (a release starts build.yml), commits and pushes to any branch | `Semantic Release` (release.yml, token with `contents: write` and nothing else: the tag, the release, and since [Q-ARCH-811](../spec/architecture.md#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither) the push of the branch `coverage` by [publish-coverage-record.sh](../../tools/publish-coverage-record.sh), which never pushes `main` and never forces; a token cannot be limited to one branch, so the branch adds no reach the job did not have. The token has no `workflows` permission, so it cannot create or change a workflow on any branch: GitHub refuses such a push, and a commit on `coverage` holds the record and the badge alone ([Q-ARCH-1040](../spec/architecture.md#q-arch-1040--a-commit-on-the-branch-coverage-holds-the-record-and-the-badge-alone))), `renovate` ([renovate.yml](../../.github/workflows/renovate.yml), token with every permission of the App) | `Semantic Release`: none, only `actions/*`; `renovate`: `renovatebot/github-action@v46.3.10` |
 | `GITHUB_TOKEN` of release.yml (the workflow default is `contents: read`) | `coverage-evidence` and `Semantic Release`: `actions: read` beside `contents: read`, to list the runs of `main` and download their report, record and badge artifacts. The artifacts taken come only from runs of this repository started by a push, a schedule or a dispatch, never from a pull request's or a fork's run, and only from runs of the commit itself or an ancestor | `coverage-evidence`, `Semantic Release` | as above; the token goes to `curl` on standard input, never on its command line |
 | `GITHUB_TOKEN` of build.yml (the workflow default is `contents: read`) | `Build Docker Image`: `contents: write`, for the release's assets; `Release Helm Chart to GitHub Pages`: `contents: write`, for the release's assets and the push of the `gh-pages` branch that serves the chart repository, and `pages: write`, which no step of the job uses (GitHub Pages builds the site from the push); `Build the docs search images` and `Release the Terraform provider`: `contents: write`, for the release's assets; `Docker Scout report of the released images`: `contents: read`. No job holds `attestations` or `actions` | the five jobs of build.yml | as for `DOCKERHUB_PAT` in the two image jobs; `docker/login-action@v4`, `azure/setup-helm@v5` and `softprops/action-gh-release@v3` in the chart job; `docker/login-action@v4` and `docker/scout-action@v1` in the report's; `actions/setup-go@v7` and `softprops/action-gh-release@v3` in the provider's job |
-| GitHub's ID token of `Release the Terraform provider` (`id-token: write`, the only job that holds it) | asked for by the publish step with the owner's installation as audience (`QUADER_URL`) and exchanged there for a CI token that the installation's mapping lets deploy into one Terraform repository; the CI token is revoked when the step ends ([Q-TFP-36](../spec/terraform-provider.md#q-tfp-36--the-release-job-signs-in-with-its-id-token-and-reads-the-installation-from-two-variables)). Whoever may create a release tag decides what that job publishes ([H-3034](../spec/terraform-provider.md#h-3034--whoever-may-create-a-release-tag-in-the-github-repository-publishes-a-provider-into-the-installation)) | `Release the Terraform provider` | `actions/setup-go@v7`, `softprops/action-gh-release@v3`; the request token is in every step's environment of that job |
+| GitHub's ID token of `Release the Terraform provider` (`id-token: write`, the only job that holds it) | asked for by the publish step with the Quader installation of `QUADER_URL` as audience and exchanged there for a CI token that the installation's mapping lets deploy into one Terraform repository; the CI token is revoked when the step ends ([Q-TFP-36](../spec/terraform-provider.md#q-tfp-36--the-release-job-signs-in-with-its-id-token-and-reads-the-installation-from-two-variables)). Whoever may create a release tag decides what that job publishes ([H-3034](../spec/terraform-provider.md#h-3034--whoever-may-create-a-release-tag-in-the-github-repository-publishes-a-provider-into-the-installation)) | `Release the Terraform provider` | `actions/setup-go@v7`, `softprops/action-gh-release@v3`; the request token is in every step's environment of that job |
 | `GITHUB_TOKEN` of performance.yml (the workflow default is `contents: read`) | `vuln-perf`: `issues: write`, to open a regression issue after a miss or a failed run; it can open, edit and comment on every issue of the repository. The other jobs: `contents: read` | `vuln-perf` | `docker/login-action@v4` (with `DOCKERHUB_PAT` in the same job) |
 
-**The job token in release downloads.** The jobs that download a GitHub release asset send their `GITHUB_TOKEN` to github.com, in the request for the release URL (not to the API), and to no other host. The request is the one `actions/setup-go` makes with its default token; github.com does not validate the header on that route (measured during the incident of 2026-11-08), so the token is not what makes the download work, and it is sent anyway. [tools/github-download.sh](../../tools/github-download.sh) sends it on stdin in a request that does not follow redirects, and fetches the redirect target (the storage host) in a second request without it. The steps that hold the token while they run are the buildx installation of a job that needs the pinned plugin, `make dev-charts` (the haproxy-ingress and cloudnative-pg archives) and `make promtool`; each runs only that download (`make trivy` downloads nothing from GitHub since 2026-11-21: it takes the analyser out of `TRIVY_IMAGE` with Docker's login and holds no `GITHUB_TOKEN`), and the steps of `make dev-up` and `make chart-test` do not hold it. The token's scope is `contents: read` in every job that sends it. The job `build`, whose token is `contents: write`, sends a placeholder
+**The job token in release downloads.** The jobs that download a GitHub release asset send their `GITHUB_TOKEN` to github.com, in the request for the release URL (not to the API), and to no other host. The request is the one `actions/setup-go` makes with its default token; github.com does not validate the header on that route (measured on 2026-11-08), so the token is not what makes the download work, and it is sent anyway. [tools/github-download.sh](../../tools/github-download.sh) sends it on stdin in a request that does not follow redirects, and fetches the redirect target (the storage host) in a second request without it. The steps that hold the token while they run are the buildx installation of a job that needs the pinned plugin, `make dev-charts` (the haproxy-ingress and cloudnative-pg archives) and `make promtool`; each runs only that download (`make trivy` downloads nothing from GitHub: it takes the analyser out of `TRIVY_IMAGE` with Docker's login and holds no `GITHUB_TOKEN`), and the steps of `make dev-up` and `make chart-test` do not hold it. The token's scope is `contents: read` in every job that sends it. The job `build`, whose token is `contents: write`, sends a placeholder
 in its place (the input `job-token: 'false'` of [install-buildx](../../.github/actions/install-buildx/action.yml)): github.com answers the
 request on the header's presence (Q-ARCH-356), so the writing token is in no download step's environment. Should github.com start to
 check the header, that one download fails, and only when the runner lacks the pinned plugin. The token is never printed or written to a file. Without a token (a local run) the same download is unauthenticated. The digest of the archive, not the request, decides what is used.
@@ -771,14 +771,14 @@ merges when CI is green, without a review (the release image's base on any day, 
 [releasing.md](../developer/releasing.md#renovate)). A moved upstream tag (a compromised publisher, a rebuilt tag) reaches the pin that
 way, and from there the release image's base (`RUNTIME_BASE_IMAGE`), the compiler and the Node.js that build the release
 (`GO_BUILD_IMAGE`, `NODE_BUILD_IMAGE`), the syft that writes both SBOMs (`SYFT_IMAGE`), or the containers of the test and release jobs. The pin makes the change visible in the history; it does not stop it. What makes it real is a moved tag of
-one of these images that passes the tests. Since 2026-12-23 the 30 images with a readable release date wait seven days from the tag's
+one of these images that passes the tests. The 30 images with a readable release date wait seven days from the tag's
 last push; the four images named here are among the 43 without one and do not wait
 ([the list](../developer/releasing.md#images-without-a-release-date)).
 
 What would close it: excluding digest-only updates from automerge for the images that enter the release (`RUNTIME_BASE_IMAGE`,
 `GO_BUILD_IMAGE`, `NODE_BUILD_IMAGE`, `SYFT_IMAGE`) and keeping it for the test images. Whether to do that is the owner's policy; the automerge policy is unchanged.
 
-*Kept on 2026-12-02 by the development agent (decision #52):* the automerge policy is the owner's organisation standard
+*Kept on 2026-12-02 by the development agent:* the automerge policy is the owner's organisation standard
 ([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)): [renovate.json](../../renovate.json) automerges minor,
 patch and digest updates of these images, and even majors of GitHub Actions, on green CI. The pins keep every move in the history.
 
@@ -802,7 +802,7 @@ Stage: the rules of [renovate.json](../../renovate.json) that merge updates on g
 Go modules in with the Go version of `go.mod`; the base of the release image; the jobs that run the actions and the tools of
 `tools/versions.env` with their secrets ([the release pipeline's credentials](#the-release-pipelines-credentials)). Live with every
 Monday set. Updates wait until a version is seven days old, without a review after that. Decided by the owner on 2026-12-23 in three
-answers: "SR-186: 7 Tage für Go-Module und GitHub Actions"; "Ja, 7 Tage auch für Go-Version und versions.env Pins"; and "Option A" for the
+answers: "7 Tage für Go-Module und GitHub Actions"; "Ja, 7 Tage auch für Go-Version und versions.env Pins"; and "Option A" for the
 pins without a readable release date, which move as before ([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)).
 
 What the wait does not stop:
@@ -861,13 +861,12 @@ rest, and every pod of the cluster whose image is on Docker Hub is pulled with t
 copies; `up.sh` with a placeholder file deletes the Secret and the nodes' entry. What makes it real: a kubeconfig or a Docker socket in
 other hands than the owner's.
 
-### H-1944 · The profiles and the owner's installation draw on one Docker Hub account's allowance
+### H-1944 · The development profiles and an installation can draw on one Docker Hub account's allowance
 
-Component: the account of the owner's file (Q-ARCH-1066) and the account his installation declares in `secrets.upstreamAccounts`
-(R-HA-073). Subject: the owner's installation, when both are the same Docker Hub user. Live in that case. Docker Hub counts its limit per
-user, so a bulk download through a profile's `upstream/docker-hub` (on 2026-11-25 one of 315 tags on a machine of the site used up the
-address's anonymous allowance) or the kind nodes' pulls spend what the installation needs, and its fetches then wait on `429`. What closes
-it: a second Docker Hub user for the development machine, the owner's operational choice.
+Component: the account of the developer's file (Q-ARCH-1066) and the account an installation declares in `secrets.upstreamAccounts`
+(R-HA-073). Subject: that installation, when both are the same Docker Hub user. Live in that case. Docker Hub counts its limit per
+user, so a bulk download through a profile's `upstream/docker-hub` or the kind nodes' pulls spend what the installation needs, and its fetches then wait on `429`. What closes
+it: a second Docker Hub user for the development machine.
 
 ### H-2542 · A declared account's earlier value that returns writes no event
 

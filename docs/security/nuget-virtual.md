@@ -1,9 +1,10 @@
 # NuGet virtual repositories
 
-Status: built (M3, phase 4): the virtual class of NuGet (R-NUGET-017 to R-NUGET-019): the merged version list and registrations, the package files
+Status: built: the virtual class of NuGet (R-NUGET-017 to R-NUGET-019): the merged version list and registrations, the package files
 through the members, the merged search over the members, and the writes through the deployment target. A remote member contributes its documents, its
 files and its search: its registration is read as the remote reads it (Q-NUGET-82), and it is searched by its forwarded search or its cache
-(R-NUGET-016, Q-NUGET-81). Nested virtual repositories (R-REPO-018) are not built.
+(R-NUGET-016, Q-NUGET-81). A virtual repository may be a member of another one
+(R-REPO-018); its members take part through it.
 
 This page describes how a NuGet virtual repository decides what a caller reads through it, what an endpoint with exposure rules lets through, how the
 search fans out over the members, and where a write goes. A virtual repository holds no package of its own: every answer is built from members, so the
@@ -113,5 +114,5 @@ Stage: the count of the merged search of a virtual repository ([search_virtual.g
 
 Subject: a query that matches more than the results asked for, or one that asks for the count alone.
 
-Live since the virtual's search. What makes it real: a broad query through a virtual with a remote member or with members that hold the same
+Live. What makes it real: a broad query through a virtual with a remote member or with members that hold the same
 packages. The number tells nothing of a package the caller may not read.

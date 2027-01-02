@@ -115,7 +115,7 @@ same rules (R-EP-018, [developer/endpoints.md](../developer/endpoints.md#package
   rendition, and a `304` never confirms a copy that lists a version hidden since (`TestR_EP_018_ARuleChangeFailsTheEarlierValidatorOnEveryReplica`).
 - **A version is judged as its package.** The view and check-exposure decide a package and each of its versions on the package
   document's path, and a version apart from its package only by the rule's `versions` dimension. A path pattern the format places
-  inside a package (`acme-sdk/-/acme-sdk-2.0.1.tgz`, `acme.sdk/2.0.1/**`) is refused at the save with 422 `invalid_pattern`
+  inside a package (`acme-sdk/-/acme-sdk-2.0.1.tgz`, `acme.sdk/2.0.1/**`) is refused at the save with 422 `validation_failed` and the reason `pattern`
   ([authorization.md](../spec/authorization.md) Q-AUTHZ-255), so no rule hides a file while its version stays listed; a version is
   hidden on an endpoint by `versions`, which the documents and the ceiling apply alike.
 - **npm** (R-NPM-048): `versions`, `time`, the dist-tags, `maintainers` and the top-level fields follow the exposed versions;

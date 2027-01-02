@@ -1,7 +1,6 @@
 # The handover per blob to a Bastion
 
-Status: specified on 2026-11-22; the wire, the main installation's side for plain and for encrypted copies and the Bastion's side built on
-2026-11-23 ([bastion.md](../spec/bastion.md#the-handover-per-blob) R-BAS-070 to R-BAS-079;
+Status: the wire, the main installation's side for plain and for encrypted copies and the Bastion's side are built ([bastion.md](../spec/bastion.md#the-handover-per-blob) R-BAS-070 to R-BAS-079;
 [storage.md](../spec/storage.md) R-STOR-095, R-STOR-096;
 [ADR-250](../decisions.md#adr-250--the-handover-per-blob-to-a-bastion-a-link-and-the-data-key-of-one-released-blob-in-the-answer-to-its-forward)).
 The wire (interface version 6, [handover.go](../../internal/bastion/iface/handover.go)) holds the value's checks, a data key type that
@@ -9,7 +8,7 @@ renders `[REDACTED]` in every form, and the redaction of `Quader-Bastion-Handove
 answers a recognized forward that offered with a link of a plain copy while the registration's switch is on and every condition of
 R-STOR-095 holds ([downloadlinks/handover.go](../../internal/downloadlinks/handover.go)), and, where no plain copy can serve, with a link of a
 copy on an **encrypted** connection and that copy's data key, after it has committed the key's trace `bastion.data_key.handed`
-([the data key at the main installation](#the-data-key-at-the-main-installation), package 4). The Bastion's side: the offer, the link client of
+([the data key at the main installation](#the-data-key-at-the-main-installation)). The Bastion's side: the offer, the link client of
 [internal/bastion/handover](../../internal/bastion/handover) with the refusals and checks below, the key's destruction at every end of a read,
 the fallback, the continuation, the cooldown and the alert; a Bastion offers only while its handshake says the registration's handover is on,
 and its client of the main installation refuses a handover answer to a forward that did not offer. So a link, and for an encrypted copy its
@@ -18,14 +17,11 @@ reads from the object store** on its card or through the API (`endpoints:write`)
 an administrator takes on by switching it on is said in plain words in the manual's
 [Direct reads from the object store](../manual/bastion/direct-reads.md). Every gap of this page is dormant until
 an administrator switches the handover on for a registration; the gaps of a data key (H-1340, H-1301, H-1490) are then live wherever an
-encrypted connection holds blobs read through that Bastion. The two sides were built apart, each against a double of the other; the
-integration case that joins them
-(`TestR_BAS_070_ALargeFileIsReadFromTheObjectStore`, 2026-11-23) runs the real main installation, a Bastion and the stack's object store
+encrypted connection holds blobs read through that Bastion. The integration case
+`TestR_BAS_070_ALargeFileIsReadFromTheObjectStore` runs the real main installation, a Bastion and the stack's object store
 together: the value, the hosts' check, the `ETag`, the empty answer and the package headers meet, a continuation is answered by the real
-serve point, a fallback is counted again as H-1342 says, and no log line of either side holds a usable link. Joining them showed that H-1342's
-bound did not hold for a value the Bastion refuses (a link on a refused host, an expired link), which fell back at every miss without the
-cooldown; it does now ([Q-BAS-293](../spec/bastion.md#q-bas-293--a-value-the-bastion-refuses-starts-the-cooldown)). Its twin on an
-encrypted connection (`TestR_BAS_070_AnEncryptedFileIsReadFromTheObjectStoreWithItsDataKey`, package 4) shows the key handed, its trace with
+serve point, a fallback is counted again as H-1342 says, and no log line of either side holds a usable link. Its twin on an
+encrypted connection (`TestR_BAS_070_AnEncryptedFileIsReadFromTheObjectStoreWithItsDataKey`) shows the key handed, its trace with
 its members and without the key or the link, the store sending the stored size, the Bastion holding no key after the read, a body under
 another key falling back, and no log line of either side holding the key or a usable link.
 
@@ -210,7 +206,7 @@ bytes a reason), shows it as text, and gives it to a holder of `endpoints:read` 
 
 Component: the handover of a data key ([bastion.md](../spec/bastion.md) R-BAS-073, R-BAS-076; [storage.md](../spec/storage.md) R-STOR-095).
 Subject: every blob of an encrypted connection that a caller fetched cold through the Bastion while its registration's handover was on.
-Live since package 4 (2026-11-23) wherever the handover is on for a registration and an encrypted connection holds blobs read through it;
+Live wherever the handover is on for a registration and an encrypted connection holds blobs read through it;
 dormant while no registration's handover is on, which is every registration's default. A Bastion holds a data key
 for the length of one read and writes it nowhere; a process that took over a Bastion pod can keep every key it is handed from then on, and
 read the keys of the current reads out of the pod's memory. A kept key opens its object's ciphertext wherever it lies, for as long as it
@@ -233,7 +229,7 @@ in the caller's byte windows. One that fails after it continues with a ranged fo
 download but charges its bytes again. For an encrypted copy the trail of the data key holds a key that left although its read failed. A
 handover the Bastion does not read, because its request ended or the caller's byte figures ran out after the offer was sent, is counted
 and charged by the main installation all the same; the Bastion counts it `abandoned`. What bounds it: the cooldown of a replica after a
-failure of the network or the store, or after a value it refuses (60 s; the refused value since 2026-11-23,
+failure of the network or the store, or after a value it refuses (60 s,
 [Q-BAS-293](../spec/bastion.md#q-bas-293--a-value-the-bastion-refuses-starts-the-cooldown)), so a Bastion that cannot reach the store, or
 that is handed links it refuses, causes at most one such double count per replica and minute, and the alert `QuaderBastionHandoverFailing`
 reports it. What makes it real: a Bastion whose network does not reach a connection's public address, or a store that cuts transfers.
@@ -263,7 +259,7 @@ who can write a plain connection's bucket (H-11), or a store that damages an obj
 
 Component: the handover of a data key at the main installation ([storage.md](../spec/storage.md) R-STOR-095 steps 8 to 11,
 [downloadlinks/handover.go](../../internal/downloadlinks/handover.go)). Subject: the data keys of the encrypted copies handed over by a
-replica. Live since package 4 (2026-11-23) wherever H-1340 is. The format's key and the value's `HandoverKey` are overwritten as soon as
+replica. Live wherever H-1340 is. The format's key and the value's `HandoverKey` are overwritten as soon as
 the value is encoded, but the encoded value is a Go string, which no code can overwrite: it holds the key in base64url, and the answer's
 header and the TLS writer's buffers hold copies of it, until the answer is written and the garbage collector reuses the memory. A process
 that can read a replica's memory (a core dump, a debugger, a taken-over pod) can find the keys of the handovers of the last moments; it is

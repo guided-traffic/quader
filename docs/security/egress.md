@@ -550,7 +550,7 @@ purpose `agent_model`, and over https only through `oidc_discovery` and `jwks`.
   and a host; the test adds the first KiB of a failed stage's answer (Q-CI-146).
 - Narrowed: both tests are on the per-user budget of the upstream tests (`api.upstream_tests`, 60 an hour); the request log records them.
   What makes it real: an installation whose cluster restricts no egress of its pods ([H-516](#h-516--the-chart-restricts-no-egress-of-its-pods)).
-  The upstream tests have the same form since CT-2; their own gap is [H-282](#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address).
+  The upstream tests have the same form; their own gap is [H-282](#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address).
 
 ### H-5190 · The contact address is not confirmed
 

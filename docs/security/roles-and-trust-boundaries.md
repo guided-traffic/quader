@@ -68,7 +68,7 @@ What the backup, restore and post-restore Jobs hold, and what each of them never
 | Scanner to the scan listener of `packages` | a scan token signed by a worker, for one manifest by its digest and the blobs of its name | read another manifest, a tag, the catalog or another repository; write; fill a remote; be counted as a download | `vulnerabilities.images.registry`, the internal CA, the ingress rule of `:8082` | [oci-registry.md](oci-registry.md#scan-tokens), [R-ARCH-037](../spec/architecture.md#r-arch-037--the-scan-listener-of-packages) |
 | Worker to malware scanner | the scanner answers a verdict for the blob the call names; the worker writes it as it is | read anything but the blob the call's token names; reach the worker, the database, Valkey or the object store; release a blob | `malware.scanner`, the internal CA, the ingress rule of the malware scanner | [malware-scanning.md](malware-scanning.md), [R-MAL-005](../spec/malware-scanning.md#r-mal-005--the-call-from-the-worker-to-the-malware-scanner) |
 | Malware scanner to the scan listener of `packages` | a blob token signed by a worker, for one digest through one repository that holds it; the malware scanner's certificate name for the database routes | read another blob; write; fill a remote; be counted as a download | `malware.scan_listener`, the internal CA, the ingress rule of `:8082` | [R-MAL-006](../spec/malware-scanning.md#r-mal-006--the-scanners-read-of-a-blob-the-route-on-the-scan-listener-and-its-token) |
-| `freshclam` to ClamAV's network | signed signature files, in the updater `malware-updater-freshclam` since 2026-11-21 | decide the signatures without the publisher's key; reach a credential of Quader | the chart's `freshclam.conf` | [clamav-definitions.md](clamav-definitions.md), [R-HA-069](../spec/ha-and-helm.md#r-ha-069--the-updater-deployment-malware-updater-freshclam) |
+| `freshclam` to ClamAV's network | signed signature files, in the updater `malware-updater-freshclam` | decide the signatures without the publisher's key; reach a credential of Quader | the chart's `freshclam.conf` | [clamav-definitions.md](clamav-definitions.md), [R-HA-069](../spec/ha-and-helm.md#r-ha-069--the-updater-deployment-malware-updater-freshclam) |
 | Worker to the updater | the files the updater lists; the worker stores a container only when ClamAV's signature verifies | make the worker store a container ClamAV did not sign, or one lower than the set in use; write to Quader | `malware.updater`, the internal CA, the ingress rule of the updater | [clamav-definitions.md](clamav-definitions.md#what-the-worker-trusts-of-the-updater), [R-MAL-033](../spec/malware-scanning.md#r-mal-033--verifying-a-container-before-it-is-stored) |
 
 ## The product, the administrators and the teams around the well-known repositories
@@ -116,7 +116,7 @@ The cut does not narrow the data credentials: [H-517](../spec/architecture.md#h-
 
 Built (owner, 2026-11-20, [ADR-212](../decisions.md#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret);
 [wire_scanner.go](../../internal/app/wire_scanner.go), [internal/vuln/scanner](../../internal/vuln/scanner/scanner.go)).
-The analysis of container images moves out of the worker into a role that holds nothing of the database, the object store, Valkey or the
+The analysis of container images runs in a role of its own that holds nothing of the database, the object store, Valkey or the
 key ring, because the analyser is the largest parser of hostile input in the installation. It is the first network seam between Quader's
 roles:
 

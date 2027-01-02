@@ -204,7 +204,7 @@ The Owner's answers are 422 `secret_value_required`,
 `TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules` ([owner_repositories_test.go](../../test/integration/projects/owner_repositories_test.go))
 drives every rule over HTTP as an Owner and as an administrator.
 
-**Curation of a remote** (specified on 2026-11-23, not built, [remote-curation.md](remote-curation.md)): a Maintainer and an Owner set a remote's delivery
+**Curation of a remote** ([remote-curation.md](remote-curation.md)): a Maintainer and an Owner set a remote's delivery
 rules, decide requests for an allow, fetch for examination and start bulk downloads within their bounds, by the action `manage`; the
 delivery mode and the repository's switches stay configuration (an Owner, `repositories:write-config`); a mirror's scope
 (`remote.mirror.include`) stays `repositories:write-config`'s, so a Maintainer's allow widens a mirror only within it (Q-CUR-5). A bulk is
@@ -285,8 +285,8 @@ replaces ([store.go](../../internal/authz/store.go) `Update` with `AsDelegate`):
 The gaps of these mechanisms recorded on the spec pages are linked here; the ones only this page describes follow.
 
 - [H-392](../spec/authorization.md#h-392--a-project-administrator-can-enumerate-user-and-group-names): the lookup of users and
-  groups lists the username and the display name of every active user and the name of every active group by prefix to every Owner;
-  since 2026-11-18 with the display name and the avatar's path (see [What an Owner reads of the installation's people](#what-an-owner-reads-of-the-installations-people)).
+  groups lists the username, the display name and the avatar's path of every active user and the name of every active group by prefix to
+  every Owner (see [What an Owner reads of the installation's people](#what-an-owner-reads-of-the-installations-people)).
 - [H-282](egress.md#h-282--the-upstream-test-tells-its-caller-what-it-sees-of-an-address): an Owner's upstream test of a
   remote repository probes the addresses the outbound rules allow.
 - [H-394](../spec/authorization.md#h-394--whoever-controls-a-project-administrator-group-administers-the-project): whoever controls
@@ -300,7 +300,7 @@ Stage: the project's principal lookup (`GET /api/v1/projects/{projectKey}/princi
 people in the policy it manages (R-AUTHZ-025). Subject: the usernames and display names of every active user and the names of every
 active group of the installation, the reach of [H-392](../spec/authorization.md#h-392--a-project-administrator-can-enumerate-user-and-group-names).
 
-- **Live, since 2026-12-06.** Besides every Owner, every delegated manager of a policy of a project, a member of the project or not,
+- **Live.** Besides every Owner, every delegated manager of a policy of a project, a member of the project or not,
   lists those names by prefix, 20 per call under the general rate limit, with the bounds of H-392 (no e-mail address, status, origin or
   sign-in time; no disabled user, local administrator or auto-join group). What makes it real: an Owner who gives `manage` in a policy's
   entry to a group of many people, each of whom then reads the directory. A deployment where that is unacceptable names users, not

@@ -1,6 +1,6 @@
 # Ansible Galaxy collection documentation
 
-Status: built in the backend (owner task T-19; requirements [R-ANS-033 to R-ANS-046](../spec/formats/ansible.md)). The screens are not part of this page's mechanism yet; the wiki check is
+The requirements are [R-ANS-033 to R-ANS-046](../spec/formats/ansible.md); the wiki check is
 the one of R-AUTHZ-034 (`Host.WikiReadable`, `authz.ReadScope.MayReadWiki`; see [visibility.md](visibility.md)).
 
 This page describes what the text of a collection's documentation can make Quader do and show, and who may read it. Two parties write that text and
@@ -127,7 +127,7 @@ upstream that serves large documents (fortinet.fortios 2.6.0: 6.5 MB); dormant f
 real: anonymous readers on many addresses walking the versions of a large collection, each address with a budget of its own (H-1007), where
 the remote sets no ceiling for anonymous callers (R-LIM-015).
 
-*Kept on 2026-12-02 by the development agent (decision #71):* a `docs-blob` fetch is a document fill (`Host.Remote().Metadata`): it counts
+*Kept on 2026-12-02 by the development agent:* a `docs-blob` fetch is a document fill (`Host.Remote().Metadata`): it counts
 as a document of its caller's budget (the Galaxy row of R-LIM-009), and its upstream request and the bytes it reads are charged to the caller
 by R-LIM-006, the same bounds as any fetch of that remote.
 
@@ -138,7 +138,7 @@ Stage: `OnFill` of a version document queues `ansible-docs-fill` (R-ANS-042). A 
 number of queued jobs or the bytes a repository's documentation may take. Live for a remote that proxies a client resolving many versions of a large collection;
 bounded by the mirror's own retention rule for a mirror.
 
-*Kept on 2026-12-02 by the development agent (decision #71):* the fill jobs are system work coalesced per version, so their number is
+*Kept on 2026-12-02 by the development agent:* the fill jobs are system work coalesced per version, so their number is
 bounded by the versions the upstream lists; a cap per repository would drop the documentation of real versions.
 
 ### H-897 · The displayed documentation is what the publisher's literal says, not what Ansible would load

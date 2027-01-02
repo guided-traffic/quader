@@ -1,8 +1,8 @@
 # Curating a remote repository
 
-Status: specified on 2026-11-23 ([remote-curation.md](../spec/remote-curation.md)); the delivery rules (R-CUR-001 to R-CUR-006,
+Status: built ([remote-curation.md](../spec/remote-curation.md)): the delivery rules (R-CUR-001 to R-CUR-006,
 R-CUR-017), the downloads ahead with their queue (R-CUR-010 to R-CUR-013), and the examination, the requests and the retention
-(R-CUR-014 to R-CUR-016) and the catalogue (R-CUR-007 to R-CUR-009, R-CUR-028) are built.
+(R-CUR-014 to R-CUR-016) and the catalogue (R-CUR-007 to R-CUR-009, R-CUR-028).
 The perspective of this page is what the curation of a remote repository lets a person make Quader do and show: what a search of the
 upstream tells its operator and shows its caller, which hosts it reaches, what a delivery rule keeps from a client and what it does not,
 who can make Quader download how much, and what is kept of content that no client may get.
@@ -145,8 +145,7 @@ who can make Quader download how much, and what is kept of content that no clien
 
   A reader of the configuration holds `repositories:read-config` or is an Owner of the repository's project, the reader of the full
   document (R-REPO-010). So the settings, a bulk's line and a failure name an internal host to the same people
-  ([Q-CUR-325](../spec/remote-curation.md#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view), the owner's,
-  built by DL-WHY-8). Quader's sentence never repeats a refused address. A reader still learns that the limit holds and until when
+  ([Q-CUR-325](../spec/remote-curation.md#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view), the owner's). Quader's sentence never repeats a refused address. A reader still learns that the limit holds and until when
   ([H-1883](#h-1883--a-reader-of-the-queue-sees-that-the-upstreams-quota-is-used-up-and-when-it-returns)).
 - **The address a stored file came from** follows the same line
   ([Q-CUR-344](../spec/remote-curation.md#q-cur-344--the-address-a-file-was-fetched-from-follows-the-configurations-consumer-view)):
@@ -434,7 +433,7 @@ makes it real: a change of the Hub API.
 ### H-1724 · A blob of a refused tag can be fetched by its digest when the image is partly allowed
 
 Component: the delivery rules for OCI (R-OCI-038, Q-CUR-10). Subject: an image of a remote with version rules (some tags allowed or
-blocked) or with a range of versions of its allow (R-CUR-026, Q-CUR-230: a tag outside the range is refused like a blocked one). Live since the delivery rules are built. A blob by digest is delivered when some version of the image is, because a blob names no tag; a client
+blocked) or with a range of versions of its allow (R-CUR-026, Q-CUR-230: a tag outside the range is refused like a blocked one). Live. A blob by digest is delivered when some version of the image is, because a blob names no tag; a client
 that knows the digest of a layer of a refused tag fetches it, through the remote and from the upstream. Manifests by digest are decided by
 the stored tags that name them, so a client cannot pull the refused tag's image as a whole. What makes it real: a layer that a refused tag
 holds and an allowed one does not, and a client that learned its digest elsewhere; the signature gate made the same cut (H-1196). Of a tag
@@ -446,21 +445,21 @@ it is decided by the manifest it names, as that manifest by digest is, and adds 
 ### H-1725 · A holder of `manage` can make Quader fetch up to a bulk's bound without a ceiling
 
 Component: the downloads ahead (R-CUR-010, Q-CUR-17). Subject: the upstream's quota of the installation, its object store, and the
-upstream's operator. Live since the download queue (R4) is built: a package's bulk runs now, a sub-section's once the catalogue lists
-levels (R3). A bulk is system work: no ceiling of the remote counts it. A Maintainer can start bulks one after
+upstream's operator. Live for a package's bulk, and for a sub-section's where the catalogue lists
+levels. A bulk is system work: no ceiling of the remote counts it. A Maintainer can start bulks one after
 another, each up to 10,000 versions and 100 GiB, bounded by the waiting rows and the four running rows per repository, the background
 share of the fetch slots and the upstream's throttling, not by a budget. On Docker Hub anonymously, 100 manifest pulls a window are used
 up by one bulk of 50 two-platform tags, and every client of the installation's address waits for the window. What makes it real: a
 Maintainer who downloads a large section, or several, of a registry with a pull limit.
 
-*Kept on 2026-12-02 by the development agent (decision #73):* Q-CUR-17 (a) stands, and its revisit condition, bulks that exhaust an
+*Kept on 2026-12-02 by the development agent:* Q-CUR-17 (a) stands, and its revisit condition, bulks that exhaust an
 upstream's quota in practice, has not been met. Charging a bulk to the person (its option (b)) would stop cache-building at a developer's
 hourly limits.
 
 ### H-1726 · A Debian remote addressed directly lists what its rules refuse
 
 Component: the delivery rules for Debian (R-DEB-036, Q-CUR-9). Subject: an APT client that uses a Debian remote directly instead of a
-virtual repository over it. Live since the delivery rules are built. The upstream's signed indexes pass unchanged, so `apt` lists every package and is
+virtual repository over it. Live. The upstream's signed indexes pass unchanged, so `apt` lists every package and is
 refused the file with a status line that carries no reason; the refused content is not served, but the listing shows what the rules
 were meant to keep out of view. Under a range of a package's allow (R-CUR-026) APT also picks the highest version listed, which lies
 outside the range when the upstream moved past it, and the install fails. What makes it real: a client set up against the remote while
@@ -492,14 +491,12 @@ vulnerability miss gate refuses only what the advisories of a covered format nam
 [format-capabilities.md](../developer/format-capabilities.md#vulnerabilities)), ClamAV's verdict follows the store, and the content of a format
 without it is not analysed for vulnerabilities at all. It stays until a discard, a decline or the days of the repository pass
 (30 by default). It is never served while the rules refuse it, nor linked into another repository by a mount or a virtual push, and the
-malware gate refuses what ClamAV finds once it is delivered. Live
-since the examination (R2b) is built. What makes it real: a malicious package fetched for examination whose malware no signature describes, later allowed by a decider who reads
+malware gate refuses what ClamAV finds once it is delivered. Live. What makes it real: a malicious package fetched for examination whose malware no signature describes, later allowed by a decider who reads
 "No malware found" as "safe" (R-MAL-003).
 
 ### H-1729 · A reader learns what is being examined
 
-Component: the listing of a remote (R-API-081, R-CUR-014, Q-CUR-26). Subject: what a project's deciders are considering. Live since the
-examination (R2b) is built. A stored version that the rules do not deliver because a person downloaded it ahead is listed to every reader
+Component: the listing of a remote (R-API-081, R-CUR-014, Q-CUR-26). Subject: what a project's deciders are considering. Live. A stored version that the rules do not deliver because a person downloaded it ahead is listed to every reader
 of the repository, marked not delivered, with its verdicts; a request's examination is not (Q-CUR-283). A reader therefore learns which
 packages a decider is looking at before a decision. What makes it real: an examination that is confidential to its deciders, such as a
 package considered for a security product.
@@ -515,12 +512,12 @@ figure is a decider's hint, never a control.
 ### H-1841 · The usage overview does not name who started a bulk
 
 Component: the charge of a bulk (R-CUR-010, Q-CUR-17, Q-CUR-85). Subject: an administrator who reads the usage overview to find out
-who used an upstream's quota. Live since the download queue (R4) is built. A bulk is system work, recorded in the usage store under
+who used an upstream's quota. Live. A bulk is system work, recorded in the usage store under
 `system` with no person; the person stands in the bulk's and its rows' `started_by`, which go after the queue's retention (7 days for
 done rows, 30 for failed ones), and in the audit event `remote.download.started`, which stays as long as the audit log keeps it. What
 makes it real: a quota of an upstream used up by bulks, looked into after the rows are gone, by someone without the audit log.
 
-*Kept on 2026-12-02 by the development agent (decision #73):* Q-CUR-85 (a) stands, and its revisit condition, an administrator who needs the
+*Kept on 2026-12-02 by the development agent:* Q-CUR-85 (a) stands, and its revisit condition, an administrator who needs the
 usage overview to name the person, has not been met. The person stays in the rows' `started_by` and in the event `remote.download.started`.
 
 ### H-1881 · A limit without a time is probed about twelve times in six hours
@@ -664,7 +661,6 @@ a hidden entry is told, but:
 | the levels of the upstream | every level's name, such as an npm scope or an image namespace |
 | a start, a retry or a sync that meets a hidden one | `409`: the name typed waits, runs or is kept in sync |
 | a start or a preview by a holder of `manage` whose token does not read the name | the fresh row, the preview's counts: the right to start is the repository's, not the name's |
-| an ask for an allow of a version a rule blocks, in mode `allExceptBlocked` | whether the upstream has the name typed |
 
 Each answers one guess, or a structure the upstream shows anyone. What makes it real: a private registry whose namespaces are confidential
 to some of the remote's readers, or a manager who hands out a narrowed token of their own to hide names from its holder.

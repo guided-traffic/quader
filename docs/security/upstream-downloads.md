@@ -1,9 +1,9 @@
 # The downloads from upstreams
 
-Status: specified on 2026-11-24 ([operations-and-observability.md](../spec/operations-and-observability.md) R-OPS-049 to R-OPS-053,
-[api-and-ui.md](../spec/api-and-ui.md) R-UI-210 to R-UI-212); the tracker, the publication, the two tables and the API are built (T-26
-package A), and the top bar's button and its panel (T-26 package B). Since 2026-11-26 a download is the unit a person asked for (an image,
-a version's package, a queue row's run), not one of its files (W31). The perspective of this page is what the overview shows and keeps, and to whom. The code is described in
+Status: built ([operations-and-observability.md](../spec/operations-and-observability.md) R-OPS-049 to R-OPS-053,
+[api-and-ui.md](../spec/api-and-ui.md) R-UI-210 to R-UI-212): the tracker, the publication, the two tables, the API, and the top
+bar's button with its panel. A download is the unit a person asked for (an image,
+a version's package, a queue row's run), not one of its files. The perspective of this page is what the overview shows and keeps, and to whom. The code is described in
 [developer/upstream-downloads.md](../developer/upstream-downloads.md).
 
 ## What it shows and to whom

@@ -1,7 +1,7 @@
 # Connected accounts at CI providers
 
 Built ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-047; [ci-federation.md](../spec/ci-federation.md)
-R-CI-037; the browse of R-CI-038, built by package P5). This page answers who can use a user's access at a CI provider, which Quader holds
+R-CI-037; the browse of R-CI-038). This page answers who can use a user's access at a CI provider, which Quader holds
 so the user can pick pipelines there, and what binds it to that user.
 
 ## What the access is for, and what it is not

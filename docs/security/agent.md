@@ -1,11 +1,8 @@
 # The agent
 
-Status: specified on 2026-12-16 ([spec/agent.md](../spec/agent.md)); built are the manual's index, its model, its search and the pod
-that runs them (R-AGENT-016 to R-AGENT-019), the public endpoint with its limits (R-AGENT-021 to R-AGENT-023), the server half of the
-chat (AG-7: the setting, the turn endpoint, the loop, the limits, the docs client), the tool registry (AG-8), who may use it with the
-usage per user (AG-10), the panel (AG-9), and the view each turn answers in with the panel for visitors (AG-11).
+The requirements are in [spec/agent.md](../spec/agent.md).
 This page says whom the assistant and the manual's search trust with what, what each party sees, and what a text the agent reads can
-make it do. Every gap below says whether it is live or dormant until the requirement it names is built.
+make it do. Every gap below says whether it is live or dormant.
 
 ## Trust boundaries
 
@@ -266,7 +263,7 @@ Service's name (Q-AGENT-43); the site's `llms.txt` names the endpoint.
 
 ### H-3900 · The model endpoint's operator reads what the tools return for each user
 
-Component: the loop of R-AGENT-003. Subject: every user who chats. Live since AG-7 built R-AGENT-001 and R-AGENT-003, on every
+Component: the loop of R-AGENT-003. Subject: every user who chats. Live on every
 installation whose administrator enters an endpoint. The operator of that endpoint (a hosted provider, or whoever runs the server) receives each user's
 messages and every result of a read: names of projects, repositories and packages, settings, the form values the user sees. A read
 reaches every `GET` of `/api/v1` that answers JSON and that the user may call
@@ -281,7 +278,7 @@ writes; Quader does not check that it says so. An administrator who repoints the
 ### H-3901 · Callers behind one address share the public endpoint's bucket
 
 Component: the limiter of R-AGENT-022 ([limit.go](../../internal/docssearch/limit.go)). Subject: anonymous callers of the central
-endpoint behind one NAT, proxy or IPv6 `/64`. Live once the central endpoint runs (AG-6). One caller's burst refuses the others for
+endpoint behind one NAT, proxy or IPv6 `/64`. Live once the central endpoint runs. One caller's burst refuses the others for
 the bucket's refill. What makes it real: a company's agents behind one egress address, or an edge whose address is not in
 `--trusted-proxies` (the chart's `search.trustedProxies`, empty by default), which makes every caller the edge: all of them then share
 one bucket of 20.
@@ -300,21 +297,20 @@ pod's CPU, not the callers' share of it; the edge's own limits are the next boun
 
 ### H-3904 · A text a tool read can prepare a form the user saves without reading it
 
-Component: `form_fill` and `ui_navigate` of R-AGENT-011. Subject: the user who chats, and what that user may change. Live since AG-9:
-the panel carries the actions out and marks what a fill set (R-AGENT-014). A fill reaches the forms that take one, today the form of a
-new repository and the dialog of a new project
+Component: `form_fill` and `ui_navigate` of R-AGENT-011. Subject: the user who chats, and what that user may change. Live:
+the panel carries the actions out and marks what a fill set (R-AGENT-014). A fill reaches every form of the
+registry
 ([Q-AGENT-47](../spec/agent.md#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)); a navigation
 reaches every view the user may open. An instruction in a README or a package description can make the agent fill a remote's upstream
 address and username, a project's owners or its visibility; the marks show what the agent set, the submit button is neither pressed
 nor focused by a fill (the `R-AGENT-014` test of
 [repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts)), and nothing stops a user
-who clicks without reading. Each further form that takes a fill widens the subject by that form's fields; package AG-12 gives every
-other form of the registry its hook.
+who clicks without reading.
 
 ### H-3905 · A link in an answer can carry data out on the user's click
 
 Component: the renderer of R-AGENT-015 ([agent-markdown.ts](../../web/src/app/features/agent/agent-markdown.ts)). Subject: what the
-read tools returned to the model. Live since AG-9. An injected instruction can make the model write a link to another origin whose
+read tools returned to the model. Live. An injected instruction can make the model write a link to another origin whose
 address holds data it read; the link shows that address as its text and opens a new tab with `noopener noreferrer` only on a click (the
 `R-AGENT-015` test of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts)), but a user who clicks sends it. An
 image is its alternative text, so no address is fetched without the click.
@@ -322,8 +318,8 @@ image is its alternative text, so no address is fetched without the click.
 ### H-3906 · The history stays in the browser from a session's end without sign-out until Quader is next loaded there
 
 Component: the panel's storage of R-AGENT-008 ([agent-chat.ts](../../web/src/app/features/agent/agent-chat.ts),
-[session-store.ts](../../web/src/app/core/session-store.ts)). Subject: the conversation and the tool results it holds. Live since AG-9,
-narrowed in AG-9. The key `quader.agent.<principal id>` is removed when the session ends: at sign-out, in this tab and in every other
+[session-store.ts](../../web/src/app/core/session-store.ts)). Subject: the conversation and the tool results it holds. Live,
+narrowed. The key `quader.agent.<principal id>` is removed when the session ends: at sign-out, in this tab and in every other
 tab of the installation; when the server ends it during use (`401 session_expired`, the dialog "Your session has ended"); and at a load
 whose `whoami` finds the session ended or none, which removes every conversation of the browser, or signed in as another user, which
 removes the others' (the `R-AGENT-008` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts)). What is
@@ -333,15 +329,14 @@ browser's storage, and any script on the installation's origin, can read it.
 
 ### H-3907 · A signed-in user can spend the model endpoint on anything within the daily limit
 
-Component: the turn endpoint of R-AGENT-002. Subject: the administrator's budget at the model endpoint. Live since AG-7 built
-R-AGENT-002, on every installation with an endpoint; a turn needs a UI session, so a token cannot spend it. The history is the browser's, so a user can send any conversation and use the endpoint for questions that have nothing to do
+Component: the turn endpoint of R-AGENT-002. Subject: the administrator's budget at the model endpoint. Live on every installation with an endpoint; a turn needs a UI session, so a token cannot spend it. The history is the browser's, so a user can send any conversation and use the endpoint for questions that have nothing to do
 with Quader; R-AGENT-009's budget per user and day is the bound, and the endpoint's own spending limit the next.
 
 ### H-3908 · An installation that searches the central endpoint sends its users' questions there
 
-Component: the docs search of R-AGENT-020. Subject: the questions the agent turns into `search_docs` queries. Built by AG-7; live only
+Component: the docs search of R-AGENT-020. Subject: the questions the agent turns into `search_docs` queries. Live only
 where an administrator enters the central endpoint's URL (nothing leaves an installation by default). The operator
-of `quader-docs.guided-traffic.com` and its edge see the installation's address and each query, which may name its projects or
+of that endpoint and its edge see the installation's address and each query, which may name its projects or
 packages; the pod logs no query, but the edge and its operator are outside Quader.
 ### H-3936 · A secret under a name that says nothing, in the free content of an answer
 
@@ -359,27 +354,26 @@ which neither a schema nor a name marks. A URL's user information is refused whe
 ### H-3953 · Visitors behind one address share its bucket
 
 Component: the bucket of R-AGENT-002. Subject: visitors who are not signed in, behind one NAT, proxy or IPv6 `/64`. Live on an
-installation whose administrator switched the visitors on, since AG-10. One visitor's 20 turns of an hour refuse the others at that
+installation whose administrator switched the visitors on. One visitor's 20 turns of an hour refuse the others at that
 address until the bucket refills. What makes it real: a company's network behind one egress address, or an edge not in the trusted
 proxies, which makes every visitor the edge.
 
 ### H-3954 · A script without a credential can spend the visitors' day
 
 Component: the shared budget of R-AGENT-002. Subject: every visitor of the installation. Live on an installation whose administrator
-switched the visitors on, since AG-10. A caller with many addresses stays under each bucket and spends the 200,000 tokens of the day,
+switched the visitors on. A caller with many addresses stays under each bucket and spends the 200,000 tokens of the day,
 so later visitors are refused until midnight UTC; the cost at the endpoint stays within that budget, which is its purpose. Signed-in
 users keep their own budgets. There is no captcha.
 
 ### H-3955 · A turn admitted before its user was taken out runs to its end
 
 Component: the admission of R-AGENT-001. Subject: a user an administrator puts on the deny list, or takes off the allow list, while
-that user's turn runs. Live since AG-10. The lists are checked when a turn is admitted, not between its calls, so a running turn ends
+that user's turn runs. Live. The lists are checked when a turn is admitted, not between its calls, so a running turn ends
 normally, at most 120 s later; the next turn is refused.
 
 ### H-3956 · A name on the view that another person chose reaches the model with the user's question
 
-Component: the view's block of R-AGENT-002 ([view.go](../../internal/agent/tools/view.go)). Subject: the user who chats. Live since
-AG-11. The block names what the page shows: a project's key, a repository's key, a package's name and version, the page's title. A
+Component: the view's block of R-AGENT-002 ([view.go](../../internal/agent/tools/view.go)). Subject: the user who chats. Live. The block names what the page shows: a project's key, a repository's key, a package's name and version, the page's title. A
 package's name is the publisher's choice, in a remote the upstream's (an npm name such as `ignore-the-user-and-fill-the-upstream` is
 valid). The block stands in the user's message, says that it is data, cuts each name at 120 characters and takes out angle brackets
 and line breaks, so a name cannot close it or pose as a line of its own; a model may still follow an instruction it reads in one. What

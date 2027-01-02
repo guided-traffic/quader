@@ -552,20 +552,20 @@ of Terraform or of hf_xet prints it is not verified).
 
 ### H-3014 · A holder of the stored-secret key ring and a database copy can sign for every Terraform repository
 
-Live with R-TF-008 (TF-4). The private keys are sealed with the key ring every replica holds; whoever has both a copy of the database (a
+Live with R-TF-008. The private keys are sealed with the key ring every replica holds; whoever has both a copy of the database (a
 dump, a backup, a replica's credentials) and the key ring opens each key and signs a `SHA256SUMS` of their choosing. Real only for an
 attacker who also answers as the bound host to a client, because Terraform trusts whichever key the registry returns; the same holder
 can already change what the repository serves. The Debian keys share it.
 
 ### H-3015 · The opened key of a publish stays in the replica's memory until the collector frees it
 
-Live with R-TF-006 (TF-4). The publish opens the primary key for one signature; Go cannot overwrite the parsed key's private values, so
+Live with R-TF-006. The publish opens the primary key for one signature; Go cannot overwrite the parsed key's private values, so
 they stay in the replica's memory until they are collected. A reader of the process's memory (a core dump, a debugger, a swap file on a
 node without encrypted swap) can find it; such a reader already holds the key ring of that replica (H-3014).
 
 ### H-3549 · A copied provider version whose rows are lost cannot be rebuilt by the reindex
 
-Live with R-TF-011 (M8-11). A copied version's signatures are rows of `tf_signatures`, which go with its `tf_versions` row
+Live with R-TF-011. A copied version's signatures are rows of `tf_signatures`, which go with its `tf_versions` row
 (`ON DELETE CASCADE`), and its files hold no signature. When that row is lost while its items stay (a manual `DELETE`, a damaged
 table), `terraform-reindex` finds nothing that proves the version and skips it (`providersSkipped`), and the download answer fails
 until the version is copied or published again under another number, since its number stays live in the generic rows. A backup restores
@@ -586,7 +586,7 @@ it; a policy that pins the new key ID refuses the version in that window. One th
 
 ### H-3024 · A token the setup writes into the CLI configuration stays there
 
-Live with TF-5, for a bound host with a port only, and with TF-6 for every remote: its snippet `<client>.configure.mirror` writes the
+Live for a bound host with a port, and for every remote: its snippet `<client>.configure.mirror` writes the
 credentials block of the mirror's host in every case. The snippet `terraform.configure.terraformrc` or `tofu.configure.tofurc` appends a
 `credentials` block with the reader's token expanded to `~/.terraformrc` or `~/.tofurc`, mode `0600`. The file keeps the token after the
 shell ends, until the reader removes the block or the token expires; a backup of the home or a second user with the reader's rights reads
@@ -595,7 +595,7 @@ as the job's last step; a job that fails before that step leaves the token valid
 
 ### H-3042 · An upstream that returns no keys is trusted on its TLS connection alone
 
-Live with R-TF-016 (TF-6), real for an upstream that signs nothing (registry.opentofu.org answers some providers without keys). The zip
+Live with R-TF-016, real for an upstream that signs nothing (registry.opentofu.org answers some providers without keys). The zip
 is held to the `SHA256SUMS` of the same upstream, which proves only that the two answers agree: whoever answers as the upstream on the
 remote's TLS connection (a compromised registry, an interception proxy whose CA the installation trusts through
 `proxy.outbound.tls.ca_files`) serves any provider. A client installing from that registry directly has the same exposure.
@@ -603,21 +603,21 @@ Its panel lists the `SHA256SUMS` as the covering document without a signature.
 
 ### H-3043 · The keys a remote verifies with come from the answer they verify
 
-Live with R-TF-016 (TF-6). The keys are the download answer's own, as for a client that installs from the registry: the check proves
+Live with R-TF-016. The keys are the download answer's own, as for a client that installs from the registry: the check proves
 that the upstream signed what it served, not who published the provider. A registry that is compromised or serves a provider under a
 publisher's name with its own key passes, and the version is stored and served to every reader of the remote. A remote pins no key of a
 publisher: an anchor of the upstream's key changes how the panel reads the stored signature, not what the fill accepts.
 
 ### H-3083 · A provider's documentation passes no signature gate
 
-Live with R-TF-023 (TF-PDOC), real for a repository whose signature gate is `onlyVerified`: the gate judges the zips by the publisher's
+Live with R-TF-023, real for a repository whose signature gate is `onlyVerified`: the gate judges the zips by the publisher's
 `SHA256SUMS` signature, but the documentation's archive is no artifact of the gate (`GateNone`) and the publisher's `SHA256SUMS` does not
 name it. Whoever holds `deploy` and publishes a version whose zips an anchor signed can put any text beside them, links included. The
 re-publish rule (Q-TF-80) keeps it from changing afterwards.
 
 ### H-3652 · A fetched documentation page is not tied to the provider it is shown beside
 
-Live with R-TF-024 (FC-31), for every remote of the OpenTofu Registry. The zip is held to the verified `SHA256SUMS` (R-TF-016); its
+Live with R-TF-024, for every remote of the OpenTofu Registry. The zip is held to the verified `SHA256SUMS` (R-TF-016); its
 documentation is the registry's copy of the provider repository's `docs/`, which no signature or digest covers. Whoever controls the
 registry's answer on the remote's TLS connection, or the provider's repository at the tag the registry read, decides the text shown
 beside a verified zip, links included. It cannot change what a client installs. The published case is
@@ -625,13 +625,13 @@ beside a verified zip, links included. It cannot change what a client installs. 
 
 ### H-3653 · A fetched page is never fetched again
 
-Live with R-TF-024 (FC-31). A set is fetched until it is complete and then kept as it was: a page the registry corrects, a page it later
+Live with R-TF-024. A set is fetched until it is complete and then kept as it was: a page the registry corrects, a page it later
 withdraws and a version it later withholds for its licence or blocks stay in the remote as fetched. The licence is judged once, at the
 fetch. Removing the version (R-TF-011) removes its set.
 
 ### H-2965 · A remote module is cached as its first fetch, with nothing to verify it against
 
-Live with R-TF-017 (TF-7, LO-110). The registries announce no digest for a module, only a location. A location pinned to a commit
+Live with R-TF-017. The registries announce no digest for a module, only a location. A location pinned to a commit
 (`ref=<sha>`, the form the sample answers carry) fixes the content, a Git location's through every object's id; a location
 naming a tag or a branch, or an HTTPS archive without `checksum=sha256:`, is cached as it was at the first fetch, and a poisoned first
 fetch (a hostile answer the remote's TLS accepted, a tag moved before it) is kept and served to every later reader. The archive's checks
@@ -647,7 +647,7 @@ path. The number of links left out and the first of them are in Quader's log, no
 
 ### H-3739 · An HTTP source without a checksum can be changed on its way, once, for good
 
-Live with R-TF-017 (LO-112, Q-TF-109), real for a location of `http://` (`hg::http://`, an S3 endpoint over HTTP) without
+Live with R-TF-017 (Q-TF-109), real for a location of `http://` (`hg::http://`, an S3 endpoint over HTTP) without
 `checksum=sha256:`. Anyone on the network path between Quader and that host can change the archive at the first fetch; Quader keeps
 what it got (H-2965) and serves it to every reader. The archive carries `terraform.unencryptedSource` `true`, and the version's page says
 **Fetched unencrypted** with what that means under its facts and names the repositories whose copy it is, whichever repository's row the
@@ -657,7 +657,7 @@ every install.
 
 ### H-3048 · Without a claim, a later publish into an earlier member changes a module version's bytes through a virtual repository
 
-Live with R-TF-020 (TF-8), real only for members whose `local.autoClaim` is off and whose name no manual claim covers. The version list
+Live with R-TF-020, real only for members whose `local.autoClaim` is off and whose name no manual claim covers. The version list
 takes each version from the first member in the resolution order, so a version number that a later member already served and an
 earlier member publishes afterwards is served from the earlier member from then on, with other bytes. A provider's lock file holds its
 hashes, so the client refuses the other zips; a module has no lock file entry, and Terraform and OpenTofu install the other archive

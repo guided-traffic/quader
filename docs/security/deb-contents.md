@@ -1,6 +1,6 @@
 # Debian package contents: the reading of a package file
 
-Status: built (W-30, package G8; requirement [R-DEB-039](../spec/formats/debian.md#r-deb-039--a-package-files-changelog-copyright-and-file-list-are-read-from-its-data-archive-under-bounds),
+Status: built (requirement [R-DEB-039](../spec/formats/debian.md#r-deb-039--a-package-files-changelog-copyright-and-file-list-are-read-from-its-data-archive-under-bounds),
 decisions [Q-DEB-140](../spec/formats/debian.md#q-deb-140--the-data-archive-is-read-after-the-file-is-stored-by-a-job-under-bounds-of-its-own)
 to Q-DEB-145; the maintainer scripts by [R-DEB-3980](../spec/formats/debian.md#r-deb-3980--the-scripts-a-package-runs-as-root-are-named-on-its-versions-page-and-shown-as-text), Q-DEB-6670 to Q-DEB-6677).
 

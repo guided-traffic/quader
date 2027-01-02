@@ -352,10 +352,9 @@ the command and a test have the same rule (Q-AUTH-190):
 
 **Owner filter of the token list (verified, no leak).** `GET /tokens?owner=sa:<name>` or `sa:<projectKey>/<name>` by a caller without `tokens:read` is answered with the
 caller's own tokens, never the named account's, unless the caller owns the account's project (`listOwner`). An account that does not exist
-answers the same since 2026-12-23 ([Q-AUTH-699](../spec/identity-and-authentication.md#q-auth-699--the-owner-filter-answers-a-missing-account-as-a-foreign-one),
-`TestR_AUTH_028_TheOwnerFilterTellsNoMissingAccountFromAForeignOne`); before, its empty list told it from a foreign one. A user whose list for an
-account it does not administer shows its own personal tokens is the documented behaviour (R-AUTH-028, Q-AUTH-190), not a leak: it was
-reported once because a test expected an empty list. Who sees which tokens: a holder of `tokens:read` (`admin`, `security-admin`) every token, filtered by
+answers the same ([Q-AUTH-699](../spec/identity-and-authentication.md#q-auth-699--the-owner-filter-answers-a-missing-account-as-a-foreign-one),
+`TestR_AUTH_028_TheOwnerFilterTellsNoMissingAccountFromAForeignOne`). A user whose list for an
+account it does not administer shows its own personal tokens is the documented behaviour (R-AUTH-028, Q-AUTH-190), not a leak. Who sees which tokens: a holder of `tokens:read` (`admin`, `security-admin`) every token, filtered by
 `owner`; an Owner of a project its own tokens and those of the accounts of that project; any other user its own tokens only; and a
 caller through a token whose scope does not inherit only that token's line among its own tokens (Q-AUTH-199). The
 pinning test is `TestR_AUTHZ_026_OwnerServiceAccountsAndTokens` (the list for another account is the caller's own, the administrator's

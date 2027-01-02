@@ -1,13 +1,12 @@
 # Visibility levels: who reads what
 
 Status: specified in [authorization.md](../spec/authorization.md) R-AUTHZ-003, R-AUTHZ-030 and R-AUTHZ-033 to R-AUTHZ-038 and
-[identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-037 and R-AUTH-044 (task T-18), and built.
-Built: the schema with the rules of the container in the database ([00073_visibility.sql](../../internal/meta/postgres/migrations/00073_visibility.sql),
+[identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-037 and R-AUTH-044, and built: the schema with the rules of the container in the database ([00073_visibility.sql](../../internal/meta/postgres/migrations/00073_visibility.sql),
 [00074_external_users.sql](../../internal/meta/postgres/migrations/00074_external_users.sql),
 [00075_principal_builtins.sql](../../internal/meta/postgres/migrations/00075_principal_builtins.sql)), the contracts
 ([visibility.go](../../internal/authz/visibility.go): `Level`, `Part`, `Subject.Internal`), the levels in the grant index, and the removal of
 the anonymous switch, the principal `authenticated` and `requireAuthentication`. The decision point reads the levels (`leveledBy` in [decide.go](../../internal/authz/decide.go), the shapes in
-[visible.go](../../internal/authz/visible.go)). The restricted levels of R-AUTHZ-037 (owner requirement W-11) are built: the column of
+[visible.go](../../internal/authz/visible.go)). The restricted levels of R-AUTHZ-037 are built: the column of
 [00077_visibility_restricted.sql](../../internal/meta/postgres/migrations/00077_visibility_restricted.sql), the rules in
 [internal/visibility](../../internal/visibility/visibility.go) and the writes of [projects](../../internal/project/visibility.go) and
 [repositories](../../internal/repository/visibility.go).
@@ -394,7 +393,7 @@ what is `public` and what its mappings grant, and an issuer switched public ends
 
 What bounds it: the token's scope (a technical token issued with a scope naming its repositories reads by `internal` only there); the
 endpoint binding of a token and the exposure rules of an endpoint; a CI token's lifetime; revocation; a fork's pipeline gets no CI
-token at all (R-CI-012). Through a Bastion, since W-41's B2, what the Bastion distributes
+token at all (R-CI-012). Through a Bastion, what the Bastion distributes
 ([spec/authorization.md](../spec/authorization.md) R-AUTHZ-043): a leaked token reads there only the repositories an administrator
 allowed and an Owner chose for that Bastion, not every `internal` one; at the main installation's own door it still does. A CI job
 cannot narrow its token to an `internal` repository that no grant of its mappings names: the exchange refuses such a scope item

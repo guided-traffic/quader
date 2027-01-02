@@ -1,6 +1,6 @@
 # NuGet package facts: what a package's names, icon and licence file can make the screens show
 
-Status: built (W-30, package G6; requirements [R-NUGET-038](../spec/formats/nuget.md#r-nuget-038--the-icon-the-licence-file-the-frameworks-the-symbols-the-revision-and-the-release-notes-on-a-versions-page)
+Status: built (requirements [R-NUGET-038](../spec/formats/nuget.md#r-nuget-038--the-icon-the-licence-file-the-frameworks-the-symbols-the-revision-and-the-release-notes-on-a-versions-page)
 and [R-NUGET-039](../spec/formats/nuget.md#r-nuget-039--what-a-build-a-compile-or-an-install-runs-of-a-package-is-said-on-its-page),
 decisions [Q-NUGET-157](../spec/formats/nuget.md#q-nuget-157--the-icon-and-the-licence-file-on-the-screen-come-from-two-management-operations-under-the-read-check)
 to Q-NUGET-159).

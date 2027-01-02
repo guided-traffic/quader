@@ -1,17 +1,16 @@
 # Hugging Face: uploads into local and virtual repositories, the Xet token and the upload grants
 
-Status: built, [R-HF-020 to R-HF-039](../spec/formats/huggingface.md#r-hf-020--the-class-local-models-commits-branches-and-tags)
-(packages FC-11 to FC-20 of the formats completion plan): the codecs of Xet's objects
-([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects)), the class local's read path (FC-11), its upload API
-(FC-12): `create_repo`, `delete_repo`, preupload, the commit with its regular files and with LFS files the model stores, branches and tags;
-the LFS batch, its transfers into upload sessions under the upload grant and the commit of an uploaded LFS file (FC-13); the Xet
-downloads of both classes ([R-HF-034](../spec/formats/huggingface.md#r-hf-034--a-stored-files-reconstruction), FC-16 and FC-17); the class
+Status: built, [R-HF-020 to R-HF-039](../spec/formats/huggingface.md#r-hf-020--the-class-local-models-commits-branches-and-tags):
+the codecs of Xet's objects
+([R-HF-032](../spec/formats/huggingface.md#r-hf-032--the-codecs-of-xets-objects)), the class local's read path, its upload API: `create_repo`, `delete_repo`, preupload, the commit with its regular files and with LFS files the model stores, branches and tags;
+the LFS batch, its transfers into upload sessions under the upload grant and the commit of an uploaded LFS file; the Xet
+downloads of both classes ([R-HF-034](../spec/formats/huggingface.md#r-hf-034--a-stored-files-reconstruction)); the class
 virtual with its writes on the deployment target and the shadowing check of the first create
-([R-HF-035](../spec/formats/huggingface.md#r-hf-035--the-class-virtual), FC-18); and the Xet write token and the CAS write routes, a
-shard's files reassembled into held sessions (FC-15). A local dataset is written by the same routes since package HFDS-3
+([R-HF-035](../spec/formats/huggingface.md#r-hf-035--the-class-virtual)); and the Xet write token and the CAS write routes, a
+shard's files reassembled into held sessions. A local dataset is written by the same routes
 ([R-HF-045](../spec/formats/huggingface.md#r-hf-045--a-local-dataset-is-created-committed-and-removed-as-a-model)): what this page says
 of a model holds for a dataset, bound by its own package name (below); the screens' **Upload files** writes one by the same routes, with
-the same token of five minutes, since package HFDS-6 ([R-HF-049](../spec/formats/huggingface.md#r-hf-049--screens-of-a-dataset)). The
+the same token of five minutes ([R-HF-049](../spec/formats/huggingface.md#r-hf-049--screens-of-a-dataset)). The
 remote class's read path is built; its notes are the spec page's [Security notes](../spec/formats/huggingface.md#security-notes).
 
 Perspective: who may write a model into a local or virtual Hugging Face repository, which credential each request of an upload carries
@@ -143,7 +142,7 @@ caller's own uploads. A caller with `deploy` in one place cannot test by hash wh
   ([H-5017](../spec/formats/huggingface.md#h-5017--a-small-shard-can-make-a-replica-write-a-file-of-the-largest-size)). The hashes a
   client names for xorbs and chunks are not checked; a wrong one spoils only the caller's own file, which its SHA-256 refuses (Q-HF-66).
 - **The commit** takes an LFS file only from the caller's own assembled upload for that model or from a file a live commit of the model
-  stores and the caller may read (Q-HF-75, Q-HF-65; built by FC-12 and FC-13): to anyone else the hash answers as unknown, so knowing a hash yields
+  stores and the caller may read (Q-HF-75, Q-HF-65): to anyone else the hash answers as unknown, so knowing a hash yields
   nothing and a commit is no test of what the model holds.
 - **Names from a body**, a new tag's and a commit's file paths, keep the rules of a request's path
   ([repository-model.md](repository-model.md#canonical-paths), Q-HF-184), and a commit's texts and a tag's message hold no control character
@@ -218,7 +217,7 @@ each after a conditional request that verifies that xorb's grant (Q-HF-118). A `
 ### H-3518 · An upload URL works for whoever holds it until its session ends
 
 Component: the upload grant of R-HF-028 (ADR-486). Subject: an uploader whose batch answer or URLs another sees, in a proxy's access log or a
-log that keeps the batch's answer. Live since FC-13. A holder of an object's URL can send bytes into that object's session: bytes that
+log that keeps the batch's answer. Live. A holder of an object's URL can send bytes into that object's session: bytes that
 are not the object end in the SHA-256 check of the request that completes it, and a body of another length than its part at once; either
 ends the session and fails the uploader's upload; a part already received is answered with its ETag and changes nothing. The holder cannot make other bytes stand under the `oid`, write another object,
 read anything or commit. Bounded by the session's end (`session_max_age`, 20 h by default) and by the token: its revocation ends the grant.
@@ -227,7 +226,7 @@ What makes it real: logs that keep the batch's answer of a pipeline that others 
 ### H-3646 · A Xet upload token works for whoever holds it until it expires
 
 Component: the write token of R-HF-029 and the CAS write routes of R-HF-030. Subject: an uploader whose Xet token and `casUrl` another
-sees: the token route's answer carries both in its body and its headers. Live since FC-15. For up to 900 s a holder acts as the uploader
+sees: the token route's answer carries both in its body and its headers. Live. For up to 900 s a holder acts as the uploader
 on that one model: the session tag is the uploader's, so the holder's xorbs land in the uploader's session group and count toward the
 uploader's `max_staged_bytes`, and a shard of the holder's reassembles files from the uploader's staged xorbs into the uploader's held
 sessions. The holder cannot commit (the commit takes the Quader token, not the Xet token), read a stored byte back (the CAS write routes answer
@@ -240,7 +239,7 @@ read them.
 ### H-3520 · A model ID's first segment names no owner
 
 Component: the names of a local repository's models (R-HF-020, R-HF-022). Subject: a reader who trusts a model by its organisation's
-name. Live since FC-12 built `create_repo`. In Quader the first segment of `{org}/{name}` is a name, not an account: whoever holds
+name. Live. In Quader the first segment of `{org}/{name}` is a name, not an account: whoever holds
 `deploy` on the repository can create `google/{name}`, and the model's page shows the name as created. Only the repository's members
 decide who writes; no rule ties a first segment to a principal. A model created without an organization is named `<account>/{name}`, so its name
 tells the creator's account to every reader ([Q-SIG-2253](../spec/signatures.md#q-sig-2253--what-a-publisher-signed-what-an-upstream-states-and-a-packages-own-name-stay-for-every-reader)). What makes it real: a repository with many writers whose readers choose
@@ -249,7 +248,7 @@ a model by its organisation's name.
 ### H-4372 · A remote's commit hash is the upstream's word
 
 Component: the content key of a version page (api-and-ui.md [Q-UI-2411](../spec/api-and-ui.md#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content),
-ADR-803). Subject: a reader of a model or dataset that a remote and another repository hold under one commit hash. Live since CARD-COPY. A
+ADR-803). Subject: a reader of a model or dataset that a remote and another repository hold under one commit hash. Live. A
 remote stores a commit under the hash its upstream names and cannot check it against the files, so an upstream that names another
 repository's commit makes the page of its copy, the oldest and without a stored card, show that repository's card, licence and task. The
 card comes only from a repository whose wiki the reader may read, so nothing is shown the reader could not read; what is wrong is which
