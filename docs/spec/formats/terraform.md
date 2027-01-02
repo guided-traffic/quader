@@ -3044,7 +3044,7 @@ records it for every source Quader fetches (GitHub, an HTTPS archive, a Git comm
 
 Status: **Decided by the owner on 2026-12-15** for the rule ("Unter keinen Umständen wird ein Client an einen Remote außerhalb von Quader
 weitergeleitet. Ein Download eines Terraform modules muss durch Quader-interne Daten abgedeckt werden."); the forms and the refusal
-**decided by the development agent** building LO-110 — selected from the options below; they stand until the owner objects.
+**decided by the development agent** — selected from the options below; they stand until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -3080,7 +3080,7 @@ Status: **Decided by the owner on 2026-12-15** ("(a) Zeigen wie Registry"): the 
 
 ### Q-TF-102 · Quader fetches a Git location over smart HTTP with a client of its own
 
-Status: **Decided by the development agent** building LO-110 ([ADR-623](../../decisions.md#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary))
+Status: **Decided by the development agent** ([ADR-623](../../decisions.md#adr-623--quader-fetches-a-git-repository-with-a-client-of-its-own-not-a-git-library-or-binary))
 — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
@@ -3101,7 +3101,7 @@ clones submodules; Quader does not fetch a second repository); a SHA-256 reposit
 
 ### Q-TF-103 · A Git ref is stored as the commit it named at the first fetch
 
-Status: **Decided by the development agent** building LO-110 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -3119,7 +3119,7 @@ annotated tag by its peeled commit, no ref by `HEAD`.
 ### Q-TF-104 · An SSH address of GitHub, GitLab or Bitbucket is fetched over HTTPS
 
 Status: **Decided by the owner on 2026-12-15** ("SSH + S3 + GCS"), the rewrite to HTTPS in his words of the same day; the details
-**decided by the development agent** building LO-112 — they stand until the owner objects.
+**decided by the development agent** — they stand until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -3136,7 +3136,7 @@ fetched with the remote's credential only where the forge is an extra host with 
 ### Q-TF-105 · Git over SSH with the remote's key and a pinned host key
 
 Status: **Decided by the owner on 2026-12-15** ("SSH + S3 + GCS"), with a key per remote, pinned host keys and no trust on first use;
-the details **decided by the development agent** building LO-112 — they stand until the owner objects.
+the details **decided by the development agent** — they stand until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -3158,7 +3158,7 @@ the remote (the egress address policy, the source network) and goes through no o
 ### Q-TF-106 · An S3 object is fetched, signed in house or anonymous
 
 Status: **Decided by the owner on 2026-12-15** ("SSH + S3 + GCS"), with an optional key per remote and anonymous without; the details
-**decided by the development agent** building LO-112 ([ADR-626](../../decisions.md#adr-626--a-remote-signs-an-s3-request-and-mints-a-google-token-itself))
+**decided by the development agent** ([ADR-626](../../decisions.md#adr-626--a-remote-signs-an-s3-request-and-mints-a-google-token-itself))
 — they stand until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
@@ -3179,7 +3179,7 @@ anonymous. An `aws_profile` is the client machine's and refused. A changed `url`
 ### Q-TF-107 · A GCS object is fetched over the JSON API with a token Quader mints
 
 Status: **Decided by the owner on 2026-12-15** ("SSH + S3 + GCS"), with an optional service-account key and anonymous without; the
-details **decided by the development agent** building LO-112
+details **decided by the development agent**
 ([ADR-626](../../decisions.md#adr-626--a-remote-signs-an-s3-request-and-mints-a-google-token-itself)) — they stand until the owner
 objects.
 
@@ -3200,7 +3200,7 @@ the further hosts (Q-TF-120) ask for the key again.
 ### Q-TF-108 · A credential in the location is used for its one fetch and never stored
 
 Status: **Decided by the owner on 2026-12-15** (a credential the location carries is used for that fetch only, never stored or logged);
-the details **decided by the development agent** building LO-112 — they stand until the owner objects.
+the details **decided by the development agent** — they stand until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -3222,7 +3222,7 @@ the location and without its credential; a version not yet held asks the upstrea
 ### Q-TF-109 · An HTTP source is fetched, and the version says it came unencrypted
 
 Status: **Decided by the owner on 2026-12-15** (`http://` is fetched, `checksum=` binds it, the version's details say it came
-unencrypted); the details **decided by the development agent** building LO-112 — they stand until the owner objects.
+unencrypted); the details **decided by the development agent** — they stand until the owner objects.
 
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
@@ -3289,7 +3289,7 @@ rotation's `terraform-resign`. **Applied in the spec:** R-TF-021. Code: `CanSign
 
 ### Q-TF-116 · A set left in part is taken up by the task describe, at most five times without progress
 
-Status: **Decided by the development agent on 2026-12-15**, building LO-53 — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects. **Built.**
 
 A set holds fewer pages than it lists when its job ended after its five attempts (an upstream that failed for minutes, an offline switch,
@@ -3307,7 +3307,7 @@ nothing until another zip of its version queues it. A set whose version is in th
 
 ### Q-TF-117 · A page the upstream does not serve is kept as such and never asked for again
 
-Status: **Decided by the development agent on 2026-12-15**, building LO-53 — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects. **Built.**
 
 A later run wrote the index's count into `listed` and asked again for every page not held, so `listed` stood higher than the set could
@@ -3324,7 +3324,7 @@ longer lists is dropped. **Applied in the spec:** R-TF-024.
 
 ### Q-TF-118 · A set whose fetch stopped says so, and the screen stops reading it again
 
-Status: **Decided by the development agent on 2026-12-15**, building LO-53 — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects. **Built.**
 
 A set in part read its index again by itself for as long as it was shown (R-UI-213), also when no fetch would ever add a page: one that
@@ -3342,7 +3342,7 @@ cause and no count of attempts. **Applied in the spec:** R-TF-024.
 
 ### Q-TF-119 · The well-known source hosts are offered as one-click further hosts
 
-Status: **Decided by the development agent on 2026-12-16**, building LO-127 — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects. **Built.**
 
 A source on another host is fetched only when its host is a further host of the remote (R-REPO-043), so an operator had to know and type

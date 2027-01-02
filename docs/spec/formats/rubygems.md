@@ -1536,7 +1536,7 @@ Context: `gem push --attestation` sends `multipart/form-data` with `gem` and `at
 ### Q-GEMS-10 · The bare token's method is `bare_token` for every format that declares it
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
-Built: GEMS-1, [ADR-740](../../decisions.md#adr-740--the-bare-tokens-method-is-bare_token-and-the-bastion-reads-it-on-the-paths-of-every-format-that-declares-it).
+Built: [ADR-740](../../decisions.md#adr-740--the-bare-tokens-method-is-bare_token-and-the-bastion-reads-it-on-the-paths-of-every-format-that-declares-it).
 
 Context: `gem push` and `gem yank` send `Authorization: <key>` verbatim [V-run]. ADR-693 made the route name its scheme; a value without a
 scheme on a route that declares `AuthSchemeBare` is read with the method `cargo_token`, and the Bastion reads it on `/api/cargo/…` alone
@@ -1714,7 +1714,7 @@ immutable files once. **Applied in the spec:** R-GEMS-018; R-REPO-062's row.
 ### Q-GEMS-23 · A virtual takes each gem name whole from its first member
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
-Built: GEMS-9.
+Built.
 
 Context: the catalogue's PKG-GEMS-016 leaves the merge open. A name's `info` carries one MD5 in `versions`, and its `.rz` and `.gem`
 must agree with its lines; Conda's virtual takes each name from its first member (R-CONDA-015).
@@ -1729,7 +1729,7 @@ must agree with its lines; Conda's virtual takes each name from its first member
 ### Q-GEMS-24 · The index of a virtual and of a filtered remote is built by an appending job
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
-Built: GEMS-9.
+Built.
 
 Context: the files are 25 MB and 6.5 MB for rubygems.org [V-live]; Q-ARCH-12 (d) allows a job when rendering misses the latency target at
 the reference size; Conda's virtual index is built by a job of the queue `index` (R-CONDA-018). Bundler fetches only a tail when the file
@@ -1747,7 +1747,7 @@ writes `versions` anew too; each client fetches it whole once.*
 ### Q-GEMS-25 · A served `info` that differs from its member's announces an MD5 no file has
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
-Built: GEMS-9.
+Built.
 
 | Option | For | Against |
 |---|---|---|
@@ -1906,7 +1906,7 @@ Ruby's and the writer's bytes are equal [measured 2026-12-18, one run]. A remote
 ### Q-GEMS-37 · A version is fetched by the download of any of its platforms' `.gem`
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
-Built: GEMS-4.
+Built.
 
 Context: a version holds one `.gem` per platform, or more where it was built per Ruby (R-GEMS-003); the first one pushed becomes the
 version's lead file and each later one is linked beside it (`joinVersion` of [hooks.go](../../../internal/formats/rubygems/hooks.go) [V]).
@@ -1923,7 +1923,7 @@ version's lead file and each later one is linked beside it (`joinVersion` of [ho
 ### Q-GEMS-38 · An error line begins with its code
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
-Built: GEMS-4.
+Built.
 
 Context: Q-GEMS-12 put the code of a refusal in an `X-Quader-Error` header. `gem` prints the body of an answer and no header [V-doc]; the
 Bastion's shape `text`, which answers the same clients, writes one line `<code>: <detail>`
@@ -1939,7 +1939,7 @@ Bastion's shape `text`, which answers the same clients, writes one line `<code>:
 ### Q-GEMS-39 · A copy carries the source's rows; a held version keeps its yank
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-5. **Amended on 2026-12-27** by [Q-GEMS-12791](#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone): a file
+Built. **Amended on 2026-12-27** by [Q-GEMS-12791](#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone): a file
 copied into a version the target holds yanked is yanked with it; any other keeps the yank it has in the source, so no copy lists a yanked
 file again.
 
@@ -1957,7 +1957,7 @@ bytes already read; the target may hold the version already, with another platfo
 ### Q-GEMS-40 · The `.gem` is served through Quader, not by a signed link
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-5.
+Built.
 
 Context: R-GEMS-002 said `rubygems.gem.get` declares that its clients check the digest. R-STOR-071 lets a route declare it only when
 every client family that reads it checks: Bundler compares the `.gem` with the info line's SHA-256 [V-doc], `gem install` compares nothing
@@ -1973,7 +1973,7 @@ every client family that reads it checks: Bundler compares the `.gem` with the i
 ### Q-GEMS-41 · The store's `403` of a `.gem` or a `.rz` is the file's absence
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-6.
+Built.
 
 Context: R-GEMS-015 named the `403 application/xml` of a `.gem` rubygems.org does not hold. Read once each on 2026-12-19: an absent `.gem`
 and an absent `.rz` answer the same `403` with an XML `AccessDenied` body [V-live]; a `.rz` is what `gem install` reads of every
@@ -2027,7 +2027,7 @@ one read set, with an `ETag` and a range (Q-GEMS-28260); (a) holds as written fo
 ### Q-GEMS-44 · The stored `versions` is served by a ranged read of the stored object
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-6.
+Built.
 
 Context: Bundler asks `versions` with `Range: bytes=<size-1>-` on every run [V-doc]; rubygems.org's file is 25 MB [V-live]. The engine
 served a stored document by `Open`, from its first byte ([types.go](../../../internal/proxy/types.go) [V]).
@@ -2044,7 +2044,7 @@ served a stored document by `Open`, from its first byte ([types.go](../../../int
 ### Q-GEMS-49 · The connection test reads `versions` on the source once
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-7. **Amended on 2026-12-27** by
+Built. **Amended on 2026-12-27** by
 [Q-GEMS-12790](#q-gems-12790--the-connection-test-asks-the-index-host-in-a-stage-of-its-own): a stage `index` asks the index host, and the
 facts `indexUrl` and `created` are that stage's.
 
@@ -2063,7 +2063,7 @@ rubygems.org serves `versions` on its own host too, `200 text/plain`, the line `
 ### Q-GEMS-50 · The search is the source's search API, a gem's name first
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-7.
+Built.
 
 Context: rubygems.org's `api/v1/search.json?query=<q>&page=<n>` answers a JSON array of 30 gems a page, each with `name`, `info`,
 `version` and `downloads` (about 27 KB for `nokogiri` [V-live 2026-12-19]); its rate limit is 10 requests a second (Q-GEMS-22). `names`
@@ -2080,7 +2080,7 @@ lists some 190,000 gems [V-live].
 ### Q-GEMS-51 · A probe downloads the `.gem`, not its `.rz`
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-7.
+Built.
 
 Context: R-GEMS-018 asked the probe to fetch a version's `.rz` with its `.gem`. A version plan names only files the format's one
 classification of a path calls content (the kit's check of the plan), and that classification is the same for every class: a `.rz` is
@@ -2097,7 +2097,7 @@ resolves; Bundler reads `info` and never a `.rz` [V-doc].
 ### Q-GEMS-52 · An endpoint's exposure and a caller's hidden names filter the one build while it is sent
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-9.
+Built.
 
 Context: R-GEMS-026 asked for the built index "for that part" an endpoint exposes. A repository has one build; the endpoints that expose
 a part of it, and the callers with hidden names, are many, and each build of a virtual over rubygems.org is 25 MB of `versions` [V-live].
@@ -2116,7 +2116,7 @@ stay.*
 ### Q-GEMS-53 · A read asks for the build where the members' state changed
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-9. **Amended on 2026-12-27** by
+Built. **Amended on 2026-12-27** by
 [Q-GEMS-19940](#q-gems-19940--a-change-builds-the-virtuals-index-at-once-and-a-read-keeps-the-interval): a change Quader makes itself asks
 for the build too; the read stays the way for what no write of Quader's shows.
 
@@ -2136,7 +2136,7 @@ switched off is served without that member's gems until the next one (R-GEMS-020
 ### Q-GEMS-54 · A virtual's `info`, `.rz` and `.gem` come from the first member whose `info` answers the caller
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-9. **Amended on 2026-12-27** by
+Built. **Amended on 2026-12-27** by
 [Q-GEMS-19941](#q-gems-19941--a-virtuals-info-rz-and-gem-come-from-the-member-the-build-chose): the member the build chose serves the name;
 this rule stays for a name the build does not list.
 
@@ -2153,7 +2153,7 @@ and is read through the member's own handler, with the member's reads, rules and
 ### Q-GEMS-55 · A `.gem` is recorded checked by the check its fill passed, with a line that names its bytes
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-RACE.
+Built.
 
 Context: the gate reads the info line's checksum and the engine holds the `.gem` to it (R-GEMS-017); the commit then read the stored info
 file again to choose the line and the property. Between the two another request may refresh that file. A gem the upstream yanked meanwhile
@@ -2172,7 +2172,7 @@ contract: `InspectFill` and `CommitEvent` carry the stored digests only.
 ### Q-GEMS-56 · A gem of very many versions takes several lines of a build
 
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
-Built: SRF-GEMSIDX-1.
+Built.
 
 Context: the job wrote one state line per gem, of any length, and read it back with a bound: past 1 MiB of entries a gem read back
 without versions, past 2 MiB every later run failed and the index stood still until a reindex, which wrote the same line again. The
@@ -2195,7 +2195,7 @@ carries the 32 zeros of Q-GEMS-25, and the last the gem's MD5 only when nothing 
 ### Q-GEMS-57 · A build reads at most 5,000,000 version entries of one member's `versions`
 
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
-Built: SRF-GEMSIDX-1.
+Built.
 
 Context: an entry of `versions` can be two bytes long, and a build reads the whole file of a member. rubygems.org's file held 25,382,210 bytes,
 200,486 gems and 1,892,904 entries on 2026-12-23, 13.4 bytes an entry.
@@ -2215,7 +2215,7 @@ a publish.
 ### Q-GEMS-58 · A line of an upstream's `versions` that does not read is left out, never sent past a view
 
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
-Built: SRF-GEMSIDX-1.
+Built.
 
 Context: a line over 1 MiB ended the build's reading without an error while the cursor moved to the end of the file, so every gem after
 it was missing; a filtered caller's answer was cut there. A line the parser refuses was sent as it came to a caller from whom versions
@@ -2235,7 +2235,7 @@ which would hand it back as another name.
 ### Q-GEMS-59 · A state that does not read costs one whole run
 
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the owner objects.
-Built: SRF-GEMSIDX-1.
+Built.
 
 Context: a run reads the last build's `state` first. When its content did not read, every run failed at that point and the index stood
 still until a reindex.
@@ -2251,7 +2251,7 @@ still until a reindex.
 ### Q-GEMS-60 · A gem file's name has one reading; a gem whose name reads otherwise is refused
 
 Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
-Built: SRL-GEMNAMES-1.
+Built.
 
 Context: a name and a platform may both hold `-`, and `20` is a version as well as the end of `universal-darwin-20`. The core's decisions
 took the longest name (`sorbet-static-0.5.1-universal-darwin` in version `20`), the handlers the reading the repository held a row of. A
@@ -2273,7 +2273,7 @@ of those wrongly. The other 1,979 files have a name (23) or a last part (1,956) 
 ### Q-GEMS-61 · The specs files name the platform a file is served at
 
 Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
-Built: SRL-GEMNAMES-1.
+Built.
 
 Context: `Gem::Indexer` writes the `original_platform` into a tuple, and so did Quader. `gem` asks the `.rz` of the tuple: for a gem built
 for `i686-linux` it asked `legacy-1.0-i686-linux.gemspec.rz`, while the file is `legacy-1.0-x86-linux`. The member was also listed as the
@@ -2310,7 +2310,7 @@ stands in no specs file.
 ### Q-GEMS-63 · A file name's last part is read by a rule, and the fetched file is held to it
 
 Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
-Built: SRF-GEMPLATFORM-1.
+Built.
 
 Context: rubygems.org names a file by its content address, or by the platform as the gem's specification spells it. A remote read only the
 platforms of today, so 1,956 listed files had no path or another gem's. A client that knows content addresses prefers such a file and has
@@ -2353,7 +2353,7 @@ both, 23 files have a name R-GEMS-003 refuses.
 ### Q-GEMS-64 · A row keeps the name its upstream lists; a screen names the platform; a push takes no such file
 
 Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
-Built: SRF-GEMPLATFORM-1.
+Built.
 
 Context: a file of a remote may be named by a content address or in the gem's own spelling (Q-GEMS-63). One version can hold 24 files at
 addresses for six platforms, `prometheus-client-mmap` 1.9.0 does [V-live].

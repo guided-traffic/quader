@@ -3,11 +3,8 @@
 Status: specified on 2026-12-19, the owner's order of the same day (after every other task, at low priority, the second of three new
 formats); of it, the Bastion's error shape (R-PUB-023), the leaves of names and versions (R-PUB-003), the readers of
 an archive (R-PUB-004), the class `local` with its listing, archives, errors and credentials and the three requests of a publish, its deploy, retraction, discontinuation and deletion, the class `remote` with its preset, connection test, catalogue
-and mirror, the advisories, the view data and the exposure, the class `virtual`, the setup and the screens
-and the e2e set `pub` with the real client are built. Every requirement names the package of
-[pub-plan.md](../../projektplan/plans/pub-plan.md) that
-builds it (`PUB-<n>`); one package changes the platform (a sixth error shape of the Bastion's own answers), and the plan's table
-says why. Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
+and mirror, the advisories, the view data and the exposure, the class `virtual`, the setup and the screens and the e2e set `pub` with the real
+client are built. Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
 This page specifies how Quader serves Dart and Flutter packages: the format `pub` with the classes `local`, `remote` and `virtual`; the
 hosted pub repository specification version 2 that `dart pub` and `flutter pub` speak (the package listing `api/packages/<name>`, the
@@ -144,8 +141,8 @@ Priority: **P2** · Covers: PKG-PUB-002
 Status: **Built** (every route of the table, [routes.go](../../../internal/formats/pub/routes.go), each with its own matcher,
 the read routes on every class the descriptor lists and the three of a publish on the class `local`; `pub.archive.get` declares
 `ClientDigest.Checks` (R-STOR-071); integration `publocal`; the advisories; the class `virtual` on the three of a publish,
-integration `pubvirtual`). *Changed on 2026-12-19 by PUB-4: the listing is one route of the kind `Metadata` for every class (Q-PUB-39).
-Changed on 2026-12-20 by PUB-9: the two `GET`s of a publish are of the kind `Upload` (Q-PUB-52).*
+integration `pubvirtual`). The listing is one route of the kind `Metadata` for every class (Q-PUB-39); the two `GET`s of a publish are of the
+kind `Upload` (Q-PUB-52).
 
 A repository's hosted URL is `<repo>` = `<base>/api/pub/<p>/<r>/`, one URL for reads and publishing in every class (Q-PUB-2). The
 routes below it, mounted by the dispatcher as every format's (R-ARCH-005):
@@ -233,7 +230,7 @@ Status: **Built** (the readers, their bounds and the pubspec's JSON, [archive.go
 [tags.go](../../../internal/formats/pub/pubspec/tags.go), [dart.go](../../../internal/formats/pub/pubspec/dart.go), the scan of
 [yamlscan.go](../../../internal/formats/yamlscan/yamlscan.go), `422
 pub_invalid_archive`, unit `TestR_PUB_004_*`; the publish, the deploy, the upload and the remote's fill call `archive.Read` and check the
-identity by R-PUB-003 from PUB-4, PUB-5 and PUB-6; the upload, `read` of
+identity by R-PUB-003; the upload, `read` of
 [publish.go](../../../internal/formats/pub/publish.go), `Inspect` of [format.go](../../../internal/formats/pub/format.go), the README, the
 CHANGELOG and the license file kept in the version's row).
 
@@ -318,8 +315,8 @@ Priority: **P2** · Covers: PKG-PUB-003
 Status: **Built** (`WriteError` of [errors.go](../../../internal/formats/pub/errors.go), the `406` of `negotiated`, the Bastion's
 facts in [bastion.go](../../../internal/formats/pub/bastion.go), the upload's XML read by `errs.ReadShape` beside the JSON
 ([shape.go](../../../internal/errs/shape.go)), so that kit check 27 reads a refused upload; unit
-`TestR_PUB_005_ErrorsAreThePubJSONWithTheChallenge`, `TestR_PUB_005_AnotherVersionOfTheAPIIs406`; integration `publocal`). PUB-1 built
-what the format's `WriteError` shares with the Bastion's shape `pub` (R-PUB-023): the challenge `errs.PubChallenge` and the reader of the
+`TestR_PUB_005_ErrorsAreThePubJSONWithTheChallenge`, `TestR_PUB_005_AnotherVersionOfTheAPIIs406`; integration `publocal`). The format's
+`WriteError` shares with the Bastion's shape `pub` (R-PUB-023) the challenge `errs.PubChallenge` and the reader of the
 body, `errs.ReadShape`, which kit check 19 holds `WriteError` to.
 
 The format's `WriteError` renders every refusal in the form the client prints (Q-PUB-10):
@@ -382,9 +379,9 @@ Status: **Built** ([listing.go](../../../internal/formats/pub/listing.go), [hand
 every list through [filter.go](../../../internal/formats/pub/filter.go), the rows of
 [00319_pub.sql](../../../internal/meta/postgres/migrations/00319_pub.sql) through the data port
 [store.go](../../../internal/formatdata/pub/store.go); unit `TestR_PUB_007_*`; integration `publocal`, with the retraction and the
-discontinuation written to the rows until PUB-5 writes them; a version the caller may not read is left out in the unit test over the
-test host, as no rule hides one version of a local pub repository before the format's exposure). *Changed on 2026-12-19 by
-PUB-4: the `ETag` is the SHA-256 of the bytes served (Q-PUB-40).*
+discontinuation written to the rows; a version the caller may not read is left out in the unit test over the
+test host, as no rule hides one version of a local pub repository but the format's exposure). The `ETag` is the SHA-256 of the bytes served
+(Q-PUB-40).
 
 `api/packages/<name>` of a local repository is rendered per request from the format's rows (Q-PUB-14), read-your-writes (R-ARCH-012):
 
@@ -531,7 +528,7 @@ Priority: **P2** · Covers: PKG-PUB-010
 Status: **Built** ([yank.go](../../../internal/formats/pub/yank.go),
 [discontinue.go](../../../internal/formats/pub/discontinue.go); units `TestR_PUB_012_ADiscontinuationIsThePackagesDeprecation`,
 `TestR_PUB_012_ADiscontinuationCarriesWhatPubCarries` and the kit's yank sequence (check 9); integration `publocal`,
-`TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`; the screens read both through the view's data of PUB-8).
+`TestR_PUB_009_To_R_PUB_012_PublishDeployRetractAndDiscontinue`; the screens read both through the view's data).
 
 pub has no command for either; pub.dev offers both on its web pages [V-doc]. Quader offers them through the platform's operations
 (R-API-085), decided as a publish into the package is: `deploy` on the package and its ownership, the package's lock, the row, the
@@ -830,9 +827,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-PUB-018, PKG-PUB-006
 
 Status: **Built** (`writeTarget` of [virtual.go](../../../internal/formats/pub/virtual.go) in the three requests of
-[publish.go](../../../internal/formats/pub/publish.go); unit `TestR_PUB_019_*`, integration `pubvirtual`). *Changed on 2026-12-20 by
-PUB-9: a virtual without a deploy target answers `405`, not `403` (Q-PUB-51); a version is retracted and a package discontinued in the
-local that holds it, not through the virtual (Q-PUB-53).*
+[publish.go](../../../internal/formats/pub/publish.go); unit `TestR_PUB_019_*`, integration `pubvirtual`). A virtual without a deploy target
+answers `405` (Q-PUB-51); a version is retracted and a package discontinued in the local that holds it, not through the virtual (Q-PUB-53).
 
 The three publish requests through a virtual act on its deploy target (R-PUB-009) and need `deploy` there (R-AUTHZ-009, Q-PUB-52); the
 `url` and the `Location` the virtual answers are its own addresses, below the hosted URL the client publishes to, so the token goes with
@@ -969,7 +965,7 @@ the format's declaration of the shape and kit check 19; the signatures' adapter 
   not used by the client of the SDK 3.14.4 [V-doc] (the Deferred table). Quader's receipt attestation is made of every archive a
   repository receives, a remote's fill included, under its package's name and its version as published; never of a listing or a
   version's document (R-SIG-044's row).
-- **The Bastion** serves the format with a sixth error shape, `pub` (Q-PUB-11; PUB-1, the ADR ADR-792): its own answers carry the JSON
+- **The Bastion** serves the format with a sixth error shape, `pub` (Q-PUB-11, ADR-792): its own answers carry the JSON
   body of R-PUB-005 and, on a `401` and a `403`, `WWW-Authenticate: Bearer realm="pub", message="<detail>"`, so the client prints the
   Bastion's reason (a `403 read_only` of a publish names the main installation) after its own lines; with the shape `npm` a refusal of
   `versions/new` would print "Invalid server response" and a `403` nothing of the reason [V-doc]. The challenge replaces the one the
@@ -1092,9 +1088,8 @@ Priority: **P2** · Covers: PKG-PUB-001
 
 Status: **Built** (the set `pub` of [pub_test.go](../../../test/e2e/pub_test.go), the e2e test upstream
 [test/pubstub/e2e.go](../../../test/pubstub/e2e.go) as its own process ([cmd/pubstub](../../../test/pubstub/cmd/pubstub/main.go),
-[pubstub.yaml](../../../deploy/dev/pubstub.yaml)), the leg `e2e (pub)` and the nightly's `format-pub`; go test 6.3 s, the step 40 s on a
-running cluster [V-run]; [test-cost.md](../../developer/test-cost.md#85-what-the-pub-formats-e2e-leg-adds-pub-11-2026-12-20) has the
-measurements). The leg's minutes in CI come with its first runs.
+[pubstub.yaml](../../../deploy/dev/pubstub.yaml)), the leg `e2e (pub)` and the nightly's `format-pub`; go test 6.3 s, the step 40 s on a running
+cluster [V-run]).
 
 Each behaviour once, at the cheapest tier (Q-PUB-32): the grammar, the pubspec and the archive reader in unit tests of the leaves; the
 routes, classes, merges, refusals, advisories and bounds in the integration areas `publocal`, `pubremote` and `pubvirtual` with the
@@ -1121,7 +1116,7 @@ requests as `dart pub` sends them (logged on 2026-12-19 [V-run]); the e2e set `p
 
 Acceptance criteria:
 
-- The leg passes in CI; [test-cost.md](../../developer/test-cost.md) gains the format's section with the measured seconds of each tier.
+- The leg passes in CI.
 
 ## Changes to other pages
 
@@ -1258,9 +1253,8 @@ Cargo version leaves follow their own ecosystems' rules.
 | (a) `internal/formats/pub/pubver`, tested against pub_semver's own test tables (chosen) | The order the client resolves in; `latest`, the advisory ranges and the exposure agree with the client | A fourth semver variant in the tree |
 | (b) A shared SemVer 2.0 package | One implementation | `1.0.0+1` and `1.0.0` would be equal; pre-releases at a bound would differ from the client |
 
-**Choice:** (a). **Applied in the spec:** R-PUB-003. *Corrected on 2026-12-24: the release is 2.2.1, which the SDK 3.14.4 builds with (its
-`DEPS` pins dart-lang/tools), not the 2.2.0 of the lock file of pub's own repository, which the SDK does not read; what changes is which
-identifiers are numbers (Q-PUB-61).*
+**Choice:** (a). **Applied in the spec:** R-PUB-003. The release is 2.2.1, which the SDK 3.14.4 builds with (its `DEPS` pins dart-lang/tools),
+not the 2.2.0 of the lock file of pub's own repository, which the SDK does not read; the two differ in which identifiers are numbers (Q-PUB-61).
 
 ### Q-PUB-7 · The pubspec is read as a YAML node tree and kept as the JSON pub writes
 
@@ -1330,7 +1324,7 @@ reads `{"error": "<text>"}` at `versions/new` as an invalid answer and prints no
 
 | Option | For | Against |
 |---|---|---|
-| (a) A sixth shape `pub`: the JSON body and, on `401` and `403`, the `Bearer realm="pub"` challenge with the detail; the interface version rises (chosen; PUB-1, ADR-792) | The client prints the Bastion's reason, a read-only Bastion included | A change of the Bastion's interface for one format |
+| (a) A sixth shape `pub`: the JSON body and, on `401` and `403`, the `Bearer realm="pub"` challenge with the detail; the interface version rises (chosen; ADR-792) | The client prints the Bastion's reason, a read-only Bastion included | A change of the Bastion's interface for one format |
 | (b) The shape `npm` | No platform change | "Invalid server response" at `versions/new`; a `403` without its reason |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-023.
@@ -1460,7 +1454,7 @@ Context: the stored listing names the upstream's archive URLs and advisory time;
 ### Q-PUB-21 · One preset, pub.dev; no terms
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: PUB-7.
+Built.
 
 Context: pub.dev's policy restricts no mirror or proxy, keeps a discontinued package available and does not let a package be unpublished
 [V-live]; its footer links Google's Terms of Service and, as "API Terms", the Google APIs Terms of Service, whose section 5e forbids
@@ -1480,7 +1474,7 @@ are those whose providers restrict mirroring (Anaconda, Chocolatey; R-REPO-062).
 ### Q-PUB-22 · The format's probe is the listing of `meta`
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: PUB-7.
+Built.
 
 Context: a pub repository has no root document; the upstream test fails on a `404` (R-REPO-024); `api/packages/versions/new` needs a
 token [V-live]. `meta` is a dependency of Flutter's SDK and of most packages; pub.dev answers its listing with 119 versions [V-live].
@@ -1496,7 +1490,7 @@ token [V-live]. `meta` is a dependency of Flutter's SDK and of most packages; pu
 ### Q-PUB-23 · The catalogue searches through `api/search` where the upstream answers it
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: PUB-7.
+Built.
 
 Context: the repository specification has no search; pub.dev answers `api/search?q=` with ten names and `next` [V-live]; the client has no
 search command [V-doc].
@@ -1511,7 +1505,7 @@ search command [V-doc].
 ### Q-PUB-24 · A mirror takes literal names only
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: PUB-7.
+Built.
 
 Context: the specification lists no names; pub.dev's `api/package-names` is its own and was not read; a mirror's method `names` takes include
 patterns without a wildcard ([discover.go](../../../internal/mirror/discover/discover.go) `MethodNames` [V]).
@@ -1540,7 +1534,7 @@ Context: a listing's versions are independent entries, each with its archive and
 ### Q-PUB-26 · Advisories are answered from Quader's data in every class; no forward, no setting
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: PUB-8.
+Built.
 
 Context: the client asks a package's advisories only when the listing names `advisoriesUpdated`, reports them and blocks nothing
 [V-doc]; OSV's `Pub` holds the GitHub advisories pub.dev serves [V-live]; Composer answers from Quader's data with no forward mode
@@ -1557,7 +1551,7 @@ Context: the client asks a package's advisories only when the listing names `adv
 ### Q-PUB-27 · `affected[].versions` joins the record's list with the served versions its ranges affect
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: PUB-8.
+Built.
 
 Context: the client reads `versions` and ignores ranges [V-doc]; every `Pub` record of today lists its versions [V-live], but a record of
 ranges alone would affect nothing in the client.
@@ -1572,7 +1566,7 @@ ranges alone would affect nothing in the client.
 ### Q-PUB-28 · The format declares no runtime
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: PUB-8.
+Built.
 
 Context: R-VULN-056 shows the end of life of a runtime a package ships; `environment.sdk` constrains the SDK a consumer builds with.
 
@@ -1586,7 +1580,7 @@ Context: R-VULN-056 shows the end of life of a runtime a package ships; `environ
 ### Q-PUB-29 · Exposure by name, version and pub's constraint grammar
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: PUB-8.
+Built.
 
 Context: R-EP-012 lets a format name ranges in its own grammar.
 
@@ -1630,7 +1624,7 @@ sent by the client of the SDK 3.14.4 [V-doc].
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
 
 Context: `flutter pub` runs the SDK's `dart pub` with the same requests [V-doc]; the official `dart:3.14.4` is 346 MB compressed for amd64
-[V-live], about Cargo's client image (338 MB, test-cost.md §54); a Flutter image carries the whole Flutter SDK.
+[V-live], about Cargo's client image (338 MB); a Flutter image carries the whole Flutter SDK.
 
 | Option | For | Against |
 |---|---|---|
@@ -1757,7 +1751,7 @@ the caller may read and on the endpoint's address in `archive_url`.
 ### Q-PUB-41 · A remote's archive Quader does not read is stored as it came, without a version's row
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: PUB-6.
+Built.
 
 Context: a remote reads every archive it fills as a publish reads it (R-PUB-004), within bounds and rules made for uploads Quader has not
 seen before. An archive the upstream serves, every client installs and the listing's `archive_sha256` held may still break one of them: a
@@ -1774,24 +1768,24 @@ Q-PUB-62: only one read to its end whose pubspec alone Quader does not take. Wha
 ### Q-PUB-42 · A remote's catalogue looks a package up by its name now and names the guide `pub`
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: PUB-6.
+Built.
 
 Context: `Register` takes the class `remote` only with a catalogue, the lookup by exact name at least, and kit check 22 holds a catalogue
 without a search to a guide of the closed list `discover.NameGuides` ([catalogue.go](../../../internal/mirror/discover/catalogue.go) [V]).
-The search through `api/search` is PUB-7's, with the connection test and the mirror (Q-PUB-23); Cargo and Composer took the same step
+The search through `api/search` belongs with the connection test and the mirror (Q-PUB-23); Cargo and Composer took the same step
 (formats/cargo.md Q-CARGO-48, formats/composer.md Q-COMPOSER-37).
 
 | Option | For | Against |
 |---|---|---|
-| (a) The lookup by exact name and `VersionProbe` over the listing now, search `none` with a new guide `pub`; the search with PUB-7 (chosen) | A remote can be curated from its first package; the guide says where pub.dev shows a package's name | A value added to the frozen contract ([ADR-793](../../decisions.md#adr-793--the-name-guides-gain-pub)) and the screen's words for it |
-| (b) The search now | The whole catalogue at once | The search's hint and an upstream without `api/search` belong with the connection test of PUB-7 |
+| (a) The lookup by exact name and `VersionProbe` over the listing now, search `none` with a new guide `pub`; the search with the connection test (chosen) | A remote can be curated from its first package; the guide says where pub.dev shows a package's name | A value added to the frozen contract ([ADR-793](../../decisions.md#adr-793--the-name-guides-gain-pub)) and the screen's words for it |
+| (b) The search now | The whole catalogue at once | The search's hint and an upstream without `api/search` belong with the connection test |
 
 **Choice:** (a). **Applied in the spec:** R-PUB-017; [remote-curation.md](../remote-curation.md) R-CUR-029.
 
 ### Q-PUB-43 · A listing's fill mirrors the upstream's retraction and discontinuation into the remote's rows
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: PUB-6.
+Built.
 
 Context: a held version is served from the remote's row (R-PUB-015, Q-REPO-494), with the retraction the row holds. An upstream retracts
 a version after the remote stored it, and may drop it later; a retracted version is one new resolutions avoid and lockfiles keep
@@ -1807,7 +1801,7 @@ a version after the remote stored it, and may drop it later; a retracted version
 ### Q-PUB-44 · An archive Quader does not read gets the minimal row of its listing, marked `pub.unread`
 
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
-Built: PUB-7, `InspectFill` and `commitFill` of [fill.go](../../../internal/formats/pub/fill.go).
+Built: `InspectFill` and `commitFill` of [fill.go](../../../internal/formats/pub/fill.go).
 
 Context: Q-PUB-41 stored such an archive without a row, so the remote did not hold its version when the upstream dropped it. A
 version's row needs a pubspec of 2 B to 1 MiB ([00319_pub.sql](../../../internal/meta/postgres/migrations/00319_pub.sql) [V]); the
@@ -1823,13 +1817,13 @@ stored listing carries each version's pubspec, within the same bound (`maxPubspe
 **Choice:** (a). **Applied in the spec:** R-PUB-016. Narrowed by Q-PUB-62: only an archive read to its end whose pubspec alone Quader does
 not take is stored so; the mark never holds the code of a bound. Narrowed by
 [Q-PUB-29510](#q-pub-29510--an-unread-archive-no-listing-names-is-the-version-of-its-path): an archive the listing does not name gets the
-version and the mark. Since 2026-12-25 the mark also keeps the archive out of a local
+version and the mark. The mark also keeps the archive out of a local
 repository (R-PUB-013, [Q-STOR-2210](../storage.md#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it)).
 
 ### Q-PUB-45 · The stage Format reads the listing of `meta` as far as the probe's 64 KiB reach
 
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
-Built: PUB-7, `readProbeListing` of [probe_hint.go](../../../internal/formats/pub/probe_hint.go).
+Built: `readProbeListing` of [probe_hint.go](../../../internal/formats/pub/probe_hint.go).
 
 Context: the connection test hands a format at most 64 KiB of the probe's answer and whether it held more
 ([probe.go](../../../internal/proxy/upstream/probe.go) [V]). pub.dev's listing of `meta` is 76,034 bytes with 119 versions, and it begins
@@ -1846,7 +1840,7 @@ with `name` and `latest` [V-live 2026-12-20].
 ### Q-PUB-46 · A mirror pass plans every version of a name, within the engine's bounds
 
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
-Built: PUB-7, `MirrorPlan` of [mirror.go](../../../internal/formats/pub/mirror.go).
+Built: `MirrorPlan` of [mirror.go](../../../internal/formats/pub/mirror.go).
 
 Context: the specification said that a pass fills each name's newest archive. The engine bounds a pass by the mirror's versions per
 package and its prereleases (R-REPO-051, R-REPO-052); RubyGems and Composer plan every version for it to bound
@@ -1862,7 +1856,7 @@ package and its prereleases (R-REPO-051, R-REPO-052); RubyGems and Composer plan
 ### Q-PUB-47 · A full storage quota is a `403` with its sentence in the challenge
 
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
-Built: PUB-8.
+Built.
 
 Context: the platform refuses an upload over a storage quota with `507` and the sentence that names the limit (R-STOR-029, Q-STOR-7),
 before the body is read. The client retries every `5xx` up to seven times, an upload's `POST` included, and a `4xx` not; a `403` it
@@ -1879,7 +1873,7 @@ answers with its own lines and the sentence of the challenge [V-doc, V-run] (the
 ### Q-PUB-48 · The README of a version is wiki content
 
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
-Built: PUB-8.
+Built.
 
 Context: the format keeps a version's README, CHANGELOG and license file beside its row (Q-PUB-34); no route of the client's API serves
 them, the listing carries the pubspec alone. R-AUTHZ-034 makes the documentation Quader shows apart from the files wiki content; Composer
@@ -2207,7 +2201,7 @@ pub.dev hold such a PDF or WAV file in their example or test folder, while their
 | (d) A higher ratio per file | Every bound keeps its form | One of these files compresses by 297:1, so the number would be near what deflate can reach; many small files of zeros still pass; a format may not raise a default |
 | (e) As it was, with the gap stated | Nothing to build | A remote answers `502` for seven years of releases of a much used package |
 
-**Choice:** (a), since 2027-01-01 beyond 64 MiB ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
+**Choice:** (a), beyond 64 MiB ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
 In a gzip-compressed tar the stream is compressed, not the file, so a file's own ratio says little of what the archive
 costs. The bounds of entries, bytes and time stay as they are. What is kept in memory, `pubspec.yaml` and the first 512 KiB of the README,
 the CHANGELOG and the license, keeps the ratio of an entry. Measured once on 2026-12-24 over 1,397 archives of 654 packages of pub.dev:
@@ -2300,8 +2294,8 @@ Status: **Decided by the development agent** on 2026-12-26 — selected from the
 
 Context: a listing carries each version's pubspec as the JSON Quader wrote (Q-PUB-7) and the client resolves with it; from the archive it
 reads the same pubspec with its own reader. The Dart SDK builds its `pub` from the revisions of its `DEPS` [V-doc: `DEPS` at the tag
-3.14.4], which name dart-lang/tools at the revision of this page's head; the lock file of pub's own repository, which this page followed
-until 2026-12-26, names 3.1.3. Over 437 pubspecs of pub.dev both readers write the same JSON [V-run]; over documents made for the changes
+3.14.4], which name dart-lang/tools at the revision of this page's head; the lock file of pub's own repository names 3.1.3. Over 437 pubspecs of
+pub.dev both readers write the same JSON [V-run]; over documents made for the changes
 between the two they do not.
 
 | Option | For | Against |
@@ -2335,8 +2329,8 @@ the reference (Q-PUB-2420) beyond the tags of Q-PUB-35 [V-run].
 Status: **Decided by the development agent** on 2026-12-27 — selected from the options below. **Superseded by
 [Q-PUB-43620](#q-pub-43620--the-time-of-the-advisories-is-the-start-of-the-current-hour)**.
 
-Context: `advisoriesUpdated` was the newest `modified` of the advisories served, and a withdrawn record is not served. A withdrawal beside
-a newer advisory left the time as it was, though the answer had changed.
+Context: `advisoriesUpdated` tells a client that the answer changed. As the newest `modified` of the advisories served it would stay as it is
+when a record beside a newer advisory is withdrawn, since a withdrawn record is not served.
 
 | Option | For | Against |
 |---|---|---|

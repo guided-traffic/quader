@@ -1,8 +1,6 @@
 # PyPI package indexes
 
-Status: specified on 2026-12-12 for block B's F2 and built whole: every package of the plan, PY-1 to PY-21 and PY-P1 to PY-P7, landed
-on 2026-12-12 and 2026-12-13. Every requirement names the package of
-[pypi-plan.md](../../projektplan/plans/pypi-plan.md) that builds it (`PY-<n>` the format's, `PY-P<n>` the platform's). Facts marked [V]
+Status: specified on 2026-12-12 and built whole. Facts marked [V]
 were read in the code at `b476004d3` (2026-12-12).
 
 This page specifies how Quader serves Python packages: the format `pypi` with the classes `local`, `remote` and `virtual`; the simple
@@ -322,7 +320,7 @@ Acceptance criteria:
 ### R-PYPI-007 · A file's entry: hashes, size, Python, yank and core metadata
 Priority: **P1** · Covers: PKG-PYPI-028
 
-Status: **Built** (api-version 1.3 PY-11): every fact of a local repository's file, `File` of
+Status: **Built** (api-version 1.3): every fact of a local repository's file, `File` of
 [index.go](../../../internal/formats/pypi/index/index.go), and of a remote's from its upstream's page, read by `Parse` of
 [parse.go](../../../internal/formats/pypi/index/parse.go) in either form; unit `TestR_PYPI_007_R_PYPI_022_AFilesEntry`,
 `TestR_PYPI_013_PyPIOrgsTwoFormsParseToOneModel`. A file a remote holds that its upstream's page no longer lists carries the hash, size
@@ -1021,9 +1019,9 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | names, PEP 440, file names and metadata, the pages and the negotiation, the hint, the snippets, the extractors; the kit's checks | strings and archives of a few hundred bytes built in the test | about 3 |
-| Integration `pypilocal` | R-PYPI-002, R-PYPI-003, R-PYPI-006, R-PYPI-008 to R-PYPI-012 | wheels and sdists of 300 to 600 bytes built in the test | about 15 (14.4 measured with PY-3) |
-| Integration `pypiremote` | R-PYPI-013 to R-PYPI-016 | the counting stub `test/pypistub` (JSON and HTML, three host names), files of about 300 bytes | about 5 (4.6 measured with PY-8, one installation; the mirror's pass 0.27) |
-| Integration `pypivirtual` | R-PYPI-017, R-PYPI-018 | the same | about 5 (4.4 measured with PY-5, one installation) |
+| Integration `pypilocal` | R-PYPI-002, R-PYPI-003, R-PYPI-006, R-PYPI-008 to R-PYPI-012 | wheels and sdists of 300 to 600 bytes built in the test | about 15 (14.4 measured) |
+| Integration `pypiremote` | R-PYPI-013 to R-PYPI-016 | the counting stub `test/pypistub` (JSON and HTML, three host names), files of about 300 bytes | about 5 (4.6 measured, one installation; the mirror's pass 0.27) |
+| Integration `pypivirtual` | R-PYPI-017, R-PYPI-018 | the same | about 5 (4.4 measured, one installation) |
 | e2e `e2e (pypi)` | four cases, one per client's difference (R-PYPI-019), and the image's smoke test | one image with pip, uv, Poetry and Twine; the stub's two wheels of 1.2 KB, six files of 311 bytes to 1.2 KB built in the test or by `poetry build`, about 8 KB in all; the stub as upstream | the set 26.3 and 23.8 s, its step 79 s (109 s with the client image rebuilt) in two runs [V, locally]; the leg about 9 runner-minutes [I] |
 
 - **The e2e cases**, each one thing no cheaper tier shows (Q-PYPI-21): (1) Twine uploads a wheel and an sdist to the local repository
@@ -1066,13 +1064,13 @@ flowchart LR
 | Twine sends `attestations` as `json.dumps` of the objects it read from the `*.publish.attestation` files beside the distributions and warns that only PyPI and TestPyPI support them; uv publish sends the attestations beside the files by default (`--no-attestations` leaves them out) and warns that some indexes "may reject uploads" | [V-doc] Twine's source, uv's guide, Twine's flag `--attestations` in [BEYOND-022](../../features/beyond-baseline.md); [I] uv's field name | R-PYPI-026, R-PYPI-030 |
 | pypi.org takes attestations only from a Trusted Publisher's upload ("PyPI will reject non-Trusted Publisher attestations"); its publishers that attest are GitHub Actions, GitLab CI/CD and Google Cloud | [V-live] docs.pypi.org | R-PYPI-026 |
 | pypi.org's JSON page names a file's provenance as `https://pypi.org/integrity/<project>/<version>/<file>/provenance` (sampleproject 4.0.0's two files), `null` for a file uploaded before attestations (3.0.0); the integrity API answers `application/vnd.pypi.integrity.v1+json` with `cache-control: max-age=600, public`, `404` for a file without provenance and `403` while the API is "temporarily disabled" | [V-live], [V-doc] docs.pypi.org/api/integrity | R-PYPI-029 |
-| sampleproject 4.0.0's wheel provenance is 9,060 bytes: one bundle, publisher `{"kind": "GitHub", "repository": "pypa/sampleproject", "workflow": "release.yml", "environment": "", "claims": null}`, one `publish/v1` attestation whose certificate (1,701 bytes, valid ten minutes on 2024-11-06) names `https://github.com/pypa/sampleproject/.github/workflows/release.yml@refs/heads/main`, one transparency entry with an inclusion proof and promise; the wheel is 4,661 bytes | [V-live] | R-PYPI-029, the tests of PY-P4 and PY-12 |
+| sampleproject 4.0.0's wheel provenance is 9,060 bytes: one bundle, publisher `{"kind": "GitHub", "repository": "pypa/sampleproject", "workflow": "release.yml", "environment": "", "claims": null}`, one `publish/v1` attestation whose certificate (1,701 bytes, valid ten minutes on 2024-11-06) names `https://github.com/pypa/sampleproject/.github/workflows/release.yml@refs/heads/main`, one transparency entry with an inclusion proof and promise; the wheel is 4,661 bytes | [V-live] | R-PYPI-029 |
 | pip and uv read no `provenance` when they install | [I] | H-3251 |
 
 ### R-PYPI-026 · An upload's attestations are checked before the file is stored
 Priority: **P1** · Covers: BEYOND-022
 
-Status: **Built** (with the platform's check of PY-P5): the field and the answer in
+Status: **Built** (with the platform's check): the field and the answer in
 [upload.go](../../../internal/formats/pypi/upload.go) and [attestations.go](../../../internal/formats/pypi/attestations.go), the check
 behind the port `CheckAttestations` (signatures.md R-SIG-081); `TestR_PYPI_026_TheFieldIsBoundedAndSplit`,
 `TestR_PYPI_026_ARefusedAttestationRefusesTheUpload` and, in `pypilocal`,
@@ -1256,7 +1254,7 @@ Acceptance criteria:
   names each file's provenance at the virtual's address, the local member's item and the remote member's document are served, and a
   file of the local member without one is `404` with no request for the remote's.
 - Integration (`pypiremote`, about 3.7 s with the stack's start, 1.2 s of requests): the stub serves sampleproject 4.0.0's wheel and its provenance as pypi.org served them
-  (about 14 KB, committed by PY-P4): the remote's page names the provenance at Quader's address; a `GET` serves it after one upstream
+  (about 14 KB): the remote's page names the provenance at Quader's address; a `GET` serves it after one upstream
   request; after a client's fetch of the wheel the job stores it without a client asking and the worker in process reads it `valid` under
   the release's public root, and a client's `GET` is answered from the store; a copy whose `publisher` names `pypa/other` reads `invalid`
   (`publisher_mismatch`); an entry with `null` asks nothing and its `.provenance` answers `404`; under a signature gate the wheel's
@@ -1294,8 +1292,7 @@ Acceptance criteria:
 - Renders `pypi-*` (both schemes, 390, 1,024 and 1,440 px): a version whose wheel carries a valid publish attestation and whose sdist one
   held to another publisher, their details open.
 
-What these cases cost: unit about 1 s, integration about 6 s over three areas, no end-to-end case (Q-PYPI-48), two renders more
-([pypi-plan.md](../../projektplan/plans/pypi-plan.md#the-tests-and-what-they-cost-in-ci)).
+What these cases cost: unit about 1 s, integration about 6 s over three areas, no end-to-end case (Q-PYPI-48), two renders more.
 
 ## Decisions on PEP 740 attestations
 
@@ -1404,15 +1401,15 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 Other pages hold what this format adds to them: Q-REPO-552, R-REPO-043's paragraph of artifacts named by their document and the preset's row in R-REPO-062's table
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); Q-ARCH-1178 ([architecture.md](../architecture.md)); Q-UI-2016, Q-UI-2017
 and R-API-085's paragraph of yanked versions ([api-and-ui.md](../api-and-ui.md)); ADR-416 ([decisions.md](../../decisions.md)); the
-page's rows in [spec/README.md](../README.md); R-ARCH-008's two rows; R-ARCH-005's route row and R-API-079's row; R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (made; R-SIG-002's row
-was made with this page); R-REPO-065's probe row,
+page's rows in [spec/README.md](../README.md); R-ARCH-008's two rows; R-ARCH-005's route row and R-API-079's row; R-SIG-044's and R-SIG-063's
+rows and R-MAL-016's row; R-SIG-002's row; R-REPO-065's probe row,
 R-REPO-066's preset repository and R-OPS-049's row; R-VULN-056's product list and the ecosystem `PyPI` of R-VULN-003.
 
-The attestations (Q-PYPI-38). Made in their change: R-SIG-080 to R-SIG-084 and Q-SIG-450 to Q-SIG-456 ([signatures.md](../signatures.md));
-H-3311 and H-3313 ([security/artifact-signatures.md](../../security/artifact-signatures.md)); ADR-435
-([decisions.md](../../decisions.md)). Made by their packages: R-SIG-002's and R-SIG-063's rows, R-SIG-026's row, the
+For the attestations (Q-PYPI-38): R-SIG-080 to R-SIG-084 and Q-SIG-450 to Q-SIG-456 ([signatures.md](../signatures.md));
+H-3311 and H-3313 ([security/artifact-signatures.md](../../security/artifact-signatures.md)); ADR-435 ([decisions.md](../../decisions.md));
+R-SIG-002's and R-SIG-063's rows, R-SIG-026's row, the
 scheme `pep740` and the reasons in R-SIG-003, R-SIG-005 and R-SIG-006, the candidate's member in R-SIG-022 and
-[architecture.md](../architecture.md) R-ARCH-008 (made, with Q-SIG-457 and ADR-441), the event and metrics of R-SIG-039.
+[architecture.md](../architecture.md) R-ARCH-008 (Q-SIG-457, ADR-441), the event and metrics of R-SIG-039.
 
 ## Deferred
 
@@ -1477,8 +1474,8 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 ### Q-PYPI-4 · One model rendered as HTML or JSON by `Accept`, at api-version 1.1
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. The
-version is 1.3 since PY-11 ([Q-PYPI-43](#q-pypi-43--the-pages-announce-api-version-13-and-an-absolute-provenance-url)).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. The version is
+1.3 ([Q-PYPI-43](#q-pypi-43--the-pages-announce-api-version-13-and-an-absolute-provenance-url)).
 
 | Option | For | Against |
 |---|---|---|
@@ -1838,12 +1835,11 @@ A lister keeps no state between calls, and its cursor is at most 4 KiB (`discove
 ### Q-PYPI-38 · PEP 740 attestations are kept, verified against the publisher's identity and served
 
 Status: **Decided by the owner on 2026-12-12**: "(c) Store and verify", chosen from the options below as the development agent put
-them to him. Specified the same day: R-PYPI-026 to R-PYPI-030 and [signatures.md](../signatures.md) R-SIG-080 to R-SIG-084; built
-by PY-P4, PY-P5, PY-P7 and PY-10 to PY-13 except the screens and the guide (R-PYPI-030, R-SIG-083's sentences: PY-P6 of
-[pypi-plan.md](../../projektplan/plans/pypi-plan.md)).
+them to him. Specified the same day: R-PYPI-026 to R-PYPI-030 and [signatures.md](../signatures.md) R-SIG-080 to R-SIG-084; each requirement
+says what of it is built.
 
 Context: a publisher's provenance (PEP 740) reaches an index as the upload's `attestations` field, and pypi.org serves it as
-`data-provenance`. As specified before this answer, F2 read it past and served none (H-3251); Quader's receipt attestation (R-PYPI-024)
+`data-provenance`. Quader's receipt attestation (R-PYPI-024)
 says what Quader received, not who built it. pip and uv verify no provenance when they install, by the sources read on 2026-12-12 [I];
 a team checks it with a tool of its own (`pypi-attestations`).
 
@@ -1897,9 +1893,8 @@ the target holds.
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
-Context: R-PYPI-001 listed `RemovalLocker` as implemented, and it is not. `LockRemoval` takes a package row before the item store deletes
-the rows of a removal; OCI needs it because its push takes the package row first and then the rows of the layers it names. Read in the
-code on 2026-12-14, PyPI's order after M8-1's cascade:
+Context: the format does not implement `RemovalLocker`. `LockRemoval` takes a package row before the item store deletes
+the rows of a removal; OCI needs it because its push takes the package row first and then the rows of the layers it names. PyPI's order:
 
 | Transaction | Order of its locks |
 |---|---|
@@ -1937,7 +1932,7 @@ version (Q-PYPI-9). The upstream may lift a yank later.
 **Choice:** (a). A release is yanked when a file the copy takes is listed yanked, with the first reason such a file names: pypi.org yanks a
 release whole, and a file pip would skip stays one. A page that is not stored, or no longer lists the files, yanks nothing; the target's
 own yank of a version it holds stays (Q-PYPI-59). **Applied in the spec:** R-PYPI-012, Q-PYPI-64;
-[decisions.md](../../decisions.md) ADR-580. Option (b) is built besides for the remote's own screens since SW-30
+[decisions.md](../../decisions.md) ADR-580. Option (b) is built besides for the remote's own screens
 ([Q-PYPI-63](#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill)); the copy still reads the page it renewed.
 
 ### Q-PYPI-62 · A copy out of a remote fetches the core metadata of a wheel the remote has not stored
@@ -1965,9 +1960,9 @@ Status: **Decided by the development agent** on 2026-12-15 — selected from the
 owner objects. **Built**: [remote_yank.go](../../../internal/formats/pypi/remote_yank.go), `SetRemoteYanks` of
 [formatdata/pypi/store.go](../../../internal/formatdata/pypi/store.go); no migration.
 
-Context: the screens read a version's yank from `pypi_yanks` (`Describe` of [view.go](../../../internal/formats/pypi/view.go)), which held
-only a local's. A remote's page carried the upstream's `data-yanked` to pip, but its version list, its version page and its package page
-never said **Yanked** (Q-PYPI-61's option (b), left open by SW-9). A remote's versions are the files it stored; a page lists more.
+Context: the screens read a version's yank from `pypi_yanks` (`Describe` of [view.go](../../../internal/formats/pypi/view.go)). A remote's page
+carries the upstream's `data-yanked` to pip, and the version list, the version page and the package page have to say **Yanked** too. A remote's
+versions are the files it stored; a page lists more.
 
 | Option | For | Against |
 |---|---|---|
@@ -2003,11 +1998,11 @@ owner objects. **Built**: `renewRemote` and `staleClosure` of [copy.go](../../..
 [formatdata/pypi/remote_copy.go](../../../internal/formatdata/pypi/remote_copy.go); no migration.
 
 Context: a copy out of a remote takes the yank of the page the remote stores (Q-PYPI-61). When the upstream does not answer within the
-closure's 30 s (offline, its circuit open, unreachable), that page may be older than its period, and a yank pypi.org set since was missing
-in the target; a target that holds the version keeps its own yank at a later copy (Q-PYPI-59), so nothing repaired it. The period is the
+closure's 30 s (offline, its circuit open, unreachable), that page may be older than its period, and a yank pypi.org set since would be missing
+in the target; a target that holds the version keeps its own yank at a later copy (Q-PYPI-59), so nothing would repair it. The period is the
 remote's `cache.metadataTtlSeconds` (PyPI's default 600 s, pypi.org's own `max-age`), which the page's cache entry records as its
-`expires_at` at each validation, shortened by an invalidation. SW-9's closure renewed the page at every copy: the background upstream
-counts a document current only when it was validated after its run began, so a copy asked the upstream even within the period.
+`expires_at` at each validation, shortened by an invalidation. The background upstream counts a document current only when it was validated
+after its run began, so a closure that renews the page at every copy asks the upstream even within the period.
 
 | Option | For | Against |
 |---|---|---|
@@ -2256,8 +2251,8 @@ of a private index that omits hashes, and an attacker between Quader and that in
 ### H-3251 · pip and uv install without reading a provenance
 
 Component: the pages (R-PYPI-028) and the installers. Subject: a file installed through Quader whose attestation is invalid or missing.
-Live: since PY-10 Quader refuses an upload whose attestation fails and checks every stored one; since PY-11 a local repository's page
-names the provenance, since PY-12 a remote's page names its upstream's, since PY-13 a virtual's names its member's. Quader shows the verdict at the file and alarms on an
+Live: Quader refuses an upload whose attestation fails and checks every stored one; a local repository's page names the provenance, a remote's
+page its upstream's, a virtual's its member's. Quader shows the verdict at the file and alarms on an
 invalid one; pip and uv read no `provenance` [I] and install the file. What makes it real: a team that relies on provenance without a
 signature gate on the repository (R-SIG-061), which refuses such a file, and without a tool of its own.
 
@@ -2286,8 +2281,8 @@ does on the client is outside what any index checks. The version's page says tha
 
 ### H-3261 · The project list of a local repository reads every live file's row
 
-Component: `simple/` of a local repository, since PY-4 of a remote, whose list is the rows of the files it cached (R-PYPI-006,
-`projectList` of [handlers_local.go](../../../internal/formats/pypi/handlers_local.go)), and since PY-5 of a virtual, which reads each
+Component: `simple/` of a local repository, of a remote, whose list is the rows of the files it cached (R-PYPI-006,
+`projectList` of [handlers_local.go](../../../internal/formats/pypi/handlers_local.go)), and of a virtual, which reads each
 member's list so (`virtualList` of [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)) and decides the claims per
 name and member from the replica's claim index, with no query. Subject: a repository of many files. Live. Each request reads every live file's row and asks the read decision for their paths in chunks of 4,096, so its cost grows with the files, not the
 projects; a caller with `read` can ask it again and again. No installer reads the list (Q-PYPI-14). What makes it real: a repository of
