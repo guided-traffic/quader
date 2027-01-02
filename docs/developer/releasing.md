@@ -18,7 +18,7 @@ first stable release:
 | A minimal set of jobs gates Semantic Release | The static checks, unit, web, chart, image, the scans, `workflows`, `coverage` and `release-tooling`; the list is the `needs` of the job `semantic-release` in [release.yml](../../.github/workflows/release.yml) | [Q-ARCH-457](../spec/architecture.md#q-arch-457--until-the-first-stable-release-a-minimal-set-of-jobs-gates-semantic-release) |
 | `integration`, `s3-conformance`, every `e2e` leg and the UI layout checks gate nothing | They still run (a format's e2e leg when the push changed its paths, below) and do not hold a release ([Q-ARCH-510](../spec/architecture.md#q-arch-510--the-layout-checks-of-the-ui-run-on-every-push-in-test-and-release-and-gate-no-release-until-the-first-stable-release) for `ui-layout-fixtures` and `ui-layout`, which join the gate with the first stable release). A red one is still worked on: its cause is found and fixed, also after the release is out (owner, 2026-11-10). The tests that matter for a change run locally | Q-ARCH-457 |
 | A release can carry a defect those legs found | The price of the rule; it is accepted while Quader has no users | Q-ARCH-457 |
-| The coverage badge and the evidence record follow the release without holding it | Their jobs need the legs that no longer gate, so the release never waits for them: the job Semantic Release publishes, after the release, the newest record and badge that a completed run of the released commit or an ancestor wrote, onto the branch `coverage`; `main` holds neither and gets no commit from the pipeline. A record is written by every run whose unit, Angular, layout-fixture, chart and integration tiers passed, whatever became of its kind legs; a leg without a whole report of its own is carried from the nearest earlier commit, at most a week old ([coverage.md](coverage.md#the-record-on-the-branch-coverage)) | [Q-ARCH-811](../spec/architecture.md#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither) |
+| The coverage badge and the evidence record follow the release without holding it | Their jobs need the kind legs, which do not gate, so the release never waits for them: the job Semantic Release publishes, after the release, the newest record and badge that a completed run of the released commit or an ancestor wrote, onto the branch `coverage`; `main` holds neither and gets no commit from the pipeline. A record is written by every run whose unit, Angular, layout-fixture, chart and integration tiers passed, whatever became of its kind legs; a leg without a whole report of its own is carried from the nearest earlier commit, at most a week old ([coverage.md](coverage.md#the-record-on-the-branch-coverage)) | [Q-ARCH-811](../spec/architecture.md#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither) |
 | Nothing runs against published artifacts | Tests belong before a release, where a failure can still change the outcome | [Q-HA-281](../spec/ha-and-helm.md#q-ha-281--tests-run-before-a-release-not-after-it) |
 | The tools are limited, not the pods | The workflows set `GOMAXPROCS` and `NG_BUILD_MAX_WORKERS` to 8, and the Containerfile sets `NG_BUILD_MAX_WORKERS` for its stage `web`, which inherits nothing from a workflow (the image's Go stages have no bound); Vitest's workers follow the memory of the run, which the jobs that start it state as `WEB_TEST_MEMORY` ([The web tests' memory](build-and-test.md#the-web-tests-memory)). The pods keep their requests and have no CPU limit, so without this every tool would start 32 threads on a shared node | owner, 2026-11-10 |
 | Names of jobs and steps say what they do | No requirement codes, no tool versions, no "on kind"; an e2e job is `e2e (<set>)` | owner, 2026-11-10 |
@@ -38,7 +38,7 @@ change only with the next run, and a red one then belongs to the earlier documen
 cancelled or replaced: each runs in a concurrency group of its own, so the runs of quick pushes run side by side to their end; a
 newer push to a pull request cancels that pull request's earlier run ([Q-ARCH-594](../spec/architecture.md#q-arch-594--a-run-of-main-is-never-cancelled-or-replaced-by-a-newer-push-only-the-run-at-the-tip-releases)). An
 upload of an artifact that only keeps logs, pictures or a cluster's state for a person carries `continue-on-error`: GitHub's artifact
-service dropping the connection must not turn a job red whose tests passed (run 50673394172, `e2e (access-long)`). An upload a later step
+service dropping the connection must not turn a job red whose tests passed. An upload a later step
 reads (`test-*`, `profile-*`, the e2e reports, the images, the coverage record) stays strict;
 [uploads_test.go](../../internal/tools/ciworkflows/uploads_test.go) holds both. Every
 check is a job of its own, with its own make target, so it runs the same locally. A job runs on one of the
@@ -49,48 +49,36 @@ share the pod's budget, without `make` or a C compiler.
 
 | Class | Label | Pods | CPU request / limit | RAM request / limit (runner and dind together) | Disk: `_work` / Docker | Jobs |
 |---|---|---|---|---|---|---|
-| wds18-small | `runs-on: self-hosted` | 0–24 | 2 / none | 4 GiB / 10 GiB | no limit | every job of Test and Release except the kind legs, Release Docker & Helm, Renovate |
-| wds18-large | `runs-on: large` | 0–6 | 10 / none | 8 GiB / 28 GiB (the kind nodes included) | no limit | the kind legs `e2e` (push, access-long), `e2e-npm`, `e2e-oci`, `e2e-deb`, `e2e-ansible`, `e2e-terraform`, `e2e-huggingface`, `e2e-ollama`, `e2e-pypi`, `e2e-helm`, `e2e-go`, `e2e-maven`, `e2e-rpm`, `e2e-apk`, `e2e-conda`, `e2e-cargo`, `e2e-composer`, `e2e-rubygems`, `e2e-pub`, `e2e-conan`, `e2e-cran`, `e2e-vsx` and `e2e-hex` of Test and Release; `e2e` (failover, drain-roles), `e2e-npm` (npm-ha, ha-suite), `npm-ha-soak`, `e2e-drain-pooler` (drain-load-pooler), `e2e-oci` (oci-long), `format-oci`, `format-deb`, `format-ansible`, `format-terraform`, `format-huggingface`, `format-ollama`, `format-npm`, `format-pypi`, `format-helm`, `format-go`, `format-maven`, `format-rpm`, `format-apk`, `format-conda`, `format-cargo`, `format-composer`, `format-rubygems`, `format-pub`, `format-conan`, `format-cran`, `format-vsx` and `format-hex` (the formats' sets), `docs-search-index` (the release's index build on amd64), `e2e-nuget` (nuget-ha, drain-load-b, -c, -e, [Q-HA-102](../spec/ha-and-helm.md#q-ha-102--the-cpu-of-the-nuget-drain-and-where-its-leg-runs)) and, after all of them, `latency` and `vuln-perf` ([Q-ARCH-325](../spec/architecture.md#q-arch-325--where-do-the-perf-jobs-run-relative-to-the-kind-legs)) of HA and Performance. The nightly bounds its own large legs to three in three lanes ([Q-ARCH-431](../spec/architecture.md#q-arch-431--how-many-large-legs-of-the-nightly-run-start-at-once-and-in-what-order)); Test and Release starts up to six large legs on a push that changes every format, unbounded, and is not bounded yet ([Q-ARCH-432](../spec/architecture.md#q-arch-432--does-test-and-release-bound-its-large-legs-the-same-way)); a push of shared code alone starts three (push, access-long, npm) |
+| small | `runs-on: self-hosted` | 0–24 | 2 / none | 4 GiB / 10 GiB | no limit | every job of Test and Release except the kind legs, Release Docker & Helm, Renovate |
+| large | `runs-on: large` | 0–6 | 10 / none | 8 GiB / 28 GiB (the kind nodes included) | no limit | the kind legs `e2e` (push, access-long), `e2e-npm`, `e2e-oci`, `e2e-deb`, `e2e-ansible`, `e2e-terraform`, `e2e-huggingface`, `e2e-ollama`, `e2e-pypi`, `e2e-helm`, `e2e-go`, `e2e-maven`, `e2e-rpm`, `e2e-apk`, `e2e-conda`, `e2e-cargo`, `e2e-composer`, `e2e-rubygems`, `e2e-pub`, `e2e-conan`, `e2e-cran`, `e2e-vsx` and `e2e-hex` of Test and Release; `e2e` (failover, drain-roles), `e2e-npm` (npm-ha, ha-suite), `npm-ha-soak`, `e2e-drain-pooler` (drain-load-pooler), `e2e-oci` (oci-long), `format-oci`, `format-deb`, `format-ansible`, `format-terraform`, `format-huggingface`, `format-ollama`, `format-npm`, `format-pypi`, `format-helm`, `format-go`, `format-maven`, `format-rpm`, `format-apk`, `format-conda`, `format-cargo`, `format-composer`, `format-rubygems`, `format-pub`, `format-conan`, `format-cran`, `format-vsx` and `format-hex` (the formats' sets), `docs-search-index` (the release's index build on amd64), `e2e-nuget` (nuget-ha, drain-load-b, -c, -e, [Q-HA-102](../spec/ha-and-helm.md#q-ha-102--the-cpu-of-the-nuget-drain-and-where-its-leg-runs)) and, after all of them, `latency` and `vuln-perf` ([Q-ARCH-325](../spec/architecture.md#q-arch-325--where-do-the-perf-jobs-run-relative-to-the-kind-legs)) of HA and Performance. The nightly bounds its own large legs to three in three lanes ([Q-ARCH-431](../spec/architecture.md#q-arch-431--how-many-large-legs-of-the-nightly-run-start-at-once-and-in-what-order)); Test and Release starts up to six large legs on a push that changes every format, unbounded, and is not bounded yet ([Q-ARCH-432](../spec/architecture.md#q-arch-432--does-test-and-release-bound-its-large-legs-the-same-way)); a push of shared code alone starts three (push, access-long, npm) |
 | GitHub-hosted | `runs-on: ubuntu-24.04` | GitHub's | 4 vCPU | 16 GB | 108 GB free on `/` after the job deletes the preinstalled SDKs | the kind legs that load the NuGet clients image: `e2e-nuget` of Test and Release and `format-nuget` of HA and Performance, `e2e-ci`, `e2e-bastion`, `e2e-vuln`, in both workflows; `e2e-upgrade` (HA and Performance only, the sets `upgrade` and `upgrade-release`, which load both clients images) |
 
-The measured basis of the nightly assignment ([Q-ARCH-326](../spec/architecture.md#q-arch-326--which-runner-class-runs-which-leg-the-runner-review-of-the-nightly-run)):
-the six nightly runs of 2026-11-03 to 2026-11-05 (`gh run view <id> --json jobs`, the `runner_name` and the labels of each job), per leg the class that ran it and the
-result. `self` is `self-hosted` (the CPU-limited pods of that time), `hosted` is `ubuntu-24.04`, `large` is `large`; `RED` is a failed job, `–` a leg that
-the run did not have. The code changed between the runs (F-43; the drain per role was added in 41902592855), so the table shows what happened, not a cause.
+What decides which class runs a job ([Q-ARCH-326](../spec/architecture.md#q-arch-326--which-runner-class-runs-which-leg-the-runner-review-of-the-nightly-run)):
 
-| Leg | 41739280012 (11-03, dispatch) | 41748522448 (11-04 00:40, dispatch) | 41804996351 (11-04 09:08, schedule) | 41902592855 (11-04 20:01, dispatch) | 42002617340 (11-05 09:28, schedule) | 42126196109 (11-05 23:00, dispatch) |
-|---|---|---|---|---|---|---|
-| `e2e` failover | self ok | self ok | self RED | hosted ok | hosted ok | large ok |
-| `e2e` drain-roles | – | – | – | hosted ok | hosted ok | large ok |
-| `e2e-npm` npm-ha | self RED | self RED | self RED | hosted RED | hosted RED | large ok |
-| `npm-ha-soak` | self ok | self RED | self ok | hosted ok | hosted ok | large ok |
-| `e2e-nuget` nuget-ha | self ok | self ok | self ok | hosted ok | hosted ok | hosted ok |
-| `e2e-ci` ci-ha | self ok | self ok | self ok | hosted ok | hosted ok | hosted ok |
-| `e2e-bastion` bastion | self RED | self RED | self ok | hosted ok | hosted RED (lost, no test run) | hosted ok |
-| `e2e-bastion` bastion-long | self ok | self RED | self ok | hosted ok | hosted ok | hosted ok |
-| `e2e-vuln` vuln | self ok | self ok | self ok | hosted ok | hosted RED (one `EOF` of the npm test upstream in setup) | hosted ok |
-| `e2e-vuln` vuln-long | self RED | self RED | self ok | hosted ok | hosted ok | hosted ok |
-| `latency` (P-13, P-14) | self ok | self ok | self ok | hosted ok | hosted ok | large ok |
-| `vuln-perf` (R-VULN-028) | self RED | self RED | self RED | hosted RED | hosted RED | large RED |
+* **A kind leg needs memory.** The set `drain-roles` under the npm load held 9.9 GiB in Docker (kind nodes 7.8 GiB, k6 2.2 GiB) and about
+  13 GiB of images in the kind nodes (2026-11-05). `npm-ha` was red in five of five nightlies on the other classes and green on `large`.
+* **A leg that loads the NuGet clients image runs on a GitHub-hosted runner.** The image has 2.3 GB, and `kind load docker-image` copies
+  it into each of the four nodes. The job first deletes the runner's preinstalled SDKs; without that the disk runs full.
+* **The other jobs' peaks** (the cgroup's `memory.peak`, page cache included, in containers with 6 CPUs from a cold start, 2026-11-05):
+  `lint` 4.7 GiB, `unit` 4.6 GiB (up to 7.5 GiB without the page cache on 2027-01-01,
+  [build-and-test.md](build-and-test.md#the-unit-runs-time)), `generate` 3.9 GiB, `web` 3.2 GiB, `chart` 2.3 GiB, `govulncheck` 2.3 GiB,
+  `build-no-node` 2.1 GiB, `malware-scan` 1.3 GiB. The integration shards, `compat`, the image builds and the performance jobs were not
+  measured.
 
-Per class over the six runs: `self` 20 of 33 jobs green, `hosted` 25 of 31, `large` 6 of 7 (its one red job is `vuln-perf`). Reds that no test decided:
-the `bastion` of 42002617340 was lost after eleven minutes inside `make e2e SET=bastion`, with no step after it and no log (a runner loss; F-40 in the project plan),
-and the `vuln` of 42002617340 failed its first test in the environment's setup, on one `EOF` of `POST /-/stub/publish` to the in-cluster npm test upstream;
-the later tests of the set then reported that the environment did not finish. `npm-ha` was red in five of five runs off `large` and green once on `large` (42126196109).
+The RAM is overbooked: the scheduler places a pod by its request, and the kubelet can evict a job above it when several jobs of one node
+peak at once. Such a red job is the node's capacity, not a test. The self-hosted classes run on three nodes of 32 cores, 64 GiB of RAM and
+about 450 GiB of disk. Neither class has a disk limit; the guard is the kubelet's eviction at 10 % free disk. An evicted job shows
+`The self-hosted runner lost communication with the server` and leaves no log and no artifact; read the events of the runners' namespace
+within the hour.
 
-What the assignment rests on, measured on 2026-11-05 on a developer machine (linux/arm64 containers with 6 CPUs, a cold
-start, the cgroup's `memory.peak`, page cache included): `lint` 4.7 GiB, `unit` 4.6 GiB (on 2027-01-01 up to 7.5 GiB without the page cache, [build-and-test.md](build-and-test.md#the-unit-runs-time)), `generate` 3.9 GiB, `web` 3.2 GiB,
-`chart` 2.3 GiB, `govulncheck` 2.3 GiB, `build-no-node` 2.1 GiB, `malware-scan` 1.3 GiB; the set `drain-roles` under the npm load
-held 9.9 GiB in Docker (kind nodes 7.8 GiB, k6 2.2 GiB) and about 13 GiB of images in the kind nodes. The legs that load
-the NuGet clients image (2.3 GB, which `kind load docker-image` copies into each of the four nodes) were evicted on large in
-run 42046280787 (`Usage of EmptyDir volume "docker-storage" exceeds the limit "30Gi"`), so they run on GitHub-hosted
-runners, where they passed (runs 41894949089, 41902592855); there every such job first deletes the runner's preinstalled
-SDKs, without which run 41871333853 ran out of disk. The RAM is
-overbooked: the scheduler places a pod by its request, and a job above it (the kind legs, `lint`, `unit`) can be evicted by
-the kubelet when several jobs on one node peak at once; such a red job is the node's capacity, not a test. The self-hosted classes run on three nodes of 32 cores, 64 GiB of RAM and about 450 GiB of disk. Neither class has a disk limit since 2026-11-09: the former 30 GiB of `docker-storage` evicted the kind legs of `large` (`The self-hosted runner lost communication with the server`, no log and no artifact; read `kubectl get events -n arc-runners` within the hour), and the kubelet's eviction at 10% free disk on the node is the guard that remains. Since 2026-11-18 the Docker daemon of a `large` runner starts with the pod's cgroup as its parent (`kubepods/burstable/pod<uid>/docker`): the kind nodes, k6 and the image builds of a leg share the pod's CPU request and count against its memory limit, so a leg above 28 GiB is OOM-killed inside its pod (closed 2026-11-19: a neighbour costs a leg a tenth of its CPUs). Before that, and still on `self-hosted`, a job's containers run in the host's cgroup `/docker/<id>`, outside the runner pod and its limits. The integration
-shards, `compat`, the image builds and the performance jobs were not measured. A job therefore installs what it calls: `make` and the C compiler (`build-essential`), `file`
-and `jq` where a step uses them, through [build-tools](../../.github/actions/build-tools/action.yml), which installs only what the runner lacks, so a GitHub-hosted runner, whose image has them, does not depend on the Ubuntu archive (on 2026-11-11 the archive did not resolve there for over an hour; the self-hosted image still installs them, F-117), the Docker Compose plugin for the integration stack, Go from `go.mod` and the modules of `go.sum` (from the cache, [go-modules](../../.github/actions/go-modules/action.yml)),
-Node.js from `web/.nvmrc`, and the pinned helm, kubectl, kind and Docker Buildx; the chart job also fetches promtool
+The Docker daemon of a runner starts with the pod's cgroup as its parent: the kind nodes, k6, the integration stack and the image builds
+share the pod's CPU request and count against its memory limit, so a job above the limit is OOM-killed inside its pod. A busy neighbour
+costs a `large` leg about a tenth of its CPUs (2026-11-19).
+
+A job installs what it calls: `make` and the C compiler (`build-essential`), `file` and `jq` where a step uses them, through
+[build-tools](../../.github/actions/build-tools/action.yml), which installs only what the runner lacks; the Docker Compose plugin for the
+integration stack; Go from `go.mod` and the modules of `go.sum` (from the cache, [go-modules](../../.github/actions/go-modules/action.yml));
+Node.js from `web/.nvmrc`; and the pinned helm, kubectl, kind and Docker Buildx. The chart job also fetches promtool
 at its pin (`make promtool`, below), and the integration shard that runs the area `tfprovider` Terraform at its pin (`make terraform`
 in `make integration-bin`, about 2 s for 38 MB, and `unzip` for its archive). Every OS package among them is installed by [apt-install.sh](../../.github/scripts/apt-install.sh),
 which bounds the install in time ([OS packages in the jobs](#os-packages-in-the-jobs)).
@@ -107,8 +95,8 @@ which bounds the install in time ([OS packages in the jobs](#os-packages-in-the-
 | build without Node.js, and the kit's time bounds | `make build`, `make test-kit-bounds` | the build with every Node.js executable off `PATH`; `file` must say *statically linked*, `go version -m` must record `CGO_ENABLED=0`; `quader-docs-search` built for `amd64` and `arm64` with `GOEXPERIMENT=simd`, each *statically linked* ([Q-AGENT-23](../spec/agent.md#q-agent-23--the-docs-search-is-a-static-binary-without-hugots-session)); then every format's kit test without the race detector on the build's packages, so its 5 s bound holds for the code as it ships ([Q-ARCH-1278](../spec/architecture.md#q-arch-1278--the-conformance-kits-time-bounds-run-after-the-plain-build-not-after-the-unit-run), [Q-ARCH-1396](../spec/architecture.md#q-arch-1396--every-formats-kit-test-runs-in-make-test-kit-bounds-and-an-architecture-test-holds-the-names-to-its-pattern)) |
 | unit tests | `make test` | the race detector; uploads `.out/test-unit.json` (`test-unit`) and `.out/coverage/unit.out` (`profile-unit`, one line per block, [Coverage](#coverage)); at its end, also on a red run, what the tests held of the runner's memory ([memory-peak.sh](../../.github/scripts/memory-peak.sh), [build-and-test.md](build-and-test.md#the-unit-runs-time)); a run killed at the pod's limit leaves no log |
 | web (Angular) | `make web-ci`, `make web-lint`, `make web-test`, `make web-i18n-check`, `make web-generate-check`, `make web-embed`, `make web-embed-test`, `make web-audit` | `npm ci` (fails when `package.json` and the lockfile disagree), ESLint, the type checks of `web/e2e` (the renders' answers against the API's schemas, about 2.4 s, Q-ARCH-1108) and of the unit tests and component states (about 6 s), and the R-UI-046 rules with the renders' walk rule (Q-ARCH-1109), the Angular unit tests, the translation files against a fresh extraction (10 to 14 seconds on the development machine, [web-ui.md](web-ui.md#commands)), the web's generated files against a fresh generation (about 2 seconds), the production build embedded into `internal/webui/dist` and `internal/bastion/gui/dist`, then `make web-embed-test` on that build (the notices of the bundled software in both applications, R-UI-001, R-BAS-116, Q-UI-144; its `go test -json` stream joins the Angular reports in the artifact `test-web`, the only report that holds these tests passed) |
-| UI layout checks (fixtures and dialog states) (`ui-layout-fixtures`) | `make web-ci`, `make ui-layout-test`, `make ui-states`, `make ui-renders-parts-check PARTS=6` | the layout checks of the UI ([web-ui.md](web-ui.md#renders-of-every-screen), R-UI-170 to R-UI-176) on their own fixture pages in Chromium, Firefox and WebKit, then the states of the dialogs and the overlays without the stack, in English and in German ([web-ui.md](web-ui.md#dialog-states), 10 minutes at most), then the parts of the legs of `ui-layout` against the pass of the nightly and of a push from Playwright's lists (a screen in two legs or in none fails it; about 5 s, nothing rendered); uploads the JUnit reports of the fixtures and the states as `test-ui-layout`, evidence of the requirements their names carry; once per run, for every leg of `ui-layout`, which does not wait for it: a red run of it means that the legs' verdicts do not count either. No stack, no Go; on `self-hosted`, 30 minutes; about 7 minutes as a job (derived from the steps of run 45775689673: 2.3 minutes of setup, 2.1 of `npm ci` and the browsers, 1.0 of fixtures, 0.7 of dialog states in English, and about as much again for the German pass, [test-cost.md](test-cost.md#35a-dialog-states-make-ui-states-measured-2026-11-25-on-the-development-machine)). Every push and pull request, gates nothing until the first stable release (Q-ARCH-510) |
-| UI layout checks (screens, part *i* of *n*) (`ui-layout`, one leg per part) | `make web-ci`, `make ui-renders SHARD=i/n` with `UI_RENDERS_FORMATS` from `e2e-scope`, `make ui-dev-down PURGE=1` | every n-th pair of screen and kind of user of the push's screens, from the i-th ([web-ui.md](web-ui.md#renders-of-every-screen)): the screens of no format, each format's budget and the whole of the formats the push changed ([Which screens a push renders](web-ui.md#which-screens-a-push-renders); every screen in the nightly), light and dark, at 1,440, 1,024 and 390 px, against the leg's own UI development profile (three service containers in the runner's Docker, Quader with the sign-in provider, the Angular dev server); a layout finding, an error notice, a failed call of the app's API or a console error fails the leg. Six legs on `self-hosted`, `fail-fast: false`, 45 minutes each ([Q-ARCH-1071](../spec/architecture.md#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user)): about 16 minutes of rendering and 24 as a job per leg for every screen (969 pairs), about 10 and 18 for a push that changes no format (630), derived from the per-pair times of run 45775689673 ([test-cost.md](test-cost.md#35d-the-parts-of-the-render-set-q-arch-1071-2026-11-26)); a leg whose render step passes 30 minutes gets one more number in the matrix, the timeout is not raised. Every push and pull request, gates nothing until the first stable release (Q-ARCH-510); on failure a leg uploads `ui-layout-findings-<i>` (`failures.txt`, `report.json`, the pictures of the failed screens), on success `ui-layout-report-<i>` (`report.json` of its part), 7 days ([Q-ARCH-512](../spec/architecture.md#q-arch-512--a-red-run-of-the-layout-checks-keeps-its-findings-and-the-pictures-of-its-failed-screens-for-a-week)) |
+| UI layout checks (fixtures and dialog states) (`ui-layout-fixtures`) | `make web-ci`, `make ui-layout-test`, `make ui-states`, `make ui-renders-parts-check PARTS=6` | the layout checks of the UI ([web-ui.md](web-ui.md#renders-of-every-screen), R-UI-170 to R-UI-176) on their own fixture pages in Chromium, Firefox and WebKit, then the states of the dialogs and the overlays without the stack, in English and in German ([web-ui.md](web-ui.md#dialog-states), 10 minutes at most), then the parts of the legs of `ui-layout` against the pass of the nightly and of a push from Playwright's lists (a screen in two legs or in none fails it; about 5 s, nothing rendered); uploads the JUnit reports of the fixtures and the states as `test-ui-layout`, evidence of the requirements their names carry; once per run, for every leg of `ui-layout`, which does not wait for it: a red run of it means that the legs' verdicts do not count either. No stack, no Go; on `self-hosted`, 30 minutes; about 7 minutes as a job (derived from a run's steps: 2.3 minutes of setup, 2.1 of `npm ci` and the browsers, 1.0 of fixtures, 0.7 of dialog states in English, and about as much again for the German pass). Every push and pull request, gates nothing until the first stable release (Q-ARCH-510) |
+| UI layout checks (screens, part *i* of *n*) (`ui-layout`, one leg per part) | `make web-ci`, `make ui-renders SHARD=i/n` with `UI_RENDERS_FORMATS` from `e2e-scope`, `make ui-dev-down PURGE=1` | every n-th pair of screen and kind of user of the push's screens, from the i-th ([web-ui.md](web-ui.md#renders-of-every-screen)): the screens of no format, each format's budget and the whole of the formats the push changed ([Which screens a push renders](web-ui.md#which-screens-a-push-renders); every screen in the nightly), light and dark, at 1,440, 1,024 and 390 px, against the leg's own UI development profile (three service containers in the runner's Docker, Quader with the sign-in provider, the Angular dev server); a layout finding, an error notice, a failed call of the app's API or a console error fails the leg. Six legs on `self-hosted`, `fail-fast: false`, 45 minutes each ([Q-ARCH-1071](../spec/architecture.md#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user)): about 16 minutes of rendering and 24 as a job per leg for every screen (969 pairs), about 10 and 18 for a push that changes no format (630), derived from the times per pair ([test-cost.md](test-cost.md#35d-the-parts-of-the-render-set-q-arch-1071-2026-11-26)); a leg whose render step passes 30 minutes gets one more number in the matrix, the timeout is not raised. Every push and pull request, gates nothing until the first stable release (Q-ARCH-510); on failure a leg uploads `ui-layout-findings-<i>` (`failures.txt`, `report.json`, the pictures of the failed screens), on success `ui-layout-report-<i>` (`report.json` of its part), 7 days ([Q-ARCH-512](../spec/architecture.md#q-arch-512--a-red-run-of-the-layout-checks-keeps-its-findings-and-the-pictures-of-its-failed-screens-for-a-week)) |
 | Malware Scan (source code) | `make malware-scan-db`, `make malware-scan` | `freshclam` and `clamscan --recursive --infected` of `CLAMAV_IMAGE` over the tree, without `.git`, `node_modules` and the build outputs, the database from a cache of the day; any infected file fails; uploads `clamav-report` |
 | chart | `make chart-lint`, `make chart-test` | `helm lint` and `helm template` over every value set of the four charts (`deploy/helm/quader/ci`, `deploy/helm/quader-bastion/ci`, `deploy/helm/quader-docs/ci`, `deploy/helm/quader/charts/quader-docs-search/ci`, the dev profile, `quader` with `docsSearch.enabled`), the render assertions of [test/chart](../../test/chart) for the four charts, and the `promtool check rules` / `promtool test rules` run over the Bastion's PrometheusRule ([rules_test.yaml](../../deploy/helm/quader-bastion/tests/rules_test.yaml)); `make chart-test` fetches promtool into `.bin` at `PROMTOOL_VERSION` of [tools/versions.env](../../tools/versions.env), checked against the SHA-256 of the platform; uploads `.out/test-chart.json` (`test-chart`) |
 | image | `make image-e2e IMAGE=guidedtraffic/quader:dev VERSION=dev`, `make image-bastion IMAGE_BASTION=guidedtraffic/quader-bastion:dev VERSION=dev` | the [Containerfile](../../Containerfile) for the runner's architecture with the build tag `e2etestkeys` of the end-to-end legs ([e2e.md](e2e.md#the-image-of-the-end-to-end-legs); never pushed or released), and its target `bastion`, the Bastion's own image, loaded into Docker; both images must run as `65532:65532` (R-HA-033); then `docker save` and the artifacts `quader-image` and `quader-bastion-image` (one day): every kind leg of the run loads the first instead of building the image itself, and the legs that install a Bastion (`e2e-bastion`, `e2e-oci`) the second as well (`.github/actions/quader-image` with `bastion: 'true'`) ([Q-ARCH-522](../spec/architecture.md#q-arch-522--the-kind-legs-load-the-quader-image-the-job-image-of-their-run-built-and-need-that-job)) |
@@ -227,28 +215,26 @@ whose screens the UI layout checks render whole ([web-ui.md](web-ui.md#which-scr
 [Q-ARCH-1096](../spec/architecture.md#q-arch-1096--a-push-renders-each-formats-screens-up-to-a-budget-and-the-whole-of-the-formats-it-changed));
 its job summary has the table, its log the legs each path started. Every leg it decides `needs: [image, e2e-scope]` and runs
 `if: !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.<leg> != 'false'`: a leg that does not apply is a skipped
-job and takes no runner (before, `e2e (bastion)` took a GitHub-hosted runner for 130 s, 117 of them freeing its disk, and found nothing to
-do). A decision that failed or wrote nothing runs what an undecided change runs: `npm`, `bastion` and `vuln` run unless the output
+job and takes no runner. A decision that failed or wrote nothing runs what an undecided change runs: `npm`, `bastion` and `vuln` run unless the output
 says `false`, the other formats' legs only when it says `true`.
 
 | Leg | What starts it on a push or a pull request |
 |---|---|
 | `e2e (npm)` | npm's own paths, or shared code (every path that is no format's alone, not on the list of paths that start no format leg and not under `web/`) |
 | `e2e (nuget)`, `e2e (oci)`, `e2e (deb)`, `e2e (ansible)`, `e2e (terraform)`, `e2e (huggingface)`, `e2e (ollama)`, `e2e (pypi)`, `e2e (helm)`, `e2e (go)`, `e2e (maven)`, `e2e (rpm)`, `e2e (apk)`, `e2e (conda)`, `e2e (cargo)`, `e2e (composer)`, `e2e (rubygems)` | that format's own paths |
-| `e2e (bastion)` | the Bastion's list, as the job had it: `internal/bastion`, `internal/bastionmain`, `deploy/helm/quader-bastion`, `docs/spec/bastion.md`, its e2e profile, suite and browser journey; and its own job in release.yml |
-| `e2e (vuln)` | the scanning's list, as the job had it (the scanning, the parts of npm and NuGet that answer an audit, `internal/formathost`, `internal/items`, `internal/files`, `internal/proxy`, its queries and API, its test advisory source and profile, `deploy/dev/e2e.sh`, the NuGet clients, its screens and journeys, its spec); its own job in release.yml; `cmd/quader-grype`, the malware scanning's paths and the blob token with which its scanner reads a blob (`internal/auth/registrytoken/blob`), and the pins `TRIVY_IMAGE` and `CLAMAV_IMAGE` of `tools/versions.env`: the set loads ClamAV's image into kind (no other leg runs it) and scans images with Grype, the chart's default, from the Quader image; Trivy's pin stays the leg's so that it does not start the reference leg (R-VULN-057). Two patterns of the old list never matched a file (`queries/vuln_` anchored at the root, `internal/api/v1/vuln_api`); they stand as the paths they meant |
+| `e2e (bastion)` | the Bastion's list: `internal/bastion`, `internal/bastionmain`, `deploy/helm/quader-bastion`, `docs/spec/bastion.md`, its e2e profile, suite and browser journey; and its own job in release.yml |
+| `e2e (vuln)` | the scanning's list (the scanning, the parts of npm and NuGet that answer an audit, `internal/formathost`, `internal/items`, `internal/files`, `internal/proxy`, its queries and API, its test advisory source and profile, `deploy/dev/e2e.sh`, the NuGet clients, its screens and journeys, its spec); its own job in release.yml; `cmd/quader-grype`, the malware scanning's paths and the blob token with which its scanner reads a blob (`internal/auth/registrytoken/blob`), and the pins `TRIVY_IMAGE` and `CLAMAV_IMAGE` of `tools/versions.env`: the set loads ClamAV's image into kind (no other leg runs it) and scans images with Grype, the chart's default, from the Quader image; Trivy's pin stays the leg's so that it does not start the reference leg (R-VULN-057). |
 | `e2e (push)`, `e2e (access-long)`, `e2e (ci)` | every change, not decided here |
 
 A pull request is decided like a push, by the same lists: a dependency bot's pull requests then take the legs their change concerns and
-not every format's leg on the shared runners, which has starved `main` before. What a dependency pull request starts (from the test below): a
+not every format's leg on the shared runners, which would starve `main`. What a dependency pull request starts (from the test below): a
 bump of `go.mod` and `go.sum` is shared code and starts npm alone; a bump of one client pin in `tools/versions.env` starts that format's leg
 alone (its own line and the Renovate comment above it); a bump of an action in release.yml that every job uses, such as `actions/checkout`,
 changes every leg's job and starts every leg (as it should: each leg's own steps changed), the same bump in `performance.yml` alone starts
 none; the weekly group `non-major dependencies` starts the union of what its files start. A dispatch runs every leg. The first push of a branch (a
 `before` of zeros or one that is not in the clone), a pull request whose base or head is not in the clone and an error of the script
 cannot be judged and run what shared code runs, `npm`, with `bastion` and `vuln`, under a warning; every format's set runs in the nightly,
-and every leg would be 25 legs at 25 formats. `npm` and `nuget` ran on every pull request before, and the other five legs filtered it by their old
-lists.
+and every leg would be 25 legs at 25 formats.
 
 **A format's own paths** (the patterns are `format_paths` in the script; why each is the format's):
 
@@ -304,19 +290,14 @@ change of `performance.yml` alone (none), and a pull request whose base branch m
 dispatch, a pull request whose base is not in the clone, a first push, a push without `before`, a `before` and a head that are not in the
 clone (every leg). It also checks that every pattern matches a file of the tree, and how the workflow wires the legs.
 
-What a push costs under the rule, from the job records of Test and Release (runner minutes; `e2e-scope` estimated at a quarter of a minute,
-not measured): run 44693590111, which changed each format's e2e test, 396.1 before and about 394 under the rule (only `e2e (bastion)`, 2.2,
-is not started); run 44646960056, which changed npm, NuGet, Debian and Ansible code and shared code, 384.9 and about 370 (`e2e (oci)`, 13.4,
-and `e2e (bastion)` not started); a push of shared code alone, such as `internal/httpserver/`, about 308 from the job times of run
-44693590111 (NuGet, OCI, Debian, Ansible, vuln and bastion not started). With 25 formats that push would cost about 508 instead of the
-939 of [test-cost.md](test-cost.md#44-mean-and-projection-to-25-formats-under-todays-structure): the formats' own legs leave it, their
-integration packages and screens stay.
+What a push costs under the rule, today and with 25 formats, is in
+[test-cost.md](test-cost.md#44-mean-and-projection-to-25-formats-under-todays-structure): the formats' own legs leave a push of shared code,
+their integration areas and screens stay.
 
 ### Pinned tools in the jobs
 
 A pin in [tools/versions.env](../../tools/versions.env) is the one source for the jobs and for `make versions-check`. Where a
-job downloads a pinned archive from a GitHub release, the download can fail on the release host (504 in run 42465102401 on
-2026-11-08, verified in its log; run 42464736969 reported the same), so the Docker Buildx of every job is installed by [.github/actions/install-buildx](../../.github/actions/install-buildx/action.yml)
+job downloads a pinned archive from a GitHub release, the download can fail on the release host, so the Docker Buildx of every job is installed by [.github/actions/install-buildx](../../.github/actions/install-buildx/action.yml)
 ([Q-ARCH-355](../spec/architecture.md#q-arch-355--how-do-the-ci-jobs-get-their-pinned-tools-without-a-live-release-asset-download-per-job)):
 
 1. the file the Docker CLI resolves (`docker info`: the buildx plugin's `Path`), when its version is the pin and its SHA-256 is the
@@ -334,8 +315,8 @@ The step is skipped where the job's setup-buildx step is skipped (the legs of a 
 composite refuses an empty version.
 
 The `docker/setup-buildx-action` step that follows runs with `cache-binary: false` and without `version`, so it never
-downloads or caches the binary. Its cache of the binary is the entry whose paths broke the restore of run 42465102401: the
-action stores paths relative to the workspace, so an entry saved in one workspace layout does not extract in another.
+downloads or caches the binary. That action's own cache stores paths relative to the workspace, so an entry saved in one workspace
+layout does not extract in another.
 BuildKit is pinned the same way: every job that starts a builder names `BUILDKIT_IMAGE` of `tools/versions.env`, and
 `TestR_HA_033_EveryBuilderNamesThePinnedBuildKit` refuses a step that does not. A job with `driver: docker` builds with the BuildKit of
 the runner's daemon.
@@ -351,12 +332,11 @@ the digest of [tools/versions.env](../../tools/versions.env), and the job's toke
 The others go through `chart_tgz`, which runs `helm pull`
 ([deploy/dev/lib.sh](../../deploy/dev/lib.sh)). A failed pull is retried, 20 s apart, up to seven attempts and until 600 s have passed since the first
 (`CHART_PULL_ATTEMPTS`, `CHART_PULL_SECONDS`); a version the repository does not list is not retried. The deadline is checked between attempts, so an attempt that is running may end after it. The haproxy-ingress and cloudnative-pg chart archives are
-GitHub release assets (the chart indexes point there); in run 42465102401 their pulls got 504 (haproxy after about a minute,
-cloudnative-pg after about 5 minutes). Their digests are pinned ([Q-ARCH-356](../spec/architecture.md#q-arch-356--how-do-ci-jobs-download-github-release-assets-while-the-release-host-is-degraded)),
+GitHub release assets (the chart indexes point there). Their digests are pinned ([Q-ARCH-356](../spec/architecture.md#q-arch-356--how-do-ci-jobs-download-github-release-assets-while-the-release-host-is-degraded)),
 and the cloudnative-pg archive is also checked with `helm verify` against its provenance file and the publisher's key
 ([deploy/dev/keys/cloudnative-pg-charts.asc](../../deploy/dev/keys/cloudnative-pg-charts.asc), its fingerprint `CNPG_CHART_SIGNING_KEY`
 in [tools/versions.env](../../tools/versions.env), `chart_verify` of [deploy/dev/lib.sh](../../deploy/dev/lib.sh)); haproxy-ingress
-publishes no provenance file. The cache of those archives in CI is not in place yet
+publishes no provenance file. CI keeps no cache of those archives
 ([Q-ARCH-355](../spec/architecture.md#q-arch-355--how-do-the-ci-jobs-get-their-pinned-tools-without-a-live-release-asset-download-per-job)).
 
 ### Accepted findings of the container scan
@@ -381,16 +361,13 @@ finding, and only for it:
   ends** (`expired_at`) and, in `statement` and the comment above it, **why the finding does not apply** where it is accepted;
   `TestAcceptedFindingsAreScopedAndEnd` ([internal/tools/ciworkflows](../../internal/tools/ciworkflows)) refuses an entry
   without one of them, and `TestBothScanStepsReadTheAcceptedFindings` that the report's scan reads the same file as the gate's;
-- the same identifier at any other path fails the scan as before, and an entry past its day fails it again (both shown with
+- the same identifier at any other path fails the scan, and an entry past its day fails it again (both shown with
   the pinned Trivy on 2026-11-19: accepted at the named path, exit 1 at another path, exit 1 with a day in the past);
 - a finding in Quader's own binary or in the base image is never entered here: it is fixed (the toolchain, the dependency, the
   base image's pin);
 - the entry goes in the commit that raises the pin of the binary it names.
 
-The file holds no entry since 2026-11-21. Its first entry (2026-11-19 to 2026-11-21) was CVE-2026-97054, a finding of `net/http`'s
-server in the analyser built upstream with Go 1.27.3, at `usr/local/bin/trivy`, which the release image no longer has; Quader runs the
-analyser as a command for one scan and never as a server, and the finding stays with the pinned analyser
-([image-scanning.md](../security/image-scanning.md#h-1003--with-trivy-the-analyser-is-the-publishers-build-with-the-flaws-of-its-day)).
+Today the file holds no entry.
 
 ### Accepted advisories of govulncheck
 
@@ -430,15 +407,12 @@ red job would ask for work this repository cannot do. A scan that cannot run (th
 `TestTheImagesTheChartRunsAreScannedAndHoldNoRelease` ([internal/tools/ciworkflows](../../internal/tools/ciworkflows/trivyignore_test.go))
 fails when an image of a chart's values by digest is not scanned by its pin, when a scan fails on a finding, or when Semantic Release
 needs the job; `TestEveryPublishedImageIsScannedBeforeTheRelease` when an image a release pushes is scanned neither here nor by the
-container scan. It costs one standard runner for about three minutes per run (estimated from the container scan's steps in run
-45133371730: the analyser in 6 s, a scan in 19 s, plus the pulls of the images and the module cache; not measured).
+container scan. It costs one standard runner for about three minutes per run (estimated from the container scan's steps: the analyser
+in 6 s, a scan in 19 s, plus the pulls of the images and the module cache; not measured).
 
-What the first scan shows, run on 2026-11-23 with the pinned analyser on the development machine (linux/arm64 images, the day's
-database): in the analyser's image 6 findings, all HIGH, three of `git` and three of `git-init-template` (Alpine 3.24.3, fixed in
-2.54.1-r0), none in the analyser's binary `usr/local/bin/trivy`; in the ClamAV image 70, all HIGH, in Debian 13.7's packages (`krb5`
-among them). The scanner pods run the analyser's binary alone, copied out of its image, and not `git`; `clamd` and `freshclam` run in
-the ClamAV image itself with its libraries. No finding is accepted in the ignore file: whether one does not apply is decided per
-finding, with its path, as for the container scan.
+The scanner pods run the analyser's binary alone, copied out of its image, and none of the image's packages; `clamd` and `freshclam` run in
+the ClamAV image itself with its libraries. Whether a finding does not apply is decided per finding, with its path, as for the container
+scan.
 
 ## OS packages in the jobs
 
@@ -447,10 +421,8 @@ names; the [build-tools](../../.github/actions/build-tools/action.yml) action ca
 `.github/` runs apt itself: `TestNothingUnderGithubRunsAptGetItself` of
 [internal/tools/ciworkflows](../../internal/tools/ciworkflows/workflows_test.go) fails on any `apt-get` there, and the unit job runs it.
 
-Why: in Test and Release 44384406557 (2026-11-18) the gating job `chart` started `apt-get update` at 19:50:58, apt gave up one
-request to `archive.ubuntu.com` at 19:51:28 (`Ign:1`, apt's own 30 s), started two more to the same host, and printed nothing
-again until GitHub cancelled the job at its 20-minute limit at 20:10:06. Semantic Release was skipped and the commit went
-without a release. The bare `apt-get update || warning` of every call site guarded an update that fails, not one that hangs.
+Why it exists: an Ubuntu mirror that accepts a connection and never answers holds a bare `apt-get` until the job's own limit. In a gating job
+that skips the release. `|| warning` guards an update that fails, not one that hangs.
 
 What the script does, in order:
 
@@ -459,8 +431,7 @@ What the script does, in order:
    does not update again.
 3. The update reads the Ubuntu sources only, when the image has `/etc/apt/sources.list.d/ubuntu.sources` (the Ubuntu 24.04
    layout): `-o Dir::Etc::sourcelist=<that file> -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0`. The runner image adds the
-   git PPA, which answered after six seconds in the hung run and with 503 on 2026-11-11 (Release Tooling of 43063590899), and no job
-   installs anything from it. Without that file every source is read.
+   git PPA, which answers slowly or not at all at times, and no job installs anything from it. Without that file every source is read.
 4. The packages are downloaded first (`install --download-only`), then unpacked from the cache (`install --no-download`), so the
    bound that ends a stalled download never stops dpkg in the middle of a package.
 5. Each of the three calls runs under `timeout` (TERM, then KILL 10 s later) and with `Acquire::http::Timeout=20` and
@@ -474,32 +445,26 @@ What the script does, in order:
 8. An update that is incomplete after its second run is a warning, and the install goes on from the indexes present. A failed
    download or unpacking fails the step with `::error::`, naming the packages and the hosts apt was waiting on.
 
-Why the update retries nothing itself: in HA and Performance 44453781574 (2026-11-19, `e2e (nuget-ha)`) `security.ubuntu.com`
-did not answer during the first update, which had read all of `archive.ubuntu.com` after 51 s, and `archive.ubuntu.com` did not
-answer during the second, which had read all of `security.ubuntu.com` after 24 s. apt printed its first `Ign` for the silent
-host 41 s after the start both times; with three retries it would have needed about 164 s to give the host up, so the bound
-of 60 s ended both updates, each lost what it had read, and the install failed with `Unable to locate package build-essential`
-after 120 s. Measured in an `ubuntu:24.04` container beside a source that accepts the connection and never answers: apt gives
-it up after 41 s with no retry, 82 s with one, 168 s with three, each time with exit 0 and the indexes of the other sources.
-One silent source therefore fits into the bound only without a retry. Three suites on one silent host (`archive.ubuntu.com`
-carries `noble`, `noble-updates` and `noble-backports`) are asked one after the other and still exceed it; the indexes a
-complete earlier update left stay in place then.
+Why the update retries nothing itself: apt gives up a source that accepts the connection and never answers after 41 s without a retry, 82 s
+with one and 168 s with three, each time with exit 0 and the indexes of the other sources (measured in an `ubuntu:24.04` container,
+2026-11-19). One silent source therefore fits into the bound of 60 s only without a retry; an update that the bound ends loses what it had
+read, and the install then fails with `Unable to locate package`. Three suites on one silent host (`archive.ubuntu.com` carries `noble`,
+`noble-updates` and `noble-backports`) are asked one after the other and still exceed the bound; the indexes a complete earlier update left
+stay in place then.
 
-The numbers, measured in the green run before it (Test and Release 44372205911, the logs of the 28 jobs that called apt-get,
-`gh api repos/guided-traffic/quader/actions/jobs/<id>/logs`, 33 updates):
+The numbers, measured on 2026-11-18 over 33 updates of the 28 jobs of a green run:
 
 | Bound | Value | Measured in the green run | Why this value |
 |---|---|---|---|
-| A request without a byte (`Acquire::http::Timeout`, `https`) | 20 s | apt gave up a stalled request to `archive.ubuntu.com` after 30 s (as in the hung run) and its retry succeeded at once (`web (Angular)`: 33 s for 10 kB of `libatomic1`); another update waited 22 s on the same host; the slowest answer of a healthy host was the PPA's, about 6 s | ends such a stall 10 s sooner and stays at three times the slowest healthy answer |
-| Retries of a failed request in the update (`Acquire::Retries`) | 0 | a silent source: 41 s without a retry, 82 s with one, 168 s with three (container, 2026-11-19; 41 s to the first `Ign` in `nuget-ha` of 44453781574) | the update must end inside its 60 s to keep the indexes it read; the script's second update is the retry |
+| A request without a byte (`Acquire::http::Timeout`, `https`) | 20 s | apt gave up a stalled request to `archive.ubuntu.com` after 30 s, its own limit, and its retry succeeded at once (`web (Angular)`: 33 s for 10 kB of `libatomic1`); another update waited 22 s on the same host; the slowest answer of a healthy host was the PPA's, about 6 s | ends such a stall 10 s sooner and stays at three times the slowest healthy answer |
+| Retries of a failed request in the update (`Acquire::Retries`) | 0 | a silent source: 41 s without a retry, 82 s with one, 168 s with three (container, 2026-11-19) | the update must end inside its 60 s to keep the indexes it read; the script's second update is the retry |
 | Retries of a failed request in the download (`Acquire::Retries`) | 3 | – | apt's own retry is what recovered the stall |
 | `apt-get update` | 60 s | 3 to 35 s, median 8 s; 34 MB of indexes; the 35 s held the stall of 22 s | about 1.7 times the slowest, which itself held a stall |
 | Download of the packages | 90 s | 2 to 14 s for 82 to 102 MB (`build-essential` is 87 packages, with ClamAV 99) | more than six times the slowest; 1 MB/s still finishes |
 | Unpacking | 120 s | the whole install step, update and download included, took 7 to 45 s | several times the longest whole step |
 | Step `timeout-minutes` of a package step in a gating job | 9 | – | above the script's worst case, 2 × 70 + 2 × 100 + 130 = 470 s, so the script's own message comes first; the job's bound covers it beside every other step's ([below](#the-steps-that-download-in-the-gating-jobs)) |
 
-Not chosen: `Acquire::ForceIPv4`. The hung run's log names no address family, and the outage of F-117 broke IPv6 and IPv4
-alike; forcing IPv4 would take away the family that works when IPv4 is the broken one.
+Not chosen: `Acquire::ForceIPv4`. It would take away the family that works when IPv4 is the broken one.
 
 What it was tested against. The unit test [aptinstall_test.go](../../internal/tools/ciworkflows/aptinstall_test.go) runs the script
 with `dpkg-query`, `sudo`, `timeout` and `apt-get` stubbed (no root, no network): the installed case, the bounds and options of each
@@ -507,15 +472,10 @@ call, the one update per job, an update that hangs once and twice, an update tha
 failed update, a download that hangs twice and one that fails,
 and an `awk` that crashes while the error is worded (the exit status stays apt's; macOS awk did crash now and then when the
 environment held a value with newlines, which is why the stubs read their output from files).
-By hand, on 2026-11-18, in `ubuntu:24.04` containers (arm64, so `ports.ubuntu.com`): a healthy install, the update that does not
-contact an extra source in `sources.list.d`, and a source that answers with headers and then one byte every 5 seconds. apt's own
-timeout never fired on that source; the script ended the update at 60 s, read again, gave up at 120 s and failed the install of
-`jq` with `Unable to locate package` at 121 s, because an update that never finished leaves a runner image without indexes.
-By hand, on 2026-11-19, in the same container beside a source that accepts the connection and never sends a byte: the script
-before the change ended both updates at 60 s and failed with `Unable to locate package jq` after 120 s, as in `nuget-ha`; the
-script after it let each of the two updates end by itself after 41 s, warned twice (`could not read dead.example`) and installed
-`jq` from the other sources, 85 s in all. In the same setup an update that the bound ended left the 15 index files of a complete
-earlier update in place, and three suites on the silent host took 121 s without a bound.
+By hand, in `ubuntu:24.04` containers (arm64, 2026-11-18 and 2026-11-19): a healthy install; the update that does not contact an extra source
+in `sources.list.d`; a source that sends one byte every 5 seconds, where apt's own timeout never fires and the script's bound ends the update;
+and a source that never sends a byte, where both updates end by themselves after 41 s with a warning and `jq` installs from the other sources
+in 85 s.
 
 #### The steps that download in the gating jobs
 
@@ -527,8 +487,7 @@ until its limit: 9 minutes for a package step (above), at least 5 for `actions/s
 `go install` bounded at 300 s; 8 in the job `workflows`). `TestTheGatingJobsBoundTheirDownloads` holds this, and that a
 package step's bound lies between the script's worst case and the job's limit. The modules are downloaded in that step and nowhere
 else: it comes right after the Go setup, before any step that runs make or go (`TestEveryGoJobRestoresTheCompleteModuleCache`), and a
-make target after it finds every module of `go.sum` in the cache (F-156: before, `make chart-test` downloaded 75 modules inside the
-target, and one stalled for 16 minutes). 
+make target after it finds every module of `go.sum` in the cache.
 In every gating job every step has a bound, the checkout and the make target too, and the job's bound covers their sum and five minutes
 for the runner's own work, so it never ends a job whose steps are all inside theirs ([Q-ARCH-64480](../spec/architecture.md#q-arch-64480--a-gating-jobs-bound-covers-the-sum-of-its-steps-bounds)).
 `TestAGatingJobsBoundCoversItsSteps` holds this. A new step gets three times the slowest time a green run showed, at least 2 minutes; a
@@ -546,66 +505,61 @@ runs `curl` with `--connect-timeout 20 --max-time 60`.
 #### When a gating job failed on the network
 
 A gating job that failed or was cancelled at its limit skips Semantic Release. Read the job's log: a step that ends in
-`::error::the download of … did not finish` or `::error::apt-get could not fetch …` names the packages and the hosts; before the
-script, a hung index looked like `Get:` lines of `archive.ubuntu.com` followed by nothing until `The operation was canceled.`
+`::error::the download of … did not finish` or `::error::apt-get could not fetch …` names the packages and the hosts.
 Then re-run the failed jobs of that run (`gh run rerun <run id> --failed`, or "Re-run failed jobs" on the run's page): GitHub
 runs the failed and cancelled jobs again, and Semantic Release after them once they pass. If a newer push to `main` has
 started its own run, re-run nothing: that run releases every commit since the last tag. Jobs are never re-run automatically. The
 release's scan report is no gating job: [below](#when-no-release-comes).
 
-The runner image is the lasting fix: an image that carries the packages makes every such step end at the `dpkg-query` check.
-The upstream runner image lacks `build-essential` (`make`, `gcc`), `file`, `libatomic1`, `docker-compose-v2`, and for the
-malware scan `clamav` and `clamav-daemon` (the scan still downloads the ClamAV database with `freshclam`), and the browser
-libraries of Playwright.
-The self-hosted runners start such an image since 2026-11-19 (owner, 2026-11-19: built in `guided-traffic/container-images`):
-`guidedtraffic/actions-runner`, defined in the repository `guided-traffic/container-images` (directory `actions-runner`: the upstream runner image plus the packages above and
-Chromium's libraries and fonts as Playwright 1.64 lists them), named in the runner's repository by the tag that does not move
-with the weekly rebuild (`<runner version>-<build time>`; owner, 2026-11-19). In the first job on it (`integration (shard a)`, re-run of Test and
-Release 44491248224) `Install build tools` printed "make, gcc are on the runner; nothing to install" and took one second. A
-package a job needs and the image lacks is still installed by the job through the script; add it to the image then.
+The self-hosted runners' image carries the packages, so every such step ends at the `dpkg-query` check within a second. The image is
+`guidedtraffic/actions-runner`, defined in the repository `guided-traffic/container-images` (directory `actions-runner`): the upstream runner
+image plus `build-essential` (`make`, `gcc`), `file`, `libatomic1`, `docker-compose-v2`, `clamav` and `clamav-daemon` and Chromium's libraries
+and fonts as Playwright 1.64 lists them. The runners name it by the tag that does not move with the weekly rebuild
+(`<runner version>-<build time>`; owner, 2026-11-19). A package a job needs and the image lacks is still installed by the job through the
+script; add it to the image then.
 
-The Playwright steps are ready for it. Each calls [playwright-install.sh](../../.github/scripts/playwright-install.sh), which
+Each Playwright step calls [playwright-install.sh](../../.github/scripts/playwright-install.sh), which
 asks Playwright first (`npx playwright install-deps --dry-run chromium` simulates the install without the network and exits 0
 only when no library is missing) and then fetches the browser alone; on a runner that lacks a library it installs with
-`--with-deps`, as before, and runs that install once more after 60 s when it fails: an Ubuntu mirror in the middle of its sync
-serves an index of the wrong size and the libraries are not found (Test and Release 49849598060, 2026-12-16). The image carries
+`--with-deps` and runs that install once more after 60 s when it fails: an Ubuntu mirror in the middle of its sync
+serves an index of the wrong size and the libraries are not found. The image carries
 Chromium's libraries only, so a job that installs Firefox or WebKit (the fixtures of `ui-layout-test`) reads the archive every run. The list of libraries is Playwright's own, of the locked version. `TestEveryBrowserInstallGoesThroughTheScript`
 of [internal/tools/ciworkflows](../../internal/tools/ciworkflows/playwrightinstall_test.go) fails on a workflow step that
-runs `playwright install` itself. Run by hand on 2026-11-19 with Playwright 1.64.1 (arm64 containers): in the image with the
-libraries the script fetched the browser in 18 s and read no package index; in the upstream image the dry run failed and the
-install read 104 index files and installed libraries and browser in 30 s.
+runs `playwright install` itself. With the
+libraries in the image the script fetches the browser in 18 s and reads no package index; without them it installs libraries and browser in
+30 s (2026-11-19, arm64 containers).
 
 ### What the jobs fetch and what is cached
 
 A job should not depend on a host outside for something that does not change between runs. The inventory below lists, for both workflows, what a job fetches at run time that its pinned
 inputs determine, from where, and what caches it; the development agent read it from the workflows, the Makefile and the scripts on
-2026-11-19, and the hosts from the logs of Test and Release 44511234820 where a row says so. The databases that change by themselves
+2026-11-19, and the hosts from a run's logs where a row says so. The databases that change by themselves
 (ClamAV's signatures, Trivy's and govulncheck's vulnerability databases) are fetched on purpose and are not in it.
 
-| What | Jobs | Host | Determined by | Before 2026-11-19 | Now |
-|---|---|---|---|---|---|
-| Go modules of `go.sum` | every job that builds Go: the static checks, unit, generate, chart, web, ui-layout, integration, s3-conformance, the coverage jobs, the fuzz legs, every kind leg, latency and vuln-perf (the jobs without it are named with their reason in `goModulesExempt` of [caches_test.go](../../internal/tools/ciworkflows/caches_test.go)); govulncheck restores the `go.sum` of `cmd/quader-grype` as well, under a key of its own; `Release the Terraform provider` publishes what it builds, so it downloads the modules itself into an empty cache, about half a minute a release ([Q-ARCH-1682](../spec/architecture.md#q-arch-1682--a-job-that-publishes-takes-nothing-from-a-test-job-unchecked)) | proxy.golang.org (run 44511234820: 74 to 85 files per job, 13 to 34 s) | `go.sum` | setup-go's cache: a hit, but holding what the first job to finish needed (24 MB on the self-hosted runners) | [go-modules](../../.github/actions/go-modules/action.yml): the complete download cache, nothing fetched after a hit ([Q-ARCH-523](../spec/architecture.md#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)) |
-| Go build cache | the same | – | the code | in setup-go's entry, partly | not cached (Q-ARCH-523), except in lint and gosec: one entry of the day ([go-build-cache](../../.github/actions/go-build-cache/action.yml), [Q-ARCH-1303](../spec/architecture.md#q-arch-1303--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day)) |
-| golangci-lint, govulncheck, gocyclo | lint, gosec, govulncheck, cyclomatic-complexity (all gating) | proxy.golang.org, inside the make target | pin and Go version | `lint` only | [go-tool](../../.github/actions/go-tool/action.yml) ([Q-ARCH-525](../spec/architecture.md#q-arch-525--the-go-tools-built-with-go-install-come-from-the-cache-keyed-by-their-pin-and-the-go-version)) |
-| kind, actionlint | versions, every kind leg, the platform matrix; workflows | proxy.golang.org | pin and Go version | none | go-tool |
-| The Quader image (`make image`) | every kind leg (10 per push of Test and Release, 25 in a scheduled nightly), and since 2026-12-09 the four of the platform matrix | Docker Hub (`NODE_BUILD_IMAGE`, `GO_BUILD_IMAGE`), the npm registry and proxy.golang.org inside the build, gcr.io (since 2026-11-21 no analyser: the image is 163 MB smaller) | the commit | none: built in every leg | built once per run by the job `image`, loaded from the artifact `quader-image` ([Q-ARCH-522](../spec/architecture.md#q-arch-522--the-kind-legs-load-the-quader-image-the-job-image-of-their-run-built-and-need-that-job)); `image` and `container-scan` (gating) still build it, each once |
-| The clients images (every set of [client-images.sets](../../.github/scripts/client-images.sets)) | the legs whose sets start client pods ([deploy/dev/e2e.sh](../../deploy/dev/e2e.sh)) | the base images and the registries each set's `build.sh` reads: the Ubuntu and Debian archives, the npm registry, PyPI, dist.nuget.org, mcr.microsoft.com, Docker Hub, quay.io (F-158: archive.ubuntu.com), Maven Central and services.gradle.org, and those of the later sets | the build context, the pins, the forwarder, the fetch scripts | none: built in every leg, no layer cache | [client-images](../../.github/actions/client-images/action.yml) ([Q-ARCH-520](../spec/architecture.md#q-arch-520--the-client-images-of-the-acceptance-suites-come-from-the-github-actions-cache-as-the-tar-of-docker-save-keyed-by-their-inputs)); since 2026-11-23 built at most once per run and runner kind by the job `client-images`, every fetch bounded and retried, and loaded by the legs, which build a set only when the cache has lost it since ([Q-ARCH-1529](../spec/architecture.md#q-arch-1529--a-leg-builds-a-set-the-cache-has-lost-since-the-runs-job-found-or-built-it), [Q-ARCH-638](../spec/architecture.md#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it), [Q-ARCH-639](../spec/architecture.md#q-arch-639--every-fetch-of-an-image-build-has-a-bound-and-a-retry-of-its-own-and-a-failure-names-it)) |
-| npm packages of `web/` | web, ui-layout-fixtures and ui-layout; the kind legs with browser journeys (access-long, npm, nuget, deb, ansible, bastion, vuln; nightly e2e, the four formats', bastion, vuln, upgrade) | registry.npmjs.org | `web/package-lock.json` | setup-node's npm cache in web, ui-layout-fixtures and ui-layout | [npm-cache](../../.github/actions/npm-cache/action.yml) in a step of its own after the set-up of Node.js, in every one of these jobs; `web` alone saves ([Q-ARCH-72460](../spec/architecture.md#q-arch-72460--a-set-up-step-restores-no-cache-and-a-step-that-only-restores-a-cache-cannot-end-its-job)) |
-| npm packages of the release tooling | Release Tooling, Semantic Release | registry.npmjs.org | `package-lock.json` | none | no cache in either job: Release Tooling installs as the release does (Q-ARCH-72460), and the release takes nothing a test job can write ([Q-ARCH-1682](../spec/architecture.md#q-arch-1682--a-job-that-publishes-takes-nothing-from-a-test-job-unchecked)) |
-| The upgrade leg's second image (`make image-marked`) | nightly `upgrade` | as the Quader image | the commit | none | unchanged: one leg |
-| Stub and driver images | every kind leg, inside `make e2e` | gcr.io (the distroless base, about 2 MB) | the commit | none | unchanged ([Q-ARCH-526](../spec/architecture.md#q-arch-526--what-stays-fetched-in-every-run-and-why)); each build through [fetch.sh](../../.github/scripts/fetch.sh), 120 s per attempt, three attempts (Q-ARCH-639) |
-| kind node image, the dev profile's images, k6, the integration tools image | every kind leg, the platform matrix | Docker Hub, quay.io, ghcr.io, registry.k8s.io (by digest) | the pins | none | unchanged (Q-ARCH-526) |
-| The dev profile's charts | every kind leg, the platform matrix | github.com release assets, charts.jetstack.io, guided-traffic.github.io | the pins | none in CI ([Q-ARCH-355](../spec/architecture.md#q-arch-355--how-do-the-ci-jobs-get-their-pinned-tools-without-a-live-release-asset-download-per-job)) | unchanged; bounded retries (`make dev-charts`, `chart_tgz`) |
-| The integration stack's images, Silo | integration, s3-conformance, ui-layout | Docker Hub | the pins | none | unchanged |
-| The SDK image of the NuGet vectors; syft, busybox and registry of the SBOM generator | nuget vectors; SBOM generator | mcr.microsoft.com; Docker Hub | the pins | none | unchanged |
-| Go toolchain | every job with Go | github.com (`actions/go-versions` release asset) | the `go` line of `go.mod` | none (the pods are new) | unchanged; 5-minute step bound in gating jobs (F-153) |
-| Node.js, Helm, kubectl | the jobs that use them | the actions' own hosts (Helm: get.helm.sh, kubectl: dl.k8s.io) | the pins | none | unchanged; 5-minute step bounds in gating jobs |
-| Docker Buildx | every job that builds an image | the runner's copy, else github.com | the pin | the archive cached by pin and digest | unchanged ([Pinned tools in the jobs](#pinned-tools-in-the-jobs)) |
-| promtool | chart | github.com release assets | the pin | none | unchanged ([tools/github-download.sh](../../tools/github-download.sh), bounded) |
-| shellcheck | workflows | github.com release assets | the pin | none | [tools/github-download.sh](../../tools/github-download.sh), bounded, since 2026-12-16 |
-| Trivy (`make trivy`) | container-scan (also `make test-analysers`) and upstream-image-scan; no e2e leg loads it since R-VULN-057 | Docker Hub (`TRIVY_IMAGE`, by digest; 62.4 MB for arm64, 67.0 MB for amd64) | the pin | none | the binary out of the analyser's image since 2026-11-21 (R-HA-070), no GitHub download |
-| Playwright's browser | ui-layout-fixtures (three engines), ui-layout (Chromium), the kind legs with browser journeys | Playwright's download host | the locked Playwright | none | unchanged (Q-ARCH-526) |
-| OS packages | through [apt-install.sh](../../.github/scripts/apt-install.sh) | the Ubuntu archive | the runner image | the runner image carries them since 2026-11-19 | unchanged ([OS packages in the jobs](#os-packages-in-the-jobs)) |
+| What | Jobs | Host | Determined by | How it is kept |
+|---|---|---|---|---|
+| Go modules of `go.sum` | every job that builds Go: the static checks, unit, generate, chart, web, ui-layout, integration, s3-conformance, the coverage jobs, the fuzz legs, every kind leg, latency and vuln-perf (the jobs without it are named with their reason in `goModulesExempt` of [caches_test.go](../../internal/tools/ciworkflows/caches_test.go)); govulncheck restores the `go.sum` of `cmd/quader-grype` as well, under a key of its own; `Release the Terraform provider` publishes what it builds, so it downloads the modules itself into an empty cache, about half a minute a release ([Q-ARCH-1682](../spec/architecture.md#q-arch-1682--a-job-that-publishes-takes-nothing-from-a-test-job-unchecked)) | proxy.golang.org (a run of 2026-11-18: 74 to 85 files per job, 13 to 34 s) | `go.sum` | [go-modules](../../.github/actions/go-modules/action.yml): the complete download cache, nothing fetched after a hit ([Q-ARCH-523](../spec/architecture.md#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)) |
+| Go build cache | the same | – | the code | not cached (Q-ARCH-523), except in lint and gosec: one entry of the day ([go-build-cache](../../.github/actions/go-build-cache/action.yml), [Q-ARCH-1303](../spec/architecture.md#q-arch-1303--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day)) |
+| golangci-lint, govulncheck, gocyclo | lint, gosec, govulncheck, cyclomatic-complexity (all gating) | proxy.golang.org, inside the make target | pin and Go version | [go-tool](../../.github/actions/go-tool/action.yml) ([Q-ARCH-525](../spec/architecture.md#q-arch-525--the-go-tools-built-with-go-install-come-from-the-cache-keyed-by-their-pin-and-the-go-version)) |
+| kind, actionlint | versions, every kind leg, the platform matrix; workflows | proxy.golang.org | pin and Go version | go-tool |
+| The Quader image (`make image`) | every kind leg (of Test and Release, of the nightly and of the platform matrix) | Docker Hub (`NODE_BUILD_IMAGE`, `GO_BUILD_IMAGE`), the npm registry and proxy.golang.org inside the build, gcr.io | the commit | built once per run by the job `image`, loaded from the artifact `quader-image` ([Q-ARCH-522](../spec/architecture.md#q-arch-522--the-kind-legs-load-the-quader-image-the-job-image-of-their-run-built-and-need-that-job)); `image` and `container-scan` (gating) still build it, each once |
+| The clients images (every set of [client-images.sets](../../.github/scripts/client-images.sets)) | the legs whose sets start client pods ([deploy/dev/e2e.sh](../../deploy/dev/e2e.sh)) | the base images and the registries each set's `build.sh` reads: the Ubuntu and Debian archives, the npm registry, PyPI, dist.nuget.org, mcr.microsoft.com, Docker Hub, quay.io, Maven Central and services.gradle.org, and those of the later sets | the build context, the pins, the forwarder, the fetch scripts | [client-images](../../.github/actions/client-images/action.yml) ([Q-ARCH-520](../spec/architecture.md#q-arch-520--the-client-images-of-the-acceptance-suites-come-from-the-github-actions-cache-as-the-tar-of-docker-save-keyed-by-their-inputs)); built at most once per run and runner kind by the job `client-images`, every fetch bounded and retried, and loaded by the legs, which build a set only when the cache has lost it since ([Q-ARCH-1529](../spec/architecture.md#q-arch-1529--a-leg-builds-a-set-the-cache-has-lost-since-the-runs-job-found-or-built-it), [Q-ARCH-638](../spec/architecture.md#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it), [Q-ARCH-639](../spec/architecture.md#q-arch-639--every-fetch-of-an-image-build-has-a-bound-and-a-retry-of-its-own-and-a-failure-names-it)) |
+| npm packages of `web/` | web, ui-layout-fixtures and ui-layout; the kind legs with browser journeys (access-long, npm, nuget, deb, ansible, bastion, vuln; nightly e2e, the four formats', bastion, vuln, upgrade) | registry.npmjs.org | `web/package-lock.json` | [npm-cache](../../.github/actions/npm-cache/action.yml) in a step of its own after the set-up of Node.js, in every one of these jobs; `web` alone saves ([Q-ARCH-72460](../spec/architecture.md#q-arch-72460--a-set-up-step-restores-no-cache-and-a-step-that-only-restores-a-cache-cannot-end-its-job)) |
+| npm packages of the release tooling | Release Tooling, Semantic Release | registry.npmjs.org | `package-lock.json` | no cache in either job: Release Tooling installs as the release does (Q-ARCH-72460), and the release takes nothing a test job can write ([Q-ARCH-1682](../spec/architecture.md#q-arch-1682--a-job-that-publishes-takes-nothing-from-a-test-job-unchecked)) |
+| The upgrade leg's second image (`make image-marked`) | nightly `upgrade` | as the Quader image | the commit | not cached; one leg |
+| Stub and driver images | every kind leg, inside `make e2e` | gcr.io (the distroless base, about 2 MB) | the commit | not cached ([Q-ARCH-526](../spec/architecture.md#q-arch-526--what-stays-fetched-in-every-run-and-why)); each build through [fetch.sh](../../.github/scripts/fetch.sh), 120 s per attempt, three attempts (Q-ARCH-639) |
+| kind node image, the dev profile's images, k6, the integration tools image | every kind leg, the platform matrix | Docker Hub, quay.io, ghcr.io, registry.k8s.io (by digest) | the pins | not cached (Q-ARCH-526) |
+| The dev profile's charts | every kind leg, the platform matrix | github.com release assets, charts.jetstack.io, guided-traffic.github.io | the pins | not cached in CI ([Q-ARCH-355](../spec/architecture.md#q-arch-355--how-do-the-ci-jobs-get-their-pinned-tools-without-a-live-release-asset-download-per-job)); bounded retries (`make dev-charts`, `chart_tgz`) |
+| The integration stack's images, Silo | integration, s3-conformance, ui-layout | Docker Hub | the pins | not cached |
+| The SDK image of the NuGet vectors; syft, busybox and registry of the SBOM generator | nuget vectors; SBOM generator | mcr.microsoft.com; Docker Hub | the pins | not cached |
+| Go toolchain | every job with Go | github.com (`actions/go-versions` release asset) | the `go` line of `go.mod` | not cached; 5-minute step bound in gating jobs |
+| Node.js, Helm, kubectl | the jobs that use them | the actions' own hosts (Helm: get.helm.sh, kubectl: dl.k8s.io) | the pins | not cached; 5-minute step bounds in gating jobs |
+| Docker Buildx | every job that builds an image | the runner's copy, else github.com | the pin | the archive cached by pin and digest ([Pinned tools in the jobs](#pinned-tools-in-the-jobs)) |
+| promtool | chart | github.com release assets | the pin | not cached ([tools/github-download.sh](../../tools/github-download.sh), bounded) |
+| shellcheck | workflows | github.com release assets | the pin | [tools/github-download.sh](../../tools/github-download.sh), bounded |
+| Trivy (`make trivy`) | container-scan (also `make test-analysers`) and upstream-image-scan; no e2e leg loads it (R-VULN-057) | Docker Hub (`TRIVY_IMAGE`, by digest; 62.4 MB for arm64, 67.0 MB for amd64) | the pin | the binary out of the analyser's image (R-HA-070), no GitHub download |
+| Playwright's browser | ui-layout-fixtures (three engines), ui-layout (Chromium), the kind legs with browser journeys | Playwright's download host | the locked Playwright | not cached (Q-ARCH-526) |
+| OS packages | through [apt-install.sh](../../.github/scripts/apt-install.sh) | the Ubuntu archive | the runner image | the runner image carries them ([OS packages in the jobs](#os-packages-in-the-jobs)) |
 
 #### The caches
 
@@ -616,22 +570,22 @@ is part of an entry's version. Both runner kinds have zstd 1.6.0 on PATH, so an 
 ([Q-ARCH-1061](../spec/architecture.md#q-arch-1061--the-actions-cache-writes-zstd-on-every-runner-kind-from-a-zstd-built-at-its-pin)):
 the GitHub-hosted Ubuntu 24.04 image builds the latest release from its source archive (1.6.0 in image 20261129.29), and the self-hosted runners' image
 (`guidedtraffic/actions-runner`, [container-images](https://github.com/guided-traffic/container-images) `actions-runner/Containerfile`)
-builds the same version the same way since 2026-12-05, after a check of the archive's SHA-256, with `zstdmt` and `unzstd`, the names
+builds the same version the same way, after a check of the archive's SHA-256, with `zstdmt` and `unzstd`, the names
 tar is given, as links. No job step puts zstd on PATH. A job's log names the method in its cache steps (`Cache Size: … (… B)` after
 `/usr/bin/tar … --use-compress-program zstdmt`, or `unzstd` on a restore); `-z` there means gzip, which only a runner without zstd writes.
 A newer zstd on the hosted image keeps the entries shared; by the rule of one version the runners' image then follows it.
 
 | Cache | Key | Path | Measured size | On a miss | On a hit, not contacted |
 |---|---|---|---|---|---|
-| Go modules | `go-modules-<SHA-256 of go.sum>` | `$GOMODCACHE/cache/download` (the zips and `go.mod` files, not the unpacked tree) | 216 MB on disk, 165 MB gzip, 161 MB zstd (114 modules, development machine) | `go mod download` fetches the whole graph (477 files, 21 to 31 s from the development machine), and the job saves at once; jobs that miss together all download, the first save wins | proxy.golang.org; 13 to 34 s of downloads per job in run 44511234820, against a restore of 165 MB (15 to 40 s at the 4 to 12 MB/s the self-hosted runners restored entries of that size in that run, 2 to 5 s on GitHub-hosted runners) plus unpacking every module (16 s on macOS, not measured on Linux) |
+| Go modules | `go-modules-<SHA-256 of go.sum>` | `$GOMODCACHE/cache/download` (the zips and `go.mod` files, not the unpacked tree) | 216 MB on disk, 165 MB gzip, 161 MB zstd (114 modules, development machine) | `go mod download` fetches the whole graph (477 files, 21 to 31 s from the development machine), and the job saves at once; jobs that miss together all download, the first save wins | proxy.golang.org; 13 to 34 s of downloads per job, measured in a run of 2026-11-18, against a restore of 165 MB (15 to 40 s at the 4 to 12 MB/s the self-hosted runners restored entries of that size in it, 2 to 5 s on GitHub-hosted runners) plus unpacking every module (16 s on macOS, not measured on Linux) |
 | Go build cache of the lint | `go-build-lint-<runner environment>-<os>-<arch>-<go version>-<UTC day>`; a miss of the day restores the newest earlier entry ([Q-ARCH-1303](../spec/architecture.md#q-arch-1303--the-lint-and-gosec-jobs-share-a-go-build-cache-of-the-day)) | `$(go env GOCACHE)`, trimmed before the save to the files the job used (modified since an hour before its restore) | 3.7 GiB on disk, 0.8 GB zstd (golangci-lint's run of the tree, development machine); the CI entry 1.3 GB on 2026-12-19 | the lint loads every package cold; the first lint of the day saves after `make lint`, also after findings; GoSec restores only; a restore that does not finish in its step's 5 minutes is a miss (`continue-on-error`), the job runs cold and saves nothing | none: it saves the lint 105 s against 4.5 s on the development machine (lint cache warm, build cache cold against both warm) |
-| Go tools | `go-tool-.bin/<name>-<pin>-<go version>-<os>-<arch>` | that file | golangci-lint 32 MB (the entry of the former `lint` cache); the others not measured | `go install` within 300 s, saved at once | proxy.golang.org for the tool's module graph |
-| Clients images | `e2e-clients-<set>-linux-<arch>-<SHA-256 of the inputs>` ([Q-ARCH-521](../spec/architecture.md#q-arch-521--the-key-of-a-clients-image-the-build-context-the-pins-the-build-reads-the-forwarder-binary-the-script-and-the-architecture); the forwarder is hashed as built with `-buildvcs=false`, so the key does not follow the commit; of the scripts the key takes the set's own rows and the tar code, [Q-ARCH-1528](../spec/architecture.md#q-arch-1528--a-clients-images-key-takes-its-sets-own-rows-and-the-code-of-the-tar-and-nothing-of-another-set), [Q-ARCH-595](../spec/architecture.md#q-arch-595--the-forwarder-of-a-clients-images-key-is-built-without-the-vcs-stamp)) | `.out/client-images/<set>.tar`, deleted after the load | gzip / zstd: npm 139 / 125 MB, NuGet 803 / 737 MB, OCI 335 / 320 MB, APT 181 / 157 MB, Ansible 125 / 112 MB (linux/arm64 builds; amd64 not measured); the amd64 entries in the cache on 2026-11-23: npm 136 / 121 MB, NuGet (zstd only) 730 MB, OCI, APT and Ansible (gzip only) 414, 175 and 120 MB | in the job `client-images` alone: the base images pulled through `fetch.sh`, the build of the set's `build.sh` (every fetch bounded), `docker save`, saved at once; a leg that finds no entry fails with the builder's reason, or builds the set when there is none (Q-ARCH-1529) | every host of the build: in run 44511234820 the builds took 21 s (npm) and 64 to 87 s (NuGet) on GitHub-hosted runners. A hit there restores 125 or 737 MB in seconds (416 MB took 2 to 5 s in that run) plus `docker load` (7 s and 30 s on the development machine, with the layers already present; a fresh runner not measured). On the self-hosted runners the NuGet tar takes about 70 to 200 s to restore at the speeds above |
-| npm packages | `npm-cache-<os>-<arch>-<hash of web/package-lock.json>`; the former `node-cache-…` entries are not read any more and age out within a week | `npm config get cache` (`~/.npm`) | 101 MB for `web/` (run 44511234820) | `npm ci` from the registry; `web` saves after its install, the other jobs only restore | registry.npmjs.org for the tarballs; whether `npm ci` sends no request at all after a hit is not verified |
+| Go tools | `go-tool-.bin/<name>-<pin>-<go version>-<os>-<arch>` | that file | golangci-lint 32 MB; the others not measured | `go install` within 300 s, saved at once | proxy.golang.org for the tool's module graph |
+| Clients images | `e2e-clients-<set>-linux-<arch>-<SHA-256 of the inputs>` ([Q-ARCH-521](../spec/architecture.md#q-arch-521--the-key-of-a-clients-image-the-build-context-the-pins-the-build-reads-the-forwarder-binary-the-script-and-the-architecture); the forwarder is hashed as built with `-buildvcs=false`, so the key does not follow the commit; of the scripts the key takes the set's own rows and the tar code, [Q-ARCH-1528](../spec/architecture.md#q-arch-1528--a-clients-images-key-takes-its-sets-own-rows-and-the-code-of-the-tar-and-nothing-of-another-set), [Q-ARCH-595](../spec/architecture.md#q-arch-595--the-forwarder-of-a-clients-images-key-is-built-without-the-vcs-stamp)) | `.out/client-images/<set>.tar`, deleted after the load | gzip / zstd: npm 139 / 125 MB, NuGet 803 / 737 MB, OCI 335 / 320 MB, APT 181 / 157 MB, Ansible 125 / 112 MB (linux/arm64 builds; amd64 not measured); the amd64 entries in the cache on 2026-11-23: npm 136 / 121 MB, NuGet (zstd only) 730 MB, OCI, APT and Ansible (gzip only) 414, 175 and 120 MB | in the job `client-images` alone: the base images pulled through `fetch.sh`, the build of the set's `build.sh` (every fetch bounded), `docker save`, saved at once; a leg that finds no entry fails with the builder's reason, or builds the set when there is none (Q-ARCH-1529) | every host of the build: in the run of 2026-11-18 the builds took 21 s (npm) and 64 to 87 s (NuGet) on GitHub-hosted runners. A hit there restores 125 or 737 MB in seconds (416 MB took 2 to 5 s in it) plus `docker load` (7 s and 30 s on the development machine, with the layers already present; a fresh runner not measured). On the self-hosted runners the NuGet tar takes about 70 to 200 s to restore at the speeds above |
+| npm packages | `npm-cache-<os>-<arch>-<hash of web/package-lock.json>` | `npm config get cache` (`~/.npm`) | 101 MB for `web/` | `npm ci` from the registry; `web` saves after its install, the other jobs only restore | registry.npmjs.org for the tarballs; whether `npm ci` sends no request at all after a hit is not verified |
 
 What a job does when the cache does not answer: `actions/cache/restore` gives up a stalled segment after 3 minutes for the modules,
-the tools, the npm packages and the lint's build cache (`SEGMENT_DOWNLOAD_TIMEOUT_MINS`; the clients images keep the action's default of 10 minutes: a segment is 128 MiB, as the restores of run
-44511234820 advanced, and takes about two minutes at the slowest speed seen there, 1 MB/s) and treats any failed restore as a miss, so the job builds or downloads as before; for the clients
+the tools, the npm packages and the lint's build cache (`SEGMENT_DOWNLOAD_TIMEOUT_MINS`; the clients images keep the action's default of 10 minutes: a segment is 128 MiB, as the restores of
+a run of 2026-11-18 advanced, and takes about two minutes at the slowest speed seen there, 1 MB/s) and treats any failed restore as a miss, so the job builds or downloads; for the clients
 images a leg then builds the set, unless the job `client-images` left the reason of a failed build, with which the leg fails. A clients
 tar that does not load (a partial entry) fails the leg; delete the entry and run the job again. A restored tool binary whose build information
 does not name the pin is built again.
@@ -649,18 +603,6 @@ of the forwarder, every set by a change of [client-images-tar.sh](../../.github/
 On 2026-12-22 the repository held 11.0 GB: the newest entry of 20 of the 21 sets 4.6 GB (Cargo's was evicted), an older one of 12 sets
 3.4 GB, and everything else 3.0 GB (the lint's build cache 1.4 GB, the Go modules 1.1 GB). So one entry of every set fits and two do not
 ([Q-ARCH-1529](../spec/architecture.md#q-arch-1529--a-leg-builds-a-set-the-cache-has-lost-since-the-runs-job-found-or-built-it)).
-
-The budget, measured with one entry per key and runner kind before Q-ARCH-1061: the Go modules 0.33 GB, the clients images about 2.4 GB
-(on GitHub-hosted runners npm and NuGet, 0.86 GB zstd; on the self-hosted runners all five, 1.58 GB gzip), the Go tools about 0.1 GB, the npm caches about 0.3 GB,
-the buildx archives 0.04 GB. About 3 GB in all; a change of every input at once
-adds about 3 GB until the old entries age out. Before the change the repository held 4.4 GB, 2.5 GB of it setup-go entries, which are no
-longer written and age out within a week. With one zstd entry per key (Q-ARCH-1061) the keys both kinds use (the modules, npm's clients image,
-the tools, the npm caches) are held once, about 0.9 GB less, computed from the sizes above, provided both kinds resolve the same
-path (the version of an entry also hashes its path: `$HOME/go/pkg/mod/cache/download` and `~/.npm` under `/home/runner` on both: the
-runners' image runs as `runner` with that home, read from the image on 2026-11-24; that the jobs' environment does not move it is
-read in the first runs); the self-hosted kind's gzip entries are not read any more and age out within a week. A key the
-hosted kind holds in zstd already is a hit for the self-hosted jobs at once; a key only the self-hosted kind used (the OCI, APT and
-Ansible clients images) misses there once.
 
 ### Coverage
 
@@ -697,9 +639,8 @@ that two such binaries keep their blocks, in about 6 s of `make test`.
 | 2026-12-12, text profile per binary | 44.2 / 50.8 / 58.6 s | 27.4 / 28.7 / 20.4 s | 239 MB | 186,346 blocks, 2,252 covered |
 | 2026-12-12, `exec.sh -pods` | 26.8 / 28.0 / 29.5 s | 8.3 / 9.4 / 8.6 s | 28 MB in 31 files | the same blocks; `covdata` 1.9–2.6 s |
 
-Unmerged, the artifact of 403 MB took 70 s to upload and the coverage job's download of all profiles ran over the job's 15 minutes
-(run 48298165128); merged, the job is about two minutes: its setup of about 70 s, then seconds of download and report (derived,
-not yet seen in a run).
+Unmerged, the artifact of 403 MB took 70 s to upload and the coverage job's download of all profiles ran over the job's 15 minutes;
+merged, the job is about two minutes: its setup of about 70 s, then seconds of download and report (derived, not read in a run).
 [`test/coverage/report.sh`](../../test/coverage/report.sh) merges the profiles of a run with the same tool, so a block counts once,
 covered when any profile covered it. It writes `coverage.txt` (`go tool cover -func`), `summary.md`
 for the job summary, and `coverage.json` (the README badge; green from 80 %, brightgreen from 90 %, yellow
@@ -714,10 +655,9 @@ generator refuses one in the tree ([coverage.md](coverage.md#the-record-on-the-b
 
 ### Cyclomatic complexity
 
-`CYCLO_THRESHOLD` in the [Makefile](../../Makefile) is a ratchet, as in cogpit: it is the complexity of
+`CYCLO_THRESHOLD` in the [Makefile](../../Makefile) is a ratchet: it is the complexity of
 the most complex function of the module, so `make cyclo` passes today and a change that adds a function
-above it fails. The threshold of valkey-operator is 15. Today 40 functions of the module are above 15
-(`make cyclo-report` lists them; tests and the generated code are not counted). A change that
+above it fails. Tests and the generated code are not counted (`make cyclo-report` lists the 20 most complex functions with them). A change that
 simplifies the most complex function lowers the threshold to the new maximum in the same commit.
 
 ### Malware scan
@@ -854,9 +794,9 @@ The roadmap reserves a few checks for "the full run of Test and Release on the c
 the 30-minute fuzz run of npm's `Match` and `Inspect`). Nothing in a push or a pull request marks that commit, so a person starts
 the run ([Q-NPM-46](../spec/formats/npm.md#q-npm-46--what-marks-the-run-that-closes-the-phase)):
 *Actions, Test and Release, Run workflow*, the closing commit as the ref, `closing` ticked; or
-`gh workflow run release.yml --ref main -f closing=true`. Every job of the workflow runs, except that the `e2e` job no longer has the `failover` set (owner, 2026-11-01): the closing run does not start [HA and Performance (nightly)](#ha-and-performance-nightly), so a closing commit whose criteria need the failover set needs that run too. Plus the legs `e2e-npm (npm-closing)` and
-the three `fuzz npm` legs, the leg `e2e-nuget (nuget-closing)` and the eight `fuzz nuget` legs of 30 minutes each ([Q-ARCH-278](../spec/architecture.md#q-arch-278--how-is-the-nuget-fuzz-run-of-the-closing-run-laid-out)), and the legs `e2e-npm (npm-ha)` and `e2e-npm (npm-ha-crash)` run as one leg `npm-ha-closing`, with the 20-minute pod crash, the R-ARCH-027 report and the Valkey outage under npm load. A dispatch does not release (Semantic Release runs on `push`), and a failed closing leg means the phase
-is not closed. Not in this workflow yet: the run of the NuGet criteria against nuget.org that R-NUGET-027 names for the closing
+`gh workflow run release.yml --ref main -f closing=true`. Every job of the workflow runs, but the `failover` set is not among them (owner, 2026-11-01): the closing run does not start [HA and Performance (nightly)](#ha-and-performance-nightly), so a closing commit whose criteria need the failover set needs that run too. Plus the legs `e2e-npm (npm-closing)` and
+the three `fuzz npm` legs, the leg `e2e-nuget (nuget-closing)` and the ten `fuzz nuget` legs of 30 minutes each ([Q-ARCH-278](../spec/architecture.md#q-arch-278--how-is-the-nuget-fuzz-run-of-the-closing-run-laid-out)), and the legs `e2e-npm (npm-ha)` and `e2e-npm (npm-ha-crash)` run as one leg `npm-ha-closing`, with the 20-minute pod crash, the R-ARCH-027 report and the Valkey outage under npm load. A dispatch does not release (Semantic Release runs on `push`), and a failed closing leg means the phase
+is not closed. Not in this workflow: the run of the NuGet criteria against nuget.org that R-NUGET-027 names for the closing
 run (the remote and symbol criteria); the closing run covers the NuGet legs above and nothing against the public registry for NuGet.
 
 `make generate-check` runs `git diff --exit-code`, so it fails on a tree with uncommitted changes for
@@ -865,7 +805,7 @@ the arm64 note of [local-profile.md](local-profile.md).
 
 ### HA and Performance (nightly)
 
-The long tests run here and not on every change (owner, 2026-11-01), so a slow leg no longer holds the release. Per change,
+The long tests run here and not on every change (owner, 2026-11-01), so a slow leg does not hold the release. Per change,
 Test and Release runs `push`, `access-long` and `ci`, the set of each format whose own paths the push changed and the reference set `npm`
 for a change of shared code ([which e2e legs a change runs](#which-e2e-legs-a-change-runs)). This workflow runs every format's set each
 night (owner, 2026-11-20; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)):
@@ -888,8 +828,8 @@ A red long leg does not hold the release: it is recorded as an open finding inst
 #### A code push during a nightly
 
 A push of code starts the kind legs of Test and Release on the runners the nightly's load legs measure on; ten of them beside a load
-leg made it six to nine times slower (F-164). A push is still made at any time, and the run never waits for a nightly (the owner's
-standing rules; the half of decision 22 of the reading of 2026-11-23 that held a push was taken back the same day). Instead **every leg
+leg made it six to nine times slower. A push is still made at any time, and the run never waits for a nightly (the owner's
+standing rules, 2026-11-23). Instead **every leg
 of the nightly on the `large` runners records who ran beside it** ([Q-ARCH-1062](../spec/architecture.md#q-arch-1062--a-nightly-leg-records-the-jobs-of-test-and-release-that-ran-beside-it-and-nothing-holds-a-push)):
 after its test step, whatever became of it, the step "The jobs of Test and Release that ran beside this leg" runs
 [tools/neighbours](../../tools/neighbours/main.go), which reads through the Actions API (the job's token, `actions:
@@ -904,7 +844,7 @@ neighbours: 6 kind legs on large (78.0 runner minutes inside the window) and 30 
 Host: the CPU pressure (some, avg10) peaked at 74.3 % at 03:21:00 UTC, the load average (1 min) at 125.3 on 32 CPUs (1791 samples).
 ```
 
-(the first line: `e2e (ha-faults)` in the nightly 45008950010 of 2026-11-22, red, computed afterwards from that day's runs; 21 of its
+(the first line: `e2e (ha-faults)` in the nightly of 2026-11-22, red, computed afterwards from that day's runs; 21 of its
 23 `large` legs had kind legs of a push beside them. The second, an example: a kind leg passes `-samples` with its stall recorder's
 `samples.csv` and gets the host's peaks inside the window.) A latency miss is read with this record and the recorder's samples
 ([Reading a stall](e2e.md#reading-a-stall)) before it is called the product's; a miss with a kind leg beside it is noted and opens
@@ -925,9 +865,8 @@ recorded answers of `gh`).
 `gh workflow run "HA and Performance (nightly)" --ref <branch> -f sets=<set>` runs the workflow file of the branch, and the run is in
 the concurrency group of its ref (`${{ github.workflow }}-${{ github.ref }}`, [Q-ARCH-433](../spec/architecture.md#q-arch-433--is-the-concurrency-of-the-nightly-run-per-workflow-or-per-ref)),
 so it runs beside main's run instead of replacing main's pending run. Each run bounds its own large legs to three ([Q-ARCH-431](../spec/architecture.md#q-arch-431--how-many-large-legs-of-the-nightly-run-start-at-once-and-in-what-order)):
-a branch dispatch adds its own large legs to those of a run on main, and the development agent coordinates the dispatches it starts. Seen on GitHub on
-2026-12-27: run 52100094756, a dispatch of `sets=npm` on a package's branch, ran from 12:14 to 12:44 while the scheduled run 52084691232 on main had
-jobs in progress.
+a branch dispatch adds its own large legs to those of a run on main, so whoever dispatches looks at the runs in progress first. Seen on GitHub on
+2026-12-27: a dispatch of `sets=npm` on a branch ran from 12:14 to 12:44 while the scheduled run on main had jobs in progress.
 
 #### Dispatching one leg
 
@@ -936,7 +875,7 @@ runs the leg `upgrade-release` and the leg `ha-suite` and no other. A job key se
 selected by their keys `latency` and `vuln-perf`, the fuzz jobs by `fuzz-stored-format` and `fuzz-readers`, the layout checks of every screen by `ui-layout`, the docs search's index build by `docs-search-index`. An empty list runs everything, as the schedule does, except the leg `upgrade-release`, which runs only when the
 list names it or its job `e2e-upgrade` until the first stable release (the input `nightly` of select-leg, [the switches](#switched-off-until-the-first-stable-release)); the perf jobs, which need the job, run all the same,
 because their condition starts with `!cancelled()`. A job none of whose legs the list names, by set or by its key, is skipped by
-its own `if` and takes no runner ([Q-ARCH-597](../spec/architecture.md#q-arch-597--a-partial-dispatch-of-the-nightly-starts-only-the-jobs-whose-legs-it-names)); before, every job took its runner, a `large` pod for a lane job, to skip its steps. A matrix leg that the list does not name in a job it
+its own `if` and takes no runner ([Q-ARCH-597](../spec/architecture.md#q-arch-597--a-partial-dispatch-of-the-nightly-starts-only-the-jobs-whose-legs-it-names)). A matrix leg that the list does not name in a job it
 starts still takes its runner and shows as green with its steps skipped, and its job summary says so (`-f sets=ha-suite` starts the four
 legs of `e2e-npm`, three of which skip). A list with a space fails every matrix leg with an error.
 A dispatch builds the images its sets use and no others. The jobs `image` and `client-images` ask
@@ -962,7 +901,7 @@ runs are a day apart anyway.
 
 Why: on each of the twelve days up to 2026-11-18 GitHub created the scheduled run (`17 2 * * *`, UTC) between 08:44 and 10:41 UTC,
 6.5 to 8.5 hours late (`gh run list --workflow "HA and Performance (nightly)" --event schedule --limit 12 --json createdAt`). On the
-nights the development agent works it dispatches the full run by hand on a quiet `main` (on 2026-11-18: run 44414813006, 22:46 to
+nights with work on the repository the full run is dispatched by hand on a quiet `main` (on 2026-11-18 from 22:46 to
 03:20 UTC), and the late scheduled run then repeated it in the middle of the owner's working day, beside the Test and Release runs of
 the pushes to `main`; the owner cancelled it on 2026-11-18 for that reason. Why GitHub delivers the event that late is not known.
 The cron line stays where it is: a moved one might fire on time and land in the evening. **Revisit** when GitHub delivers the
@@ -972,7 +911,7 @@ How: the step `Select the leg` of every job ([select-leg.sh](../../.github/actio
 Actions API on a scheduled run, for a leg that would run: the completed dispatches of this workflow on the branch
 (`GET /repos/<repo>/actions/workflows/performance.yml/runs?branch=<branch>&event=workflow_dispatch&status=completed&per_page=100`,
 with the job's token, so the workflow grants `actions: read`; the answer is read with `python3`, which the runner images carry).
-A dispatch never calls the API and decides by its `sets` as before. A skipped leg is green with its steps skipped, and its job
+A dispatch never calls the API and decides by its `sets`. A skipped leg is green with its steps skipped, and its job
 summary and log say `Leg <set> of job <job> is skipped: this scheduled run defers to run #<number> (<url>), which ran every leg of
 this workflow on main and ended at <time>, <hours> hours ago.` The check fails open: a call that fails or an answer that cannot be
 read runs the leg, with a warning that says why, because a night without its run is worse than a run twice. Each leg checks for
@@ -992,25 +931,23 @@ lane 1 is `npm-ha`, `ha-suite`, `ha-faults` then `ha-pooler` (job `e2e-npm`, one
 `failover` (job `e2e`) then `npm-ha-soak`, then `e2e-edge`, then `drain-load-pooler` (job `e2e-drain-pooler`), then the formats' sets
 `terraform`, `huggingface`, `ollama`, `helm`, `maven`, `apk`, `conda`, `rubygems`, `conan`, `vsx` and `hex` (jobs `format-terraform` to `format-hex`); lane 3 is the job `e2e-vuln` (its `vuln-pooler` leg; its GitHub-hosted legs run beside the lanes), then
 `backup`, then `oci-long`, then the formats' sets `oci`, `deb`, `ansible`, `npm`, `pypi` and `go` (jobs `format-oci` to `format-go`, Q-ARCH-545),
-then the docs search's index build (job `docs-search-index`, about 12 minutes estimated, [Q-AGENT-26](../spec/agent.md#q-agent-26--the-releases-index-build-runs-every-night-on-amd64-with-the-real-model)), then the formats' sets `rpm`, `cargo`, `composer`, `pub` and `cran` (jobs `format-rpm`, `format-cargo`, `format-composer`, `format-pub` and `format-cran`). In the nightlies
-47638922542 and 48069772257 the lanes held 260, 130 and 151 minutes (lane 3 with the four sets' 70), and a night took 284 and 287
-minutes. A new format's set is one job appended to the lane that ends first; a lane with a format's set ends no later than the longest
+then the docs search's index build (job `docs-search-index`, about 12 minutes estimated, [Q-AGENT-26](../spec/agent.md#q-agent-26--the-releases-index-build-runs-every-night-on-amd64-with-the-real-model)), then the formats' sets `rpm`, `cargo`, `composer`, `pub` and `cran` (jobs `format-rpm`, `format-cargo`, `format-composer`, `format-pub` and `format-cran`).
+By `nightlyMinutes` of [lanes_test.go](../../internal/tools/ciworkflows/lanes_test.go) lane 1 takes 260 minutes, lane 2 230 and lane 3 225.
+A new format's set is one job appended to the lane that ends first; a lane with a format's set ends no later than the longest
 lane without one, so a format adds runner minutes and no wall time to a night. The minutes of every lane job are written in
-`nightlyMinutes` of [lanes_test.go](../../internal/tools/ciworkflows/lanes_test.go), whose tests fail for a fourth lane, a lane job
-without its minutes, and a lane that a format's set makes the longest: room for the sets of about 14 formats of the mean size
+`nightlyMinutes`, and the tests of that file fail for a fourth lane, a lane job
+without its minutes, and a lane that a format's set makes the longest: room for 65 minutes, six or seven sets of the mean size
 ([Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)).
 Each lane job waits for its predecessor with `!cancelled()`,
 so an unselected or failed leg does not stop its lane. Every leg that loads a clients image also waits for the job `client-images`
 (npm and NuGet on both runner kinds, every other set on `self-hosted`), which runs beside the job `image` at the
 start: a lookup of about a minute per row on a hit, one build per set and kind on a miss (Q-ARCH-638), so no two legs of a night build
-the same image. The estimate, from the durations of run 42571414393 (measured under six-way contention): the lanes took
-about 87, 82 and 86 minutes, against 58 minutes for the kind legs before the change; `drain-load-b`, `-c` and `-e` (variants B, C and E of R-HA-059 under the full load, about 35 minutes each) and `drain-load-pooler` (variant D, about 25) add to lanes 1 and 2 ([Q-HA-242](../spec/ha-and-helm.md#q-ha-242--the-variants-under-the-full-load-run-in-the-nightly-in-five-legs); both estimated, not measured). Not measured yet: the wall time in this order.
+the same image. `drain-load-b`, `-c` and `-e` (variants B, C and E of R-HA-059 under the full load) belong to lane 1 and `drain-load-pooler` (variant D) to lane 2 ([Q-HA-242](../spec/ha-and-helm.md#q-ha-242--the-variants-under-the-full-load-run-in-the-nightly-in-five-legs)).
 The perf jobs start after all of the large legs have finished: `latency` (P-13 and P-14) after the last job of each lane, which
 waits for the rest of its lane, and `vuln-perf` after `latency`
 ([Q-ARCH-325](../spec/architecture.md#q-arch-325--where-do-the-perf-jobs-run-relative-to-the-kind-legs)). So neither perf job shares the large VM with a kind cluster of this
-workflow or with the other perf job (a Test and Release run that starts meanwhile can still share it). The cost is wall time: in run 42126196109 the two jobs took 5 min 17 s and 7 min 22 s, so a nightly ends about 13 minutes after its longest kind
-leg; in the nightlies 47638922542 and 48069772257 they took 10 and 8 minutes, and the night ended 20 and 22 minutes after lane 1. Not read
-yet: the V-4 and V-7b results under this order.
+workflow or with the other perf job (a Test and Release run that starts meanwhile can still share it). The cost is wall time: in two nightlies of December 2026 the two jobs took 10 and 8 minutes, and the night
+ended 20 and 22 minutes after lane 1. Not read: the V-4 and V-7b results under this order.
 
 The longest kind leg is `e2e-bastion (bastion-long)`: the Bastion's drain, its floods and its failure suite (a replica lost on either backend, the main installation failing over, a rolling upgrade of either side; [Q-BAS-142](../spec/bastion.md#q-bas-142--the-failure-suite-runs-one-load-with-a-miss-loop-and-one-fault-after-the-other)) take about 80 minutes of tests, so its `make e2e` step has 120 minutes and `QUADER_E2E_TIMEOUT=110m`, and the job 180 minutes; the other legs keep 80 and 90.
 
@@ -1045,7 +982,7 @@ Job `e2e-nuget` runs `make e2e SET=nuget-ha` on a kind cluster (edge port 8090, 
 `e2e-nuget-report-nuget-ha` and `e2e-nuget-artifacts-nuget-ha`, kept 14 days): `TestNuGetHA`, drain variant A, the PostgreSQL switchover
 and the Valkey failover under the npm and NuGet load (R-HA-059, R-ARCH-024). It runs on the large class, because the load needs about 16 cores
 on the dev cluster ([Q-HA-102](../spec/ha-and-helm.md#q-ha-102--the-cpu-of-the-nuget-drain-and-where-its-leg-runs)); the set loads the
-clients images into the control-plane node alone, so the 2.3 GB NuGet image no longer fills the Docker storage of a large pod four times over.
+clients images into the control-plane node alone, so the 2.3 GB NuGet image does not fill the Docker storage of a large pod four times over.
 The job takes both clients images from [client-images](../../.github/actions/client-images/action.yml) in its own steps (the tars the job `client-images` of the run found in the cache or built, Q-ARCH-638), and the set loads them, because the set starts the npm
 client pods too ([Q-ARCH-327](../spec/architecture.md#q-arch-327--how-do-the-legs-that-load-both-client-images-get-them-and-who-builds-them)). The nightly run therefore
 costs a cluster bring-up and proves no NuGet behavior under load until the drain and failover tests land.
@@ -1065,12 +1002,9 @@ The legs run on GitHub-hosted runners with the disk space freed, because they lo
 On 2026-11-06 the job took 30 to 48 minutes, most of it the bring-up.
 
 Set `ha-suite` (job `e2e-npm`, edge port 8100, the budgets of `npm-ha`: 120 minutes for the job, 80 for the set) runs the failure suite under the npm load: the S3 outage,
-the loss of a kind worker node with `docker stop`, the loss of the PostgreSQL and of the Valkey primary, and the npm-audit drain. Not verified on this commit: the set is not
-in [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh) yet, so its scenarios are the ones the plan names, not the ones the code runs.
+the loss of a kind worker node with `docker stop`, the loss of the PostgreSQL and of the Valkey primary, and the npm-audit drain.
 
 Sets `ha-faults` (edge port 8112) and `ha-pooler` (edge port 8111, the pooler profile through `QUADER_POOLER=1`) are legs of the same job with the same budgets: the database at 0 instances for 2 minutes, the Sentinel quorum loss, `FLUSHALL` and a slow Valkey and a Valkey credential mismatch; and a pooler instance deleted, gracefully and forced, and a PostgreSQL switchover behind the poolers. [The failure suite ha-faults](e2e.md#the-failure-suite-ha-faults) describes them.
-
-Job `e2e-ci` runs `make e2e SET=ci-ha` on a kind cluster
 
 Job `e2e-ci` runs `make e2e SET=ci-ha` on a kind cluster (edge port 8092, cluster `quader-ci-ha-<run id>`, reports `e2e-ci-report-ci-ha` and
 `e2e-ci-artifacts-ci-ha`, kept 14 days): E4.7, the reference pipeline while the node of a `web` replica is drained and again with Valkey
@@ -1121,7 +1055,7 @@ Job `ui-layout` ("UI layout checks (every screen, part i of n)") renders every s
 steps of the job of Test and Release, but without `UI_RENDERS_FORMATS`: a push renders the screens of no format, each format's budget and
 the whole of the formats it changed ([Q-ARCH-1096](../spec/architecture.md#q-arch-1096--a-push-renders-each-formats-screens-up-to-a-budget-and-the-whole-of-the-formats-it-changed)),
 so what the rest of a format's screens show of a change of shared code or of `web/` is found here within a day. On `self-hosted` beside
-the lanes, about 140 runner minutes a night (derived: six legs of about 24 minutes, as a push rendered every screen before). Its findings
+the lanes, about 140 runner minutes a night (derived: six legs of about 24 minutes, as a push that renders every screen). Its findings
 and reports are uploaded under the names of Test and Release's job.
 
 The remote full mirror has no job of its own ([Q-REPO-306](../spec/repositories-and-proxy.md#q-repo-306--the-mirror-tests-are-part-of-the-formats-and-of-the-nightly-ha-sets-the-worker-pool-is-added-by-the-tests)). Its nightly part is in the legs of the format and of the failure suite: `npm-ha-soak` enforces the install-time ratio of R-REPO-055 (`QUADER_PERF_GATE=1`, on `large` since
@@ -1154,7 +1088,7 @@ Helm 4's flags and checks the pin), the chart by the Helm 3 the job keeps aside 
 
 Cost, measured on a laptop on 2026-12-09: 4 min 38 s for 1.34 with Helm 3 (the cluster 50 s, the dependencies 1 min 58 s, the checks of the API server 8 s, the image load 14 s,
 the release ready 25 s, the smoke 4 s, the upgrade rolled out 57 s) and 7 min 59 s for 1.37 with Helm 4 on the same laptop under other load (the dependencies 3 min 31 s, the upgrade
-1 min 41 s). On a GitHub-hosted runner not yet measured: estimated from the other hosted legs of nightly run 48331244665 (`make dev-up` 167 to 188 s), about 6 to 7 minutes a leg against
+1 min 41 s). On a GitHub-hosted runner not yet measured: estimated from the other hosted legs of a nightly of 2026-12-09 (`make dev-up` 167 to 188 s), about 6 to 7 minutes a leg against
 72 s without pods, about 22 runner minutes more a night. Data a leg: the node image (0.9 GB in Docker), the dependencies' images the four nodes pull (1.3 GB as the nodes store them,
 measured on the 1.37 leg) and the image artifact of the run; nothing grows with the number of formats. The leg frees no disk, which costs the hosted e2e legs 36 to 146 s: it loads no
 client image and builds nothing, and the four nodes held 7.2 GB in containerd after the dependencies (the 1.37 leg, measured). The step "The tools of this leg and the runner's disk"
@@ -1221,7 +1155,7 @@ number of branches is bounded (owner, 2026-10-31). What a daily run does:
   fails when they differ ([Q-ARCH-279](../spec/architecture.md#q-arch-279--how-are-the-nuget-sdk-pins-and-the-reference-solution-kept-in-step)).
 - The release tooling of [package.json](../../package.json) (semantic-release and its presets) is one
   group and never merges on its own. The Angular packages of `web/package.json` are one group, reviewed.
-- Every automerged dependency update is a `fix` commit (valkey-operator's policy), so under
+- Every automerged dependency update is a `fix` commit, so under
   [.releaserc.json](../../.releaserc.json) each of them is a patch release. See
   [Release flow](#release-flow).
 - TypeScript is held below 6.1 by a rule of its own (`allowedVersions`, [ADR-140](../decisions.md#adr-140--typescript-is-held-below-61-until-angulars-peer-range-admits-7x)):
@@ -1336,9 +1270,7 @@ tooling pinned in [package.json](../../package.json) and [package-lock.json](../
    `npm ci --ignore-scripts` and checks it with `npm audit signatures`, so none of its code runs unverified, and
    runs `npx semantic-release`: the
    version from the commits since the last tag, the notes, the tag `v<version>` on the run's own commit and the GitHub release.
-   Until Q-ARCH-457 it also committed the badge and the evidence record as `chore(release): <version> [skip ci]` and tagged that
-   commit (the last one is 0.34.1 of 2026-11-10); the release commits nothing to `main` (no `@semantic-release/git` since
-   Q-ARCH-811).
+   The release commits nothing to `main` (Q-ARCH-811).
 3. The release's `published` event starts [the release pipeline](#the-release-pipeline), because the
    App's token made the release: one made with `GITHUB_TOKEN` starts no workflow.
 4. The job then publishes the newest evidence record and coverage badge onto the branch `coverage`
@@ -1358,7 +1290,7 @@ tooling pinned in [package.json](../../package.json) and [package-lock.json](../
    A publish logs `published to coverage: <commit>, the record of <commit> (run <id>), the badge of <commit> (run <id>)`.
 
 A release moves no branch but `coverage`: only the tag is new on `main`'s history, so a landing from a local checkout needs nothing
-beyond what it did before (fetch and rebase onto `origin/main` before the push); no pipeline commit appears on `main` to be rebased over.
+but a fetch and a rebase onto `origin/main` before the push; no pipeline commit appears on `main` to be rebased over.
 
 **Releases stay on major version 0** until the owner decides on 1.0 ([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0)).
 
@@ -1375,12 +1307,8 @@ released by the next push.
 
 - **A job failed:** `gh run list --branch main --limit 3`, then for the newest commit's run
   `gh run view <id>` and `gh run rerun <id> --failed`. Nothing re-runs by itself.
-- **A run stays queued and no job is offered to the runners:** seen once, on 2026-11-21 for 17 minutes. Both scale sets'
-  listeners polled without an error and were told of no job, the hosting service's status page showed no incident, and one
-  listener had retried a request to the service's broker in the minute of the push; cancelled and started again on the same
-  commit, the run got its runners within seconds. Do the same (`gh run cancel <id>`, then `gh run rerun <id>`). The cause was
-  not established and nothing in the runners' cluster was changed for it; if it comes back, the listeners' logs of the push's
-  minute are what to read, in the runners' cluster.
+- **A run stays queued and no job is offered to the runners:** `gh run cancel <id>`, then `gh run rerun <id>`; what is known of it is a
+  row of [Failures seen once](build-and-test.md#failures-seen-once).
 - **A commit was pushed while the run was in progress, with `[skip ci]` in its message:** that push starts
   no run and cancels none, so the running run passes, but Semantic Release then finds `main` ahead of its
   commit ("The local branch main is behind the remote one") and publishes nothing. GitHub reads the marker
@@ -1497,10 +1425,10 @@ and the order of the steps. Locally: `helm package` the charts after the same `s
 BuildKit bundles, `docker/buildkit-syft-scanner`, ships an older syft (v1.51.0 in its newest release, 1.12.1, checked on 2026-11-07), which is why it is not used.
 `make versions-check` runs [check-pins.sh](../../tools/sbom-generator/check-pins.sh) and fails on a `SYFT_IMAGE` that is not `SYFT_VERSION` by digest, on a default or a
 syft image of its own anywhere else in the repository, on a build.yml that reads another version, has a build step (a step that uses `docker/build-push-action`) that does not set `sbom` to the generator or an image whose SPDX file is written another way (the images are the ones the build steps push, so a new build step needs no change of the check), and on a `syft` on `PATH` that
-is not the pin, and on an SPDX step or a generator scan without `--select-catalogers +sbom-cataloger`. The generator is served from a registry container of the run (`quader-sbom-registry-<run id>-<attempt>`) on the default bridge network and reached by its IP, with plain HTTP allowed for that address only; the buildx builder takes no network option, because a builder on a user-defined network cannot resolve names in its `RUN` steps (release v0.25.1, run 42433259845) and `network=host` would put them into the runner's namespace. The image is pushed by digest without a tag, and a step runs
+is not the pin, and on an SPDX step or a generator scan without `--select-catalogers +sbom-cataloger`. The generator is served from a registry container of the run (`quader-sbom-registry-<run id>-<attempt>`) on the default bridge network and reached by its IP, with plain HTTP allowed for that address only; the buildx builder takes no network option, because a builder on a user-defined network cannot resolve names in its `RUN` steps and `network=host` would put them into the runner's namespace. The image is pushed by digest without a tag, and a step runs
 [creators.sh](../../tools/sbom-generator/creators.sh) on that digest before `imagetools create` adds the tags (the attestations are part of the index and stay); a failure moves no tag, publishes no chart and
 attaches no SPDX file, and leaves an untagged image by digest in the repository ([Q-HA-166](../spec/ha-and-helm.md#q-ha-166--the-sbom-attestation-of-the-image-comes-from-a-generator-that-runs-the-pinned-syft)). What keeps that from
-happening on a release is the job `sbom-generator` of Test and Release ([below](#sbom-generator)). The `build` job itself first runs on the next release: if its generator step
+happening on a release is the job `sbom-generator` of Test and Release ([below](#sbom-generator)). The job `build` runs on a release only: if its generator step
 fails, the release stops before the chart is published, and `gh run rerun <id> --failed` runs it again once the cause is fixed.
 
 Not in the pipeline: a chart SBOM, a chart attestation, and any signature. Only the image carries
@@ -1521,7 +1449,7 @@ One setting is the owner's to make: the `gh-pages` branch that holds the chart r
 Pages serves at `https://guided-traffic.github.io/quader/`.
 
 The Terraform provider's publish holds no secret ([Q-TFP-36](../spec/terraform-provider.md#q-tfp-36--the-release-job-signs-in-with-its-id-token-and-reads-the-installation-from-two-variables)):
-its job has `id-token: write` and exchanges GitHub's ID token at the owner's installation. Without the two repository variables (not
+its job has `id-token: write` and exchanges GitHub's ID token at the installation the two variables below name. Without the two repository variables (not
 secrets) the step writes the notice "Terraform provider not published" and the files are only attached to the release.
 
 | Where | Name | What it holds |
@@ -1541,7 +1469,3 @@ the release goes out all the same.
 - **No signatures.** The image carries a provenance and an SBOM attestation, not a keyless signature. The
   chart carries neither a signature nor an attestation.
 - **Nothing runs against the published artifacts.** Tests run before the release, on the image and chart built from the commit ([Q-HA-281](../spec/ha-and-helm.md#q-ha-281--tests-run-before-a-release-not-after-it)); that an image or chart can actually be pulled from Docker Hub or GitHub Pages after publishing is not checked.
-- **Docker Buildx of the local machine** is the one of Docker Desktop, not the pinned version, until it
-  is replaced ([make versions-check](../../Makefile) reports it).
-- **Dependency updates are patch releases.** Each automerged update is a `fix` commit.
-- **The cyclomatic complexity threshold** is the ratchet of today, not the 15 of valkey-operator.
