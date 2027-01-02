@@ -19,6 +19,8 @@ DELETE FROM signature_trust t
    AND s.id = a.signature_id AND s.state IN ('valid', 'no_key')
    AND t.signature_id = s.id AND t.project_id IS NULL
    AND NOT EXISTS (SELECT 1 FROM signature_attachments x WHERE x.signature_id = s.id AND x.repo_id = $3::bigint)
+   AND (SELECT st.project_anchors FROM signature_settings st WHERE st.id)
+   AND EXISTS (SELECT 1 FROM signature_anchors pa WHERE pa.scope = 'project' AND pa.enabled)
 `
 
 type CopyForgetTrustParams struct {
@@ -29,7 +31,7 @@ type CopyForgetTrustParams struct {
 
 // Before a copy attaches its sources' signatures in the target (R-STOR-019, Q-STOR-764): the installation's trust rows of the checked
 // ones the target holds no attachment of yet, which the trust step computes again with the projects that reach them then, as
-// SignatureTrustForgetAttached does for a detector's batch.
+// SignatureTrustForgetAttached does for a detector's batch, and as there only while a project's anchor is in force (Q-SIG-15300).
 func (q *Queries) CopyForgetTrust(ctx context.Context, arg CopyForgetTrustParams) (int64, error) {
 	result, err := q.db.Exec(ctx, copyForgetTrust, arg.SourceRepoID, arg.SourceItems, arg.TargetRepoID)
 	if err != nil {

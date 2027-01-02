@@ -174,13 +174,15 @@ ROLLBACK TO SAVEPOINT copy_unit;
 -- name: CopyForgetTrust :execrows
 -- Before a copy attaches its sources' signatures in the target (R-STOR-019, Q-STOR-764): the installation's trust rows of the checked
 -- ones the target holds no attachment of yet, which the trust step computes again with the projects that reach them then, as
--- SignatureTrustForgetAttached does for a detector's batch.
+-- SignatureTrustForgetAttached does for a detector's batch, and as there only while a project's anchor is in force (Q-SIG-15300).
 DELETE FROM signature_trust t
  USING signature_attachments a, signatures s
  WHERE a.repo_id = sqlc.arg(source_repo_id)::bigint AND a.item_id = ANY(sqlc.arg(source_items)::bigint[])
    AND s.id = a.signature_id AND s.state IN ('valid', 'no_key')
    AND t.signature_id = s.id AND t.project_id IS NULL
-   AND NOT EXISTS (SELECT 1 FROM signature_attachments x WHERE x.signature_id = s.id AND x.repo_id = sqlc.arg(target_repo_id)::bigint);
+   AND NOT EXISTS (SELECT 1 FROM signature_attachments x WHERE x.signature_id = s.id AND x.repo_id = sqlc.arg(target_repo_id)::bigint)
+   AND (SELECT st.project_anchors FROM signature_settings st WHERE st.id)
+   AND EXISTS (SELECT 1 FROM signature_anchors pa WHERE pa.scope = 'project' AND pa.enabled);
 
 -- name: CopyRecheckMismatch :execrows
 -- Before a copy attaches its sources' signatures in the target: those of the scheme sigstore-bundle that a named key refuted and that the

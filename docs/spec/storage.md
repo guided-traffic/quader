@@ -14875,7 +14875,7 @@ written by the job whose discovery walks the stored items (R-SIG-011). A copy li
 
 | Option | For | Against |
 |---|---|---|
-| (a) The platform copies the unit's source attachments onto the target items in the copy's transaction, with the target's path and package name; the installation's trust row of a checked signature the target's repository held no attachment of goes, and the job `signature-trust` is woken to compute it with the projects that reach it then (chosen) | Every format at once; a promoted, signed version passes the target's gate at once; no byte is read; a project with its own anchors reads its own trust (R-SIG-008) | One more statement per unit |
+| (a) The platform copies the unit's source attachments onto the target items in the copy's transaction, with the target's path and package name; while a project's trust anchor is in force, the installation's trust row of a checked signature the target's repository held no attachment of goes, and the job `signature-trust` is woken to compute it with the projects that reach it then (chosen) | Every format at once; a promoted, signed version passes the target's gate at once; no byte is read; a project with its own anchors reads its own trust (R-SIG-008) | One more statement per unit |
 | (b) Leave it to the signature job's discovery | Nothing to build | The target's items wait for the discovery's next pass over every item (R-SIG-011), which reads the carriers from the object store again; the target's gate refuses the copy meanwhile |
 | (c) Each format copies its own | The format knows its carriers | The same statement in every copier |
 

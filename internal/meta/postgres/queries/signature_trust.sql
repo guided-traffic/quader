@@ -328,10 +328,12 @@ SELECT p.id FROM signatures p
 
 -- name: SignatureTrustForgetHeld :execrows
 -- The installation rows of the checked signatures (valid, no_key) among those held before a further repository attaches them, as
--- SignatureTrustForgetAttached removes them for a detector's batch (R-SIG-008).
+-- SignatureTrustForgetAttached removes them for a detector's batch, and under the same condition (R-SIG-008).
 DELETE FROM signature_trust t
  USING signatures s
- WHERE t.signature_id = s.id AND t.project_id IS NULL AND s.id = ANY(sqlc.arg(ids)::bigint[]) AND s.state IN ('valid', 'no_key');
+ WHERE t.signature_id = s.id AND t.project_id IS NULL AND s.id = ANY(sqlc.arg(ids)::bigint[]) AND s.state IN ('valid', 'no_key')
+   AND (SELECT st.project_anchors FROM signature_settings st WHERE st.id)
+   AND EXISTS (SELECT 1 FROM signature_anchors pa WHERE pa.scope = 'project' AND pa.enabled);
 
 -- name: SignatureCopyPartAttachments :execrows
 -- The attachments of a part-0 row, made for the rows of the object's other parts against the same subject, subject name and publisher
@@ -586,13 +588,16 @@ DELETE FROM signature_trust t
 -- name: SignatureTrustForgetAttached :execrows
 -- Before a batch attaches signatures in a repository: the installation rows of the checked ones (valid, no_key) the repository holds no
 -- attachment of yet (R-SIG-008). SignatureTrustMissing takes them again, and the trust step computes them with the projects that reach them
--- now, so a project that starts to reach a checked signature reads its own trust, not the installation's. A batch that records an
--- attachment again changes nothing.
+-- now, so a project that starts to reach a checked signature reads its own trust, not the installation's. Only a project whose own anchor
+-- applies has a row of its own: while none is in force, the installation's rows stay (Q-SIG-15300). The anchor or the switch that brings the
+-- first one into force raises the epoch, and every row is computed again. A batch that records an attachment again changes nothing.
 DELETE FROM signature_trust t
  USING signatures s
  WHERE t.signature_id = s.id AND t.project_id IS NULL AND s.id = ANY(sqlc.arg(signature_ids)::bigint[])
    AND s.state IN ('valid', 'no_key')
-   AND NOT EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = sqlc.arg(repo_id)::bigint);
+   AND NOT EXISTS (SELECT 1 FROM signature_attachments a WHERE a.signature_id = s.id AND a.repo_id = sqlc.arg(repo_id)::bigint)
+   AND (SELECT st.project_anchors FROM signature_settings st WHERE st.id)
+   AND EXISTS (SELECT 1 FROM signature_anchors pa WHERE pa.scope = 'project' AND pa.enabled);
 
 -- name: SignatureTrustDelete :execrows
 -- Every trust row of the signatures named (an integrity verdict without a trust step).

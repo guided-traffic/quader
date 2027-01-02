@@ -24,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signatures/anchors"
+	"github.com/guided-traffic/quader/internal/signatures/gate"
 	"github.com/guided-traffic/quader/internal/signatures/job"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 )
@@ -123,6 +124,36 @@ func (e *epochEnv) projectRows(id int64) string {
 		JOIN project p ON p.id = t.project_id JOIN signature_settings s ON s.anchor_epoch = t.anchor_epoch WHERE t.signature_id = $1`, id)
 }
 
+// fileItem stores an item of a file of bytes in the repository.
+func (e *epochEnv) fileItem(repo int64) int64 {
+	e.t.Helper()
+	return e.st.Number(`WITH b AS (INSERT INTO blobs (sha256, sha1, md5, sha512, size)
+			SELECT sha256(v), substring(sha512(v) FROM 1 FOR 20), decode(md5(v), 'hex'), sha512(v), octet_length(v) FROM (SELECT 'tool'::bytea AS v) c RETURNING sha256, size)
+		INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size) SELECT $1, 'tool.bin', '', 'file', sha256, size FROM b RETURNING id`, repo)
+}
+
+// record attaches the signature n of npmSignature in the repository as a detector's batch does.
+func (e *epochEnv) record(s *sigstore.Store, n int, repo int64) error {
+	raw := []byte(e.st.Text(`SELECT DISTINCT convert_from(raw, 'UTF8') FROM signature_objects o JOIN signatures s ON s.object_sha256 = o.sha256 WHERE s.subject_name = $1`,
+		"tool@1.0."+strconv.Itoa(n)))
+	b := signatures.Batch{RepoID: repo, Priority: signatures.PriorityFill, Candidates: []signatures.Candidate{{
+		Object:  signatures.Object{SHA256: sha256.Sum256(raw), Scheme: signatures.SchemeNPMRegistry, Raw: raw, Size: int64(len(raw))},
+		Subject: sha256.Sum256([]byte("tool-" + strconv.Itoa(n))), SubjectName: "tool@1.0." + strconv.Itoa(n), Role: "registry",
+		Source: "document", Location: "tool#" + strconv.Itoa(n),
+	}}}
+	return e.db.InTx(context.Background(), func(tx meta.Tx) error { return s.Record(context.Background(), tx, b) })
+}
+
+// reopen is what a copy of the item to the repository target does before it attaches the item's signatures there; it answers the trust rows
+// it removed.
+func reopen(ctx context.Context, tx meta.Tx, source, item, target int64) (int64, error) {
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return 0, errors.New("not a PostgreSQL transaction")
+	}
+	return items.ReopenVerdicts(ctx, q.New(ptx), source, []int64{item}, target)
+}
+
 // TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject: a signature is attached in a repository of a project with an anchor of its
 // own, by a detector's batch or by a copy, while a job that judges the signature has read which projects reach it: a batch of the trust step
 // before and after it holds the signature, or a check; or one that starts while the copy is open. The signature has the project's row once
@@ -135,35 +166,16 @@ func TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject(t *testing.T)
 	e.keyedProject("ops")
 	repo := func(key string) int64 { return e.st.Number(`SELECT id FROM repositories WHERE key = $1`, key) }
 	source, target := repo("files"), repo("ops-files")
-	item := e.st.Number(`WITH b AS (INSERT INTO blobs (sha256, sha1, md5, sha512, size)
-			SELECT sha256(v), substring(sha512(v) FROM 1 FOR 20), decode(md5(v), 'hex'), sha512(v), octet_length(v) FROM (SELECT 'tool'::bytea AS v) c RETURNING sha256, size)
-		INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size) SELECT $1, 'tool.bin', '', 'file', sha256, size FROM b RETURNING id`, source)
+	item := e.fileItem(source)
 
 	// record attaches the signature n of npmSignature as a detector's batch does, copied as a copy of the item that carries it.
-	record := func(n int, _ int64) error {
-		raw := []byte(e.st.Text(`SELECT convert_from(raw, 'UTF8') FROM signature_objects o JOIN signatures s ON s.object_sha256 = o.sha256 WHERE s.subject_name = $1`,
-			"tool@1.0."+strconv.Itoa(n)))
-		b := signatures.Batch{RepoID: target, Priority: signatures.PriorityFill, Candidates: []signatures.Candidate{{
-			Object:  signatures.Object{SHA256: sha256.Sum256(raw), Scheme: signatures.SchemeNPMRegistry, Raw: raw, Size: int64(len(raw))},
-			Subject: sha256.Sum256([]byte("tool-" + strconv.Itoa(n))), SubjectName: "tool@1.0." + strconv.Itoa(n), Role: "registry",
-			Source: "document", Location: "tool#" + strconv.Itoa(n),
-		}}}
-		return e.db.InTx(ctx, func(tx meta.Tx) error { return e.s.Record(ctx, tx, b) })
-	}
-	reopen := func(tx meta.Tx) error {
-		ptx, ok := postgres.Unwrap(tx)
-		if !ok {
-			return errors.New("not a PostgreSQL transaction")
-		}
-		_, err := items.ReopenVerdicts(ctx, q.New(ptx), source, []int64{item}, target)
-		return err
-	}
+	record := func(n int, _ int64) error { return e.record(e.s, n, target) }
 	attach := func(tx meta.Tx, n int, id int64) error {
 		return exec(tx, `INSERT INTO signature_attachments (repo_id, signature_id, location, source) VALUES ($1, $2, $3, 'document')`, target, id, "tool#"+strconv.Itoa(n))
 	}
 	copied := func(n int, id int64) error {
 		return e.db.InTx(ctx, func(tx meta.Tx) error {
-			if err := reopen(tx); err != nil {
+			if _, err := reopen(ctx, tx, source, item, target); err != nil {
 				return err
 			}
 			return attach(tx, n, id)
@@ -201,7 +213,7 @@ func TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject(t *testing.T)
 	e.st.Exec(`UPDATE signature_attachments SET item_id = $1 WHERE signature_id = $2`, item, late)
 	checked := make(chan error, 1)
 	if err := e.db.InTx(ctx, func(tx meta.Tx) error {
-		if err := reopen(tx); err != nil {
+		if _, err := reopen(ctx, tx, source, item, target); err != nil {
 			return err
 		}
 		ended := make(chan struct{})
@@ -297,6 +309,176 @@ func TestR_SIG_008_APartAttachedByACheckIsJudgedForItsProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	judged("a signature whose check ends beside the copy", second)
+	if bad := e.bad.list(); len(bad) > 0 {
+		t.Errorf("statements failed: %v", bad)
+	}
+}
+
+// TestR_SIG_008_AnAttachmentLeavesTheVerdictOfTheInstallation: a checked signature that a detector's batch, a copy or the check of an
+// object of several parts attaches in a further repository keeps its row of the installation, and no trust step is woken, while no project's
+// anchor can apply: there is none, the one there is is switched off, or project anchors are; the gate of the first repository passes as
+// before. Once such an anchor applies, by its creation or by either switch, the trust step judges every signature again and each has the
+// project's row; an attachment then has both rows computed. Integration in process, under a second beside the stack's start, two dozen rows
+// of bytes.
+func TestR_SIG_008_AnAttachmentLeavesTheVerdictOfTheInstallation(t *testing.T) {
+	ctx := context.Background()
+	e := newEpochEnv(t, 0)
+	e.st.Repository("web/files", "local", "generic", `{}`)
+	e.st.RepositoryIn("ops", "ops-files", "local", "generic", `{}`)
+	source, target := e.st.Number(`SELECT id FROM repositories WHERE key = 'files'`), e.st.Number(`SELECT id FROM repositories WHERE key = 'ops-files'`)
+	item := e.fileItem(source)
+	woken := int64(0)
+	s := sigstore.New(sigstore.Options{Runner: e.db, WakeTrust: func(context.Context, meta.Tx) error { woken++; return nil }})
+	attach := func(tx meta.Tx, id int64) error {
+		return exec(tx, `INSERT INTO signature_attachments (repo_id, signature_id, location, source) VALUES ($1, $2, 'tool.sig', 'document')`, target, id)
+	}
+	trust := func() {
+		t.Helper()
+		if err := e.j.RunTrust(ctx, &result{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n := 0
+	signed := func() int64 {
+		n++
+		id := e.npmSignature(n, "SHA256:a", "valid", "", false)
+		e.st.Exec(`UPDATE signature_attachments SET item_id = $1 WHERE signature_id = $2`, item, id)
+		return id
+	}
+	installations := func(id int64) int64 {
+		return e.st.Number(`SELECT count(*) FROM signature_trust WHERE signature_id = $1 AND project_id IS NULL`, id)
+	}
+	// Each road attaches a judged signature in ops for the first time and answers it.
+	roads := []struct {
+		name   string
+		attach func() (int64, error)
+	}{
+		{"a detector's batch", func() (int64, error) {
+			id := signed()
+			trust()
+			return id, e.record(s, n, target)
+		}},
+		{"a copy", func() (int64, error) {
+			id := signed()
+			trust()
+			return id, e.db.InTx(ctx, func(tx meta.Tx) error {
+				forgot, err := reopen(ctx, tx, source, item, target)
+				if err != nil {
+					return err
+				}
+				if forgot > 0 { // where the copy wakes the trust step
+					woken++
+				}
+				return attach(tx, id)
+			})
+		}},
+		{"a check of an object of two parts", func() (int64, error) {
+			first := signed()
+			second := e.st.Number(`INSERT INTO signatures (object_sha256, part, subject_sha256, subject_name, role, state, key_ids, signed_digest, digest_alg, due)
+				SELECT object_sha256, 1, subject_sha256, subject_name, role, state, key_ids, signed_digest, digest_alg, false FROM signatures WHERE id = $1 RETURNING id`, first)
+			e.st.Exec(`INSERT INTO signature_attachments (repo_id, signature_id, location, source)
+				SELECT repo_id, $2, location, source FROM signature_attachments WHERE signature_id = $1`, first, second)
+			trust()
+			return second, e.db.InTx(ctx, func(tx meta.Tx) error {
+				if err := attach(tx, first); err != nil {
+					return err
+				}
+				_, err := s.AddParts(ctx, tx, first, 2)
+				return err
+			})
+		}},
+	}
+	var ids []int64
+	attached := func(when string, kept int64) {
+		t.Helper()
+		for _, r := range roads {
+			woken = 0
+			id, err := r.attach()
+			if err != nil {
+				t.Fatalf("%s, %s: %v", when, r.name, err)
+			}
+			if got := installations(id); got != kept || woken != 1-kept {
+				t.Errorf("%s, %s: %d rows of the installation after %d wake-ups, want %d after %d", when, r.name, got, woken, kept, 1-kept)
+			}
+			ids = append(ids, id)
+		}
+	}
+	judged := func(when string) {
+		t.Helper()
+		trust()
+		for _, id := range ids {
+			if got := e.projectRows(id); got != "ops:untrusted" || installations(id) != 1 {
+				t.Errorf("%s: signature %d has the rows of projects %q and %d of the installation, want ops:untrusted and one", when, id, got, installations(id))
+			}
+		}
+	}
+
+	attached("without a project's anchor", 1)
+
+	// The gate of the first repository, before and after an attachment of a signature the installation trusts.
+	release, err := e.s.CreateAnchor(ctx, admin, signatures.AnchorInput{
+		Scope: anchors.ScopeInstallation, Key: "release", Title: "Release", Kind: anchors.KindPublicKey, Material: publicKeyMaterial(t),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	trusted := signed()
+	e.st.Exec(`UPDATE signatures SET role = 'publisher' WHERE id = $1`, trusted) // a role the gate counts
+	trust()
+	e.st.Exec(`UPDATE signature_trust SET state = 'internal', anchor_ids = ARRAY[$2::bigint] WHERE signature_id = $1`, trusted, release.ID)
+	web, subject := e.st.Text(`SELECT id::text FROM project WHERE key = 'web'`), sha256.Sum256([]byte("tool-"+strconv.Itoa(n)))
+	passes := func(when string) {
+		t.Helper()
+		snap, err := e.s.GateSnapshot(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows, err := e.s.GateRows(ctx, web, []int64{source}, [][32]byte{subject})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := gate.Judge(snap, nil, [][32]byte{subject}, rows, nil, false); got.Outcome != gate.Pass {
+			t.Errorf("%s: the gate of web/files answers %+v, want a pass", when, got)
+		}
+	}
+	passes("judged")
+	if err := e.record(s, n, target); err != nil {
+		t.Fatal(err)
+	}
+	passes("attached in ops/ops-files")
+	ids = append(ids, trusted)
+
+	e.keyedProject("ops")
+	judged("an anchor of the project created")
+	attached("with a project's anchor", 0)
+	judged("attached with a project's anchor")
+
+	on, off := true, false
+	own := e.st.Number(`SELECT id FROM signature_anchors WHERE scope = 'project'`)
+	anchor := func(enabled *bool) {
+		t.Helper()
+		if _, err := e.s.UpdateAnchor(ctx, admin, own, signatures.AnchorPatch{Enabled: enabled}, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	projects := func(allowed bool) {
+		t.Helper()
+		cur, err := e.s.Settings(ctx)
+		if err == nil {
+			_, err = e.s.UpdateSettings(ctx, admin, allowed, cur.Version)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	anchor(&off)
+	attached("with the project's anchor switched off", 1)
+	anchor(&on)
+	judged("the project's anchor switched on")
+	projects(false)
+	attached("with project anchors switched off", 1)
+	projects(true)
+	judged("project anchors switched on")
 	if bad := e.bad.list(); len(bad) > 0 {
 		t.Errorf("statements failed: %v", bad)
 	}

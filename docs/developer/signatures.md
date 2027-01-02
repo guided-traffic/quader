@@ -220,7 +220,10 @@ A batch of `signature-trust` judges first and holds its signatures after that, s
 batch's writes and its hold of the epoch, not for the judgement. What was checked, or reached by another project, between the two is judged
 again under the hold (`applyBatch`); a signature that went or lost its state meanwhile is left out.
 
-What attaches a checked signature holds it from before it deletes the installation's trust row until it commits: a detector's batch by its
+What attaches a checked signature in a further repository deletes the installation's trust row only while a project's anchor is in force
+(`SignatureTrustForgetAttached`, `SignatureTrustForgetHeld`, `CopyForgetTrust`; Q-SIG-15300). It reads that without a lock: the write that
+brings the first anchor into force raises the epoch, and the batch that then judges the signature reads its projects while it holds it. What
+attaches one holds it from before that statement until it commits: a detector's batch by its
 insert (`SignatureInsertRows`), a copy of artifacts by `CopyRecheckMismatch`, after the package rows (`ReopenVerdicts` of
 [copy.go](../../internal/items/copy.go)), the check of an object's first part, which copies its attachments to the others, by
 `SignatureHoldParts` (`AddParts`). A job that judges the signature therefore reads the new attachment, or has written the row that is

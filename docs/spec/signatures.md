@@ -841,7 +841,11 @@ artifact is read again.
   `"stale": true` for it ([H-1175](../security/artifact-signatures.md#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)).
 - **Cost:** measured once on the development machine, a CA anchor's judgement with a chain of three certificates takes about 0.19 ms, an
   OpenPGP anchor's with the certificate's parse about 0.10 ms; a million signatures take a few minutes of one worker's CPU.
-- **What reaches a project** is computed when the trust job runs. A batch that attaches a checked signature (`valid`, `no_key`) in a
+- **What reaches a project** is computed when the trust job runs. An attachment or a copy leaves a verdict of the installation standing
+  while no project's anchor is in force (project anchors are allowed and one of a project is on): no project has a row of its own then
+  ([Q-SIG-15300](#q-sig-15300--an-attachment-leaves-the-installations-verdict-while-no-projects-anchor-is-in-force)). The write that
+  brings one into force raises the epoch, so every row is computed again. While one is in force, a batch that attaches a checked signature
+  (`valid`, `no_key`) in a
   repository that held no attachment of it deletes the signature's installation row in its transaction and wakes the trust job, which
   computes it again with the projects that reach it now (`SignatureTrustForgetAttached`, a copy's `CopyForgetTrust`); until it has run, a
   reader reads the signature as signed by a signer not trusted, never as more. So does a check that copies an object's attachments to its
@@ -887,6 +891,10 @@ Acceptance criteria:
 - Integration in process (area `signatures`, `TestR_SIG_008_AFirstAttachmentBesideAJobIsJudgedForItsProject`, about 1 s, seven rows of
   bytes): a signature attached by a detector's batch or a copy while a trust batch or a check judges it, or made due and checked while the copy
   is open, has the row of the project that now reaches it.
+- Integration in process (area `signatures`, `TestR_SIG_008_AnAttachmentLeavesTheVerdictOfTheInstallation`, under 1 s, two dozen rows of
+  bytes): while there is no project's anchor, the one there is is off or project anchors are off, a signature attached in a further
+  repository by a detector's batch, a copy or a check keeps its row and wakes nothing, and the gate of the first repository passes; once an
+  anchor is created or a switch brings it into force, every signature has the project's row, and one attached then has both computed.
 - Integration in process (area `signatures`, `TestR_SIG_008_APartAttachedByACheckIsJudgedForItsProject`, under 1 s, four rows of bytes): a
   further part of an object that a check attaches in a repository of a project with an anchor of its own has that project's row, also when
   the part's own check ends beside it; the same copy again wakes nothing.
@@ -11215,6 +11223,25 @@ waits for the row of its signature (R-SIG-066, R-SIG-067). The order of the run 
 [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql), `recomputation` of
 [trust.go](../../internal/signatures/job/trust.go), the index of
 [00445](../../internal/meta/postgres/migrations/00445_signature_trust_order.sql).
+
+### Q-SIG-15300 · An attachment leaves the installation's verdict while no project's anchor is in force
+
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until the owner objects.
+
+Context: a project whose own anchors apply has a trust row of its own for each signature it reaches (R-SIG-008). A signature attached in a
+further repository may reach a further project, so its row of the installation goes and the trust job computes both again. Every gate reads
+the installation's row where there is no project's (R-SIG-066).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The row goes only while a project's anchor is in force; else it stays (chosen) | With no anchor of a project in force, the default, an attachment or a copy changes no verdict; two conditions in three statements, no new state | With one in force, an attachment anywhere has the row computed again |
+| (b) The row goes only where the project that is reached has an anchor of its own in force | Only the projects with anchors cost | A repository of `upstream` reaches the projects whose virtual repositories list it, so each attachment reads the reach |
+| (c) The row stays and is marked as due | No verdict is ever missing | A project reads the installation's verdict until the job has run, which can be more than its own says |
+
+**Choice:** (a). The first anchor of a project in force, by its creation or by either switch, raises the epoch, so no signature misses the
+project's row. **Applied in the spec:** R-SIG-012. Code: `SignatureTrustForgetAttached` and `SignatureTrustForgetHeld` of
+[signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql), `CopyForgetTrust` of
+[copy.sql](../../internal/meta/postgres/queries/copy.sql).
 
 ### H-1199 · A client that resolves a range picks a version the gate refuses
 

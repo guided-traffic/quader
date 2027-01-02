@@ -388,7 +388,8 @@ flowchart TD
   and the grade's ([wire_vuln_grades.go](../../internal/app/wire_vuln_grades.go)). A wrapper that only forwards would let a copy pass the
   target unjudged.
 - `copySignatures` of items/copy.go copies a unit's signature attachments onto its target items (`CopySignatureAttachments`), forgets the
-  installation trust rows they may change (`CopyForgetTrust`) and wakes `signature-trust` through `CopySpec.WakeTrust` (Q-STOR-764).
+  installation trust rows they may change while a project's anchor is in force (`CopyForgetTrust`, Q-SIG-15300) and then wakes
+  `signature-trust` through `CopySpec.WakeTrust` (Q-STOR-764).
   Quader's own receipt is not copied (Q-OCI-57110).
 - Properties: `CopyItemProperties` copies user keys with `copyProperties` and the format's own namespace in a version copy (Q-STOR-754).
 - `enqueueCopy` keys the job with `jobs.RequestKey` over the whole `CopyRequest` as `prepareCopy` left it, both ids and the `JobSubject`

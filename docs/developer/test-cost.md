@@ -16209,3 +16209,14 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `signatures` | `TestR_SIG_012_ABatchThatHoldsTheAnchorsFirstCommitsBeforeAChange`, `TestR_SIG_008_TrustRowsGoWithAStateWithoutATrustStep` | 0.6 s and 0.3 s, no replica | one and five signature rows of bytes | the `integration` leg under 1 s |
 
 With 25 formats the same: no test names a format.
+
+## 1100. What a standing verdict of the installation adds (2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `signatures` | `TestR_SIG_008_AnAttachmentLeavesTheVerdictOfTheInstallation` | 0.5 s alone, 3.7 s beside other runs, no replica | two dozen signature rows of bytes, two public keys | the `integration` leg about 1 s |
+| Integration, `files` | the copy of a signed image asks for the kept rows | nothing | nothing | nothing |
+
+With 25 formats the same: no test names a format.

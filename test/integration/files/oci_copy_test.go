@@ -165,13 +165,12 @@ func TestR_OCI_059_ASignedIndexIsPromotedWithItsSignatures(t *testing.T) {
 		WHERE r.key = 'oci-release' AND s.role = 'attestation'`); n != 0 {
 		t.Errorf("the target's signatures hold %d receipts of the source", n)
 	}
-	// The checked signatures now reach the target's project: their installation rows go, and the trust step is woken to compute them
-	// again with the projects that reach them (R-SIG-008).
-	if n := f.count(`SELECT count(*) FROM signature_trust`); n != 0 {
-		t.Errorf("%d trust rows of the installation stayed", n)
+	// No project has an anchor of its own, so the verdicts of the installation stand and no trust step is woken (Q-SIG-15300).
+	if n := f.count(`SELECT count(*) FROM signature_trust`); n != 2 {
+		t.Errorf("%d trust rows of the installation after the copy, want both", n)
 	}
-	if n := f.count(`SELECT count(*) FROM job WHERE kind = 'signature-trust' AND state = 'queued'`); n != 1 {
-		t.Errorf("%d queued signature-trust jobs, want the copy's wake-up", n)
+	if n := f.count(`SELECT count(*) FROM job WHERE kind = 'signature-trust' AND state = 'queued'`); n != 0 {
+		t.Errorf("%d queued signature-trust jobs, want none", n)
 	}
 	if n := f.count(`SELECT count(*) FROM signatures WHERE role = 'registry' AND state = 'invalid' AND due AND attempts = 0`); n != 1 {
 		t.Errorf("%d refuted signatures due again, want the one that reaches the target's project now (Q-SIG-95520)", n)

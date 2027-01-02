@@ -114,7 +114,8 @@ func (s *Store) WriteCheck(ctx context.Context, tx meta.Tx, id int64, scheme str
 // AddParts makes the rows of parts 1 to parts-1 of the object of a part-0 row, against the same subject and subject name, due at the
 // part-0 row's priority, with copies of its attachments (R-SIG-003): the parts a detector could not name. A part there that no key
 // decided is due again when a copy is its first attachment in a remote whose upstream keys its check reads (Q-SIG-81550); a checked part
-// whose copy is its first attachment in a repository loses its installation row and the trust job is woken, as Record does (R-SIG-008).
+// whose copy is its first attachment in a repository loses its installation row and the trust job is woken while a project's anchor is in
+// force, as Record does (R-SIG-008).
 // parts is bounded by signatures.max_per_subject. It answers the rows made.
 func (s *Store) AddParts(ctx context.Context, tx meta.Tx, id int64, parts int) (int64, error) {
 	parts = min(parts, s.o.MaxPerSubject)

@@ -188,8 +188,8 @@ func (s *Store) Record(ctx context.Context, tx meta.Tx, b signatures.Batch) erro
 	if len(cands) == 0 {
 		return nil
 	}
-	// A checked signature attached in a repository that held none of it may reach a project it did not reach before: its installation
-	// row goes, so that the trust step computes it again with the projects that reach it (R-SIG-008).
+	// A checked signature attached in a repository that held none of it may reach a project it did not reach before: while a project's
+	// anchor is in force its installation row goes, so that the trust step computes it again with the projects that reach it (R-SIG-008).
 	forgot, err := qs.SignatureTrustForgetAttached(ctx, q.SignatureTrustForgetAttachedParams{SignatureIds: at.Ids, RepoID: b.RepoID})
 	if err != nil {
 		return err

@@ -1002,8 +1002,8 @@ type copiedRecord struct {
 // copySignatures attaches the signatures of a unit's sources to the target items linked to the same blobs (Q-STOR-764): the target reads
 // the signatures and the verdicts of their checks that the content has, as its signature gate reads those of a publish. Before that
 // ([ReopenVerdicts]) a signature a named key refuted is due again, which the next run of signature-verify takes: a key of the target's
-// project may verify it; and the trust rows of the installation that the target's project may judge otherwise go, and the trust step is
-// woken to compute them again. Only the sources that had an attachment when they were read are asked about.
+// project may verify it; and while a project's anchor is in force the trust rows of the installation that the target's project may judge
+// otherwise go, and the trust step is woken to compute them again. Only the sources that had an attachment when they were read are asked about.
 func copySignatures(ctx context.Context, tx meta.Tx, qs *q.Queries, spec CopySpec, u CopyUnit, sources map[string]copySource, copied []CopiedItem) error {
 	p := q.CopySignatureAttachmentsParams{SourceRepoID: spec.From.ID, TargetRepoID: spec.To.ID}
 	if v := u.Version; v != nil {
