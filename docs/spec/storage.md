@@ -908,6 +908,16 @@ flowchart LR
   A mirror's pass or a background download that finds no room waits 5 s as for a full spool (`spool_busy`, R-REPO-052).
   `quader_remote_staged_fill_bytes` is what the replica has reserved; `quader_remote_staged_fill_refusals_total{reason}` counts the
   refusals (`replica`, `caller`, `too_large`), each reason logged once a minute with the caller, the sizes and the bound.
+- **A part the object store does not take ends the staging, not the transfer**
+  ([Q-REPO-15340](repositories-and-proxy.md#q-repo-15340--a-miss-a-full-object-store-does-not-take-reaches-its-client-whole)): the fill
+  reads the body to its end, through the same hashes and bounds, and hands on its digests, marked as not stored (`Fill.Unstored`).
+
+  | | Full | Unavailable |
+  |---|---|---|
+  | The stage | aborted at once, a continued one too | kept for the next fill, unless the body was then refused (its digest, the format's hook, the gate): that one is aborted |
+  | The store is asked for that | before the rest of the body | after the client has the body, which waits for no answer of a store that gives none |
+  | A client reads the file while it arrives | has it whole and verified, unstored | the same |
+  | Nobody reads it: a background fill, a held file, one of unknown length, a fill that continues a stage | ends at the part, `507 quota_exceeded` | ends at the part, `503 object_store_unavailable` |
 - **The spool's refusal** of R-STOR-114 (a body larger than the whole budget) applies to a fill of at most one part only, so the chart's
   spools of 18 GiB and 3 GiB fill a 50 GB file. It narrows
   [H-2926](#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it) to the fills that stay in the spool.
@@ -972,6 +982,12 @@ Acceptance criteria — "large" is a declared size and a few streamed parts, nev
   staged with the body's digests and committed as the body, leaving no staging object and no row; bodies of 0, 9 and 16 bytes are
   spooled; a body shorter or longer than its `Content-Length`, one the upstream cuts and a staged fill closed before its commit leave
   nothing staged.
+- Unit (`internal/uploads`, milliseconds, `TestR_STOR_118_APartTheStoreDoesNotTakeEndsTheStagingNotTheBody`,
+  `…ABodyReadOnIsHeldToItsLength`, `…AFillNobodyReadsEndsAtTheRefusedPart`, `…TheBodyWaitsForNoAbortOfAStoreThatDoesNotAnswer`;
+  `internal/proxy`, `…AStagedFileAPartOfWhichIsRefusedReachesItsClientWhole`): a store that refuses the multipart upload, the first part,
+  the second part or the tail of a body of two and a half parts leaves the fill all digests of the body; a full one holds no part and no
+  open row afterwards, after an outage the next fill goes on behind the recorded parts of an accepted body, and nothing is left of a
+  refused one; a body longer or shorter than announced is refused as any other.
 - Unit (`internal/proxy`, milliseconds, `TestR_STOR_118_AFillAboveOnePartIsAdmittedPastTheSpool`): with a stager, a declared 49 GB is
   admitted on a spool of 1 GiB, also with a hook that reads size and digests alone; one part larger than the spool, a hook that reads the
   body (streamed or not) and a replica without a stager are refused.

@@ -16554,7 +16554,8 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/proxy` | nine cases of `full_store_test.go`: artifacts, documents new and stored with the charge of their readers, a body of unknown length, a ranged request, a background fill, the gate, a quota; one row in the cases of R-OPS-049 and R-BAS-059 | 0.1 s together | bodies of up to 400 KB in process | none measurable |
+| Unit, `internal/proxy` | eleven cases of `full_store_test.go`: artifacts, staged ones with and without a window, documents new and stored with the charge of their readers, a body of unknown length, a ranged request, background fills, the gate, a quota; one row in the cases of R-OPS-049 and R-BAS-059 | 0.15 s together | bodies of up to 400 KB in process | none measurable |
+| Unit, `internal/uploads` | four cases of `unstored_test.go`: a write refused at four places, by a full and an unavailable store, of a body accepted and refused; an abort that does not answer | 0.07 s together | bodies of up to 8 KB | none measurable |
 | Unit, `internal/formathost` | `TestR_STOR_036_ACopyOfAFileAFullStoreRefusedRepeats` | under 0.01 s | none | none measurable |
 | Integration, `debremote` | `TestR_DEB_019_R_DEB_021_AChangedReleaseAndIndexOnAFullStoreAnswerTheStoredOnes`: a proxy in front of the stack's store refuses the writes | 6.9 s, most of it the installation | documents of up to 7 KB | the leg of `debremote` 7 s |
 

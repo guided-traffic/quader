@@ -266,6 +266,7 @@ func (f *fetcher) ingestStaged(ctx context.Context, body io.Reader, resp *http.R
 		Path: f.rq.Path, Declared: resp.ContentLength, Facts: f.stageFacts(resp),
 		Refused:  func(err error) bool { return errors.Is(err, errTooLargeBody) },
 		Recorded: func(n int64) { AttemptLogOf(ctx).staged(n); f.transfer.keep(n) },
+		ReadOn:   f.tee != nil || f.arriving != nil, // a client reads the body, from the fetch or from its window (Q-REPO-15340)
 	}
 	var (
 		fill stagedFill

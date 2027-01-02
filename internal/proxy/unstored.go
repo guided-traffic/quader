@@ -59,9 +59,9 @@ func (f *fetcher) logUnstored(what string, cause error) {
 	f.e.log.Warn("the object store is "+why+": "+what+" and not stored", "repo", f.rq.Remote.Repo.Name)
 }
 
-// notTaken ends the fetch of a verified and inspected body sp that the object store did not take for cause; staged says that its bytes are
-// not in the spool.
-func (f *fetcher) notTaken(ctx context.Context, sp *items.Spooled, resp *http.Response, staged bool, early earlyTail, cause error) flightResult {
+// notTaken ends the fetch of a verified and inspected body sp that the object store did not take for cause; fill is the staged
+// fill that read it, whose bytes are not in the spool, nil for none. The stage of an accepted body stays for the next fill (R-STOR-118).
+func (f *fetcher) notTaken(ctx context.Context, sp *items.Spooled, resp *http.Response, fill stagedFill, early earlyTail, cause error) flightResult {
 	if f.rq.background() && object.IsFull(cause) {
 		return flightResult{unstored: cause}
 	}
@@ -70,10 +70,13 @@ func (f *fetcher) notTaken(ctx context.Context, sp *items.Spooled, resp *http.Re
 	if refused := f.unstoredRefusal(ctx, sp, early); refused != nil {
 		return flightResult{err: refused, status: resp.StatusCode}
 	}
+	if fill != nil {
+		defer fill.Keep() // last, when every client has its bytes: a store that does not answer takes its time
+	}
 	f.arriving.release(sp.SHA256, true)
 	f.arriving.settle(f.unstored(sp.Digests), cause)
 	tee := f.tee
-	if staged && tee == nil {
+	if fill != nil && tee == nil {
 		// Its bytes are in no spool: whoever reads the window ends from there, and everybody else gets the store's error.
 		if f.leaderReads {
 			f.logUnstored("an artifact is streamed", cause)

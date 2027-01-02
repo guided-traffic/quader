@@ -818,6 +818,8 @@ func (f *fetcher) bodyFailure(ctx context.Context, err error, idle *atomic.Bool)
 		return f.stagedRefused(ctx, full)
 	case errors.Is(err, blob.ErrBeyondSpool):
 		return f.refuse(ctx, beyondSpool(err), [32]byte{}, 0)
+	case f.rq.background() && object.IsFull(err):
+		return flightResult{unstored: err} // as at the commit ([fetcher.notTaken]): a client that joined fetches for itself
 	case f.rq.background() && errors.Is(err, blob.ErrSpoolFull):
 		// The spool refused admission (R-STOR-004): the pass repeats the item after 5 s (R-REPO-052).
 		return flightResult{own: &BackgroundWait{Reason: WaitSpoolBusy, After: spoolBusyWait}}

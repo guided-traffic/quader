@@ -32,6 +32,10 @@ type Stager interface {
 // stagedFill is what a fetch does with what the stager made of its body; *uploads.Fill is one.
 type stagedFill interface {
 	Staged() bool
+	// Unstored is the object store's error for a part it did not take of a body that was read to its end all the same, nil for none.
+	Unstored() error
+	// Keep leaves the stage of an unstored fill, whose body was accepted, to the next fill of the item; without it, Close aborts it.
+	Keep()
 	Spooled() *blob.Spooled
 	Commit(ctx context.Context, commit uploads.CommitFunc) error
 	Close() error
@@ -161,9 +165,12 @@ func (f *fetcher) stagedFailure(err error) error {
 
 // commitStaged finalizes a staged fill: the item commit of spec runs on the staged blob, and the end of the fill's session is written in
 // its transaction after spec's own Extra (R-STOR-118). It returns what the item commit returned; the staged blob stays while the commit is
-// repeated ([commitInspected]).
+// repeated ([commitInspected]). A fill the object store did not take has nothing to commit: its error is the answer.
 func commitStaged(ctx context.Context, its ItemStore, fill stagedFill, rq Request, spec items.CommitSpec) (items.CommitResult, error) {
 	var out items.CommitResult
+	if err := fill.Unstored(); err != nil {
+		return out, err
+	}
 	extra, hashed := spec.Extra, spec.Spooled
 	err := fill.Commit(ctx, func(ctx context.Context, staged *blob.Spooled, markDone func(context.Context, meta.Tx, int64) error) error {
 		spec.Spooled = staged

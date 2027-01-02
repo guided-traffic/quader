@@ -3,20 +3,24 @@ package proxy
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/uploads"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -59,6 +63,7 @@ func (w *largeWorld) miss(path string, with func(*Request, *http.Request)) misse
 		with(&rq, r)
 	}
 	cw := &clientWriter{header: http.Header{}}
+	w.reader = cw
 	ctx := WithAttemptLog(context.Background())
 	m.log = AttemptLogOf(ctx)
 	func() {
@@ -348,5 +353,151 @@ func TestR_REPO_025_ABackgroundFillOnAFullStoreIsNotRepeated(t *testing.T) {
 	<-ended
 	if failure == nil || failure.Code != errs.CodeQuotaExceeded || strings.Contains(failure.Detail, "client") {
 		t.Fatalf("the download is recorded with %+v, want the store's refusal, which names no client", failure)
+	}
+}
+
+// unstoredFill is a staged fill whose body was read to its end past a part the object store did not take for err.
+type unstoredFill struct {
+	hashedFill
+	err  error
+	kept bool
+	ends *stageEnds
+}
+
+func (f *unstoredFill) Unstored() error                                  { return f.err }
+func (f *unstoredFill) Commit(context.Context, uploads.CommitFunc) error { return f.err }
+func (f *unstoredFill) Keep()                                            { f.ends.keeping(); f.kept = true }
+
+func (f *unstoredFill) Close() error { f.ends.kept <- f.kept; return nil }
+
+// stageEnds is what became of the stages of a world's unstored fills: whether each was kept when it was closed, in their order. keeping
+// runs while one is being kept, and begun once the first part has arrived, before the one the store refuses.
+type stageEnds struct {
+	kept           chan bool
+	keeping, begun func()
+}
+
+// stagesRefused makes w stage files above 64 KiB, with a window of window bytes, in a store that refuses the second part for refused, as
+// [uploads.Service.StageFill] then ends.
+func (w *largeWorld) stagesRefused(window int64, refused error) *stageEnds {
+	ends := &stageEnds{kept: make(chan bool, 16), keeping: func() {}, begun: func() {}}
+	w.e.o.Spool, w.e.o.Config.StagedFills.ReadWindow = w.items.spool, config.ByteSize(window)
+	w.e.o.Stager = windowStager{partStager{part: 64 << 10}, nil}
+	w.e.stageFill = func(_ context.Context, body io.Reader, o uploads.FillOptions) (stagedFill, error) {
+		h := blob.NewHasher()
+		if _, err := io.CopyN(h, body, 64<<10); err != nil {
+			return nil, err
+		}
+		ends.begun()
+		if _, err := io.CopyN(h, body, 64<<10); err != nil {
+			return nil, err
+		}
+		if !o.ReadOn {
+			return nil, refused
+		}
+		if _, err := io.Copy(h, body); err != nil {
+			return nil, err
+		}
+		return &unstoredFill{hashedFill: hashedFill{blob.Hashed(h.Digests())}, err: refused, ends: ends}, nil
+	}
+	return ends
+}
+
+// A file above one part goes on to its client when a part is refused: written by the fetch, or read from the window. The gate decides
+// before the last bytes leave, also where the address fixes the digest; a part is answered from the window, and without one, as a held
+// file, by the store's own error before its first byte. The stage stays for the next fill only of a body that passed, and is seen to once the
+// client has all of it, since a store that does not answer takes its time; one refused for its digest or by the gate is left to be aborted.
+func TestR_STOR_118_AStagedFileAPartOfWhichIsRefusedReachesItsClientWhole(t *testing.T) {
+	sum := sha256.Sum256(bodyOf(fullBig))
+	infected := errs.E(errs.Forbidden, errs.CodeMalwareFound, "The digest is known infected.")
+	for name, refused := range storeErrors() {
+		for _, window := range []int64{0, 128 << 10} {
+			w := newFullWorld(t)
+			ends := w.stagesRefused(window, refused)
+			ends.keeping = func() {
+				waitFor(t, func() bool { n, _ := w.reader.got(); return n == fullBig })
+			}
+			var failure *remotecuration.Failure
+			w.e.o.Downloads = endingTracker{func(_ string, f *remotecuration.Failure) { failure = f }}
+			for _, fixed := range []bool{false, true} {
+				with := func(gate error) func(*Request, *http.Request) {
+					return func(rq *Request, _ *http.Request) {
+						if fixed {
+							rq.Expected, rq.DigestFixed, rq.AlwaysVerify = Digests{SHA256: sum[:]}, true, true
+						}
+						rq.BodyGate = func(context.Context, [32]byte) error { return gate }
+					}
+				}
+				m := w.miss("pkg/a.tgz", with(nil))
+				if m.got != fullBig || m.err != nil || m.cut != nil || !errors.Is(m.log.Unstored(), refused) {
+					t.Errorf("the store %s, a window of %d: %d of %d bytes (error %v, cut by %v, unstored for %v)", name, window, m.got, fullBig, m.err, m.cut, m.log.Unstored())
+				}
+				if !<-ends.kept {
+					t.Errorf("the store %s, a window of %d: the stage of an accepted body is not kept", name, window)
+				}
+				if want, _ := errs.As(refused); failure == nil || failure.Code != want.Code || !strings.Contains(failure.Detail, "went to its client unstored.") {
+					t.Errorf("the store %s, a window of %d: recorded with %+v", name, window, failure)
+				}
+				m = w.miss("pkg/a.tgz", with(infected))
+				if m.got > fullBig-withheldTail || errs.KindOf(errors.Join(m.err, m.cut)) != errs.Forbidden {
+					t.Errorf("infected, the store %s, a window of %d: %d bytes, error %v, cut by %v", name, window, m.got, m.err, m.cut)
+				}
+				if <-ends.kept {
+					t.Errorf("infected, the store %s, a window of %d: the stage is kept", name, window)
+				}
+			}
+			m := w.miss("pkg/a.tgz", func(rq *Request, _ *http.Request) {
+				other := sha256.Sum256(nil)
+				rq.Expected, rq.DigestFixed, rq.AlwaysVerify = Digests{SHA256: other[:]}, true, true
+			})
+			if m.got > fullBig-withheldTail || errs.KindOf(errors.Join(m.err, m.cut)) != errs.UpstreamFailed || <-ends.kept {
+				t.Errorf("another digest, the store %s, a window of %d: %d bytes, error %v, cut by %v; want a refusal and no stage kept", name, window, m.got, m.err, m.cut)
+			}
+			ends.keeping = func() {}
+			for what, with := range map[string]func(*Request, *http.Request){
+				"a part": func(rq *Request, r *http.Request) {
+					r.Header.Set("Range", "bytes=0-999")
+					rq.Arriving = arrivingAnswer(r)
+				},
+				"a held file": func(rq *Request, _ *http.Request) { rq.HoldFill = true },
+			} {
+				ends.begun = func() {}
+				if what == "a part" && window > 0 { // who comes after the window has passed gets the store's error
+					ends.begun = func() {
+						waitFor(t, func() bool { n, _ := w.reader.got(); return n == 1000 })
+					}
+				}
+				m := w.miss("pkg/a.tgz", with)
+				if what == "a part" && window > 0 {
+					<-ends.kept // the stage has ended, so its hook asks this reader alone
+					if m.got != 1000 || m.err != nil || m.cut != nil {
+						t.Errorf("a part from the window, the store %s: %d bytes, error %v, cut by %v", name, m.got, m.err, m.cut)
+					}
+					continue
+				}
+				got, _ := errs.As(m.err)
+				if want, _ := errs.As(refused); m.got != 0 || got == nil || got.Code != want.Code || got.RetryAfter != want.RetryAfter {
+					t.Errorf("%s, the store %s, a window of %d: %d bytes and %v, want none and the store's error", what, name, window, m.got, m.err)
+				}
+			}
+		}
+	}
+}
+
+// A background fill of a file above one part ends at the part a full store refuses: the flight keeps no failure, so a client that waited
+// fetches for itself. A client's fill nobody reads ends with the store's error.
+func TestR_REPO_025_ABackgroundFillEndsAtThePartAFullStoreRefuses(t *testing.T) {
+	w, refused := newFullWorld(t), storeFull()
+	w.stagesRefused(0, refused)
+	rq := w.artifact("pkg/a.tgz")
+	rq.Priority, rq.Ceiling = PriorityBackground, 1
+	if _, err := w.e.Fill(context.Background(), rq); !object.IsFull(err) {
+		t.Errorf("the background fill ended with %v", err)
+	}
+	if res := (&fetcher{e: w.e, rq: rq}).bodyFailure(context.Background(), refused, new(atomic.Bool)); res.err != nil || res.unstored == nil || res.sent {
+		t.Errorf("a background fill's flight ends %+v", res)
+	}
+	if res := (&fetcher{e: w.e, rq: w.artifact("pkg/a.tgz")}).bodyFailure(context.Background(), refused, new(atomic.Bool)); !object.IsFull(res.err) {
+		t.Errorf("a client's flight ends %+v", res)
 	}
 }

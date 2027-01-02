@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -62,6 +63,10 @@ type FillOptions struct {
 	Caller string
 	// Recorded is told the bytes of every part recorded for a later fill to go on from; it is not called without Facts.
 	Recorded func(n int64)
+	// ReadOn says that somebody reads the body while it arrives, so a write the object store does not take ends the staging and not the
+	// body: the fill reads it to its end and is [Fill.Unstored]. Without it, of a body of unknown length and of a fill that continues a
+	// stage, whose first bytes nobody reads, such a write ends the fill with the store's error.
+	ReadOn bool
 }
 
 // record is Recorded of a fill that can be continued, else nil.
@@ -231,7 +236,8 @@ type eofReader struct{}
 func (eofReader) Read([]byte) (int, error) { return 0, io.EOF }
 
 // cutFill ends a fill that failed with err: one that lost its claim leaves the stage to the fill that took it; one that can be continued
-// and has recorded a part gives its claim back and keeps it, the error then a [*CutError]; any other is aborted.
+// and has recorded a part gives its claim back and keeps it, the error then a [*CutError]; any other is aborted, and so is every one a
+// full store refused: its parts hold room there, and the next fill could not go on either.
 func (s *Service) cutFill(ctx context.Context, id uuid.UUID, writer string, o FillOptions, err error) error {
 	if errors.Is(err, errLostClaim) {
 		return errs.E(errs.Unavailable, errs.CodeUnavailable, "The fill lost its hold on the staged file; retry.", errs.WithRetryAfter(time.Second), errs.WithCause(err))
@@ -239,7 +245,7 @@ func (s *Service) cutFill(ctx context.Context, id uuid.UUID, writer string, o Fi
 	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
 	defer cancel()
 	lost := blob.IsNoSuchUpload(err)
-	if o.Facts != nil && !lost && !refusesFile(err, o) {
+	if o.Facts != nil && !lost && !object.IsFull(err) && !refusesFile(err, o) {
 		r, found, gerr := s.rows.get(cctx, id, s.fillAge)
 		if gerr != nil || (found && r.State != StateAborted && r.Received > 0) {
 			s.release(cctx, id, writer)

@@ -137,6 +137,7 @@ type largeWorld struct {
 	items  *spoolingItems
 	sig    *raised
 	runner *txCounter
+	reader *clientWriter // of the latest [largeWorld.miss]
 }
 
 func newLargeWorld(t *testing.T, handler http.HandlerFunc) *largeWorld {

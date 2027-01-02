@@ -297,7 +297,8 @@ func (s *Service) stream(ctx context.Context, p pin, r row, writer string, body 
 		pt, created, serr := s.sendPart(ctx, p, r.ID, uploadID, number, part, int64(number-1)*r.PartSize, nil, s.renewer(r, writer))
 		_ = part.Close()
 		if serr != nil {
-			return streamed{}, serr
+			s.abortUpload(ctx, p, r.ID, created)
+			return streamed{}, notTaken(serr, h)
 		}
 		if err := s.fault("append.part_uploaded"); err != nil {
 			return streamed{}, err
@@ -376,7 +377,7 @@ func (s *Service) endOfBody(ctx context.Context, p pin, r row, writer string, h 
 			return streamed{}, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(terr))
 		}
 		if err := p.objects().Put(ctx, key, body, size, sum, nil); err != nil {
-			return streamed{}, s.writeRefused(p, err, size)
+			return streamed{}, notTaken(s.writeRefused(p, err, size), h)
 		}
 		out.newObjects = []string{key}
 		out.e.Segments = sealed
@@ -458,8 +459,9 @@ func (s *Service) partDeadline() time.Duration { return s.cfg.WriterLease - s.cf
 
 // sendPart sends a full segment as the part with the given number, whose plain bytes start at the session offset offset; on an
 // encrypted connection as its data segments, with the final segment after them when final is set (R-STOR-081). The multipart upload is
-// created here, with the first part, and its id returned as created for the record. With renew the claim is extended right before the
-// upload, and a request that lost it sends nothing (errLostClaim); a finalize that took the short claim of its step has just done that.
+// created here, with the first part, and its id returned as created: for the record, or beside an error for the caller to abort, since
+// nothing records it (abortUpload; the sweep is the second line). With renew the claim is extended right before the upload, and a request
+// that lost it sends nothing (errLostClaim); a finalize that took the short claim of its step has just done that.
 func (s *Service) sendPart(ctx context.Context, p pin, id uuid.UUID, uploadID string, number int, seg *blob.Spooled, offset int64, final *blobcrypt.Final, renew func(context.Context) error) (sent part, created string, err error) {
 	// The claim is checked before anything is created: a request that lost it creates no upload that nobody would record or abort.
 	if renew != nil {
@@ -473,27 +475,21 @@ func (s *Service) sendPart(ctx context.Context, p pin, id uuid.UUID, uploadID st
 			return part{}, "", s.writeRefused(p, err, 0)
 		}
 		uploadID = created
-		defer func() {
-			if err != nil { // nothing records the upload that was just created: it is aborted here, the sweep is the second line
-				s.abortUpload(ctx, p, id, created)
-				created = ""
-			}
-		}()
 		if renew != nil { // the lease starts again after the creation
 			if err = renew(ctx); err != nil {
-				return part{}, "", err
+				return part{}, created, err
 			}
 		}
 	}
 	body, size, sum, stored, sealed, err := p.partBody(seg, offset, final)
 	if err != nil {
-		return part{}, "", errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
+		return part{}, created, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
 	}
 	pctx, cancel := context.WithTimeout(ctx, s.partDeadline())
 	defer cancel()
 	up, err := p.objects().UploadPart(pctx, p.dataKey(id), uploadID, number, body, size, sum)
 	if err != nil {
-		return part{}, "", s.writeRefused(p, err, size)
+		return part{}, created, s.writeRefused(p, err, size)
 	}
 	sent = part{Number: number, ETag: up.ETag, StoredSize: size, StoredSHA256: stored, Segments: sealed}
 	if seg != nil {

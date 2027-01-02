@@ -577,7 +577,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		}
 	}
 	if tailFree(rq) {
-		f.arriving.release(sp.SHA256, false)
+		f.arriving.release(sp.SHA256, fill != nil && fill.Unstored() != nil)
 	}
 	early := f.tailAtVerification(ctx, tee, sp)
 	var changed [32]byte
@@ -602,7 +602,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	case errors.Is(err, errDigestChanged):
 		return f.digestChanged(ctx, sp, changed)
 	case blob.NotTaken(err):
-		return f.notTaken(ctx, sp, resp, fill != nil, early, err)
+		return f.notTaken(ctx, sp, resp, fill, early, err)
 	case err != nil:
 		return flightResult{err: err}
 	}

@@ -113,6 +113,8 @@ type onceStaged struct {
 	commits int
 }
 
+func (f *onceStaged) Unstored() error { return nil }
+
 func (f *onceStaged) Commit(ctx context.Context, commit uploads.CommitFunc) error {
 	f.commits++
 	return commit(ctx, f.blob, nil)

@@ -39,10 +39,19 @@ type Fill struct {
 	ended  bool
 	// keep says that the stage stays for a later fill when the commit is cut (Q-STOR-851).
 	keep bool
+	// unstored is the object store's error for which a fill read to its end is not stored.
+	unstored error
+	// undo and keepStage are the ends of an unstored fill's stage: undo aborts the multipart upload no record names, before either end, and
+	// keepStage leaves the recorded parts to the next fill ([Fill.Keep]). nil for a fill that is stored.
+	undo, keepStage func()
 }
 
 // Staged says that the body is in the object store, not in the spool.
 func (f *Fill) Staged() bool { return f.spooled == nil }
+
+// Unstored is the object store's error for a part it did not take of a body that was read to its end ([FillOptions].ReadOn), nil for none.
+// Such a fill has the digests of the whole body and nothing to commit. The stage an outage left it is the caller's to keep ([Fill.Keep]).
+func (f *Fill) Unstored() error { return f.unstored }
 
 // Spooled is the body as the fetch reads it: the spooled body of a fill of at most one part; for a staged one its digests and size
 // alone ([blob.Hashed]), which cannot be read and are never committed themselves.
@@ -61,6 +70,9 @@ func (f *Fill) Spooled() *blob.Spooled {
 func (f *Fill) Commit(ctx context.Context, commit CommitFunc) error {
 	if !f.Staged() {
 		return errs.E(errs.Internal, errs.CodeInternal, "A fill of one part is committed from the spool.")
+	}
+	if f.unstored != nil {
+		return f.unstored
 	}
 	if f.ended {
 		return errs.E(errs.Internal, errs.CodeInternal, "The staged fill has ended.")
@@ -89,7 +101,8 @@ func (f *Fill) Commit(ctx context.Context, commit CommitFunc) error {
 }
 
 // Close returns the spool's budget of a fill of at most one part, and aborts a staged fill that was not committed and removes what it
-// staged, with a context of its own: the fetch's may be what ended.
+// staged, with a context of its own: the fetch's may be what ended. So it does with the stage of an unstored fill that is not kept: the
+// body was refused, and the next fill would only bring it again.
 func (f *Fill) Close() error {
 	if f.spooled != nil {
 		return f.spooled.Close()
@@ -98,6 +111,9 @@ func (f *Fill) Close() error {
 		return nil
 	}
 	f.ended = true
+	if f.undo != nil {
+		f.undo()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
 	defer cancel()
 	f.s.abortFill(ctx, f.id)
@@ -119,7 +135,8 @@ func (s *Service) abortFill(ctx context.Context, id uuid.UUID) {
 // StageFill reads a remote's fill for the repository repo (R-STOR-118). o.Path names the item, for the row; o.Declared is the body's
 // announced length, -1 when unknown. A body of at most one part (storage.uploads.part_size) stays in the spool, with every digest; a
 // longer one is staged, and the spool holds one part of it at a time. Either way the caller verifies the digests before it commits, and
-// closes the result. A body that is longer than its declared length aborts what was staged; so does every other failure of a fill without
+// closes the result. Where somebody reads the body meanwhile (o.ReadOn), a part the object store does not take ends the staging alone, and
+// the result is [Fill.Unstored]. A body that is longer than its declared length aborts what was staged; so does every other failure of a fill without
 // facts. One with facts (o.Facts) that is cut keeps its recorded parts for the next fill of the item, and the error is a [*CutError]. The
 // parts of a staged fill count on the spool's budget alone here: its caller's share is the fetch's to hold ([blob.PartHold]).
 func (s *Service) StageFill(ctx context.Context, repo int64, body io.Reader, o FillOptions) (*Fill, error) {
@@ -165,6 +182,13 @@ func (s *Service) StageFill(ctx context.Context, repo int64, body io.Reader, o F
 	}
 	writer := uuid.New().String()
 	d, err := s.stageFirst(ctx, r, writer, h, first, br, o)
+	if refused := (*notTakenError)(nil); errors.As(err, &refused) {
+		if o.ReadOn && o.Declared >= 0 {
+			_ = first.Close()
+			return s.readOn(ctx, r, writer, refused, br, o)
+		}
+		refused.abort()
+	}
 	if err != nil {
 		return nil, s.cutFill(ctx, r.ID, writer, o, err)
 	}
@@ -187,11 +211,16 @@ func (s *Service) stageFirst(ctx context.Context, r row, writer string, h *hashe
 		p, err = s.withCrypt(p, r)
 	}
 	if err != nil {
-		return blob.Digests{}, err
+		return blob.Digests{}, notTaken(err, h)
 	}
 	defer p.close()
 	pt, created, err := s.sendPart(ctx, p, r.ID, "", 1, first, 0, nil, s.renewer(r, writer))
 	if err != nil {
+		undo := func() { s.abortUpload(ctx, p, r.ID, created) }
+		if blob.NotTaken(err) {
+			return blob.Digests{}, &notTakenError{error: err, h: h, undo: undo}
+		}
+		undo()
 		return blob.Digests{}, err
 	}
 	hs, err := h.marshal()
@@ -227,11 +256,8 @@ func (s *Service) stageRest(ctx context.Context, p pin, r row, writer string, re
 		return blob.Digests{}, err
 	}
 	d := res.h.digests()
-	if err := lengthOf(o.Declared, d.Size); err != nil {
+	if err := wholeBody(o.Declared, d.Size); err != nil {
 		s.removeObjects(ctx, p, res.newObjects) // nothing records the tail of a body of another length
-		if d.Size < o.Declared {
-			err = &shortBody{err}
-		}
 		return blob.Digests{}, err
 	}
 	e := res.e // unchanged when the body ended with a recorded part: the row records its end alone
@@ -288,6 +314,15 @@ func lengthOf(declared, got int64) error {
 	return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError,
 		"The upstream body has "+strconv.FormatInt(got, 10)+" bytes, its Content-Length announced "+strconv.FormatInt(declared, 10)+".",
 		errs.WithCause(fmt.Errorf("%w: %d of %d bytes", blob.ErrLengthMismatch, got, declared)))
+}
+
+// wholeBody is [lengthOf] for a staged body, which one that ended short may still be continued behind ([shortBody]).
+func wholeBody(declared, got int64) error {
+	err := lengthOf(declared, got)
+	if err != nil && got < declared {
+		return &shortBody{err}
+	}
+	return err
 }
 
 // fillBinding is the item's path as the row's binding, cut to the column's bound at a character boundary: it names the fill for an

@@ -54,6 +54,8 @@ type hashedFill struct{ sp *blob.Spooled }
 
 func (hashedFill) Staged() bool             { return true }
 func (f hashedFill) Spooled() *blob.Spooled { return f.sp }
+func (hashedFill) Unstored() error          { return nil }
+func (hashedFill) Keep()                    {}
 func (hashedFill) Close() error             { return nil }
 func (f hashedFill) Commit(ctx context.Context, commit uploads.CommitFunc) error {
 	return commit(ctx, f.sp, nil)
