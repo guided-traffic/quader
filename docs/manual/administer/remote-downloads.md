@@ -15,16 +15,14 @@ On the tab **Upstream** ([Curating a remote repository](../security/remote-curat
 | **Download for examination**, the same for a version not delivered | Stored and scanned, not served; **Discard** removes it |
 | **Download every version…** of a package | The versions of a range: **From version**, **Up to version** (**included** or **below it**), **Include pre-releases**, **At most this many versions** |
 | **Download this sub-section…** of a level | The packages of a Debian architecture, an npm scope of the public registry, or an image or Galaxy namespace |
-| **Read the index** of a Debian suite, component or architecture, an RPM root or an Alpine directory; **Read another root** or **Read another directory** for one not listed | No package: the level's signed index, so lookup and search find its packages. Charged to you, as an `apt update`, `dnf makecache` or `apk update`; the tab shows its progress ([Debian (APT)](../formats/apt-packages.md#search-the-upstream)) and marks an unread root or directory **not read yet** |
-| A lookup on a Debian, RPM or Alpine remote | No package: the unread indexes the remote names, one after the other, past one that fails, until one lists the package; at once for a lookup you type, after **Read the package index of …** for one opened from a link. Charged to you |
-| **Try again** at a read that failed | A failed read waits an hour; **Try again** starts it now. Charged to you |
+| **Read the index** of a Debian suite, component or architecture, an RPM root or an Alpine directory; **Read another root** or **Read another directory** for one not listed | No package: the level's signed index, so lookup and search find its packages. Charged to you ([Debian (APT)](../formats/apt-packages.md#search-the-upstream)). A failed read waits an hour; **Try again** starts it now |
+| A lookup on a Debian, RPM or Alpine remote | No package: the unread indexes the remote names, in turn, until one lists the package; for a lookup opened from a link after **Read the package index of …**. Charged to you |
 
 **Cache** says for a day why a download failed; **Details** opens its row on the tab **Downloads**. **Size** says "about" for a rounded size.
 
 Bulk downloads preview versions, bytes, what is stored and what is not delivered, under bounds you may lower. A range follows
-the format's version order; a tag such as `latest` lies outside it. Pre-releases, marked **Pre-release** by the format's rule (PyPI
-`2.0rc1`) or by Open VSX's flag, are left out unless you tick **Include pre-releases**; the preview counts them. A failed preview shows
-its stages.
+the format's version order; a tag such as `latest` lies outside it. Pre-releases are left out unless you tick **Include pre-releases**; the
+preview counts them.
 
 Every download is a row of the repository's queue. One you start of a delivered version is charged to you; the rest is system work.
 What the rules do not deliver is kept for examination and removed after the repository's days (30 unless changed), or at once on a
@@ -66,7 +64,7 @@ A client that asks about one version likely pulls it next, so the remote downloa
 | Every other format | A `HEAD` of a package file (`.deb`, `.rpm`, `.apk`, chart, `.crate`, archive, `.gem`, conda file, provider zip, generic file) | That file |
 
 A request for a whole package or an index (`npm install`, `apt-get update`) starts nothing. The download starts only within the
-client's download limits, queued with the origin **Probe**. Quader bears it, not the client. It counts in the remote's ceiling of the client's kind, anonymous or signed in, so a ceiling at an upstream's allowance holds these.
+client's download limits, queued with the origin **Probe**. It is charged to Quader, not to the client, and counts in the remote's ceiling.
 Untick **Start the download when a version is asked for** for an upstream that counts requests: Docker Hub counts each
 manifest as a pull. A pull [refused until its image is scanned](../security/vulnerabilities.md#a-versions-tab-vulnerabilities)
 downloads the image. Through a virtual repository, the serving member downloads it, under its own settings.
@@ -85,7 +83,7 @@ downloads the image. Through a virtual repository, the serving member downloads 
 
 Only packages you may read appear.
 
-Point at or tap a figure for its meaning. Quader retries where that can help: after a file not read in time, not after another refusal or
+Quader retries where that can help: after a file not read in time, not after another refusal or
 wrong digest. The trace ID finds the attempt in the log. The upstream's answer and headers go to Maintainers, Owners and the
 row's starter, its address also to readers of the settings; others read its name, also on the tab **Upstream**.
 

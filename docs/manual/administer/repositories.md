@@ -50,7 +50,7 @@ pattern, a claim or a pin rule for `nginx` or `library/nginx` covers both only o
 policy names ([Permissions](permissions.md)). A new repository starts at the lower of the installation's default and the project's
 level; a level above the project's is disabled. An Owner may keep, not newly choose, a level restricted to administrators.
 
-**Wiki visibility** gives a README or documentation a lower level; it opens by itself when the two differ.
+**Wiki visibility** gives a README or documentation a lower level.
 
 ### Format settings
 
@@ -91,8 +91,7 @@ A public package could replace an internal namesake.
 A virtual repository with local and remote members, no pin rule or claim, and the first-publish claim off warns
 `dependency_confusion_unprotected`.
 
-Audits through the claimant or its virtual repositories omit the name's public advisories; the claimant and
-local members beside it hide its findings, except on copies from a remote.
+Audits through the claimant or its virtual repositories omit the name's public advisories and findings, except on copies from a remote.
 
 ## Settings that are set through the API
 
@@ -120,8 +119,7 @@ disabled and listed `suspended` with the change. Set it again, replaced credenti
 
 ## Edit, disable or delete
 
-**Changed by someone else since you
-opened it** offers **Copy my changes**, **Reload (discard mine)** and **Overwrite**. A higher visibility level, a further Bastion, another
+A higher visibility level, a further Bastion, another
 upstream address or host, and a looser malware, signature or vulnerability setting ask for a recent sign-in.
 
 **Advanced** holds **Disable repository**, **Move to another project** ([Projects](projects.md)) and **Delete repository**.

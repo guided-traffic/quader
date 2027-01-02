@@ -26,13 +26,10 @@ flowchart LR
 | Each object-store connection | its `endpoint`, the `ca` of its entry in `secrets.storageConnections` | `https`, the outbound trust store |
 | Upstreams of remote repositories | `proxy.outbound.tls`, `trustedCA` | System roots, TLS 1.2 or later |
 
-Plaintext to a data service needs an explicit switch (`allow_insecure`, `allow_insecure_endpoint`). A `ca` of an object-store connection
-becomes its whole trust store.
+Plaintext to a data service needs an explicit switch (`allow_insecure`, `allow_insecure_endpoint`).
 
 The listeners prefer TLS 1.3 and accept TLS 1.2, where some package clients end (`nuget.exe` on Mono), and any key type your CA issues, RSA
 included. The strict setting, `tls.minVersion: "1.3"` with ECDSA certificates (cert-manager's default), refuses such clients.
-
-Every key: [Configuration keys](../reference/configuration.md), [Helm values](../reference/helm-values.md).
 
 ## Certificates in the Helm chart
 
@@ -126,7 +123,6 @@ an expired pair; the alerts of both charts (`metrics.prometheusRule.enabled`) wa
 | Pods hang in `ContainerCreating` waiting for `<fullname>-tls-<kind>` | Not issued yet: `kubectl describe certificate <fullname>-tls-<kind>` |
 | Pods unready, `/readyz?verbose=1` shows `tls` failing | The pair is missing, mismatched, expired or not valid yet; the log names the file |
 | The ingress answers a gateway error | A wrong `ingress.backendTLS.controller`, or a pair without its kind's name or without `ca.crt` |
-| `400` "Client sent an HTTP request to an HTTPS server" | Use `https://` |
 | A renewed certificate is not served | The file did not load, or a hand-written mount uses `subPath` |
 | Start ends naming a database, Valkey or object-store file | The CA or client certificate Secret is missing |
 | A client certificate is refused | The `reason` in `quader_tls_client_certificates_refused_total`, and the log |

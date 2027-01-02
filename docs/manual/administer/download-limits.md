@@ -49,13 +49,12 @@ The last two apply at a [Bastion](../bastion/limits-and-blocking.md) alone; its 
 Anonymous, Restricted and Standard may use their rate all hour. On the internet, lower the rate of Anonymous, not
 its hour: once used up, a lower hour ends every build behind an address.
 
-A large company's normal use never meets them: **Standard** takes two cold installs of 4,000 npm packages an hour, **Technical**
-twenty parallel cold CI jobs of 475 packages each.
+**Standard** takes two cold installs of 4,000 npm packages an hour, **Technical** twenty parallel cold CI jobs of 475 packages each.
 
 > [!WARNING]
 > Docker Hub allows an address without an account 100 pulls in six hours; each first pull through a remote is one. A Docker Hub remote
 > without an account starts with a ceiling of 380 upstream requests an hour for anonymous callers: change or empty it in its
-> **Settings › Download limits**. It goes with an account. For a busy remote add a paid one.
+> **Settings › Download limits**. It goes with an account.
 
 ## Audit and Enforce
 
@@ -74,7 +73,7 @@ what the last 24 hours would have been in Enforce.
 A caller's page shows its limits per place and their rule, **Explain for a repository**, the last 24 hours,
 its usage per repository and credential, and **Lift block**.
 
-A project's Owner sees the same for the project's repositories and opens their callers of the last 30 days; **Usage of this repository** in a repository's settings narrows it.
+A project's Owner sees the same for the project's repositories and opens their callers of the last 30 days.
 Single callers' usage is kept 30 days, then daily sums per repository and kind of caller.
 
 ## Set limits
@@ -89,8 +88,7 @@ Single callers' usage is kept 30 days, then daily sums per repository and kind o
 An Owner sets limits in the project's **Settings › Download limits** and in a repository's (with a remote's ceilings). A rule above the
 allowed value is refused with the most it may be; a lowered maximum lowers the rules above it. An Owner's rule names a token of the
 project's service accounts, or a token or CI project that used the project in the last 30 days; for another, an administrator adds it.
-A project and its repositories hold up to 1,000 rules. A technical token's limit is set on its
-service account's page ([Managing tokens](tokens.md)).
+A project and its repositories hold up to 1,000 rules.
 
 ## An upstream's limit per minute
 
@@ -110,5 +108,5 @@ Remotes of one upstream host share it, so give each a number. What an upstream a
 
 ## What the limits leave alone
 
-The limits bound how much a caller takes, never what it may read ([Permissions](permissions.md)). A user's own view:
+The limits bound how much a caller takes, never what it may read. A user's own view:
 [Your usage and download limits](../use/usage-and-limits.md). Through the API: [Management API](../reference/api.md#limits).

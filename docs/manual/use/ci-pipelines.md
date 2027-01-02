@@ -44,7 +44,6 @@ only from your organization's own CI.
   both read at use. Saving a mapping adds its entry to each listed policy with `read`; widen it there to let the mapping write,
   within the rules below (`409 mappings_widened`).
 - A project's mapping names its project's repositories by bare key (`@any` is all of them), its project's policies, no groups.
-- A grant reading a Debian, RPM or Alpine repository by package warns: APT, `dnf` and `apk` get no index.
 - A Maintainer's mapping grants only what the Maintainer holds itself (`outside_own_rights`); **Created by** names its author.
 
 **Conditions** combine `all`, `any` and `not` over leaves with `equals`, `in`, `glob`, `regex` or `present`. A leaf names a claim
@@ -158,8 +157,7 @@ Every valid job of an instance reads repositories named once, without a mapping 
 | Other mappings | Unchanged: it is a tier of its own, so a job a publishing mapping matches gets both |
 | `internal` repositories | Read as well |
 
-**Stop** ends what issued tokens got from it. The API is `GET`, `PUT` and `DELETE /api/v1/ci/issuers/{issuer}/every-job`;
-the body is a mapping with `"match": {"everyJob": true}`.
+**Stop** ends what issued tokens got from it. API: [`ci`](../reference/api.md#ci).
 
 ## Limit a job to the person who started it
 
@@ -170,4 +168,4 @@ found through the CI system's own **Login provider**; without that person, no to
 
 **Test with claims** evaluates the mappings against claims and issues nothing; a pasted ID token is decoded in the browser and
 discarded. The answer shows each mapping's first failed leaf with expected and actual value, the grants and the
-lifetime. The claim snapshot of an issuance record, or of a refused exchange's audit event, is a ready input.
+lifetime.

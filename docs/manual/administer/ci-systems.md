@@ -91,8 +91,7 @@ Every field with its default: [`ci.issuers`](../reference/configuration.md#ci).
 
 ![CI identity, Pipelines: one table per issuer, a pipeline opened with each grant, its actions and its repositories](../shots/ci-view.light.webp)
 
-Open a row for each grant and its repositories. The menu at a row's or a grant's end edits, disables or deletes; a mapping changed
-meanwhile is refused.
+Open a row for each grant and its repositories. The menu at a row's or a grant's end edits, disables or deletes.
 
 ## Make a CI system available to projects
 
@@ -100,7 +99,7 @@ meanwhile is refused.
 
 ![CI identity: each issuer with its kind, issuer URL, audiences, whether projects may use it, its mappings, keys and source](../shots/ci-issuers.light.webp)
 
-Off by default: a new issuer serves the tier `system` alone. **Projects** in the issuer list shows each state.
+Off by default: a new issuer serves the tier `system` alone.
 
 | Issuer | Its Owners | Their mappings on it |
 |---|---|---|
@@ -147,7 +146,7 @@ mapping pins the repository and the exact branch, or the identity where the toke
 > Disabling a mapping lets its jobs fall through to the next mapping of the tier, which may grant more: test the tier first. Every
 > edit but an added grant, a longer lifetime or a description ends its issued grants: rerun its jobs.
 
-A job that fails earlier keeps its token until it expires, 15 minutes by default.
+A job that fails earlier keeps its token until it expires, 15 minutes by default ([`ci`](../reference/configuration.md#ci)).
 
 ## Troubleshoot refused exchanges
 
@@ -167,11 +166,6 @@ snapshot.
 | `rate_limited` | List a runner network behind NAT in `ci.exchange.rate_limit.exempt_cidrs` |
 
 `403 ci_token_restricted` after the exchange: the job called a management operation, which no CI token may.
-
-## Configuration keys
-
-Lifetimes (`ci.token.default_ttl` 15 minutes, `ci.token.max_ttl` one hour), rate limits, key refresh, retention:
-[`ci`](../reference/configuration.md#ci).
 
 ## Limits
 

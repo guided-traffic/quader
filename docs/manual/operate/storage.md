@@ -59,7 +59,7 @@ kubectl -n quader exec deploy/quader-api -- /usr/local/bin/quader admin storage 
 ```
 
 Leaving a provider of an encrypted connection: [Maintenance](maintenance.md#leave-a-provider). **What Quader encrypts** lists every kind
-of stored data and says which stays plain, such as the spool on the pod's disk and the database outside its secrets.
+of stored data and says which stays plain.
 
 ## Integrity
 
@@ -117,11 +117,7 @@ An instance administrator ends the pause with **Resume deletions**; the orphan s
 installation still uploads.
 `QuaderDeletionsPaused` fires after a day.
 
-## Download links
-
-The last section switches the store's signed [download links](../administer/download-links.md). The page's
-figures by API: `/api/v1/storage/…`, `/api/v1/system/storage-connections` and `/api/v1/system/encryption`
-([Management API](../reference/api.md)).
+The last section of the page switches the store's signed [download links](../administer/download-links.md).
 
 ## Unused content
 
@@ -138,6 +134,4 @@ Six tasks free space:
 
 The 90 days are `PUT /api/v1/settings/oci` (`untaggedManifestRetentionDays`), or `oci.untagged_manifest_retention` in the values, which
 wins; a repository may set its own. **Start with a dry run** (not for remotes):
-`POST /api/v1/system/tasks/<task>/run` with `{"dryRun": true}`; `manifestsUnreachable`, `manifestsMarked`, `manifestsRemoved`,
-`buildsRemoved`, `uploadsRemoved` or `removed` say what it would do, `held` what it leaves.
-A repository's changed time holds even mid-run (`held`). `oci-sweep`'s first run only marks what no tag reaches.
+`POST /api/v1/system/tasks/<task>/run` with `{"dryRun": true}`; the result says what the task would remove, `held` what it leaves. `oci-sweep`'s first run only marks what no tag reaches.

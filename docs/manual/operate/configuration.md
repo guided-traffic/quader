@@ -95,9 +95,8 @@ listener, hosts and credentials are configuration, its exposure rules data ([End
 
 ## The installation's theme
 
-The theme is the UI's colours, **Cold** or **Warm**. A person picks their own under **Settings ›
-Preferences**. The installation's theme is for everyone who picked none, for the sign-in page and for the pages of every Bastion. Unset,
-it is Warm. Three places set it:
+The theme is the UI's colours, **Cold** or **Warm** (the default), for everyone who picked none under **Settings › Preferences**, for the
+sign-in page and for every Bastion. Three places set it:
 
 | Where | How | Then |
 |---|---|---|
@@ -146,12 +145,11 @@ config:
 
 - Every screen, the sign-in screen included, then links **Imprint** and **Privacy notice**, at `/ui/en/legal/imprint` and
   `/ui/en/legal/privacy`, readable without signing in. Start the text below the page's own heading.
-- A language without its own text shows the other's, with a line that says so; a page with no text has no link.
+- A language without its own text shows the other's, with a line that says so.
 - The text is rendered like a README: links (`https`, `http`, `mailto`), tables and line breaks stay; scripts, styles and images do not load.
 - A change rolls the pods; open windows show it within half a minute. A Bastion shows the texts of its own chart
   ([Bastion](../bastion/web-interface.md#imprint-and-privacy-notice)).
-- Left of the two links every screen shows a note on professional support for Quader with a link to guided-traffic.com. No setting
-  turns it off.
+- Left of the two links stands a note on professional support for Quader, which no setting turns off.
 
 ## Behind a transaction-mode pooler
 
@@ -163,5 +161,5 @@ With `database.pooler.mode: transaction` the installation provides what the char
 | `database.session_host` (direct) and `database.control_host` (a second pooler) | Session locks and leases need a session; a `verify-full` certificate must name the poolers' Services |
 | Two instances per pooler on different nodes, a PodDisruptionBudget | A drain leaves one instance |
 | A `preStop` sleep on the pooler of at least `max_conn_lifetime` + `max_conn_lifetime_jitter` + `health_check_period` (390 s with `5m`, `1m`, `30s`), a longer grace period | The CloudNativePG pooler drops its clients on `SIGTERM` |
-| PgBouncer's `server_login_retry: "1"` | At the default 15 a PostgreSQL switchover leaves about 30 s without a database (26.7 s measured); at 1 a few seconds |
+| PgBouncer's `server_login_retry: "1"` | At the default 15 a PostgreSQL switchover leaves about 30 s without a database; at 1 a few seconds |
 | PgBouncer's `server_connect_timeout: "5"` | At the default 15 an unanswered connect during a switchover outlasts the 20 s grace of the replicas |

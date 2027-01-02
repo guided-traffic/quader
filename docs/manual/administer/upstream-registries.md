@@ -61,15 +61,8 @@ Every registry starts **switched off** and **Internal**: nothing reaches it unti
   **Internal**, a Private one too, never public; it asks once.
 - A switched-off registry answers `404 repository_disabled` and is listed only here.
 
-**Size** is the gross size of the registry's cache, also while off.
-
-**Status** shows a symbol where something needs a look; hover or focus it for its sentence:
-
-| Symbol | Means |
-|---|---|
-| Tower | One or more Bastions distribute the registry; the sentence names them |
-| Broken link | It is off while virtual repositories list it, so they get nothing from it; the sentence names them |
-| Box | It is off and its cache holds artifacts; the sentence says how much |
+**Status** shows a symbol where something needs a look, with its sentence on hover: a Bastion distributes the registry, virtual repositories
+list it while it is off, or it is off and its cache still holds artifacts.
 
 ## Who reads a registry
 
@@ -95,7 +88,6 @@ level asks for a recent sign-in. Where the installation restricts **Internal**, 
   it; a release that moves the registry removes it, and the row says so.
 - A new address of a registry that is on first lists the local packages beside it in virtual repositories, not compared with the new
   upstream. To compare them, switch it off, save, switch it on.
-- It names the virtual repositories listing it.
 
 The registry's settings page keeps only **Offline** and the administrator's notes editable; the rest reads "Managed in Admin area ›
 Upstream registries." [Download limits](download-limits.md) apply as to every repository.
@@ -117,9 +109,8 @@ secrets:
 
 For Docker Hub use a personal access token with **Public Repo Read-only**; ghcr.io a classic token with `read:packages`; GitLab
 `read_registry`; Quay a robot account. The upgrade applies it and removes an account stored on the page. The page shows the source
-**Helm configuration** read-only. A missing Secret starts every pod, and that registry answers `502 upstream_secret_unavailable` until it
-exists; each replica logs it once and sets `quader_remote_secret_unresolved{repo} = 1`. To rotate, update the Secret and wait three minutes before you revoke the old token; the first replica that reads it
-records `repository.upstream_account.credential_changed` in the audit trail. Without Helm:
+**Helm configuration** read-only. While the Secret is missing, the registry answers `502 upstream_secret_unavailable`. To rotate, update the Secret and wait three minutes
+before you revoke the old token. Without Helm:
 [`repositories.upstream_accounts`](../reference/configuration.md#repositories).
 
 ## The image scanning's database

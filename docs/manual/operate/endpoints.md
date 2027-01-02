@@ -91,8 +91,7 @@ endpoints:
 - Passthrough needs HAProxy Ingress, or ingress-nginx with `--enable-ssl-passthrough`; Traefik is refused. Without an Ingress,
   `service.type: LoadBalancer` gives the endpoint its own address.
 - Every valid certificate of a CA in `clientCaSecret` is admitted: name the ClamAV hosts' CA, or
-  [narrow it](tls-and-certificates.md#client-certificates-mutual-tls). An instance administrator sees the admitted DNS
-  names on the [Endpoints screen](#the-endpoints-screen), under *Helm configuration*.
+  [narrow it](tls-and-certificates.md#client-certificates-mutual-tls).
 - A certificate only reads `upstream/clamav`; request log and usage store name its subject as the caller.
 
 ## Accepted credentials
@@ -149,16 +148,13 @@ Changes need a recent sign-in.
 
 ![An endpoint's page: its read-only Helm configuration and its exposure rules](../shots/endpoint-detail.light.webp)
 
-A rule's copy button copies the repository's address on this endpoint. A name no longer configured but with rules is
-marked **Not configured**.
+A name no longer configured but with rules is marked **Not configured**.
 
 1. Select **New rule**, or a rule's **Edit**.
 2. Choose the **Repository**, enter a **Name**, and fill in its format's patterns.
 3. The **Preview** judges a package and its stored versions, or paths, against the form and the other rules, and names the
    deciding one.
 4. Select **Create rule**, or **Review and save**, which first shows the difference.
-
-On a virtual repository, `nginx` or `library/nginx` covers both only on its Docker Hub member; the preview says where members differ.
 
 Patterns: `*` any characters but `/`, `**` any including `/`, `?` one character. A path pattern names a package or a folder, never a
 version or a file of one: `tool/-/tool-2.0.0.tgz` is refused, hide a version with **Versions**. Versions compare in
@@ -167,11 +163,9 @@ their canonical form, a crate's as published (`0.1.0+zstd.1.5.6`); a range takes
 ## npm through a customer endpoint
 
 - A package document lists only exposed versions; a tag on a hidden version disappears, and `latest` moves to the highest exposed release.
-- Every URL uses the endpoint's host.
 - Publishing answers `403 endpoint_read_only`, `npm audit` `501`.
 - Without cache fill a remote serves only its cache, otherwise `403 populate_not_permitted`: fill it through the default endpoint. With
   it, whoever fills the cache there fills it here.
-- Package times stay real.
 
 ## NuGet through a customer endpoint
 
