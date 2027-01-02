@@ -3,6 +3,6 @@
 // check and logout. The cookie holds an opaque secret whose SHA-256 is stored;
 // a session lives in the ui_session table, not in a replica (R-AUTH-042).
 //
-// The implementation belongs to work package WP1.1. The authentication stage in
-// package auth calls only [Validator].
+// The authentication stage in package auth
+// calls only [Validator].
 package session

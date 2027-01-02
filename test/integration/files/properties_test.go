@@ -260,7 +260,7 @@ func TestR_STOR_020_ItemProperties(t *testing.T) {
 		res = r.postJSON("admin", sets, map[string]any{"name": "bad", "properties": []map[string]any{}, "repositories": []string{"it/nope", "it/npm-virtual"}})
 		violation(t, res, "unknown")
 		violation(t, res, "virtual")
-		// A repository's own answer, to a reader and to who assigns, names no other repository of the set (SR-135): the reader here
+		// A repository's own answer, to a reader and to who assigns, names no other repository of the set: the reader here
 		// reads gen and not npm-local, which shares it.
 		ownSets := func(what string, res response) {
 			t.Helper()

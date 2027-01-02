@@ -267,7 +267,7 @@ func heldSource(t *testing.T, held items.Item, source, target func(*repository.R
 }
 
 // TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe: a copy and a move of a file the source would not serve the caller now refuse
-// it with the code its download answers, for each gate of a download, and take the file beside it (SR-030): malware found, not checked and
+// it with the code its download answers, for each gate of a download, and take the file beside it: malware found, not checked and
 // being checked, an open block, the delivery rules, the source's patterns, the format's own serve check, stored bytes that are missing or
 // damaged. Unit tier, a store of two rows, no bodies, microseconds.
 func TestR_STOR_019_ACopyTakesNothingADownloadWouldNotServe(t *testing.T) {
@@ -658,7 +658,7 @@ func TestR_ARCH_019_ACopyIsPlannedAgainForAReplacedDocument(t *testing.T) {
 }
 
 // TestR_STOR_019_AMessageNamesOnlyWhatTheCallerMayRead: a file the caller may not read is not named by a copy or a move, whose message
-// would tell its path (SR-136), and a move of a file the caller may delete and not read is refused (R-STOR-019). Unit tier, two rows,
+// would tell its path, and a move of a file the caller may delete and not read is refused (R-STOR-019). Unit tier, two rows,
 // microseconds.
 func TestR_STOR_019_AMessageNamesOnlyWhatTheCallerMayRead(t *testing.T) {
 	for _, move := range []bool{false, true} {
@@ -889,7 +889,7 @@ func TestR_STOR_019_AVersionPlannedAgainIsAskedAgain(t *testing.T) {
 }
 
 // TestR_STOR_019_ACopyHoldsTheTargetsUploadLimit: a file above the target's storage.maxUploadSize is refused with the code its deploy
-// answers (SR-237); one that Quader generates is not measured. Unit tier, two rows, microseconds.
+// answers; one that Quader generates is not measured. Unit tier, two rows, microseconds.
 func TestR_STOR_019_ACopyHoldsTheTargetsUploadLimit(t *testing.T) {
 	limited := func(r *repository.Repository) { r.Config = []byte(`{"storage":{"maxUploadSize":5}}`) }
 	svc, st := heldSource(t, items.Item{ID: 1, Size: 6}, nil, limited, false)
@@ -964,7 +964,7 @@ func TestR_AUTHZ_029_ALookAtARepositoryRecordsNoRefusal(t *testing.T) {
 	}
 }
 
-// TestR_AUTHZ_016_ARepositoryTheCallerMayNotKnowIsMissing: the target of a copy (SR-211) and the repository of a trash request (SR-212)
+// TestR_AUTHZ_016_ARepositoryTheCallerMayNotKnowIsMissing: the target of a copy and the repository of a trash request
 // that is hidden from the caller answers as one that does not exist, whatever its class and format; one the caller sees and may not
 // deploy to does not. Unit tier, no data, microseconds.
 func TestR_AUTHZ_016_ARepositoryTheCallerMayNotKnowIsMissing(t *testing.T) {

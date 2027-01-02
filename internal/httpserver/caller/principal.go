@@ -14,7 +14,7 @@ import (
 // It is a plain value type of the edge layer. The domain packages (internal/auth,
 // internal/authz) are below this layer and cannot import it; they define their
 // own richer types, and the composition root and internal/api/v1 convert at the
-// seam (docs/developer/m1-contracts.md). The one type they share is the token
+// seam (docs/developer/architecture.md). The one type they share is the token
 // scope, a leaf of its own (internal/auth/scope).
 
 // PrincipalKind is what kind of identity a request was authenticated as

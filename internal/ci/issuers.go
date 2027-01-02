@@ -20,7 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/outbound"
 )
 
-// The issuer and signing-key service of work package W1 (R-CI-001, R-CI-002, R-CI-003, R-CI-005, Q-CI-12,
+// The issuer and signing-key service (R-CI-001, R-CI-002, R-CI-003, R-CI-005, Q-CI-12,
 // Q-CI-16). The files of the service:
 //
 //	issuers.go           the service, its options and the two in-process copies

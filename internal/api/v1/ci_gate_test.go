@@ -18,7 +18,7 @@ func ciRequest(kind httpcaller.PrincipalKind) *http.Request {
 // TestACITokenIsRefusedOnTheManagementAPIByDefault (R-CI-013): the gate admits a CI token only on the
 // operations of the action form, on public operations and on those that declare x-quader-ci: admitted
 // (Q-CI-18); every other form is refused with 403 ci_token_restricted, and every other caller passes.
-// Contract of R-CI-013 (phase 5); the requirement's evidence comes from the tests of its work package.
+// Contract of R-CI-013; the requirement's evidence is the tests of test/integration/ci.
 func TestACITokenIsRefusedOnTheManagementAPIByDefault(t *testing.T) {
 	cases := []struct {
 		name string
@@ -51,7 +51,7 @@ func TestACITokenIsRefusedOnTheManagementAPIByDefault(t *testing.T) {
 
 // TestOnlyTheCurrentTokenOperationsAdmitACIToken (R-CI-017): of the document's operations, exactly
 // GET and DELETE /tokens/current declare x-quader-ci: admitted (R-CI-013, R-CI-017).
-// Contract of R-CI-017 (phase 5); the requirement's evidence comes from the tests of its work package.
+// Contract of R-CI-017; the requirement's evidence is the tests of test/integration/ci.
 func TestOnlyTheCurrentTokenOperationsAdmitACIToken(t *testing.T) {
 	doc := testDocument(t)
 	var got []string

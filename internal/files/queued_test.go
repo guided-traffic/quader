@@ -65,7 +65,7 @@ var (
 )
 
 // TestR_STOR_019_AQueuedCopyIsOneJobPerRequestAndCaller: two large copies share a job only when every option, both places and the caller
-// with its credential are the same (SR-177); a ':' in a path moves nothing from one place to the other, and the key holds no path. Unit
+// with its credential are the same; a ':' in a path moves nothing from one place to the other, and the key holds no path. Unit
 // tier, two rows, microseconds.
 func TestR_STOR_019_AQueuedCopyIsOneJobPerRequestAndCaller(t *testing.T) {
 	base := CopyRequest{Source: qr("held"), SourcePath: "ui", Target: qr("open"), TargetPath: "new"}
@@ -241,7 +241,7 @@ func upTo(n int64) []int64 {
 }
 
 // TestR_STOR_023_AQueuedRestoreIsOneJobPerRequestAndCaller: two large restores share a job only when they name the same entries, whatever
-// their order, with the same overwrite and the same caller (SR-177): two selections of 40 ids that differ in the last id are two jobs.
+// their order, with the same overwrite and the same caller: two selections of 40 ids that differ in the last id are two jobs.
 // Unit tier, 52 rows, microseconds.
 func TestR_STOR_023_AQueuedRestoreIsOneJobPerRequestAndCaller(t *testing.T) {
 	req := func(overwrite bool, ids ...int64) TrashRestoreRequest {
@@ -279,7 +279,7 @@ func TestR_STOR_023_AQueuedRestoreIsOneJobPerRequestAndCaller(t *testing.T) {
 }
 
 // TestR_AUTHZ_016_ATrashRequestTellsNothingOfAHiddenRepository: an entry or a deletion of a repository the caller cannot see is an
-// unknown one, for a restore and for a removal (SR-185): alone it is the 404 of an unknown id, beside others it is left out without a
+// unknown one, for a restore and for a removal: alone it is the 404 of an unknown id, beside others it is left out without a
 // word, in the result, in the choice between an answer and a job, and in the job's arguments. A caller who reads the repository, or whom
 // the listing shows an entry of the unit (`deploy` or `manage` on a path of it), gets the 403 that names it. Unit tier, 52 rows,
 // microseconds.

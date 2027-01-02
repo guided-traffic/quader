@@ -9,7 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 )
 
-// The token exchange of work package W4 (R-CI-007, R-CI-008, R-CI-016, R-CI-018, R-CI-020, R-CI-021). The
+// The token exchange (R-CI-007, R-CI-008, R-CI-016, R-CI-018, R-CI-020, R-CI-021). The
 // files of the exchange:
 //
 //	exchange.go          the request, the result, the error and the interface
@@ -128,10 +128,10 @@ func (e *ExchangeError) Error() string { return string(e.Reason) + ": " + e.Desc
 // Unwrap returns the cause.
 func (e *ExchangeError) Unwrap() error { return e.Err }
 
-// TraceEntry, Selection and Select are in select.go (work package W3); TTLInput and ComputeTTL in ttl.go.
+// TraceEntry, Selection and Select are in select.go; TTLInput and ComputeTTL in ttl.go.
 
-// Exchanger is the token exchange (R-CI-007, R-CI-008, R-CI-016, R-CI-018, R-CI-020, R-CI-021),
-// built by work package W4 ([ExchangeService]). The handler of POST /api/v1/auth/oidc/token calls
+// Exchanger is the token exchange (R-CI-007, R-CI-008, R-CI-016, R-CI-018, R-CI-020, R-CI-021) ([ExchangeService] implements it).
+// The handler of POST /api/v1/auth/oidc/token calls
 // CheckAddress before it reads the body, Refused for a refusal of its own decoding and Exchange after it
 // parsed the body.
 type Exchanger interface {

@@ -17,8 +17,8 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The issuance records and the two retention tasks (R-CI-020, R-CI-018, R-CI-030, Q-CI-26), work package W5.
-// The records are written by the exchange's transaction (W4); this service reads them, newest first with a
+// The issuance records and the two retention tasks (R-CI-020, R-CI-018, R-CI-030, Q-CI-26).
+// The records are written by the exchange's transaction; this service reads them, newest first with a
 // keyset cursor, joins the token state (a token row deleted by its retention task reads as expired) and the usage
 // summary from the audit store, and deletes what the retention settings let go.
 

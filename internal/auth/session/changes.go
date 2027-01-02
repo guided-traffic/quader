@@ -12,7 +12,7 @@ import (
 )
 
 // ChangeArea is the change area that carries the end of a session to every
-// replica (R-AUTH-023): the area auth of the identity work package, whose
+// replica (R-AUTH-023): the area auth, whose
 // payload kinds are those of Q-AUTH-22 ([principal.Change]). This package writes
 // the kind "session" and reads every kind.
 const ChangeArea = cluster.AreaAuth

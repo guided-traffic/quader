@@ -14,7 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/managed"
 )
 
-// The CI view (R-CI-036, R-UI-279), work package P3 of docs/developer/ci-federation.md: the pipelines and the
+// The CI view (R-CI-036, R-UI-279) (docs/developer/ci-federation.md): the pipelines and the
 // repositories, ci:read (declared in the document). Both lists page by an opaque cursor over their sort keys
 // (ci.PipelineSortKey, ci.RepositorySortKey); a mapping of a row carries its route and its ETag, so an edit is the
 // mapping's own PUT or DELETE with If-Match and the view adds no write.

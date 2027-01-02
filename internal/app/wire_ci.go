@@ -19,8 +19,8 @@ import (
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
-// The wiring of the CI federation (docs/developer/ci-federation.md): the issuer and key service (W1), the mapping store
-// (W3), the revoker and the issuance service (W5) on every role, the token exchange (W4) on a replica with a client
+// The wiring of the CI federation (docs/developer/ci-federation.md): the issuer and key service, the mapping store,
+// the revoker and the issuance service on every role, the token exchange on a replica with a client
 // listener, the three tasks and the metrics.
 
 // The kinds and tasks of the CI exchange (R-CI-030). All three are exclusive: two runs never
@@ -54,9 +54,9 @@ type ciArea struct {
 	metrics   *ci.Metrics
 }
 
-// wireCI builds the services: the issuer and key service of work package W1 over the database, the change
-// log, the cache registry and the outbound factory, the mapping store of work package W3, and the revoker and the
-// issuance service of work package W5 (the revoker and the mapping store are the issuer service's collaborators).
+// wireCI builds the services: the issuer and key service over the database, the change
+// log, the cache registry and the outbound factory, the mapping store, and the revoker and the
+// issuance service (the revoker and the mapping store are the issuer service's collaborators).
 func (a *App) wireCI(_ context.Context, in infra) (ciArea, error) {
 	if err := requireInputs(AreaCI, given("database", in.db), given("change log", in.changes), given("cache registry", in.caches),
 		given("outbound factory", in.out), given("audit recorder", in.rec)); err != nil {
@@ -75,7 +75,7 @@ func (a *App) wireCI(_ context.Context, in infra) (ciArea, error) {
 		return ciArea{}, err
 	}
 	out := ciArea{revoker: revoker, issuances: issuances, metrics: metrics}
-	// The mapping store of work package W3: it takes the revoker of the area and is the issuer service's
+	// The mapping store: it takes the revoker of the area and is the issuer service's
 	// collaborator for the cascade of a deletion.
 	mappings, err := ci.NewMappings(ci.MappingsOptions{
 		DB: in.db, Changes: in.changes, Recorder: in.rec, Caches: in.caches, Revoker: out.revoker,
@@ -117,17 +117,17 @@ func (a *App) CIIssuers() ci.Issuers { return part[ciArea](a.parts).issuers }
 func (a *App) CIMappings() ci.Mappings { return part[ciArea](a.parts).mappings }
 
 // CIRevoker returns the revoker of CI tokens (R-CI-017); the issuer service and the mapping store call it in their
-// transactions, and the integration tests of W5 call RevokeMappingTx the way the mapping store (W3) does.
+// transactions, and the integration tests call RevokeMappingTx the way the mapping store does.
 func (a *App) CIRevoker() ci.Revoker { return part[ciArea](a.parts).revoker }
 
 // CITokenIssuer returns what the exchange issues a CI token with: the token service, whose IssueCITx writes the
 // token row in the caller's transaction (R-CI-017), and the replica's transaction runner. The integration tests
-// of the use time (work package W5) issue tokens with frozen bundles through it the way the exchange does.
+// of the use time issue tokens with frozen bundles through it the way the exchange does.
 func (a *App) CITokenIssuer() (*token.Service, meta.Runner) {
 	return part[identityArea](a.parts).tokens, a.database()
 }
 
-// AreaCIExchange is the token exchange of work package W4 (R-CI-007): only a replica with a client listener serves it,
+// AreaCIExchange is the token exchange (R-CI-007): only a replica with a client listener serves it,
 // and it takes the two limiters of the limits area.
 const AreaCIExchange Area = "ci_exchange"
 
@@ -213,9 +213,8 @@ func (a *App) ciRateLimit() rateLimitCI {
 
 // registerCIJobs registers the three maintenance tasks of R-CI-030 on the job registry: queue
 // maintenance, exclusive, three attempts, schedules from maintenance.tasks with the defaults of the
-// specification. A handler calls its service and treats the not-implemented answer of a stub as
-// "nothing to do yet", so the tasks succeed until their work package exists and need no edit when it
-// does.
+// specification. A handler calls its service and treats the not-implemented answer of a service
+// the replica was built without as "nothing to do".
 func (a *App) registerCIJobs(r *jobs.Registry) {
 	tasks := []struct {
 		name, schedule string

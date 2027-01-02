@@ -263,7 +263,7 @@ func (v *Valkey) channel(f *ChannelFamily, parts ...string) (Channel, error) {
 // Key families of the M1 areas. A mechanism lives in its own valkey_<mechanism>.go
 // file of this package (Q-ARCH-16); the family variable is declared here, inside
 // the marker of the area that owns the mechanism, so that parallel work does not
-// edit the same lines. Reserved names are in docs/developer/m1-contracts.md.
+// edit the same lines. The names are listed in docs/developer/naming-conventions.md.
 
 // >>> M1 api
 

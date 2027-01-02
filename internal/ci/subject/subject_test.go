@@ -49,7 +49,7 @@ func settings() subject.Settings {
 }
 
 // source is a key source over the double's published key set, as the key store builds it from the
-// stored JWKS (W1). It counts its calls and can answer an error.
+// stored JWKS. It counts its calls and can answer an error.
 type source struct {
 	keys  []subject.Key
 	err   error

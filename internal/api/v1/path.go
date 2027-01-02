@@ -14,7 +14,7 @@ import (
 // Item paths and reserved names (R-API-004).
 
 // codeInvalidPath is the problem code of a path that violates R-API-004. The
-// files area registers it in the code registry (docs/developer/m1-contracts.md);
+// files area registers it in the code registry (internal/errs/codes.go);
 // this package only uses the string.
 const codeInvalidPath = "invalid_path"
 

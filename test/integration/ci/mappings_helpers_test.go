@@ -10,7 +10,7 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// The helpers of the mapping tests (work package W3): issuers without a network, the bodies of mappings,
+// The helpers of the mapping tests: issuers without a network, the bodies of mappings,
 // the reads of the audit events and the answers.
 
 // issuerBody is the create request of a CI issuer that fetches nothing: the tests of the mappings need the

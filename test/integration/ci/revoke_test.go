@@ -166,7 +166,7 @@ func TestR_CI_017_DeleteTokensCurrentEndsTheJobsToken(t *testing.T) {
 
 // R-CI-002: after a PUT with enabled false and the current If-Match, a CI token issued earlier through the issuer
 // gets 401 on every web replica within R-AUTH-023's bound of 2 s, with Valkey running or stopped. The token is issued
-// with IssueCITx instead of an exchange (W4).
+// with IssueCITx instead of an exchange.
 func TestR_CI_002_DisablingAnIssuerRevokesItsTokens(t *testing.T) {
 	for _, valkey := range []bool{true, false} {
 		t.Run(fmt.Sprintf("valkey %v", valkey), func(t *testing.T) {

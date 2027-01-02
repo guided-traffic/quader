@@ -16,7 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The CI token seam (R-CI-017, R-AUTHZ-014, Q-CI-17). The exchange (internal/ci, work package W4)
+// The CI token seam (R-CI-017, R-AUTHZ-014, Q-CI-17). The exchange (internal/ci)
 // issues a qdr_cit_ token through [Service.IssueCITx]; the use of the token reads the bundle back
 // through [Info.CI], checked by [claims.DecodeFrozen]. The revocations of the token service record
 // ci.token.revoked for the CI tokens among the ones they end (recordCIRevoked).

@@ -341,8 +341,8 @@ func twoNames() *memQueue {
 	return m
 }
 
-// TestR_CUR_005_TheQueueShowsOnlyTheNamesTheCallerReads: whoever reads one of two packages of a remote was shown the queue's rows, bulks
-// and syncs of both (SR-009). A row and a package's bulk and sync are decided by the name alone, their starter and a manager included; a
+// TestR_CUR_005_TheQueueShowsOnlyTheNamesTheCallerReads: whoever reads one of two packages of a remote is shown the queue's rows, bulks
+// and syncs of that one alone. A row and a package's bulk and sync are decided by the name alone, their starter and a manager included; a
 // sub-section's by the reader of everything, the manager and its starter; what is not shown answers 404 like what does not exist, on its
 // read and on every act. Unit: the handlers over a decision point of three repositories and a queue of eleven entries, milliseconds.
 func TestR_CUR_005_TheQueueShowsOnlyTheNamesTheCallerReads(t *testing.T) {
@@ -448,7 +448,7 @@ func TestR_CUR_005_TheQueueShowsOnlyTheNamesTheCallerReads(t *testing.T) {
 }
 
 // TestR_CUR_012_A409NamesNoRowTheCallerIsNotShown: a manager whose token reads one name starts another that waits already, and keeps in
-// sync one that is kept already: the 409 told the row, its ID and its state, and the sync's ID (SR-271). It says that the version waits or
+// sync one that is kept already: the 409 says that the version waits or
 // runs and that the package is kept, and nothing more; a row the caller reads stays in the answer. Unit, milliseconds.
 func TestR_CUR_012_A409NamesNoRowTheCallerIsNotShown(t *testing.T) {
 	for _, tc := range []struct {

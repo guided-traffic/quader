@@ -10,7 +10,7 @@ import (
 )
 
 // TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave: path patterns name packages and folders, never a version or a
-// file of one (Q-AUTHZ-255). A policy refuses such a pattern at the pattern with 422 invalid_pattern and a sentence that names the
+// file of one (Q-AUTHZ-255). A policy refuses such a pattern at the pattern with 422 validation_failed, the reason pattern, and a sentence that names the
 // package's path, and an exposure rule does the same for its repository; a token scope and a CI inline grant are in
 // TestR_AUTHZ_005_AGrantsPathPatternsAreRefusedOverWhatItsWriterMayRead; a pattern that names a package, and every pattern on a format without packages, is taken.
 func TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave(t *testing.T) {

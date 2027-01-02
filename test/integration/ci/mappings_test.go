@@ -16,7 +16,7 @@ import (
 	"github.com/guided-traffic/quader/test/oidcstub"
 )
 
-// The mappings of work package W3 (R-CI-009, R-CI-017, R-CI-019, R-CI-020): the store, the principals, the
+// The mappings (R-CI-009, R-CI-017, R-CI-019, R-CI-020): the store, the principals, the
 // first match, the save-time rules over HTTP, the policy binding, the events and the cache. The criteria
 // that need the exchange are in exchange_mappings_test.go.
 

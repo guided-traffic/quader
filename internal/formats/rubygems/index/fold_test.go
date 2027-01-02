@@ -39,8 +39,8 @@ func TestR_GEMS_020_TheLinesOfAGemAddUpAsAClientAddsThem(t *testing.T) {
 	}
 }
 
-// TestR_GEMS_020_TheLinesOfAGemAddUpInLinearTime: a gem's versions are the upstream's to choose. Until this held, each entry was compared with all
-// before it (SR-045): 16,000 took 0.4 s, 64,000 7.6 s. The test compares 2,000 with 16,000, each added, half of them removed.
+// TestR_GEMS_020_TheLinesOfAGemAddUpInLinearTime: a gem's versions are the upstream's to choose. No entry is compared
+// with all before it. The test compares 2,000 with 16,000, each added, half of them removed.
 func TestR_GEMS_020_TheLinesOfAGemAddUpInLinearTime(t *testing.T) {
 	lines := func(n int) []VersionsLine {
 		added, removed := VersionsLine{Name: "g"}, VersionsLine{Name: "g"}

@@ -178,8 +178,8 @@ func TestR_CUR_009_ALookupWithoutTheRulesAnswers503(t *testing.T) {
 	}
 }
 
-// TestR_CUR_009_TheCatalogueTellsOnlyTheNamesTheCallerReads: whoever reads some names of a remote found every name of its upstream in the
-// search, the levels, the lookup and the verdicts (SR-009). A name the caller does not read is left out of the pages without a word, also
+// TestR_CUR_009_TheCatalogueTellsOnlyTheNamesTheCallerReads: whoever reads some names of a remote finds those alone in the
+// search, the levels, the lookup and the verdicts. A name the caller does not read is left out of the pages without a word, also
 // for a manager, and withheld counts what the rules hold back alone; its lookup, its verdicts and its README answer as a name the upstream
 // does not have, and the upstream is not asked; the name the upstream stores a package under is decided as well. Unit, the decision point
 // of queueSource, a fake format and engine, milliseconds.

@@ -2,7 +2,7 @@
 
 package e2e
 
-// The wiki row of R-ANS-046 (R-AUTHZ-034, T-18): a collection whose repository has public artifacts and a private wiki is installed with the
+// The wiki row of R-ANS-046 (R-AUTHZ-034): a collection whose repository has public artifacts and a private wiki is installed with the
 // real client without a credential, while the documentation route refuses the anonymous caller and answers the holder of a grant.
 
 import (

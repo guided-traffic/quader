@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// SR-016: an index whose entries name the same bytes again and again is refused before they are walked more than twice, whether the
+// An index whose entries name the same bytes again and again is refused before they are walked more than twice, whether the
 // entries are many strings or many arrays; entries that fill the store to its last byte pass.
 func TestR_RPM_003_AnIndexWalksItsStoreAtMostTwice(t *testing.T) {
 	const n = 1000

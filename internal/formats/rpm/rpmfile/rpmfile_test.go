@@ -389,7 +389,7 @@ func (c *charger) ChargeWork(_ context.Context, n int64) (func(), error) {
 	return func() {}, nil
 }
 
-// SR-015: the joined paths of a file list have a bound of their own, held before the first path is joined: a directory of 64 KiB and
+// The joined paths of a file list have a bound of their own, held before the first path is joined: a directory of 64 KiB and
 // 1,100 names make 69 MiB of paths out of a header of 80 KiB. A list exactly at the bound reads, and the paths are charged before they
 // are joined.
 func TestR_RPM_003_TheFileListIsBoundedBeforeItIsJoined(t *testing.T) {

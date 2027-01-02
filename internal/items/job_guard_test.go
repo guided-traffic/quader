@@ -131,7 +131,7 @@ func TestBatchGuardOfTheDeleteJob(t *testing.T) {
 }
 
 // TestR_STOR_018_AQueuedDeleteIsOneJobPerRequestAndCaller: the key of a large delete's job is another for another repository, path or
-// caller and for the trash can or none (SR-177), and the same for the same delete. Unit tier, bytes, microseconds.
+// caller and for the trash can or none, and the same for the same delete. Unit tier, bytes, microseconds.
 func TestR_STOR_018_AQueuedDeleteIsOneJobPerRequestAndCaller(t *testing.T) {
 	key := func(repoID int64, path string, trash bool, subject string) string {
 		t.Helper()

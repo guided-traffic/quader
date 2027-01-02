@@ -181,7 +181,7 @@ type identityArea struct {
 type authzArea struct {
 	engine  *authz.Engine
 	service *authz.Service
-	// projects is the project service (R-AUTHZ-026); WP-B implements it.
+	// projects is the project service (R-AUTHZ-026).
 	projects project.Service
 	// visibility holds the installation's default level (R-API-056).
 	visibility *visibility.Service

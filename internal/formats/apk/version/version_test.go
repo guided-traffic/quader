@@ -127,7 +127,7 @@ func TestR_APK_004_Dependencies(t *testing.T) {
 
 // TestR_APK_005_ADependencyReadsBackAsItWasTaken: every dependency FromMatch takes from a v3 file's fields is the one ParseDependency
 // reads from its text, which is what a package's row keeps and an index is built from; a name that holds an operator is not taken, as its
-// text would name another dependency or none (SR-115). Unit tier, microseconds.
+// text would name another dependency or none. Unit tier, microseconds.
 func TestR_APK_005_ADependencyReadsBackAsItWasTaken(t *testing.T) {
 	names := []string{"a", "so:libc.musl-x86_64.so.1", "cmd:[", "/bin/sh", "a+b", "a=", "a=1", "a<2", "a>", "a~1", "=", "a><b", "!a", "a b", ""}
 	versions := []string{"", "1.0-r0", "2025.08.26~ca266cc2-r9", "~1", "Q1abc", "=1", "<1", "1>2"}

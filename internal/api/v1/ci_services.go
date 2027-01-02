@@ -5,14 +5,14 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 )
 
-// The CI federation's handlers (R-API-035, docs/developer/ci-federation.md), one file per work package:
+// The CI federation's handlers (R-API-035, docs/developer/ci-federation.md), one file per subject:
 //
-//	ci_issuers_api.go     W1  issuers and signing keys
-//	ci_mappings_api.go    W3  mappings and the dry run
-//	ci_snippets_api.go    W3  the CI snippet
-//	ci_exchange.go        W4  the token exchange
-//	ci_issuances_api.go   W5  issuance records and the bulk revoke
-//	ci_view_api.go        P3  the CI view: pipelines and repositories
+//	ci_issuers_api.go     issuers and signing keys
+//	ci_mappings_api.go    mappings and the dry run
+//	ci_snippets_api.go    the CI snippet
+//	ci_exchange.go        the token exchange
+//	ci_issuances_api.go   issuance records and the bulk revoke
+//	ci_view_api.go        the CI view: pipelines and repositories
 //
 // A replica without a service answers its operations with 503, the exchange in its OAuth shape. The
 // authorization declaration of every operation is in api/openapi.yaml and runs before the handler (R-API-008);

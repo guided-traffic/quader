@@ -116,8 +116,8 @@ func TestR_OLL_016_AVersionsRowSaysOnlyWhatIsTold(t *testing.T) {
 	}
 }
 
-// TestR_CUR_010_AStartChecksWhatItNames: a download ahead, its preview and a sync took any name, version and section, so a control
-// character or a name longer than its row holds ended in a failure of the database, and a pattern was queued as a package (SR-096). Each
+// TestR_CUR_010_AStartChecksWhatItNames: a download ahead, its preview and a sync name a package, a version and a section. A control
+// character, a name longer than its row holds and a pattern in place of a package: each
 // is refused at its field before anybody's right is asked and before the queue is; a name the format takes and a file's path with
 // brackets pass. Unit, the handlers over a queue that counts its calls, milliseconds, strings of about a kilobyte.
 func TestR_CUR_010_AStartChecksWhatItNames(t *testing.T) {

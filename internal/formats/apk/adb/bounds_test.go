@@ -34,7 +34,7 @@ func allocated(f func()) uint64 {
 
 // TestR_APK_015_ADecodeIsBoundedInWhatItBuilds: a v3 index can name one value many times and declare more than it holds. An identity and a
 // commit are at most 64 bytes, refused before they are copied; a list of 10,000 packages that are none builds no 10,000 packages; and
-// 500 references to one package, 2 KiB of a file, end with 413 and the bound's key once they decode to more than the budget (SR-017).
+// 500 references to one package, 2 KiB of a file, end with 413 and the bound's key once they decode to more than the budget.
 // Unit tier, files of 100 bytes to 40 KiB.
 func TestR_APK_015_ADecodeIsBoundedInWhatItBuilds(t *testing.T) {
 	pkg := func(hash, commit int) func(e *encoder) []uint32 {

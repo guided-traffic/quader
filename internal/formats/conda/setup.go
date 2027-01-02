@@ -77,7 +77,7 @@ func anyPresetOn() string {
 // Miniforge's own configuration names replaced by it; for pixi the manifest's channel and in its configuration the mirror of each such
 // channel; the install; and the publish by curl's PUT of the file to its subdir (R-CONDA-008). A channel whose preset is off is named
 // nowhere, so the client reads it where it would without Quader: a snippet works on an installation whose presets are off, as a new
-// one's are (H-4169, closed by Q-CONDA-73).
+// one's are (Q-CONDA-73).
 //
 // A template sees [formats.SetupData] and never a token: the credential is the reference the shell expands, in a line the API drops
 // for a reader who asked for snippets without one; printf is a builtin, so the token stands in no process list, and curl reads its user

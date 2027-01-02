@@ -428,7 +428,7 @@ func TestR_APK_007_NoLineIsLongerThanApkReads(t *testing.T) {
 
 // TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory: an APKINDEX of 500,000 line feeds, which holds no package, is opened and decoded with
 // less memory than it has bytes; what an entry builds is spent from the budget, one long line included, and more than the budget is 413
-// with the bound's key; a sparse APKINDEX, whose holes no bound counts, is refused (SR-054). Unit tier, 500 KB of line
+// with the bound's key; a sparse APKINDEX, whose holes no bound counts, is refused. Unit tier, 500 KB of line
 // feeds: more than twice what the reader's own buffers take, which do not grow with the index.
 func TestR_APK_015_AnIndexIsReadWithoutItsTextInMemory(t *testing.T) {
 	const feeds = 500_000

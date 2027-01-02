@@ -102,7 +102,7 @@ func (c *countingBlobs) OpenBlob(ctx context.Context, ref ImageRef, digest strin
 }
 
 // R-VULN-036: the room an analysis holds is the sum of the sizes the manifest declares, so a sum past the largest int64 is refused
-// before room is asked for and a blob is pulled, and so is a negative size (SR-035). Unit; microseconds; no blob exists.
+// before room is asked for and a blob is pulled, and so is a negative size. Unit; microseconds; no blob exists.
 func TestR_VULN_036_TheDeclaredSizesOfAnImageCannotWrap(t *testing.T) {
 	digest := digestStr([]byte("x"))
 	of := func(config int64, layers ...int64) memBlobs {
@@ -133,7 +133,7 @@ func TestR_VULN_036_TheDeclaredSizesOfAnImageCannotWrap(t *testing.T) {
 }
 
 // R-VULN-036: a layer costs what it unpacks to, whether its bytes are in the stream, are the holes of a sparse entry or follow the tar's
-// end; the room of the unpacked layers is the stream's bytes (SR-168). Unit; milliseconds; layers of at most 12 KiB, before compression
+// end; the room of the unpacked layers is the stream's bytes. Unit; milliseconds; layers of at most 12 KiB, before compression
 // 3 MiB.
 func TestR_VULN_036_TheHolesOfASparseEntryCountAgainstTheDecompressedSize(t *testing.T) {
 	build := func(l ContentLimits, layers ...[]byte) (Contents, error) {
@@ -190,8 +190,8 @@ func TestR_VULN_036_TheHolesOfASparseEntryCountAgainstTheDecompressedSize(t *tes
 	})
 }
 
-// R-VULN-036, architecture.md R-ARCH-028: a layer the scanner cannot read ends the scan once, as layer_format: a window past 64 MiB
-// (SR-216), a layer cut or damaged anywhere, bytes that are no archive. The end of the call and a fault of the scanner's own disk are not the layer's. Unit;
+// R-VULN-036, architecture.md R-ARCH-028: a layer the scanner cannot read ends the scan once, as layer_format: a window past 64 MiB,
+// a layer cut or damaged anywhere, bytes that are no archive. The end of the call and a fault of the scanner's own disk are not the layer's. Unit;
 // milliseconds; layers of at most 5 KiB.
 func TestR_VULN_036_ALayerThatCannotBeReadEndsTheScanOnce(t *testing.T) {
 	plain := tarOf(t, map[string]string{"a": strings.Repeat("0123456789abcdef", 128)}, false)

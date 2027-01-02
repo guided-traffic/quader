@@ -13,7 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// The CI snippet operation (R-API-035, R-UI-035; R-CI-027 is the broader P1 requirement), work package W3. The
+// The CI snippet operation (R-API-035, R-UI-035; R-CI-027 is the broader P1 requirement). The
 // answer is text/plain (writeSnippet) and holds no secret; the format parameter is npm, nuget or terraform, and tier=provisioning
 // names a provisioning choice, whose job runs Terraform (R-TFP-012). A project administrator reads the snippet of a mapping of its
 // own tier through the project route (Q-CI-26).

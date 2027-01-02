@@ -22,7 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// The identity-mapping operations and the dry run (R-CI-009, R-CI-019), work package W3. The declarations are
+// The identity-mapping operations and the dry run (R-CI-009, R-CI-019). The declarations are
 // in the document: ci:read for the reads and the dry run, ci:write with recent authentication for create,
 // replace and delete, x-quader-if-match required on the replace. The handlers are thin: the service
 // ([ci.Mappings]) owns the rules, the transaction, the principal, the audit events and the revocation.

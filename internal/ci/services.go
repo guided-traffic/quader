@@ -95,8 +95,8 @@ func HostUnknown(what string) error {
 	return errs.E(errs.Conflict, errs.CodeCIHostUnknown, "No host that serves "+what+" and takes the token of a CI job can be named here.")
 }
 
-// Issuers is the issuer and signing-key service (R-CI-001, R-CI-002, R-CI-003, R-CI-005, Q-CI-16),
-// built by work package W1. Every write that changes an issuer runs in one READ COMMITTED
+// Issuers is the issuer and signing-key service (R-CI-001, R-CI-002, R-CI-003, R-CI-005, Q-CI-16).
+// Every write that changes an issuer runs in one READ COMMITTED
 // transaction that locks the ci_issuers row FOR UPDATE, increments version, calls cluster.Notify on
 // the change area ci_mappings, records its audit event (ci.issuer.created, .updated, .disabled,
 // .enabled, .deleted; the journal entry of the last three and of .updated as R-CI-020 says) and, when
@@ -174,7 +174,7 @@ type Issuers interface {
 	ApplyDeclared(ctx context.Context, tx meta.Tx, declared []DeclaredIssuer) error
 }
 
-// Mappings is the identity-mapping service (R-CI-009, R-CI-019), built by work package W3. Every
+// Mappings is the identity-mapping service (R-CI-009, R-CI-019). Every
 // write runs in one READ COMMITTED transaction that takes FOR UPDATE on the issuer's row first,
 // increments the issuer's mappings_version, bumps the mapping's version, notifies the change area
 // ci_mappings, records its event (ci.mapping.created, .updated, .disabled, .enabled, .deleted with
@@ -268,7 +268,7 @@ type Mappings interface {
 	CountIn(ctx context.Context, project string) (int, error)
 
 	// DeleteForIssuerTx deletes every mapping of an issuer and its principal in the caller's transaction,
-	// for the cascade of an issuer's deletion (R-CI-002, work package W1 calls it): one
+	// for the cascade of an issuer's deletion (R-CI-002): one
 	// ci.mapping.deleted per mapping with the journal entry, the mapping's tokens are left to the
 	// issuer's revocation in the same transaction, and the issuer row stays locked by the caller, so the
 	// store neither locks it nor bumps its mappings_version. It returns the number deleted.
@@ -294,7 +294,7 @@ type Mappings interface {
 	SetTx(ctx context.Context, tx meta.Tx, issuerID string) (MappingSet, error)
 }
 
-// Revoker ends CI tokens (R-CI-017, R-CI-020), built by work package W5 (TokenRevoker in revoke.go). A
+// Revoker ends CI tokens (R-CI-017, R-CI-020) (TokenRevoker in revoke.go). A
 // revocation sets revoked_at and the reason on the api_token rows (the reasons of the token table,
 // Q-CI-38: mapping_deleted for a mapping, admin for an issuer and the bulk revoke), notifies the change
 // area auth with the token hashes so the token cache on every
@@ -313,7 +313,7 @@ type Revoker interface {
 	RevokeMatching(ctx context.Context, actor Actor, f RevokeFilter) (Revoked, error)
 }
 
-// View answers the two lists of the CI view (R-CI-036), work package P3: the pipelines with their mappings and the grants
+// View answers the two lists of the CI view (R-CI-036): the pipelines with their mappings and the grants
 // they give, and the repositories with the pipelines that reach them. It reads in a constant number of statements per page
 // and resolves the grants from the grant index of the replica; it writes nothing.
 type View interface {
@@ -321,8 +321,8 @@ type View interface {
 	Repositories(ctx context.Context, f ViewFilter) (RepositoryPage, error)
 }
 
-// Issuances reads the issuance records and runs the retention tasks (R-CI-020, R-CI-018, R-CI-030),
-// built by work package W5. The records are written by the exchange transaction (W4), never here.
+// Issuances reads the issuance records and runs the retention tasks (R-CI-020, R-CI-018, R-CI-030).
+// The records are written by the exchange transaction, never here.
 type Issuances interface {
 	// List returns a page of records, newest first, with their token state joined.
 	List(ctx context.Context, f IssuanceFilter) (IssuancePage, error)

@@ -163,7 +163,7 @@ func (l *longMarker) Get(ctx context.Context, key string) (io.ReadCloser, target
 
 func (l *longMarker) Write(p []byte) (int, error) { l.read += len(p); return len(p), nil }
 
-// SR-166: whoever writes to the target decides how long the marker is. A run reads it no further than a marker can be and takes a
+// Whoever writes to the target decides how long the marker is. A run reads it no further than a marker can be and takes a
 // longer object for a target this lane did not write.
 func TestR_BAK_002_AMarkerIsReadUpToItsBound(t *testing.T) {
 	e := newEnv(t)

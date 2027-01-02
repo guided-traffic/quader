@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end tests of the dev cluster (WP0.11, WP1.x): E0.3, E0.4, E0.6, E0.7, E0.11 to E0.16 and, for the access core,
+# End-to-end tests of the dev cluster: E0.3, E0.4, E0.6, E0.7, E0.11 to E0.16 and, for the access core,
 # E1.1, E1.8, E1.11 (API part), E1.13 and E1.14.
 # The quader release must be installed (make dev-up). The suite is Go (test/e2e, build tag e2e); this
 # script prepares what it needs and runs it:
@@ -116,7 +116,8 @@
 #                       (hf of huggingface_hub with hf_xet, llama.cpp's llama-cli, in the namespace quader-e2e-huggingface); the default profile;
 #                       hf download of a model and of one file through a remote repository, a second download from the client's cache, llama-cli -hf
 #                       of a GGUF, hf upload into a local repository by LFS and by Xet, a branch and a tag, a download by Xet and through a
-#                       virtual repository, with the environment the setup snippets render; CI: job e2e-huggingface
+#                       virtual repository, with the environment the setup snippets render; a dataset read through a remote by hf and HfFileSystem,
+#                       and one uploaded and read back through a virtual repository; CI: job e2e-huggingface
 #   e2e.sh huggingface-clients  the smoke test of the Hugging Face client pods (every image runs the release its pin names, the CA is trusted,
 #                       the edge answers); builds the two images and starts the pods, which stay up
 #   e2e.sh huggingface-clients-down  removes the Hugging Face client pods and their namespace

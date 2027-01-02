@@ -62,7 +62,7 @@ var (
 	ErrKeysUnavailable = errors.New("subject: signing keys unavailable")
 )
 
-// Key is one usable verification key of a CI issuer. The key store (W1) builds it from the stored
+// Key is one usable verification key of a CI issuer. The key store builds it from the stored
 // JWKS and has already applied the key rules of R-CI-003 (use, key_ops, kty, RSA size); Verify
 // applies the rules that depend on the token (the key's own alg equals the token's alg, the key
 // type matches the algorithm family) and checks the type and size again.

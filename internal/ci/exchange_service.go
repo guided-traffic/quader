@@ -29,7 +29,7 @@ type RateLimiter interface {
 	Take(ctx context.Context, bucket string) kv.Verdict
 }
 
-// TokenIssuer issues the token row in the exchange's transaction: *token.Service (work package W5).
+// TokenIssuer issues the token row in the exchange's transaction: *token.Service.
 type TokenIssuer interface {
 	IssueCITx(ctx context.Context, tx meta.Tx, r token.CITRequest) (token.CITIssued, error)
 }

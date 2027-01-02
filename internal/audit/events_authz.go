@@ -3,8 +3,8 @@ package audit
 // EventSettingsVisibilityChanged is a change of the installation's default visibility level or of its restricted levels (R-API-056).
 const EventSettingsVisibilityChanged = "settings.visibility.changed"
 
-// The event types of authorization (R-AUTHZ-029). Names follow the contract of
-// docs/developer/m1-contracts.md; the journal flag marks the events that remove
+// The event types of authorization (R-AUTHZ-029). Names follow
+// R-OPS-014; the journal flag marks the events that remove
 // access or update an access-bearing object, so a restore cannot undo them
 // (R-AUTHZ-031, R-OPS-014).
 func init() {

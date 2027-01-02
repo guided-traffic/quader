@@ -145,7 +145,7 @@ func modelFixtures(t *testing.T) []modelFixture {
 	}
 }
 
-// disguisedImages are manifests that name a model and hold what a runtime runs (SR-037): each artifactType that names one over an image's
+// disguisedImages are manifests that name a model and hold what a runtime runs: each artifactType that names one over an image's
 // config and layer, and each model config over a layer containerd unpacks as a root filesystem, alone and beside a model's layer. With them
 // the manifests that name a model by the artifactType alone and hold nothing a runtime runs, which stay models.
 func disguisedImages(t *testing.T) []modelFixture {

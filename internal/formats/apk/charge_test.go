@@ -30,7 +30,7 @@ func (r askedPlan) KeepsAway(context.Context, *formats.Request, formats.RepoRef,
 
 // TestR_APK_015_AnIndexIsChargedWhileItsEntriesAreUsed: what an index decodes to stays charged to the request until its entries are no longer
 // used: while a virtual repository merges its members and while an endpoint's cut is written, both given back at the end; and after a
-// fill's PrepareFill, whose rows hold the index's text, until the fetch ends, but at once where the index is refused (SR-054). Unit
+// fill's PrepareFill, whose rows hold the index's text, until the fetch ends, but at once where the index is refused. Unit
 // tier, indexes of one to three packages.
 func TestR_APK_015_AnIndexIsChargedWhileItsEntriesAreUsed(t *testing.T) {
 	pkg := newRemotePkg("libfoo", "1.0-r0", "x86_64")

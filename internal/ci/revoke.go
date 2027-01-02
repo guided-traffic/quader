@@ -17,8 +17,8 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
-// The revoker of CI tokens (R-CI-017, R-CI-020), work package W5. Every revocation runs in one transaction, the
-// caller's for a mapping or an issuer (W1 and W3 call it in the transaction that disables or deletes the
+// The revoker of CI tokens (R-CI-017, R-CI-020). Every revocation runs in one transaction, the
+// caller's for a mapping or an issuer (their services call it in the transaction that disables or deletes the
 // object), its own for the bulk revoke: it locks the token rows FOR UPDATE, sets revoked_at, revoked_by and the
 // reason, records the change of the area auth with the token IDs and hashes (R-AUTH-023: the writing replica
 // evicts at once, Valkey carries an early eviction, the change-log poll applies it on every replica whatever

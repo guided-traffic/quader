@@ -14,7 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/outbound"
 )
 
-// The CI issuer and signing-key operations (R-CI-001 to R-CI-003, R-CI-005, Q-CI-16), work package W1.
+// The CI issuer and signing-key operations (R-CI-001 to R-CI-003, R-CI-005, Q-CI-16).
 // The declarations are in the document: ci:read for the reads and ci:write for the writes, recent
 // authentication for create, replace and delete, x-quader-if-match required on the replace. The handlers
 // are thin: the service ([ci.Issuers]) owns the defaults, the validation, the transaction, the audit

@@ -111,7 +111,7 @@ type VulnerabilityExport struct {
 
 // vulnerabilityEcosystems are the OSV ecosystems of the formats that implement the vulnerability adapter in this release
 // (R-VULN-003, R-VULN-009), spelled as OSV spells them. The configuration is a leaf and cannot read the format registry,
-// so the list is fixed here; the work package that adds a format's adapter adds its ecosystem.
+// so the list is fixed here; a format's new adapter adds its ecosystem.
 func vulnerabilityEcosystems() []string {
 	return []string{"npm", "NuGet", "Debian", "PyPI", "Go", "Maven", "crates.io", "Rocky Linux", "AlmaLinux", "openSUSE", "Alpine", "Packagist", "RubyGems", "Pub", "CRAN", "VSCode", "Hex"}
 }

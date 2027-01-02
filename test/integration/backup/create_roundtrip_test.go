@@ -41,7 +41,7 @@ func TestR_BAK_021_ABackupOfTheCreatePipelineRestoresIntoAFreshInstallation(t *t
 		if backup.ErrorCode(err) != backup.CodeNotAuthenticated || dst.relations() != 0 {
 			t.Fatalf("code %s, the database holds %d relations", backup.ErrorCode(err), dst.relations())
 		}
-		// Every other check of the forged backup holds: the signature alone tells it from the genuine one (SR-002).
+		// Every other check of the forged backup holds: the signature alone tells it from the genuine one.
 		rep, err := dst.restore(backup.RestoreOptions{SkipRevocationJournal: true, Check: true, AcceptUnauthenticated: true})
 		if err != nil || rep.Signature != format.SignatureInvalid {
 			t.Fatalf("with --accept-unauthenticated: %+v, %v", rep, err)

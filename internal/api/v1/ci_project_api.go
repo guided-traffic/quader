@@ -14,21 +14,21 @@ import (
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// The CI operations of a project (Q-CI-26), work packages W1 (the issuer choices), W3 (the mappings, the dry
-// run and the snippet) and W5 (the issuances). The declaration is {permission: ci:read | ci:write | tokens:read,
+// The CI operations of a project (Q-CI-26): the issuer choices, the mappings, the dry
+// run, the snippet and the issuances. The declaration is {permission: ci:read | ci:write | tokens:read,
 // project: path.projectKey, projectRole: maintainer}: the shared step admits the capability holder and a Maintainer or
 // an Owner of the project of the path (Q-CI-97). A Maintainer that is not the project's Owner and holds no ci:write
 // writes within its own rights: the create, the replace and the delete pass ownRights to the service (Q-CI-98).
 //
 // What each handler does beyond the narrowing, with the service of internal/ci:
 //
-//   - listProjectCiIssuers: Issuers.Choices, read-only (W1).
+//   - listProjectCiIssuers: Issuers.Choices, read-only.
 //   - list, get, create, replace, delete of a mapping: Mappings.ListIn, GetIn, CreateIn, ReplaceIn,
 //     DeleteIn with the project from the path; the bounds of a project mapping (a name within the project, no groups,
-//     the project's policies and repositories) are the service's; a mapping of another tier is 404 (W3).
-//   - evaluateProjectCiMappings: Mappings.EvaluateIn, the project's tier only (W3).
-//   - getProjectCiSnippet: the snippet of a mapping of the project's tier, GetIn first (W3).
-//   - listProjectCiIssuances: Issuances.ListForProject (W5).
+//     the project's policies and repositories) are the service's; a mapping of another tier is 404.
+//   - evaluateProjectCiMappings: Mappings.EvaluateIn, the project's tier only.
+//   - getProjectCiSnippet: the snippet of a mapping of the project's tier, GetIn first.
+//   - listProjectCiIssuances: Issuances.ListForProject.
 
 // projectMappings narrows the caller to the project and returns the mapping service.
 func (s *Server) projectMappings(_ *http.Request, _, _ string) (ci.Mappings, error) {

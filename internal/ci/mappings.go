@@ -13,7 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// The identity-mapping service of work package W3 (R-CI-009, R-CI-017, R-CI-019, R-CI-020, Q-CI-26). The
+// The identity-mapping service (R-CI-009, R-CI-017, R-CI-019, R-CI-020, Q-CI-26). The
 // files of the service:
 //
 //	mappings.go           the service, its options and the in-process copy of the mapping sets
@@ -24,7 +24,7 @@ import (
 //	mappings_bind.go      the policies, the groups and the project's repositories
 //	mappings_evaluate.go  the dry run
 //	mappings_snippet.go   the CI snippet
-//	select.go             the evaluation of a mapping set, shared with the exchange (W4)
+//	select.go             the evaluation of a mapping set, shared with the exchange
 
 // MappingsOptions configure [NewMappings].
 type MappingsOptions struct {

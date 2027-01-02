@@ -400,7 +400,7 @@ func (p *Pacer) Reader(ctx context.Context, class mainclient.Class, body io.Read
 	return p.Running(ctx, class).Pace(body)
 }
 
-// CatalogueReader paces a read of the public catalogue (W-35): from the total only, below the callers' misses (Q-BAS-458), and
+// CatalogueReader paces a read of the public catalogue: from the total only, below the callers' misses (Q-BAS-458), and
 // never refused.
 func (p *Pacer) CatalogueReader(ctx context.Context, body io.ReadCloser) mainclient.PacedBody {
 	return (&admission{p: p, ctx: ctx, class: Catalogue}).Pace(body)

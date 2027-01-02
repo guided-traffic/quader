@@ -16,7 +16,7 @@ import (
 // TestR_APK_015_AnIndexThatSendsApkElsewhereIsRefused: the two indexes `apk mkndx --pkgname-spec` of apk-tools 3.0.12 wrote for a spec
 // with an address of its own and for one that leaves the directory (adb/testdata/make-pkgname-spec.sh shows apk following both) are
 // refused at the fill though a key of the remote verifies them, with a sentence that names the spec and does not call the index
-// unreadable; the connection test says the same (SR-060, Q-APK-84). Unit tier, 430 and 423 bytes.
+// unreadable; the connection test says the same (Q-APK-84). Unit tier, 430 and 423 bytes.
 func TestR_APK_015_AnIndexThatSendsApkElsewhereIsRefused(t *testing.T) {
 	pub, err := os.ReadFile("adb/testdata/test-spec.pub")
 	if err != nil {

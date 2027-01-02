@@ -20,7 +20,5 @@
 // memory and never queries PostgreSQL or Valkey in the steady state
 // (R-AUTHZ-015, R-AUTHZ-028).
 //
-// The evaluator, the policy store, the index with its invalidation on the
-// change area authz, and the decision audit belong to work package WP1.3. The
-// exposure ceiling (R-EP-013) is compiled into the same index by WP1.9.
+// The exposure ceiling (R-EP-013) is compiled into the same index.
 package authz

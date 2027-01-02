@@ -75,7 +75,7 @@ func replaceEvent(before, after Issuer) string {
 }
 
 // revokeTokens ends the unexpired tokens issued through an issuer, in the caller's transaction. An issuer
-// that never issued one has an empty issuance table and nothing to revoke; the revoker (work package W5)
+// that never issued one has an empty issuance table and nothing to revoke; the revoker
 // is asked only otherwise, so no window exists in which a token of a disabled or deleted issuer is usable
 // and the service does not depend on the revoker before the first exchange can happen.
 func (s *Service) revokeTokens(ctx context.Context, tx meta.Tx, qs *q.Queries, caller Actor, is Issuer) error {

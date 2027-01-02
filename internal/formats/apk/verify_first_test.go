@@ -43,8 +43,8 @@ func virtualOverRemote(t *testing.T, docs map[string][]byte, r func(member forma
 
 // TestR_APK_016_AnIndexIsVerifiedBeforeAnEntryOfItIsRead: an upstream's index with an entry no reader takes is refused for its signature
 // where no key of apk.upstreamKeys verifies it, and for its entry only where one does: at the fill, in the connection test and for a
-// member of a virtual repository. A change of the keys verifies the stored index without reading an entry, so the same index is served
-// (SR-017, SR-054). Unit tier, indexes of one entry, two RSA keys made once per run.
+// member of a virtual repository. A change of the keys verifies the stored index without reading an entry, so the same index is served.
+// Unit tier, indexes of one entry, two RSA keys made once per run.
 func TestR_APK_016_AnIndexIsVerifiedBeforeAnEntryOfItIsRead(t *testing.T) {
 	trusted := keyMember(upstreamKey())
 	for _, c := range []struct {

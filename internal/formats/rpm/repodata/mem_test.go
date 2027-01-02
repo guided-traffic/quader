@@ -9,7 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/rpm/rpmfile"
 )
 
-// TestR_RPM_005_AnEntryIsNeverHeldUncompressed (SR-015, Q-RPM-1750): 160 files below a bin/ directory that share a path of 64 KiB make an
+// TestR_RPM_005_AnEntryIsNeverHeldUncompressed (Q-RPM-1750): 160 files below a bin/ directory that share a path of 64 KiB make an
 // entry of 10 MiB in primary and one in filelists, and 100,000 suggestions of one letter a list of 3 MiB. Render allocates less than one
 // of the entries altogether, so it never holds one, nor a list of the suggestions; the frames hold every file and suggestion.
 // RelocatePrimary allocates less than the entry it moves. 4 MiB of input; 0.1 s, 5 s in the instrumented build.

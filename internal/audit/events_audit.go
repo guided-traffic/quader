@@ -1,7 +1,7 @@
 package audit
 
 // The event types of the audit area (R-OPS-016). Names are listed in
-// docs/developer/m1-contracts.md.
+// docs/developer/naming-conventions.md.
 
 // AuditExported is the name of the event every export writes.
 const AuditExported = "audit.exported"

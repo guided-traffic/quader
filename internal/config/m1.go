@@ -5,10 +5,8 @@ import (
 	"time"
 )
 
-// The sections of the M1 areas (docs/developer/m1-contracts.md). Each struct is
-// empty until its owner fills it inside its own markers; the field of the
-// section in [Config] exists from the start so that parallel work only adds
-// fields here and never edits the aggregate. Add the doc, default and validate
+// The sections `auth`, `authz`, `api` and `repositories`. An area adds its
+// fields inside its own markers and never edits the aggregate [Config]. Add the doc, default and validate
 // tags like the sections around them, and run `make generate` for schema.json.
 
 // Auth is the auth section (R-AUTH-004 to R-AUTH-040): providers, sessions,

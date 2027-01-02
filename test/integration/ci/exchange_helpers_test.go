@@ -2,7 +2,7 @@
 
 package ci
 
-// The helpers of the exchange tests (work package W4): an installation with the repositories of the reference
+// The helpers of the exchange tests: an installation with the repositories of the reference
 // pipeline, an issuer of the issuer double, the reference mappings, the requests of RFC 8693 and the check that no
 // answer and no log line holds a subject token or a CI token (R-CI-008).
 

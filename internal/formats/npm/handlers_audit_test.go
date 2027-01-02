@@ -556,7 +556,7 @@ func TestR_NPM_038_AReplicaAnswersAtMostItsAuditSlotsAtATime(t *testing.T) {
 	release()
 }
 
-// TestR_NPM_038_AnAuditBodyIsReadWithinItsCounts (Q-NPM-139, SR-217): names and versions are counted while they are read, the versions
+// TestR_NPM_038_AnAuditBodyIsReadWithinItsCounts (Q-NPM-139): names and versions are counted while they are read, the versions
 // over all names, and the one above a bound is refused before it is decoded. Unit, a few bytes, microseconds.
 func TestR_NPM_038_AnAuditBodyIsReadWithinItsCounts(t *testing.T) {
 	body, err := decodeAudit(strings.NewReader(`{"a":["1.0.0","1.1.0"],"b":[],"c":["2.0.0"]} `), 3, 3)
@@ -575,7 +575,7 @@ func TestR_NPM_038_AnAuditBodyIsReadWithinItsCounts(t *testing.T) {
 	}
 }
 
-// TestR_NPM_038_AnAuditBodyIsNotHeld (Q-NPM-139, SR-217): a body whose decompressed form is one string of 1 MB is refused while a
+// TestR_NPM_038_AnAuditBodyIsNotHeld (Q-NPM-139): a body whose decompressed form is one string of 1 MB is refused while a
 // fraction of it is held, sent as gzip or as it is. Unit, a text of 1 MB made here, about 10 ms.
 func TestR_NPM_038_AnAuditBodyIsNotHeld(t *testing.T) {
 	for name, text := range map[string]string{

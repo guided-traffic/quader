@@ -1,8 +1,7 @@
 //go:build integration
 
 // Package ci tests the GitLab CI OIDC federation (docs/spec/ci-federation.md) against the integration
-// stack with full in-process replicas (test/integration/testenv): the issuers and their signing keys (work
-// package W1), the mappings (W3), the token exchange (W4) and the use of a CI token (W5) of
+// stack with full in-process replicas (test/integration/testenv): the issuers and their signing keys, the mappings, the token exchange and the use of a CI token of
 // docs/developer/ci-federation.md, against the issuer double of test/oidcstub, which serves discovery and the key
 // set over TLS, mints GitLab-shaped ID tokens, and rotates, fails and counts. Every test creates a database of its own; the replicas are the
 // production composition root (app.New) with Valkey running or, where the criterion says so, stopped.

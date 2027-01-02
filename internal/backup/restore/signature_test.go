@@ -14,7 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/journal"
 )
 
-// forgeItems is what whoever may write to the target does (SR-002): it replaces a table file and the manifest that records its digest,
+// forgeItems is what whoever may write to the target does: it replaces a table file and the manifest that records its digest,
 // so every checksum of the backup holds.
 func (e *env) forgeItems() {
 	z := zstdBytes(e.t, []byte("1\n2\n3\n"))
@@ -108,7 +108,7 @@ func TestR_BAK_035_TheRestoreRecordsWhatItTookUnauthenticated(t *testing.T) {
 	}
 }
 
-// SR-158: the manifest of an unsigned backup is the forger's, and so are the stores its journal is read from. The warning names each
+// The manifest of an unsigned backup is the forger's, and so are the stores its journal is read from. The warning names each
 // before a request goes there, on a line of its own, and so does the report; a backup whose signature holds prints none.
 func TestR_BAK_035_AnUnauthenticatedRestoreNamesTheStoresItReadsTheJournalFrom(t *testing.T) {
 	stores := []format.ConnectionRef{

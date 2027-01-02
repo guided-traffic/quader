@@ -155,7 +155,7 @@ func (nugetishCanon) Canonical(v string) (string, bool) {
 
 // TestR_EP_012_AVersionEntryNotInTheCanonicalFormIsRefused: an exposure rule's version lists are compared letter by letter
 // with the format's canonical form, so a literal in another spelling would hide nothing. Such an
-// entry is refused with 422 invalid_pattern and the canonical form named; an upper-case pattern is refused for a format whose
+// entry is refused with 422 validation_failed, the reason pattern, and the canonical form named; an upper-case pattern is refused for a format whose
 // canonical form is lower case; a canonical literal, a lower-case pattern and a pattern of a case-keeping format are taken.
 func TestR_EP_012_AVersionEntryNotInTheCanonicalFormIsRefused(t *testing.T) {
 	reg := catalog.NewRegistry()

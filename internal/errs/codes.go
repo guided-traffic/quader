@@ -82,7 +82,7 @@ const (
 )
 
 // Codes of the M1 areas. Each area adds its constants only inside its own
-// markers and takes its range from docs/developer/m1-contracts.md; a code is
+// markers; a code is
 // never reused or renamed (R-ARCH-025). Write a `const (...)` block or single
 // constants between the markers.
 

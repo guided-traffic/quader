@@ -450,7 +450,7 @@ func TestR_CI_019_AProjectOwnerListsTheIssuersReadOnly(t *testing.T) {
 }
 
 func TestR_CI_002_AnIssuerThatIssuedTokensIsRevokedThroughTheRevoker(t *testing.T) {
-	// An issuer with an issuance record is disabled and deleted through the revoker (W5), in the transaction of
+	// An issuer with an issuance record is disabled and deleted through the revoker, in the transaction of
 	// the write: the revocation finds the tokens through the records. The record seeded here has no token row (a
 	// token removed by its retention task), so nothing is left to revoke and both writes succeed; the tokens'
 	// side is revoke_test.go's (TestR_CI_002_DisablingAnIssuerRevokesItsTokens and …DeletingAnIssuer…).

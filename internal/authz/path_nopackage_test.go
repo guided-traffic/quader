@@ -12,7 +12,7 @@ import (
 
 // TestR_AUTHZ_005_APathPatternThatRestrictsIsRefusedWhereThePackagesHaveNoPath: a format whose packages have no document
 // (catalog.Facts.NoPackageDocument) takes no path pattern that restricts (Q-AUTHZ-343). A policy refuses every exclude pattern and
-// every include pattern of a list without "**" at the pattern, with 422 invalid_pattern, a sentence that names the repository, the
+// every include pattern of a list without "**" at the pattern, with 422 validation_failed, the reason pattern, a sentence that names the repository, the
 // format's reason and what narrows instead, and the repository on the problem; an exposure rule does the same for its repository;
 // a token scope and a CI inline grant are in TestR_AUTHZ_005_AGrantsPathPatternsAreRefusedOverWhatItsWriterMayRead. No pattern, an include of "**", and every
 // pattern on a format whose packages have a path are taken as before.

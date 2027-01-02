@@ -72,7 +72,7 @@ func (o *Ownership) ciAddProjectOwner(ctx context.Context, tx meta.Tx, qs *q.Que
 	}, nil))
 }
 
-// Package ownership for CI tokens (R-CI-015, R-AUTHZ-018), work package W5. The general check, claim and owner
+// Package ownership for CI tokens (R-CI-015, R-AUTHZ-018). The general check, claim and owner
 // operations are ownership.go's; this file is what a CI token adds to them:
 //
 //   - the owner identities of a CI token: its repository "ci:<issuer>:repo:<repository id>" (stored by issuer ID

@@ -16,7 +16,7 @@ import (
 )
 
 // wireRepository is the repository area: the snapshot reader and the service at
-// step 8 of the bootstrap (docs/developer/m1-contracts.md "Wiring order"). The
+// step 8 of the bootstrap (docs/developer/architecture.md "Wiring order"). The
 // delete hook records the rules a deletion takes with it (Q-EP-25), so the
 // exposure area comes first.
 func (a *App) wireRepository(_ context.Context, in infra, ex exposureArea) (repositoryArea, error) {

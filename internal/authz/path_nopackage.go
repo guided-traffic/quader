@@ -66,7 +66,7 @@ func noPackagePaths(reg *catalog.Registry, format string) string {
 }
 
 // noPackagePathFields refuses each restricting path pattern of a policy that covers a repository whose packages have no path,
-// with 422 invalid_pattern at the pattern and the repository named on the problem.
+// with 422 validation_failed, the reason pattern, at the pattern and the repository named on the problem.
 func noPackagePathFields(p PatternLists, covered []repository.Repository, reg *catalog.Registry) []ProblemField {
 	restricting := restrictingPaths(p.Include, p.Exclude)
 	if len(restricting) == 0 {

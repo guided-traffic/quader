@@ -1,10 +1,10 @@
 // Command w99-movedecl moves Go declarations from one package of this module into another and rewrites every use, so that a
-// package split is a command and not a hand edit (W99-S of docs/projektplan/plans/w99-plan.md). It is a development aid under
+// package split is a command and not a hand edit. It is a development aid under
 // hack/: nothing of it enters the product.
 //
 //	go run ./hack/w99-movedecl -from internal/cluster -to internal/cluster/kv -files 'valkey*.go,limiter*.go'
 //	go run ./hack/w99-movedecl -from internal/httpserver -to internal/httpserver/caller -files principal.go -decls PrincipalFrom
-//	go run ./hack/w99-movedecl -all          # the whole W99-S split, in its order
+//	go run ./hack/w99-movedecl -all          # the whole split of w99Split, in its order
 //	go run ./hack/w99-movedecl -all -paths   # then the mentions of the moved files' paths in the Markdown pages
 //
 // A move takes the files of the from-package whose base names match -files (their tests included when the pattern matches them)
@@ -56,7 +56,7 @@ type move struct {
 // to-package's function Func.
 type wrap struct{ Type, Field, Func string }
 
-// w99Split is the package split of W99-S (docs/projektplan/plans/w99-plan.md, section 2.1 item 3), in the order it is applied:
+// w99Split is the split of the platform packages, in the order it is applied:
 // what the Bastion's binary needs of the three platform packages leaves the half only the main installation uses. What it
 // leaves to a hand edit is the commit after its output: the Valkey's typed Pub/Sub, stage 6 of the chain and its context
 // keys, the copies of a few test helpers, the package comments and the guard.

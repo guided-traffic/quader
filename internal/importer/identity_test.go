@@ -12,7 +12,7 @@ import (
 )
 
 // TestR_IMP_004_AnArchiveOfAnotherIdentityIsNotSent: a NuGet package and a collection archive are published only when they are what the
-// source listed. A version of the source that would break the header of the part (SR-291) names no archive, so it ends the same way. Unit,
+// source listed. A version of the source that would break the header of the part names no archive, so it ends the same way. Unit,
 // milliseconds, archives of a few hundred bytes.
 func TestR_IMP_004_AnArchiveOfAnotherIdentityIsNotSent(t *testing.T) {
 	requests := 0

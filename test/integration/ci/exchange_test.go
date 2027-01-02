@@ -2,7 +2,7 @@
 
 package ci
 
-// The token exchange (work package W4): R-CI-007's request forms, answer and scope, R-CI-016's lifetime, R-CI-020's
+// The token exchange: R-CI-007's request forms, answer and scope, R-CI-016's lifetime, R-CI-020's
 // issuance record and events, R-CI-012's fork guard, R-CI-005's issuer selection, through the HTTP endpoint
 // of the replicas against the issuer double.
 

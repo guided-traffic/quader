@@ -248,7 +248,7 @@ func (s *Service) prepareCopy(ctx context.Context, c Caller, req CopyRequest) (c
 	at := coordinate(req.Target, req.TargetPath, tt.class, authz.KindWrite, authz.Deploy)
 	dec := c.Access.Decide(ctx, at)
 	if err := c.sees(ctx, at, dec); err != nil {
-		// A target the caller may not know is a 404 (SR-211); one it sees and may not deploy to is reported per item.
+		// A target the caller may not know is a 404; one it sees and may not deploy to is reported per item.
 		return copyOp{}, err
 	}
 	if err := s.refuseWrite(ctx); err != nil {

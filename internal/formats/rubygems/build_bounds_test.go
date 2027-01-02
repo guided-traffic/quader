@@ -85,8 +85,8 @@ func (fx *buildFixture) filtered(b rows.Build, path string, hide ...string) stri
 
 // TestR_GEMS_020_AGemOfManyVersionsTakesSeveralLines: a gem whose entries pass the size of a piece is written as several lines in the build's
 // state and in its versions, each versions line with the gem's MD5; the next run reads every entry back and appends the change alone, and
-// a filtered caller is served every version it may see and the name once. Until this held, the next run of a name past 2 MiB of state failed
-// (SR-044). 200 versions, 2 KB, with pieces of 256 bytes.
+// a filtered caller is served every version it may see and the name once.
+// 200 versions, 2 KB, with pieces of 256 bytes.
 func TestR_GEMS_020_AGemOfManyVersionsTakesSeveralLines(t *testing.T) {
 	set(t, &linePieceBytes, 256)
 	fx := newBuildFixture(t, nil)
@@ -231,7 +231,7 @@ func TestR_GEMS_020_AStateThatDoesNotReadCostsOneWholeRun(t *testing.T) {
 
 // TestR_GEMS_016_ALineOfAnUpstreamTooLongToReadIsPassed: an upstream's versions with a line past the bound between two gems is read on after it, by
 // the build, whose log names the member and the gem, and for a filtered caller. A line that does not read is not sent to a caller from
-// whom versions are hidden, and the gem's later lines carry the 32 zeros (Q-GEMS-58, SR-304).
+// whom versions are hidden, and the gem's later lines carry the 32 zeros (Q-GEMS-58).
 func TestR_GEMS_016_ALineOfAnUpstreamTooLongToReadIsPassed(t *testing.T) {
 	set(t, &upstreamLineBytes, 64)
 	doc := upHeader + "acme 1.0 " + upMD5 + "\nbig " + numbered(0, 40) + " " + upMD5 + "\nrack 1.0,,2.0 " + upMD5 + "\nrack 3.0 " + upMD5 +
@@ -270,7 +270,7 @@ func TestR_GEMS_016_ALineOfAnUpstreamTooLongToReadIsPassed(t *testing.T) {
 }
 
 // TestR_GEMS_016_AVersionsPastTheMostABuildReadsLeavesTheOldBuild: a member's versions of more entries than a build reads ends the run, read whole or by
-// its tail, the entries before the cursor counted; so does the end of the context, and the old build stays served (Q-GEMS-57, SR-045).
+// its tail, the entries before the cursor counted; so does the end of the context, and the old build stays served (Q-GEMS-57).
 func TestR_GEMS_016_AVersionsPastTheMostABuildReadsLeavesTheOldBuild(t *testing.T) {
 	set(t, &maxVersionsEntries, 10)
 	fx := newBuildFixture(t, nil)
@@ -307,7 +307,7 @@ func TestR_GEMS_016_AVersionsPastTheMostABuildReadsLeavesTheOldBuild(t *testing.
 }
 
 // TestR_GEMS_020_ARunComparesAGemsVersionsInLinearTime: what a run appends for a gem and whether its member holds more than its upstream lists are
-// found in time linear in the gem's versions (SR-045). 2,000 against 16,000 versions, half of them new.
+// found in time linear in the gem's versions. 2,000 against 16,000 versions, half of them new.
 func TestR_GEMS_020_ARunComparesAGemsVersionsInLinearTime(t *testing.T) {
 	run := func(n int) func() {
 		es := make([]index.Entry, n+n/2)

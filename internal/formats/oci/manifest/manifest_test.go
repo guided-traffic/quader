@@ -437,7 +437,7 @@ func TestReferencesAreDistinct(t *testing.T) {
 }
 
 // R-OCI-013: a manifest or index that names one digest with two sizes is refused, since the check of the stored sizes and every sum would
-// take one of them and a client the other (SR-035). Unit; microseconds; documents under 1 KiB.
+// take one of them and a client the other. Unit; microseconds; documents under 1 KiB.
 func TestR_OCI_013_ADigestNamedWithTwoSizesIsRefused(t *testing.T) {
 	sized := func(content string, size int64) string {
 		return fmt.Sprintf(`{"mediaType":"a/b","digest":%q,"size":%d}`, dg(content), size)

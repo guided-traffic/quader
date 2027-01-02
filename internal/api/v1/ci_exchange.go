@@ -19,7 +19,7 @@ import (
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
-// The token exchange, POST /api/v1/auth/oidc/token (R-CI-007, R-CI-008, R-CI-021), work package W4. What the
+// The token exchange, POST /api/v1/auth/oidc/token (R-CI-007, R-CI-008, R-CI-021). What the
 // handler does, so that the endpoint stays what the specification says:
 //
 //   - It requires and parses no quader credential, session or CSRF token. The authentication stage answers the

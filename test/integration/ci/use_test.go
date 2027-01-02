@@ -2,11 +2,9 @@
 
 package ci
 
-// CI tokens at use time (work package W5): R-AUTHZ-014's evaluation of a CI token, R-CI-013's criteria that need no
-// exchange, R-CI-017's presentation. The tokens are issued the way the exchange will issue them (W4 is built in
-// parallel): through the replica's token service, IssueCITx, in a transaction that also writes the issuance record
-// with CiExchangeInsertIssuance, with a frozen bundle the test builds. The mapping store of W3 is built in parallel
-// too, so the fixture writes the two rows that store writes for a mapping, the principal (kind ci_mapping, name
+// CI tokens at use time: R-AUTHZ-014's evaluation of a CI token, R-CI-013's criteria that need no
+// exchange, R-CI-017's presentation. The tokens are issued the way the exchange issues them: through the replica's token service, IssueCITx, in a transaction that also writes the issuance record
+// with CiExchangeInsertIssuance, with a frozen bundle the test builds. The fixture writes the two rows the mapping store writes for a mapping, the principal (kind ci_mapping, name
 // <issuer>/<mapping>) and the ci_mappings row, directly with SQL before the replicas start (Q-CI-10, R-CI-009).
 
 import (

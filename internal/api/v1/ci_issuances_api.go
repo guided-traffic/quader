@@ -14,7 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
-// The issuance operations (R-CI-020), work package W5: tokens:read for the list and the read, tokens:revoke for
+// The issuance operations (R-CI-020): tokens:read for the list and the read, tokens:revoke for
 // the bulk revoke (the declarations are in the document; the auditor role holds tokens:read, R-AUTHZ-011). The
 // list pages by cursor (R-API-010) newest first; the bulk revoke needs `issuer` and at least one of projectId,
 // pipelineId, jobId, mapping (422 otherwise) and answers {"revoked": n}. A record holds no token, no hash and no

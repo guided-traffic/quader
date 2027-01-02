@@ -188,7 +188,7 @@ func unreadable(paths []string, ok []bool) (msgs []items.CopyMessage, unread int
 
 // readUnits decides `read` on every source path of the units, for a copy and for a move (R-STOR-019), and what the source keeps from the
 // caller (k), before anything else is asked of them or fetched for them: next are the units the caller may know whole, and unread counts
-// the files and folders it may not, which no message names (SR-136, Q-STOR-90180). Under stopOnError the units after the first refused one
+// the files and folders it may not, which no message names (Q-STOR-90180). Under stopOnError the units after the first refused one
 // go nowhere.
 func (s *Service) readUnits(ctx context.Context, c Caller, op copyOp, k *kept, units []items.CopyUnit) (next []items.CopyUnit, msgs []items.CopyMessage, unread int, err error) {
 	var paths []string
