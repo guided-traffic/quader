@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -12,7 +13,7 @@ import (
 
 // shadowNames decides which packages the refusal of a change that shadows names to the caller of a request (repository.Caller.Told,
 // R-REPO-048, Q-REPO-15350). It asks the decision point questions alone, on the index the request holds: nothing is audited, counted or
-// read from the database. One request asks it at a time.
+// read from the database. What records a refusal is refused. One request asks it at a time.
 type shadowNames struct {
 	// acc is nil where the request has no holder: nothing is told.
 	acc *edge.Access
@@ -67,5 +68,20 @@ func (n *shadowNames) learn(ctx context.Context, locals []qname.Repo) {
 	}
 	for _, local := range locals {
 		_ = n.acc.Know(ctx, local) //nolint:errcheck // the names of a repository the index does not learn are withheld
+	}
+}
+
+// refused implements repository.Caller.Refused: the refusal is recorded as the decision point records its own (authz.denied), with the
+// caller of the request and the repository of the change, one event for each (Q-AUTHZ-15550).
+func (n *shadowNames) refused(ctx context.Context, change repository.RefusedChange) {
+	if n.acc == nil {
+		return
+	}
+	reason, required := authz.ReasonShadowingWithheld, authz.RequiredConfirmShadowing
+	if change.Permission != "" {
+		reason, required = authz.ReasonCapability, change.Permission
+	}
+	for _, name := range change.Repositories {
+		n.acc.RecordRefused(ctx, authz.RefusedChange{Repository: name, Reason: reason, Required: required})
 	}
 }

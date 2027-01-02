@@ -812,7 +812,7 @@ Priority: **MVP** · Covers: REPO-063, RMT-002, API-063
 | Request | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}?detach=true\|false&confirmShadowing=<confirmation>` |
 | Success | 204 for a virtual repository (no content); 202 with a job reference for local and remote repositories; repeated while the job runs: 202 with the same job |
 | Errors | 401; 403, also `forbidden` to a caller without `repositories:write-config` for every project where the repository holds a claim of scope `global`, with the patterns, before `repository_referenced` and before the names of the shadowing check; 404; 409 `repository_referenced` naming the referencing virtual repositories, when `detach` is false; 409 `shadowing_unconfirmed` without the confirmation of the names its claims leave to other members (below); 409 managed by configuration as code; 409 `managed_by_product` for a repository of the project `upstream` (R-REPO-069); 503 `repository_busy` or `change_in_progress` with `Retry-After`, as an update (R-REPO-011) |
-| Permission | as create (R-REPO-009); a repository that holds a claim of scope `global` needs `repositories:write-config` for every project (R-REPO-023, [Q-AUTHZ-15370](authorization.md#q-authz-15370--the-delete-of-a-repository-that-holds-a-global-claim-needs-the-right-that-removing-the-claim-needs)) |
+| Permission | as create (R-REPO-009); a repository that holds a claim of scope `global` needs `repositories:write-config` for every project (R-REPO-023, [Q-AUTHZ-15370](authorization.md#q-authz-15370--the-delete-of-a-repository-that-holds-a-global-claim-needs-the-right-that-removing-the-claim-needs)); its refusal is audited as a denial of that permission with the repository (Q-AUTHZ-15550) |
 
 - A repository is listed only by virtual repositories of its own project, and a repository of the project `upstream` by those of
   any project (R-REPO-017, R-REPO-071). Well-known repositories are never deleted (R-REPO-069), so `detach` edits virtual
@@ -2441,7 +2441,7 @@ sequenceDiagram
   that repository: an Owner of its project, or a holder of `repositories:write-config` there. A change that moves a name the caller is not
   told answers `403 shadowing_withheld` with the names they are told, without a number and without a confirmation: nobody confirms a name
   they were not shown. A confirmation sent with it changes nothing, and nothing is stored. In a batch it is the entry's refusal, as the 409
-  is. The dialog lists the names the person is told, says who can make the change and has no button to confirm
+  is. The audit records it as a denial, with the repository of the change and without a name (R-AUTHZ-029). The dialog lists the names the person is told, says who can make the change and has no button to confirm
   ([Q-REPO-15350](#q-repo-15350--a-refused-shadowing-check-names-a-package-to-who-reads-it-or-administers-its-repository)).
 - A confirmation covers the names its answer listed, both lists as one set, and those the confirmation sent with that request
   covered ([Q-REPO-53370](#q-repo-53370--a-confirmation-covers-the-names-its-sender-was-shown-in-whichever-list-and-answer)):
@@ -20074,7 +20074,7 @@ these repositories: `manage` on one member is enough to remove its claim, and a 
 | A name that two repositories hold | Each holder is asked about for itself. Where one is withheld the change is refused; the lists say what the others hold |
 | Decided on what | The index of grants the request holds, from memory, inside the change's transaction. Where a name would be withheld, the index is first brought up to the repositories that hold such names, outside the transaction, and the change is tried once more: a repository created a moment ago is decided as it is |
 | A question that fails | The name is withheld |
-| Audit | The questions record nothing. A confirmed change records each name, as every one was told |
+| Audit | The questions record nothing. A refused change is one `authz.denied` with the repository it is of and without a name ([Q-AUTHZ-15550](authorization.md#q-authz-15550--a-change-its-service-refuses-is-recorded-once-with-the-repository-it-is-of)). A confirmed change records each name, as every one was told |
 | Terraform | The error lists the names that are told and who can make the change; `confirm_shadowing` does not help and is not named |
 
 **Applied in the spec:** R-REPO-014, R-REPO-048; [terraform-provider.md](terraform-provider.md) R-TFP-007.

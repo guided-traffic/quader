@@ -125,6 +125,9 @@ func TestR_SIG_061_AnOwnerNarrowsAndDoesNotWeaken(t *testing.T) {
 		if e, _ := errs.As(err); (err != nil) != c.weakens || (err != nil && e.Code != errs.CodeSignatureWeakeningRefused) {
 			t.Errorf("%s: an Owner's write answers %v", c.name, err)
 		}
+		if c.weakens != (lackedPermission(err) == permissionWriteConfig) {
+			t.Errorf("%s: the cause of %v names the permission %q", c.name, err, lackedPermission(err))
+		}
 		if err := restrictedVulnerabilities(Caller{Restricted: true, MayWeakenVulnerabilities: true}, c.cur, c.nd); err != nil {
 			t.Errorf("%s: the triage capability is refused: %v", c.name, err)
 		}

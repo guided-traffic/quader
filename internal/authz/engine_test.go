@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 func label(authz, repo int64, at int64) Label {
@@ -544,6 +545,36 @@ func TestR_AUTHZ_029_DecisionAudit(t *testing.T) {
 		}
 		if _, ok := d["count"]; ok {
 			t.Fatal("the producer must not set details.count; the writer does")
+		}
+	})
+	t.Run("R-AUTHZ-029 a change its service refuses is recorded with the repository and what it lacks", func(t *testing.T) {
+		repo := qname.Repo{Project: "it", Key: "npm-internal"}
+		for _, c := range []struct {
+			change     RefusedChange
+			permission any
+		}{
+			{RefusedChange{repo, ReasonShadowingWithheld, RequiredConfirmShadowing}, nil},
+			{RefusedChange{repo, ReasonCapability, string(RepositoriesWrite)}, string(RepositoriesWrite)},
+		} {
+			e, rec := engine(nil)
+			idx, err := e.Begin(t.Context(), bobSub)
+			if err != nil {
+				t.Fatal(err)
+			}
+			e.RecordRefused(t.Context(), idx, bobSub, c.change)
+			e.RecordRefused(t.Context(), idx, anonSub, c.change) // as every refusal, only with audit.record_anonymous_denials
+			evs := rec.list()
+			if len(evs) != 1 {
+				t.Fatalf("%d events, want one", len(evs))
+			}
+			ev, d := evs[0], map[string]any{}
+			_ = json.Unmarshal(ev.Details, &d)
+			if ev.Type != EventDenied || ev.Outcome != audit.Denied || ev.Reason != c.change.Reason || ev.Actor.ID != idBob || ev.Repository != repo.String() || ev.Path != "" {
+				t.Errorf("%+v", ev)
+			}
+			if d["required_action"] != c.change.Required || d["permission"] != c.permission || d["status"] != 403.0 || d["project"] != "it" {
+				t.Errorf("details %v", d)
+			}
 		}
 	})
 	t.Run("R-AUTHZ-029 a refused management operation carries the permission as its key", func(t *testing.T) {

@@ -2,6 +2,7 @@ package repository
 
 import (
 	"cmp"
+	"errors"
 	"slices"
 	"testing"
 
@@ -48,6 +49,9 @@ func TestR_VULN_002_AnOwnerDoesNotWeakenTheScanning(t *testing.T) {
 			if e, _ := errs.As(err); err != nil && (e == nil || e.Code != errs.CodeVulnerabilityWeakeningRefused) {
 				t.Fatalf("code of %v", err)
 			}
+			if refused != (lackedPermission(err) == permissionWriteConfig) {
+				t.Fatalf("the cause of %v names the permission %q", err, lackedPermission(err))
+			}
 		})
 	}
 }
@@ -91,6 +95,9 @@ func TestR_RPM_027_AnOwnerDoesNotTakeARepositoryOutOfItsDistributionsAdvisories(
 		if e, _ := errs.As(err); (err != nil) != c.weakened || err != nil && (e == nil || e.Code != errs.CodeVulnerabilityWeakeningRefused) {
 			t.Errorf("%s: an owner: %v, want refused %v", c.name, err, c.weakened)
 		}
+		if c.weakened != (lackedPermission(err) == permissionWriteConfig) {
+			t.Errorf("%s: the cause of %v names the permission %q", c.name, err, lackedPermission(err))
+		}
 		if err := restrictedVulnerabilities(Caller{Restricted: true, MayWeakenVulnerabilities: true}, cur, nd); err != nil {
 			t.Errorf("%s: the triage capability: %v", c.name, err)
 		}
@@ -99,4 +106,11 @@ func TestR_RPM_027_AnOwnerDoesNotTakeARepositoryOutOfItsDistributionsAdvisories(
 			t.Errorf("%s: event %+v, widens %v, want weakened %v", c.name, d, widens(cur, nd), c.weakened)
 		}
 	}
+}
+
+// lackedPermission is the permission that the cause of a refusal names, empty for an error without one (RefusedChange).
+func lackedPermission(err error) string {
+	var refused RefusedChange
+	_ = errors.As(err, &refused)
+	return refused.Permission
 }

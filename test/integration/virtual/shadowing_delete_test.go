@@ -4,6 +4,7 @@ package virtual
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
 	vt "github.com/guided-traffic/quader/internal/virtual/virtualtest"
@@ -97,6 +99,26 @@ func TestR_REPO_048_DeletingARepositoryWhoseClaimsDecidedNamesAsksFirst(t *testi
 		if a.lifecycle("owner") != string(repository.Active) || !slices.Contains(membersOf(t, a, "all"), "owner") ||
 			!slices.Equal(a.claimPatterns("owner"), claims) || len(rec.take()) != 0 {
 			t.Fatal("the refused delete changed the repository, its membership or its claims, or audited")
+		}
+		refusedOnce(t, a, "owner")
+		withheld, _ := toldNothing()
+		var out []repository.BatchDeleted
+		undo := errors.New("undo")
+		if err := a.svc.WithShadowing(context.Background(), withheld, func(c repository.Caller) error {
+			return a.db.InTx(context.Background(), func(tx meta.Tx) error {
+				var err error
+				if out, err = a.svc.BatchDeleteTx(context.Background(), tx, c, "it", []string{"owner", "solo"}, true, nil); err != nil {
+					return err
+				}
+				return undo
+			})
+		}); !errors.Is(err, undo) {
+			t.Fatal(err)
+		}
+		var change repository.RefusedChange
+		if out[0].Err == nil || out[0].Err.Code != errs.CodeShadowingWithheld || !errors.As(out[0].Err, &change) ||
+			!slices.Equal(change.Repositories, []qname.Repo{qr("owner")}) || out[1].Err != nil {
+			t.Fatalf("in a batch: %+v, the change %v", out, change)
 		}
 		if err := a.deleteRepo("owner", errToken(t, err)); err != nil {
 			t.Fatal(err)
@@ -189,6 +211,7 @@ func TestR_REPO_013_AVirtualRepositoryThatAnotherListsIsDetachedOrRefused(t *tes
 		if !slices.Contains(membersOf(t, a, "outer"), "inner") || len(rec.take()) != 0 {
 			t.Fatal("the refused delete detached the repository, or audited")
 		}
+		refusedOnce(t, a, "inner")
 		if err := a.deleteRepo("inner", errToken(t, err)); err != nil {
 			t.Fatal(err)
 		}
@@ -310,4 +333,26 @@ func TestR_REPO_013_AGlobalClaimIsDeletedWithTheRightThatRemovesIt(t *testing.T)
 			t.Fatal(err)
 		}
 	})
+}
+
+// toldNothing is a caller who is told no name, and the changes its refusals hand over to be recorded (repository.Caller.Refused).
+func toldNothing() (repository.Caller, *[]repository.RefusedChange) {
+	c, got := caller, &[]repository.RefusedChange{}
+	c.Told = func(context.Context, qname.Repo, string) bool { return false }
+	c.Learn = func(context.Context, []qname.Repo) {}
+	c.Refused = func(_ context.Context, change repository.RefusedChange) { *got = append(*got, change) }
+	return c, got
+}
+
+// refusedOnce asserts that the delete of key by a caller who is told no name is refused and handed over once, with key alone (Q-AUTHZ-15550).
+func refusedOnce(t *testing.T, a *replica, key string) {
+	t.Helper()
+	c, got := toldNothing()
+	_, err := a.svc.Delete(context.Background(), c, qr(key), true)
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeShadowingWithheld {
+		t.Fatalf("err = %v, want shadowing_withheld", err)
+	}
+	if len(*got) != 1 || !slices.Equal((*got)[0].Repositories, []qname.Repo{qr(key)}) || (*got)[0].Permission != "" {
+		t.Fatalf("recorded %+v, want %s once", *got, key)
+	}
 }

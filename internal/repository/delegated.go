@@ -251,7 +251,8 @@ func pathHostsWiden(stored, next RemoteSettings) bool {
 // repository without either. vuln_weaken.go says what weakens.
 
 // restrictedVulnerabilities refuses (403 vulnerability_weakening_refused) the write of a restricted caller that weakens the
-// member `vulnerabilities`, unless the writer holds vulnerabilities:triage. cur is the stored document.
+// member `vulnerabilities`, unless the writer holds vulnerabilities:triage. cur is the stored document; nd names its project and
+// its key, which the cause of a refusal carries.
 func restrictedVulnerabilities(c Caller, cur, nd *Document) error {
 	if !c.Restricted || c.MayWeakenVulnerabilities {
 		return nil
@@ -259,21 +260,22 @@ func restrictedVulnerabilities(c Caller, cur, nd *Document) error {
 	if weak := weakenedVulnerabilities(cur, nd); len(weak) > 0 {
 		return errs.E(errs.Forbidden, errs.CodeVulnerabilityWeakeningRefused,
 			"The write weakens vulnerabilities."+strings.Join(weak, ", vulnerabilities.")+
-				": that needs repositories:write-config or vulnerabilities:triage, which the role owner does not carry.")
+				": that needs repositories:write-config or vulnerabilities:triage, which the role owner does not carry.", nd.refusedFor(permissionWriteConfig))
 	}
 	if weakenedDistribution(cur, nd) {
 		return errs.E(errs.Forbidden, errs.CodeVulnerabilityWeakeningRefused,
 			"The write takes the repository out of the advisories rpm.distribution matched it against: "+
-				"that needs repositories:write-config or vulnerabilities:triage, which the role owner does not carry.")
+				"that needs repositories:write-config or vulnerabilities:triage, which the role owner does not carry.", nd.refusedFor(permissionWriteConfig))
 	}
 	if weakenedMalware(cur, nd) {
 		return errs.E(errs.Forbidden, errs.CodeMalwareWeakeningRefused,
-			"The write switches malware.onlyChecked off: that needs repositories:write-config or vulnerabilities:triage, which the role owner does not carry.")
+			"The write switches malware.onlyChecked off: that needs repositories:write-config or vulnerabilities:triage, which the role owner does not carry.",
+			nd.refusedFor(permissionWriteConfig))
 	}
 	if weakenedSignatures(cur, nd) {
 		return errs.E(errs.Forbidden, errs.CodeSignatureWeakeningRefused,
 			"The write weakens the repository's gate of signatures (signatures.onlyVerified switched off or more trust anchors accepted): "+
-				"that needs repositories:write-config or vulnerabilities:triage, which the role owner does not carry.")
+				"that needs repositories:write-config or vulnerabilities:triage, which the role owner does not carry.", nd.refusedFor(permissionWriteConfig))
 	}
 	return nil
 }

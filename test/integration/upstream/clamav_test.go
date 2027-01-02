@@ -20,6 +20,8 @@ import (
 func TestR_REPO_075_TheSwitchOfClamAVDefinitionUpdates(t *testing.T) {
 	f := newFixture(t)
 	f.e.Project("web")
+	keeper := f.e.User("up-keeper")
+	f.e.Exec("INSERT INTO authz_role_binding (role, principal_id) VALUES ('repository-admin', $1::uuid)", keeper.ID)
 	f.start()
 	clients := func(r stack.Response) map[string]any {
 		c, _ := r.JSON(t)["clients"].(map[string]any)
@@ -40,6 +42,15 @@ func TestR_REPO_075_TheSwitchOfClamAVDefinitionUpdates(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "PUT", items+"/scanner-trivy/clients", map[string]any{"enabled": true}), 409, "managed_by_product")
 		wantStatus(t, f.do(f.admin, "PUT", items+"/npmjs/clients", map[string]any{"enabled": true}), 409, "managed_by_product")
 		wantStatus(t, f.do(f.auditor, "PUT", items+"/clamav/clients", map[string]any{"enabled": true}), 403, "")
+	})
+	t.Run("R-AUTHZ-037 a repository-admin is refused a restricted level, of a registry and with the switch", func(t *testing.T) {
+		f := f.at(t)
+		f.e.Exec("UPDATE visibility_settings SET restricted_levels = '{public}'")
+		wantStatus(t, f.do(keeper, "PUT", items+"/npmjs/visibility", map[string]any{"level": "public"}), 403, "visibility_level_restricted")
+		wantStatus(t, f.do(keeper, "PUT", items+"/clamav/clients", map[string]any{"enabled": true}), 403, "visibility_level_restricted")
+		f.e.Exec("UPDATE visibility_settings SET restricted_levels = '{}'")
+		f.e.RefusedChange(keeper, "upstream/npmjs", "security-settings:write")
+		f.e.RefusedChange(keeper, "upstream/clamav", "security-settings:write")
 	})
 	t.Run("R-REPO-075 switching on opens the repository at public, and the level is then the administrator's", func(t *testing.T) {
 		f := f.at(t)

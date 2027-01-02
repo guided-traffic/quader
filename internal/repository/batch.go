@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -460,6 +461,10 @@ func (f *batchFailure) err() error {
 	opts := []errs.Option{errs.WithFields(fields...)}
 	if first.Status() == 400 {
 		opts = append(opts, errs.WithBadRequest())
+	}
+	var refused RefusedChange
+	if errors.As(first, &refused) { // what the audit records of the answer, and no other cause
+		opts = append(opts, errs.WithCause(refused))
 	}
 	return errs.E(first.Kind, first.Code, detail, opts...)
 }

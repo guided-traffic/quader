@@ -432,11 +432,13 @@ func TestR_AUTHZ_037_RestrictedLevels(t *testing.T) {
 		wantStatus(t, f.cl.Do("", "GET", "/api/v1/visibility-choices", nil), 401, "")
 	})
 	t.Run("R-AUTHZ-037 an Owner is refused a restricted level, an administrator is not", func(t *testing.T) {
+		f := f.at(t)
 		wantProblem(t, create(f.alice, "npm-owner", "public"), 403, "visibility_level_restricted")
 		wantStatus(t, create(f.alice, "npm-owner", "internal"), 201, "")
 		wantProblem(t, repoPatch(f.alice, "npm-owner", map[string]any{"artifacts": "public"}), 403, "visibility_level_restricted")
 		wantStatus(t, create(f.admin, "npm-admin", "public"), 201, "")
 		wantStatus(t, repoPatch(f.admin, "npm-owner", map[string]any{"artifacts": "public"}), 200, "")
+		f.e.RefusedChange(f.alice, "web/npm-owner", "security-settings:write")
 	})
 	t.Run("an existing object keeps a restricted level and is lowered, but not raised to it again", func(t *testing.T) {
 		f := f.at(t)

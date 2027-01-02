@@ -670,7 +670,8 @@ claiming repository, so a value confirms each name in front of those alone. Befo
 `shadowing_withheld` ([Q-REPO-15350](../spec/repositories-and-proxy.md#q-repo-15350--a-refused-shadowing-check-names-a-package-to-who-reads-it-or-administers-its-repository)).
 `Server.repositoryCaller` sets it for every handler ([shadow_names.go](../../internal/api/v1/shadow_names.go)). It runs inside the write's
 transaction and MUST read memory alone; what it may have to read from the database first, a repository the request's index of grants
-lacks, is `Caller.Learn`, which `WithShadowing` calls once between two runs (`shadowAsk.learn`). A caller without `Told` is told
+lacks, is `Caller.Learn`, which `WithShadowing` calls once between two runs (`shadowAsk.learn`). The refusal is recorded by
+`Caller.Refused` after the last run ([authorization.md](authorization.md#audit)). A caller without `Told` is told
 everything: a write that is no request, and a test. `SetUpstreamAddress` and `ResetUpstreamAddress` of a
 well-known registry run under `WithShadowing` for another address too; the reconcile's address (`ReasonCatalog`) has no baseline. The
 same check runs around two writes that are no configuration

@@ -392,6 +392,9 @@ type Decider interface {
 	// RecordAllowed records an allowed write or populate in the transaction of the
 	// change (R-AUTHZ-029), with the decision the writer acted on.
 	RecordAllowed(ctx context.Context, tx meta.Tx, sub Subject, c Coordinate, d Decision) error
+	// RecordRefused records a change of a repository that its service refused with 403 after the decision point had admitted it
+	// (R-AUTHZ-029, Q-AUTHZ-15550). The caller asks it once for the answer of a request, outside the transaction that rolled back.
+	RecordRefused(ctx context.Context, idx *Index, sub Subject, c RefusedChange)
 }
 
 // Authorizer is the decision point for a caller that has no request to share an

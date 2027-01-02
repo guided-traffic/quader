@@ -93,13 +93,13 @@ func (s *Server) anonymousGate(ctx context.Context) error {
 	return nil
 }
 
-// repositoryCaller is the actor and the origin of a write, for the audit event, and what the shadowing check of the write names to the
-// caller (R-REPO-048, Q-REPO-15350).
+// repositoryCaller is the actor and the origin of a write, for the audit event, what the shadowing check of the write names to the
+// caller (R-REPO-048, Q-REPO-15350), and what records the change it refuses (Q-AUTHZ-15550).
 func (s *Server) repositoryCaller(r *http.Request) repository.Caller {
 	names := s.shadowNames(r.Context())
 	return repository.Caller{
 		Actor: ActorFrom(httpcaller.PrincipalFrom(r.Context())), Source: auditSource(r), Endpoint: SubjectFrom(r.Context()).Endpoint,
-		Told: names.told, Learn: names.learn,
+		Told: names.told, Learn: names.learn, Refused: names.refused,
 	}
 }
 

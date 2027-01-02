@@ -260,7 +260,16 @@ func (c *Caller) runSerial(write func(Caller) error) error {
 // answers on its caller; a run that withholds a name asks Caller.Learn the same way, once. The asking of all rounds together ends at shadowAskEnd. A write that compares the routing without the lock of
 // virtual membership runs again with it, which is no round and asks nobody (runSerial). The management API runs a create this way inside
 // the transaction of its Idempotency-Key.
+//
+// A refusal for what the change reaches beyond its repository is recorded here, once, after the last run rolled back (RecordRefused).
 func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller) error) error {
+	err := s.untilAnswered(ctx, c, write)
+	c.RecordRefused(ctx, err)
+	return err
+}
+
+// untilAnswered are the runs of WithShadowing.
+func (s *Service) untilAnswered(ctx context.Context, c Caller, write func(Caller) error) error {
 	var end time.Time
 	for round := 1; ; round++ {
 		// The last round asks nothing: what is still open counts as unchecked, so a change that keeps meeting new names (other
@@ -480,6 +489,15 @@ type shadowScope struct {
 	cut bool
 }
 
+// changedNames are the repositories the change is of, as the snapshot after it names them.
+func (sc shadowScope) changedNames(after *snapshot) []qname.Repo {
+	names := make([]qname.Repo, len(sc.changed))
+	for i, id := range sc.changed {
+		names[i] = after.nameOf(id)
+	}
+	return names
+}
+
 // shadowCause is the kind of change a shadowing check asks for.
 type shadowCause uint8
 
@@ -604,7 +622,7 @@ func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries,
 // check: the refusal, or what the run asks first; nil in a batch, which answers at the end of its run.
 func (c Caller) confirmsShadowing(ctx context.Context, cands []ShadowCandidate, findings []*shadowFinding, sc shadowScope, after *snapshot) (bool, error) {
 	if told, withheld := c.toldOf(ctx, findings); len(withheld) > 0 {
-		return false, c.withhold(told, withheld)
+		return false, c.withhold(told, withheld, sc.changedNames(after))
 	}
 	shadowed, unchecked, why := shadowLists(findings)
 	ok, next := confirmShadowing(c.ConfirmShadowing, cands, shadowed, unchecked)
@@ -641,11 +659,11 @@ func (c Caller) toldOf(ctx context.Context, findings []*shadowFinding) (told []*
 
 // withhold ends the check of a change that shadows names of the local repositories withheld, which the caller is not told. What the caller
 // may read is decided on the request's state of the grants, which may not hold a repository created since: the first run hands them out to
-// Caller.Learn, and the next refuses the change with the names that are told.
-func (c Caller) withhold(told []*shadowFinding, withheld []qname.Repo) error {
+// Caller.Learn, and the next refuses the change, which is of the repositories changed, with the names that are told.
+func (c Caller) withhold(told []*shadowFinding, withheld, changed []qname.Repo) error {
 	if c.Learn == nil || c.learned || c.shadowLast {
 		shadowed, unchecked, _ := shadowLists(told)
-		return c.refuseShadowing(shadowingWithheld(shadowed, unchecked))
+		return c.refuseShadowing(shadowingWithheld(changed, shadowed, unchecked))
 	}
 	if c.batch == nil {
 		return &shadowAsk{learn: withheld}
@@ -655,11 +673,11 @@ func (c Caller) withhold(told []*shadowFinding, withheld []qname.Repo) error {
 }
 
 // shadowingWithheld is the refusal of a change that shadows a name the caller is not told: the names it is told, and neither a number of
-// the others nor a confirmation, which would be made from them (confirmShadowing).
-func shadowingWithheld(shadowed, unchecked []string) *errs.Error {
+// the others nor a confirmation, which would be made from them (confirmShadowing). Its cause is the change for the audit.
+func shadowingWithheld(changed []qname.Repo, shadowed, unchecked []string) *errs.Error {
 	return errs.E(errs.Forbidden, errs.CodeShadowingWithheld, "The change would let other members answer for names that repositories you are "+
 		"not shown hold, so you cannot confirm it. An Owner of their project or an administrator can make it. Nothing was stored.",
-		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked))
+		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked), errs.WithCause(RefusedChange{Repositories: changed}))
 }
 
 // unanswered are the candidates with a question the answers lack.

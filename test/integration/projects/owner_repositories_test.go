@@ -185,10 +185,12 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 		wantProblem(t, patch(f.alice, "admin-net", evil), 422, "outbound_path_restricted")
 	})
 	t.Run("R-VULN-002 an Owner strengthens the member vulnerabilities and does not weaken it; an administrator does", func(t *testing.T) {
+		f := f.at(t)
 		wantStatus(t, patch(f.alice, "owner-value", map[string]any{"vulnerabilities": map[string]any{"onMissingData": "block"}}), 200, "")
 		for _, member := range []map[string]any{{"enabled": false}, {"blockMalicious": false}, {"matchPublicAdvisories": "never"}, {"onMissingData": "allow"}} {
 			wantStatus(t, patch(f.alice, "owner-value", map[string]any{"vulnerabilities": member}), 403, "vulnerability_weakening_refused")
 		}
+		f.e.RefusedChange(f.alice, "web/owner-value", "repositories:write-config")
 		wantStatus(t, patch(f.admin, "owner-value", map[string]any{"vulnerabilities": map[string]any{"blockMalicious": false}}), 200, "")
 	})
 	t.Run("R-VULN-002 an Owner creates no repository whose member vulnerabilities is weaker than the defaults", func(t *testing.T) {
@@ -206,6 +208,7 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 		if n := f.e.Number("SELECT count(*) FROM repositories WHERE key LIKE 'owner-weak-%'"); n != 0 {
 			t.Fatalf("%d repositories", n)
 		}
+		f.e.RefusedChange(f.alice, "web/owner-weak-a", "repositories:write-config")
 		strict := map[string]any{"onMissingData": "block", "matchPublicAdvisories": "always"}
 		wantStatus(t, f.do(f.alice, "POST", repos, remote("owner-strict", section, map[string]any{"vulnerabilities": strict})), 201, "")
 		wantStatus(t, f.do(f.admin, "POST", repos, remote("admin-weak", section,

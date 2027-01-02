@@ -560,6 +560,6 @@ holds one of them, such as a holder of `manage` on one member of a virtual repos
 
 - **Live.** Such a change answers `403 shadowing_withheld` where that member holds a name the change moves, and is stored where it holds
   none; with prefix claims of their own a holder of `manage` narrows this down to names.
-- **What protects:** a change that passes is a stored write that changes the routing and is audited. A refused one stores nothing.
+- **What protects:** a change that passes is a stored write that changes the routing and is audited. A refused one stores nothing and is audited.
 - What makes it real: a policy that grants `manage` on one member of a virtual repository to somebody who may not read the others, where
   these hold names the change moves.

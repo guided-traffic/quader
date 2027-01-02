@@ -316,6 +316,11 @@ func (a *Access) Check(items []authz.CheckItem) ([]bool, error) {
 	return a.D.CheckOn(a.Index(), a.Subject, items)
 }
 
+// RecordRefused records a change that its service refused with 403 ([authz.Decider.RecordRefused]).
+func (a *Access) RecordRefused(ctx context.Context, c authz.RefusedChange) {
+	a.D.RecordRefused(ctx, a.Index(), a.Subject, c)
+}
+
 // RecordAllowed records an allowed write in the transaction of the change.
 func (a *Access) RecordAllowed(ctx context.Context, tx meta.Tx, c authz.Coordinate, d authz.Decision) error {
 	return a.D.RecordAllowed(ctx, tx, a.Subject, c, d)

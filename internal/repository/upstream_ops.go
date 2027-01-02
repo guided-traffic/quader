@@ -733,6 +733,7 @@ func (s *Service) SetUpstreamVisibility(ctx context.Context, c Caller, key, leve
 		out, err = s.setUpstreamVisibilityTx(ctx, tx, c, key, level)
 		return err
 	})
+	c.RecordRefused(ctx, err)
 	return out, err
 }
 
@@ -825,6 +826,7 @@ func (s *Service) SetUpstreamClients(ctx context.Context, c Caller, key string, 
 		}
 		return err
 	})
+	c.RecordRefused(ctx, err)
 	return out, err
 }
 

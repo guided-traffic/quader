@@ -3682,7 +3682,8 @@ Fields of `authz.decision`:
 | `deny.populate` | May read the remote repository but not populate it |
 | `deny.ownership` | Action allowed, ownership refused |
 | `deny.shadowing` | Action allowed; the first version would shadow a package a remote member serves (R-AUTHZ-007, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048) |
-| `deny.capability` | Management operation without the required capability |
+| `deny.shadowing_withheld` | Action allowed; the change of a repository moves names that its caller is not told, so it cannot be confirmed: `403 shadowing_withheld` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048, Q-AUTHZ-15550) |
+| `deny.capability` | Management operation without the required capability, also one its service finds out about: a claim of scope `global`, a weaker gate or a restricted level of a repository (Q-AUTHZ-15550) |
 | `deny.stale` | Grant index not confirmed current within the wait of R-AUTHZ-028 |
 | `deny.repository-disabled` | A system subject's fixed rule refused only because the repository is disabled in the replica's index; its `404` names `repository_disabled` ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-226) |
 
@@ -3691,6 +3692,10 @@ Fields of `authz.decision`:
   writes, whatever `authz.audit.reads` says: both refuse a change. A populate refusal that is
   answered from the cache, and a member that virtual resolution skips, are not refusals and record
   nothing (R-AUTHZ-008, R-AUTHZ-009 rule 2).
+- **A change its service refuses.** A change of a repository that was admitted and that its service answers 403 (`deny.shadowing_withheld`,
+  `deny.capability`) is recorded like a refused write, with the repository the change is of. The event names no package and no other
+  repository. A batch delete records one per refused key
+  ([Q-AUTHZ-15550](#q-authz-15550--a-change-its-service-refuses-is-recorded-once-with-the-repository-it-is-of)).
 - **A question refuses nothing.** A read that asks for `manage` only to choose what it shows asks a question: it records no refusal and
   counts no decision. An act refused for a right records the refusal of that right once (Q-AUTHZ-52950).
 - **Ownership events.** `authz.ownership.claimed` names the owners the claim recorded and the claim
@@ -9923,6 +9928,56 @@ The delete of its repository ends it too, and the role Owner may delete the repo
 | Where it is decided | In the delete's transaction, under the repository's row, on the claims read there. In a batch the refusal is the key's own result |
 
 **Applied in the spec:** R-AUTHZ-026; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-013, R-REPO-014, R-REPO-023.
+
+### Q-AUTHZ-15550 · A change its service refuses is recorded once, with the repository it is of
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-SHADOWAUDIT-1) — selected from the options below; it stands until
+the owner objects. **Built:** `RecordRefused` of [audit.go](../../internal/authz/audit.go), `RefusedChange` of
+[refused_change.go](../../internal/repository/refused_change.go), `WithShadowing` of
+[shadowing.go](../../internal/repository/shadowing.go), `globalClaimGuard` of [claims_api.go](../../internal/api/v1/claims_api.go),
+`restrictedVulnerabilities` of [delegated.go](../../internal/repository/delegated.go), `resolveLevels` of
+[visibility.go](../../internal/repository/visibility.go), `shadowNames.refused` of
+[shadow_names.go](../../internal/api/v1/shadow_names.go). Tests, unit: `TestR_AUTHZ_029_DecisionAudit`, `TestR_REPO_014_BatchRules`,
+`TestR_REPO_048_TheGrantsAreLearntOutsideTheWrite`, and the cause of each weaker gate in the tests of `restrictedVulnerabilities`;
+integration: [shadowing_names_test.go](../../test/integration/api/shadowing_names_test.go),
+[repository_delete_shadowing_test.go](../../test/integration/api/repository_delete_shadowing_test.go),
+[shadowing_delete_test.go](../../test/integration/virtual/shadowing_delete_test.go),
+[owner_repositories_test.go](../../test/integration/projects/owner_repositories_test.go),
+[visibility_test.go](../../test/integration/projects/visibility_test.go),
+[clamav_test.go](../../test/integration/upstream/clamav_test.go).
+
+Context: some refusals are found by the service, inside the transaction of a change that the decision point admitted, because only the
+stored rows or the document of the request show them. The transaction rolls back.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `authz.denied` with the repository of the change, after the rollback (chosen)** | One event type, filter and deduplication for every refusal; the answer does not wait | The event is asynchronous, as every refusal's |
+| (b) An event type of its own | A filter of its own | Who looks for refusals searches two types |
+| (c) The names and the repositories that hold them in the event | An auditor sees what was withheld | A package that several repositories hold stands under the repository of the change, in an event its caller caused |
+
+**Choice:** (a).
+
+| Question | Answer |
+|---|---|
+| What it holds | The caller with its credential, the repository the change is of, its project, the reason and the status. No package, no number, no repository that holds a name. An administrator who makes the same request is told the names |
+| Which refusals | The table below. The reason is `deny.capability` where a capability is missing, and the capability stands as `required_action` and as `permission` |
+| How many | One for each answer. A batch delete: one per refused key. A batch that is stored whole or not at all, and a quick setup: one, for the first refused entry, whose code the answer has. Several registries switched on together: one for each of them. The level of all registries: one, for the registry the change stops at |
+| A create | The repository is the one the request names. A document with field errors is answered 422 first and records nothing |
+| Runs of a write that asks first | None is recorded before the last one |
+| A request repeated under its `Idempotency-Key` | The stored answer is given and the change does not run: no second event |
+| The same refusal again without a key | An event again, which the audit writer folds into the window's summary with the number of repeats (R-OPS-015) |
+
+| The change | The answer | Reason | `required_action` |
+|---|---|---|---|
+| Any that lets other members answer for a name the caller is not told (Q-REPO-15350) | `403 shadowing_withheld` | `deny.shadowing_withheld` | `confirmShadowing` |
+| A claim of scope `global` is added, kept, narrowed or removed (R-REPO-023) | `403 forbidden` | `deny.capability` | `repositories:write-config` |
+| A repository with a claim of scope `global` is deleted (Q-AUTHZ-15370) | `403 forbidden` | `deny.capability` | `repositories:write-config` |
+| `vulnerabilities` or `rpm.distribution` made weaker, on a create against the defaults (Q-VULN-69, Q-RPM-85340) | `403 vulnerability_weakening_refused` | `deny.capability` | `repositories:write-config`; `vulnerabilities:triage` allows it too |
+| `malware.onlyChecked` switched off (Q-MAL-31) | `403 malware_weakening_refused` | `deny.capability` | the same |
+| The gate of signatures made weaker (R-SIG-061) | `403 signature_weakening_refused` | `deny.capability` | the same |
+| A restricted level of a repository or a registry (R-AUTHZ-037) | `403 visibility_level_restricted` | `deny.capability` | `security-settings:write` |
+
+**Applied in the spec:** R-AUTHZ-029; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-013, R-REPO-048.
 
 ## What this does not cover
 

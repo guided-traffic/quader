@@ -16641,3 +16641,16 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Unit, `hex` | `TestR_HEX_015_TheSnippetsNameTheApplicationAsAnAtom`, `TestR_HEX_015_EveryReleasesInformationIsAnswered`, `TestR_HEX_016_AReleaseKeepsItsPlaceWithoutAnAppThatIsNoName`; one refusal more of a publish | below 0.1 s | two tarballs of about 5 KB | none measurable |
 
 With 25 formats the same: the rule is Hex's alone.
+
+## 1135. What the cases of a recorded refusal add (SRF-SHADOWAUDIT-1, 2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz`, `internal/repository` | the event of a refused change, for both reasons; once after the last run of a write; the cause of each weaker gate; the one of a batch | under 0.01 s | none | none measurable |
+| Integration, `api` | assertions of `TestR_REPO_048_AShadowingCheckNamesWhatTheCallerReadsOrAdministers` and `TestR_REPO_013_AnOwnerDeletesNoRepositoryWithAGlobalClaim`, which wait for the audit writer; a third refused repository, two repeated requests, a write of claims | up to 1 s each, the audit writer's interval; 1.3 s and 2.6 s whole | one repository more | the `integration` leg the same |
+| Integration, `projects`, `upstream` | the events of the weaker gate, the restricted level and a registry's level in three tests that are there; two refused requests | up to 1 s each, the audit writer's interval: 1.3 s, 0.4 s and 0.9 s measured | one user | the `integration` leg the same |
+| Integration, `virtual` | three deletes that are refused, in two tests that are there | 0.1 s | none | the `integration` leg the same |
+
+With 25 formats the same: the refusals are every format's.

@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 func TestR_REPO_014_BatchRules(t *testing.T) {
@@ -53,6 +54,34 @@ func TestR_REPO_014_BatchRules(t *testing.T) {
 		}
 		if !f.failed(2) || f.failed(0) {
 			t.Fatal("failed() does not follow the refusals")
+		}
+	})
+
+	t.Run("R-AUTHZ-029 the refusal of a batch is recorded for the entry its answer names", func(t *testing.T) {
+		weak := func(key string) error {
+			d := Document{Project: "web", Key: key}
+			return errs.E(errs.Forbidden, errs.CodeMalwareWeakeningRefused, "weakened", d.refusedFor(permissionWriteConfig))
+		}
+		taken := errs.E(errs.Conflict, errs.CodeAlreadyExists, "the key is taken", errs.WithCause(errors.New("held")))
+		for _, c := range []struct {
+			name    string
+			entries []error
+			want    []qname.Repo
+		}{
+			{"the first of two", []error{nil, weak("b"), weak("c")}, []qname.Repo{{Project: "web", Key: "b"}}},
+			{"none behind another refusal", []error{taken, weak("b")}, nil},
+		} {
+			f := batchFailure{member: "updates", total: len(c.entries), verb: "changed"}
+			for i, err := range c.entries {
+				if err := f.add(i, err); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var got []qname.Repo
+			caller := Caller{Refused: func(_ context.Context, change RefusedChange) { got = append(got, change.Repositories...) }}
+			if caller.RecordRefused(t.Context(), f.err()); !slices.Equal(got, c.want) {
+				t.Errorf("%s: recorded for %v, want %v", c.name, got, c.want)
+			}
 		}
 	})
 

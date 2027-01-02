@@ -146,7 +146,7 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 	var res DeleteResult
 	if Lifecycle(row.Lifecycle) == Active {
 		// >>> M2 virtual
-		claims, err := claimsOfDelete(ctx, qs, c, row)
+		claims, err := claimsOfDelete(ctx, qs, c, row, name)
 		if err != nil {
 			return DeleteResult{}, err
 		}
@@ -206,7 +206,7 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 // of scope global to a caller whose right does not reach beyond the project (Caller.Restricted): the claim holds in every project, and
 // removing it needs repositories:write-config (R-REPO-023, Q-REPO-105, Q-AUTHZ-15370). It stands before the references and the
 // shadowing check of the delete.
-func claimsOfDelete(ctx context.Context, qs *q.Queries, c Caller, row q.Repository) ([]q.ListRepositoryClaimsRow, error) {
+func claimsOfDelete(ctx context.Context, qs *q.Queries, c Caller, row q.Repository, name qname.Repo) ([]q.ListRepositoryClaimsRow, error) {
 	if Class(row.Class) != Local {
 		return nil, nil
 	}
@@ -221,7 +221,7 @@ func claimsOfDelete(ctx context.Context, qs *q.Queries, c Caller, row q.Reposito
 		}
 	}
 	if len(global) > 0 {
-		return nil, globalClaimDelete(global)
+		return nil, globalClaimDelete(name, global)
 	}
 	return claims, nil
 }
@@ -229,7 +229,7 @@ func claimsOfDelete(ctx context.Context, qs *q.Queries, c Caller, row q.Reposito
 // namedGlobalClaims is how many patterns the refusal of globalClaimDelete names.
 const namedGlobalClaims = 5
 
-func globalClaimDelete(patterns []string) error {
+func globalClaimDelete(name qname.Repo, patterns []string) error {
 	more := ""
 	if n := len(patterns) - namedGlobalClaims; n > 0 {
 		patterns, more = patterns[:namedGlobalClaims], fmt.Sprintf(" and %d more", n)
@@ -237,7 +237,8 @@ func globalClaimDelete(patterns []string) error {
 	return errs.E(errs.Forbidden, errs.CodeForbidden, "The repository holds claims of scope global ("+strings.Join(patterns, ", ")+more+
 		"). They keep those names to it in every virtual repository of the format and at every remote repository. Deleting it ends them, "+
 		"which needs the permission repositories:write-config for every project; the role Owner and a pipeline limited to some projects do "+
-		"not give it. An administrator can delete the repository, or narrow the claims to members; then you can delete it.")
+		"not give it. An administrator can delete the repository, or narrow the claims to members; then you can delete it.",
+		errs.WithCause(RefusedChange{Repositories: []qname.Repo{name}, Permission: permissionWriteConfig}))
 }
 
 // deleteBaseline is the routing before the delete of a local repository with claims, existing: the delete takes them out of every virtual

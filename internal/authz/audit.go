@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The event names of authz (internal/audit/events_authz.go).
@@ -203,6 +204,46 @@ func (e *Engine) auditCapability(ctx context.Context, sub Subject, permission st
 	e.rec.Record(ctx, audit.Event{
 		Type: EventDenied, Actor: actorOf(sub), Outcome: audit.Denied, Reason: d.Reason,
 		Subject: audit.Subject{Kind: "permission", Name: permission}, Details: raw,
+	})
+}
+
+// RefusedChange is a change of a repository that the decision point admitted and its service refused with 403, because of what the change
+// reaches beyond the repository (Q-AUTHZ-15550).
+type RefusedChange struct {
+	// Repository is the repository the change is of. What else the change reaches is not part of the event.
+	Repository qname.Repo
+	// Reason is ReasonShadowingWithheld, or ReasonCapability where the change needs a capability the caller lacks for it.
+	Reason string
+	// Required is the capability the caller lacks, or RequiredConfirmShadowing.
+	Required string
+}
+
+// RequiredConfirmShadowing is the required action of a change refused with ReasonShadowingWithheld: the confirmation its request carries
+// in confirmShadowing, which the caller cannot give.
+const RequiredConfirmShadowing = "confirmShadowing"
+
+// RecordRefused implements [Decider]: a refused change is counted and recorded as a refused write, with the repository as its subject.
+func (e *Engine) RecordRefused(ctx context.Context, idx *Index, sub Subject, c RefusedChange) {
+	d := Decision{Outcome: DenyVisible, Reason: c.Reason, Epoch: idx.Epoch()}
+	e.m.decisions.WithLabelValues("deny", d.Reason, c.Required).Inc()
+	if sub.Anonymous && !e.o.Audit.RecordAnonymousDenials {
+		return
+	}
+	details := map[string]any{
+		"reason": d.Reason, "status": d.Status(), "repository": c.Repository, "project": c.Repository.Project,
+		"required_action": c.Required, "credential": credentialKind(sub), "replica": e.o.Replica, "epoch": d.Epoch,
+	}
+	if c.Reason == ReasonCapability {
+		details["permission"] = c.Required
+	}
+	if sub.Endpoint != "" {
+		details["endpoint"] = sub.Endpoint
+	}
+	raw, _ := json.Marshal(details)
+	e.rec.Record(ctx, audit.Event{
+		Type: EventDenied, Actor: actorOf(sub), Outcome: audit.Denied, Reason: d.Reason,
+		Subject:    audit.Subject{Kind: "repository", Name: c.Repository.String()},
+		Repository: c.Repository.String(), Endpoint: sub.Endpoint, Details: raw,
 	})
 }
 

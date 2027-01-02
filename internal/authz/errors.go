@@ -49,6 +49,9 @@ const (
 	// (R-AUTHZ-018).
 	ReasonPopulate  = "deny.populate"
 	ReasonOwnership = "deny.ownership"
+	// ReasonShadowingWithheld: the action is allowed, but the change of the repository moves names the caller is not told, so it cannot
+	// confirm them (repositories-and-proxy.md R-REPO-048, 403 shadowing_withheld; RefusedChange).
+	ReasonShadowingWithheld = "deny.shadowing_withheld"
 	// ReasonMirror is the reason of the populate event of a fill that a mirror's pass made: the system filled the cache and
 	// no request asked for it (R-REPO-057, Q-REPO-145).
 	ReasonMirror = "mirror"

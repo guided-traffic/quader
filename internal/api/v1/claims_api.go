@@ -254,7 +254,7 @@ func (s *Server) PutRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 	// A claim removed or narrowed lets another member serve the names it kept: the write asks first (R-REPO-048, Q-REPO-502).
 	c := s.repositoryCaller(r)
 	c.ConfirmShadowing = confirmed(params.ConfirmShadowing)
-	set, err := svc.PutClaims(r.Context(), c, repoKey, claimsPrecondition(pre), body.input(told), s.globalClaimGuard)
+	set, err := svc.PutClaims(r.Context(), c, repoKey, claimsPrecondition(pre), body.input(told), s.globalClaimGuard(repoKey))
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -263,17 +263,20 @@ func (s *Server) PutRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 	writeJSON(w, r, http.StatusOK, toWrittenClaimsRep(set))
 }
 
-// globalClaimGuard is the repository.GlobalGuard of the request: a global claim
+// globalClaimGuard is the repository.GlobalGuard of a write of the claims of name: a global claim
 // needs repositories:write-config, which manage on the repository does not imply
-// (R-REPO-023).
-func (s *Server) globalClaimGuard(ctx context.Context) error {
-	ok, err := s.holds(ctx, string(authz.RepositoriesWrite))
-	if err != nil {
-		return err
+// (R-REPO-023). The refusal is recorded with name (Q-AUTHZ-15550).
+func (s *Server) globalClaimGuard(name qname.Repo) repository.GlobalGuard {
+	return func(ctx context.Context) error {
+		ok, err := s.holds(ctx, string(authz.RepositoriesWrite))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return errs.E(errs.Forbidden, errs.CodeForbidden,
+				"A claim of scope global needs the permission "+string(authz.RepositoriesWrite)+" besides manage on the repository.",
+				errs.WithCause(repository.RefusedChange{Repositories: []qname.Repo{name}, Permission: string(authz.RepositoriesWrite)}))
+		}
+		return nil
 	}
-	if !ok {
-		return errs.E(errs.Forbidden, errs.CodeForbidden,
-			"A claim of scope global needs the permission "+string(authz.RepositoriesWrite)+" besides manage on the repository.")
-	}
-	return nil
 }

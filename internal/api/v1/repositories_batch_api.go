@@ -391,12 +391,14 @@ func (s *Server) BatchDeleteRepositories(w http.ResponseWriter, r *http.Request,
 		httpserver.Problem(w, r, err)
 		return
 	}
+	var deleted []repository.BatchDeleted // of the run that answers; none where a stored answer does
 	err = svc.WithShadowing(r.Context(), caller, func(caller repository.Caller) error {
 		return s.idem.Do(w, r, raw, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 			res, err := svc.BatchDeleteTx(ctx, tx, caller, projectKey, in.Keys, in.Detach, in.ConfirmShadowing)
 			if err != nil {
 				return Outcome{}, err
 			}
+			deleted = res
 			out := batchDeleted{Results: make([]batchDeleteResult, len(res))}
 			for i, d := range res {
 				out.Results[i] = batchDeleteOutcome(r, d)
@@ -406,6 +408,12 @@ func (s *Server) BatchDeleteRepositories(w http.ResponseWriter, r *http.Request,
 	})
 	if err != nil {
 		httpserver.Problem(w, r, err)
+		return
+	}
+	for _, d := range deleted {
+		if d.Err != nil {
+			caller.RecordRefused(r.Context(), d.Err)
+		}
 	}
 }
 

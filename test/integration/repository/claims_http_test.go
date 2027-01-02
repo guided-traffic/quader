@@ -83,6 +83,10 @@ func (claimsDecider) Know(_ context.Context, idx *authz.Index, _ authz.Subject, 
 	return idx, nil
 }
 
+// RecordRefused drops the refusal of a global claim: the audit of it is tested in the area api, with a replica (Q-AUTHZ-15550).
+func (claimsDecider) RecordRefused(context.Context, *authz.Index, authz.Subject, authz.RefusedChange) {
+}
+
 func (claimsDecider) CheckOn(_ *authz.Index, sub authz.Subject, items []authz.CheckItem) ([]bool, error) {
 	out := make([]bool, len(items))
 	for i, it := range items {

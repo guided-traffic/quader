@@ -938,12 +938,15 @@ func TestR_REPO_048_TheGrantsAreLearntOutsideTheWrite(t *testing.T) {
 	s := &Service{}
 	s.BindShadowGuard(g)
 	local := Repository{ID: "2", rid: 2, Name: qname.Repo{Project: "it", Key: "new"}}
-	cands := []ShadowCandidate{{Name: "acme-a", Local: local, ClaimedBy: []qname.Repo{{Project: "it", Key: "claims"}}}}
+	claims := qname.Repo{Project: "it", Key: "claims"}
+	cands := []ShadowCandidate{{Name: "acme-a", Local: local, ClaimedBy: []qname.Repo{claims}}}
+	after := &snapshot{keys: map[int64]qname.Repo{9: claims}}
 	for _, learns := range []bool{true, false} {
 		for _, batch := range []bool{false, true} {
 			t.Run(fmt.Sprintf("the index learns it %v, a batch %v", learns, batch), func(t *testing.T) {
 				known, inRun, runs := false, false, 0
 				var learnt [][]qname.Repo
+				var recorded []qname.Repo
 				c := Caller{
 					Told: func(context.Context, qname.Repo, string) bool { return known },
 					Learn: func(_ context.Context, locals []qname.Repo) {
@@ -951,6 +954,12 @@ func TestR_REPO_048_TheGrantsAreLearntOutsideTheWrite(t *testing.T) {
 							t.Error("the grants are read inside the run of the write")
 						}
 						learnt, known = append(learnt, locals), learns
+					},
+					Refused: func(_ context.Context, change RefusedChange) {
+						if inRun {
+							t.Error("the refusal is recorded inside the run of the write")
+						}
+						recorded = append(recorded, change.Repositories...)
 					},
 				}
 				err := s.WithShadowing(t.Context(), c, func(c Caller) error {
@@ -962,14 +971,18 @@ func TestR_REPO_048_TheGrantsAreLearntOutsideTheWrite(t *testing.T) {
 						f = batchFailure{member: "updates", total: 1, verb: "changed"}
 						c = f.entry(c, 0)
 					}
-					if _, err := c.confirmsShadowing(t.Context(), cands, shadowFindings(cands, nil), shadowScope{}, nil); err != nil {
+					if _, err := c.confirmsShadowing(t.Context(), cands, shadowFindings(cands, nil), shadowScope{changed: []int64{9}}, after); err != nil {
 						return err
 					}
 					return f.end()
 				})
-				want := errs.CodeShadowingWithheld
+				// The refusal for a name that is not told is recorded once, with the repository of the change (Q-AUTHZ-15550).
+				want, wantRecorded := errs.CodeShadowingWithheld, []qname.Repo{claims}
 				if learns {
-					want = errs.CodeShadowingUnconfirmed
+					want, wantRecorded = errs.CodeShadowingUnconfirmed, nil
+				}
+				if !slices.Equal(recorded, wantRecorded) {
+					t.Errorf("recorded %v, want %v", recorded, wantRecorded)
 				}
 				if e, _ := errs.As(err); e == nil || e.Code != want || runs != 2 {
 					t.Errorf("%v after %d runs, want %s after 2", err, runs, want)

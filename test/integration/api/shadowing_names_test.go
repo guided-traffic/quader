@@ -3,10 +3,12 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -16,7 +18,8 @@ import (
 // each caller with the names it is told (Q-REPO-15350). A holder of manage on the claiming repository who reads one of the members gets 403
 // shadowing_withheld with that member's name alone, with and without a confirmation made for all of them, and nothing is stored; a
 // Maintainer, whose role reads every repository of the project, and an Owner get 409 with both names, and the Owner confirms them. The
-// claim decides without a question to a remote member. Three callers, rows only, no payloads.
+// claim decides without a question to a remote member. Each 403 is one audit event with the caller, the repository of the claims and the
+// code, and without a name or a repository that holds one (Q-AUTHZ-15550). Three callers, rows only, no payloads.
 func TestR_REPO_048_AShadowingCheckNamesWhatTheCallerReadsOrAdministers(t *testing.T) {
 	e := newEnv(t, false)
 	members := []string{"nam-claims", "nam-read", "nam-closed"}
@@ -38,7 +41,7 @@ func TestR_REPO_048_AShadowingCheckNamesWhatTheCallerReadsOrAdministers(t *testi
 	e.stack.Member("it", e.carol.Person, "maintainer")
 	e.stack.Member("it", e.bob.Person, "owner")
 	owner := e.stack.Token(e.bob.Person, scope.Scope{Inherit: true, Admin: true})
-	r := e.stack.Start(t, testenv.ReplicaOptions{Name: "nam", Role: "api"})
+	r := e.stack.Start(t, testenv.ReplicaOptions{Name: "nam", Role: "api", Env: everyRefusal})
 	remove := func(token, confirmation string) testenv.Answer {
 		path := "/api/v1/projects/it/repositories/nam-claims/claims"
 		if confirmation != "" {
@@ -85,5 +88,27 @@ func TestR_REPO_048_AShadowingCheckNamesWhatTheCallerReadsOrAdministers(t *testi
 	}
 	if n := e.scalar(`SELECT count(*) FROM quader.audit_event WHERE action = 'repository.remote_package_shadowed' AND details->>'change' = 'it/nam-claims'`); n != 2 {
 		t.Errorf("%d events for the two names", n)
+	}
+	e.refused(e.alice.ID, "it/nam-claims", "deny.shadowing_withheld", "confirmShadowing", 2) // one for each 403
+	if n := e.scalar(`SELECT count(*) FROM quader.audit_event e WHERE action = 'authz.denied'
+	                  AND (to_jsonb(e)::text LIKE '%acme-%' OR to_jsonb(e)::text LIKE '%nam-read%' OR to_jsonb(e)::text LIKE '%nam-closed%')`); n != 0 {
+		t.Errorf("%d events of a refusal name a package or a repository that holds one", n)
+	}
+}
+
+// everyRefusal records each refusal as an event of its own: repeats are not folded into a summary (R-OPS-015).
+var everyRefusal = []string{"QUADER_AUDIT_DENIAL_DEDUP_WINDOW=0s"}
+
+// refused waits until the audit holds want refusals of the actor's changes of repository with that reason and required action, each
+// answered 403, and fails when it holds more.
+func (e *env) refused(actor, repository, reason, required string, want int64) {
+	e.t.Helper()
+	count := func() int64 {
+		return e.scalar(`SELECT count(*) FROM quader.audit_event WHERE action = 'authz.denied' AND outcome = 'denied' AND actor_id = $1::uuid
+		                 AND repository = $2 AND reason = $3 AND details->>'required_action' = $4 AND details->>'status' = '403'`, actor, repository, reason, required)
+	}
+	testenv.WaitFor(e.t, fmt.Sprintf("%d refusals of %s with %s", want, repository, reason), 5*time.Second, func() bool { return count() >= want })
+	if n := count(); n != want {
+		e.t.Errorf("%d events of a refused change of %s with %s, want %d", n, repository, reason, want)
 	}
 }

@@ -369,6 +369,12 @@ principal ID). A refused populate that is answered 403 and a refused ownership c
 (`deny.populate`, `deny.ownership`) like refused writes, also with `authz.audit.reads: none`; a populate refusal that is
 answered from the cache is not a refusal and records nothing.
 
+A change of a repository that its service refuses with 403 after the decision point admitted it is recorded the same way, once the
+transaction rolled back. With `deny.shadowing_withheld`: a shadowing check that withholds a name. With `deny.capability` and the missing
+capability: a write of a claim of scope `global` and the delete of a repository that holds one, a weaker gate of vulnerabilities, malware
+or signatures, and a restricted visibility level. The event names the repository the change is of, and neither a package nor a repository
+that holds one ([Q-AUTHZ-15550](../spec/authorization.md#q-authz-15550--a-change-its-service-refuses-is-recorded-once-with-the-repository-it-is-of)).
+
 ## The policy and role operations
 
 Reading policies and bindings needs `policies:read` and `roles:read`, writing them `policies:write` and `roles:write` (the

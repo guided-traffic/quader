@@ -182,6 +182,9 @@ func (s *Service) resolveLevels(ctx context.Context, qs *q.Queries, v *validatio
 		return o.out, nil
 	}
 	if err != nil {
+		if e, ok := errs.As(err); ok && e.Kind == errs.Forbidden { // a restricted level; public_not_allowed lacks no permission
+			d.refusedFor(permissionSecuritySettings)(e)
+		}
 		return Visibility{}, err
 	}
 	if len(o.fields) > 0 {
