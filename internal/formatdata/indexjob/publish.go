@@ -81,8 +81,14 @@ func Sleep(ctx context.Context, d time.Duration) error {
 }
 
 // Reason is the reason a unit's failed build is recorded with, for the errors every format shares: interrupted for a build that was
-// cancelled or ran out of time, [ReasonSpoolTooSmall] and [ReasonSpoolBusy] for one without temporary room, else build_error.
+// cancelled or ran out of time, [ReasonSpoolTooSmall] and [ReasonSpoolBusy] for one without temporary room, [ReasonStoreFull] and
+// [ReasonStoreUnavailable] for one the object store is at fault for, else build_error.
 func Reason(err error) string {
+	// Before the context's errors: a call the store let run into its deadline holds one, while a build that was cancelled or ran out of
+	// time gets the context's error alone.
+	if r := storeReason(err); r != "" {
+		return r
+	}
 	switch {
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return "interrupted"

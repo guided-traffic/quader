@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formatdata/indexjob/indexjobtest"
 	"github.com/guided-traffic/quader/internal/formats/rpm/build"
@@ -205,6 +206,20 @@ func TestR_RPM_012_EveryWayOutEmptiesTheSpool(t *testing.T) {
 type states struct{ n int }
 
 func (s *states) InTx(context.Context, func(meta.Tx) error) error { s.n++; return nil }
+
+// TestR_RPM_006_ABuildSaysThatTheStoreIsFull: of two roots whose builds fail, the second because the object store is full, the run ends with an
+// error its job waits for, as the publication returned it. One root of two packages, built twice, milliseconds.
+func TestR_RPM_006_ABuildSaysThatTheStoreIsFull(t *testing.T) {
+	rows, _ := packagesOf(2)
+	port, full := indexjobtest.New(t), blob.MapStoreError(&object.StoreError{Op: "PutObject", Kind: object.KindFull})
+	port.PublishErr = func(n int) error { return []error{errors.New("the rows are gone"), full}[n-1] }
+	x := &Indexer{Store: &Store{o: Options{Keys: newKey(t), DB: &states{}}}, Publisher: func() indexjob.Port { return port }, read: rootOf(2, inPages(rows, 2))}
+	repo := buildRepo{ref: items.RepoRef{ID: 1, Name: qname.Repo{Project: "os", Key: "rpm"}, Class: "local"}}
+	_, err := x.buildRoots(t.Context(), repo, []q.RpmDueRootsRow{{Root: "el10", ChangeSeq: 7}, {Root: "el10", ChangeSeq: 7}}, false)
+	if w := indexKind.Spec().Waits(err); w.Reason != indexjob.ReasonStoreFull || reasonOf(full) != indexjob.ReasonStoreFull {
+		t.Errorf("the run ends with %v, for which the job waits %+v", err, w)
+	}
+}
 
 // TestR_RPM_006_AKeyWithdrawnDuringABuildSignsNothing: a root whose key is withdrawn while it is read ends as one without a key: nothing
 // is published, the state is recorded, and no error has the job retried.

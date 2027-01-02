@@ -136,8 +136,9 @@ type runningJob struct {
 	// trace is the trace ID of the run's context as the handler received it (WorkerOptions.Wrap's span, R-OPS-018): the lines that
 	// settle the run name it. Written before the handler runs and read after it returned, on the run's goroutine.
 	trace string
-	// handsOver is the kind's KindSpec.HandsOver, written before the handler runs.
+	// handsOver and waits are the kind's KindSpec.HandsOver and KindSpec.Waits, written before the handler runs.
 	handsOver bool
+	waits     func(error) Wait
 }
 
 // NewWorker creates a worker. A role that does not run workers gets
@@ -528,7 +529,7 @@ func (w *Worker) execute(ctx context.Context, rj *runningJob) {
 	j := rj.job
 	started := time.Now()
 	spec, _ := w.o.Registry.Kind(j.Kind)
-	rj.handsOver = spec.HandsOver
+	rj.handsOver, rj.waits = spec.HandsOver, spec.Waits
 	if spec.Timeout > 0 {
 		var stop context.CancelFunc
 		ctx, stop = context.WithTimeoutCause(ctx, spec.Timeout, ErrTimeout)
@@ -705,33 +706,71 @@ func (w *Worker) settle(rj *runningJob, err error, cause error, took time.Durati
 			outcome = OutcomeCancelled
 		}
 	default:
-		code, perm := "job_failed", IsPermanent(err)
-		if errors.Is(cause, ErrTimeout) {
-			code = "job_timeout"
-		}
-		body, _ := json.Marshal(map[string]any{"code": code, "detail": truncate(jobDetail(err), 2000), "attempt": j.Attempt})
-		var rows []q.FailOrRetryJobRow
-		e := w.writeWithRetry(ctx, log, "fail", func() (e error) {
-			rows, e = qs.FailOrRetryJob(ctx, q.FailOrRetryJobParams{Error: string(storedtext.JSON(body)), Permanent: perm, HandOver: rj.handsOver, ID: j.ID, LockedBy: w.o.UID, Attempt: attempt})
-			return e
-		})
-		switch {
-		case e != nil:
-			log.Error("job failure not written after retries; giving up, the lease will expire", "error", e, "cause", err)
-			outcome = OutcomeFailed
-		case len(rows) == 0:
-			outcome = OutcomeLost
-			log.Warn("job attempt failed after the lease was lost; the failure is not written", "error", err)
-		case rows[0].State == StateQueued:
-			outcome = OutcomeRetried
-			log.Warn("job attempt failed; it will run again after the backoff", "error", err)
-		default:
-			outcome = OutcomeFailed
-			log.Error("job failed", "error", err, "state", rows[0].State)
-		}
+		outcome = w.settleFailure(ctx, log, rj, err, errors.Is(cause, ErrTimeout), took)
 	}
 	w.m.completed.WithLabelValues(j.Kind, outcome).Inc()
 	w.m.duration.WithLabelValues(j.Kind).Observe(took.Seconds())
+}
+
+// CodeWaiting is the code of the error of a job that waits for the object store (KindSpec.Waits): its attempt was not counted. The error
+// names the reason, since when the job waits and how often it was tried.
+const CodeWaiting = "waiting_for_store"
+
+// settleFailure writes the end of an attempt whose handler failed and returns its outcome. An error the kind waits for (KindSpec.Waits)
+// spends no attempt, unless it is permanent or the run reached its timeout, whatever its chain holds; every other one ends the job or
+// returns it to the queue after the backoff.
+func (w *Worker) settleFailure(ctx context.Context, log *slog.Logger, rj *runningJob, err error, timedOut bool, took time.Duration) string {
+	j, qs := rj.job, q.New(w.o.Main)
+	attempt := int32(j.Attempt) //nolint:gosec // attempts are small
+	code, perm := "job_failed", IsPermanent(err)
+	if timedOut {
+		code = "job_timeout"
+	}
+	detail := truncate(jobDetail(err), 2000)
+	body := func(m map[string]any) string {
+		b, _ := json.Marshal(m)
+		return string(storedtext.JSON(b))
+	}
+	failed := body(map[string]any{"code": code, "detail": detail, "attempt": j.Attempt})
+	var wait Wait
+	if rj.waits != nil && !perm && !timedOut {
+		wait = rj.waits(err)
+	}
+	// What the row became: a statement that waits says it itself, the other one with the job's state.
+	var became []string
+	e := w.writeWithRetry(ctx, log, "fail", func() (e error) {
+		if wait.Reason != "" {
+			became, e = qs.WaitJob(ctx, q.WaitJobParams{
+				WaitingError: body(map[string]any{"code": CodeWaiting, "reason": wait.Reason, "detail": detail}), FailedError: failed,
+				AtMostSecs: wait.AtMost.Seconds(), TookSecs: took.Seconds(), Was: string(j.Error),
+				HandOver: rj.handsOver, ID: j.ID, LockedBy: w.o.UID, Attempt: attempt,
+			})
+			return e
+		}
+		rows, e := qs.FailOrRetryJob(ctx, q.FailOrRetryJobParams{Error: failed, Permanent: perm, HandOver: rj.handsOver, ID: j.ID, LockedBy: w.o.UID, Attempt: attempt})
+		if len(rows) > 0 {
+			became = []string{rows[0].State}
+		}
+		return e
+	})
+	switch {
+	case e != nil:
+		log.Error("job failure not written after retries; giving up, the lease will expire", "error", e, "cause", err)
+		return OutcomeFailed
+	case len(became) == 0:
+		log.Warn("job attempt failed after the lease was lost; the failure is not written", "error", err)
+		return OutcomeLost
+	case became[0] == OutcomeWaited:
+		log.Warn("job attempt failed for a reason outside the job; the job waits and the attempt does not count", "reason", wait.Reason, "error", err)
+		return OutcomeWaited
+	case became[0] == StateQueued || became[0] == OutcomeRetried:
+		log.Warn("job attempt failed; it will run again after the backoff", "error", err)
+		return OutcomeRetried
+	case became[0] == OutcomeCancelled && wait.Reason != "":
+		return OutcomeCancelled // asked for while the job ran
+	}
+	log.Error("job failed", "error", err, "state", became[0])
+	return OutcomeFailed
 }
 
 // jobDetail is what a failed job tells the readers of GET /api/v1/system/jobs/{id} (Q-STOR-193): the error's text as its producer

@@ -2,6 +2,7 @@ package rpm
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -203,7 +204,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 		started := time.Now()
 		outcome, err := room.Build(ctx, func() (string, error) { return vb.root(ctx, repo, d, args.Full) })
 		if errors.Is(err, errNoSigningKey) {
-			first = cmpOr(first, x.withoutKey(ctx, repo, []q.RpmDueRootsRow{d}))
+			first = indexjob.FirstFailure(first, x.withoutKey(ctx, repo, []q.RpmDueRootsRow{d}))
 			continue
 		}
 		indexjob.Built(x.Observe, repo.ref.Class, outcome, started)
@@ -222,7 +223,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, repo buildRepo, args indexjo
 		if me == nil || me.reason == ReasonMemberUnavailable {
 			// A member whose metadata do not read or are withheld, and members too large together, are a state a member's next build or a
 			// setting changes; an upstream that could not be asked is retried.
-			first = cmpOr(first, err)
+			first = indexjob.FirstFailure(first, err)
 		}
 	}
 	return x.enqueueRetired(ctx, repo, next, first)
@@ -636,7 +637,7 @@ func (vb *virtualBuild) lists(
 		if err != nil {
 			return out, nil, err
 		}
-		missing = cmpOr(missing, lacks)
+		missing = cmp.Or(missing, lacks)
 	}
 	if missing != nil {
 		return out, missing, nil

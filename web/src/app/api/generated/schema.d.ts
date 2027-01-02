@@ -15861,17 +15861,33 @@ export interface components {
             kind: string;
             key: string;
         };
-        /** @description Why the last attempt of a job failed, or why the job ended without succeeding (R-OPS-019, Q-OPS-186). */
+        /**
+         * @description Why the last attempt of a job failed, or why the job ended without succeeding (R-OPS-019, Q-OPS-186). With `waiting_for_store`
+         *     the last attempt failed because of the object store and does not count: the job is tried again by itself
+         *     (R-ARCH-016, Q-STOR-15330).
+         */
         JobError: {
             /**
              * @description Stable snake_case identifier; clients match on it.
              * @enum {string}
              */
-            code: "job_failed" | "job_timeout" | "attempts_exhausted" | "cancelled" | "superseded";
+            code: "job_failed" | "job_timeout" | "attempts_exhausted" | "cancelled" | "superseded" | "waiting_for_store";
             /** @description The text of the failed attempt's error as the handler returned it, cut to 2,000 bytes; a handler whose error could carry a secret or a full URL reduces it before it returns. A problem the error carries (the first errs.Error in its chain) shows its code and its detail only, never the operation or the cause behind it, which can hold a database's text; the cause is in the replica's log (Q-STOR-193). Not translated. */
             detail?: string;
-            /** @description The attempt the detail belongs to; absent where the reaper or a cancel wrote the error. A job queued or running again keeps the error of the attempt before. */
+            /** @description The attempt the detail belongs to; absent where the reaper or a cancel wrote the error, and with `waiting_for_store`, whose attempt does not count. A job queued or running again keeps the error of the attempt before. */
             attempt?: number;
+            /**
+             * @description What the job waits for, with `waiting_for_store` only; `store_full`, the object store is full or over its quota; `store_unavailable`, it does not answer.
+             * @enum {string}
+             */
+            reason?: "store_full" | "store_unavailable";
+            /**
+             * Format: date-time
+             * @description When the first attempt failed for the object store, with `waiting_for_store` only.
+             */
+            since?: string;
+            /** @description How often the job was tried since then, with `waiting_for_store` only. */
+            tries?: number;
         };
         Job: {
             /** Format: uuid */
@@ -31147,7 +31163,9 @@ export interface components {
             /** @enum {string} */
             state: "pending" | "current" | "failed";
             /**
-             * @description Why the last build failed (`no_signing_key`, `spool_busy`, ...), while the state is `failed`. For a virtual repository the
+             * @description Why the last build failed (`no_signing_key`, `spool_busy`, ...), while the state is `failed`. With `store_full` (the object
+             *     store is full or over its quota) and `store_unavailable` (it does not answer) the build waits for the store and follows by
+             *     itself (R-REPO-081). For a virtual repository the
              *     reason names the member behind the code (`member_invalid: <member>`), or the bound in bytes and the members with the bytes
              *     each adds (`members_too_large: rows 268435456, <member> 125829120, +2`), to a caller who reads the configuration; another
              *     caller gets the code alone.

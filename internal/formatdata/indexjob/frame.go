@@ -38,11 +38,13 @@ func (a Args) Normalized() Args {
 	return a
 }
 
-// DeclareKind declares a format's index job: the queue index, coalesced on its key, five attempts of at most [Timeout]. Every format
+// DeclareKind declares a format's index job: the queue index, coalesced on its key, five attempts of at most [Timeout], and a wait
+// for the object store that spends none of them ([WaitsForStore]): a build is queued by a change alone, so none follows one that ended
+// failed. Every format
 // declares its index job, because a restore's replay and fix-ups queue only declared kinds (Q-ARCH-1513); the composition root registers
 // it with its handler through jobs.Registry.Register (Q-ARCH-1392).
 func DeclareKind(name string) jobs.Kind {
-	return jobs.DeclareKind(name, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: Timeout})
+	return jobs.DeclareKind(name, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: Timeout, Waits: WaitsForStore})
 }
 
 // Spec is the enqueue of a build of kind for a repository: after delay, with args, merged into a waiting job by merge (nil keeps the

@@ -108,10 +108,11 @@ SELECT * FROM job
 
 -- name: AdjustWaitingJob :many
 -- Moves a waiting job to an earlier run time and replaces its arguments (Q-ARCH-384). LEAST keeps a run time that is earlier already;
--- with keep_retry a job that failed and waits for its retry keeps its run time, its backoff (formats/debian.md Q-DEB-163); the
--- arguments change only when set_args says so. A job that was claimed meanwhile is left alone and no row comes back.
+-- with keep_retry a job that failed and waits for its retry, or for the object store with no attempt spent (WaitJob), keeps its run time,
+-- its backoff (formats/debian.md Q-DEB-163); the arguments change only when set_args says so. A job that was claimed meanwhile is left
+-- alone and no row comes back.
 UPDATE job
-   SET run_at = CASE WHEN sqlc.arg(keep_retry)::bool AND attempt > 0 THEN run_at
+   SET run_at = CASE WHEN sqlc.arg(keep_retry)::bool AND (attempt > 0 OR error IS NOT NULL) THEN run_at
                      ELSE LEAST(run_at, now() + make_interval(secs => sqlc.arg(delay_secs)::float8)) END,
        args = CASE WHEN sqlc.arg(set_args)::bool THEN sqlc.arg(args)::text::jsonb ELSE args END
  WHERE id = sqlc.arg(id)::text::uuid AND state = 'queued'
@@ -228,6 +229,59 @@ UPDATE job
   FROM cur
  WHERE job.id = cur.id
 RETURNING job.state, job.attempt;
+
+-- name: WaitJob :many
+-- A handler failed for a reason that is the installation's and not the job's (KindSpec.Waits, Q-STOR-15330). The job returns to queued
+-- with the attempts it had before the run, after a quarter of the time since the first such failure, at least 15 s and at most 10 min,
+-- +-20 %, and at least four times the run's own duration, so that a waiting job holds a worker for a fifth of the time at most. Its error
+-- says what it waits for, since when and how often it was tried; both go on from the error of the last try. Once at_most_secs (0: no
+-- bound) have passed since then, the attempt counts as in FailOrRetryJob, and since and tries stay, so the bound does not begin anew.
+-- A coalesced job behind which another waits ends superseded and hands its checkpoint over as there; a job in cancelling ends cancelled
+-- as in ReleaseJob. was is the error the job was claimed
+-- with: a write repeated after a lost answer meets another one and leaves the next run, which has the same attempt number, alone.
+WITH cur AS (
+    SELECT j.id, j.dedup_key, j.checkpoint, j.state, w.since, w.tries,
+           sqlc.arg(at_most_secs)::float8 > 0 AND w.since <= now() - make_interval(secs => sqlc.arg(at_most_secs)::float8) AS counts,
+           j.attempt >= j.max_attempts AS last,
+           j.dedup_key IS NOT NULL AND EXISTS (
+                  SELECT 1 FROM job o WHERE o.dedup_key = j.dedup_key AND o.state = 'queued' AND o.id <> j.id) AS behind
+      FROM job j
+     CROSS JOIN LATERAL (SELECT coalesce((j.error ->> 'since')::timestamptz, now()) AS since, coalesce((j.error ->> 'tries')::int, 0) + 1 AS tries) AS w
+     WHERE j.id = sqlc.arg(id)::text::uuid AND j.locked_by = sqlc.arg(locked_by)::text::uuid
+       AND j.attempt = sqlc.arg(attempt)::int AND j.state IN ('running', 'cancelling')
+       AND j.error IS NOT DISTINCT FROM NULLIF(sqlc.arg(was)::text, '')::jsonb
+       FOR UPDATE OF j
+), decided AS (
+    SELECT cur.*, CASE WHEN state = 'cancelling' THEN 'cancelled' WHEN counts AND last THEN 'failed' WHEN behind THEN 'superseded' WHEN counts THEN 'retried' ELSE 'waited' END AS outcome
+      FROM cur
+), waiting AS (
+    SELECT o.id, decided.checkpoint
+      FROM decided JOIN job o ON o.dedup_key = decided.dedup_key AND o.state = 'queued' AND o.id <> decided.id
+     WHERE sqlc.arg(hand_over)::bool AND decided.outcome = 'superseded' AND decided.checkpoint IS NOT NULL
+       FOR NO KEY UPDATE OF o SKIP LOCKED
+), handed AS (
+    UPDATE job SET checkpoint = waiting.checkpoint FROM waiting WHERE job.id = waiting.id
+)
+UPDATE job
+   SET state = CASE decided.outcome WHEN 'failed' THEN 'failed'::job_state WHEN 'superseded' THEN 'cancelled'::job_state
+                                    WHEN 'cancelled' THEN 'cancelled'::job_state ELSE 'queued'::job_state END,
+       attempt = CASE decided.outcome WHEN 'waited' THEN job.attempt - 1 ELSE job.attempt END,
+       error = CASE decided.outcome
+                 WHEN 'superseded' THEN '{"code":"superseded"}'::jsonb
+                 WHEN 'cancelled' THEN '{"code":"cancelled"}'::jsonb
+                 ELSE CASE decided.outcome WHEN 'waited' THEN sqlc.arg(waiting_error)::text::jsonb ELSE sqlc.arg(failed_error)::text::jsonb END
+                      || jsonb_build_object('since', to_char(decided.since AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'tries', decided.tries) END,
+       run_at = CASE decided.outcome
+                  WHEN 'waited' THEN now() + make_interval(secs => greatest(
+                       least(greatest(extract(epoch FROM now() - decided.since)::float8 / 4, 15), 600) * (0.8 + 0.4 * random()),
+                       4 * sqlc.arg(took_secs)::float8 * (1 + 0.2 * random())))
+                  WHEN 'retried' THEN now() + make_interval(secs => least(power(2, job.attempt)::float8, 3600) * (0.8 + 0.4 * random()))
+                  ELSE job.run_at END,
+       locked_by = NULL, locked_until = NULL,
+       finished_at = CASE WHEN decided.outcome IN ('waited', 'retried') THEN NULL ELSE now() END
+  FROM decided
+ WHERE job.id = decided.id
+RETURNING decided.outcome::text AS outcome;
 
 -- name: ReleaseJob :many
 -- Release on shutdown (R-ARCH-016): the job returns to queued without counting

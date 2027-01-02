@@ -853,6 +853,7 @@ const (
 	JobErrorCodeJobFailed         JobErrorCode = "job_failed"
 	JobErrorCodeJobTimeout        JobErrorCode = "job_timeout"
 	JobErrorCodeSuperseded        JobErrorCode = "superseded"
+	JobErrorCodeWaitingForStore   JobErrorCode = "waiting_for_store"
 )
 
 // Valid indicates whether the value is a known member of the JobErrorCode enum.
@@ -867,6 +868,26 @@ func (e JobErrorCode) Valid() bool {
 	case JobErrorCodeJobTimeout:
 		return true
 	case JobErrorCodeSuperseded:
+		return true
+	case JobErrorCodeWaitingForStore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JobErrorReason.
+const (
+	StoreFull        JobErrorReason = "store_full"
+	StoreUnavailable JobErrorReason = "store_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the JobErrorReason enum.
+func (e JobErrorReason) Valid() bool {
+	switch e {
+	case StoreFull:
+		return true
+	case StoreUnavailable:
 		return true
 	default:
 		return false
@@ -2824,9 +2845,11 @@ type Job struct {
 	TriggeredBy *string `json:"triggeredBy"`
 }
 
-// JobError Why the last attempt of a job failed, or why the job ended without succeeding (R-OPS-019, Q-OPS-186).
+// JobError Why the last attempt of a job failed, or why the job ended without succeeding (R-OPS-019, Q-OPS-186). With `waiting_for_store`
+// the last attempt failed because of the object store and does not count: the job is tried again by itself
+// (R-ARCH-016, Q-STOR-15330).
 type JobError struct {
-	// Attempt The attempt the detail belongs to; absent where the reaper or a cancel wrote the error. A job queued or running again keeps the error of the attempt before.
+	// Attempt The attempt the detail belongs to; absent where the reaper or a cancel wrote the error, and with `waiting_for_store`, whose attempt does not count. A job queued or running again keeps the error of the attempt before.
 	Attempt *int `json:"attempt,omitempty"`
 
 	// Code Stable snake_case identifier; clients match on it.
@@ -2834,10 +2857,22 @@ type JobError struct {
 
 	// Detail The text of the failed attempt's error as the handler returned it, cut to 2,000 bytes; a handler whose error could carry a secret or a full URL reduces it before it returns. A problem the error carries (the first errs.Error in its chain) shows its code and its detail only, never the operation or the cause behind it, which can hold a database's text; the cause is in the replica's log (Q-STOR-193). Not translated.
 	Detail *string `json:"detail,omitempty"`
+
+	// Reason What the job waits for, with `waiting_for_store` only; `store_full`, the object store is full or over its quota; `store_unavailable`, it does not answer.
+	Reason *JobErrorReason `json:"reason,omitempty"`
+
+	// Since When the first attempt failed for the object store, with `waiting_for_store` only.
+	Since *time.Time `json:"since,omitempty"`
+
+	// Tries How often the job was tried since then, with `waiting_for_store` only.
+	Tries *int `json:"tries,omitempty"`
 }
 
 // JobErrorCode Stable snake_case identifier; clients match on it.
 type JobErrorCode string
+
+// JobErrorReason What the job waits for, with `waiting_for_store` only; `store_full`, the object store is full or over its quota; `store_unavailable`, it does not answer.
+type JobErrorReason string
 
 // JobProgress defines model for JobProgress.
 type JobProgress struct {

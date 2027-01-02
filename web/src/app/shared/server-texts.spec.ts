@@ -66,7 +66,7 @@ function sentences(): [string, string][] {
   add('preview note', ['section_uncounted', 'sizes_unannounced', 'more_versions', 'size_once_stored', 'counted_on_expand'], (c) =>
     previewNoteText(c as never),
   );
-  add('job error', ['job_failed', 'job_timeout', 'attempts_exhausted', 'cancelled', 'superseded'], (c) => jobErrorText(c as never));
+  add('job error', ['job_failed', 'job_timeout', 'attempts_exhausted', 'cancelled', 'superseded', 'waiting_for_store'], (c) => jobErrorText(c as never));
   add(
     'mirror error',
     ['discovery_unavailable', 'discovery_failed', 'discovery_stalled', 'cursor_too_large', 'not_applicable', 'upstream_unavailable', 'internal', null] as const,
@@ -153,7 +153,7 @@ function sentences(): [string, string][] {
 describe('A server text in the screen\'s language (R-UI-214)', () => {
   it('R-UI-214 every code the server sends has a sentence of the screen, and a German one in the German build', () => {
     const english = sentences();
-    expect(english.length).toBe(90);
+    expect(english.length).toBe(91);
     for (const [code, sentence] of english) {
       expect(sentence, code).not.toBe('');
       expect(sentence, code).not.toContain('the API sentence');

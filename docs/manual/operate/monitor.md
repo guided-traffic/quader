@@ -138,9 +138,9 @@ the screen sees no disruption budgets or free nodes.
 
 ### Jobs
 
-The tab **Jobs** lists background jobs newest first; **Filters** narrows by kind and state. A holder of `settings:write`, or whoever
-started a job, can **Cancel** it; a running one stops at its next checkpoint. The **Result** of a failed job says why, with **Attempt *n* of *m*** and
-**Technical details**. Others see only their own jobs, from a repository screen.
+The tab **Jobs** lists background jobs newest first. A holder of `settings:write`, or whoever
+started a job, can **Cancel** it; a running one stops at its next checkpoint. A failed job's **Result** says why, with **Attempt *n* of *m*** and
+**Technical details**. One **Waiting for the object store** continues by itself. Others see only their own, from a repository screen.
 
 ## Downloads from upstreams
 

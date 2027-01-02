@@ -125,6 +125,11 @@ export function failureReasonText(reason: string): string {
       return $localize`:@@index-state.reason.spool-busy:The server had no temporary room for the index while it was built. Quader tries again a few times. If it stays this way, rebuild the index when fewer uploads run; if that fails too, the index needs more temporary room than the server has, and an operator has to give it more (storage.spool.max_bytes and the volume behind it).`;
     case 'spool_too_small':
       return $localize`:@@index-state.reason.spool-too-small:A file of the index is larger than the server's whole temporary room, so it cannot be built. An operator has to raise storage.spool.max_bytes; then rebuild the index.`;
+    // A build the object store is at fault for: its job waits and builds the index by itself (R-REPO-081, Q-STOR-15330).
+    case 'store_full':
+      return $localize`:@@index-state.reason.store-full:The object store is full, so the index cannot be written. It is built by itself once there is room.`;
+    case 'store_unavailable':
+      return $localize`:@@index-state.reason.store-unavailable:The object store does not answer. The index is built by itself once it does.`;
     default:
       return reason;
   }

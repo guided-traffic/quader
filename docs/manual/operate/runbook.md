@@ -60,9 +60,9 @@ Valkey holds no only copy: while it is gone nothing fails, and replicas run degr
 
 ### Object store and storage
 
-Only blobs that a failing connection alone holds answer `503`; an outage marks none missing. A full store raises no alert: uploads answer
-`507`, listed in Settings › Storage under **Problems**. Make room, then **Rebuild all indexes** that **Failed**;
-restart no replica before, it stays unready.
+Blobs only a failing connection holds answer `503`; an outage marks none missing. A full store raises no alert: uploads answer
+`507` (Settings › Storage, **Problems**). Make room; indexes follow within about twelve minutes, at once with **Rebuild all indexes**.
+Until then restarted replicas stay unready.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|

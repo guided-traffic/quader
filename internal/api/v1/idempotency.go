@@ -70,6 +70,10 @@ type Outcome struct {
 	// and a replay must still carry it. Finish may change out and returns an
 	// error to roll the transaction back.
 	Finish func(ctx context.Context, tx meta.Tx, out *Outcome) error
+	// Refusal, when set, is the answer, an *errs.Error below 500, while the change commits all the same: the refusal of a request that
+	// moved what it met, as a reindex moves the one that waits. It is stored and replayed as a refusal Run returns; the other members
+	// are not read.
+	Refusal *errs.Error
 }
 
 // IdempotentOp is one operation behind an Idempotency-Key.
@@ -195,6 +199,9 @@ func (i *Idempotency) Do(w http.ResponseWriter, r *http.Request, body []byte, op
 		}); err != nil {
 			return err
 		}
+		if out.Refusal != nil {
+			return out.Refusal
+		}
 		writeOutcome(w, r, out, nil)
 		return nil
 	}
@@ -298,6 +305,10 @@ func (i *Idempotency) run(w http.ResponseWriter, r *http.Request, req idemReques
 		if err := qs.IdempotencyReleaseSavepoint(ctx); err != nil {
 			return err
 		}
+		if out.Refusal != nil {
+			refusal = out.Refusal
+			return i.storeRefusal(ctx, qs, req, refusal)
+		}
 		complete := func(ctx context.Context, tx meta.Tx) error {
 			if err := finish(ctx, tx, &out); err != nil {
 				return err
@@ -398,8 +409,9 @@ func (i *Idempotency) writeReplay(w http.ResponseWriter, req idemRequest, s *sto
 }
 
 // storeRefusal stores a 4xx outcome on the claimed row, in the transaction that
-// claimed it: the change was rolled back to the savepoint and only the refusal is
-// kept, so a retry, and a duplicate that waited, get the same answer.
+// claimed it: the change was rolled back to the savepoint, but for an
+// Outcome.Refusal, and only the refusal is kept, so a retry, and a duplicate that
+// waited, get the same answer.
 func (i *Idempotency) storeRefusal(ctx context.Context, qs *q.Queries, req idemRequest, e *errs.Error) error {
 	p, _ := errs.ProblemOf(e, "", "")
 	b, err := json.Marshal(p)

@@ -249,9 +249,9 @@ func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args indexjo
 		})
 		err = x.endSuite(ctx, repo, vs.Suite, outcome, err, started)
 		var me *memberError
-		if first == nil && !errors.As(err, &me) {
+		if !errors.As(err, &me) {
 			// A member that may not be merged is a state the next change of the member fixes; any other failure is retried.
-			first = err
+			first = indexjob.FirstFailure(first, err)
 		}
 	}
 	// A suite no longer served (a suite taken out of deb.suites whose local members lost it) goes.
@@ -260,9 +260,7 @@ func (x *Indexer) buildVirtual(ctx context.Context, vr VirtualRepo, args indexjo
 		if slices.Contains(wanted, vs.Suite.Suite) || pub == nil {
 			continue
 		}
-		if err := x.dropSuite(ctx, pub, repo, vs.Suite, generationsOf(vs.Generations)); err != nil && first == nil {
-			first = err
-		}
+		first = indexjob.FirstFailure(first, x.dropSuite(ctx, pub, repo, vs.Suite, generationsOf(vs.Generations)))
 	}
 	return first
 }

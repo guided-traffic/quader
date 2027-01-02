@@ -24984,10 +24984,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-444 questions on [spec/storage.md](spec/storage.md).
+445 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 444 questions</summary>
+<summary>Q-STOR: 445 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -25402,6 +25402,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-9230](spec/storage.md#q-stor-9230--a-trash-request-asks-whether-the-caller-sees-the-repository-not-the-path) | A trash request asks whether the caller sees the repository, not the path | Decided by the development agent on 2026-12-26 | (a) Ask for the repository as a whole; each entry is decided on its own path and package as before | — |
 | [Q-STOR-15180](spec/storage.md#q-stor-15180--a-read-quader-does-not-check-takes-a-verified-copy-first) | A read Quader does not check takes a verified copy first | Decided by the development agent on 2026-12-27 | (a) Every read Quader does not check takes the verified copies first, the list order within each group | — |
 | [Q-STOR-15190](spec/storage.md#q-stor-15190--what-a-copys-job-fetches-is-charged-to-who-asked-for-the-copy) | What a copy's job fetches is charged to who asked for the copy | Decided by the development agent on 2026-12-27 | (a) The job begins the request's charge for the subject it carries, on the standing read for the attempt | [ADR-628](#adr-628--a-copy-out-of-a-remote-fetches-what-its-format-names-through-the-remote-before-the-transaction) |
+| [Q-STOR-15330](spec/storage.md#q-stor-15330--a-job-that-nothing-starts-again-waits-for-the-object-store) | A job that nothing starts again waits for the object store | Decided by the development agent on 2027-01-02 (package SRF-INDEXBUILDAGAIN-1) | (a) A failure that is the object store's uses up no attempts, for the kinds that say so | — |
 | [Q-STOR-21380](spec/storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives) | A caller's share of the spool covers what it uploads, fetches and reads while it arrives | Decided by the development agent on 2026-12-26 | (d) A caller's share covers what it fetches and reads | — |
 | [Q-STOR-21500](spec/storage.md#q-stor-21500--the-files-address-of-a-virtual-repository-goes-on-past-a-member-by-the-rule-of-the-formats-address) | The files address of a virtual repository goes on past a member by the rule of the format's address | Decided by the development agent on 2026-12-27 | (a) `/files/` walks by the same two lists | — |
 | [Q-STOR-21501](spec/storage.md#q-stor-21501--what-was-found-in-a-members-file-is-said-before-its-delivery-rules-let-a-files-read-go-on) | What was found in a member's file is said before its delivery rules let a `/files/` read go on | Decided by the development agent on 2026-12-27 | (a) `/files/` keeps the order of its checks: malware found and the vulnerability block, then the rules | — |

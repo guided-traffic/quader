@@ -25,8 +25,9 @@ type Port struct {
 	// Spools counts the bodies spooled. SpoolErr, when set, is asked before each one, by its number from 1.
 	Spools   int
 	SpoolErr func(n int) error
-	// Err fails the publication after it has read its files.
-	Err error
+	// Err fails the publication after it has read its files. PublishErr, when set, is asked at the end of each one, by its number from 1.
+	Err        error
+	PublishErr func(n int) error
 	// Discard reads the published files and keeps none.
 	Discard bool
 	// Published are the bytes of the published files by path; Publications counts the calls.
@@ -81,6 +82,9 @@ func (p *Port) Publish(_ context.Context, _ items.RepoRef, files []items.Generat
 			p.t.Errorf("%s has %d bytes and says %d", f.Path.Path, len(b), f.Size)
 		}
 		p.Published[f.Path.Path] = b
+	}
+	if p.PublishErr != nil {
+		return p.PublishErr(p.Publications)
 	}
 	return p.Err
 }

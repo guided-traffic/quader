@@ -65,7 +65,7 @@ func TestR_ARCH_016_EnqueueTxWritesTheRowEnqueueWrites(t *testing.T) {
 }
 
 // TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration: a registry refuses a declared kind's name with any member of the spec
-// other than the declaration's, the functions aside, so a job that a caller writes without the registry (EnqueueTx) or through a registry
+// other than the declaration's, the handler and the hook aside, so a job that a caller writes without the registry (EnqueueTx) or through a registry
 // of its own carries the attempts, the queue, the mode and the priority every registration of the kind has; the override of the
 // attempts at a registration, which gave the jobs a wake-up wrote ten attempts where the registration said three, panics at start-up
 // (Q-ARCH-1392). Unit, milliseconds, no data.
@@ -84,7 +84,7 @@ func TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration(t *testing
 	override.Handler, override.MaxAttempts = noop, 10
 	mustPanic(t, "the declared kind with other attempts", func() { NewRegistry().RegisterKind("demo-declared", override) })
 
-	// Every member but the functions is compared, so a member added to KindSpec fails here until sameSpec compares it.
+	// Every member but the handler and the hook is compared, of Waits that there is one, so a member added to KindSpec fails here until sameSpec compares it.
 	typ := reflect.TypeFor[KindSpec]()
 	for i := range typ.NumField() {
 		f := typ.Field(i)
@@ -100,6 +100,8 @@ func TestR_ARCH_016_ARegistryTakesADeclaredKindOnlyWithItsDeclaration(t *testing
 			v.SetInt(v.Int() + 1)
 		case reflect.Bool:
 			v.SetBool(!v.Bool())
+		case reflect.Func:
+			v.Set(reflect.ValueOf(func(error) Wait { return Wait{} })) // KindSpec.Waits, which the declaration lacks
 		default:
 			t.Fatalf("KindSpec.%s of kind %s: teach this test and sameSpec the member", f.Name, v.Kind())
 		}

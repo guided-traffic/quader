@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/config"
@@ -45,7 +46,7 @@ func TestR_ARCH_016_EveryDeclaredKindIsRegisteredWithItsDeclaration(t *testing.T
 		case !ok:
 			t.Errorf("%s is declared and not registered: the jobs written without the registry would wait for no worker", k.Name())
 		case got.Queue != want.Queue || got.DedupMode != want.DedupMode || got.MaxAttempts != want.MaxAttempts ||
-			got.Priority != want.Priority || got.Timeout != want.Timeout:
+			got.Priority != want.Priority || got.Timeout != want.Timeout || (got.Waits == nil) != (want.Waits == nil):
 			t.Errorf("%s is registered with queue %s, mode %q, %d attempts, priority %d, timeout %s; declared with %s, %q, %d, %d, %s",
 				k.Name(), got.Queue, got.DedupMode, got.MaxAttempts, got.Priority, got.Timeout,
 				want.Queue, want.DedupMode, want.MaxAttempts, want.Priority, want.Timeout)
@@ -55,5 +56,15 @@ func TestR_ARCH_016_EveryDeclaredKindIsRegisteredWithItsDeclaration(t *testing.T
 		if spec, _ := reg.Kind(k.Name()); spec.MaxAttempts != 3 {
 			t.Errorf("%s has %d attempts, want 3 (R-MAL-004, R-SIG-011, R-SIG-012, R-SIG-049)", k.Name(), spec.MaxAttempts)
 		}
+	}
+	// The kinds that wait for the object store are those nothing starts again once their attempts are used up (Q-STOR-15330).
+	var waits []string
+	for _, name := range reg.Kinds() {
+		if spec, _ := reg.Kind(name); spec.Waits != nil {
+			waits = append(waits, name)
+		}
+	}
+	if want := []string{"apk-index", "conda-index", "deb-index", "nuget-nuspec-extract", "rpm-index", "rpm-remote-parse", "rubygems-index"}; !slices.Equal(waits, want) {
+		t.Errorf("the kinds that wait for the object store are %v, want %v", waits, want)
 	}
 }

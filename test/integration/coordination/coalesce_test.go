@@ -169,7 +169,7 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 		e.waitState(web, behind.Job.ID, jobs.StateSucceeded, 30*time.Second)
 	})
 
-	t.Run("KeepRetry leaves a job that waits for its retry where it is, and moves one that waits for its first attempt", func(t *testing.T) {
+	t.Run("KeepRetry leaves a job that waits for its retry or for the object store where it is, and moves one that waits for its first attempt", func(t *testing.T) {
 		// In one transaction that is rolled back, so no worker sees the jobs; the statements alone, milliseconds.
 		errRollback := errors.New("rolled back")
 		err := web.db.InTx(ctx, func(tx meta.Tx) error {
@@ -177,9 +177,10 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 			for _, j := range []struct {
 				key     string
 				attempt int
-			}{{"keep:retry", 1}, {"keep:first", 0}, {"keep:plain", 1}} {
-				if _, err := ptx.Exec(ctx, `INSERT INTO job (id, kind, state, attempt, run_at, dedup_key, dedup_mode)
-					VALUES (gen_random_uuid(), 'it.move', 'queued', $1, now() + interval '1 hour', $2, 'coalesce')`, j.attempt, j.key); err != nil {
+				error   any
+			}{{"keep:retry", 1, nil}, {"keep:store", 0, `{"code":"waiting_for_store"}`}, {"keep:first", 0, nil}, {"keep:plain", 1, nil}} {
+				if _, err := ptx.Exec(ctx, `INSERT INTO job (id, kind, state, attempt, run_at, dedup_key, dedup_mode, error)
+					VALUES (gen_random_uuid(), 'it.move', 'queued', $1, now() + interval '1 hour', $2, 'coalesce', $3::text::jsonb)`, j.attempt, j.key, j.error); err != nil {
 					return err
 				}
 			}
@@ -190,12 +191,14 @@ func TestR_ARCH_016_ACoalescedEnqueueAdjustsTheWaitingJob(t *testing.T) {
 				}
 				return at
 			}
-			before := runAt("keep:retry")
-			res, err := jobs.EnqueueTx(ctx, tx, itMove, jobs.EnqueueSpec{DedupKey: "keep:retry", KeepRetry: true})
-			if err != nil || res.Created || res.Moved || !runAt("keep:retry").Equal(before) {
-				t.Errorf("a retry under KeepRetry: %+v, %v, run time %v; want the job found and its run time %v", res, err, runAt("keep:retry"), before)
+			for _, key := range []string{"keep:retry", "keep:store"} {
+				before := runAt(key)
+				res, err := jobs.EnqueueTx(ctx, tx, itMove, jobs.EnqueueSpec{DedupKey: key, KeepRetry: true})
+				if err != nil || res.Created || res.Moved || !runAt(key).Equal(before) {
+					t.Errorf("%s under KeepRetry: %+v, %v, run time %v; want the job found and its run time %v", key, res, err, runAt(key), before)
+				}
 			}
-			res, err = jobs.EnqueueTx(ctx, tx, itMove, jobs.EnqueueSpec{DedupKey: "keep:first", KeepRetry: true})
+			res, err := jobs.EnqueueTx(ctx, tx, itMove, jobs.EnqueueSpec{DedupKey: "keep:first", KeepRetry: true})
 			if err != nil || res.Created || !res.Moved {
 				t.Errorf("a first attempt under KeepRetry: %+v, %v; want it moved to now", res, err)
 			}

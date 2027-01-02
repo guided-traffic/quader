@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -40,6 +41,17 @@ func TestR_OPS_019_TheErrorOfAJobRowBecomesAJobError(t *testing.T) {
 		e := toJob(t.Context(), row(`{"code":"attempts_exhausted","detail":"the lease expired on the last attempt"}`)).Error
 		if e == nil || e.Detail == nil || !strings.Contains(*e.Detail, "lease expired") || e.Attempt != nil {
 			t.Fatalf("%+v", e)
+		}
+	})
+	t.Run("a job that waits for the object store says for what, since when and how often it was tried, and no other does", func(t *testing.T) {
+		const members = `"reason":"store_full","detail":"x","since":"2027-01-02T05:06:07Z","tries":6}`
+		e := toJob(t.Context(), row(`{"code":"waiting_for_store",`+members)).Error
+		if e == nil || !e.Code.Valid() || e.Reason == nil || !e.Reason.Valid() || e.Since == nil || e.Since.Format(time.RFC3339) != "2027-01-02T05:06:07Z" ||
+			e.Tries == nil || *e.Tries != 6 || e.Attempt != nil {
+			t.Fatalf("%+v", e)
+		}
+		if e := toJob(t.Context(), row(`{"code":"job_failed",`+members)).Error; e == nil || e.Reason != nil || e.Since != nil || e.Tries != nil {
+			t.Errorf("an attempt that counted: %+v", e)
 		}
 	})
 	t.Run("SQL NULL, JSON null, a row without a code and a row that is no object are no error", func(t *testing.T) {

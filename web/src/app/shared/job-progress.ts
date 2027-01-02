@@ -16,6 +16,7 @@ import { PageVisibility } from '../core/page-visibility';
 import { ErrorNotice } from './error-notice';
 import { formatCount } from './format-count';
 import { asApiError } from './paged-resource';
+import { formatTime } from './time-format';
 import { Figure, FigureText } from './ui/figure';
 
 /** Poll interval of a running job (R-API-015 suggests it through `Retry-After`; the client uses a fixed one). */
@@ -69,6 +70,30 @@ export function jobUnitText(unit: JobProgressUnit, count: number): string {
 export function jobProgressText(p: NonNullable<Job['progress']>, locale: string): string {
   const counted = p.total === null ? formatCount(p.done, locale) : `${formatCount(p.done, locale)}/${formatCount(p.total, locale)}`;
   return p.unit ? `${counted}\u00a0${jobUnitText(p.unit, p.total ?? p.done)}` : counted;
+}
+
+/** Why a job's last attempt failed, as the job's row says it. */
+export type JobError = NonNullable<Job['error']>;
+
+/** What a job waits for that waits for the object store (R-ARCH-016): the same words in the list of jobs and beside an index's rebuild. */
+export function jobWaitText(reason: JobError['reason']): string {
+  return reason === 'store_full'
+    ? $localize`:@@job.waits.full:Waiting for the object store: it is full.`
+    : $localize`:@@job.waits.unavailable:Waiting for the object store: it does not answer.`;
+}
+
+/** How often such a job was tried and since when, in place of the attempt, which none of these tries counts as. */
+export function jobTriesText(error: JobError, locale: string): string {
+  const since = formatTime(error.since);
+  const tries = error.tries ?? 1;
+  return tries === 1
+    ? $localize`:@@job.waits.tried-once:Tried once since ${since}:time:`
+    : $localize`:@@job.waits.tried:Tried ${formatCount(tries, locale)}:count:\u00a0times since ${since}:time:`;
+}
+
+/** The error of a job that waits for the object store in the queue, null for every other job. */
+export function jobWaiting(job: Job | null): JobError | null {
+  return job?.state === 'queued' && job.error?.code === 'waiting_for_store' ? job.error : null;
 }
 
 /**

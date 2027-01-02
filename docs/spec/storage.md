@@ -4947,13 +4947,13 @@ tried. What holds while that store is full:
 | Remote-repository miss | `507 quota_exceeded`, from the store's refusal and not before the fetch. A file large enough to stream while it arrives has sent `200` by then and is **cut short**: the client sees a broken transfer. It is not passed through unstored as in an outage |
 | A metadata document whose time has passed | The stored one is served as stale; a new one answers `507` |
 | Delete, trash, garbage collection | Succeed and free the space: the store takes deletes |
-| Index build | The published index is served on. The build is tried five times within about 30 s and then stays `failed` with the store's sentence in its job |
+| Index build | The published index is served on. The build waits for room without using up its attempts and is tried again every ten minutes at most; its job stands as queued and says since when it waits |
 | Revocation journal | The outbox keeps the entries and ships them once there is room |
 | A replica that starts | Waits for room, not ready (R-STOR-035) |
 
-With room again every call succeeds at its first try, and no circuit was open. **An index whose build used up its attempts does not
-recover by itself**: it stays at its last published state until the next change in it or a requested rebuild of the repository's indexes.
-The same holds for an outage that outlasts the attempts.
+With room again every call succeeds at its first try. An index build, and every other job that nothing would start again
+([architecture.md](architecture.md) R-ARCH-016, [Q-STOR-15330](#q-stor-15330--a-job-that-nothing-starts-again-waits-for-the-object-store)),
+follows by itself within about twelve minutes, at once with the next change or a requested rebuild. The same holds for an outage.
 
 MinIO counts a bucket quota by its own scan, so a quota refuses, and room counts, only once the scan has seen the objects.
 
@@ -17348,6 +17348,45 @@ Context: R-AUTHZ-018 reserves the changes of a package to its owners and to hold
 - **No person's act on a package asks:** the expiry's purge, **Empty trash can** and a backup's replay.
 
 **Applied in the spec:** R-STOR-023, [authorization.md](authorization.md) R-AUTHZ-006, R-AUTHZ-018.
+
+### Q-STOR-15330 · A job that nothing starts again waits for the object store
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-INDEXBUILDAGAIN-1) — selected from the options below; it stands
+until the owner objects. **Built:** `TroubleOf` of [trouble.go](../../internal/blob/trouble.go), `KindSpec.Waits` of
+[kinds.go](../../internal/jobs/kinds.go), `settleFailure` of [worker.go](../../internal/jobs/worker.go) with the query `WaitJob` of
+[jobs.sql](../../internal/meta/postgres/queries/jobs.sql), `WaitsForStore` and `FirstFailure` of
+[store.go](../../internal/formatdata/indexjob/store.go), `Outcome.Refusal` of [idempotency.go](../../internal/api/v1/idempotency.go). Tests:
+unit `TestR_STOR_036_TheTroubleOfAFailure` (`blob`), `TestR_ARCH_016_AnIndexJobWaitsForTheStore` (`indexjob`),
+`TestR_APK_009_ABuildSaysThatTheStoreIsFull`, `TestR_RPM_006_ABuildSaysThatTheStoreIsFull`, the list of the kinds in `declared_kinds_test.go`; integration `TestR_ARCH_016_AJobWaitsForTheStoreWithoutSpendingAttempts`,
+`TestR_ARCH_016_TheWriteOfAWaitingJob` (`coordination`), a case of the reindex test of `repokeys`.
+
+Context: a job has a number of attempts, and their back-off ends within minutes. An object store can be full or away for hours. Most work
+is started again by something: a task, a request, the next event. An index build, NuGet's reading of a package's description and the parse
+of an RPM remote's metadata are not.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A failure that is the object store's uses up no attempts, for the kinds that say so (chosen) | One place for every format, also the next one; any other failure ends as before | A waiting job renders its index at each try |
+| (b) Twenty attempts for the index kinds | One line | Shorter than an outage of a day; a build that fails for its own reason is rendered twenty times; up to an hour's wait after the return |
+| (c) A task that looks for indexes behind their changes | Covers every cause | One per format, which the next format can forget; misses every kind that is no index; repeats a build's own fault for ever |
+| (d) The jobs are woken when a connection's circuit closes | Follows an outage at once | A full store opens no circuit, so its room is never noticed |
+
+**Choice:** (a).
+
+1. **What counts as the store's** is read from the kind of the error, not from its text, over everything that failed in the run: the store
+   is full, its circuit is open, or a call to it failed. A rejected credential, a missing object and a wrong checksum are none of these.
+2. **A full store and an open circuit** have no bound: the job waits as long as they last.
+3. **A failed call while the circuit is closed** can be the job's own doing as well as the store's. The job waits for one hour after the
+   first such failure; then the attempts count.
+4. **The wait** is a quarter of the time since the first failure, at least 15 s and at most 10 min, and at least four times as long as the
+   run took. The job's error says what it waits for, since when and how often it was tried. A change does not wait for it: the next enqueue,
+   and a requested rebuild, move the job to now.
+5. **Which kinds**: those that nothing starts again. They are the index builds of every format (`indexjob.DeclareKind`),
+   `nuget-nuspec-extract` and `rpm-remote-parse`. A run that lost its lease or reached its timeout counts as an attempt always.
+
+**Applied in the spec:** R-STOR-036, [architecture.md](architecture.md) R-ARCH-016, [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-081, [api-and-ui.md](api-and-ui.md) R-API-014, R-UI-038 and R-UI-291,
+[operations-and-observability.md](operations-and-observability.md) R-OPS-008 and R-OPS-019.
 
 ## What this does not cover
 

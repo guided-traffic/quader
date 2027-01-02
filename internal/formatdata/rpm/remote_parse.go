@@ -20,6 +20,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/rpm/repodata"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
@@ -400,8 +401,8 @@ func (p *RemoteParse) removeMismatches(ctx context.Context, ref items.RepoRef, r
 }
 
 // remoteParseKind declares rpm-remote-parse: a format's data port enqueues it, also over the queue of a restore's replay, which writes only declared kinds
-// (jobs.DeclaredQueue, Q-ARCH-1513).
-var remoteParseKind = jobs.DeclareKind(RemoteParseJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: remoteParseTimeout})
+// (jobs.DeclaredQueue, Q-ARCH-1513). Only a new snapshot of the upstream queues it again, so it waits for the object store (Q-STOR-15330).
+var remoteParseKind = jobs.DeclareKind(RemoteParseJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: remoteParseTimeout, Waits: indexjob.WaitsForStore})
 
 // remoteParseHandler is the handler of rpm-remote-parse, whose runtime is the indexer's (Indexer.Remote).
 func remoteParseHandler(indexer func() *Indexer) jobs.Handler {

@@ -455,7 +455,8 @@ and **Switch all on**, `HoldSwitchOnAll`). With the header:
 3. The claim runs under a short `lock_timeout` that is restored to the session value right after the insert. The operation runs
    behind a savepoint: a refusal (below 500) rolls back to it, drops the hooks the operation registered (`meta.TxState.Mark` and
    `Discard`), stores the 4xx outcome on the claimed row and commits, so a duplicate that waited finds the stored answer
-   (Q-API-137).
+   (Q-API-137). `Outcome.Refusal` is the other kind of refusal: the change commits and the answer is the refusal, as of a reindex that
+   moves the one it meets.
 4. Row exists: a different method, route, query, `If-Match` or body (`requestSHA256`) is 422 `idempotency_key_reused`; the stored
    outcome is replayed with `Idempotency-Replayed: true`. A replay does not call `Run`, and the key is the principal's, not the
    credential's: **decide the caller's access before `Do`**. An operation whose right depends on rows asks it there without a lock and

@@ -125,8 +125,8 @@ func keepsIndex(rx Reindexer, r *repository.Repository) bool {
 }
 
 // ReindexRepository implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex (R-REPO-016) for the formats that have
-// a reindex: 202 with the job, 409 reindex_running naming the job of a reindex that waits or runs, 422 not_applicable for a repository
-// without an index of its own to rebuild (reindexerOf), and
+// a reindex: 202 with the job, 409 reindex_running naming the job of a reindex that runs, or of one that waits, which it moves to now, 422
+// not_applicable for a repository without an index of its own to rebuild (reindexerOf), and
 // 400 malformed_request for a body that asks for anything (asksNothing). The permission, `manage`, is declared in api/openapi.yaml and
 // enforced before the handler runs.
 //
@@ -159,8 +159,9 @@ func (s *Server) ReindexRepository(w http.ResponseWriter, r *http.Request, proje
 		}
 		ref := jobReference(job.ID, job.Kind, job.State)
 		if conflict {
-			return Outcome{}, errs.E(errs.Conflict, errs.CodeReindexRunning,
-				"A reindex of "+name.String()+" is queued or running; the job is "+job.ID+".", errs.WithExtension("job", ref))
+			// The reindex that waits for its next try was moved to now, which the refusal keeps.
+			return Outcome{Refusal: errs.E(errs.Conflict, errs.CodeReindexRunning,
+				"A reindex of "+name.String()+" is queued or running; the job is "+job.ID+".", errs.WithExtension("job", ref))}, nil
 		}
 		return Outcome{
 			Status: http.StatusAccepted,

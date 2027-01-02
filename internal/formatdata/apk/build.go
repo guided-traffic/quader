@@ -116,9 +116,7 @@ func (x *Indexer) buildDirs(ctx context.Context, repo buildRepo, due []q.ApkDueD
 			x.log().Error("the build of a directory failed", "repository", repo.name, "dir", d.row.Dir, "error", err)
 			err = errors.Join(err, ferr)
 		}
-		if first == nil {
-			first = err
-		}
+		first = indexjob.FirstFailure(first, err)
 	}
 	return first
 }

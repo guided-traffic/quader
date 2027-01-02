@@ -144,11 +144,11 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 	}
 	next, first := x.retireRoots(ctx, repo, retire, now)
 	published, err := x.buildRoots(ctx, repo, todo, args.Full)
-	first = cmpOr(first, err)
+	first = indexjob.FirstFailure(first, err)
 	if published {
 		// A local member's new generation is an input of the virtual repositories that list it (R-RPM-021).
 		if err := x.Store.EnqueueVirtualBuilds(ctx, nil, repoID, false); err != nil {
-			first = cmpOr(first, err)
+			first = indexjob.FirstFailure(first, err)
 		}
 	}
 	return x.enqueueRetired(ctx, repo, next, first)
@@ -216,7 +216,7 @@ func (x *Indexer) retireRoots(ctx context.Context, repo buildRepo, retire []q.Rp
 		indexjob.Built(x.Observe, repo.ref.Class, outcome, started)
 		if err != nil {
 			x.log().Error("the retirement of a root failed", "repository", repo.name, "root", d.Root, "error", err)
-			first = cmpOr(first, err)
+			first = indexjob.FirstFailure(first, err)
 		}
 		if wait > 0 && (next == 0 || wait < next) {
 			next = wait
@@ -234,13 +234,6 @@ func (x *Indexer) enqueueRetired(ctx context.Context, repo buildRepo, next time.
 	return x.Store.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		return indexjob.Enqueue(ctx, tx, x.Store.o.Jobs, IndexJobKind, repo.ref.ID, next+time.Second)
 	})
-}
-
-func cmpOr(first, err error) error {
-	if first != nil {
-		return first
-	}
-	return err
 }
 
 // atDepth reports whether a root is one of the folder depth, which a build lists.
@@ -266,7 +259,7 @@ func (x *Indexer) buildRoots(ctx context.Context, repo buildRepo, roots []q.RpmD
 		if errors.Is(err, errNoSigningKey) {
 			// The key was withdrawn while the root was read: recorded and not retried, as for a repository without one.
 			d.ChangeSeq = max(d.ChangeSeq, failedSeq)
-			first = cmpOr(first, x.withoutKey(ctx, repo, []q.RpmDueRootsRow{d}))
+			first = indexjob.FirstFailure(first, x.withoutKey(ctx, repo, []q.RpmDueRootsRow{d}))
 			continue
 		}
 		indexjob.Built(x.Observe, repo.ref.Class, outcome, started)
@@ -281,7 +274,7 @@ func (x *Indexer) buildRoots(ctx context.Context, repo buildRepo, roots []q.RpmD
 		if ferr := x.Store.failRoot(ctx, repo.ref.ID, d.Root, failedSeq, reasonOf(err), ""); ferr != nil {
 			err = errors.Join(err, ferr)
 		}
-		first = cmpOr(first, err)
+		first = indexjob.FirstFailure(first, err)
 	}
 	return published, first
 }

@@ -65,6 +65,19 @@ func TestR_REPO_016_ReindexUpgradesTheWaitingBuildAndConflictsWithAReindex(t *te
 	if jobsOf(e, id) != 1 {
 		t.Errorf("%d waiting builds after the conflict", jobsOf(e, id))
 	}
+
+	// One that waits for the object store runs without delay once it is asked for again, by a request with an Idempotency-Key too, and the
+	// refusal is the same.
+	for _, header := range [][]string{nil, {"Idempotency-Key", "again"}} {
+		e.st.Exec(`UPDATE job SET run_at = now() + interval '10 minutes', error = '{"code":"waiting_for_store","reason":"store_full"}' WHERE id = $1::uuid`, auto)
+		b := e.st.Do(e.r, "POST", path, e.tok["maintainer"], nil, header...)
+		if b.Status != 409 || b.Code(t) != "reindex_running" {
+			t.Errorf("a reindex of the one that waits for the store, %v: %d %s", header, b.Status, b.Body)
+		}
+		if d := e.st.Number(`SELECT extract(epoch FROM run_at - now())::bigint FROM job WHERE id = $1::uuid`, auto); d > 5 {
+			t.Errorf("the reindex that waited is due in %d s after it was asked for again, %v; want now", d, header)
+		}
+	}
 }
 
 // TestR_REPO_016_ReindexWhereNoIndexIsKeptIsRefused: a remote repository, whose index is the upstream's, and a local

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, computed, inject, input, signal } from '@angular/core';
 import { AgentForms } from '../../shared/agent-fill';
 import { newIdempotencyKey } from '../../api/client';
 import { IndexStateApi } from '../../api/index-state-api';
@@ -8,8 +8,9 @@ import { RepositoryClass } from '../../api/repositories-api';
 import { Notifier } from '../../core/notifier';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
-import { JobProgress, jobStateText } from '../../shared/job-progress';
+import { JobError, JobProgress, jobStateText, jobTriesText, jobWaitText, jobWaiting } from '../../shared/job-progress';
 import { asApiError } from '../../shared/paged-resource';
+import { TechnicalDetails } from '../../shared/technical-details';
 import { TimePipe } from '../../shared/time-pipe';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
@@ -33,11 +34,12 @@ export function rebuildText(source: RepositoryClass): string {
  * the others (a Conda or RubyGems build, R-CONDA-018, R-GEMS-020). It shows the newest job of the format's reindex kind (for a format with
  * a job-built index the kind of every build, the automatic ones too) from the page's one read of it (`reindexRead`, Q-UI-2408), which
  * reads it again while it is seen (R-UI-213). **Rebuild all indexes** asks first, then requests `POST …/reindex`; a request that meets a
- * rebuild already queued or running follows that one.
+ * rebuild already queued or running follows that one. Of a build that waits for the object store it says for what, since when and how often
+ * it was tried, and the button stays: a requested rebuild tries it at once (R-ARCH-016).
  */
 @Component({
   selector: 'quader-index-rebuild',
-  imports: [Busy, ErrorNotice, JobProgress, Loading, TimePipe],
+  imports: [Busy, ErrorNotice, JobProgress, Loading, TechnicalDetails, TimePipe],
   template: `
     <div class="rebuild" data-testid="index-rebuild">
       <div class="buttons">
@@ -45,7 +47,7 @@ export function rebuildText(source: RepositoryClass): string {
           quaderBusy
           class="btn btn-default"
           type="button"
-          [disabled]="requesting() || running()"
+          [disabled]="requesting() || busy()"
           (click)="request()"
           data-testid="index-state-reindex"
           i18n="@@index-state.reindex"
@@ -61,7 +63,13 @@ export function rebuildText(source: RepositoryClass): string {
         <quader-loading i18n="@@index-rebuild.loading">Loading the last build of the indexes.</quader-loading>
       } @else if (reindex().latest(); as j) {
         <div class="state" data-testid="index-rebuild-state" [attr.data-state]="j.state">
-          @if (running()) {
+          @if (waits(); as w) {
+            <p class="hint" role="status">{{ waitText(w.reason) }} {{ triesText(w) }}</p>
+            <p class="hint" i18n="@@index-rebuild.waits">The build is tried again by itself, and at once when you rebuild all indexes.</p>
+            @if (w.detail) {
+              <quader-technical-details [text]="w.detail" data-testid="index-rebuild-error" />
+            }
+          } @else if (running()) {
             <p class="hint" role="status">
               @if (j.id === requested()) {
                 <ng-container i18n="@@index-rebuild.started">The indexes are being rebuilt.</ng-container>
@@ -78,7 +86,7 @@ export function rebuildText(source: RepositoryClass): string {
               >@if (j.finishedAt ?? j.enqueuedAt; as at) {<span class="at">,&ngsp;<time [attr.datetime]="at">{{ at | time }}</time></span>}
             </p>
             @if (j.state === 'failed' && j.error?.detail; as detail) {
-              <p class="hint detail" translate="no" data-testid="index-rebuild-error">{{ detail }}</p>
+              <quader-technical-details [text]="detail" data-testid="index-rebuild-error" />
             }
           }
         </div>
@@ -111,9 +119,8 @@ export function rebuildText(source: RepositoryClass): string {
     .failed {
       color: var(--quader-status-bad);
     }
-    .detail {
+    quader-technical-details {
       max-width: 48rem;
-      overflow-wrap: anywhere;
     }
   `,
 })
@@ -121,6 +128,7 @@ export class RepositoryIndexRebuild {
   private readonly api = inject(IndexStateApi);
   private readonly confirm = inject(Confirm);
   private readonly notifier = inject(Notifier);
+  private readonly locale = inject(LOCALE_ID);
 
   /** The qualified name `<project>/<key>` of the repository. */
   readonly key = input.required<string>();
@@ -135,21 +143,30 @@ export class RepositoryIndexRebuild {
   protected readonly actionFailure = signal<ApiError | null>(null);
 
   protected readonly running = computed(() => this.reindex().running());
+  /** The error of a newest build that waits for the object store. */
+  protected readonly waits = computed(() => jobWaiting(this.reindex().latest()));
+  /** A build runs or is about to, so a request would only meet it; one that waits for the object store is tried at once by a request. */
+  protected readonly busy = computed(() => this.running() && this.waits() === null);
   protected readonly what = computed(() => rebuildText(this.source()));
   protected readonly stateText = jobStateText;
+  protected readonly waitText = jobWaitText;
   protected readonly progressLabel = $localize`:@@index-rebuild.progress:Building the indexes`;
 
   constructor() {
     // The rebuild's confirmation, opened for the assistant as by its button (R-AGENT-011).
     inject(AgentForms).registerOpener(
       'reindexRepository',
-      () => (this.running() ? 'A build of the indexes is queued or running.' : void this.request()),
+      () => (this.busy() ? 'A build of the indexes is queued or running.' : void this.request()),
       inject(DestroyRef),
     );
   }
 
+  protected triesText(error: JobError): string {
+    return jobTriesText(error, this.locale);
+  }
+
   protected async request(): Promise<void> {
-    if (this.requesting() || this.running()) return;
+    if (this.requesting() || this.busy()) return;
     const answer = await this.confirm.ask({
       agentForm: 'reindexRepository',
       title: $localize`:@@index-state.reindex.title:Rebuild all indexes`,
@@ -157,6 +174,7 @@ export class RepositoryIndexRebuild {
       confirmLabel: $localize`:@@index-state.reindex.confirm:Rebuild`,
     });
     if (!answer) return;
+    const waited = this.waits() !== null;
     this.requesting.set(true);
     this.actionFailure.set(null);
     try {
@@ -167,8 +185,11 @@ export class RepositoryIndexRebuild {
     } catch (e) {
       const error = asApiError(e);
       const met = error.code === 'reindex_running' ? (error.problem?.['job'] as JobReference | undefined) : undefined;
-      if (met) await this.reindex().follow(met.id);
-      else this.actionFailure.set(error);
+      if (met) {
+        // The one that waited for the object store runs now.
+        if (waited) this.notifier.status($localize`:@@index-state.reindex.done:The rebuild was requested.`);
+        await this.reindex().follow(met.id);
+      } else this.actionFailure.set(error);
     } finally {
       this.requesting.set(false);
     }

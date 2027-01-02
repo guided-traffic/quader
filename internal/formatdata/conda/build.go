@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -37,13 +38,10 @@ const IndexJobKind = "conda-index"
 // IndexDedupKey is the dedup key of a repository's index job: "index:<repository id>".
 func IndexDedupKey(repoID int64) string { return "index:" + strconv.FormatInt(repoID, 10) }
 
-// indexTimeout bounds one attempt: a build streams every member's classic index twice and holds no transaction meanwhile; the bound only
-// stops a run that hangs.
-const indexTimeout = 30 * time.Minute
-
-// IndexKind declares conda-index, which the composition root registers with its handler: a format's data port enqueues it, also over
-// the queue of a restore's replay, which writes only declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
-var IndexKind = jobs.DeclareKind(IndexJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: indexTimeout})
+// IndexKind declares conda-index on the shared frame (indexjob.DeclareKind), which the composition root registers with its handler: a
+// format's data port enqueues it, also over the queue of a restore's replay, which writes only declared kinds (jobs.DeclaredQueue,
+// Q-ARCH-1513).
+var IndexKind = indexjob.DeclareKind(IndexJobKind)
 
 // IndexJobArgs are the arguments of a job of kind [IndexJobKind]. Subdirs are the subdirs a request found stale or without a build; a
 // reindex names none and builds every subdir the repository has a build of.

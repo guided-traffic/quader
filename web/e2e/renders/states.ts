@@ -456,8 +456,8 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
 
 /**
  * A Debian repository's index (R-UI-291, R-API-090) with a unit in each state, answered in the browser: a current suite whose release has
- * ended, one waiting for a build behind by three changes, and one whose last build failed for want of a signing key. The section is opened
- * by its heading. Nothing is changed on the server.
+ * ended, one waiting for a build behind by three changes, one whose last build failed for want of a signing key, and two whose builds wait
+ * for the object store. The section is opened by its heading. Nothing is changed on the server.
  */
 export async function* debianIndex(page: Page): AsyncGenerator<string> {
   const index = '**/api/v1/projects/*/repositories/*/index';
@@ -489,6 +489,8 @@ export async function* debianIndex(page: Page): AsyncGenerator<string> {
         deb: { components: ['main', 'contrib'], release: { product: 'debian', name: 'Debian 13', declared: 'trixie', state: 'supported', since: null } },
       },
       { unit: 'internal', changeSeq: 9, publishedSeq: 8, generation: 3, publishedAt: at(9), state: 'failed', reason: 'no_signing_key', deb: { components: ['main'] } },
+      { unit: 'bookworm', changeSeq: 212, publishedSeq: 210, generation: 88, publishedAt: at(0.2), state: 'failed', reason: 'store_full', signedBy: [fingerprint], deb: { components: ['main'] } },
+      { unit: 'bookworm-updates', changeSeq: 31, publishedSeq: 30, generation: 12, publishedAt: at(1.4), state: 'failed', reason: 'store_unavailable', signedBy: [fingerprint], deb: { components: ['main'] } },
     ],
   };
   await page.route(index, (route) => (route.request().method() === 'GET' ? answer<'IndexState'>(route, state) : route.fallback()));
@@ -496,7 +498,7 @@ export async function* debianIndex(page: Page): AsyncGenerator<string> {
   const toggle = page.locator('main quader-disclosure button.toggle').filter({ hasText: ui('repo.settings.index-state', locale) });
   await toggle.click();
   const section = toggle.locator('xpath=ancestor::quader-disclosure[1]');
-  await expect(section.locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(3);
+  await expect(section.locator('[data-testid="index-state-table"] tbody tr')).toHaveCount(5);
   await still(page);
   yield 'index';
   await page.unrouteAll({ behavior: 'ignoreErrors' });

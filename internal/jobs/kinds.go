@@ -29,7 +29,7 @@ const (
 // returns an error because of a release has its job released, not failed.
 type Handler func(ctx context.Context, r *Run) error
 
-// KindSpec registers one job kind, or declares it without the functions ([DeclareKind]).
+// KindSpec registers one job kind, or declares it without the handler and the reaped hook ([DeclareKind]).
 type KindSpec struct {
 	// Handler is required in a registration and absent from a declaration.
 	Handler Handler
@@ -50,8 +50,21 @@ type KindSpec struct {
 	// HandsOver lets a job of the kind that ends superseded give its checkpoint to the job that waits behind it, which goes on from it. A
 	// kind says so only when a job can tell from its own reads that a checkpoint still holds for what it was enqueued for.
 	HandsOver bool
+	// Waits says of a failed attempt's error whether it is the installation's and not the job's, so that the job waits for it to end and
+	// spends no attempt ([Wait]); the zero Wait lets the attempt count. Nil for a kind whose work something else starts again. It only
+	// reads the error, so a declaration carries it. It is not asked about a permanent error or a run that reached its timeout.
+	Waits func(err error) Wait
 	// Priority defaults to 100; lower runs first.
 	Priority int
+}
+
+// Wait is how a job waits after an attempt that failed for a reason outside the job: it returns to queued with the attempts it had, after
+// a quarter of the time it has waited, at least 15 s and at most 10 min, and at least four times as long as the attempt ran.
+type Wait struct {
+	// Reason is what the job waits for, as its error names it ("store_full"); empty when the attempt counts.
+	Reason string
+	// AtMost bounds the time since the first such failure, after which the attempts count again; zero means no bound.
+	AtMost time.Duration
 }
 
 // TaskSpec registers a periodic task (R-ARCH-016, R-OPS-019). The scheduler
@@ -145,14 +158,16 @@ func checked(kind string, spec KindSpec) KindSpec {
 	return spec
 }
 
-// sameSpec reports whether two specs agree in every member but the functions: what a job's row and its run take from the kind.
+// sameSpec reports whether two specs agree in every member but the handler and the reaped hook: what a job's row and its run take from
+// the kind. Of Waits it compares that both have one or none, as functions have no equality.
 func sameSpec(a, b KindSpec) bool {
 	return a.Queue == b.Queue && a.Timeout == b.Timeout && a.MaxAttempts == b.MaxAttempts && a.DedupMode == b.DedupMode &&
-		a.HandsOver == b.HandsOver && a.Priority == b.Priority
+		a.HandsOver == b.HandsOver && (a.Waits == nil) == (b.Waits == nil) && a.Priority == b.Priority
 }
 
 func describe(s KindSpec) string {
-	return fmt.Sprintf("queue %s, mode %q, hands over %v, %d attempts, priority %d, timeout %s", s.Queue, s.DedupMode, s.HandsOver, s.MaxAttempts, s.Priority, s.Timeout)
+	return fmt.Sprintf("queue %s, mode %q, hands over %v, waits %v, %d attempts, priority %d, timeout %s", s.Queue, s.DedupMode, s.HandsOver, s.Waits != nil,
+		s.MaxAttempts, s.Priority, s.Timeout)
 }
 
 // Kind is a job kind declared by the package that owns it: its name and its spec without the handler (R-ARCH-016, Q-ARCH-1392). A
@@ -177,11 +192,11 @@ var declarations = struct {
 }{kinds: map[string]KindSpec{}}
 
 // DeclareKind declares a kind. A package declares it as a package variable, so that the declaration stands before any registry is
-// filled. It panics on a programming error: a bad name, a function, an unknown dedup mode, fewer than one attempt, or a second
+// filled. It panics on a programming error: a bad name, a handler, an unknown dedup mode, fewer than one attempt, or a second
 // declaration of the name with another spec; a second one with the same spec is the same kind.
 func DeclareKind(name string, spec KindSpec) Kind {
 	if spec.Handler != nil || spec.Reaped != nil {
-		panic(kindError(name, "a declaration carries no function; the registration adds it"))
+		panic(kindError(name, "a declaration carries no handler and no reaped hook; the registration adds them"))
 	}
 	spec = checked(name, spec)
 	declarations.mu.Lock()

@@ -1740,7 +1740,7 @@ HTTP duration histograms use the buckets 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.
 | `quader_jobs_running` | gauge | `kind` | Jobs this replica executes (`worker`) |
 | `quader_jobs_slots` | gauge | `queue` | The jobs of the queue this replica may run at once: the number an administrator chose for a long queue, at most the replica's maximum, else the configured count (`worker`; [Q-OPS-507](#q-ops-507--the-slots-in-force-and-the-busy-ones-are-gauges-per-queue-and-a-replicas-bytes-are-the-counter-there-is)) |
 | `quader_jobs_slots_busy` | gauge | `queue` | The jobs of the queue this replica runs; above `quader_jobs_slots` while the runs of a lowered number finish (`worker`) |
-| `quader_jobs_completed_total` | counter | `kind`, `outcome` (succeeded, failed, retried, cancelled, released) | Job executions; `released` counts jobs handed back at shutdown without counting the attempt (R-ARCH-016) |
+| `quader_jobs_completed_total` | counter | `kind`, `outcome` (succeeded, failed, retried, waited, cancelled, released) | Job executions; `released` counts jobs handed back at shutdown, `waited` those that wait for the object store, both without counting the attempt (R-ARCH-016) |
 | `quader_jobs_duration_seconds` | histogram | `kind` | Job execution time |
 | `quader_task_last_success_timestamp_seconds` | gauge | `task` | Last successful run of a scheduled task (R-OPS-019) |
 | `quader_lease_held` | gauge | `name` | 1 on the `worker` replica that holds a singleton lease (INV-12) |
@@ -3507,9 +3507,10 @@ API:
 | `POST /api/v1/system/jobs/{id}/cancel` | — | `202`; the job turns `cancelling` and stops at its next checkpoint; `409` if finished | system administrator, or the caller started the job (R-API-015) |
 
 A job's `error` is `null` until an attempt failed or the job was cancelled, and then an object with the stable `code`
-(`job_failed`, `job_timeout`, `attempts_exhausted`, `cancelled`, `superseded`), the `detail` when the writer has one, and the
-`attempt` the detail belongs to when a worker wrote it (Q-OPS-186). The `detail` is the text of the failed attempt's error as the
-handler returned it, passed through the log scrubber of R-OPS-013 by the worker for every job kind and then cut to 2,000 bytes, so
+(`job_failed`, `job_timeout`, `attempts_exhausted`, `cancelled`, `superseded`, `waiting_for_store`), the `detail` when the writer has one,
+and the `attempt` the detail belongs to when a worker wrote it (Q-OPS-186). `waiting_for_store` is a `queued` job that waits for the object
+store (R-ARCH-016): `reason` is `store_full` or `store_unavailable`, `since` the first failure and `tries` the number of runs since then.
+The `detail` is the text of the failed attempt's error as the handler returned it, passed through the log scrubber of R-OPS-013 by the worker for every job kind and then cut to 2,000 bytes, so
 user information, a signed address's query values and a Quader token never reach the row; a handler that names an upstream still
 reduces its URLs to hosts itself, as the mirror's does. The first problem of R-API-009 (an `errs.Error`) in the error's chain shows its `code` and its `detail` only,
 never the operation or the cause behind it, which can hold a database's text; a wrapper's own words before it stay, and the cause is

@@ -34,8 +34,8 @@ function job(id: string, kind: string, state: 'running' | 'succeeded', done: num
 /**
  * The section **Indexes** of a repository whose format keeps a built index without an index state (R-UI-291, Q-UI-2407: a Conda or
  * RubyGems virtual repository, R-CONDA-018, R-GEMS-020): the rebuild alone with the last build, which succeeded, the question of
- * **Rebuild all indexes**, then the build in place (1 of 4 steps). `GET …/reindex` and the request are answered in the browser, so no
- * job runs on the profile's worker.
+ * **Rebuild all indexes**, the build in place (1 of 4 steps), then the same build waiting for a full object store. `GET …/reindex` and the
+ * request are answered in the browser, so no job runs on the profile's worker.
  */
 export function indexRebuild(repoKey: string, kind: string): (page: Page) => AsyncGenerator<string> {
   return async function* (page: Page): AsyncGenerator<string> {
@@ -66,6 +66,22 @@ export function indexRebuild(repoKey: string, kind: string): (page: Page) => Asy
     await dialog.locator('.dialog-actions .btn-confirm').click();
     await expect(section.locator('[data-testid="index-rebuild-state"] progress')).toBeVisible();
     yield 'started';
+    latest = {
+      ...job(JOB_ID, kind, 'running', 0),
+      state: 'queued',
+      attempt: 0,
+      progress: null,
+      error: {
+        code: 'waiting_for_store',
+        reason: 'store_full',
+        detail:
+          'quota_exceeded: The object store of connection "default" refuses the write because it is full or over its quota (XMinioStorageFull); nothing was stored. An administrator of the installation has to free space in the store or raise its quota.',
+        since: new Date(Date.now() - 42 * 60_000).toISOString(),
+        tries: 6,
+      },
+    };
+    await expect(section.locator('[data-testid="index-rebuild-error"]')).toBeVisible();
+    yield 'waiting';
     await page.unroute(reindex);
   };
 }

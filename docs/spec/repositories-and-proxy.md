@@ -7810,6 +7810,9 @@ flowchart LR
     build gives its files back, waits 15 s, 30 s, 1, 2 and 4 minutes at the most in each attempt of its job and builds again after each wait; one build of a replica waits
     at a time. Its reason is `spool_busy` when none of them found room, and `spool_too_small`, without a wait, when one file is larger than
     the whole spool.
+  - **A build the object store is at fault for waits** ([Q-STOR-15330](storage.md#q-stor-15330--a-job-that-nothing-starts-again-waits-for-the-object-store)):
+    its job uses up no attempts and is tried again until the store takes the index (R-ARCH-016). The reason is `store_full` while the
+    store is full and `store_unavailable` while it does not answer. Of several units that fail, the store's fault is the job's.
   - **The order of a build's reads** where it routes names (Conda, Debian, RPM, RubyGems): the replica catches up with the stored
     configuration, the build reads the repository and the digest of the claims, and the replica catches up again
     ([Q-DEB-90140](formats/debian.md#q-deb-90140--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs)).
@@ -7834,6 +7837,8 @@ Acceptance criteria:
 - Unit (the job's frame, milliseconds, files of 1 KiB): a build that is refused room twice publishes after two waits; one that never gets
   any ends with `spool_busy` after five, and its job's next unit does not wait again; a second build beside one that waits ends at once; a
   file larger than the spool ends with `spool_too_small`.
+- Unit (the job's frame, apk's and RPM's builds, milliseconds): a build that meets a full store, an open circuit or a failed call has the
+  reasons above and waits, also when another unit failed for its own reason; any other failure counts.
 
 ## Deferred
 

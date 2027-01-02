@@ -301,6 +301,27 @@ describe('Jobs screen', () => {
     expect(text(root)).not.toContain('Attempt 3 of 5');
   });
 
+  it('R-UI-038 R-ARCH-016 a job that waits for the object store says for what, how often it was tried and since when, and names no attempt', async () => {
+    const waiting = (reason: 'store_full' | 'store_unavailable', tries: number) =>
+      sampleJob({
+        id: `01933b2a-7c41-7d1e-9a52-3f0e4b8c2d2${tries}`,
+        kind: 'deb-index',
+        state: 'queued',
+        attempt: 0,
+        maxAttempts: 5,
+        result: null,
+        error: { code: 'waiting_for_store', reason, detail: 'quota_exceeded: full', since: '2027-01-02T05:06:07Z', tries },
+      });
+    const { root } = await open({}, (jobs) => {
+      jobs.jobList = [waiting('store_full', 6), waiting('store_unavailable', 1)];
+    });
+    const [full, down] = [...root.querySelectorAll('tbody tr td:nth-child(6)')].map(text);
+    expect(full).toMatch(/^Waiting for the object store: it is full\. ?Tried 6 times since .*2027/);
+    expect(down).toMatch(/^Waiting for the object store: it does not answer\. ?Tried once since .*2027/);
+    expect(text(root)).not.toContain('Attempt');
+    expect(text(root.querySelector('quader-technical-details [data-testid="technical-details"]')!)).toBe('quota_exceeded: full waiting_for_store');
+  });
+
   it('R-UI-038 R-UI-214 an error without a detail says it in words and folds nothing', async () => {
     const { root } = await open({}, (jobs) => {
       jobs.jobList = [sampleJob({ state: 'cancelled', result: null, error: { code: 'cancelled' } })];

@@ -12,6 +12,9 @@ const (
 	OutcomeSucceeded = "succeeded"
 	OutcomeFailed    = "failed"
 	OutcomeRetried   = "retried"
+	// OutcomeWaited is an attempt that failed for the installation's reason and not the job's: it counts for nothing and the job waits
+	// (KindSpec.Waits).
+	OutcomeWaited    = "waited"
 	OutcomeCancelled = "cancelled"
 	OutcomeReleased  = "released"
 	OutcomeLost      = "lost"
@@ -31,7 +34,7 @@ type metrics struct {
 
 func newMetrics(reg prometheus.Registerer) (*metrics, error) {
 	m := &metrics{
-		completed: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "quader_jobs_completed_total", Help: "Job attempts that ended, by kind and outcome (succeeded, failed, retried, cancelled, released, lost, reaped)."}, []string{"kind", "outcome"}),
+		completed: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "quader_jobs_completed_total", Help: "Job attempts that ended, by kind and outcome (succeeded, failed, retried, waited, cancelled, released, lost, reaped)."}, []string{"kind", "outcome"}),
 		claimed:   prometheus.NewCounterVec(prometheus.CounterOpts{Name: "quader_jobs_claimed_total", Help: "Jobs claimed by this replica, by kind."}, []string{"kind"}),
 		running:   prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "quader_jobs_running", Help: "Jobs running on this replica, by kind."}, []string{"kind"}),
 		duration: prometheus.NewHistogramVec(prometheus.HistogramOpts{

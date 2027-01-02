@@ -1,7 +1,7 @@
 import { TimePipe } from '../../shared/time-pipe';
 import { Component, LOCALE_ID, computed, inject, input, output } from '@angular/core';
 import { Job, JobState, jobCancellable } from '../../api/jobs-api';
-import { jobProgressText } from '../../shared/job-progress';
+import { JobError, jobProgressText, jobTriesText, jobWaitText } from '../../shared/job-progress';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { SessionStore } from '../../core/session-store';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
@@ -28,8 +28,11 @@ export function jobStatusText(state: JobState): string {
   }
 }
 
-/** Why a job's last attempt failed or why it ended, in the screen's words (R-UI-214); the handler's text is a technical detail. */
-export function jobErrorText(code: NonNullable<Job['error']>['code']): string {
+/**
+ * Why a job's last attempt failed or why it ended, in the screen's words (R-UI-214); the handler's text is a technical detail. `reason` is
+ * what a job waits for that waits for the object store.
+ */
+export function jobErrorText(code: JobError['code'], reason?: JobError['reason']): string {
   switch (code) {
     case 'job_failed':
       return $localize`:@@job.error.failed:The attempt failed.`;
@@ -41,6 +44,8 @@ export function jobErrorText(code: NonNullable<Job['error']>['code']): string {
       return $localize`:@@job.error.cancelled:The job was cancelled.`;
     case 'superseded':
       return $localize`:@@job.error.superseded:A newer job of the same kind took its place.`;
+    case 'waiting_for_store':
+      return jobWaitText(reason);
   }
 }
 
@@ -100,9 +105,13 @@ export function jobErrorText(code: NonNullable<Job['error']>['code']): string {
           </td>
           <td class="long">
             @if (j.error; as err) {
-              <span>{{ errorText(err.code) }}</span>
-              @if (err.detail) {
+              <span>{{ errorText(err.code, err.reason) }}</span>
+              @if (err.code === 'waiting_for_store') {
+                <span class="error-detail">{{ triesText(err) }}</span>
+              } @else if (err.detail) {
                 <span class="error-detail" i18n="@@jobs.attempt">Attempt {{ attemptOf(j) }} of {{ j.maxAttempts }}</span>
+              }
+              @if (err.detail) {
                 <quader-technical-details [text]="err.detail" [code]="err.code" />
               }
             } @else if (summary(j); as text) {
@@ -181,6 +190,11 @@ export class JobTable {
   /** The attempt a job's error belongs to: the error's own, else the job's (Q-UI-172). */
   protected attemptOf(job: Job): number {
     return job.error?.attempt ?? job.attempt;
+  }
+
+  /** "Tried 6 times since …", in place of the attempt of a job that waits for the object store, whose tries count as none. */
+  protected triesText(error: JobError): string {
+    return jobTriesText(error, this.locale);
   }
 
   /** A compact summary of a result, or empty for none; the full object is in the API. A list shows its length, an object its JSON. */

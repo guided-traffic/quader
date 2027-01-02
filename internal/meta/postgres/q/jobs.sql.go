@@ -14,7 +14,7 @@ import (
 
 const adjustWaitingJob = `-- name: AdjustWaitingJob :many
 UPDATE job
-   SET run_at = CASE WHEN $1::bool AND attempt > 0 THEN run_at
+   SET run_at = CASE WHEN $1::bool AND (attempt > 0 OR error IS NOT NULL) THEN run_at
                      ELSE LEAST(run_at, now() + make_interval(secs => $2::float8)) END,
        args = CASE WHEN $3::bool THEN $4::text::jsonb ELSE args END
  WHERE id = $5::text::uuid AND state = 'queued'
@@ -30,8 +30,9 @@ type AdjustWaitingJobParams struct {
 }
 
 // Moves a waiting job to an earlier run time and replaces its arguments (Q-ARCH-384). LEAST keeps a run time that is earlier already;
-// with keep_retry a job that failed and waits for its retry keeps its run time, its backoff (formats/debian.md Q-DEB-163); the
-// arguments change only when set_args says so. A job that was claimed meanwhile is left alone and no row comes back.
+// with keep_retry a job that failed and waits for its retry, or for the object store with no attempt spent (WaitJob), keeps its run time,
+// its backoff (formats/debian.md Q-DEB-163); the arguments change only when set_args says so. A job that was claimed meanwhile is left
+// alone and no row comes back.
 func (q *Queries) AdjustWaitingJob(ctx context.Context, arg AdjustWaitingJobParams) ([]Job, error) {
 	rows, err := q.db.Query(ctx, adjustWaitingJob,
 		arg.KeepRetry,
@@ -1425,4 +1426,100 @@ func (q *Queries) SaveJobProgress(ctx context.Context, arg SaveJobProgressParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const waitJob = `-- name: WaitJob :many
+WITH cur AS (
+    SELECT j.id, j.dedup_key, j.checkpoint, j.state, w.since, w.tries,
+           $4::float8 > 0 AND w.since <= now() - make_interval(secs => $4::float8) AS counts,
+           j.attempt >= j.max_attempts AS last,
+           j.dedup_key IS NOT NULL AND EXISTS (
+                  SELECT 1 FROM job o WHERE o.dedup_key = j.dedup_key AND o.state = 'queued' AND o.id <> j.id) AS behind
+      FROM job j
+     CROSS JOIN LATERAL (SELECT coalesce((j.error ->> 'since')::timestamptz, now()) AS since, coalesce((j.error ->> 'tries')::int, 0) + 1 AS tries) AS w
+     WHERE j.id = $5::text::uuid AND j.locked_by = $6::text::uuid
+       AND j.attempt = $7::int AND j.state IN ('running', 'cancelling')
+       AND j.error IS NOT DISTINCT FROM NULLIF($8::text, '')::jsonb
+       FOR UPDATE OF j
+), decided AS (
+    SELECT cur.id, cur.dedup_key, cur.checkpoint, cur.state, cur.since, cur.tries, cur.counts, cur.last, cur.behind, CASE WHEN state = 'cancelling' THEN 'cancelled' WHEN counts AND last THEN 'failed' WHEN behind THEN 'superseded' WHEN counts THEN 'retried' ELSE 'waited' END AS outcome
+      FROM cur
+), waiting AS (
+    SELECT o.id, decided.checkpoint
+      FROM decided JOIN job o ON o.dedup_key = decided.dedup_key AND o.state = 'queued' AND o.id <> decided.id
+     WHERE $9::bool AND decided.outcome = 'superseded' AND decided.checkpoint IS NOT NULL
+       FOR NO KEY UPDATE OF o SKIP LOCKED
+), handed AS (
+    UPDATE job SET checkpoint = waiting.checkpoint FROM waiting WHERE job.id = waiting.id
+)
+UPDATE job
+   SET state = CASE decided.outcome WHEN 'failed' THEN 'failed'::job_state WHEN 'superseded' THEN 'cancelled'::job_state
+                                    WHEN 'cancelled' THEN 'cancelled'::job_state ELSE 'queued'::job_state END,
+       attempt = CASE decided.outcome WHEN 'waited' THEN job.attempt - 1 ELSE job.attempt END,
+       error = CASE decided.outcome
+                 WHEN 'superseded' THEN '{"code":"superseded"}'::jsonb
+                 WHEN 'cancelled' THEN '{"code":"cancelled"}'::jsonb
+                 ELSE CASE decided.outcome WHEN 'waited' THEN $1::text::jsonb ELSE $2::text::jsonb END
+                      || jsonb_build_object('since', to_char(decided.since AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'tries', decided.tries) END,
+       run_at = CASE decided.outcome
+                  WHEN 'waited' THEN now() + make_interval(secs => greatest(
+                       least(greatest(extract(epoch FROM now() - decided.since)::float8 / 4, 15), 600) * (0.8 + 0.4 * random()),
+                       4 * $3::float8 * (1 + 0.2 * random())))
+                  WHEN 'retried' THEN now() + make_interval(secs => least(power(2, job.attempt)::float8, 3600) * (0.8 + 0.4 * random()))
+                  ELSE job.run_at END,
+       locked_by = NULL, locked_until = NULL,
+       finished_at = CASE WHEN decided.outcome IN ('waited', 'retried') THEN NULL ELSE now() END
+  FROM decided
+ WHERE job.id = decided.id
+RETURNING decided.outcome::text AS outcome
+`
+
+type WaitJobParams struct {
+	WaitingError string
+	FailedError  string
+	TookSecs     float64
+	AtMostSecs   float64
+	ID           string
+	LockedBy     string
+	Attempt      int32
+	Was          string
+	HandOver     bool
+}
+
+// A handler failed for a reason that is the installation's and not the job's (KindSpec.Waits, Q-STOR-15330). The job returns to queued
+// with the attempts it had before the run, after a quarter of the time since the first such failure, at least 15 s and at most 10 min,
+// +-20 %, and at least four times the run's own duration, so that a waiting job holds a worker for a fifth of the time at most. Its error
+// says what it waits for, since when and how often it was tried; both go on from the error of the last try. Once at_most_secs (0: no
+// bound) have passed since then, the attempt counts as in FailOrRetryJob, and since and tries stay, so the bound does not begin anew.
+// A coalesced job behind which another waits ends superseded and hands its checkpoint over as there; a job in cancelling ends cancelled
+// as in ReleaseJob. was is the error the job was claimed
+// with: a write repeated after a lost answer meets another one and leaves the next run, which has the same attempt number, alone.
+func (q *Queries) WaitJob(ctx context.Context, arg WaitJobParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, waitJob,
+		arg.WaitingError,
+		arg.FailedError,
+		arg.TookSecs,
+		arg.AtMostSecs,
+		arg.ID,
+		arg.LockedBy,
+		arg.Attempt,
+		arg.Was,
+		arg.HandOver,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var outcome string
+		if err := rows.Scan(&outcome); err != nil {
+			return nil, err
+		}
+		items = append(items, outcome)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

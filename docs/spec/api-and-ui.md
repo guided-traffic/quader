@@ -834,7 +834,8 @@ the server accepts 1 to 255 printable ASCII characters. The header is optional.
   database transaction as the change and kept for `api.idempotency_retention`.
 - A later request with the same key, method, route, query, `If-Match` and body answers with the stored outcome
   and the header `Idempotency-Replayed: true`. The parameters' order and the JSON layout do not count. Stored 4xx outcomes are replayed too; a 5xx rolls
-  the transaction back and stores nothing, so a retry runs again.
+  the transaction back and stores nothing, so a retry runs again. A refusal undoes what its operation wrote, except `409 reindex_running`,
+  which moves the waiting reindex to now (R-ARCH-016).
 - Same key with a different method, route, query, `If-Match` or body: 422 `idempotency_key_reused`
   ([Q-API-1240](#q-api-1240--a-repeated-request-has-the-same-query-and-precondition-too)).
 - A replay does not run the operation, so an operation decides what the caller's credential may do before it looks at the key.
@@ -7710,7 +7711,8 @@ INV-12 makes roles, drains and Valkey MVP and INV-19 the backup job (Q-UI-7).
   ones ([Q-UI-566](#q-ui-566--the-jobs-and-the-backup-runs-take-the-head-of-every-list)). The result cell of a job whose `error` is set shows its `code`, under it the `detail`
   as the server wrote it, untranslated and wrapping at any character, and "Attempt *n* of *m*" with *n* the error's `attempt`
   (the job's `attempt` when the error has none) and *m* the job's `maxAttempts`; an error without a detail shows its code
-  alone. The result of a succeeded job is summarised as before (Q-UI-172).
+  alone. A job that waits for the object store (R-ARCH-016) says for what, "Waiting for the object store: it is full." or "… it does not
+  answer.", and "Tried *n* times since *time*" in place of the attempt. The result of a succeeded job is summarised as before (Q-UI-172).
 - **Replicas by role** (Q-UI-7, Q-UI-107). One group per role in the order `api`, `packages`, `worker`, taken from the replica's `roles`
   (Q-ARCH-341); a replica of the development role `web` forms a group `web` while it is live; a replica with roles
   `["all"]` of the development role forms a group `all`, and while one is live it serves every role (R-HA-001), so a group
@@ -16719,6 +16721,13 @@ Built (2026-12-28, package GAP-31): the same component lists an RPM remote's fol
 `repository-upstream-index.spec.ts` (under 0.1 s). Rendered: `repository-settings-rpm-remote-index`. Built (2026-12-30, package
 SRF-RPMREVISIONBACK-1): the state **Older than before**, one case more, the same render.
 
+Built (2027-01-02, package SRF-INDEXBUILDAGAIN-1): `store_full` ("The object store is full, so the index cannot be written. It is built by
+itself once there is room.") and `store_unavailable` ("The object store does not answer. The index is built by itself once it does.") have
+their sentences, and the rebuild shows a build that waits for the object store
+([Q-STOR-15330](storage.md#q-stor-15330--a-job-that-nothing-starts-again-waits-for-the-object-store)). Tests: one case each of
+`repository-index-state.spec.ts` and `repository-index-rebuild.spec.ts`. Rendered: `repository-settings-deb-index`,
+`repository-settings-conda-index`, state `waiting`.
+
 The page asks, as it opens, `GET …/index` of a local, virtual, Debian remote or RPM remote repository whose format has `indexState` in the catalog, and, for whoever
 it offers the acts of `manage`, `GET …/reindex` of a repository whose format has `reindex`; a refusal is the answer, not an error:
 
@@ -16744,9 +16753,11 @@ of their releases.", an RPM remote's "The folders fetched from the upstream, whe
   loads (R-UI-217).
 - **Rebuild all indexes** says what the build reads by the repository's class (the stored packages, the members, the upstream), asks
   first, runs the reindex (R-REPO-016) with the spinner on its button (R-UI-217), and shows the newest build in place: one that waits or
-  runs with its progress, read again every 3 s, one that ended with its state and time, a failed one with its detail, read again every
-  30 s (R-UI-213). A request that meets a build already queued or running follows that one. When a build it saw running ends, the units
-  are read again.
+  runs with its progress, read again every 3 s, one that ended with its state and time, a failed one with its detail under **Technical
+  details** (R-UI-214), read again every 30 s (R-UI-213). A request that meets a build already
+  queued or running follows that one. When a build it saw running ends, the units are read again.
+- A build that waits for the object store says for what, since when and how often it was tried, with the same fold. The button stays: a
+  request tries that build at once.
 - Rendered in both schemes, wide and narrow, with a pending and a failed unit, and a rebuild alone before and after it was requested.
 
 ### R-UI-292 · The repository list stays a table longer, and its cards are compact

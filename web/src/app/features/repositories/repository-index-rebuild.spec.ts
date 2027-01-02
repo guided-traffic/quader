@@ -74,8 +74,28 @@ describe('Index rebuild', () => {
     expect(stateOf(r.root)!.getAttribute('data-state')).toBe('failed');
     expect(text(stateOf(r.root)!.querySelector('p')!)).toMatch(/^Last build: failed, \d/);
     expect(stateOf(r.root)!.querySelector('time')?.getAttribute('datetime')).toBe('2026-12-19T09:00:00Z');
-    expect(text(r.root.querySelector('[data-testid="index-rebuild-error"]')!)).toBe('member conda-forge: 502');
+    expect(text(r.root.querySelector('[data-testid="index-rebuild-error"] [data-testid="technical-details"]')!)).toBe('member conda-forge: 502');
     expect(r.root.querySelector<HTMLButtonElement>('[data-testid="index-state-reindex"]')!.disabled).toBe(false);
+  });
+
+  it('R-UI-291 R-ARCH-016 a build that waits for the object store says so and is tried at once by a requested rebuild', async () => {
+    const error = { code: 'waiting_for_store', reason: 'store_full', detail: 'quota_exceeded: full', since: '2027-01-02T05:06:07Z', tries: 6 } as const;
+    const { r, fake, body } = await render('virtual', (f) => {
+      f.latest = jobOf(REF, { state: 'queued', attempt: 0, error });
+      f.reindexJob = null; // the request meets the waiting one
+    });
+    const shown = text(stateOf(r.root)!);
+    expect(shown).toMatch(/^Waiting for the object store: it is full\. Tried 6 times since .*2027/);
+    expect(shown).toContain('The build is tried again by itself');
+    expect(shown).toContain('quota_exceeded: full');
+    expect(r.root.querySelector('progress')).toBeNull();
+    buttonByText(r.root, 'Rebuild all indexes').click();
+    await settle(r.fixture);
+    confirmButton(body, 'Rebuild').click();
+    await settle(r.fixture);
+    expect(fake.calls).toContain('reindex');
+    expect(r.root.querySelector('[role="alert"]')).toBeNull();
+    await expectAccessible(r.root);
   });
 
   it('R-UI-291 a refused request shows the problem, and nothing is requested when the question is declined', async () => {

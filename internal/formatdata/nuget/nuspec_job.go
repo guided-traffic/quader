@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formatdata/indexjob"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nupkg"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/items"
@@ -74,8 +75,9 @@ func RegisterNuspecJob(r *jobs.Registry, run jobs.Handler) {
 }
 
 // nuspecKind declares NuspecJobKind: a format's data port enqueues it, also over the queue of a restore's replay, which writes only
-// declared kinds (jobs.DeclaredQueue, Q-ARCH-1513).
-var nuspecKind = jobs.DeclareKind(NuspecJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Exclusive})
+// declared kinds (jobs.DeclaredQueue, Q-ARCH-1513). Nothing queues it again for a version, so it waits for the object store
+// (Q-STOR-15330).
+var nuspecKind = jobs.DeclareKind(NuspecJobKind, jobs.KindSpec{Queue: "index", DedupMode: jobs.Exclusive, Waits: indexjob.WaitsForStore})
 
 // queueNuspec enqueues the job of a copied version in the copy's transaction, so that it exists exactly if the copy commits. With an
 // extractor bound, the version is noted for the request's own extraction and the job queued the request's budget later, so that it

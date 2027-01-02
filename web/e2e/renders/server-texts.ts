@@ -249,7 +249,10 @@ export async function* issuerListFailure(page: Page): AsyncGenerator<string> {
   await page.unroute('**/api/v1/ci/issuers');
 }
 
-/** A failed job of every ending (R-UI-038): the reason in words, the attempt, and the handler's text folded, opened for the first. */
+/**
+ * A failed job of every ending and two that wait for the object store (R-UI-038): the reason in words, the attempt or the tries, and the
+ * handler's text folded, opened for the first.
+ */
 export async function* jobsFailures(page: Page): AsyncGenerator<string> {
   const job = (over: Partial<Schema<'Job'>>): Schema<'Job'> => ({
     id: crypto.randomUUID(),
@@ -279,6 +282,37 @@ export async function* jobsFailures(page: Page): AsyncGenerator<string> {
     }),
     job({ kind: 'mirror-pass', state: 'queued', finishedAt: null, attempt: 1, error: { code: 'job_timeout', detail: 'the pass ran past its 30 minutes', attempt: 1 } }),
     job({ kind: 'gc', state: 'cancelled', attempt: 1, error: { code: 'cancelled' } }),
+    job({
+      kind: 'deb-index',
+      state: 'queued',
+      replica: null,
+      finishedAt: null,
+      attempt: 0,
+      maxAttempts: 5,
+      error: {
+        code: 'waiting_for_store',
+        reason: 'store_full',
+        detail:
+          'quota_exceeded: The object store of connection "default" refuses the write because it is full or over its quota (XMinioStorageFull); nothing was stored. An administrator of the installation has to free space in the store or raise its quota.',
+        since: new Date(Date.now() - 42 * 60_000).toISOString(),
+        tries: 6,
+      },
+    }),
+    job({
+      kind: 'conda-index',
+      state: 'queued',
+      replica: null,
+      finishedAt: null,
+      attempt: 0,
+      maxAttempts: 5,
+      error: {
+        code: 'waiting_for_store',
+        reason: 'store_unavailable',
+        detail: 'object_store_unavailable: the object store is unavailable; retry',
+        since: new Date(Date.now() - 20_000).toISOString(),
+        tries: 1,
+      },
+    }),
   ];
   failed[0]!.href = `/api/v1/system/jobs/${failed[0]!.id}`;
   // The failed jobs head the first page only, which stays a page long: the list reads its pages again while a job is active

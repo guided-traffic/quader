@@ -242,15 +242,20 @@ The tests: [slots_test.go](../../internal/jobs/slots_test.go), [worker_slots_tes
 | Heartbeat | `Worker.heartbeat`, control connection | One `UPDATE` per `jobs.heartbeat_interval` for the runs in `Worker.running`, snapshotted under `w.mu`: `WHERE locked_by = uid AND id = ANY(ids) AND attempt = the claimed attempt`. Only snapshot runs are judged: one missing from the result gets `ErrLeaseLost`, one in `cancelling` gets `ErrCancelRequested`. A job claimed while the statement is in flight is not in the snapshot, so it is neither extended nor judged by that beat. A row the replica holds without running it (a claim whose answer never arrived) is not extended: it expires and the reaper returns it. A failing heartbeat cancels a handler only when `jobs.lease_duration` since the last confirmed extension is nearly used up, measured as a duration on the replica's monotonic clock. |
 | Reaper | `Worker.Reap`, every `jobs.schedule_tick` on every worker | `locked_until < now()` on the database's clock: `queued` with backoff, `failed` when attempts are used up, `cancelled` for `cancelling`. For a job it ended `failed` it calls the kind's `KindSpec.Reaped` with the job's row, after the write and best effort: a replica that dies in between calls nothing, a panic is logged (Q-VULN-16510) |
 | Retention | same pass | Finished jobs older than `jobs.retention`, except the job of each task's latest slot |
+| Wait for the object store | `Worker.settleFailure`, query `WaitJob` | A kind with `KindSpec.Waits` is asked about each failure that is neither a timeout nor a lost lease. With a `Wait` the job returns to `queued` with `attempt - 1`, the error `waiting_for_store` (`reason`, `since`, `tries`) and a growing `run_at`; once `Wait.AtMost` has passed since `since` the attempt counts. `cancelling` ends `cancelled`, a job behind which another waits `superseded` (Q-STOR-15330) |
 | Release | `Worker.Quiesce`, then `settle` | `UPDATE … attempt = attempt - 1` back to `queued`; `cancelling` ends `cancelled` |
 
-Every write that settles or annotates a run (complete, cancel, release, fail, checkpoint, progress, heartbeat) names the owner as `locked_by = uid AND attempt = the
+Every write that settles or annotates a run (complete, cancel, release, fail, wait, checkpoint, progress, heartbeat) names the owner as `locked_by = uid AND attempt = the
 claimed attempt`, so a worker that lost the job, or an older run of it, writes nothing. `Worker.running` is keyed by job ID; a finishing run removes its entry only
 if it is still its own (a released job the same worker claims again has a new entry), and the result a handler sets lives on the run, not in a map keyed by ID.
-The settle writes (complete, cancel, release, fail) are retried four times with 250 ms doubling backoff inside the settle's 15 s deadline; when they still fail
+The settle writes (complete, cancel, release, fail, wait) are retried four times with 250 ms doubling backoff inside the settle's 15 s deadline; when they still fail
 the log says the write was given up and the lease is left to expire, which the reaper turns into a retry (the attempt counts).
 
 `attempt` counts claims. A release subtracts the interrupted claim, so a drain costs a job its progress since the last checkpoint and nothing else.
+A wait for the object store subtracts it too, so two runs of a waiting job have the same number: `WaitJob` also compares the error the job was
+claimed with, and a repeated write leaves the next run alone. A kind sets `Waits` when nothing starts its work again once the attempts are used
+up; `indexjob.WaitsForStore` is the one function for it, and `TestR_ARCH_016_EveryDeclaredKindIsRegisteredWithItsDeclaration`'s file lists the
+kinds that have it ([declared_kinds_test.go](../../internal/app/declared_kinds_test.go)).
 A coalesced job that would return to `queued` while another waits ends `cancelled` with `error.code = superseded`.
 With `KindSpec.HandsOver` (today `vuln-evaluate` alone) the same statement (`FailOrRetryJob`, `ReleaseJob`, `ReapJobs`) gives its checkpoint to
 the waiting job. A kind sets it only when its handler can tell from its own reads that the checkpoint still holds. Handing over never waits for a
@@ -261,7 +266,7 @@ An enqueue of a `coalesce` kind that meets the waiting job of its key **adjusts*
 [queue.go](../../internal/jobs/queue.go), Q-ARCH-384): under the row lock it runs `AdjustWaitingJob` (`run_at = LEAST(run_at,
 now() + delay)`, the arguments replaced when `EnqueueSpec.MergeArgs` returned a change), reports `Result.Moved` / `Result.Merged` and, for a
 move, wakes the workers; with `EnqueueSpec.KeepRetry` (the Debian gate's parse and the shadowing check's fetches of Debian and Helm remotes, Q-DEB-163,
-Q-DEB-41, Q-HELM-20) a job that waits for its retry (`attempt > 0`)
+Q-DEB-41, Q-HELM-20) a job that waits for its retry (`attempt > 0`, or an error of a run that did not count)
 keeps its run time. Nothing moves later; a running job is never touched (the enqueue waits as the one job behind it); `exclusive` returns
 the existing job as before; a kind that is not `coalesce` refuses `MergeArgs`. An enqueue without `MergeArgs` is one statement,
 `EnqueueCoalesced` (`enqueueCoalesced`, Q-ARCH-1310): it inserts the waiting job, or takes its row `FOR KEY SHARE` and says whether the

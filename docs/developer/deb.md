@@ -254,7 +254,7 @@ after the previous `Date`, not before a key may sign, never later than the time 
 database clock and reads it again); the suite is signed (`ClearSign`, `DetachSign`) and handed to the publication port
 ([items.Publisher](../../internal/items/publish.go)) through `indexjob.Publish`, whose commit writes the generation (`RecordGeneration`); a newer
 build that published first is the outcome `unchanged`. A build without a primary key marks the suite `failed` with `no_signing_key` and is not retried (`endSuite`); the other
-reasons are `key_too_young`, `interrupted`, `spool_busy`, `spool_too_small` and `build_error` (`reasonOf`, all but the first the frame's
+reasons are `key_too_young`, `interrupted`, `store_full`, `store_unavailable`, `spool_busy`, `spool_too_small` and `build_error` (`reasonOf`, all but the first the frame's
 `indexjob.Reason`). A suite that finds no temporary room waits in the job's `indexjob.Room` and is read and written again.
 
 **Renderers.** [formats/deb/index](../../internal/formats/deb/index) is pure and a leaf: `Paragraph` (the computed fields appended), `Sort` (by name, dpkg version,

@@ -95,7 +95,8 @@ func jsonObject(raw []byte) *map[string]interface{} {
 }
 
 // jobError decodes the error column of a job (Q-OPS-186). SQL NULL, JSON null and a value that is not an object with a code
-// are nil; the row is the database's, so a malformed one is not an error of the request.
+// are nil; the row is the database's, so a malformed one is not an error of the request. What a job waits for, since when and how often
+// it was tried belong to a job that waits for the object store: an attempt that counts after the longest wait keeps the two in its row.
 func jobError(raw []byte) *gen.JobError {
 	if len(raw) == 0 {
 		return nil
@@ -103,6 +104,9 @@ func jobError(raw []byte) *gen.JobError {
 	var e gen.JobError
 	if json.Unmarshal(raw, &e) != nil || e.Code == "" {
 		return nil
+	}
+	if e.Code != gen.JobErrorCodeWaitingForStore {
+		e.Reason, e.Since, e.Tries = nil, nil, nil
 	}
 	return &e
 }

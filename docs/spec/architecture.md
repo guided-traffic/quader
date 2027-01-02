@@ -6051,7 +6051,7 @@ Normative rules:
     `coalesce` enqueue of the same kind and key as the automatic rebuild, `index:<repository id>`,
     with arguments that mark it a full reindex. A reindex while an automatic rebuild waits upgrades
     that job to a full reindex and moves it to now; it answers `202` with that job. Only a reindex that
-    meets a waiting or running reindex answers `409 reindex_running` naming the job. A reindex while
+    meets a waiting or running reindex answers `409 reindex_running` naming the job; it moves a waiting one to now. A reindex while
     an automatic rebuild runs waits as the one job behind it. The two never run at the same time, as
     they share the key. Neither takes an advisory-lock lease: leases carry registered numbers only
     (R-ARCH-017).
@@ -6075,6 +6075,13 @@ Normative rules:
   (`run_at = now() + min(2^attempt s, 1 h)` ± 20 % jitter), or to `failed` once `max_attempts` is
   used up. A kind may register a hook for that last case: the replica that ended the job calls it with the job's row, best effort
   ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-16510).
+- **A job that waits for the object store.** A kind may declare that it waits for the object store. A failure because the store is full,
+  its circuit is open or a call to it failed then returns the job to `queued` without counting the attempt, after a quarter of the time it
+  has waited, at least 15 s and at most 10 min (± 20 %), and at least four times the run's duration. A failed call with the circuit closed
+  waits so for one hour, then the attempts count. A lost lease and a run that reached its timeout always count. The job's error is
+  `waiting_for_store` with what it waits for, since when and the number of tries. A `coalesce` enqueue moves such a job to now, except
+  one that keeps a retry's time
+  ([storage.md](storage.md#q-stor-15330--a-job-that-nothing-starts-again-waits-for-the-object-store) Q-STOR-15330).
 - **Release on shutdown.** On `SIGTERM` a worker stops claiming at once. Running handlers keep
   running until 5 s before the shutdown deadline (R-ARCH-024). A handler that has not finished by
   then is cancelled; it persists its checkpoint if it has one, and its job is released in one

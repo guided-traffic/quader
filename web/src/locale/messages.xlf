@@ -22854,7 +22854,7 @@
         <note category="location">src/app/features/settings/storage/findings-list.ts:194</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:142</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:207</note>
-        <note category="location">src/app/features/system/job-table.ts:153</note>
+        <note category="location">src/app/features/system/job-table.ts:162</note>
         <note category="location">src/app/features/system/tasks-card.ts:134</note>
         <note category="location">src/app/views/files/folder-view.ts:258</note>
         <note category="location">src/app/views/packages/package-detail-view.ts:441</note>
@@ -53153,7 +53153,7 @@
     </unit>
     <unit id="index-rebuild.what.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:22</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:23</note>
       </notes>
       <segment>
         <source>Every index is built again from the members. Clients keep reading the published indexes until the new ones are ready.</source>
@@ -53161,7 +53161,7 @@
     </unit>
     <unit id="index-rebuild.what.remote">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:24</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:25</note>
       </notes>
       <segment>
         <source>The upstream&apos;s index is read whole again and every index is built anew. Clients keep reading the published indexes until the new ones are ready.</source>
@@ -53169,7 +53169,7 @@
     </unit>
     <unit id="index-rebuild.what.local">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:26</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:27</note>
       </notes>
       <segment>
         <source>Every index is built again from the stored packages. Clients keep reading the published indexes until the new ones are ready.</source>
@@ -53177,7 +53177,7 @@
     </unit>
     <unit id="index-state.reindex">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:53,55</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:55,57</note>
       </notes>
       <segment>
         <source> Rebuild all indexes </source>
@@ -53185,15 +53185,23 @@
     </unit>
     <unit id="index-rebuild.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:61,62</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:63,64</note>
       </notes>
       <segment>
         <source>Loading the last build of the indexes.</source>
       </segment>
     </unit>
+    <unit id="index-rebuild.waits">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:68,70</note>
+      </notes>
+      <segment>
+        <source>The build is tried again by itself, and at once when you rebuild all indexes.</source>
+      </segment>
+    </unit>
     <unit id="index-rebuild.started">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:67,68</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:75,76</note>
       </notes>
       <segment>
         <source>The indexes are being rebuilt.</source>
@@ -53201,7 +53209,7 @@
     </unit>
     <unit id="index-rebuild.running">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:69,71</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:77,79</note>
       </notes>
       <segment>
         <source>A build of the indexes is queued or running.</source>
@@ -53209,7 +53217,7 @@
     </unit>
     <unit id="index-rebuild.last">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:75</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:83</note>
       </notes>
       <segment>
         <source>Last build:</source>
@@ -53217,7 +53225,7 @@
     </unit>
     <unit id="index-rebuild.progress">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:140</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:153</note>
       </notes>
       <segment>
         <source>Building the indexes</source>
@@ -53225,7 +53233,7 @@
     </unit>
     <unit id="index-state.reindex.title">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:155</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:172</note>
       </notes>
       <segment>
         <source>Rebuild all indexes</source>
@@ -53233,7 +53241,7 @@
     </unit>
     <unit id="index-state.reindex.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:157</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:174</note>
       </notes>
       <segment>
         <source>Rebuild</source>
@@ -53241,7 +53249,8 @@
     </unit>
     <unit id="index-state.reindex.done">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:165</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:183</note>
+        <note category="location">src/app/features/repositories/repository-index-rebuild.ts:190</note>
       </notes>
       <segment>
         <source>The rebuild was requested.</source>
@@ -53513,9 +53522,25 @@
         <source>A file of the index is larger than the server&apos;s whole temporary room, so it cannot be built. An operator has to raise storage.spool.max_bytes; then rebuild the index.</source>
       </segment>
     </unit>
+    <unit id="index-state.reason.store-full">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:130</note>
+      </notes>
+      <segment>
+        <source>The object store is full, so the index cannot be written. It is built by itself once there is room.</source>
+      </segment>
+    </unit>
+    <unit id="index-state.reason.store-unavailable">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:132</note>
+      </notes>
+      <segment>
+        <source>The object store does not answer. The index is built by itself once it does.</source>
+      </segment>
+    </unit>
     <unit id="index-state.reason.too-large-unnamed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:139</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:144</note>
       </notes>
       <segment>
         <source>The members of this folder list more together than one folder holds. Take a member out of this repository, give the members different folders, or delete packages a member no longer needs.</source>
@@ -53523,7 +53548,7 @@
     </unit>
     <unit id="index-state.reason.too-large-rows">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:147</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:152</note>
       </notes>
       <segment>
         <source>package entries of <ph id="0" equiv="size" disp="size"/></source>
@@ -53531,7 +53556,7 @@
     </unit>
     <unit id="index-state.reason.too-large-list">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:148</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:153</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="size" disp="size"/> for one list of the index</source>
@@ -53539,7 +53564,7 @@
     </unit>
     <unit id="index-state.reason.too-large-more">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:150</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:155</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="more[2]"/> more</source>
@@ -53547,7 +53572,7 @@
     </unit>
     <unit id="index-state.reason.too-large">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:151</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:156</note>
       </notes>
       <segment>
         <source>The members of this folder list more together than one folder holds (<ph id="0" equiv="bound" disp="holds"/>). Largest first: <ph id="1" equiv="members" disp="members.join(&apos;, &apos;)"/>. Take a member out of this repository, give the members different folders, or delete packages a member no longer needs.</source>
@@ -53555,7 +53580,7 @@
     </unit>
     <unit id="index-state.deb.col.end-of-life">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:158</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:163</note>
       </notes>
       <segment>
         <source>End of life</source>
@@ -53563,7 +53588,7 @@
     </unit>
     <unit id="index-state.deb.help.end-of-life">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:160</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:165</note>
       </notes>
       <segment>
         <source>The release of Debian or Ubuntu whose codename the suite&apos;s name is, and whether it is still supported, by the data of endoflife.date. A dash: the name is no codename of a release.</source>
@@ -53571,7 +53596,7 @@
     </unit>
     <unit id="index-state.heading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:183,184</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:188,189</note>
       </notes>
       <segment>
         <source>Index state</source>
@@ -53579,7 +53604,7 @@
     </unit>
     <unit id="index-state.intro">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:185,189</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:190,194</note>
       </notes>
       <segment>
         <source> The indexes are built from the stored packages a moment after a change. A client that must see an upload at once waits for the change number the upload answered with. </source>
@@ -53587,7 +53612,7 @@
     </unit>
     <unit id="index-state.behind">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:225</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:230</note>
       </notes>
       <segment>
         <source>behind by</source>
@@ -53595,7 +53620,7 @@
     </unit>
     <unit id="index-state.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:251,253</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:256,258</note>
       </notes>
       <segment>
         <source>Loading the index state.</source>
@@ -53603,7 +53628,7 @@
     </unit>
     <unit id="index-state.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:293</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:298</note>
         <note category="location">src/app/features/repositories/repository-upstream-index.ts:208</note>
       </notes>
       <segment>
@@ -53612,7 +53637,7 @@
     </unit>
     <unit id="index-state.col.packages">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:296</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:301</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -53620,7 +53645,7 @@
     </unit>
     <unit id="index-state.col.change">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:299</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:304</note>
       </notes>
       <segment>
         <source>Change number</source>
@@ -53628,7 +53653,7 @@
     </unit>
     <unit id="index-state.help.change">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:301</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:306</note>
       </notes>
       <segment>
         <source>The number an upload answered with. It rises with every change of the index&apos;s packages.</source>
@@ -53636,7 +53661,7 @@
     </unit>
     <unit id="index-state.col.published">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:305</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:310</note>
       </notes>
       <segment>
         <source>Published number</source>
@@ -53644,7 +53669,7 @@
     </unit>
     <unit id="index-state.help.published">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:307</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:312</note>
       </notes>
       <segment>
         <source>The change number the published index was built from. It is current when it reaches the change number.</source>
@@ -53652,7 +53677,7 @@
     </unit>
     <unit id="index-state.col.generation">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:309</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:314</note>
       </notes>
       <segment>
         <source>Generation</source>
@@ -53660,7 +53685,7 @@
     </unit>
     <unit id="index-state.col.published-at">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:310</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:315</note>
         <note category="location">src/app/features/repositories/repository-upstream-index.ts:215</note>
       </notes>
       <segment>
@@ -53669,7 +53694,7 @@
     </unit>
     <unit id="index-state.col.signed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:313</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:318</note>
       </notes>
       <segment>
         <source>Signed by</source>
@@ -53677,7 +53702,7 @@
     </unit>
     <unit id="index-state.help.signed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:314</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:319</note>
       </notes>
       <segment>
         <source>The keys that signed the published index. Their fingerprints stand behind the button, to compare with the signing keys.</source>
@@ -53685,7 +53710,7 @@
     </unit>
     <unit id="index-state.signed.one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:351</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:356</note>
       </notes>
       <segment>
         <source>1 key</source>
@@ -53693,7 +53718,7 @@
     </unit>
     <unit id="index-state.signed.other">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:351</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:356</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> keys</source>
@@ -53701,7 +53726,7 @@
     </unit>
     <unit id="index-state.signed.fingerprints-of">
       <notes>
-        <note category="location">src/app/features/repositories/repository-index-state.ts:359</note>
+        <note category="location">src/app/features/repositories/repository-index-state.ts:364</note>
       </notes>
       <segment>
         <source>Fingerprints of the keys that signed <ph id="0" equiv="unit" disp="unitName(unit)"/></source>
@@ -81371,7 +81396,7 @@
     </unit>
     <unit id="job.error.failed">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:35</note>
+        <note category="location">src/app/features/system/job-table.ts:38</note>
       </notes>
       <segment>
         <source>The attempt failed.</source>
@@ -81379,7 +81404,7 @@
     </unit>
     <unit id="job.error.timeout">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:37</note>
+        <note category="location">src/app/features/system/job-table.ts:40</note>
       </notes>
       <segment>
         <source>The attempt took longer than the job may run.</source>
@@ -81387,7 +81412,7 @@
     </unit>
     <unit id="job.error.exhausted">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:39</note>
+        <note category="location">src/app/features/system/job-table.ts:42</note>
       </notes>
       <segment>
         <source>Every attempt failed; the job is not tried again.</source>
@@ -81395,7 +81420,7 @@
     </unit>
     <unit id="job.error.cancelled">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:41</note>
+        <note category="location">src/app/features/system/job-table.ts:44</note>
       </notes>
       <segment>
         <source>The job was cancelled.</source>
@@ -81403,7 +81428,7 @@
     </unit>
     <unit id="job.error.superseded">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:43</note>
+        <note category="location">src/app/features/system/job-table.ts:46</note>
       </notes>
       <segment>
         <source>A newer job of the same kind took its place.</source>
@@ -81411,7 +81436,7 @@
     </unit>
     <unit id="jobs.attempt">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:105,106</note>
+        <note category="location">src/app/features/system/job-table.ts:112,113</note>
       </notes>
       <segment>
         <source>Attempt <ph id="0" equiv="INTERPOLATION" disp="{{ attemptOf(j) }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ j.maxAttempts }}"/></source>
@@ -81419,7 +81444,7 @@
     </unit>
     <unit id="jobs.cancel">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:124,125</note>
+        <note category="location">src/app/features/system/job-table.ts:133,134</note>
       </notes>
       <segment>
         <source> Cancel </source>
@@ -81427,7 +81452,7 @@
     </unit>
     <unit id="jobs.col.kind">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:147</note>
+        <note category="location">src/app/features/system/job-table.ts:156</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -81435,7 +81460,7 @@
     </unit>
     <unit id="jobs.col.state">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:148</note>
+        <note category="location">src/app/features/system/job-table.ts:157</note>
       </notes>
       <segment>
         <source>State</source>
@@ -81443,7 +81468,7 @@
     </unit>
     <unit id="jobs.col.enqueued">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:149</note>
+        <note category="location">src/app/features/system/job-table.ts:158</note>
       </notes>
       <segment>
         <source>Enqueued</source>
@@ -81451,7 +81476,7 @@
     </unit>
     <unit id="jobs.col.progress">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:150</note>
+        <note category="location">src/app/features/system/job-table.ts:159</note>
       </notes>
       <segment>
         <source>Progress</source>
@@ -81459,7 +81484,7 @@
     </unit>
     <unit id="jobs.col.replica">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:151</note>
+        <note category="location">src/app/features/system/job-table.ts:160</note>
       </notes>
       <segment>
         <source>Replica</source>
@@ -81467,7 +81492,7 @@
     </unit>
     <unit id="jobs.col.result">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:152</note>
+        <note category="location">src/app/features/system/job-table.ts:161</note>
       </notes>
       <segment>
         <source>Result</source>
@@ -81475,7 +81500,7 @@
     </unit>
     <unit id="jobs.cancel.label">
       <notes>
-        <note category="location">src/app/features/system/job-table.ts:178</note>
+        <note category="location">src/app/features/system/job-table.ts:187</note>
       </notes>
       <segment>
         <source>Cancel job <ph id="0" equiv="kind" disp="job.kind"/></source>
@@ -94483,7 +94508,7 @@
     </unit>
     <unit id="job.state.queued">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:31</note>
+        <note category="location">src/app/shared/job-progress.ts:32</note>
       </notes>
       <segment>
         <source>queued</source>
@@ -94491,7 +94516,7 @@
     </unit>
     <unit id="job.state.running">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:33</note>
+        <note category="location">src/app/shared/job-progress.ts:34</note>
       </notes>
       <segment>
         <source>running</source>
@@ -94499,7 +94524,7 @@
     </unit>
     <unit id="job.state.cancelling">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:35</note>
+        <note category="location">src/app/shared/job-progress.ts:36</note>
       </notes>
       <segment>
         <source>cancelling</source>
@@ -94507,7 +94532,7 @@
     </unit>
     <unit id="job.state.succeeded">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:37</note>
+        <note category="location">src/app/shared/job-progress.ts:38</note>
       </notes>
       <segment>
         <source>succeeded</source>
@@ -94515,7 +94540,7 @@
     </unit>
     <unit id="job.state.failed">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:39</note>
+        <note category="location">src/app/shared/job-progress.ts:40</note>
       </notes>
       <segment>
         <source>failed</source>
@@ -94523,7 +94548,7 @@
     </unit>
     <unit id="job.state.cancelled">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:41</note>
+        <note category="location">src/app/shared/job-progress.ts:42</note>
       </notes>
       <segment>
         <source>cancelled</source>
@@ -94531,7 +94556,7 @@
     </unit>
     <unit id="job.unit.item">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:51</note>
+        <note category="location">src/app/shared/job-progress.ts:52</note>
       </notes>
       <segment>
         <source>item</source>
@@ -94539,7 +94564,7 @@
     </unit>
     <unit id="job.unit.items">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:51</note>
+        <note category="location">src/app/shared/job-progress.ts:52</note>
       </notes>
       <segment>
         <source>items</source>
@@ -94547,7 +94572,7 @@
     </unit>
     <unit id="job.unit.version">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:52</note>
+        <note category="location">src/app/shared/job-progress.ts:53</note>
       </notes>
       <segment>
         <source>version</source>
@@ -94555,7 +94580,7 @@
     </unit>
     <unit id="job.unit.versions">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:52</note>
+        <note category="location">src/app/shared/job-progress.ts:53</note>
       </notes>
       <segment>
         <source>versions</source>
@@ -94563,7 +94588,7 @@
     </unit>
     <unit id="job.unit.package">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:53</note>
+        <note category="location">src/app/shared/job-progress.ts:54</note>
       </notes>
       <segment>
         <source>package</source>
@@ -94571,7 +94596,7 @@
     </unit>
     <unit id="job.unit.packages">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:53</note>
+        <note category="location">src/app/shared/job-progress.ts:54</note>
       </notes>
       <segment>
         <source>packages</source>
@@ -94579,7 +94604,7 @@
     </unit>
     <unit id="job.unit.manifest">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:54</note>
+        <note category="location">src/app/shared/job-progress.ts:55</note>
       </notes>
       <segment>
         <source>manifest</source>
@@ -94587,7 +94612,7 @@
     </unit>
     <unit id="job.unit.manifests">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:54</note>
+        <note category="location">src/app/shared/job-progress.ts:55</note>
       </notes>
       <segment>
         <source>manifests</source>
@@ -94595,7 +94620,7 @@
     </unit>
     <unit id="job.unit.record">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:55</note>
+        <note category="location">src/app/shared/job-progress.ts:56</note>
       </notes>
       <segment>
         <source>record</source>
@@ -94603,7 +94628,7 @@
     </unit>
     <unit id="job.unit.records">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:55</note>
+        <note category="location">src/app/shared/job-progress.ts:56</note>
       </notes>
       <segment>
         <source>records</source>
@@ -94611,7 +94636,7 @@
     </unit>
     <unit id="job.unit.step">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:56</note>
+        <note category="location">src/app/shared/job-progress.ts:57</note>
       </notes>
       <segment>
         <source>step</source>
@@ -94619,15 +94644,47 @@
     </unit>
     <unit id="job.unit.steps">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:56</note>
+        <note category="location">src/app/shared/job-progress.ts:57</note>
       </notes>
       <segment>
         <source>steps</source>
       </segment>
     </unit>
+    <unit id="job.waits.full">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:81</note>
+      </notes>
+      <segment>
+        <source>Waiting for the object store: it is full.</source>
+      </segment>
+    </unit>
+    <unit id="job.waits.unavailable">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:82</note>
+      </notes>
+      <segment>
+        <source>Waiting for the object store: it does not answer.</source>
+      </segment>
+    </unit>
+    <unit id="job.waits.tried-once">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:90</note>
+      </notes>
+      <segment>
+        <source>Tried once since <ph id="0" equiv="time" disp="since"/></source>
+      </segment>
+    </unit>
+    <unit id="job.waits.tried">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:91</note>
+      </notes>
+      <segment>
+        <source>Tried <ph id="0" equiv="count" disp="formatCount(tries, locale)"/> times since <ph id="1" equiv="time" disp="since"/></source>
+      </segment>
+    </unit>
     <unit id="job.progress.label">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:136</note>
+        <note category="location">src/app/shared/job-progress.ts:161</note>
       </notes>
       <segment>
         <source>Job progress</source>
@@ -94635,7 +94692,7 @@
     </unit>
     <unit id="job.progress.tip">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:157</note>
+        <note category="location">src/app/shared/job-progress.ts:182</note>
       </notes>
       <segment>
         <source>Done so far: <ph id="0" equiv="done" disp="text"/></source>
@@ -94643,7 +94700,7 @@
     </unit>
     <unit id="job.progress.tip-of">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:160</note>
+        <note category="location">src/app/shared/job-progress.ts:185</note>
       </notes>
       <segment>
         <source>Done so far: <ph id="0" equiv="done" disp="done"/> of <ph id="1" equiv="all" disp="all"/></source>
@@ -94651,7 +94708,7 @@
     </unit>
     <unit id="job.announce.progress">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:252</note>
+        <note category="location">src/app/shared/job-progress.ts:277</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="label" disp="this.label()"/> <ph id="1" equiv="state" disp="state"/>, <ph id="2" equiv="done" disp="formatCount(progress.done, this.locale)"/> of <ph id="3" equiv="total" disp="formatCount(progress.total, this.locale)"/></source>
@@ -94659,7 +94716,7 @@
     </unit>
     <unit id="job.announce.state">
       <notes>
-        <note category="location">src/app/shared/job-progress.ts:253</note>
+        <note category="location">src/app/shared/job-progress.ts:278</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="label" disp="this.label()"/> <ph id="1" equiv="state" disp="state"/></source>

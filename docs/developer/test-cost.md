@@ -16531,3 +16531,19 @@ The manual trigger of a task (spec/operations-and-observability.md R-OPS-019, Q-
 | Integration, `api` | `TestR_OPS_019_RunNowTakesTheWaitingJob`: one web replica, no worker, 12 requests | 0.4 s beside the area's start of a replica | two job rows | the job `integration`: 0.4 s |
 
 With 25 formats the same: a task's trigger knows no format.
+
+## 1126. What a job that waits for the object store adds (SRF-INDEXBUILDAGAIN-1, 2027-01-02)
+
+Measured on the second development machine (`darwin/arm64`) beside other runs [V]; two rows are estimated [E].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/blob` | `TestR_STOR_036_TheTroubleOfAFailure` | under 0.01 s | none | none measurable |
+| Unit, `internal/formatdata/indexjob`, `apk`, `rpm`, `internal/app`, `internal/api/v1` | which failures wait, a run of two units in `apk` and in `rpm`, the list of the kinds that wait, a case of the job's error | 0.05 s, the RSA key of `apk` | two rows of a package, one RSA key | none measurable |
+| Integration, `coordination` | `TestR_ARCH_016_AJobWaitsForTheStoreWithoutSpendingAttempts`, `TestR_ARCH_016_TheWriteOfAWaitingJob` and one more waiting job of the coalesced enqueue's test | 4.3 s, most of it the worker's waits | rows of a few bytes | the area's shard as much |
+| Integration, `repokeys` | two more requests of the reindex test | under 0.05 s [E] | none | the area's shard as much |
+| Web unit | one case each of `system-jobs.spec.ts`, `repository-index-state.spec.ts` and `repository-index-rebuild.spec.ts` | under 0.1 s each [E] | none | none measurable |
+| Render | one state more of `repository-settings-conda-index`, rows in two others | none | answered in the browser | none: renders run locally |
+
+No test has a store that is full: what a full store answers is a unit test's (§1107). With 25 formats the same: one frame serves every
+format.

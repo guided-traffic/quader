@@ -100,6 +100,11 @@ describe('Repository index state panel', () => {
     expect(failureReasonText('spool_too_small')).toContain('so it cannot be built. An operator has to raise storage.spool.max_bytes');
   });
 
+  it('R-UI-291 R-REPO-081 a build the object store is at fault for says that it follows by itself', () => {
+    expect(failureReasonText('store_full')).toBe('The object store is full, so the index cannot be written. It is built by itself once there is room.');
+    expect(failureReasonText('store_unavailable')).toBe('The object store does not answer. The index is built by itself once it does.');
+  });
+
   it('R-UI-291 R-VULN-056 a suite names the release its codename names with the verdict in the words of a runtime, a dash for an own name', async () => {
     const current = { changeSeq: 1, publishedSeq: 1, generation: 1, state: 'current' as const };
     const { r } = await render({

@@ -168,9 +168,7 @@ func (x *Indexer) Build(ctx context.Context, repoID int64, args indexjob.Args) e
 	var first error
 	room := indexjob.NewRoom(x.Log, x.sleep)
 	for _, suite := range due {
-		if err := x.buildSuite(ctx, repoID, suite, args.Full, room); err != nil && first == nil {
-			first = err
-		}
+		first = indexjob.FirstFailure(first, x.buildSuite(ctx, repoID, suite, args.Full, room))
 	}
 	return first
 }
