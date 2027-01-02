@@ -387,7 +387,7 @@ func TestR_ANS_004_TheDocumentsOfAPublishedCollection(t *testing.T) {
 		t.Fatalf("list = %+v", list)
 	}
 	next := list.Links["next"]
-	if next == nil || !strings.HasPrefix(*next, formattest.DefaultBaseURL+"/api/ansible/") || !strings.Contains(*next, "limit=3&offset=3") {
+	if next == nil || !strings.HasPrefix(*next, "/api/ansible/") || !strings.Contains(*next, "limit=3&offset=3") {
 		t.Fatalf("links = %+v", list.Links)
 	}
 	r = get(t, h, "v3/collections/acme/tools/versions/?limit=3&offset=3")

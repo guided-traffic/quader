@@ -1478,8 +1478,6 @@ afterwards; *charged* is the caller's row in `/api/v1/usage`, *system* what the 
   document's address with a redirect and an archive's with two. A redirect belongs to its exchange (R-LIM-006).
 - **Each built-in profile holds the uses R-LIM-010 promises it** at these counts (derived). Not measured: how many of Docker Hub's counted
   pulls a first pull takes (H-2264).
-- **ansible-core 2.17.14 and 2.15.8 did not install `community.general`**: they append the next page's address to the server's, and Quader
-  writes that address whole (formats/ansible.md R-ANS-004), so both stopped after the first page. 2.21.6 reads it.
 
 What one act met in the built-in profiles before Q-LIM-296, and how many of it each holds within an hour now:
 

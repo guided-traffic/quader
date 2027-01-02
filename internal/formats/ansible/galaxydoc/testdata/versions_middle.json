@@ -3,10 +3,10 @@
     "count": 5
   },
   "links": {
-    "first": "https://quader.example.com/api/ansible/web/ansible-local/v3/collections/acme/tools/versions/?limit=2&offset=0",
-    "previous": "https://quader.example.com/api/ansible/web/ansible-local/v3/collections/acme/tools/versions/?limit=2&offset=0",
-    "next": "https://quader.example.com/api/ansible/web/ansible-local/v3/collections/acme/tools/versions/?limit=2&offset=4",
-    "last": "https://quader.example.com/api/ansible/web/ansible-local/v3/collections/acme/tools/versions/?limit=2&offset=4"
+    "first": "/api/ansible/web/ansible-local/v3/collections/acme/tools/versions/?limit=2&offset=0",
+    "previous": "/api/ansible/web/ansible-local/v3/collections/acme/tools/versions/?limit=2&offset=0",
+    "next": "/api/ansible/web/ansible-local/v3/collections/acme/tools/versions/?limit=2&offset=4",
+    "last": "/api/ansible/web/ansible-local/v3/collections/acme/tools/versions/?limit=2&offset=4"
   },
   "data": [
     {

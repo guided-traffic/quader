@@ -421,7 +421,7 @@ func TestR_ANS_022_TheVersionListIsTheUnionNewestFirstCutAfterTheMergeAndTheDige
 	if strings.Join(versionsOf(v), ",") != "1.0.0" || v.Meta.Count != 2 || v.Links.Next == nil {
 		t.Fatalf("page 1 %+v", v)
 	}
-	if !strings.Contains(*v.Links.Next, "/api/ansible/it/virt/v3/collections/acme/tools/versions/?limit=1&offset=1") {
+	if *v.Links.Next != "/api/ansible/it/virt/v3/collections/acme/tools/versions/?limit=1&offset=1" {
 		t.Errorf("next = %s", *v.Links.Next)
 	}
 	r = w.get(versionsPath, query("limit=1&offset=1"))

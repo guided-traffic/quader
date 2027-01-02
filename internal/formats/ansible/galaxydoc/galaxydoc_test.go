@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -147,6 +148,42 @@ func TestR_ANS_004_VersionListPagesWithLinksOnTheRepository(t *testing.T) {
 	}
 	if err := json.Unmarshal(galaxydoc.RenderVersionList(entries(2), 5, 0, 0, addr), &p); err != nil || !strings.Contains(*p.Links["first"], "limit=100&offset=0") {
 		t.Errorf("a limit of 0 is the default: %+v, %v", p.Links, err)
+	}
+}
+
+// TestR_ANS_004_EveryClientFollowsTheLinksOfAVersionList: ansible-core joins a link of a version list with the server's address in two
+// ways (Q-ANS-15610), and both end at the repository's next page, also where Quader's base URL has a path of its own.
+func TestR_ANS_004_EveryClientFollowsTheLinksOfAVersionList(t *testing.T) {
+	for _, repo := range []string{addr.Repo, "http://quader.example.com:8080/tools/quader/api/ansible/web/ansible-local/"} {
+		a := galaxydoc.Addr{Repo: repo, Namespace: "acme", Name: "tools"}
+		var p struct{ Links map[string]*string }
+		if err := json.Unmarshal(galaxydoc.RenderVersionList(entries(2), 7, 2, 2, a), &p); err != nil {
+			t.Fatal(err)
+		}
+		list := a.Versions("acme", "tools")
+		for name, offset := range map[string]string{"first": "0", "previous": "0", "next": "4", "last": "6"} {
+			link, want := p.Links[name], list+"?limit=2&offset="+offset
+			if link == nil {
+				t.Errorf("%s: no link", name)
+				continue
+			}
+			u, err := url.Parse(list)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// 2.15 and 2.17 put the link where the path stands in the list's address.
+			if got := strings.ReplaceAll(list, u.Path, *link); got != want {
+				t.Errorf("%s as ansible-core 2.17 follows it: %s, want %s", name, got, want)
+			}
+			// 2.21 resolves it against the server's address.
+			server, err := url.Parse(repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := server.Parse(*link); err != nil || got.String() != want {
+				t.Errorf("%s as ansible-core 2.21 follows it: %v (%v), want %s", name, got, err, want)
+			}
+		}
 	}
 }
 

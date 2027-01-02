@@ -56,6 +56,15 @@ func TestAnsibleRemote(t *testing.T) {
 		}
 	})
 
+	t.Run("R-ANS-004 R-ANS-017 core217 follows the links of a list of 250 versions to the version it needs on the third page", func(t *testing.T) {
+		// 2.17 joins a page link with the server's address in a way of its own (Q-ANS-15610); 2.21 takes every form of link.
+		c := fx.client(t, ansibleCore217)
+		out := c.must(withCfg(cfg, "ansible-galaxy collection install 'many.versions:<1.3.0' -p coll >/dev/null\n"+manifestVersions("many.versions")), env)
+		if !strings.Contains(out, "many.versions 1.2.0") {
+			t.Errorf("the installed version:\n%s", out)
+		}
+	})
+
 	t.Run("R-ANS-018 R-ANS-032 the remote serves a pinned version and the upstream's version list in the client's order", func(t *testing.T) {
 		c := fx.client(t, ansibleCore221)
 		out := c.must(withCfg(cfg, "ansible-galaxy collection install acme.tools:1.1.0 -p coll >/dev/null\n"+manifestVersions("acme.tools")), env)

@@ -224,6 +224,7 @@ func TestR_ANS_017_AStoredVersionListPageIsShownAtTheOffsetItsLinksName(t *testi
 		{"first page", `null`, `"/x/?limit=3&offset=3"`, 0},
 		{"middle page", `"/x/?limit=3&offset=0"`, `"/x/?limit=3&offset=6"`, 3},
 		{"last page", `"/x/?limit=3&offset=3"`, `null`, 6},
+		{"middle page of a server that writes whole addresses", `"https://galaxy.example/x/?limit=3&offset=0"`, `"https://galaxy.example/x/?limit=3&offset=6"`, 3},
 	} {
 		if got := pageOffsetOf(doc(tc.prev, tc.next), 3, 9); got != tc.want {
 			t.Errorf("%s: offset %d, want %d", tc.name, got, tc.want)
@@ -315,8 +316,9 @@ func TestR_ANS_020_AVersionOnAnUnlistedHostIsDroppedAndTheRestPointsToTheReposit
 			t.Errorf("entry %+v", r)
 		}
 	}
-	const repo = "https://quader.example/api/ansible/p/r/v1/roles/16/versions/?"
-	if got.NextLink != repo+"page=3&page_size=50" || got.Next != got.NextLink || got.PreviousLink != repo+"page=1&page_size=50" {
+	// Every ansible-core puts next_link behind the server's origin, so it has none of its own (Q-ANS-15610); next is a whole address.
+	const path = "/api/ansible/p/r/v1/roles/16/versions/?"
+	if got.NextLink != path+"page=3&page_size=50" || got.Next != "https://quader.example"+got.NextLink || got.PreviousLink != path+"page=1&page_size=50" {
 		t.Errorf("links %q %q %q", got.NextLink, got.Next, got.PreviousLink)
 	}
 	if strings.Contains(string(out), "github.com") || strings.Contains(string(out), "galaxy.example") {

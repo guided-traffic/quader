@@ -224,7 +224,9 @@ func renderRoleVersions(doc []byte, id string, repo string, allowed func(string)
 }
 
 // renderRolePage writes the members of a v1 page with the given results and the links of the page on the repository's address
-// base + path. extra are query parameters every link carries (the lookup's owner and name, a search's words), size the page_size it names.
+// repo + path: next and previous whole, next_link and previous_link without the origin, as the public Galaxy writes them and
+// ansible-galaxy joins them (Q-ANS-15610). extra are query parameters every link carries (the lookup's owner and name, a search's words),
+// size the page_size it names.
 func renderRolePage(doc map[string]json.RawMessage, results []map[string]json.RawMessage, repo, path string, extra url.Values, size int) ([]byte, error) {
 	out := make(map[string]json.RawMessage, len(doc))
 	for k, v := range doc {
@@ -237,7 +239,7 @@ func renderRolePage(doc map[string]json.RawMessage, results []map[string]json.Ra
 	out["results"] = rawResults
 	cur := 1
 	_ = json.Unmarshal(doc["cur_page"], &cur) //nolint:errcheck // absent: the first page
-	link := func(upstream json.RawMessage, fallbackPage int) json.RawMessage {
+	link := func(address string, upstream json.RawMessage, fallbackPage int) json.RawMessage {
 		var s string
 		if json.Unmarshal(upstream, &s) != nil || s == "" {
 			return json.RawMessage("null")
@@ -252,16 +254,21 @@ func renderRolePage(doc map[string]json.RawMessage, results []map[string]json.Ra
 		}
 		q.Set("page", strconv.Itoa(page))
 		q.Set("page_size", strconv.Itoa(size))
-		return rawString(repo + path + "?" + q.Encode())
+		return rawString(address + "?" + q.Encode())
 	}
-	for _, k := range []string{"next", "next_link"} {
-		if v, ok := doc[k]; ok {
-			out[k] = link(v, cur+1)
-		}
-	}
-	for _, k := range []string{"previous", "previous_link"} {
-		if v, ok := doc[k]; ok {
-			out[k] = link(v, max(cur-1, 1))
+	whole := repo + path
+	relative := galaxydoc.HostRelative(whole)
+	for _, l := range []struct {
+		key, address string
+		fallbackPage int
+	}{
+		{"next", whole, cur + 1},
+		{"next_link", relative, cur + 1},
+		{"previous", whole, max(cur-1, 1)},
+		{"previous_link", relative, max(cur-1, 1)},
+	} {
+		if v, ok := doc[l.key]; ok {
+			out[l.key] = link(l.address, v, l.fallbackPage)
 		}
 	}
 	return json.Marshal(out)

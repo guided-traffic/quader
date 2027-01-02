@@ -235,7 +235,18 @@ func (e *aenv) get(r *testenv.Replica, repo, path string, hdr ...string) testenv
 	return e.st.Do(r, http.MethodGet, base(repo)+path, e.admin, nil, hdr...)
 }
 
-// follow turns a link of a document into the path below the repository URL; the link is absolute on the response base URL.
+// nextPage is follow for the link to another page, which ansible-core 2.17 puts behind the server's origin, so it must name none
+// (Q-ANS-15610).
+func (e *aenv) nextPage(repo, link string) string {
+	e.t.Helper()
+	if !strings.HasPrefix(link, "/") {
+		e.t.Fatalf("the page link %q names an origin", link)
+	}
+	return e.follow(repo, link)
+}
+
+// follow turns a link of a document into the path below the repository URL; the link is absolute on the response base URL, a page link
+// an absolute path.
 func (e *aenv) follow(repo, link string) string {
 	e.t.Helper()
 	u, err := url.Parse(link)

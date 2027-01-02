@@ -86,6 +86,20 @@ func (a Addr) ChangeTask(namespace, name, id string) string {
 	return a.Collection(namespace, name) + "tasks/" + id + "/"
 }
 
+// HostRelative is an address without its origin: the absolute path with the query, a path of Quader's base URL included. The page links
+// a client follows are written so, because ansible-core 2.17 puts them behind the server's origin itself and newer ones resolve them
+// against it (R-ANS-004, Q-ANS-15610).
+func HostRelative(address string) string {
+	_, rest, ok := strings.Cut(address, "://")
+	if !ok {
+		return address
+	}
+	if i := strings.IndexByte(rest, '/'); i >= 0 {
+		return rest[i:]
+	}
+	return "/"
+}
+
 // VersionEntry is one entry of a version list.
 type VersionEntry struct {
 	Version, RequiresAnsible string
@@ -213,12 +227,12 @@ func RenderCollection(c CollectionSummary, a Addr) []byte {
 }
 
 // RenderVersionList renders one page of the version list of the collection a.Namespace.a.Name (R-ANS-004): page holds the entries
-// of [offset, offset+len(page)) of the newest-first list of count entries. The links carry the same limit; previous and next are null
-// at the ends.
+// of [offset, offset+len(page)) of the newest-first list of count entries. The links carry the same limit and no origin ([HostRelative]);
+// previous and next are null at the ends.
 func RenderVersionList(page []VersionEntry, count, limit, offset int, a Addr) []byte {
 	limit = PageLimit(limit)
 	offset = max(offset, 0)
-	base := a.Versions(a.Namespace, a.Name)
+	base := HostRelative(a.Versions(a.Namespace, a.Name))
 	link := func(off int) []byte {
 		return enc(base + "?limit=" + strconv.Itoa(limit) + "&offset=" + strconv.Itoa(off))
 	}

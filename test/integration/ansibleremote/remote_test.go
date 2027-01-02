@@ -96,7 +96,7 @@ func TestR_ANS_017_AListOf250VersionsIsStoredInPagesAndServedWithTheClientsLinks
 			pages++
 			next = ""
 			if n, ok := obj(doc["links"])["next"].(string); ok {
-				next = e.follow(repo, n)
+				next = e.nextPage(repo, n)
 			}
 		}
 		return versions, pages

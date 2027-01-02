@@ -97,10 +97,10 @@ func TestR_ANS_020_ARolesVersionListIsPagedAndAVersionOnAnUnlistedHostIsDropped(
 	}
 	p1 := e.get(r, repo, "v1/roles/18/versions/?page_size=50").JSON(t)
 	next, _ := p1["next_link"].(string)
-	if len(list(p1["results"])) != 50 || !strings.HasPrefix(next, baseURL+base(repo)+"v1/roles/18/versions/?") {
+	if len(list(p1["results"])) != 50 || !strings.HasPrefix(next, base(repo)+"v1/roles/18/versions/?") {
 		t.Fatalf("first page: %d results, next_link %q", len(list(p1["results"])), next)
 	}
-	p2 := e.get(r, repo, e.follow(repo, next)).JSON(t)
+	p2 := e.get(r, repo, e.nextPage(repo, next)).JSON(t)
 	if len(list(p2["results"])) != 10 || p2["next_link"] != nil {
 		t.Errorf("second page: %d results, next_link %v", len(list(p2["results"])), p2["next_link"])
 	}

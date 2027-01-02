@@ -63,16 +63,16 @@ Versions checked: the **public Galaxy** (`https://galaxy.ansible.com/api/`, answ
 (the newest on PyPI that day; its `ansible/galaxy/api.py`, `token.py`, `role.py`, `collection/concrete_artifact_manager.py`,
 `cli/galaxy.py` and `module_utils/urls.py` were read from the wheel); **ansible-core 2.17.14** (the oldest the catalog names; the same
 files were compared with 2.21.6 and the differences listed below); **ansible-core 2.15.8** (installed on the development host; a
-collection and a role were installed from the public Galaxy with `-vvvv` and the requests read from the log). The wire behaviour of
-2.17 to 2.21 against Quader is **not** yet observed; the e2e set (R-ANS-032) proves it.
+collection and a role were installed from the public Galaxy with `-vvvv` and the requests read from the log). The e2e set (R-ANS-032)
+runs 2.17.14 and 2.21.6 against Quader.
 
 | Fact | How it was verified | Where this page uses it |
 |---|---|---|
 | The client first requests the configured server URL and expects a JSON object with `available_versions` (2.21.6); when that fails, or a `GalaxyError` is raised, it requests `<url>/api/` once and uses that URL as the API root; 2.17.14 without `available_versions` assumes `v1` and `v2`, 2.21.6 treats it as an error | `g_connect` in `api.py` of 2.21.6 and 2.17.14 | The repository URL answers the discovery document itself (R-ANS-003, Q-ANS-3) |
 | The public Galaxy answers `GET /api/` with `{"available_versions":{"v3":"v3/","v1":"v1/"}}` | `curl` | The shape of the discovery document |
-| Every later URL is `<api root>` + the value of `available_versions[v3]` + `collections/<ns>/<name>/versions/?limit=100`, then `.../versions/<version>/`, with a trailing slash; a `next` link of the version list is followed after `urljoin(api root, link)`; a link without scheme must start with `/` | `get_collection_versions`, `get_collection_version_metadata` in 2.21.6; the request log of 2.15.8 (`/api/v3/collections/geerlingguy/mac/versions/?limit=100`, then `.../versions/5.0.0/`, then the download) | R-ANS-004 |
+| Every later URL is `<api root>` + the value of `available_versions[v3]` + `collections/<ns>/<name>/versions/?limit=100`, then `.../versions/<version>/`, with a trailing slash; 2.21.6 follows `links.next` of the version list after `urljoin(api root, link)` and wants a `/` at the start of a link without a scheme, 2.15.8 and 2.17.14 put the link where the path stands in the list's address, so a whole address ends up behind the origin twice | `get_collection_versions`, `get_collection_version_metadata` in 2.21.6; the request log of 2.15.8 (`/api/v3/collections/geerlingguy/mac/versions/?limit=100`, then `.../versions/5.0.0/`, then the download) | R-ANS-004 |
 | The fields of a version document that the client reads: `namespace.name`, `collection.name`, `version`, `download_url` (must be absolute or start with `/`), `artifact.sha256`, `metadata.dependencies`, `href`, `signatures` (list of objects with `signature`), `requires_ansible`; of the version list: `data[].version`, `data[].requires_ansible` and `links.next`; of the collection document: `updated_at`, `created_at` (cache invalidation) | `get_collection_version_metadata`, `get_collection_versions`, `get_collection_metadata` in 2.21.6 | The documents Quader renders (R-ANS-004) |
-| The public Galaxy serves `GET /api/v3/collections/<ns>/<name>/...` as a **302** to `/api/v3/plugin/ansible/content/published/collections/index/<ns>/<name>/...`; its version list has `meta.count`, `links.{first,previous,next,last}` and `data[]` ordered newest first, `limit` at most 100 on the collection index (the version list's cap was not probed); a missing collection answers 404 `{"errors":[{"status":"404","code":"not_found","title":"Not found."}]}` | `curl -D -` | The remote adapter follows redirects of the upstream; the error shape (R-ANS-007) |
+| The public Galaxy serves `GET /api/v3/collections/<ns>/<name>/...` as a **302** to `/api/v3/plugin/ansible/content/published/collections/index/<ns>/<name>/...`; its version list has `meta.count`, `links.{first,previous,next,last}` and `data[]` ordered newest first, every one of these links is an absolute path without an origin; `limit` at most 100 on the collection index (the version list's cap was not probed); a missing collection answers 404 `{"errors":[{"status":"404","code":"not_found","title":"Not found."}]}` | `curl -D -` | The remote adapter follows redirects of the upstream; the error shape (R-ANS-007) |
 | The version document of the public Galaxy is large (community.general 10.0.0: 848,148 bytes, because `metadata.contents` lists every plugin) and its `download_url` is `https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/artifacts/<ns>-<name>-<version>.tar.gz`, which answers 302 to a signed `https://galaxy.ansible.com/api/pulp/content/published/<file>?expires=…&validate_token=…` on the same host | `curl` | Bound of a stored document and the trimmed rendering (R-ANS-017, Q-ANS-10) |
 | The documentation of a version is **not** in the version document. The public Galaxy and the owner's galaxy_ng serve it at the version's `href` plus `docs-blob/` (`…/collections/index/<ns>/<name>/versions/<version>/docs-blob/`) as `{"docs_blob":{"contents":[…],"collection_readme":{"name","html"},"documentation_files":[{"name","html"}]}}`. The version document carries `metadata.contents` (`name`, `description`, `content_type` per entry) and, outside `metadata`, `manifest`, `files`, `git_url` and `git_commit_sha`; it has no `docs_blob` member (checked on both servers). An item of `docs_blob.contents` is `{content_name, content_type, doc_strings, readme_file, readme_html}`; `doc_strings` is `{doc, return, examples, metadata}` in the form ansible-doc prints it, except that `doc.options` and `return` are lists of named objects (`name` plus the fields) with `suboptions` and `contains` nested the same way; `readme_*` are set for roles. Sizes of the `docs-blob/` answer on 2026-11-11: community.general 10.0.0 3,472,149 bytes (833 entries: 591 module, 77 module_utils, 42 doc_fragments, 34 lookup, 26 callback, 21 filter, 13 inventory, 10 become, 10 connection, 4 cache, 3 test, 2 action; 709 with `doc_strings`, a median entry 3.6 KB, the largest 59 KB), community.general 14.0.1 3.3 MB, fortinet.fortios 2.6.0 6.5 MB, amazon.aws 12.1.0 2.0 MB, cisco.ios 11.6.0 1.2 MB, ansible.netcommon 8.7.1 155 KB. The owner's `hans_fischer.common` 1.5.0: 4,122 bytes, 32 entries (8 module, 8 filter, 16 module_utils), **every `doc_strings` null**, `collection_readme.html` set, `documentation_files` empty | `curl` (GET, 2026-11-11); `galaxy_importer/schema.py` (`DocsBlob`, `DocsBlobContentItem`) and `loaders/doc_string.py` (`_transform_doc_strings`) of galaxy-importer, master | R-ANS-033 to R-ANS-036, Q-ANS-56 |
 | The importer produces the document at import, not from the archive as such: it unpacks the collection into a collections tree and runs the program `ansible-doc --json` of its own environment once per plugin type (`become`, `cache`, `callback`, `cliconf`, `connection`, `filter`, `httpapi`, `inventory`, `lookup`, `shell`, `module`, `strategy`, `test`, `vars`); without that program it logs a warning and leaves `doc_strings` empty (the state of the owner's collection). A content item exists for every file of `plugins/<type>/`, for `module_utils` and `doc_fragments` too, which have no `doc_strings`. The README is `README.md`, the documentation files are the `.md` files directly in `docs/`, each at most 512 KiB, rendered by Python-Markdown (`extra`) and sanitized by nh3 against a small allowlist; **reStructuredText is not rendered** (`DOCFILE_EXTENSIONS = [".md"]`). A content name must match `^(?!.*__)[a-z_][0-9a-z_]*$`. A role has a `readme_html` from the `README.md` of the role | `galaxy_importer/loaders/doc_string.py`, `loaders/content.py`, `utils/markup.py`, `constants.py` of galaxy-importer, master | Q-ANS-57, Q-ANS-58, Q-ANS-64 |
@@ -88,7 +88,7 @@ collection and a role were installed from the public Galaxy with `-vvvv` and the
 | The collection name grammar of the client is `[a-zA-Z0-9_]` for namespace and name; Quader's stricter rule is its own decision | `validate_collection_name` in 2.21.6 | Q-ANS-5 |
 | Galaxy errors on v3 URLs are read as `errors[].detail`, `.title`, `.code`; on v1 URLs as `default` | `GalaxyError` in 2.21.6 | R-ANS-007 |
 | OSV lists no Ansible ecosystem (the list of 2026-11-10 has Go, Maven, npm, NuGet, PyPI, … and no Ansible; `Ansible/all.zip` answers 404) | `curl` on `ecosystems.txt` | Q-ANS-15, H-841 |
-| ansible-core 2.17.14 and 2.21.6 differ in `api.py` only in the `v2` fallback and in how a retry error is read; `token.py` and the role code are the same for the calls above | `diff` of the two wheels | The supported matrix (R-ANS-001) |
+| ansible-core 2.17.14 and 2.21.6 differ in `api.py` in the `v2` fallback, in how a retry error is read and in how `links.next` is joined (Q-ANS-15610); `token.py` and the role code are the same for the calls above | `diff` of the two wheels | The supported matrix (R-ANS-001) |
 
 Not verified, and to be proven by the package that builds the mechanism:
 
@@ -99,7 +99,8 @@ Not verified, and to be proven by the package that builds the mechanism:
 - the grammar Galaxy applies to namespaces and names when publishing, and its maximum upload size;
 - the size of a full mirror of the public Galaxy: 4,685 collections were listed on 2026-11-10 (`meta.count` of the collection index); the
   versions and bytes were not counted (H-846);
-- the behaviour of ansible-core 2.17 to 2.21 against Quader, `ansible-galaxy collection download` and `verify`, and `--ignore-certs`;
+- the releases of ansible-core between 2.17.14 and 2.21.6 against Quader (H-864), `ansible-galaxy collection download` and `verify`, and
+  `--ignore-certs`;
 - whether the core accepts a package-less metadata document and a package name with a slash for the role documents (R-ANS-020).
 
 </details>
@@ -244,9 +245,11 @@ the public Galaxy:
   848 KB ([Q-ANS-10](#q-ans-10--the-version-document-leaves-out-the-plugin-listing)). The documentation of the version is a document of its own
   at `docs-blob/` below the version (R-ANS-035), not a member of this one.
   `collection.id` is a stable UUID derived from the repository and the name (the local class), or the upstream's (remote).
-- **Absolute addresses.** `download_url`, every `href` and every pagination link are absolute URLs on `<base>` (the response base URL of
-  the endpoint, R-EP-003) and point to this repository's own routes, never to an upstream or a member, whatever the class. The next
-  link of a list carries the same `limit` and the next `offset`; the last one has `next: null`.
+- **Addresses.** `download_url` and every `href` are absolute URLs on `<base>` (the response base URL of the endpoint, R-EP-003). The
+  four `links` of a list are the same addresses without the origin, `/api/ansible/<projectKey>/<repoKey>/…` after the path `<base>` may
+  have, as the public Galaxy writes them: the one form every ansible-core follows
+  ([Q-ANS-15610](#q-ans-15610--a-page-link-names-no-origin)). All of them point to this repository's own routes, never to an upstream or a
+  member, whatever the class. The next link of a list carries the same `limit` and the next `offset`; the last one has `next: null`.
 - **Limits.** `limit` defaults to 100 and is clamped to 1..100; an `offset` beyond the count returns an empty `data`. A request for an
   unknown collection or version answers 404 in the Galaxy shape (R-ANS-007).
 - **The archive's checks.** The version document answers what the download of its archive would answer: where the malware gate, the
@@ -904,8 +907,9 @@ serves the three role operations of the client, in the `v1` shape:
   lower-case hex digits, so that a role has one name to the patterns and rules. It is served in the form it came. In mode `onlyAllowed` a role of another Quader is allowed by a pattern
   that covers every role (`role/*`); it serves no `v1/roles/<id>/` to read a name from. `<ref>` is the version name (`[A-Za-z0-9._+-]{1,128}`); the owner and role
   parameters follow the grammar `[A-Za-z0-9._-]{1,64}`; anything else is 400 in the `v1` shape.
-- **Translation.** `download_url` of each served version entry is rewritten to the role archive route of this repository and
-  `next_link`/`previous_link` to this repository's address. A version entry whose `download_url` is not an `https` URL on the
+- **Translation.** `download_url` of each served version entry is rewritten to the role archive route of this repository, and the links
+  of a page to this repository's address: `next` and `previous` whole, `next_link` and `previous_link` without the origin, behind which
+  `ansible-galaxy` puts them ([Q-ANS-15610](#q-ans-15610--a-page-link-names-no-origin)). A version entry whose `download_url` is not an `https` URL on the
   upstream's origin or on a host of `remote.extraHosts` (the defaults are the GitHub hosts) is **dropped from the served list** and counted in
   `quader_ansible_role_versions_dropped_total`. A served entry carries no `source`, and a role of a lookup no `github_user` or
   `github_repo`, the two addresses the client falls back to for a version the list lacks
@@ -5829,6 +5833,36 @@ upstream's origin ([Q-ANS-164](#q-ans-164--an-archive-address-is-checked-by-the-
 archive does; the `https` address of an `http` upstream's host is taken without it. **Applied:** `onOrigin` and `roleHostAllowed` of [remote_docs.go](../../../internal/formats/ansible/remote_docs.go). Tests:
 `TestR_ANS_020_ARolesArchiveIsOnTheUpstreamsOriginOrAnExtraHost` (unit), the two integration tests of Q-ANS-41580, whose remotes name no
 further host.
+
+### Q-ANS-15610 · A page link names no origin
+
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands until
+the owner objects. **Built.** R-ANS-004, R-ANS-017, R-ANS-020, R-ANS-022.
+
+Context: Quader wrote every page link as an absolute URL, and ansible-core 2.17.14 did not install a collection of more than 100 versions
+through it. How the clients join `links.next` of a version list and `next_link` of a role's versions, read in `galaxy/api.py`:
+
+| ansible-core | `links.next` | `next_link` |
+|---|---|---|
+| 2.15.8, 2.17.14 | the list's address without its query, its path replaced by the link: an absolute URL gives `https://hosthttps://host/…` | the origin of the server's address, then the link |
+| 2.21.6 | `urljoin(<server's address>, link)`: takes both forms | as 2.17.14 |
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The absolute path with the query, a path of the base URL included (chosen)** | Every supported release resolves it to the right address; the public Galaxy writes it | None found |
+| (b) The absolute URL | Names its host | A release that joins as 2.17.14 stops after 100 versions; a role offers every release only its first 50 |
+| (c) A link relative to the document, `?limit=…&offset=…` | Short | 2.21.6 refuses a link that has no scheme and does not start with `/` |
+
+**Choice:** (a), for the four `links` of a version list in every class and for `next_link` and `previous_link` of a role page; its `next` and
+`previous` stay whole, as the Galaxy's. A remote reads the page's number or offset out of either form, so a Quader over another Quader
+works with both. A Bastion passes the links through as they are.
+
+**Applied:** `HostRelative` and `RenderVersionList` of [galaxydoc.go](../../../internal/formats/ansible/galaxydoc/galaxydoc.go),
+`renderRolePage` of [remote_docs.go](../../../internal/formats/ansible/remote_docs.go). Tests:
+`TestR_ANS_004_EveryClientFollowsTheLinksOfAVersionList` (unit, the two ways to join), the paging tests of `ansibleremote`, and
+`TestAnsibleRemote`, where 2.17.14 installs a version from the third page. Run once by hand on 2027-01-02: both releases installed the newest
+version and one of the last page through a remote (250 versions), a local repository (105) and a virtual one over each, and 2.17.14
+through a remote over another repository of Quader.
 
 ## What this does not cover
 
