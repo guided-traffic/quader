@@ -944,8 +944,8 @@ The worker of the package's tests has no worker on the default queue (`QUADER_JO
 
 The e2e tier is [test/e2e/vuln_*_test.go](../../test/e2e), the sets `vuln` and `vuln-long` of [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh), the profile `vuln` of
 [up.sh](../../deploy/dev/up.sh) with [values-vuln.yaml](../../deploy/dev/values-vuln.yaml), the browser journeys of [web/e2e/vuln](../../web/e2e/vuln) and the jobs `e2e-vuln` of Test and
-Release and of the nightly workflow; [e2e.md](e2e.md#the-vulnerability-tests) describes what it deploys, every test, how to run it and what it found. Decisions Q-VULN-59 and Q-VULN-60,
-gap H-494. Nothing in `internal` changed for it; what it found about the product (a UI contrast defect, fixed, and the case of the findings filter `package` for NuGet IDs) is in [e2e.md](e2e.md#findings-of-the-vulnerability-tests).
+Release and of the nightly workflow; [e2e.md](e2e.md#the-vulnerability-tests) describes what it deploys, every test and how to run it. Decisions Q-VULN-59 and Q-VULN-60,
+gap H-494. Nothing in `internal` changed for it.
 
 
 ## Container images (R-VULN-033 to R-VULN-037, R-VULN-041 to R-VULN-043, R-VULN-048, R-VULN-049)

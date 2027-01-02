@@ -1,16 +1,16 @@
 # The Terraform format
 
 The format `terraform` ([formats/terraform.md](../spec/formats/terraform.md)): the registry protocols of Terraform and OpenTofu. Built is
-the local class with modules (TF-3) and providers (TF-4): the publish of a module archive and of a provider release, discovery on a host
+the local class with modules and providers: the publish of a module archive and of a provider release, discovery on a host
 bound to the repository and by path, the module and provider registry protocols with the download grant on every URL a client fetches
-without its credential, the repository's signing key, delete, restore and the reindex of modules; and the client surface of both (TF-5):
+without its credential, the repository's signing key, delete, restore and the reindex of modules; and the client surface of both:
 the snippets on the bound host, the CI snippet, the bound host in the repository's read, the screens with the signing-key panel and a
-provider's platforms, and the e2e set with three clients; the key rotation (TF-9); the remote class: a remote of a registry
-serves its upstream's providers through the network mirror protocol, each version verified before a zip is fetched (TF-6), and its
+provider's platforms, and the e2e set with three clients; the key rotation; the remote class: a remote of a registry
+serves its upstream's providers through the network mirror protocol, each version verified before a zip is fetched, and its
 upstream's modules, each kept as a stored archive fetched from GitHub, an HTTPS archive or a Git repository over HTTPS, never a
-location handed to a client (TF-7, LO-110, [below](#a-remotes-modules)); and the virtual class (TF-8): one
-address for a team's modules and providers, merged over its members; and a module's README, views, inputs and outputs on its pages (TF-DOC, FC-28, FC-29,
-[below](#a-modules-readme-and-views)). The status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
+location handed to a client ([below](#a-remotes-modules)); and the virtual class: one
+address for a team's modules and providers, merged over its members; and a module's README, views, inputs and outputs on its pages
+([below](#a-modules-readme-and-views)). The format contract is [formats.md](formats.md); the security view is
 [security/terraform.md](../security/terraform.md).
 
 ## What has to be in your head first

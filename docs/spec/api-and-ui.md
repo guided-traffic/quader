@@ -21729,7 +21729,7 @@ members. Code: `web/src/app/features/system/job-table.ts`; the manual page [moni
 
 ### Q-UI-173 · The slowest accepted avatar is measured against the decode deadline and pinned in the performance run
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)**: the area is 1,048,576 pixels, so the table below is the reading before the change and [test-cost.md](../developer/test-cost.md#174-what-the-pictures-of-projects-and-repositories-add-icon-1-2026-12-23) has the one after it. Option (b) was refused because it refuses ordinary photos; that reason ended with the browser that reduces the photo first.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)**: the area is 1,048,576 pixels, so the table below is the reading before the change and [test-cost.md](../developer/test-cost.md#the-slowest-accepted-pictures) has the one after it. Option (b) was refused because it refuses ordinary photos; that reason ended with the browser that reduces the photo first.
 
 Context: finding F-81. The area limit accepts 2048 x 2048 pixels (4,194,304) and a decode is cut off after 5 s (`avatar.DecodeTimeout`), but the only test of the largest accepted area raised the deadline to one minute, because Test and Release run 42409044656 measured 9.7 s for a 2048 x 2048 PNG under the race detector on a throttled runner. Nothing showed that an image the checks accept decodes inside 5 s without the race detector in a CPU-limited pod. The chart gives the pods that serve `/api/v1/` (the `api` and `all` roles) a CPU request of 500m and no CPU limit (`deploy/helm/quader/values.yaml`, `api.resources`); an operator may set one, and a replica decodes two images at a time (`MaxConcurrent`), so under load each decode gets half of what the pod gets.
 
@@ -35315,8 +35315,7 @@ screen's first load). The first runs found nineteen defects in twelve components
 
 **Applied in the spec:** R-UI-173, R-UI-175 (no change of their rules). Code: [states.ts](../../web/e2e/renders/states.ts),
 [screens.ts](../../web/e2e/renders/screens.ts), [seed.ts](../../web/e2e/renders/seed.ts),
-[render.spec.ts](../../web/e2e/renders/render.spec.ts). Docs: [web-ui.md](../developer/web-ui.md#renders-of-every-screen),
-[test-cost.md](../developer/test-cost.md).
+[render.spec.ts](../../web/e2e/renders/render.spec.ts). Docs: [web-ui.md](../developer/web-ui.md#renders-of-every-screen).
 
 ### Q-UI-1233 · A long name in a chip or in a button of a field is cut with an ellipsis, never broken
 
@@ -47307,7 +47306,7 @@ now offers its whole text as its title.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The whole page (`body *`), and a link, an option and a menu item are controls of `label-cut` besides a button, a tab and a chip (chosen) | No part of the page and no control left out | +1.6 s over the English set's 10,301 pictures, +1.15 % of the checks' time, about 0.3 s a leg ([test-cost.md](../developer/test-cost.md#35f-the-checks-clipped-and-label-cut-over-the-whole-page-q-ui-2416-measured-2026-12-19)) |
+| (a) The whole page (`body *`), and a link, an option and a menu item are controls of `label-cut` besides a button, a tab and a chip (chosen) | No part of the page and no control left out | +1.6 s over the English set's 10,301 pictures, +1.15 % of the checks' time, about 0.3 s a leg |
 | (b) The whole page, with buttons, tabs and chips only | Q-UI-2412's controls unchanged | The panel's names and the suggestions' keys stay cut, found by no check |
 | (c) `main`, the dialogs, `header` and `nav` | The landmarks of the top bar and the navigation | The switcher stands in `aside`, before the sidebar's `nav`: the cut that asked for the change stays unfound |
 

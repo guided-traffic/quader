@@ -13370,7 +13370,7 @@ statement `MirrorStatusRead`, which joins `repository_usage`; neither holds a ca
 milliseconds apart, and the runner's fold (R-STOR-003, every `storage.usage.fold_interval`) took the pass's deltas between them. The
 value moved in the database, not between replicas: a second read from `web-a` would have shown the same change. The end-to-end test
 of R-REPO-058 had met the same lag and takes its reference after the fold
-([e2e.md](../developer/e2e.md#findings-of-the-suite), finding 13).
+([e2e.md](../developer/e2e.md#before-you-write-a-case)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|

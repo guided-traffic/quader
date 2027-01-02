@@ -507,7 +507,7 @@ sections; their texts are the files of [guide/](../../internal/formats/npm/guide
 | No credential step for an anonymous reader; the endpoint note only with rules | `TestR_UI_049_AnAnonymousReaderGetsNoCredentialSteps`, `TestR_UI_049_TheEndpointSectionIsForEndpointsWithRules` |
 | Coverage of every class and client, the snippets attached, no credential in code | kit check 8 in `TestR_ARCH_010_Conformance` (the fixture's `OptionNames` `_authToken`, `npmAuthToken`, `QUADER_TOKEN` are the option names a code block may spell) |
 
-When you change behaviour the guide describes (a code, a notice, a default, a client finding of [e2e.md](e2e.md#findings-of-the-npm-tests), a P1
+When you change behaviour the guide describes (a code, a notice, a default, a client finding of [e2e.md](e2e.md#what-the-npm-clients-do), a P1
 operation that ships), change the section in the same change, and add a test for a new fact a test can hold (R-UI-049). Keep sub-headings
 unique across the sections, and keep example names out of the snake_case form of a code (`acme.ui`, not `acme_ui`): the test reads every such word as a code.
 

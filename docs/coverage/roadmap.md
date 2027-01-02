@@ -1967,7 +1967,7 @@ underpowered runner. The scenario's rate stays: it is R-ARCH-027's.
 **Rationale:** On an environment that cannot hold the rate, shedding is the specified behaviour (R-ARCH-005) and the protection
 that keeps the replica alive; dying and wrong answers are what the report run must catch. Run locally with the `web` pods limited to
 250m of CPU: the image before Q-ARCH-240 fails it (P-8: 3,451 failures, the pod `OOMKilled`), the image after passes it (P-8: 270
-served per second, 20,501 shed, no failure, no restart) ([../developer/e2e.md](../developer/e2e.md#findings-of-the-npm-tests)). The development agent revisits this
+served per second, 20,501 shed, no failure, no restart). The development agent revisits this
 with Q-ROAD-9, when the reference environment exists.
 
 **Applied in the roadmap:** none; [perf/k6/npm.js](../../perf/k6/npm.js), [npm_perf_test.go](../../test/e2e/npm_perf_test.go),

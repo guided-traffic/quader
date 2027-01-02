@@ -98,8 +98,8 @@ its own home and truststore (the stand-in's runs used `--user sbtuser` and `USE_
 
 ## The tests and what they cost in CI
 
-Each behaviour once, at the cheapest tier (R-MVN-031). Against [test-cost.md §45](../../developer/test-cost.md#45-what-the-maven-formats-e2e-leg-adds-mvn-11-2026-12-13)
-(the Maven leg as measured [V]); sbt's numbers are estimates [I] that SBT-5 replaces by measured ones.
+Each behaviour once, at the cheapest tier (R-MVN-031). Against
+the Maven leg as measured [V]; sbt's numbers are estimates [I] that SBT-5 replaces by measured ones.
 
 | Tier | sbt [I] | The Maven format today [V] | What every push gains [I] |
 |---|---:|---:|---|
