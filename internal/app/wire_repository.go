@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"github.com/guided-traffic/quader/internal/authz"
 	_ "github.com/guided-traffic/quader/internal/formats/all" // registers every format (R-ARCH-010)
@@ -47,17 +48,25 @@ func (a *App) wireRepository(_ context.Context, in infra, ex exposureArea) (repo
 		// The scanning's hook enqueues a vuln-rescan in the transaction of a change of a repository's scanning inputs (R-VULN-002).
 		// The identity hook ends the repository's service accounts before the row goes (R-AUTH-046, wire_identity.go).
 		// The sync hook moves the syncs' next runs forward when the interval is lowered (R-CUR-027, wire_remote_downloads.go).
-		// The RPM hook takes a change of a local repository's folder depth (formats/rpm.md R-RPM-002, wire_rpm_index.go).
 		// The key hook gives a preset that signs what it serves its first key when it is switched on (Q-REPO-249560, wire_repokeys.go).
-		// The RubyGems hook asks for the index builds a change calls for (formats/rubygems.md R-GEMS-020, wire_rubygems_index.go).
-		Hooks: repository.MultiHooks(authz.NewSettingsHook(in.rec), authz.NewExposureHook(ex.rules), authz.NewPolicyHook(in.changes), ownershipHook(), debRepositoryHook{}, rpmRepositoryHook{},
-			rubygemsRepositoryHook{}, evaluate.NewRepositoryHook(in.queue), repositoryAccountsHook(in), syncIntervalHook{}, presetKeyHook{}),
+		Hooks: repository.MultiHooks(slices.Concat(
+			[]repository.Hooks{authz.NewSettingsHook(in.rec), authz.NewExposureHook(ex.rules), authz.NewPolicyHook(in.changes), ownershipHook()},
+			servingHooks(),
+			[]repository.Hooks{evaluate.NewRepositoryHook(in.queue), repositoryAccountsHook(in), syncIntervalHook{}, presetKeyHook{}},
+		)...),
 	})
 	if err != nil {
 		return repositoryArea{}, err
 	}
 	a.repoSvc.set(svc)
 	return repositoryArea{reader: reader, snapshot: reader, service: svc}, nil
+}
+
+// servingHooks are the repository hooks that queue the builds of what clients read, one per format that builds an index: a replica's
+// service and the reconcile of quader migrate ([reconcileHooks]) run the same ones. Each follows its format's data port (debHook, rpmHook,
+// rubygemsHook). RPM's also takes a change of a local repository's folder depth (formats/rpm.md R-RPM-002).
+func servingHooks() []repository.Hooks {
+	return []repository.Hooks{debRepositoryHook{}, rpmRepositoryHook{}, rubygemsRepositoryHook{}}
 }
 
 // updateRepoLabels hands the repositories of a rebuilt snapshot, in creation order, to the metrics label cap.

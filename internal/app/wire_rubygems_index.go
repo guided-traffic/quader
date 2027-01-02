@@ -156,6 +156,21 @@ func bindRubyGemsHooks(s *rubygemsdata.Store) {
 	})
 }
 
+// bindMigrationRubyGemsHooks is bindMigrationRPMHooks for RubyGems (R-GEMS-020). It registers no hook of a new repository: a preset the
+// reconcile creates is switched off and listed by no virtual repository, so nothing reads a build of it.
+func bindMigrationRubyGemsHooks(db meta.Runner) error {
+	if rubygemsHook.store.Load() != nil {
+		return nil
+	}
+	s, err := rubygemsdata.New(rubygemsdata.Options{DB: db})
+	if err != nil {
+		return fmt.Errorf("formats: the RubyGems hook of the migration: %w", err)
+	}
+	s.BindBuilds(rubygemsdata.Builds{Jobs: jobs.DeclaredQueue{}})
+	rubygemsHook.store.CompareAndSwap(nil, s)
+	return nil
+}
+
 // rubygemsRepositoryHook enqueues the builds a change of a RubyGems repository's settings calls for, in its transaction: its own, for a
 // virtual repository (its members, pin rules, patterns) and a remote (its delivery mode), and those of the virtual repositories that
 // contain it; none for a change that leaves what the repository serves (repository.ServingChanged).

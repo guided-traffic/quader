@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -108,8 +109,8 @@ func UpstreamStep(cfg *config.Config, cat *catalog.Registry, instance string, lo
 // declares removed (Q-REPO-490). The writers are the ones a replica uses, over the runner's one connection: the repository service
 // with the actor system:catalog, the change log that notes repo_config, the invalidation of a remote whose upstream moved
 // (R-REPO-011), Debian's hook of removed upstream keys (bindMigrationDebHooks), the repository hooks that journal a changed level, build
-// the Debian virtual repositories over a changed preset and scan a preset with a new address again, and the declared kinds of a retired repository's purge
-// and a removed one's deletion ([migrateJobs]). It contacts no upstream. A catalog that declares a key the project holds as a repository of another format fails the run and writes nothing (step 6).
+// the virtual repositories over a changed preset and scan a preset with a new address again ([reconcileHooks]), and the declared kinds of a
+// retired repository's purge and a removed one's deletion ([migrateJobs]). It contacts no upstream. A catalog that declares a key the project holds as a repository of another format fails the run and writes nothing (step 6).
 func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, changes *cluster.Changes, recorder audit.Recorder,
 	cfg *config.Config, cat *catalog.Registry, log *slog.Logger,
 ) error {
@@ -117,9 +118,7 @@ func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, change
 		Runner: s, Catalog: cat, Recorder: recorder, Notifier: changes, Log: log, PublicAvailable: func() bool { return false },
 		Jobs:        migrateJobs{repository.UpstreamPurgeKind.Name(): repository.UpstreamPurgeKind, repository.DeleteKind.Name(): repository.DeleteKind},
 		DeleteBatch: cfg.Storage.Delete.BatchSize, MalwareEnabled: cfg.Malware.Enabled,
-		// The hooks of a replica's service (wireRepository) that the reconcile's updates call for, their jobs as declared kinds. The hooks of a
-		// removal run with the deletion job, on a replica.
-		Hooks: repository.MultiHooks(authz.NewSettingsHook(recorder), debRepositoryHook{}, evaluate.NewRepositoryHook(jobs.DeclaredQueue{})),
+		Hooks: repository.MultiHooks(reconcileHooks(recorder)...),
 	})
 	if err != nil {
 		return err
@@ -134,7 +133,7 @@ func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, change
 	if err != nil {
 		return err
 	}
-	if err := bindMigrationDebHooks(s, recorder); err != nil {
+	if err := errors.Join(bindMigrationDebHooks(s, recorder), bindMigrationRPMHooks(s, recorder), bindMigrationRubyGemsHooks(s)); err != nil {
 		return err
 	}
 	svc.BindSectionAllower(allowsSection(rs)) // a preset's repository is created with the sections the preset carries
@@ -164,6 +163,12 @@ func ReconcileUpstream(ctx context.Context, s *postgres.MigrationSession, change
 		log.Info("well-known repositories changed while the reconcile ran; the next quader migrate brings them in step", "repositories", res.Deferred)
 	}
 	return applyUpstreamAccounts(ctx, s, svc, cfg, log)
+}
+
+// reconcileHooks are the hooks of a replica's service (wireRepository) that the reconcile's updates call for, their jobs as declared kinds.
+// One that fails fails the reconcile. The hooks of a removal run with the deletion job, on a replica.
+func reconcileHooks(recorder audit.Recorder) []repository.Hooks {
+	return slices.Concat([]repository.Hooks{authz.NewSettingsHook(recorder)}, servingHooks(), []repository.Hooks{evaluate.NewRepositoryHook(jobs.DeclaredQueue{})})
 }
 
 // migrateJobs are the kinds quader migrate enqueues, by name: the purge of a retired preset and the deletion of a removed system

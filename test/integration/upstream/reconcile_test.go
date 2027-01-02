@@ -329,6 +329,43 @@ func TestR_REPO_067_Reconcile(t *testing.T) {
 		}
 	})
 
+	for _, c := range []struct {
+		rule, format, preset string
+		change               func(*testing.T, *catalog.UpstreamPreset)
+	}{
+		{"R-RPM-021 a key an RPM preset drops", "rpm", "rocky", func(t *testing.T, p *catalog.UpstreamPreset) { p.Settings = firstKey(t, p.Settings) }},
+		{"R-GEMS-020 a new address of the RubyGems preset", "rubygems", "rubygems", func(_ *testing.T, p *catalog.UpstreamPreset) { p.URL = "https://gems.example.org" }},
+	} {
+		t.Run("R-REPO-067 "+c.rule+" builds the virtual repository that lists the preset once", func(t *testing.T) {
+			f := f.at(t)
+			f.listVirtual("web", c.format+"-all", c.format, c.preset)
+			virtual := f.e.Number(`SELECT virtual_id FROM virtual_members WHERE member_id = $1`, f.id(c.preset))
+			queued := func() int64 {
+				return f.e.Number(`SELECT count(*) FROM job WHERE kind = $1 AND dedup_key = 'index:' || $2::bigint`, c.format+"-index", virtual)
+			}
+			if err := reconcile(t, f.e, nil); err != nil || queued() != 0 {
+				t.Fatalf("a run that changes nothing: err %v, %d jobs", err, queued())
+			}
+			changed := catalogWith(t, func(_ catalog.ID, ps []catalog.UpstreamPreset) []catalog.UpstreamPreset {
+				for i := range ps {
+					if ps[i].ID == c.preset {
+						c.change(t, &ps[i])
+					}
+				}
+				return ps
+			})
+			// The second change, back to the catalog of the binary, finds the build of the first still waiting.
+			for run, cat := range []*catalog.Registry{changed, nil} {
+				if err := reconcile(t, f.e, cat); err != nil {
+					t.Fatal(err)
+				}
+				if n := queued(); n != 1 {
+					t.Errorf("after change %d, %d jobs build the virtual repository, want 1", run+1, n)
+				}
+			}
+		})
+	}
+
 	t.Run("R-REPO-067 R-AUTHZ-031 a level the product narrows again is journaled", func(t *testing.T) {
 		f := f.at(t)
 		f.e.Exec(`UPDATE repositories SET visibility_artifacts = 'internal' WHERE id = $1`, f.id("scanner-trivy"))

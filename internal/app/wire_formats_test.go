@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -91,7 +93,8 @@ func TestR_ARCH_009_AMissingDataPortBindingIsAStartupError(t *testing.T) {
 // TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess: the data ports `quader migrate` composes to drop a remote's documents
 // (migrationDocuments, Q-REPO-720) hold no key ring; the creation hooks of the signing keys, Terraform and Ollama, Debian's, RPM's
 // and RubyGems' hooks keep following the ports a replica bound (bindProcessHooks), so a repository with keys that the same run creates
-// after the drop is created as before. Milliseconds; ports over a runner that runs nothing.
+// after the drop is created as before. The reconcile's own bindings of the last three leave a replica's ports too. Milliseconds; ports over
+// a runner that runs nothing.
 func TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess(t *testing.T) {
 	compose := func() (map[formats.ID]any, *repokeys.Custody) {
 		t.Helper()
@@ -115,9 +118,27 @@ func TestR_REPO_067_PortsComposedForATaskTakeOverNoHookOfTheProcess(t *testing.T
 		t.Fatalf("the hooks follow %v, want the bound ports and custody", bound)
 	}
 	compose() // as migrationDocuments does
+	if err := errors.Join(bindMigrationDebHooks(noRunner{}, audit.Nop{}), bindMigrationRPMHooks(noRunner{}, audit.Nop{}), bindMigrationRubyGemsHooks(noRunner{})); err != nil {
+		t.Fatal(err)
+	}
 	for i, got := range followed() {
 		if got != bound[i] { // the same pointer, not an equal value
 			t.Errorf("a composition for a task took over hook %d: %p, want %p", i, got, bound[i])
+		}
+	}
+}
+
+// TestR_REPO_067_TheReconcileRunsEveryHookThatBuildsWhatClientsRead: the reconcile of `quader migrate` runs each of the hooks a replica's
+// repository service queues the builds of an index with. Microseconds; no data.
+func TestR_REPO_067_TheReconcileRunsEveryHookThatBuildsWhatClientsRead(t *testing.T) {
+	serving := servingHooks()
+	if len(serving) == 0 {
+		t.Fatal("no hook builds what clients read")
+	}
+	held := reconcileHooks(audit.Nop{})
+	for _, h := range serving {
+		if !slices.Contains(held, h) {
+			t.Errorf("the reconcile does not run %T", h)
 		}
 	}
 }

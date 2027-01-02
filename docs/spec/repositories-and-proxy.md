@@ -2640,8 +2640,9 @@ management API above). It decides from what is stored when it holds the rows it 
    [Q-REPO-390](#q-repo-390--the-reconcile-compares-the-address-and-a-system-repositorys-fixed-members-the-refusals-keep-the-rest)):
    they are written to the declaration's in one update that raises `config_version`, invalidates the repository's metadata and negative
    entries as a change of the `url` does (R-REPO-011), and records `repository.updated` with `reason: catalog`. A key the catalog drops
-   ends like one an administrator removes ([formats/debian.md](formats/debian.md) R-DEB-020), and the virtual Debian repositories that list
-   the preset are built again (R-DEB-026). A new `url` has what the preset's repository holds scanned again
+   ends like one an administrator removes ([formats/debian.md](formats/debian.md) R-DEB-020), and the virtual Debian, RPM and
+   RubyGems repositories that list the preset are built again (R-DEB-026, R-RPM-021, R-GEMS-020;
+   [Q-REPO-249700](#q-repo-249700--the-reconcile-queues-the-builds-over-a-changed-preset-for-every-format-that-builds-an-index)). A new `url` has what the preset's repository holds scanned again
    ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002); a level that is narrowed is journaled as `authz.settings.changed`
    ([authorization.md](authorization.md) R-AUTHZ-031). When the hosts that
    receive a credential change (the origin of the `url`, or the `extraHosts` entries with `sendCredentials: true`) and an account
@@ -2662,7 +2663,8 @@ management API above). It decides from what is stored when it holds the rows it 
    qualified name and carry no key to the row, stay as every deleted repository's do.
    **A preset repository, not retired yet**, is retired
    ([Q-REPO-376](#q-repo-376--a-preset-the-product-no-longer-offers-leaves-a-tombstone-without-content)): `retired_at` set,
-   `disabled: true` with `repository.disabled` and `reason: retired` (journaled, R-AUTHZ-031; also when it was off already), and the job
+   `disabled: true` with `repository.disabled` and `reason: retired` (journaled, R-AUTHZ-031; also when it was off already), the virtual
+   repositories that list one that was on built again as in step 2, and the job
    `upstream-purge` enqueued that removes its items in batches and then the content rows of every other table
    ([Q-REPO-391](#q-repo-391--the-purge-of-a-retired-repository-is-a-function-of-the-schema-held-to-its-foreign-keys-by-a-test)): its
    cache entries, URL mappings and invalidations, the format's rows, as the deletion job of R-REPO-013 does without removing the
@@ -19851,6 +19853,27 @@ A copy leaves its source out of the check by the priority the exposure set was r
 target that commits between the start of a copy and its check counts as it stands at the check.
 
 **Choice:** (a). **Applied in the spec:** R-REPO-022, R-REPO-048.
+
+### Q-REPO-249700 · The reconcile queues the builds over a changed preset for every format that builds an index
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-RECONCILEHOOKS-1) — it stands until the owner objects. R-REPO-067.
+Built: `servingHooks` of [wire_repository.go](../../internal/app/wire_repository.go), `reconcileHooks` and the bindings of
+[migrate_declared.go](../../internal/app/migrate_declared.go). Tests: `TestR_REPO_067_Reconcile` (integration, `upstream`),
+`TestR_REPO_067_TheReconcileRunsEveryHookThatBuildsWhatClientsRead` (`internal/app`).
+
+Context: a virtual Debian, RPM or RubyGems repository serves an index built from its members. A release that gives a preset another
+address, other hosts or other keys changes a member of every virtual repository that lists it.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The reconcile runs the hooks a replica runs (chosen)** | One list for both, so a further format's hook is in both | The migration writes rows of jobs for three formats |
+| (b) Debian's only, and the page says so | Nothing to build | What a client reads after an upgrade depends on the format |
+| (c) Every start of a worker builds all virtual repositories over presets | No hook in the migration | Work at each start for a few releases a year |
+
+Each hook has its format's data port over the migration's session and writes rows of `job` there: a build that waits is not queued twice, no
+upstream is contacted and no file is written. A hook that fails fails the reconcile, and `quader migrate` with it, as every write of it does.
+
+**Choice:** (a). **Applied in the spec:** R-REPO-067.
 
 ## What this does not cover
 

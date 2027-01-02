@@ -19,6 +19,7 @@ import (
 	rpmformat "github.com/guided-traffic/quader/internal/formats/rpm"
 	"github.com/guided-traffic/quader/internal/formats/rpm/rows"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/repokeys"
@@ -202,6 +203,21 @@ func (x rpmIndex) MaxWait() time.Duration { return x.max }
 // are built once per process while a process may compose several replicas (the integration tests do): the hook follows the port of the
 // replica composed last, which writes to the same database wherever the replicas share one.
 var rpmHook struct{ store atomic.Pointer[rpmdata.Store] }
+
+// bindMigrationRPMHooks makes the repository hook follow a data port over the session of `quader migrate`, whose reconcile changes the
+// presets a virtual repository lists (R-REPO-067, R-RPM-021): it writes the rows of the declared job (jobs.DeclaredQueue), which the
+// first worker finds by polling, and holds no blob store and no keys. A process that runs a replica keeps the replica's.
+func bindMigrationRPMHooks(db meta.Runner, rec audit.Recorder) error {
+	if rpmHook.store.Load() != nil {
+		return nil
+	}
+	s, err := rpmdata.New(rpmdata.Options{DB: db, Recorder: rec, Jobs: jobs.DeclaredQueue{}})
+	if err != nil {
+		return fmt.Errorf("formats: the RPM hook of the migration: %w", err)
+	}
+	rpmHook.store.CompareAndSwap(nil, s)
+	return nil
+}
 
 // rpmRepositoryHook takes a change of an RPM repository in the transaction of the update. A change of a local repository's folder depth
 // (formats/rpm.md R-RPM-002, Q-RPM-45): the data port checks the stored packages against the new depth, refusing the update with 409

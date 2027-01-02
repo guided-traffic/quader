@@ -16372,3 +16372,14 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `vulnfindings` | `TestR_VULN_011_AFindingDetectedAgainWhileItsVersionIsDeletedEndsResolved`, three cases on one stack | 1 s, 0.3 s of it past the stack | three versions, three findings, one wheel of a few hundred bytes | the `integration` leg 1 s |
 
 With 25 formats the same: a removal's evaluation is every format's.
+
+## 1113. What the cases of a changed RPM and RubyGems preset add (SRF-RECONCILEHOOKS-1, 2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `upstream` | two subtests of `TestR_REPO_067_Reconcile`: one virtual repository over a preset each, three runs of the reconcile | 0.6 s | two rows of repositories, two of members | the `integration` leg 1 s |
+| Unit, `internal/app` | the reconcile's hooks beside a replica's | under 0.01 s | none | none measurable |
+
+With 25 formats: a format whose virtual repository serves a built index adds one line to the table of the subtests.
