@@ -7733,7 +7733,8 @@ Context: an index names up to 1,000 manifests. A list shows of them what one pla
 - The size, the number of platforms and the number held are summed by the statement over all children, never over the listed ones.
 - What the version page reads of the manifests (blobs, configurations, chart files) is asked for in bytes first and charged to the
   request's memory until its answer is written; a request the replica has no room for gets the answer of
-  [architecture.md](../architecture.md) R-ARCH-005, step 4.
+  [architecture.md](../architecture.md) R-ARCH-005, step 4. A job that renders pages charges each page to a step of its run and gives it
+  back with the page (`chainRenderer.Get`, `liveBadge`).
 - An earlier image of a tag (R-OCI-058) names at most 100 platforms, with the number of the others.
 - The signature answers of a version (R-SIG-063) cover the platforms listed, and the page says so; the signature gate decides each pull by
   its digest and knows no such bound.

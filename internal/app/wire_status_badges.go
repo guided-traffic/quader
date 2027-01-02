@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/statusbadge"
 	badgestore "github.com/guided-traffic/quader/internal/statusbadge/store"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The status badges of public packages (api-and-ui.md R-API-087): the store of the kept pictures (00170, 00354, 00391), the replica's cache
@@ -161,11 +162,14 @@ func badgeChanges(kept []badgestore.Kept, read func(badgestore.Kept) ([]statusba
 
 // liveBadge asks the address in process on its endpoint with the job's sink (v1.WithBadgeSink): the states the anonymous reads answer
 // there now, none for an address that names nothing public there and for an endpoint that is not configured any more or serves no badge.
+// Each address is a step of the run: what its read charges is given back with its states.
 func liveBadge(ctx context.Context, readers map[string]http.Handler, k badgestore.Kept) ([]statusbadge.State, error) {
 	h, ok := readers[k.Endpoint]
 	if !ok {
 		return nil, nil
 	}
+	ctx, end := workmem.Scope(ctx)
+	defer end()
 	var states []statusbadge.State
 	req, err := http.NewRequestWithContext(v1.WithBadgeSink(ctx, &states), http.MethodGet, v1.BadgeTarget(k.Project, k.Repository, k.Subject, k.Version), nil)
 	if err != nil {

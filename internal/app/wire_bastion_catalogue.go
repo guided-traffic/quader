@@ -27,6 +27,7 @@ import (
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages/readme"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The builder of the Bastions' public catalogues (bastion.md R-BAS-104 to R-BAS-108; W-35's package P6): the worker's job
@@ -295,6 +296,7 @@ type chainRenderer struct{ h http.Handler }
 // Get implements catalogue.Renderer. The request carries the registration, so that every decision of the render is bounded by what
 // it distributes (authorization.md R-AUTHZ-043, bastion.md Q-BAS-523): the anonymous subject of the render is the one of a forward
 // through that Bastion. The catalogue keeps the answer until the next change, so it is computed now (caller.WithKeptAnswer).
+// Each render is a step of the run: what a page charges is given back with its answer.
 func (c chainRenderer) Get(ctx context.Context, bastion, base, target string) (catalogue.Answer, error) {
 	u, err := url.Parse(base)
 	if err != nil || u.Host == "" {
@@ -303,6 +305,8 @@ func (c chainRenderer) Get(ctx context.Context, bastion, base, target string) (c
 	if bastion == "" {
 		return catalogue.Answer{}, errors.New("the public catalogue: a render without its Bastion")
 	}
+	ctx, end := workmem.Scope(ctx)
+	defer end()
 	req, err := http.NewRequestWithContext(caller.WithKeptAnswer(caller.WithBastion(ctx, bastion)), http.MethodGet, target, nil)
 	if err != nil {
 		return catalogue.Answer{}, err

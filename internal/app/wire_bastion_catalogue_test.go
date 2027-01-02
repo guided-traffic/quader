@@ -16,9 +16,11 @@ import (
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The trigger of the public catalogue's builder (bastion.md R-BAS-105) without a database or a queue: what it enqueues when its replica
@@ -63,6 +65,31 @@ func TestR_BAS_104_TheBuildersReadsAreComputedNow(t *testing.T) {
 	}
 	if caller.KeptAnswer(context.Background()) {
 		t.Fatal("a request without the mark is computed now")
+	}
+}
+
+// TestR_ARCH_005_ARenderIsAStepOfTheBuildersRun: what a page of the catalogue charges to the replica's memory is given back with its
+// answer, so that a run charges the page it renders and no sum of its pages. Microseconds, no data.
+func TestR_ARCH_005_ARenderIsAStepOfTheBuildersRun(t *testing.T) {
+	const page = 1 << 20
+	c := chainRenderer{h: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := workmem.Hold(r.Context(), page); err != nil {
+			t.Error(err)
+		}
+		_, _ = w.Write([]byte("{}"))
+	})}
+	job := &formattest.JobLedger{}
+	for range 2 {
+		got, err := c.Get(job.In(t.Context()), "b1", "https://packages.example.com", "/api/v1/formats")
+		if err != nil || string(got.Body) != "{}" {
+			t.Fatalf("the render answered %q, %v", got.Body, err)
+		}
+		if _, held := job.Now(); held != 0 {
+			t.Errorf("the run holds %d bytes after a render, want none", held)
+		}
+	}
+	if job.Most != page {
+		t.Errorf("the run held at most %d bytes, want one page's %d", job.Most, page)
 	}
 }
 

@@ -21731,8 +21731,8 @@ nothing there waits for a client, and a job may hold much for minutes.
 - **A run's ticket is a fetch's** (Q-ARCH-1566): no admission charge, a wait of up to 30 s, one at a time past the free share. It ends with
   the run, on success, failure and panic alike.
 - **A step gives back its own charges.** A pass or a reindex reads thousands of documents in one run, and what a reader hands out stays
-  charged until its ticket ends. So each request of a mirror's window, each archive of a reindex and each check of a signature holds a
-  part of the run's ticket (`workmem.Scope`), which ends with the step or, at the latest, with the run. A part is a ticket of its own and
+  charged until its ticket ends. So each request of a mirror's window, each archive of a reindex, each check of a signature and
+  each page a job renders holds a part of the run's ticket (`workmem.Scope`), which ends with the step or, at the latest, with the run. A part is a ticket of its own and
   not a list of charges in the run's: the parallel steps of one run then go past the free share one after the other, and the pass is free
   again between them for another job.
 - **What a step hands out is charged until the work asks for the next.** The answer of a request, a document or an artifact read back

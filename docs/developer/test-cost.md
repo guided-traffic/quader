@@ -16754,6 +16754,7 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 |---|---|---|---|---|
 | Integration, `oci` | `TestR_OCI_031_AListReadsTheFirstPlatformOfAnIndex`, `TestR_OCI_031_APageReadsABoundedNumberOfPlatforms` | below 1 s | two indexes of three and of six children, rows of bytes | its own area |
 | Unit, `internal/formats/oci` | `TestR_OCI_031_AnIndexOfMorePlatformsThanThePageReadsSaysHowMany` | milliseconds | 105 rows of the store's twin | none measurable |
+| Unit, `internal/app` | `TestR_ARCH_005_ARenderIsAStepOfTheBuildersRun`, `TestR_ARCH_005_AnAddressIsAStepOfTheBadgesRun` | milliseconds | none | none measurable |
 | Web unit | one case of `package-version.spec.ts` and one of `signature-gate.spec.ts` | below 0.2 s | fixtures of the fake API | none measurable |
 | Render | the screen `package-version-oci-facts-many` | the time of one screen | an answer changed in the browser | none: a part of the renders a change of the page starts |
 

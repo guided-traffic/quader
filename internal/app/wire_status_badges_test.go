@@ -3,10 +3,13 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"net/http"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/statusbadge"
 	badgestore "github.com/guided-traffic/quader/internal/statusbadge/store"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // TestR_API_087_TheJobWritesOnlyWhatMoved: a run of status-badges rewrites a kept address whose states moved, deletes one that names
@@ -50,5 +53,30 @@ func TestR_API_087_AReleaseThatDrawsAnotherPictureReplacesTheKeptOnes(t *testing
 	_, now := badgestore.Render(states)
 	if changes, _ := badgeChanges([]badgestore.Kept{{Key: old.Key, Fingerprint: now}}, read); len(changes) != 0 {
 		t.Errorf("a row of this drawing is written again: %+v", changes)
+	}
+}
+
+// TestR_ARCH_005_AnAddressIsAStepOfTheBadgesRun: what the read of one address charges to the replica's memory is given back with its
+// states, so that a run charges the address it reads and no sum of its addresses. Microseconds, no data.
+func TestR_ARCH_005_AnAddressIsAStepOfTheBadgesRun(t *testing.T) {
+	const page = 1 << 20
+	readers := map[string]http.Handler{"default": http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := workmem.Hold(r.Context(), page); err != nil {
+			t.Error(err)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})}
+	job := &formattest.JobLedger{}
+	for _, subject := range []string{"one", "two"} {
+		k := badgestore.Kept{Key: badgestore.Key{Endpoint: "default", RepoID: 1, Subject: subject}, Project: "team", Repository: "images"}
+		if _, err := liveBadge(job.In(t.Context()), readers, k); err != nil {
+			t.Fatal(err)
+		}
+		if _, held := job.Now(); held != 0 {
+			t.Errorf("the run holds %d bytes after the address %s, want none", held, subject)
+		}
+	}
+	if job.Most != page {
+		t.Errorf("the run held at most %d bytes, want one address's %d", job.Most, page)
 	}
 }

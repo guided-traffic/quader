@@ -2099,7 +2099,8 @@ Context: a manifest may name any number of text layers. A model carries up to fi
 
 - The parameters, which the page decodes into its table, are read first where they stand behind the bound.
 - The bytes read, the text made of them and the values of the parameters are charged to the request's memory guard before they are read,
-  and stay charged until the request ends. A replica without room answers as for the manifest.
+  and stay charged until the request ends, or the step of a job that renders the page. A replica without room answers as for the
+  manifest.
 - `moreTexts` is a fact of the manifest, as `moreLayers` is. The page says it in one sentence that leads to the tab **Files**.
 - The copy another repository lends (api-and-ui.md Q-UI-2413) is read by the same function.
 
