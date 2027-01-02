@@ -38,7 +38,8 @@ failovers under npm load, in [Drain and failover under npm load](#drain-and-fail
   build their fixtures (`buildUpgradeFixture`) on the release the upgrade starts from, which has projects (every release
   named Quader has them).
 - **A failing test here is a finding.** When a criterion fails because of the product, the test stays red
-  and [Findings of the suite](#findings-of-the-suite) says what was measured. No threshold is moved to make it pass.
+  and its message says what was measured. No threshold is moved to make it pass. What a case can rely on, and what it must not, is
+  [below](#before-you-write-a-case).
 
 ## Layout
 
@@ -245,7 +246,7 @@ no host install and no host port is involved. `e2e.sh` refuses a `K6_IMAGE` whos
 
 `VERSION` defaults to `dev`, or to a `v0.*` tag on `HEAD`. The binary refuses a version that is
 neither `v<major>.<minor>.<patch>` nor `dev`: with a commit hash the replicas would wait for the schema forever and never
-become ready, and it now logs an ERROR at start saying so ([Findings of the suite](#findings-of-the-suite)).
+become ready; it logs an ERROR at start that names the version and the way out (`TestCheckBinaryVersion`).
 
 Output: the machine-readable report is `.out/test-e2e.json` (`QUADER_E2E_REPORT=<file below .out/>` names another one; the nightly job `e2e-backup` writes the drill of `backup-pitr` to `.out/test-e2e-backup-pitr.json`) (`go test -json`, test names carry the
 requirement IDs), the artifacts are in `.out/e2e/`: per k6 run the console log (one line per request:
@@ -888,7 +889,7 @@ Subtest names carry the requirement IDs and the criterion, as the M0 tests do.
 |---|---|
 | `api` | an HTTP client of the edge that sends a new connection per request (so the scatter profile's round robin shows in `X-Quader-Replica`), with a Bearer token or a cookie jar and the CSRF header; `rt` routes names to the edge's published port, to a port-forward for the test IdP's Service name and, for the per-address tests, to the `api` pods in turn. A first publish answered `503 shadow_check_unavailable` is sent again after its `Retry-After` (at most 10 s), twice at most, as npm's fetch layer retries a 503 (`sendDecided`); nothing was stored |
 | `adminToken` | `quader admin service-account create e2e-admin --admin` and `quader admin token create` through `kubectl exec` into a worker pod: the bootstrap of a fresh installation. The account stays between runs, every run mints a token with `--replace`, which revokes the one of the run before (a second set on the same cluster, a restored database) |
-| `adminAPI`, `withPacedWrites` | the client of that token, which every set's setup and most tests share. It waits out the token's write class of R-API-016 (burst 50, then 10 a second): a `429` whose `RateLimit-Policy` names `"write"` is sent again after its `Retry-After`, five times at most; any other `429` is returned. A setup sends its writes as fast as the host runs, and on an idle host of 20 cores the set `vuln` met the class (`create service account e2e-nuget: 429 rate_limited`, 2026-11-20); no test asserts that token's `429` (the write class is tested with tokens of their own, E1.8, E1.11). The set `vuln` waited a fixed 6 s after its setup for an empty window, and `pacedSATokens` had its own loop; both are gone |
+| `adminAPI`, `withPacedWrites` | the client of that token, which every set's setup and most tests share. It waits out the token's write class of R-API-016 (burst 50, then 10 a second): a `429` whose `RateLimit-Policy` names `"write"` is sent again after its `Retry-After`, five times at most; any other `429` is returned. A setup sends its writes as fast as the host runs, and an idle host of 20 cores meets the class; no test asserts that token's `429` (the write class is tested with tokens of their own, E1.8, E1.11). |
 | `browser.oidcLogin` | the authorization code flow with PKCE: GET `/auth/oidc/keycloak/start`, the redirects followed by hand, the IdP's login form (found by its form id) posted with the user's password from the Secret `quader-keycloak`, the callback, the redirect into the UI. The trace records every hop and the answers of the start and the callback, so a test sees on which replicas they ran. It is an HTTP client, not a browser ([Q-AUTH-79](../spec/identity-and-authentication.md#q-auth-79--how-the-end-to-end-tests-drive-the-browser-login-of-e11-and-disable-the-local-administrator)) |
 | `apiForwards`, `packagesForwards` | a `kubectl port-forward` to every ready `api` or `packages` pod; a client that sends its requests to them in turn reaches the three replicas without the edge, from the address 127.0.0.1, a bucket of its own for the per-address limits of R-AUTH-038. Every test that exceeds such a limit uses it, so the edge address (the host, which every other test shares) keeps its budget. A forward is supervised: `kubectl port-forward` ends for good on the first connection through it that fails upstream (`lost connection to pod`) or when its stream to the kubelet breaks, (measured: a client that resets a connection through the forward, or a refused connection inside the pod, makes `kubectl` print `error: lost connection to pod` and exit; the listener is then gone for the next client), so the harness starts it again on the same local port, writes the end and its stderr to `.out/e2e/portforward-*.log`, and a client that finds the port closed in between (connection refused, nothing of its request sent) waits up to 30 s for the new process, then fails with that stderr. A request through one pod's forward that ends in a transport error is repeated over a new forward, twice at most, each repeat logged: a read by `getOverForward` or `safeOverForward` (GET, HEAD, conditional, Range), an idempotent write by `writeOverForward` (a PATCH with a JSON merge patch, R-API-013, or a PUT). The first attempt of a write may have been applied before the reset, so after a repeat `writeOverForward` reads the resource back and fails unless it shows the state the write sets (`ctlretry.StateShown`); a repeat answered 412 because the first attempt changed the ETag is accepted when the state is shown, and the resource read back is the answer. POST and DELETE are never repeated by these helpers, and a test that counts requests (the rate limits) sends once. A client bound to the parent test fails the parent when a subtest uses it: rebind it with `api.as(t)` (`replicaClients.as`) |
 | `withValkeyStopped` | `valkey-stop.sh`, the criterion, `valkey-start.sh` (also after a failure) |
@@ -901,10 +902,10 @@ forward for the whole process, so a drain or a busy API server that breaks the f
 in flight (the cleanup of `TestVulnLong_R_VULN_004_FullSyncDrainedMidRun` hit it), and a single connection through a
 forward can end without an answer on a quiet cluster too (the setup of the `vuln` set lost a publish to the npm stub with
 `EOF`, and a readiness ping through a packages pod's forward with `connection reset by peer`,
-each failing every test of the set). The commonest way a forward ended was the clients' own TLS close:
-a close_notify that reached a server's socket before the server closed it made the socket end in a reset, and kubectl
+each failing every test of the set). A client's own TLS close can end a forward too:
+a close_notify that reaches a server's socket before the server closed it makes the socket end in a reset, and kubectl
 ends the whole forward on a reset of any one connection. Every harness client that may go through a forward therefore
-closes its connections without close_notify (`quietTLS`, item 16 of the [findings](#findings-of-the-suite)). A call that failed on the transport (a reset, an end of
+closes its connections without close_notify (`quietTLS`, [Q-HA-303](../spec/ha-and-helm.md#q-ha-303--the-harness-clients-close-their-tls-connections-without-close_notify-so-a-closing-connection-does-not-end-a-kubectl-port-forward)). A call that failed on the transport (a reset, an end of
 stream, a refused connection; never an HTTP status) therefore goes to a new forward, at most twice per call
 (`overForward` in [m1_env_test.go](../../test/e2e/m1_env_test.go)): `forward.renew` ends a kubectl process that is
 still the one the call started on, waits up to 30 s for the next one to listen on the same port, and the call goes out
@@ -941,10 +942,9 @@ token (R-API-016: the read class admits 200 requests per 4 s, the write class 50
 the answers name them in `RateLimit-Policy`. The dev profile raises only the anonymous class,
 which no M1 test uses: the read and write classes are tested with tokens, the anonymous class has its bound in
 `test/integration/api`. A test that spends a budget mints its own tokens and keeps each token within one window's budget. A
-sleep between requests is a poor substitute: the 150 ms that R-API-052 slept covered only its patches, so on a fast cluster its
-writes and those of R-API-014 (59 on one token) fit into one window, and two of five runs got a 429. The write cases of E1.11
+sleep between requests is a poor substitute: a fast cluster fits the writes into one window. The write cases of E1.11
 (R-API-014 with 18 writes, R-API-052 with 41) therefore each have a token of their own under `withWriteBudget`; run on the dev
-cluster on 2026-11-02 after the fix wave of phase 4, `make e2e SET=access-long` is green, 56 tests and subtests in 14 min 27 s
+cluster on 2026-11-02, `make e2e SET=access-long` is green, 56 tests and subtests in 14 min 27 s
 (E1.1 153 s, E1.11 310 s and its journeys 77 s, E1.13 295 s), with no write refused. The 100 browser
 logins of R-AUTH-042 stay under the flow-start limit of the host's address, which counts per address and minute, not per token:
 one starts every 66 s / `auth.rate_limit.starts_per_address` at most, the value read from the release's ConfigMap
@@ -957,33 +957,22 @@ none). At the default of 30 that is 2.2 s a login; the leg `access-long` install
 | E1.8 | `TestE1_08RateLimits` | R-API-016: 400 reads with one token get `429` with `Retry-After`, `rate_limited` and the `RateLimit` fields of class `read` after the burst of 200, a second token is not slowed; the write class likewise at 50, and a token whose write budget is gone still reads. R-ARCH-034: 1000 requests with one token round robin over three replicas are admitted 200 times, not three bursts, by all three, and the same on one replica (the burst starts once the edge reaches all three, and is repeated once with a new token when the edge lost one during it); with Valkey stopped the same bound holds (each replica's share, `quader_ratelimit_fallback{limiter="api_read"}` is 1 on all three), and sequential reads add no delay with the circuit open. The latency injection: `CLIENT PAUSE 4000 ALL` on the primary holds every check for `valkey.command_timeout`; exactly the 15 checks of `failure_threshold` 5 times three replicas are held, then thousands of fast requests. R-AUTH-038: 400 random well-formed tokens, Bearer and Basic alternating, are validated (401) 300 times and answer 429 after that, both kinds; a PAT used once before still works on all three replicas during the burst; 40 starts of the login flow get 429 from the 31st on; with Valkey stopped at most 300 validations and the 40 starts admit about 30 (each replica's share of 10), and `quader_ratelimit_fallback{limiter="auth.credential_failures"}` is 1 on each replica |
 | E1.11 | `TestE1_11Scatter` | every list operation (repositories, users, groups, service accounts, tokens, policies, role bindings, audit events, exposure rules, jobs) walked with `limit=1` returns what one page of 500 returns (read before and after, no duplicate, served by at least two replicas); an `Idempotency-Key` replayed 15 times is `201` with `Idempotency-Replayed: true`, the stored body and `Location`, from all three replicas, the same key with another body is `422 idempotency_key_reused` (R-API-051); a write on one replica is read back at once on the others, 24 times, and a new repository takes uploads on all three replicas at once (R-API-052); each of these two cases writes with a token of its own under `withWriteBudget` (18 and 41 writes, [Q-AUTH-188](../spec/identity-and-authentication.md#q-auth-188--the-write-cases-of-e111-each-get-a-token-of-their-own-and-a-guard-holds-them-to-the-write-budget)). R-AUTH-042, in three modes (Valkey up with 50 browser logins, Valkey stopped for its whole duration with 25 and every pod `degraded: valkey`, and `FLUSHALL` at the lockout, after the revocation and in the middle of 25 logins): local administrator lockout (five wrong passwords one after another over the three replicas, the correct one `429 break_glass_locked` with `Retry-After` on each, still locked after `FLUSHALL`, unlock through the API; five at once lock it as well), PAT revocation (the token worked on all three replicas, then 401 on all three within the 2 s of `auth.revocation_bound`, and after `FLUSHALL` too), re-authentication (the session's `authenticated_at` set back two hours: `401 reauthentication_required` on any replica, the silent round trip `purpose=reauth` needs no password and rotates the session, the old cookie is dead), logout, and the browser logins on varying replicas |
 | E1.11 journeys | `TestE1_11Journeys` | runs `npx playwright test` in `web/e2e` against the scatter profile and fails on any failure of any journey, including an axe violation of impact serious or critical on a visited screen; one subtest per journey, named by its title. A missing `npm ci` or browser is a failure that names the command to run, not a skip. See [Browser journeys](#browser-journeys) |
-| E1.13 | `TestE1_13Transfers` | R-HA-011 and R-ARCH-024's download 1 share one `kubectl rollout restart deploy/quader-packages`: two loops of `curl -T` of 500 MB at 50 MB/s run through it, none fails, uploads overlapped the rollout, and what arrived has the SHA-256 that was sent; download 1, a 400 MiB file of `generic-local`, is downloaded during the same rollout and matches ([Q-ARCH-76](../spec/architecture.md#q-arch-76--the-pace-of-the-download-that-a-rollout-restart-must-not-break): at 6 MB/s, so that the serving pod is drained while it transfers, which the test asserts). Download 2: at 2 MB/s (200 s, longer than the grace period) with the serving pod deleted after 3 s: the bytes stop arriving about 110 s later (the shutdown timeout; the pod's log says `requests cut at the shutdown deadline`), curl ends with an error, `curl -C -` resumes with `206` from another replica and the SHA-256 matches. Download 1 was red in about half of the runs until [finding 5](#findings-of-the-suite) was fixed; the cut download must end for curl within 15 s of its last bytes. R-HA-002: `POST /api/v1/system/tasks/gc/run` through an `api` pod is executed by a worker (the job's `replica`, and `job.ran_by` resolved through the replica table), and no job was ever run by an `api` or `packages` replica. E0.14: `TestE14Drain` runs `k6/transfer.js` next to the ping load (4 iterations/s: PUT, GET, SHA-256 compared) and fails on any transfer that is not 200/201, a wrong checksum or a dropped iteration |
+| E1.13 | `TestE1_13Transfers` | R-HA-011 and R-ARCH-024's download 1 share one `kubectl rollout restart deploy/quader-packages`: two loops of `curl -T` of 500 MB at 50 MB/s run through it, none fails, uploads overlapped the rollout, and what arrived has the SHA-256 that was sent; download 1, a 400 MiB file of `generic-local`, is downloaded during the same rollout and matches ([Q-ARCH-76](../spec/architecture.md#q-arch-76--the-pace-of-the-download-that-a-rollout-restart-must-not-break): at 6 MB/s, so that the serving pod is drained while it transfers, which the test asserts). Download 2: at 2 MB/s (200 s, longer than the grace period) with the serving pod deleted after 3 s: the bytes stop arriving about 110 s later (the shutdown timeout; the pod's log says `requests cut at the shutdown deadline`), curl ends with an error, `curl -C -` resumes with `206` from another replica and the SHA-256 matches. Both hold [Q-ARCH-187](../spec/architecture.md#q-arch-187--a-connection-is-held-until-the-peer-has-taken-its-last-bytes-and-a-cut-is-a-reset): a replica that stops keeps a connection until the peer has taken its last bytes, and a cut is a reset; the cut download must end for curl within 15 s of its last bytes. R-HA-002: `POST /api/v1/system/tasks/gc/run` through an `api` pod is executed by a worker (the job's `replica`, and `job.ran_by` resolved through the replica table), and no job was ever run by an `api` or `packages` replica. E0.14: `TestE14Drain` runs `k6/transfer.js` next to the ping load (4 iterations/s: PUT, GET, SHA-256 compared) and fails on any transfer that is not 200/201, a wrong checksum or a dropped iteration |
 | E1.14 | `TestE1_14Exposure` | on `customers` (through its own Ingress): without a rule nothing is exposed (`404`) and a write is `403 endpoint_read_only`, a rule with `packages` on a generic repository is `422` with the reason `not_for_kind`; a rule `paths.include: ["releases/**"]` makes `releases/1.0/app.zip` downloadable with a service-account token bound to `customers` while `internal/x.bin` and several missing paths answer the same 404 (problem body without `instance` and `requestId`, same content type and cache control); the same token is `401 invalid_token` on the default endpoint; a PAT is `401 invalid_token` on `customers` with no query of the token table (`api_token` is locked `ACCESS EXCLUSIVE` for 14 s: 41 PATs are answered in milliseconds, while an unknown PAT on the default endpoint, the control, waits for the lock and ends `503` after the statement timeout; the statistics views are no evidence, an idle backend flushes its counters up to a minute late) and `quader_endpoint_credentials_refused_total{reason="token_type"}` +41; an unbound SAT is refused with `reason="token_binding"`; no credential and a valid session cookie are `401 credentials_required`; an administrator token bound to `customers` reads the exposed file, gets the 404 for the internal one, lists only `generic-local` among the repositories and no `internal` folder. The rule lifecycle (created, narrowed with a merge patch, deleted) is read on every replica through a port-forward to its endpoint listener within the bound of R-AUTHZ-028 (Valkey up and stopped), and each change is one audit event (`endpoint.exposure.created`, `.updated`, `.deleted`). R-EP-015: 400 reads with one token get `429` after the burst with `Retry-After` and the policy `endpoint:external`, a second bound token is not slowed, the same token is not held on the default endpoint; 1000 requests with one token over the three replicas are admitted at most burst plus decay, with Valkey stopped too, where `quader_ratelimit_fallback{limiter="endpoint_external"}` is 1 on every replica |
 
 ### The time of the leg `access-long`
 
-`e2e (access-long)` took 29 minutes in a push of 2026-12-13 (26.5 in another of that day): 2.8 minutes of the job's setup steps,
-3.3 of `make dev-up`, 1.5 of `e2e.sh`'s own setup (the driver's build 55 s), 1 to compile the suite, 19.4 of tests and 26 s back to the
-default profile. The tests, and what changed:
+The median of `e2e (access-long)` on the runners is 22.0 minutes, that of `e2e (push)` 18.6 (measured on 2026-12-16). Most of it is what the tests
+assert or pace:
 
-| Part | Seconds then | Where the time goes | What changed | Seconds less (derived) |
-|---|---|---|---|---|
-| `TestE1_01Login` | 195 | the switch to the scatter profile 69; the break-glass switch 121, two rollouts of three `api` pods (one surge pod, `minReadySeconds` 10) | the cluster comes up in the scatter profile (`QUADER_E2E_PROFILE`), so `useScatter` only waits for the six pods | about 69, less what `make dev-up` takes longer for four more pods (not measured) |
-| `TestE1_11Scatter` | 303 (304 in a second run) | 100 browser logins paced at 2.2 s, 220 s (223 in the second run: 110, 55 and 58), below `auth.rate_limit.starts_per_address` (30 a minute) of the host's address; a login itself 0.38 s | the leg installs with 120 a minute and the test paces from the release's value, 0.55 s a login | about 165 (the three loops about 57 s) |
-| `TestE1_11Journeys` | 379 | 33 journeys in one worker; the slowest `13-ci` 72 s | nothing | 0 |
-| `TestE1_13Transfers` | 284 (311 in the second run) | two rollouts of `quader-packages` under transfers, 70 and 75 s (the uploads' case 79 s, download 1's 83 s in the second run); the cut download's shutdown timeout of 110 s, which it asserts | the uploads of R-HA-011 run through download 1's rollout, one rollout for both cases, each asserting what it did alone | about 60 (one case of about 100 s for the two of 162) |
-| The driver and the suite | 116 | `go build` of the driver and `go test`'s compile, both cold, in a row | built in the background of `make dev-up` (`QUADER_E2E_DRIVER_BIN`, the suite's packages in the build cache) | about 105: the link and the vet are left |
-| The return to the default profile | 26 | `up.sh` of the default profile | `QUADER_E2E_SCATTER_RETURN=0` in the job, whose cluster is deleted after the set | 26 |
-
-About 3.3 minutes less, a leg of about 25.7 minutes; `e2e (push)` gets the build (58 and 51 s there) and leaves out the return of
-`TestE99Scatter` to the default profile (65 s), about 2.8 minutes of its 21.8, derived from those runs' logs. On the runners
-access-long's median went from 26.3 to 22.0 minutes (this and the sign-in limit below together) and push's from 19.1 to 18.6, only after
-the runners changed (measured on 2026-12-16). What
-is left is mostly what the tests assert or pace: the rollouts under transfers and the cut download, the login budget, the journeys.
-The sign-in limit of the leg and the shared rollout take about 3.7 minutes more off it (derived from that second run's log, not run on
-a runner): what a login at 0.55 s or uploads beside download 1 would do on a runner is the gap. A pace too fast for the limit fails a
-login (its flow start answers 429), and a download 1 slowed below about 2.7 MB/s by the uploads is cut by the shutdown timeout and
-fails the case.
+| Part | What it waits for | What keeps it short |
+|---|---|---|
+| `TestE1_01Login` | the break-glass switch: two rollouts of three `api` pods (one surge pod, `minReadySeconds` 10), 121 s | the cluster comes up in the scatter profile (`QUADER_E2E_PROFILE`), so `useScatter` only waits for the six pods |
+| `TestE1_11Scatter` | 100 browser logins, paced below `auth.rate_limit.starts_per_address` of the host's address; a login itself takes 0.38 s | the leg installs with 120 a minute, and the test paces from the release's value, 0.55 s a login. A faster pace fails a login with a 429 |
+| `TestE1_11Journeys` | the journeys in one worker | nothing |
+| `TestE1_13Transfers` | a rollout of `quader-packages` under transfers, and the cut download's shutdown timeout of 110 s, which it asserts | the uploads of R-HA-011 run through download 1's rollout. A download 1 slowed below about 2.7 MB/s by the uploads is cut by the shutdown timeout and fails the case |
+| The driver and the suite | the link and the vet | both are built in the background of `make dev-up` (`QUADER_E2E_DRIVER_BIN`, the suite's packages in the build cache) |
+| The return to the default profile | nothing | `QUADER_E2E_SCATTER_RETURN=0` in the job, whose cluster is deleted after the set |
 
 ## Browser journeys
 
@@ -1192,20 +1181,6 @@ and the journeys to this, and [journey-artifacts.spec.ts](../../web/e2e/renders/
 journeys of `web/e2e/artifacts/` with the journeys' configuration, lets them fail and searches every file they leave, the archives
 included, for each credential.
 
-### What the browser tier found
-
-Both are fixed in the same change; the journeys fail without the fix (axe, serious or critical).
-
-1. **The label of every `mat-form-field` was `display: none`.** The density of -2 sets
-   `--mat-form-field-filled-label-display: none`, so the sign-in form, the filters of the identity screens and the
-   fields of the policy and token forms showed empty boxes, and axe reported `label` and `select-name` as critical (the
-   label is hidden). jsdom has no layout and could not see it. Fix at the time: `--mat-form-field-filled-label-display: block`
-   in `main.scss` (Q-UI-67). Since Q-UI-126 was finished there is no Material field: the label of `quader-text-field` is a
-   visible `<label for>` above the control.
-2. **The user menu button's accessible name ("User menu") did not contain its visible text (the user's name).**
-   WCAG 2.5.3, axe `label-content-name-mismatch`, on every screen. Fix: no `aria-label`; the name is the visible user
-   name followed by a visually hidden "User menu" ([app.html](../../web/src/app/app.html), Q-UI-67).
-
 ## Measured on the dev cluster
 
 Apple-silicon laptop (arm64), 20 CPUs, 16 GB for Docker, kind v0.32.0, edge on `https://localhost:28080`, the operators'
@@ -1250,189 +1225,6 @@ its rate.
 
 The measured numbers of each criterion are in the files under `.out/e2e/` after a run and in the test
 log. The tests print them with `t.Logf`.
-
-## Findings of the suite
-
-What the suite found in the product, and what fixed each. Every one has a regression test that fails without the
-fix. The numbers stay, because commits and test output refer to them. The suite was re-run on the kind
-profile after the fixes (`SET=push` and `SET=failover`, above): the measurements below no longer occur.
-
-1. **Fixed: `GET /api/v1/system/replicas` was not retried and answered 500 during a PostgreSQL failover**
-   (`TestE13Failover`, switchover, primary kill and stop). `replicaSource.Replicas`
-   ([internal/app/facts.go](../../internal/app/facts.go)) called `cluster.ListReplicas` with the raw pool
-   `db.Main()`: it bypassed the retry and the mapping to `database_unavailable`/503 that `postgres.InTx` has.
-   Measured: switchover, 40 of 4555 requests `500` (`FATAL: terminating connection due to administrator
-   command (SQLSTATE 57P01)`), and `failed to connect … dial error: timeout` after 5 s; primary kill, 2 `500`;
-   30 s stop, 575 `500` next to 2667 `503`. Fix: `DB.Read(ctx, func(q.DBTX) error)` in
-   [internal/meta/postgres/tx.go](../../internal/meta/postgres/tx.go), with the retry, the bound and the error
-   mapping of `InTx`; `replicaSource.Replicas`, `SystemFacts`, `ServerVersion` and `SchemaState` use it
-   ([database.md](database.md)). Regression: `TestRead` in
-   [test/integration/postgres/read_test.go](../../test/integration/postgres/read_test.go), subtests
-   "Read repeats a read that a failover ended", "reads that run while every backend is terminated all succeed"
-   (150 reads, backends terminated every 120 ms, none fails), "a read that keeps failing ends as
-   database_unavailable within retry.max_elapsed" and "the system facts reads go through Read".
-2. **Fixed: `GET /api/v1/system/ping` answered 503 as soon as a `web` replica drained**, intermittently
-   (`TestE14Drain`): 1 of 16938 requests in one run, 3 of 16502 in the next, always from the drained replica,
-   100 to 240 ms after the drain started. Ping followed readiness, readiness flips at SIGTERM (R-ARCH-024), and the
-   edge keeps routing to the pod until its endpoint is removed; the drain delay exists to cover that window and
-   only helps if the replica serves in it. Decision Q-OPS-30: ping answers from `Health.Serving()` (`200` while the
-   replica is ready or draining after it was ready; `503` when a gating check other than `draining` fails, or it
-   never was ready). Regression: `TestGracefulShutdown` in
-   [internal/app/lifecycle_test.go](../../internal/app/lifecycle_test.go) (ping during the drain delay is 200),
-   `TestServeProcess` in [cmd/quader/serve_process_test.go](../../cmd/quader/serve_process_test.go) (the process,
-   SIGTERM, ping five times in the drain delay), `TestServing` in
-   [internal/observability/health](../../internal/observability/health/health_test.go).
-3. **Fixed: readiness could flip during a short PostgreSQL outage** (first switchover run: 75 `503`, about 4 s on
-   both replicas; the second run: none). `health.check_interval` 5 s times `failure_threshold` 2 is shorter than a
-   switchover (10 to 15 s), while queries retry for `database.retry.max_elapsed` (30 s). Decision Q-OPS-31: the
-   `database` and `schema` checks have an outage grace, `health.database_outage_grace` (20 s, validated below
-   `database.retry.max_elapsed`). Once a replica has been ready, a connectivity failure keeps the check `degraded` and
-   `/readyz` at 200 for that long; then it fails. Regression: `TestOutageGrace` (fake clock) in
-   [internal/observability/health](../../internal/observability/health/health_test.go), `TestMarkOutage` and
-   `TestDatabaseOutageGrace` in
-   [test/integration/server/outage_test.go](../../test/integration/server/outage_test.go) (a TCP proxy in front of
-   PostgreSQL, grace 12 s: down until `/readyz` lists `database` as degraded, then back, and `/readyz` stays 200 until
-   neither `database` nor `schema` is listed (other checks may be degraded for their own reasons); down past the grace,
-   503 not earlier than the grace and not later than the grace plus three rounds of interval and timeout, and 200 again
-   when the proxy is back. The first case does not time the outage. Every replica of the server area runs with
-   `health.check_interval` and `health.check_timeout` of 2 s (`checkInterval`, `checkTimeout` in
-   [env_test.go](../../test/integration/server/env_test.go)); with 200 ms the five-statement schema check timed out
-   every round on a starved CPU, replicas did not become ready, and the grace, which runs from the first failed check to
-   the first passing one, ran out. `TestOutageGrace` also asserts that a check which runs past `health.check_timeout`
-   earns the grace, and `TestCheckTimeoutClassification` that an answer of `ctx.Err()` at the check's own deadline counts as
-   that timeout (`timedOut`), whichever branch of `runCheck`'s select delivered it). The 30 s stop of E0.13 still turns
-   `/readyz` 503, now 20 to 25 s into the outage instead of 10.
-4. **Fixed: `make image` produced a binary that never became ready in a checkout without tags.** `VERSION` fell back
-   to `git describe --tags --always --dirty`, a commit hash, which `parseVersion`
-   ([internal/meta/postgres/version.go](../../internal/meta/postgres/version.go)) refuses, so the replicas logged
-   `waiting for the schema … is not major.minor.patch` for ever. Now the Makefile's `VERSION` is a
-   `v0.*` tag on `HEAD` and `dev` otherwise; an explicit `VERSION=` (CI) still wins. The binary
-   also logs one ERROR at start when its own version cannot be compared with the schema (`TestCheckBinaryVersion`
-   in [internal/app/version_check_test.go](../../internal/app/version_check_test.go)): the message names the version
-   and the way out. CI and this page still pass `VERSION=dev`, which is now the default and no longer needed.
-
-5. **Fixed in Quader: the end of a download was lost when the replica that served it exited right after its last response**
-   (`TestE1_13Transfers`, the download under a rollout restart; red in 4 of 8 runs, 2 of 2 on the day of the fix). The 400 MiB
-   file is downloaded at 6 MB/s through the edge while `kubectl rollout restart` replaces the pods. Quader logged the
-   request as `200` with `response_bytes` 419430400 and stopped 0.2 to 0.5 s later; curl had 396 to 399 MiB, got nothing more
-   and ended after 2 min 33 s with `HTTP/2 stream 1 was not closed cleanly: PROTOCOL_ERROR` (exit 92). Cause: when the
-   handler returned, the last 2 to 4 MiB were in the replica's kernel send queue, because the reader (curl at 6 MB/s through
-   HAProxy) had not taken them. `net/http` closed the connection and the process exited; the pod's network namespace went
-   with its containers, and a socket that `close()` leaves behind with unsent bytes dies there without a `FIN` or an `RST`.
-   The edge lost the tail and was never told. The same silence was the cut download's 77 s: the replica stopped at the shutdown
-   deadline and curl heard of it when the edge's own timeout fired. It was not the edge: HAProxy relayed what it received
-   and had no way to learn of bytes that were never sent. Fix ([Q-ARCH-187](../spec/architecture.md#q-arch-187--a-connection-is-held-until-the-peer-has-taken-its-last-bytes-and-a-cut-is-a-reset),
-   [internal/httpserver/linger.go](../../internal/httpserver/linger.go)): during the shutdown a connection that closes with
-   unacknowledged bytes (`SIOCOUTQ`) is held open until the peer has acknowledged them, at most until the commit bound of
-   `planShutdown`; a connection that is cut at the deadline or still unacknowledged at that bound is closed with `SO_LINGER 0`,
-   so the peer receives an `RST`. The pod's log says what was held: `connections held open until the peer acknowledged their
-   last bytes` with `unacknowledged_bytes` (2.0 to 4.1 MB in each of the 11 runs after the fix) and `waited` (up to 0.84 s).
-   After the fix: the download under a rollout restart ran 10 times in a row green (curl exit 0, SHA-256 matches, the serving
-   pod drained 13 to 37 s in), and the cut download ends for curl 1 s after the last bytes (exit 92), not 77 s; the test now
-   asserts that bound (15 s). Off Linux (a developer's `go test` on macOS) the hold and the reset are off (no `SIOCOUTQ`; a streaming connection's `RST` was observed not to reach the peer on macOS loopback), so the tests of `TestLingerShutdown` run on Linux only (CI, or a Linux container); `TestLingerHoldEnds` reads a fake queue and runs everywhere. The hold also ends when the peer reset the connection or nothing moved for 5 s ([Q-ARCH-187](../spec/architecture.md#q-arch-187--a-connection-is-held-until-the-peer-has-taken-its-last-bytes-and-a-cut-is-a-reset), refined). The `h2` stream the edge opens to curl is unchanged; no edge setting was touched.
-6. **Open: the access log's `principal`, `principal_type` and `auth_method` stay `anonymous` and `none` for authenticated
-   requests.** Seen in the `"log":"request"` line of a `GET /api/v1/auth/whoami` with a valid service-account token
-   (`status` 200, `principal":"anonymous"`) and of every `PUT /files/…` of E1.13. The stage authenticates (the answer
-   names the service account); the field is not filled. Not asserted by the suite, which reads the answers and the audit
-   events; the access log is a finding for E1.5's "appears in the log stream".
-7. **Fixed in the profile: the object store did not survive E1.13.** Two 500 MB uploads at once were OOM-killed at the
-   1 GiB limit of SeaweedFS (`OOMKilled`, exit 137; Quader answered `504` and `500`), and the drain of E0.14 with the
-   transfer loop evicted the node that hosted it: every blob lives on its `emptyDir`, so every download after that was
-   `503 content_unavailable`. `deploy/dev/s3.yaml` now has a 4 GiB limit and runs on the control-plane node, like the
-   edge. A consequence for tests: the metadata of a blob outlives the store's data (an upload of bytes that already have
-   a blob row writes no object), so the bytes the M1 tests upload depend on the store instance (`storeNonce`, the UID of
-   its pod).
-8. **Fixed in the profile: the Keycloak client's redirect URI was `https://localhost:8080/…` whatever port the cluster
-   was created with.** `up.sh` now sets `KC_QUADER_BASE_URL` from the edge port.
-9. **Fixed in Quader: a PostgreSQL switchover made a client below its rate limit receive `429`** (`TestNPMHA`, the switchover;
-   red in one run of three). k6 sent 120 requests/s on one token, below its `package_read` budget of 1,000 per 5 s, at exactly 120
-   arrivals per second throughout; the switchover held the requests for 6 s; 4 to 5 s after the release, 153 requests were answered
-   `429` on all three replicas. A window of 600 arrivals can exceed 1,000 only if it is charged requests that arrived before it: the
-   limiter, which runs after the authentication because its bucket is the token, counted each request in the window of its check, and
-   a token lookup whose cache entry had expired (`auth.tokens.cache_ttl`, 15 s) waited for the database, so every request of that token
-   on that replica reached the limiter at the release. Fix
-   ([Q-HA-66](../spec/ha-and-helm.md#q-ha-66--the-rate-limit-window-of-a-request-that-a-database-outage-held)): step 5 of the chain
-   records `RequestInfo.Received`, and the API and endpoint limits call `Limiter.TakeAt` with it, which counts and decides the request in
-   the window it arrived in ([valkey.md](valkey.md)). Regression: `TestLimiterCluster` in
-   [internal/cluster/kv/limiter_test.go](../../internal/cluster/kv/limiter_test.go) ("requests a stage held are charged to the windows they
-   arrived in": 24 held requests of a client at 8/s are all admitted by arrival, 10 by the time of the check, and a client at twice its
-   rate is still held to its burst) and `TestAuthenticationStage` in [internal/httpserver/chain_test.go](../../internal/httpserver/chain_test.go)
-   (`Received` lies before the authentication). After the fix the switchover ran three times in a row with k6 only `2xx` and `304`.
-   Not run by this change: the integration tier's rate-limit tests (`test/integration`), whose stack was in use.
-10. **Fixed in Quader: one replica lost its cached forwarded search right after the remote was created, and the claim's search
-   asked the upstream again** (`TestNuGetSearchClaimTiming`, `the upstream saw 1 new searches`; in CI
-   on 17f0e54, and on the dev cluster 4 of 4 targeted runs with the same cache code). The test warms the three replicas within
-   about one second of creating its remote (CI: 0.97, 1.01 and 1.05 s after the creation; locally 0.75, 0.78 and 0.84 s). A
-   replica applies every `repo_config` change twice, at once and again with its change-log poll up to
-   `cluster.epoch_poll_interval` (1 s) later (R-ARCH-018), and
-   `proxy_query_results` dropped every copy of the repository on each application; its fill (`Cache.Load`) also stored nothing
-   while the area's epoch moved. A replica whose poll applied the creation after its warm-up search lost the copy and fetched
-   again for the claim's search: in CI the one replica that had searched within the second, locally the same one of three in
-   every run; by the times of its searches its poll ticked between 0.59 and 0.65 s into each second, right after its warm-up
-   (the replica logs no poll, so this is inferred, not measured). Fix
-   ([Q-NUGET-94](../spec/formats/nuget.md#q-nuget-94--a-forwarded-answer-fetched-under-the-remotes-current-configuration-outlives-both-applications-of-a-change)):
-   the `repo_config` payload carries the `config_version` the write left, the cache drops only the copies of older versions
-   (every copy on a deletion; a payload that carries no version is unreadable and flushes the cache), and a fetched answer is stored with `Cache.Set`, because the key
-   holds the version. Regression: `TestR_ARCH_013_ACopyOfTheCurrentConfigurationOutlivesTheChange` in
-   [test/integration/proxy/query_test.go](../../test/integration/proxy/query_test.go) (the creation, an update, another
-   repository's change during a fill: all three fail on 17f0e54), `TestChangeEviction` in
-   [internal/repository/change_test.go](../../internal/repository/change_test.go) and the payload's version in `TestCreateReadUpdate`.
-   After the fix, on the dev cluster: `TestNuGetSearchClaimTiming` alone 5 of 5 green, with the warm-ups still 0.76 to 0.90 s
-   after the creation and no upstream search after the claim, then `make e2e SET=nuget` twice in a row green (79 tests and
-   subtests, 274 s and 275 s).
-11. **Fixed in the harness: one `kubectl get pods` that did not reach the API server ended a drain test** (`TestDrainRoles`, twice
-   on the dev cluster on 2026-11-06 at a load average of 16 to 27 on 20 CPUs: `Unable to connect to the server: net/http: TLS
-   handshake timeout` in `livePods`, once before the first eviction and once during it). The listing is a read of the kind API
-   server, not of Quader, so `podsOfIn` ([env_test.go](../../test/e2e/env_test.go)) repeats a call whose error says it never reached
-   the server up to three times, 2 s apart; any other error, and a fourth unreachable answer, still fail the test.
-12. **Fixed in the harness: two requests through a broken `kubectl port-forward` failed the set `vuln`** (`EOF` in the warm-up of `TestVuln_R_VULN_017_NPMAuditThroughEveryRepository` and in a refusal check of
-   `TestVuln_R_VULN_027_AcrossReplicasAndWithoutValkey`, both through `apiAtPod`; neither edge pod logged them, and the edge logs
-   every connection, empty ones included, so they never reached it). A setup request through one replica's forward already renews
-   the forward and repeats itself (`getOverForward`, `overForward`); the warm-up now uses it, and the refusal checks of
-   `wantRefused` send their GET, HEAD, conditional and Range requests through `safeOverForward`, which does the same for a request
-   that is safe to repeat. An HTTP status is still an answer, and every repeat is logged with the transport error.
-13. **Fixed in the harness: `TestNPMHA_R_REPO_058_ValkeyStoppedForAWholeMirrorPass` compared a status read at the pass's end with one read
-   later**: the two differed only in `bound.usedBytes` (0, then 209,896), which the storage usage fold
-   writes after the pass ended. The test takes its reference after the fold now (`awaitFolded`: `usedBytes` counts the bytes of the
-   last complete pass), so the comparison checks what it means to, that every replica answers the same settled status.
-14. **Fixed in the harness: a scheduled KEV sync fell into the window of an audit test**
-   (`TestVuln_R_VULN_017_NPMAuditThroughEveryRepository/no_request_to_an_upstream_during_the_audits`: the test advisory source saw 1 request
-   at 06:41 UTC; `vuln-sync-kev` is scheduled `41 */6 * * *`, so it fires at 06:41 UTC, and the OSV sync every 15 minutes is the same hazard).
-   The request is the scheduler's (inferred from the time and the schedule; the run kept only the stub's counts), not an audit path's: the audits are answered from Quader's data (the package documents are warmed
-   and the npm test upstream saw none). The test could not tell the two apart, and it did not print the request. The profile
-   [values-vuln.yaml](../../deploy/dev/values-vuln.yaml) switches the three scheduled syncs off (no test relies on one: each
-   starts its sync through the task API), and the two tests that assert on the source print its request log when they fail.
-15. **Fixed in the harness: the finding of `blockMalicious` was read on another process than the one waited for**
-   (`TestVuln_R_VULN_027_AcrossReplicasAndWithoutValkey/R-VULN-027_with_Valkey_stopped_as_well`: B answered 200 after
-   570 ms, the finding read straight after said `Blocked:true`). The download runs on the `packages` replica B, the finding is read on
-   the `api` replica B; both decide from the policy of their own repository snapshot, which a replica applies at its own change-log
-   poll (`cluster.epoch_poll_interval`, 1 s; R-VULN-027, R-ARCH-018), and with Valkey stopped there is no early eviction. The
-   product follows the spec; the test now waits for the finding to stop blocking on the `api` replica within the same 2 s.
-16. **Fixed in the harness: the clients' own TLS close ended their `kubectl port-forward`** (the nightly's `e2e (vuln)`:
-   `TestVuln_R_VULN_011_R_VULN_018_AnAdvisoryAppearsLate/R-VULN-018_with_Valkey_stopped_as_well`, `GET …/vulnerabilities/trove.json: EOF`;
-   `e2e (vuln-long)`: `TestVulnLong_R_VULN_026_RestoreKeepsBlocksAndTriage`, five probes of one restored packages
-   pod cut by EOF or a reset). Each time the forward's kubectl process had ended with `An error occurred forwarding … read tcp4
-   127.0.0.1:…->127.0.0.1:8080: read: connection reset by peer` and `error: lost connection to pod` (the `portforward-*.log` of the
-   artifacts; four ends of the same forward within one second in the restore), and in the first run the pod logged the two requests
-   before the cut one and never the cut one. The reset came from the pod's own socket after an answer: the server writes the
-   answer of a `Connection: close` request and closes; the client's TLS close_notify, sent as soon as it has read the answer, can
-   reach the server's socket before that close, and Linux then closes with a reset because data was left unread. The kubelet's copy
-   reads the reset and kubectl ends the whole forward. Stubs of the test do it too (the forwards to `svc/osvstub` and `svc/npmstub`
-   of the green nightly of 2026-11-18 ended the same way). Reproduced on Linux with a Go server, a copying proxy in the kubelet's
-   place and the e2e client's transport: 3 of 200 connections ended in the reset with an immediate close, all 200 with the
-   server's close 20 ms late (a busy node), none of either when the client closes without close_notify. The harness clients
-   (`api`, the stub control clients, the CI issuer double) now close that way (`quietTLS` in
-   [m1_env_test.go](../../test/e2e/m1_env_test.go), [Q-HA-303](../spec/ha-and-helm.md#q-ha-303--the-harness-clients-close-their-tls-connections-without-close_notify-so-a-closing-connection-does-not-end-a-kubectl-port-forward)).
-   It is not a request Quader dropped: a client of the edge gets its answer in full whatever the teardown does, and the cut
-   request never reached the pod.
-17. **Explained in the setup: `make dev-up` failed on a runner that was slow in every step** (the nightly's `e2e (ci-ha)`:
-   `quader-db has 1 ready instances, want 2`, then Keycloak `exceeded its progress deadline`). The steps without network were slow too
-   (freeing disk space 368 s against 85 to 155 s on the other hosted legs, `make image` 847 s against 111 to 173 s, `make dev-down` 116 s
-   against 2 to 29 s); image pulls took up to 156 s each, and no pull failed. The machine, not the profile or a registry. `up.sh` now
-   prints what the cluster says when a dependency fails (pull failures as a cause outside the repository, the slowest pulls, the probe
-   restarts, the pods that are not ready, the machine's pressure), and Keycloak's startup probe no longer restarts a slow start inside
-   up.sh's 10-minute wait ([Q-HA-304](../spec/ha-and-helm.md#q-ha-304--a-setup-that-fails-says-whether-a-registry-or-the-machine-was-the-cause-and-the-test-idp-is-not-restarted-inside-the-wait)).
-   A runner this slow still fails the leg; re-run it.
 
 ## TLS in the suite
 
@@ -1605,38 +1397,28 @@ restore the edge target with a `defer`.
 `SET=npm-closing` exports `QUADER_E2E_NPM_CLOSING=1` and runs `TestNPMClosing`; without the variable the test fails, so it cannot be absent from the closing run. The
 workflow adds this leg, and the three 30-minute fuzz legs of `make fuzz-npm`, when it is dispatched with `closing=true`.
 
-### Findings of the npm tests
+### What the npm clients do
 
-Found while building the matrix and running it through `npm-all`, in the order they were found; the first is fixed, the rest are recorded in the spec (Q-NPM-47, Q-NPM-49).
+The matrix relies on these (Q-NPM-47, Q-NPM-49):
 
-- **`npm deprecate` waited 70 seconds.** The metadata `PUT` of a deprecation answered 501, npm retries a `PUT` on any 5xx. The answer is now the 404 of R-NPM-043
-  (`TestR_NPM_043_DeprecateIsRefusedWithoutRetries`).
-- **pnpm 11 and 12 ignore a credential with an environment variable in a project `.npmrc`.** The pnpm snippet now names `~/.npmrc`.
+- **pnpm 11 and 12 ignore a credential with an environment variable in a project `.npmrc`**: the pnpm snippet names `~/.npmrc`.
 - **pnpm 10 shells out to `npm`** for `whoami`, `view` and the upload of `publish`; the image has no npm, so it has a shim (the npm11 row) on pnpm 10's `PATH` only.
+- **pnpm 10 speaks npm 6's audit protocol**: it posts to `-/npm/v1/security/audits/quick` and then to `-/npm/v1/security/audits`, never to the bulk endpoint. Both answer 501,
+  which pnpm repeats (2 min 20 s in all with 10.34.9), so its audit scenario is not applicable (the owner, Q-NPM-65). pnpm 11 and 12 get the provider's answer through `npm-all`.
+- **pnpm before 11.28.12 and 12.20.0 cannot unpublish or deprecate through a virtual repository**: it sends back the merge's synthetic `_rev`, and the write answers 400 `npm_virtual_rev` at
+  once with the deployment target's address (Q-NPM-68). The pinned pnpm 11.29.1 and 12.29.0, npm and pnpm 10 use `?write=true`: every row unpublishes and deprecates through `npm-all`.
 - **Yarn 4 quarantines a version younger than `npmMinimalAgeGate`**; the matrix sets the gate to 0 in the environment, not in the snippet.
 - **`yarn npm publish` needs an installed project**: the package directory is installed once (no dependencies, no request) before it publishes.
-- **`pnpm audit` retries a 501 `POST`** (10 seconds, then a minute) on pnpm 10, 11 and 12, which contradicts the premise of R-NPM-001 that a 501 on a `POST` costs nothing. Since audit
-  is built (R-NPM-038), pnpm 11 and 12 get the provider's answer through `npm-all`. **pnpm 10 speaks npm 6's audit protocol**: it posts to `-/npm/v1/security/audits/quick` and then to
-  `-/npm/v1/security/audits`, never to the bulk endpoint, and both answer 501 (2 min 20 s with its retries, measured locally with 10.34.9). The owner kept pnpm 10 as a gate row with its audit scenario not applicable (Q-NPM-65).
-- **Only npm prints the `npm-notice` of a partial audit** on a successful answer; pnpm 11 and 12 and Yarn 4 do not, so their users do not see that names were withheld
-  ([H-302](../security/data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial)).
 - **`yarn audit` ignores `.npmrc` and goes to registry.yarnpkg.com**; **`yarn login` sends no request**; **Yarn 4 has no unpublish, deprecate or search**. All are `not applicable` with those reasons.
+- **Only npm prints the `npm-notice` of a partial audit** on a successful answer
+  ([H-302](../security/data-and-secret-flow.md#h-302--pnpm-and-yarn-do-not-show-that-an-audit-was-partial)).
 - **`npm owner ls` succeeds** (it reads the maintainers); the criterion of R-NPM-043 names `npm owner add`.
-- **pnpm before 11.28.12 and 12.20.0 cannot unpublish or deprecate through a virtual repository.** It reads the package with a plain `GET`, whose `_rev` on `npm-all` is the merge's synthetic one, and sends
-  it back; the write answers 400 `npm_virtual_rev` at once with the deployment target's address (the owner's (d) of Q-NPM-68). npm, pnpm 10 and the later pnpm 11 and 12 use `?write=true` (measured, Q-NPM-68).
-  The pinned pnpm 11.29.1 and 12.29.0 are such later ones: every row unpublishes and deprecates through `npm-all`.
+
+And these of the registry:
+
 - **A virtual repository needs `read` on its members.** A token that reads `npm-all` and not its members gets 404 for everything (R-AUTHZ-009 rule 2); the customer endpoint's token and every fixture grant the members.
-- **The shadowing check couples unrelated repositories** (above): one remote with an open circuit anywhere in a virtual repository that contains `npm-local` blocks first publishes for holders of `deploy`.
-- **`kubectl exec -i` with an empty standard input never ends.** An empty file is made without stdin (`npmClient.write`); every write is bounded to two minutes. It cost one run 45 minutes.
-- **`kubectl port-forward` loses connections under 50 at once**, so the collapse tests start their bursts inside the cluster, from the client pods pinned to a replica (`burstGet`).
+- **The shadowing check couples repositories**: one remote with an open circuit anywhere in a virtual repository that contains `npm-local` blocks first publishes for holders of `deploy`.
 - **The replicas' pollers hold short transactions** (`ListClusterEpochs`, a few milliseconds each) that a sample of `pg_stat_activity` catches as `idle in transaction`; the E2.9 check counts only a session idle in a transaction for more than 700 ms, against an upstream delay of 1.5 s.
-- **A CPU-starved `web` pod was OOM-killed by P-8** (in CI: 587/s served at a p50 of 3.7 s, then 1,998 unexpected ends and 761 refused
-  connections). Reproduced locally with `--set web.resources.limits.cpu=250m` on the dev profile: P-7 served 865/s at a p50 of 4.5 s (k6 dropped 51,931
-  iterations for want of free virtual users), P-8 289/s, then the pod was `OOMKilled`; P-8 counted 1,354 `connection_refused`, 1,995 `eof` and 102 `reset`.
-  With the memory guard ([Q-ARCH-240](../spec/architecture.md#q-arch-240--a-replica-admits-what-its-memory-holds-memory-slots-and-a-heap-gate-in-step-4))
-  the same run ended without a restart and without a failure: P-8 served 270/s and shed 20,501 requests, P-7 served 256/s and shed 50,577. P-7 serves
-  fewer than before because the requests k6 no longer has to hold are sent and refused: a shed answer costs the starved pod CPU too, and k6 does not
-  honour `Retry-After` (the dropped iterations fell to 3,171).
 
 ### Not covered by the npm tests
 
@@ -1679,7 +1461,8 @@ The fixture ([npm_load_test.go](../../test/e2e/npm_load_test.go), `npmHAFx`, onc
   while the database holds every request its downloads pile up in flight, and a token held at most the 50 parallel transfers of a
   technical token's built-in profile then (R-LIM-024, 1,000 since Q-LIM-294; on three tokens a hold of 16 s refused 168 tarballs, 2026-11-20); on 20 a hold of
   20 s leaves a token about 45 (decision 17 of the reading of 2026-11-23: the load spreads, the limit stays). The `package_read` class of
-  R-API-016 budgets 200 requests/s per token with a burst of 1,000 in 5 s, and one loop asks for 475 tarballs every 2.5 s (finding 1 below);
+  R-API-016 budgets 200 requests/s per token with a burst of 1,000 in 5 s, and one loop asks for 475 tarballs every 2.5 s: on one token it would measure the limiter,
+  so each loop alternates two ([Q-HA-65](../spec/ha-and-helm.md#q-ha-65--the-npm-part-of-r-ha-059s-load-before-nuget-exists-and-how-its-commands-are-counted));
 - three packages `@e2e/ha-<run>-lib0..2` in `npm-local`, nine versions of `@e2e/ha-<run>-blob` with 1 MiB to 5 MiB of random bytes (k6's
   tarballs), one `@e2e/ha-<run>-small` of 50 KiB (P-8 below);
 - the lockfile project: the corpus roots of `corpus.Reference(397)` plus the three local packages, resolved with `npm install` through
@@ -1718,6 +1501,13 @@ the cold install with a replica killed, with `quader admin storage verify` after
 [A replica killed during a cold install](#a-replica-killed-during-a-cold-install); and the Valkey-primary-loss row of R-HA-052, which was
 E0.13's `valkey-kill.sh` under the ping load alone, under the full npm load in `TestHASuite_ValkeyPrimaryLoss`
 ([ha_suite_test.go](../../test/e2e/ha_suite_test.go)).
+
+**For who writes a scenario under the load.**
+
+- `loopsSpan` asks for an overlap of the fault with the `npm ci` loops. The publish loop's is reported only: it runs half a second every 10 s, and a fault of one second can
+  fall between two publishes.
+- Right after a Valkey failover both pods report `role` `master` for a moment. Ask the Sentinels for the primary (`valkeyPrimaryBySentinel`).
+- The figures of R-ARCH-027 are reported, not gated: a kind cluster on a laptop is no reference environment.
 
 ### The load scripts of R-ARCH-027
 
@@ -1768,50 +1558,20 @@ during the run (an OOM kill restarts the container in place).
 ### Measured on the dev cluster
 
 Apple-silicon laptop (arm64), 18 CPUs and 24 GB for Docker, kind v0.33.0, edge on `https://localhost:8080`, the release image built from
-the working tree of 2026-10-31 with the fix of finding 9. One run of `make e2e SET=npm-ha-closing` (the scenarios of `npm-ha` and the
+the working tree of 2026-10-31. One run of `make e2e SET=npm-ha-closing` (the scenarios of `npm-ha` and the
 Valkey outage): 2,651 s in all, 44 minutes of tests; `npm-ha` alone is about 36 minutes of tests.
 
 | Scenario | Result |
 |---|---|
 | fixture | 475 locked packages (3 from `npm-local`), tarballs of 1,049,373 to 5,244,966 bytes, 18 tokens (20 since k6 has three), 10 s |
 | drain variant A (`quader-worker2`: a `web` and a `worker` pod, a Sentinel, the Valkey replica and the PostgreSQL standby) | `drain.sh` 48 s; 939 `npm ci` and 35 publishes, all exit `0`, slowest command 4.3 s, every loop ran 15 to 17 commands between the first eviction and the end of the drain; k6 41,563 requests in 5 min 46 s, `document 200` 21,341, `document 304` 4,641, `tarball 200` 15,581, nothing else, no wrong tarball, 0 dropped; p99 292 ms in the warm-up (14,304 requests) and 255 ms from the first eviction until 2 minutes after the drain (20,070); the 35 publishes installed; 4 of 6 probe jobs moved and resumed at step 162 with `attempt` 1; longest `Pending` 0.7 s; no SIGKILL |
-| PostgreSQL switchover | 9 s; 354 `npm ci` and 14 publishes, all exit `0`, every loop ran 2 or 3 commands during the switchover, slowest 8.8 s; k6 15,728 requests, only `2xx` and `304`; `/healthz` and `/readyz` 200 throughout. Before the fix of finding 9 one run of three had 153 `429`; after it, four runs of four had none |
+| PostgreSQL switchover | 9 s; 354 `npm ci` and 14 publishes, all exit `0`, every loop ran 2 or 3 commands during the switchover, slowest 8.8 s; k6 15,728 requests, only `2xx` and `304`; `/healthz` and `/readyz` 200 throughout. |
 | Valkey failover | 2 s; 342 `npm ci` and 13 publishes, all exit `0`; k6 14,797 requests, only `2xx` and `304`, p99 236 ms; `/readyz` 200 on every pod throughout; `quader_valkey_primary_changes_total` +1 on each of the five replicas |
 | pod crash, 10 force-deletes in 20 minutes (8 `web`, 2 `worker`) | 4,231 `npm ci` and 131 publishes, all exit `0`, slowest command 3.8 s; 131 versions listed, every tarball read with its integrity |
 | Valkey outage, 5 minutes, a `web` pod deleted at minute 2 | 1,193 `npm ci` and 44 publishes, all exit `0`; k6 52,426 requests, only `2xx` and `304`; the replacement ready with `valkey` degraded; `degraded` cleared on every replica 6.6 s after a Sentinel named a primary again (bound 15 s) |
 | R-ARCH-027, one `web` pod (reported, not gated) | p1 p50 2.5 ms / p99 4.5 ms; p3 0.8 / 1.8 ms; p5 0.8 / 1.7 ms; p7 2,000/s held, p99 3.7 ms; p8 1,000/s held, p99 10.7 ms; every request `200` |
 
 Not verified here: a run of the leg on a CI runner (the runners were queued), and the timings there.
-
-### Findings of the scenarios under npm load
-
-1. **Fixed in Quader: a PostgreSQL switchover made a client below its rate limit receive `429`** (finding 9 of
-   [the suite](#findings-of-the-suite)).
-2. **The harness: one token per `npm ci` loop met the `package_read` budget.** A loop asks for 475 tarballs every 2.5 s, and the budget
-   is 1,000 per 5 s per token: four in ten commands got a `429` and waited 10 s for npm's retry (45,709 refusals on one replica over one
-   run; the p90 of a command 11.4 s instead of 3 s). The commands still exited `0`, but the load measured the limiter more than the
-   drain. Each loop now alternates two tokens of its own
-   ([Q-HA-65](../spec/ha-and-helm.md#q-ha-65--the-npm-part-of-r-ha-059s-load-before-nuget-exists-and-how-its-commands-are-counted)).
-   The loops still meet the budget now and then at the peak of a command (314 refusals on the three replicas over three switchover
-   runs, 0.04 % of the loops' requests), which npm retries within the command: no command of the final run took more than 10 s. k6, on
-   its own token, received none.
-3. **The harness: right after a Valkey failover both Valkey pods report `role` `master` for a moment** (the promoted replica answers
-   before the old primary is demoted). The node choice of the drain, which asked the pods (`valkeyPrimaryPod` of E0.12), failed the
-   primary over three times in a row and gave up. It asks the Sentinels now (`valkeyPrimaryBySentinel`); E0.12 keeps its helper, which
-   it calls without a failover before it.
-4. **The harness: the administrator's write budget.** Revoking an earlier run's 18 tokens and minting 18 after the fixture's other writes
-   exceeds the burst of 50 of `api.rate_limits.write`; `pacedSATokens` waits out each `429` for its `Retry-After`.
-5. **The harness: a fault of one second can fall between two publishes** of the publish loop (one command of half a second every 10 s).
-   `loopsSpan` requires the overlap of the `npm ci` loops, which is the criterion's "during an `npm ci` loop", and reports the publish
-   loop's.
-6. **Observed, not a failure:** in the pod crash with one token per loop, commands took up to 2 minutes 15 seconds (689 of 1,854 above
-   10 s, 8 above 60 s), all exiting `0`. With two tokens per loop the slowest of 4,231 commands took 3.8 s with the same ten
-   force-deletes, so the long commands were the limiter's `429`s and npm's waits between retries (finding 2), not the killed pods. No
-   command of that run took long enough for an npm retry of a cut request (npm's first wait is 10 s); whether the edge resent a
-   refused connection to another pod was not measured.
-7. **Observed on the dev profile, not gated:** `p8` of the R-ARCH-027 report held 1,000 requests/s with a p99 of 16.5 ms in one run and
-   dropped 126 iterations with a p99 of 649 ms in the run before, on the same cluster; a kind cluster on a laptop is no reference
-   environment.
 
 ### Drain variants B to E
 
@@ -1912,8 +1672,10 @@ scatter profile with the counting npm test upstream and three client pods: [test
 `nodeLossNode` picks the node without a PostgreSQL instance that hosts an `api` and a `packages` pod (three workers hold two instances, so there is one; else the
 node with the fewest of the primaries and operators), makes sure a main `worker` pod runs there (`ensureMainWorkerOn`: the other workers are cordoned while one worker pod is
 replaced), and `clearNode` ([node_loss_test.go](../../test/e2e/node_loss_test.go)) clears it before the load starts
-([Q-HA-106](../spec/ha-and-helm.md#q-ha-106--the-node-of-the-node-loss-scenario-is-chosen-first-and-cleared-not-searched-for)). The earlier search for a clean node
-(Q-HA-104) moved one blocker per attempt and gave up after four; with four blockers on three workers it did so in a nightly.
+([Q-HA-106](../spec/ha-and-helm.md#q-ha-106--the-node-of-the-node-loss-scenario-is-chosen-first-and-cleared-not-searched-for)). The
+operators and the standby stay off it because PostgreSQL waits otherwise: with `dataDurability: preferred` the primary's commits wait for the synchronous standby until the
+operator drops it, and an operator on the lost node is replaced only after its toleration of 300 s
+([Q-HA-104](../spec/ha-and-helm.md#q-ha-104--the-node-of-the-node-loss-scenario)).
 
 **The clearance and its waits** ([Q-HA-126](../spec/ha-and-helm.md#q-ha-126--the-node-clearance-moves-the-primaries-before-the-cordon-and-failoversh-waits-for-what-a-switchover-needs)), in this order:
 
@@ -1935,7 +1697,10 @@ it read (a switchover that started in between refuses the request), and returns 
 the pod carries `cnpg.io/instanceRole=primary`, the label `quader-db-rw` selects.
 
 **The prober of the outage test** asks once a second for a document of `npm-all` and `GET /api/v1/repositories` (metadata), for the 1 MiB tarball of the fixture (a blob),
-and every fifth second for an upload of a 64 MiB file to `generic-local` with `curl -T -H 'Expect: 100-continue'`, which records the bytes curl sent.
+and every fifth second for an upload of a 64 MiB file to `generic-local` with `curl -T -H 'Expect: 100-continue'`, which records the bytes curl sent
+([Q-STOR-149](../spec/storage.md#q-stor-149--an-upload-that-waits-for-100-continue-is-refused-before-its-body-while-the-circuit-is-open)). The store is held stopped for the
+duration from the return of `s3-stop.sh`, and a request counts as inside the outage when it overlapped it
+([Q-STOR-150](../spec/storage.md#q-stor-150--how-long-the-outage-test-keeps-the-store-stopped-and-what-a-k6-failure-inside-it-is)).
 
 **Dev scripts.** [s3-stop.sh](../../deploy/dev/s3-stop.sh) scales the Deployment `quader-s3` to 0 and waits for its pod; [s3-start.sh](../../deploy/dev/s3-start.sh) scales it to 1,
 waits for the pod and then until the filer stores and returns a file (the pod's readiness is a TCP check that the S3 gateway passes before the volume server has registered);
@@ -1957,62 +1722,10 @@ last run of each unless it says otherwise.
 | Scenario | Result |
 |---|---|
 | audit forward | the audit ended after 20.3 s with exit 0; the pod was deleted 1,002 ms after the request reached the provider, drained its 15 s and answered after the delay; 1 `Killing` event (SIGTERM) |
-| object store, 30 s (after the fixes below) | `s3-stop.sh` took 26 s (the store terminates slowly), the outage 65 s from the first second of the scale-down to the end of `s3-start.sh`; a tarball was served again 30 ms and an upload accepted 1.8 s after the return (bound 20 s); 273 `npm` commands, 1 failed (a publish, see finding 3), 18 publishes installed; k6 29,925 requests: `document 200` 16,409, `document 304` 2,296, `tarball 200` 9,011, `tarball 503` 2,209, nothing else; no pod unready, no restart |
-| object store, 5 min with a `packages` pod deleted (the run before the fixes) | 547 `npm` commands, 36 failed, each with the `503`; 27 publishes installed; the replacement was sampled 116 times while the store was down, never ready, 0 restarts, ready 5 s after the return; `/readyz` non-200 only on the deleted pod (16) and on the replacement before its first readiness (267); k6 73,166 requests, `tarball 503` 15,571 and `tarball 500` 39 (finding 1) |
+| object store, 30 s | `s3-stop.sh` took 26 s (the store terminates slowly), the outage 65 s from the first second of the scale-down to the end of `s3-start.sh`; a tarball was served again 30 ms and an upload accepted 1.8 s after the return (bound 20 s); 273 `npm` commands, 1 failed (a publish, with `ECONNRESET`: [failures seen once](build-and-test.md#failures-seen-once)), 18 publishes installed; k6 29,925 requests: `document 200` 16,409, `document 304` 2,296, `tarball 200` 9,011, `tarball 503` 2,209, nothing else; no pod unready, no restart |
 | PostgreSQL primary loss | the fault took 31 s; 301 `npm` commands, all exit 0, 15 publishes installed; k6 18,146 requests, `document 200` 10,537, `document 304` 807, `tarball 200` 6,802, no failure, 345 dropped iterations (the requests that waited for the new primary); no pod unready, no restart |
 | Valkey primary loss | 145 s test; all `npm` commands exit 0; k6 only `2xx` and `304`; `/readyz` 200 throughout; three `packages` replicas reported `valkey` degraded for 4 to 5 samples (about a second apart; bound 20 s) |
-| node loss, a node with the operators (the first run, finding 4) | the node was declared lost 53 s after the stop, the replacements were ready 321 s after that (bound 120 s), the scheduler lease moved 374 s after the stop; every replica's `/readyz` answered `503` for about 5 minutes; 34 of 458 `npm` commands failed with the `503` |
-| node loss, `quader-worker` (an `api`, two `packages`, a `worker` and a `worker-vuln` pod, no operator or primary; standby elsewhere) | `docker stop` returned after 10 s; declared lost 44 s after the stop; the replacements were ready 65 s after the declaration and 109 s after the stop (bound 120 s); the scheduler lease, held by a worker on the node, moved to a live worker 109 s after the stop, never two holders in 1,711 samples; the pods outside the node were ready throughout and did not restart; 477 `npm` commands, 3 `npm ci` failed with `ECONNRESET` after 37 to 40 s (finding 5), 32 publishes installed; k6 39,642 requests, 781 without answer or `502`, none after the replacements were ready |
-
-Not verified here: a run of the whole set in one go (the scenarios ran separately, in three groups, because the kind cluster is shared); the 5-minute outage after the fixes
-of findings 1 to 3 (the 30 s one ran after them); the node-loss test with the command rule of Q-HA-105 (the run above used `allExitZero` and failed on the three
-commands); a run on a CI runner.
-
-### Findings of the failure suite
-
-1. **Fixed in Quader: a download that timed out in the transport answered `500`.** The first requests that met a store that was gone (the dial timed out after
-   5 s) became `500 internal` instead of `503 object_store_unavailable`: `mapStoreErr` returned any error that wraps `context.DeadlineExceeded` as it was, before it looked at
-   the transient `StoreError` around it (8 of 3,379 failures in the 30 s run, 39 of 15,610 in the 5 minute run). Unit test `TestMapStoreErrTransportTimeout`.
-2. **Fixed in Quader: `Retry-After` of an open circuit was always 5 s and uploads with `Expect: 100-continue` sent their whole body.** R-HA-010 states `open_duration` rounded up
-   (at least 5) and a refusal before the body; the dev profile's 10 s showed `Retry-After: 5`, and `Guard.Open` had no caller, so `curl -T` of 64 MiB sent 64 MiB and then received the `503`.
-   Now the failure that opens the circuit, a call on the open circuit and a failing probe carry the circuit's `Retry-After`, and a write with `Expect: 100-continue` is refused
-   by `Store.Ingest` before its body (the chain only marks the request; the first version refused in the chain before authorization and was corrected after the code review) ([Q-STOR-149](../spec/storage.md#q-stor-149--an-upload-that-waits-for-100-continue-is-refused-before-its-body-while-the-circuit-is-open)).
-   Unit tests `TestGuardRejecting`, `TestExpectMark`, `TestIngestRefusesAnAwaitedBodyWhileTheCircuitIsOpen`.
-3. **Open: one `npm publish` of 273 commands in the 30 s run ended with `ECONNRESET` ("socket hang up") instead of the `503`** at 05:42:55, 8 s into the outage. The edge's log
-   has two `503` for that package's `PUT` (04:42:55 and 04:43:05, UTC) and no third line, so the third attempt never reached the edge (it logs every connection, empty ones
-   included). The check requires the `503` (Q-STOR-148) and fails on a network error, so the next one stays visible with its artifact.
-4. **The dev profile: the loss of a node with the CloudNativePG operator stalls PostgreSQL for the operator's toleration of 300 s.** With `dataDurability: preferred` the primary's commits wait
-   for the synchronous standby until the operator drops it from the set; the operator pod was on the lost node, so the replicas could not write for about 5 minutes, turned unready and the
-   replacements could not become ready. `nodeLossNode` keeps the operators and the primaries off the node ([Q-HA-104](../spec/ha-and-helm.md#q-ha-104--the-node-of-the-node-loss-scenario)).
-   A node with the standby alone was not run; the commits would wait for the detection time and the operator's reaction.
-5. **Observed, decided: `npm ci` commands that were running when a node stopped fail with `ECONNRESET`** ([Q-HA-105](../spec/ha-and-helm.md#q-ha-105--what-the-npm-loops-may-see-of-a-lost-node)).
-6. **Fixed in Quader: the audit forward gave up after the remote's `readTimeoutMs` (15 s), not `npm.audit.timeout` (30 s).** The first run of `TestHASuite_AuditDrain` ended with `502 upstream_timeout` 15 s after
-   the provider got the request, whatever the replica did ([Q-NPM-77](../spec/formats/npm.md#q-npm-77--the-wait-for-the-advisory-providers-answer-is-bounded-by-npmaudittimeout-alone)).
-   Unit test `TestExchangeClientIsBoundByTheCallersContext`.
-7. **The dev profile: the object store lost its objects over a scale to 0** (`emptyDir`), after which the metadata named blobs the store did not have: every download of earlier
-   content answered `503 content_unavailable`, and a stored upstream document whose object was gone answered `500` on `npm-all` until the cluster was recreated (the comment of `storeNonce` in
-   [e1_13_transfer_test.go](../../test/e2e/e1_13_transfer_test.go) says why a fill of identical content does not repair it: the blob row says the object exists). A PersistentVolumeClaim ([Q-STOR-147](../spec/storage.md#q-stor-147--the-dev-profiles-object-store-keeps-its-objects-over-an-outage)) keeps the objects;
-   the existing cluster was recreated once. The `500` of the document is fixed: the first read of a missing object marks its blob `missing`, and a remote
-   fills the document, tarball or package again from its upstream (`503 content_unavailable` while it cannot); an upload of identical content after that read repairs the object
-   ([Q-REPO-202](../spec/repositories-and-proxy.md#q-repo-202--a-cached-item-whose-object-is-lost-is-a-cache-miss-filled-again-from-the-upstream-or-503-content_unavailable),
-   [Q-STOR-151](../spec/storage.md#q-stor-151--a-read-that-finds-no-object-marks-the-blob-missing-and-looks-once-more-after-the-mark), `TestR_STOR_027_*` in
-   [test/integration/npm](../../test/integration/npm/remote_lost_test.go) and [test/integration/nuget](../../test/integration/nuget/remote_lost_test.go)). An upload of content
-   whose lost object no read has found yet still deduplicates onto it, which is why `storeNonce` stays.
-8. **The dev profile: a CloudNativePG instance can sit in a smart shutdown for its `stopDelay` of 30 minutes** while sessions stay open (seen at the start of the work on this set: the primary had been in a smart shutdown since 03:19 UTC; the cause was not found,
-   and the cluster was healthy when the 30 minutes were over).
-9. **Fixed in the harness: the 30 s case counted its 30 s from before `s3-stop.sh`, and a k6 failure by its start.** A nightly (runner class `large`) failed the case twice and passed the 5 min case,
-   `TestHASuite_AuditDrain`, `NodeLoss`, `PostgresPrimaryLoss` and `ValkeyPrimaryLoss`. (a) `s3-stop.sh` took 26 s, so the store was stopped for 4 s after it returned and the prober (uploads from then on, every fifth second)
-   made one upload probe (refused before its body, 1 of 1) where the test wants at least three. (b) Two k6 `tarball 503` of 2,043 and 1,955 ms started 55 ms and 87 ms before the scale-down: the transport timeout of
-   requests that met the store's leaving pod, answered by the registry with its replica header, counted as outside the outage because a k6 line carries the start. No product defect: 19 of 19 commands
-   that overlapped the outage exited 0, documents and the API answered 200 throughout, no replica turned unready or restarted, blobs were served 50 ms and uploads accepted 1.02 s after the return.
-   The store is now held stopped for the duration from the return of `s3-stop.sh`, and a request counts as inside the window when it overlapped it ([Q-STOR-150](../spec/storage.md#q-stor-150--how-long-the-outage-test-keeps-the-store-stopped-and-what-a-k6-failure-inside-it-is)).
-   Not verified: the pods' logs of that minute are not in the artifacts (they hold the end of the run), so the 503 of finding (b) is read from the k6 line alone.
-10. **Fixed in the harness: `TestHASuite_NodeLoss` ran out of attempts to find a node.** In a nightly (runner class `large`, three workers) the
-    test moved the Valkey primary, switched PostgreSQL over, deleted the operators' pods (the scheduler put them on the same two nodes again) and switched PostgreSQL over a second
-    time, and was then at its fourth attempt: "no node hosts an api, a packages and a worker pod without the PostgreSQL and Valkey primaries and the operators" (42 s). Four
-    blockers on three workers leave a clean node only by luck. The node is now chosen first and cleared with a cordon
-    ([Q-HA-106](../spec/ha-and-helm.md#q-ha-106--the-node-of-the-node-loss-scenario-is-chosen-first-and-cleared-not-searched-for)). The same helper clears the node of the mirror's node-loss subtest (finding in
-    [the mirror failure suite](#findings-of-the-mirror-tests)). A first fix that cleared the node of the standby still failed (R-HA-008, `/readyz` of the survivors non-200 two or three times, 4,771 k6 failures): the primary's log shows `canceling wait for synchronous replication` for every commit from 10 s after the stop; the node is now one without a PostgreSQL instance. Passed locally after that (replacements ready 1 min 48 s after the stop, one `npm ci` that was running failed with a network error, 395 k6 failures none after the replacements were ready). Not exercised: `ensureMainWorkerOn` (the node chosen already hosted a worker pod in the passing run); not verified on the CI runner class.
+| node loss, `quader-worker` (an `api`, two `packages`, a `worker` and a `worker-vuln` pod, no operator or primary; standby elsewhere) | `docker stop` returned after 10 s; declared lost 44 s after the stop; the replacements were ready 65 s after the declaration and 109 s after the stop (bound 120 s); the scheduler lease, held by a worker on the node, moved to a live worker 109 s after the stop, never two holders in 1,711 samples; the pods outside the node were ready throughout and did not restart; 477 `npm` commands, 3 `npm ci` failed with `ECONNRESET` after 37 to 40 s ([Q-HA-105](../spec/ha-and-helm.md#q-ha-105--what-the-npm-loops-may-see-of-a-lost-node)), 32 publishes installed; k6 39,642 requests, 781 without answer or `502`, none after the replacements were ready |
 
 ## A replica killed during a cold install
 
@@ -2146,8 +1859,7 @@ next to the npm load's `npm-load-<scenario>.json` and `k6-npm-<scenario>/`; `dra
 ### Measured on the dev cluster
 
 Apple-silicon laptop (arm64), Docker with 20 CPUs and 16 GB, kind v0.33.0, edge on `https://localhost:8080`, a fresh cluster (`make dev-down`,
-`make dev-up`), the release image built from the working tree of 2026-11-06. One run of `make e2e SET=nuget-ha` (the fifth, the first green one;
-the four before it found the harness findings below): 772 s of tests, 13 minutes with the fixtures; the first run on a cluster adds about 5
+`make dev-up`), the release image built from the working tree of 2026-11-06. One run of `make e2e SET=nuget-ha`: 772 s of tests, 13 minutes with the fixtures; the first run on a cluster adds about 5
 minutes for loading the NuGet clients image (2.3 GB).
 
 | Scenario | Result |
@@ -2170,38 +1882,11 @@ minutes for loading the NuGet clients image (2.3 GB).
 The clients are the larger part: eight `npm ci` loops and four `dotnet restore` loops of a 61-package project, each restore with a cold
 runtime. A runner with 4 vCPUs (GitHub-hosted `ubuntu-24.04`) offers a quarter of that, and `large` (limit 16 CPUs) is at the edge
 ([Q-HA-102](../spec/ha-and-helm.md#q-ha-102--the-cpu-of-the-nuget-drain-and-where-its-leg-runs)). On the laptop, with 20 CPUs for Docker
-and the macOS host, the scenario leaves little room (finding 3).
-
-### Findings of the scenarios under NuGet load
-
-1. **The harness: `PackageDownload` of several versions.** The first verification of "every acknowledged push installs" wrote one
-   `PackageDownload` item per version. NuGet restores the first of several items of one ID and no other; the versions go into one item,
-   `Version="[1.0.1];[1.0.2];..."`. Fixed in `installPublished`.
-2. **The harness: a loop that outlives its test meets the rate limit of rejected credentials.** In one run the pod listing of the
-   switchover scenario failed (finding 3) after its loops had started, and `touch stop` of one npm loop failed on the same slow API server.
-   The next run revoked that run's tokens when it built its fixture; the stray loop sent the revoked token again and again, and the
-   limiter of rejected credentials (`429 Too many rejected credentials from this address`) refused the three loops that share its client
-   pod, 1 minute 14 seconds a command. `touchStop` now tries six times, five seconds apart. It is not a product defect: the limiter
-   answered a client that sent a revoked credential ten times a second.
-3. **Observed, host capacity: the scenario starves a 20-CPU Docker VM.** The switchover scenario, the second of the three, failed in
-   three of the four runs that reached it (the third is finding 2). Once the whole cluster stalled 1.5 minutes into its load, before
-   `failover.sh` had started: every pod, idle `api` pods too, logged I/O timeouts and failed readiness checks within the same
-   seconds, and 8,594 npm and 2,593 NuGet k6 requests, three `dotnet restore` and one `npm ci` and a push failed after connection
-   resets and `503`s of the database retry running out. Once the harness's `kubectl get pods` got `TLS handshake timeout` from the API
-   server (the control-plane node then ran 10 cores of clients). The drain and the Valkey failover passed in every run that reached
-   them. The passing run used 16 of the 20 CPUs. No product defect was found: with the cluster not starved, no request failed and the
-   switchover took 17 s (9 s under the npm load alone). Whether the stall was the VM or the host (other work on the laptop ran at the time)
-   is not established.
-4. **The dev profile loses blobs when the S3 pod is replaced.** The S3 Deployment of the dev profile keeps its data in `emptyDir`; PostgreSQL
-   persists. A `make dev-up` over a cluster that already holds data replaced the S3 pod, and `npm-all` documents of cached remote
-   packages then answered `500` with `object not found` until the cluster was recreated. The production chart's object store is the operator's, so this is a trap for a reused local cluster, not a verified defect: recreate it (`make dev-down`) before this
-   set. Whether a cached document whose blob is gone should be fetched again instead of answered `500` is not decided here.
-5. **`kind load` copied the NuGet clients image (2.3 GB) into all four nodes** although the pods run on the control-plane node only, which is the
-   disk the hosted runners lacked (releasing.md#ci). `deploy/dev/e2e.sh` loads both client images into the control-plane node
-   (`--nodes`): 43 s instead of 4.5 minutes for `make e2e SET=nuget-clients`.
+and the macOS host, the scenario leaves little room: with other work on the host the whole cluster can stall, and the
+clients and `kubectl` then fail on timeouts of the API server.
 
 **Not covered here:** the long-transfer probes and variants B to E of R-HA-059; the pod crash and the Valkey outage under the NuGet load
-(R-HA-052's other rows); a run on a CI runner.
+(R-HA-052's other rows).
 
 
 ## The counting npm test upstream
@@ -2698,7 +2383,7 @@ test/e2e/nugetclients/
 `make e2e SET=nuget` runs the acceptance tests of the NuGet format with the real clients (R-NUGET-027; exit criteria E3.1 Linux part,
 E3.2, E3.5, E3.6 without the drain part, E3.7). Everything runs in the `scatter` profile, so consecutive requests of one client reach
 different web replicas. Verified on the dev cluster (linux/arm64, .NET SDK of `E2E_NUGETCLIENTS_SDK_IMAGE`, nuget.exe 7.9.0 on Mono,
-2026-11-02, after the fix wave of phase 4): the set is green, 79 tests and subtests, 226 s of test time (5 min 39 s with the image loads). Not verified: linux/amd64, and the time on the CI runner.
+2026-11-02): the set is green, 79 tests and subtests, 226 s of test time (5 min 39 s with the image loads). Not verified: linux/amd64, and the time on the CI runner.
 With the v2 cases (2026-12-19): green, 122 tests and subtests, 664 s of test time, the step 11 min 44 s with the images loaded.
 `make e2e SET=nuget-closing` adds what stops Valkey ([Q-NUGET-70](../spec/formats/nuget.md#q-nuget-70--which-of-the-remaining-e3-cases-run-on-every-change-and-which-in-the-closing-run)).
 
@@ -2782,7 +2467,7 @@ With the v2 cases (2026-12-19): green, 122 tests and subtests, 664 s of test tim
   that the remote and `nuget-all` list a package of the test upstream. The criterion "forwarded search cached per replica" is `TestNuGetSearchClaimTiming`
   ([nuget_search_claims_test.go](../../test/e2e/nuget_search_claims_test.go)): every replica lists the upstream's package, a claim of the local member then
   removes it on every replica within the bound, and the upstream sees no further search, so each replica filtered the copy it held
-  ([finding 10](#findings-of-the-suite)). `dotnet package search --exact-match` does not call the search service: it reads the registration, so it finds
+  ([Q-NUGET-94](../spec/formats/nuget.md#q-nuget-94--a-forwarded-answer-fetched-under-the-remotes-current-configuration-outlives-both-applications-of-a-change)). `dotnet package search --exact-match` does not call the search service: it reads the registration, so it finds
   remote packages and is no evidence for the search.
 
 ### The v2 cases (PowerShell and Chocolatey)
@@ -2872,7 +2557,7 @@ The cases run in this order:
    Serilog lists more than 128 versions. The test logs how many addresses each document had and how many web links were left
    out.
 
-Run on the dev cluster on 2026-11-02 after the fix wave of phase 4 (`make e2e SET=nuget-closing`): all seven cases pass, 9.7 s.
+Run on the dev cluster on 2026-11-02 (`make e2e SET=nuget-closing`): all seven cases pass, 9.7 s.
 - The search through the fresh remote lists Newtonsoft.Json with nuget.org's download count; its answer has 1,054 addresses, all
   the remote's, and 60 web links left out.
 - nuget.exe installs through the remote; the restore through the virtual repository extracts both packages.
@@ -2880,10 +2565,6 @@ Run on the dev cluster on 2026-11-02 after the fix wave of phase 4 (`make e2e SE
   978 addresses, 287 web links left out.
 - The registration of `serilog` through both: 602 versions in 10 pages of Quader's own, all listed by address, every address the
   serving repository's.
-
-At e0c2cfa, before the fix wave, three of the cases failed: the search listed nothing (the forwarded search was not built), and
-both registrations through the virtual repository answered `502 upstream_failed` (the merge did not inflate nuget.org's gzip-coded
-index and refused pages listed by address).
 
 **Not covered here:** the digest check of a cached package against the upstream (R-NUGET-029, P1; not built, so a
 `packageHash` mismatch is not tested), the symbol server against nuget.org's (a measurement of R-NUGET-022, run once), the Windows row
@@ -3652,18 +3333,12 @@ token the job revoked; the file is outside the log. The job's log goes to `.out/
 | `TestCIHASingleUse` | R-CI-018, R-CI-029, E4.7 | on `oidcstub-single`, registered with `singleUseSubjectTokens: true`: 250 ID tokens, each exchanged twice at once, give exactly one `200` and one `subject_token_replayed`, while `valkey-failover.sh` and `FLUSHALL` run on the new primary; 500 package requests with the issued tokens answer 200; no 5xx; Valkey holds no key of this page but the counters of the two limiters |
 | `TestCIHAPodDelete` | R-CI-029 | 50 jobs, each with a project of its own, exchange every 8 s for 100 s; an `api` pod is deleted gracefully after 15 s; every exchange answers 200 |
 
-### Findings of these tests
+**For who writes a case.**
 
-- **The Example's `dotnet nuget push` got 401 on the service index** of an installation that does not serve anonymous requests: the client fetches the index before it
-  sends the API key, and only the source `quader` (`nuget-all`) had credentials. The `nuget.config` of the Examples now names `nuget-internal` as a source with the same
-  credentials ([Q-CI-44](../spec/ci-federation.md#q-ci-44--the-examples-nugetconfig-names-the-push-source)); the user manual has the same file.
-- **A job names the instance UID of its replica**, not the pod name; `TestCITasks` maps it through the replica list.
-- **The double must not be evicted by a drain**: its keys and counters are in memory, so `oidcstub.yaml` pins it to the control-plane node like the driver and the client pods. The first run
-  of `ci-ha` found it on the drained node.
-- **A retry storm keeps a rate limit closed**: sixteen goroutines retrying a 429 once a second spend the address budget (600 a minute) faster than it refills. The single-use test
-  paces its exchanges at 200 a minute.
-- **`make versions-check` fails on this machine** for a reason that has nothing to do with these changes: Docker Desktop's buildx is v0.28.0, the pin is v0.39.1 (`tools/versions.env`).
-  The pins of the client images pass.
+- `dotnet nuget push` fetches the service index before it sends the API key, so the source it pushes to needs credentials of its own in `nuget.config`
+  ([Q-CI-44](../spec/ci-federation.md#q-ci-44--the-examples-nugetconfig-names-the-push-source)).
+- A job names the instance UID of its replica, not the pod's name; map it through the replica list, as `TestCITasks` does.
+- Exchanges from one address are limited to 600 a minute. The single-use test paces its own at 200 a minute.
 
 ### Evidence
 
@@ -3857,6 +3532,18 @@ containers too) of the namespace `quader-bastion` and of the main installation, 
 install of its warm-up loop and, on a failure, says when the last one succeeded relative to the moment the mismatch was seen, which tells answers that
 expired from a cache that was never warm.
 
+**For who writes a scenario.**
+
+- A warm run proves the Bastion's cache only when the client has nothing of its own. pnpm 11 and later ignore `npm_config_store_dir` and keep the store below
+  `$HOME/.local`: the wipe removes it, and every warm run asserts that the Bastion's hit counter rose by the number of artifacts.
+- The main installation checks the host of a request before it recognizes a Bastion, so the Service names the Bastions call are in `server.additional_base_urls` of the profile.
+- The replicas keep a connection they hold through a NetworkPolicy, so the cut is followed by a restart of the replicas; the answers and bytes are in Valkey and the bucket.
+- Each of the edge's two replicas counts alone. The flood of R-BAS-038 holds twice `limit-connections` at every ready edge replica (`edgeInFlight` in
+  [bastion_zflood_test.go](../../test/e2e/bastion_zflood_test.go)); the flood of R-BAS-037 is paced below the edge's limit and above the Bastion's.
+- The image of the interface mismatch is built with `go build -overlay`, which replaces the constant and the embedded OpenAPI document: the main installation compares the two at start.
+
+Measured on the dev cluster: the first token loop was refused 54 ms after the revocation returned (bound: 5 s); a narrowed permission reached a Bastion in under 1 s; the edge refused 19,897 of 20,000 requests in one second (limit 100 a second per address, 50 connections); 2,000 requests at 80 a second blocked the address after 301 `rate_limited` answers.
+
 ### Running it
 
 ```shell
@@ -3875,41 +3562,16 @@ default profile (72 s on 2026-12-13) would buy nothing. Job `e2e-bastion` of HA 
 
 ### The leg's time
 
-`e2e (bastion)` took 33 minutes in a push of 2026-12-13: 8 minutes of the job's setup steps and `make dev-up`, 2.5 minutes of
-`e2e.sh`'s own setup (the driver's build 62 s, the npm client pods 67 s), 1 minute to compile the suite, 19.6 minutes of tests and
-72 s of teardown. Four tests took 18 of the 19.6 minutes, most of it waits:
+The median of `e2e (bastion)` on the runners is 25.4 minutes (measured on 2026-12-16). Most of the tests' time is waits for the periods the scenarios
+assert: the revalidation period, the period plus the grace period, the alerts' `for`. What keeps the rest short:
 
-| Test | Seconds then | What changed | Seconds less (derived) |
-|---|---|---|---|
-| `TestBastion_R_BAS_007_Journey` | 152 | nothing: the first test builds the environment (the profile 67 s, `bastion.sh infra` and both installs, the content), the journey itself takes 14 s | 0 |
-| `TestBastion_R_BAS_049_ColdAndWarmCache` | 315 | the two Bastions side by side, each run's wait of 95 s from its own warm run | about 135 |
-| `TestBastion_R_BAS_049_MainUnreachable` | 251 | `npm ci` after the grace period with npm's retries 1 s and 2 s apart: the subtest took 71 s for the same three attempts | about 67 |
-| `TestBastion_R_BAS_049_InterfaceMismatch` | 377 | its two images built during `MainUnreachable`'s wait of 2 minutes (about 90 s of its first 100 s); the cleanup's main installation and Bastion restored side by side (the Bastion's 26 s) | about 115 |
-| The teardown of the run | 72 | `QUADER_E2E_BASTION_KEEP=1` in the job | 72 |
-
-About 6.5 minutes less was derived from that run's log; on the runners the leg's median went from 35.4 to 25.4 minutes
-(measured on 2026-12-16). The waits that are left are
-the periods the scenarios assert (the revalidation period, period plus grace period, the alerts' `for`).
-
-### Findings of the Bastion tests
-
-The first runs of the suite found these; each is fixed, with a test, or recorded as a harness fact.
-
-| Finding | Cause | Fix |
-|---|---|---|
-| The Bastion could not use the profile's Valkey: `NOAUTH` from the Sentinels | the chart `quader-bastion` had no Sentinel credential; the Sentinels of a Valkey that requires a password need `valkey.sentinel.username_file` and `password_file` (R-BAS-046, R-ARCH-031) | `secrets.valkeySentinel`, `BastionSentinel` in `internal/config/bastion_role.go`, the generated schema, `_helpers.tpl`, `TestR_BAS_002_…`, the manual |
-| A warm run on the bucket Bastion sent a document request to the main installation | the names of a target's `Vary` are learned per replica, so the replica that did not fetch a document did not find the entry its peer wrote under the key with the values (R-BAS-018, R-BAS-023) | `saveEntry` also writes the entry at the plain key, `learnVaryFromCache` reads the names there ([entries.go](../../internal/bastion/engine/entries.go)); `TestR_BAS_023_AnotherReplicaServesTheDocumentAPeerKeptWithoutKnowingItsVary` |
-| `npm publish` and `dotnet nuget push` through a Bastion got `401 credentials_required`, not `403 read_only` | the write probe carries no credential and the authentication stage refused it on an endpoint that refuses anonymous requests (R-BAS-014) | fixed on main (Q-BAS-118) |
-| `$PART` read a document `$FULL` had cached and got a `304` it had not asked for | a partial reader's `304` to the shared entry's validator was passed on (R-BAS-023) | fixed on main (Q-BAS-107); this suite found it first |
-| A warm run could not tell a client that never asked from a Bastion that served | pnpm 11 and later ignore `npm_config_store_dir`: its store is below `$HOME/.local`, so a "warm" run found everything locally | the wipe removes `$HOME/.local`, and every warm run asserts that the Bastion's hit counter rose by the number of artifacts |
-| The main installation answered `421 misdirected_request` to the Bastions' handshake | after the fix wave it checks the host of the request before it recognizes a Bastion; the Service name the Bastions call is not a host it serves | `https://quader-api.quader.svc:8080` and `https://quader-packages.quader.svc:8080` are listed in `server.additional_base_urls` of the profile (the Bastions' `bastion.main.url` and `bastion.main.packages_url`) |
-| A NetworkPolicy did not cut the Bastion off | a policy stops new connections only; the replicas kept the connection they held | the scenario restarts the replicas after the cut, so every connection is new (the answers and bytes are in Valkey and the bucket) |
-| The edge refused nothing of the flood of R-BAS-038 (at the edge's defaults of 2,500 a second) | each of the edge's two replicas counts in a table of its own: 300 connections held 144 to 153 in flight at each, never above the 256 of `limit-connections`, so only a flood faster than `limit-rps` at each replica was refused; a GitHub runner's flood reached 1,650 a second in all | the flood holds twice `limit-connections` at every ready edge replica (`edgeInFlight` in [bastion_zflood_test.go](../../test/e2e/bastion_zflood_test.go)); measured at 256 in each table at 500 to 640 a second, also with the test at `GOMAXPROCS=1` under `taskpolicy -c background` |
-| The flood did not reach the Bastion's own stage | the edge limit (100 requests a second) refused 90 % of a fast flood first | the flood of R-BAS-037 is paced below the edge limit and above the Bastion's (80 a second) |
-| `kubectl debug` was refused by the Pod Security Standard | the default profile adds `SYS_PTRACE` | `--profile=restricted` with an `IfNotPresent` image |
-| `go build -overlay` of the version alone made the main installation fail to start | `internal/api/v1/document.go` checks `x-quader-bastion-interface` of the embedded OpenAPI document against the constant | the overlay replaces the embedded copy as well |
-
-Measured on the dev cluster: the first token loop was refused 54 ms after the revocation returned (bound: 5 s); a narrowed permission reached a Bastion in under 1 s; the edge refused 19,897 of 20,000 requests in one second (limit 100 a second per address, 50 connections); 2,000 requests at 80 a second blocked the address after 301 `rate_limited` answers.
+| Part | What keeps it short |
+|---|---|
+| `TestBastion_R_BAS_007_Journey` | the first test builds the environment (the profile 67 s, `bastion.sh infra` and both installs, the content); the journey itself takes 14 s |
+| `TestBastion_R_BAS_049_ColdAndWarmCache` | the two Bastions side by side, each run's wait of 95 s counted from its own warm run |
+| `TestBastion_R_BAS_049_MainUnreachable` | `npm ci` after the grace period with npm's retries 1 s and 2 s apart |
+| `TestBastion_R_BAS_049_InterfaceMismatch` | its two images are built during the 2 minutes `MainUnreachable` waits; the cleanup restores the main installation and the Bastion side by side |
+| The teardown | `QUADER_E2E_BASTION_KEEP=1` in the job |
 
 ### Not covered by the Bastion tests
 
@@ -3955,7 +3617,7 @@ test calls `vulnFx` ([vuln_env_test.go](../../test/e2e/vuln_env_test.go)), which
    `nugetstub.quader.svc` next to the public hosts, and the malware scanning on as an installation without internet: `malware.database.source: repository`, so no
    updater `malware-updater-freshclam`, its database in `e2e/clamav-db`, which `TestVuln_R_MAL_030_TheRealClamdFindsTheTestsMarker` fills, Q-MAL-90; and the image scanning on, which every other profile
    switches off, Q-HA-382; `up.sh` loads the test image of `test/e2e/clamav`, built on ClamAV's pin, into the nodes as `quader-e2e-clamav:dev` and the analyser's image of `TRIVY_IMAGE` as `quader-e2e-trivy:dev`, which
-   `trivy.image` of values-vuln.yaml names, so no node pulls either from Docker Hub, and waits for every Deployment but the malware scanner); two `worker` replicas come from [values-dev.yaml](../../deploy/dev/values-dev.yaml), which switches both advisory sources off (`vulnerabilities.sources.osv.mode` and `kev.mode`: no test cluster reaches the public hosts, and the npm audit default is `forward` again, which the npm matrix expects); `values-vuln.yaml` turns them back on at the stub and switches the three scheduled syncs (`maintenance.tasks.vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev`) off, so that a request the source sees in a test's window is one the test caused (finding 14); the tests start each sync through the task API, which runs a disabled task. The profile is returned to `default` at the end of the run.
+   `trivy.image` of values-vuln.yaml names, so no node pulls either from Docker Hub, and waits for every Deployment but the malware scanner); two `worker` replicas come from [values-dev.yaml](../../deploy/dev/values-dev.yaml), which switches both advisory sources off (`vulnerabilities.sources.osv.mode` and `kev.mode`: no test cluster reaches the public hosts, and the npm audit default is `forward` again, which the npm matrix expects); `values-vuln.yaml` turns them back on at the stub and switches the three scheduled syncs (`maintenance.tasks.vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev`) off, so that a request the source sees in a test's window is one the test caused; the tests start each sync through the task API, which runs a disabled task. The profile is returned to `default` at the end of the run.
 2. The three upstreams are reset (the source's dataset back to its fixture, the counters and modes of the npm and NuGet upstreams).
 3. The repositories (`ensureRepo` creates them or brings them to the settings; keys another suite defines differently, `npm-all` and `nuget-all` of the CI tests, get their members again).
    After the last patch `awaitChangesApplied` waits until every replica's `quader_cluster_applied_epoch` of the areas `repo_config`
@@ -3979,9 +3641,9 @@ test calls `vulnFx` ([vuln_env_test.go](../../test/e2e/vuln_env_test.go)), which
 5. A full synchronization (`vuln-sync-osv-full` with `acceptShrink`: a drain run of the long set leaves 100,000 records behind) through the task API, waited for with the job table and the
    evaluation (`vuln_pending_evaluation` empty, no `vuln-evaluate` queued or running).
 
-The three failure-suite tests of the mirror are in `npm_ha_worker_pool_fault_test.go` and run in `npm-ha`; what their first runs found is in [the findings of the mirror tests](#findings-of-the-mirror-tests) (its last three rows).
+The three failure-suite tests of the mirror are in `npm_ha_worker_pool_fault_test.go` and run in `npm-ha`.
 
-The environment is built once, so one failed request of the setup fails every test of the set. Its administrator client waits out a `429` of the write class as the answer's `Retry-After` says (`withPacedWrites`, at most five times): on an idle host of many cores the setup sent more than the class's burst (R-API-016: 50, then 10 a second) and every test of the set failed on a refusal no test was about. The setup's requests to the three upstreams and its readiness pings on every packages
+The environment is built once, so one failed request of the setup fails every test of the set. Its administrator client waits out a `429` of the write class as the answer's `Retry-After` says (`withPacedWrites`, at most five times): an idle host of many cores sends more than the class's burst (R-API-016: 50, then 10 a second). The setup's requests to the three upstreams and its readiness pings on every packages
 replica go through kubectl port-forwards, and each is repeated on a new forward after a transport error ([the control clients and a broken forward](#m1-tests): the publishes to the
 upstreams with the read-back of a 409, the rest because it is idempotent); its requests through the edge are sent once.
 
@@ -4025,6 +3687,24 @@ Every test runs against the one environment; the npm rows and the SDKs run side 
 Yarn 4 fetches the package document of every package it audits from the registry it audits through (`YN0035`, a `404` of `npm-local` for a package only `npm-remote` holds), so its trees are per repository, each of what that repository
 holds; npm and pnpm audit one tree through all three.
 
+**For who writes a case.**
+
+- A reset of the source removes the records of the run's packages. The run remembers its records and adds them again before the synchronization that follows a reset.
+- npm fetches the document of every flagged package. A case that asserts no request at an upstream warms the documents through every replica first.
+- The journeys use `quader-test-cvss`, which no client test caches. The local repositories of the journeys declare `matchPublicAdvisories: always`: the first publish of a name
+  makes an automatic claim, and a claimed name is internal without the setting (R-VULN-010).
+- A blocked install succeeds from the client's own store. The cases remove it: `rm -rf packages obj httpcache` for the SDK, `wipeAll` for pnpm 11's store below `$HOME/.local`.
+- The findings filter `package` compares the normalized name: give a NuGet ID in lower case.
+- A scan of a new image waits `vulnerabilities.images.scan_delay`, which the profile sets to 0 s.
+- The runtime of the .NET 8 SDK cannot create the named mutex of NuGet's migrations in the pod; the entrypoint of the clients image writes the marker
+  `$HOME/.local/share/NuGet/Migrations/1`, with which a restore takes no mutex.
+- Each run creates a project with the display name `Security journey`. Run the set once per cluster, or delete the projects of earlier runs.
+- A pod deleted with `--grace-period=0 --force` still gets SIGTERM and releases its job; a case that needs a killed worker ends the process (`sigkill`, Q-VULN-133).
+- `prepareVariantDrain` removes an installation left in `quader-restore`, whose PodDisruptionBudget would hold the drain. Variant E copies at 512 KiB/s, so the backup still runs when
+  its pod is evicted and ends within the test's 15 minutes.
+- On a local cluster whose nodes once pulled the analyser by its registry name, a scanner pod stays `Init:ImagePullBackOff`: the kubelet asks the registry for an image it knows by another
+  name. Remove the image's record below `/var/lib/kubelet/image_manager/pulled` on the node and restart its kubelet, or delete the cluster.
+
 ### The restore drill of the vulnerability data
 
 `TestVulnLong_R_VULN_026_RestoreKeepsBlocksAndTriage` ([vuln_restore_test.go](../../test/e2e/vuln_restore_test.go), decisions Q-VULN-125 to Q-VULN-127) restores a backup of the installation under test into the
@@ -4057,52 +3737,6 @@ QUADER_E2E_REUSE_CLIENTS=1 make e2e SET=vuln QUADER_E2E_RUN='^TestVuln_R_VULN_01
 The journeys need `npm ci` in `web/` and `npx playwright install chromium` (CI: `.github/scripts/playwright-install.sh chromium`), like the journeys of E1.11; `QUADER_E2E_PLAYWRIGHT_ARGS` narrows them (`-g <title>`). The
 node of `vuln-long` that is drained must not host the PostgreSQL primary: the test moves it first. CI: job `e2e-vuln` of Test and Release runs the set `vuln` when the push changes
 the scanning's paths ([releasing.md](releasing.md#which-e2e-legs-a-change-runs)), job `e2e-vuln` of HA and Performance (nightly) runs both sets.
-
-### Findings of the vulnerability tests
-
-| Finding | Cause | Fix |
-|---|---|---|
-| The drain of the long set made the next tests fail: the full sync ended `shrink_refused`, the packages of the run were gone | the drained node hosted a stub pod; the stubs keep their dataset in memory, so the restart brought the fixture back | the three stub Deployments run on the control-plane node, like the client pods |
-| The tests after the drain found no findings | the source's reset after the drain removed the records of this run's packages | the run remembers its records and adds them again before the synchronization that follows the reset |
-| The audit saw a request at the npm upstream | npm fetches the document of every flagged package; a replica that has not cached the (negative) answer asks the upstream | the audit test warms the documents through every replica first and then asserts no request of any kind; the long run needs the same |
-| The bulk dialog of the report failed axe: `color-contrast`, `#5b6270 on #d4d7dd, 4.25` | the first field of the dialog opens under the pointer that clicked "Change status"; the hover layer darkens the filled field and the label in `on-surface-variant` falls under 4.5:1 (the dark scheme measures 4.47) | At the time `--mat-form-field-filled-hover-label-text-color: var(--mat-sys-on-surface)` in `main.scss`; the filled Material field is gone (Q-UI-126), the label is above a plain field. `expectAccessible` names the colours it measured |
-| The package journey of the UI package waited for `Vulnerabilities (1)` and found 2 | the tab counts the repositories: `quader-test-vuln` is cached in `npm-remote` by the client tests of the same cluster | the journey uses `quader-test-cvss`, which no other test touches; the local repositories of the journeys declare `matchPublicAdvisories: always`, because the first publish of a name makes an automatic claim and a claimed name of a repository without the setting is internal (R-VULN-010) |
-| The dismissal step of the first journey found two elements for `Not exploitable` | the detail's `dd` and the history row | the locator is the definition |
-| `dotnet restore` of the .NET 8 SDK failed with an IOException on `NuGet-Migrations` | NuGet runs its migrations once per HOME under a named mutex, and the runtime of .NET 8 cannot create one in the pod (the cause was not investigated; the directories the .NET 10 runtime makes for its shared memory do not help); .NET 9 and 10 can, and a restore that finds the marker `$HOME/.local/share/NuGet/Migrations/1` takes no mutex | the entrypoint of the clients image writes the marker (an empty file) |
-| A virtual repository of another suite had other members | `npm-all` and `nuget-all` are keys of the CI tests (`npm-internal`, `nuget-internal` as members); a create that answers 409 changes nothing | `ensureRepo` sets the members again; the claimed scope lives in `npm-vuln-internal`, not `npm-internal` |
-| A blocked restore and a blocked `pnpm add` succeeded | the SDK's global packages folder and pnpm 11's store below `$HOME/.local` still held the version | the scenarios remove them (`rm -rf packages obj httpcache`, `wipeAll`) |
-| The findings filter `package` found nothing for a NuGet ID with capitals | the findings carry the normalized (lowercase) name and the filter compares it as it is | the tests filter with the lowercase ID; reported as a product observation |
-| A scanner pod of the profile stayed `Init:ImagePullBackOff` on two nodes (2026-11-21, a local cluster only) | before the set, a measurement had switched the image scanning on in the default profile, so the kubelets of those nodes pulled `docker.io/aquasec/trivy` by digest; the kubelet of Kubernetes 1.37 keeps a record of each image it pulled with the names it was pulled under (`/var/lib/kubelet/image_manager/pulled`, the check of pulled images' credentials), and asked for the same image ID under `quader-e2e-trivy:dev`, which `kind load` had imported, it pulled to verify that name, which no registry serves | none in the suite: a CI leg's nodes never pull the analyser by its registry name before `up.sh` loads it. On a cluster that did, remove the record of that image ID on the node and restart its kubelet, or delete the cluster |
-| The set `vuln-pooler` ended before its first test: `kind load of quader-e2e-clamav:dev failed`, `ctr: content digest sha256:6496...: not found` (`large` runners) | the runner's Docker 29 keeps images in its containerd store: the pull of `CLAMAV_IMAGE` by the digest of its index kept the index and the host's platform, `docker save` wrote the index, and `kind load docker-image` imports with `ctr images import --all-platforms`, which needs every platform the index names; `TRIVY_IMAGE` fails the same way. A Docker with the older image store saves the one platform it pulled, so the development machine never showed it | `up.sh` saves each of the two images for the nodes' platform alone (`docker save --platform linux/<arch>`, the platform's manifest the archive's target) and loads the archive with `kind load image-archive`. Checked in a `docker:29.9.3-dind` container with its containerd store on 2026-11-24: the plain save of either pin fails `ctr images import --all-platforms` with the missing platform's digest, the save for one platform imports |
-| The scanner's case found no analysis within a minute | the image was pushed and the task run at once, and the scan of a new manifest waits `vulnerabilities.images.scan_delay` (30 s); the task found nothing due, and the scheduled run five minutes later analysed it | the profile sets `scan_delay: 0s`; the case logs the scan row (`not_before`, state, code) when it fails. Since Q-VULN-268 a run that finds nothing due runs again when the manifest is due, so the delay alone no longer sends the image to the schedule |
-| Every test of the set failed on `create service account e2e-nuget: 429 rate_limited` | the setup's administrator writes, sent at the pace of an idle host of 20 cores, passed the burst of the write class (R-API-016: 50, then 10 a second) | the setup's client waits out a `429` as its `Retry-After` says (`withPacedWrites`) |
-| A second run of the set on one cluster failed the journey `16-security-dashboard`: three checkboxes `Security journey` in the project filter | each run creates a project with that display name, and the projects of the two earlier runs on that cluster were still there (why was not investigated) | none: a run of the set starts on a fresh cluster in CI; run it once per cluster, or delete the projects of earlier runs |
-
-### Findings of the first runs of the restore drill and the variants (E5.13)
-
-| Finding | Cause | Fix |
-|---|---|---|
-| The restore Job failed: `proxy.outbound.tls.ca_files: open /var/run/secrets/quader-dev/keycloak-ca.crt: no such file` | the Job checks the key at start, and the global `extraVolumes` reach the Deployments only (Q-HA-149) | the Jobs take volumes of their own values: `backup.extraVolumes`, `restore.extraVolumes` and `postRestore.extraVolumes` (with the mounts); `values-restore.yaml` and `values-dev.yaml` set the CA volume for them; `TestR_HA_030_BackupSecrets` asserts that each Job gets only its own list. Since `trustedCA` (R-HA-043) mounts the CA bundle in every pod of the release, the Jobs included, the dev values use it and carry no CA volume of their own |
-| After the restore the `packages` pods answered `404` to the publisher's token | the replay window starts at the newest audit event, before the snapshot, and replays `authz.policy.updated` entries the database already holds; the journaled selector of kind `key` carries a key and a class that the stored row does not, so the update never matched and was suspended, which cleared the policy's entries | `canonicalSelector` in [journal_replay.go](../../internal/authz/journal_replay.go) compares and writes only what a kind stores (`TestR_AUTHZ_031_APolicyUpdateAlreadyInEffectIsNotSuspended`) |
-| Variant B, once in four runs (2026-11-08): the counter of every replica stayed 0 and 0 | the evicted Valkey primary (the Valkey pods use `emptyDir`, so the pod is rescheduled at once) can return before Sentinel's `down-after-milliseconds` (5 s) fires, and then no failover happens; the next two runs failed over and passed | the test names the case: "variant B caused no failover: the evicted primary returned before down-after-milliseconds" when the Sentinels name the same primary before and after; the condition is unchanged |
-| Variant C failed twice, once with the order and once with a hanging drain | the old primary pod was marked for deletion 0.6 to 3 s before `.status.currentPrimary` changed (the operator admits the eviction once the switchover is requested); and an installation left in `quader-restore` by `TestBackupJournal` held the drain on its PodDisruptionBudget | the condition is the request before the eviction, read from `targetPrimaryTimestamp` and the pod's `deletionTimestamp` (Q-HA-172); `prepareVariantDrain` removes `quader-restore` first |
-| `cr` came back `blocked`, not `resolved` | the replay window also holds the block that preceded the resolution, and the evaluation's re-detection is journaled | `cr` is judged `blocked` before the first sync (Q-VULN-126) |
-| Variant B could not find a node with the Valkey primary and without the PostgreSQL primary | the first picker moved one primary and then the other back | one picker for B and C that moves the other primary away, then its own |
-| Variant E exceeded 15 minutes | at 256 KiB/s the copy restarts in the second pod and covers the whole installation | 512 KiB/s |
-
-### Findings of the first runs of the failure suite (E5.13)
-
-A nightly failed `TestVulnLong_R_VULN_011_SwitchoverDuringEvaluation` and `TestVulnLong_R_VULN_004_FullSyncDrainedMidRun`; the causes and their fixes:
-
-| Test | Cause | Fix |
-|---|---|---|
-| `R_VULN_011` | the seeding built `quader-test-filler-` names with `lpad(i::text, 4, '0')`, which cuts the numbers 10000 to 19999 to four digits: a duplicate key on the 10,001st package. The same cut was in the expected advisory identifier | the number is padded to `greatest(4, length)`, as the source's `%04d` (Q-VULN-93) |
-| `R_VULN_004` drained | the sync got faster (Q-VULN-90, Q-VULN-91): 100,000 records in under a minute, and a worker keeps its jobs until 44 s after SIGTERM (`internal/app/shutdown.go`, 60 s grace), so the job finished on its worker | the pool `vuln` of the profile `vuln` has a 30 s grace period: release 14 s after SIGTERM (Q-VULN-92) |
-| `R_VULN_004` drained, on kind after that | a product defect: the statement of the alias closure took 13 s for 2,000 names against 50,000 rows that no ANALYZE had seen (63 s against 231,012), hit the statement timeout and ended the sync `database_timeout`; the performance run V-1 failed the same way | the statement looks the names up by construction (Q-VULN-94), integration test `TestR_VULN_028_TheGroupRowsRoundDoesNotDependOnTheStatistics` |
-| `R_VULN_011` once | the first write after the fixture was answered 429: the fixture's writes fill the write class's window of 5 s | `buildVulnEnv` waits one window after its last write |
-| `R_VULN_004` drained and killed, on a CI runner | the drained test relied on the speed of the cluster: the 100,027-record run succeeded during the PostgreSQL switchover before the drain. The killed test deleted the pod with `--grace-period=0 --force`, which is no kill: the kubelet sends SIGTERM, the worker drains and releases the job with its attempt unchanged, another worker completes it (`succeeded`, attempt 1, 47 s later on the runner, 69 s locally with a throttled import); the job system was right | the drained test throttles the import with a statement trigger on the advisory table (`throttleImport`, 2 s a batch: at least 200 s on every runner) and reads the job as running right before the drain; the killed test ends the process with `sigkill` and reads the job as running right before it (Q-VULN-133) |
-
-Measured on kind after the fixes: `R_VULN_004` drained 42 s (released at 14 batches, resumed at batch 86 by the second worker), `R_VULN_011` passes (the evaluation of 20,000 advisories ran on one worker, attempt 1, across the switchover; 40,000 findings). The other tests of E5.13 passed in the nightly run.
 
 ### Not covered by the vulnerability tests
 
@@ -4228,6 +3862,19 @@ axis. An audit event carries the time of its transaction's last step and its log
 
 The environment is built once per process, so one failed request of the setup fails every mirror test of the set. Each set runs its tests by file name; the HA tests sort after the failovers of `TestNPMHA` and `TestNuGetHA` (`npm_ha_worker_pool_*`, `nuget_ha_worker_pool_*`), which count four worker pods (`quaderSettled`), so that the pool comes after them. The restore tests take the mirror the clients-first test leaves (`needNPMMirror`, `needNuGetMirror` build it when a test runs alone).
 
+**For who writes a scenario.**
+
+- One install on a loaded host proves nothing within 20 %: the criterion is the median of three loaded installs against the best of three baselines, and the pre-emptions are counted
+  over the three pairs (`clientsFirstPairs`).
+- Scenarios must not outlive each other. Register the cleanup before the create; `drop` waits until the repository answers 404, because a remote with content is deleted by a job; `ensurePolicy`
+  reads and writes again on a `412`, which that job causes, five times at most
+  ([Q-REPO-199](../spec/repositories-and-proxy.md#q-repo-199--the-scenarios-of-the-failure-suite-do-not-outlive-each-other-the-remote-is-removed-and-gone-before-the-next-scenario-and-a-policy-write-that-meets-a-moved-version-is-read-and-written-again)).
+- The stub's counters count refused requests too. A bound per name subtracts them
+  ([Q-REPO-201](../spec/repositories-and-proxy.md#q-repo-201--a-throttled-answer-is-not-a-fetch-the-per-name-bound-of-the-tarballs-counts-what-the-upstream-served)).
+- The node that is lost is cleared first ([the clearance](#the-failure-suite-under-npm-load),
+  [Q-REPO-200](../spec/repositories-and-proxy.md#q-repo-200--the-node-lost-under-a-pass-is-cleared-of-the-operators-and-the-primaries-first)). A frozen holder of the `scheduler` lease keeps it for up to 120 s, and a pass
+  continues after that ([Q-HA-127](../spec/ha-and-helm.md#q-ha-127--a-lease-session-that-stays-silent-is-ended-by-the-server-within-the-keepalives-bound)).
+
 ### Running it
 
 ```shell
@@ -4259,23 +3906,6 @@ CI: the sets `npm`, `nuget`, `oci` and `access-long` (the journey) of Test and R
 | duration | the former set `mirror` 9.5 to 10 minutes of tests (the first test builds the profile: about 100 s), the former set `mirror-long` 4 minutes 40 s |
 | the failure suite (the former set `mirror-long`, 2026-11-06, Q-HA-126 and Q-HA-127) | whole set 25 min 51 s, every scenario passed; the pass progressed again 1 min 47 s after the pod crash, 1 min 55 s after the node loss (the primary switched over before the stop), 1 min 12 s after the freeze (the Valkey primary failed over first); an earlier run of the clearance alone cleared a node of the primary, the Valkey primary and the CloudNativePG operator (the operator in charge again after 3 s, the Valkey operator after 17 s). With the `scheduler` lease's holder and the standby moved onto the frozen node first (the configuration of one nightly), the pass progressed again 2 min 7 s after the freeze; `failover.sh` took 14 to 18 s per switchover |
 
-### Findings of the mirror tests
-
-| Finding | Cause | Fix |
-|---|---|---|
-| `npm ci` with a pass running took 41 s against 12 s (308 %), two tarball requests of 31 s | a background fetch that led a flight waited for its background slot while it held the cross-replica flight; the yield window of a signal (30 s) keeps the slot away, so every client that asked for that item waited for the flight for the window, and the pass's own fetch was not yet running, so no signal could pre-empt it | the slot comes first: a background request takes it before it enters a flight (Q-REPO-179, [mirror.md](mirror.md#the-remote-engines-side-c1)). The code review of the engine's author found the same cause independently while this set was built; the set measured it (12 s with a pass running, 95 % to 99 % of the time without it) |
-| No pass ever started in the pool: the job failed with `mirror: the npm format has no discovery` | the mirror host of a worker needs the engine's set of invalidation rows, which `wireInvalidation` builds only for a process with a client listener; the host could not be built, and the lazy host answered `Lister` as a format without discovery without saying why | the area `mirror-engine` builds an engine, a set of invalidations and a format host of a worker's own, and `Ready` reports a build error (Q-ARCH-316, Q-ARCH-319); the first run of this set met it, and the engine's reviews had found it independently |
-| `deploy/dev/drain.sh` failed in the profile `mirror`: `deployment "quader-worker-vuln" not found` | the script waited for the Deployments `quader-worker-vuln` by name | it waits for every Deployment of the roles `api`, `packages` and `worker` (the pools of the profile in use) |
-| The set judged `npm ci` on one loaded run, which a host stall of a few seconds can fail; and one pair showed no pre-emption | an install lasts 12 s and the budget is 20 %; the pre-emptions depend on whether the pass has a fetch in flight when the first client waits | the median of three loaded installs against the best of three baselines, and the pre-emption count over the three pairs, numbers fixed in the test (`clientsFirstPairs`) |
-| The browser journeys 08 (the third) and 14 (the first) fail on the form of a remote in the creation form: `getByRole('textbox', { name: 'Pass interval in seconds' })` resolved to 2 elements (`strict mode violation`): `f-remote-mirror-intervalSeconds` and `f-remote-mirror-fullPassIntervalSeconds`, whose name "Full pass interval in seconds" contains the first | a text match of an accessible name is a substring match, and the form has a second field since the Mirror section was extended; [npm/packages.spec.ts](../../web/e2e/formats/npm/packages.spec.ts) line 286 (`interval`, step "mode mirror shows the members with their defaults…") and [14-mirror.spec.ts](../../web/e2e/tests/14-mirror.spec.ts) line 67 | not fixed here (`web/e2e` is the UI wave's): `{ name: 'Pass interval in seconds', exact: true }`; the journeys 02, 08 (first and second) and 11 pass, and so does the second journey of 14. `TestMirror_R_REPO_059_BrowserJourney` stays red until then |
-| Three failure-suite scenarios of the first nightly run (node loss, the 429 drain, the switchover) failed within a second with `write policy …: 412`, and the drain test after them failed with 104 tarballs served twice (it passed with 2 the day before), the throttling test with nine requests inside a wait | the account reads the remotes through one policy that lists them. Deleting a remote with content is a job (`202`); the job's end removes the row and moves the version of the policies that name it (R-AUTHZ-028). The next scenario's grant read the policy, the job finished, and the write on the old version answered `412`. The scenario had created its remote before the grant failed and registered its cleanup after the create, so the remote stayed, unpaused, until the end of the process: its passes ran against the test upstream during the scenarios after it (the stub's log shows requests for the names `-000` to `-003`, the range of the 429 scenario, one second apart while the next scenario ran; the 104 tarballs served twice by the drain test are the size of one such range and are explained by it, not measured separately) | the cleanup is registered before the create, `drop` waits until the repository answers `404`, and `ensurePolicy` reads the version again and writes again on `412`, five times at most ([Q-REPO-199](../spec/repositories-and-proxy.md#q-repo-199--the-scenarios-of-the-failure-suite-do-not-outlive-each-other-the-remote-is-removed-and-gone-before-the-next-scenario-and-a-policy-write-that-meets-a-moved-version-is-read-and-written-again)) |
-| The frozen-node scenario ended with "no install ran during the loss" | the loop that watches the pass stopped as soon as the pass had progressed 10 packages (1 min 11 s after the freeze), before the node controller had marked the paused node `NotReady` and removed its serving pods from the endpoints, which is when the scenario's clients' path counts as whole | the loop also runs until one install has been made while the loss lasts; the conditions on the installs are unchanged |
-| The throttling scenario with the killed process reported nine requests "inside a wait" with `503` and no `Retry-After` | the requests were those of the remote a failed scenario had left behind (the previous row): the upstream's throttle is global, each remote waits on its own, and the check read both. In the stub's log the pass's own requests for one tarball lie 1.01 s and 1.36 s apart, the wait of at least one second and the second wait of `[1 s, 2 s]` | none beyond the previous row: the check is unchanged and reads the request log of one remote |
-| The node-loss subtest of the pass lost its process and saw the pass progress after 6 min 51 s (bound 5 min) and three of four installs answer `503` | the node hosted the PostgreSQL standby and the CloudNativePG operator. The primary's commits waited for the synchronous standby (`canceling wait for synchronous replication` in the primary's log from 2 s after the stop) until Kubernetes had replaced the operator after its toleration of 300 s and the new operator dropped the standby (09:20:16, stop 09:14:18); the pass progressed 53 s later. The frozen-node subtest, whose node had neither, took 1 min 5 s. The harness had moved only the PostgreSQL primary | `clearNode` moves the operators, the Valkey primary and the PostgreSQL primary first ([Q-REPO-200](../spec/repositories-and-proxy.md#q-repo-200--the-node-lost-under-a-pass-is-cleared-of-the-operators-and-the-primaries-first)); the standby may stay: the local run with the standby on the lost node progressed after 1 min 3 s and no install failed |
-| The node-loss subtest failed in the clearance: `failover.sh` "switchover did not finish in 3 minutes (primary quader-db-2, ready 2, phase 'Cluster in healthy state')" | the clearance cordoned the node of the primary and the CloudNativePG operator first; the operator switches a primary off a cordoned node by itself (event `SwitchingOver … unschedulable node`), so `failover.sh`, 14 s later, found the primary moved and asked to switch back to the old one on the cordoned node, which the operator undid; reproduced on the dev cluster with the same error | the primaries are moved before the cordon, the operators' replacements must hold their leases, and `failover.sh` waits for the operator and a settled cluster and refuses a standby on a cordoned node ([Q-HA-126](../spec/ha-and-helm.md#q-ha-126--the-node-clearance-moves-the-primaries-before-the-cordon-and-failoversh-waits-for-what-a-switchover-needs), [the clearance](#the-failure-suite-under-npm-load)) |
-| The frozen-node subtest of the same run: the pass did not continue in another process for 15 minutes; the test upstream saw no request of it from the pause to the unpause of the cleanup, and the paused process went on 0.2 s after that | a pass moves through the next `mirror-dispatch`, which only the holder of the `scheduler` lease enqueues; the lease is a session-level advisory lock, and a paused process's kernel keeps answering the server's keepalive, so a paused holder keeps it for as long as the pause lasts. The run's artifacts cannot name the holder; the mechanism is reproduced by `TestLeases_R_HA_006_FrozenHolder` (34 s held against a 4 s keepalive bound) and on the dev cluster (`docker pause` of the holder's node: the lock stayed for the whole 172 s of the pause) | the lease sessions carry `idle_session_timeout` at the keepalive's bound, 120 s with the defaults ([Q-HA-127](../spec/ha-and-helm.md#q-ha-127--a-lease-session-that-stays-silent-is-ended-by-the-server-within-the-keepalives-bound)) |
-| Both throttling subtests failed on "served 3 / 4 / 6 times" with the pass `complete`, no request inside a wait and 3 and 8 throttled answers | the stub's counters count the refused requests of a path too, and the `SlowDown` throttle refuses the first eight tarball requests, which the two fetches in flight repeat on a few names; the per-name bound read them as fetches | the refused requests are subtracted per path from the request log ([Q-REPO-201](../spec/repositories-and-proxy.md#q-repo-201--a-throttled-answer-is-not-a-fetch-the-per-name-bound-of-the-tarballs-counts-what-the-upstream-served)); a name fetched three times without a refusal still fails |
-
 ### Not covered by the mirror tests
 
 - The feed's incremental pass and the replication host's credential rule (E6b.2), the discovery of the catalog after a cursor and a `PackageDelete` (E6b.3), the rate-limit answers and the long wait
@@ -4300,8 +3930,7 @@ hashed files across the window. Two sets, cut by what they test
 Decisions: Q-HA-95 to Q-HA-97, Q-HA-131 and Q-HA-311 to Q-HA-314 in the
 [specification](../spec/ha-and-helm.md#q-ha-95--how-the-upgrade-tests-get-and-install-the-older-release), and
 [Q-HA-124](../spec/ha-and-helm.md#q-ha-124--how-the-upgrade-tests-prove-an-upgrade-between-two-bundles) for the upgrade across two bundles.
-The upgrade across the cut into roles from `v0.16.0` (E6a.7, `TestUpgrade_R_HA_064_AcrossTheCut`) is removed: since the rename to
-Quader no release before the cut is published, and none can be upgraded from
+No release before the cut into roles is published, so an upgrade across the cut (E6a.7) has no test
 ([Q-HA-313](../spec/ha-and-helm.md#q-ha-313--the-upgrade-across-the-cut-is-no-longer-tested-and-r-ha-064-loses-its-end-to-end-criterion)).
 
 ```mermaid
@@ -4436,20 +4065,7 @@ tag `guidedtraffic/quader:dev`, loaded from the job `image`, [The images of a CI
 
 `TestUpgrade_R_HA_020_AcrossTwoBundles`, the same machine, 2026-11-06 (`guidedtraffic/quader:dev-marked` to `guidedtraffic/quader:dev`, both of the working tree): the upgrade took 42 s; during it the index named the main script of the first bundle 42 times and of the second 29 times, and the 213 requests for the main scripts the indexes named all answered `200`, 81 of them by a replica whose own index names the other bundle; 180 `npm ci`, 14 publishes, 204 `dotnet restore` and 25 browser journeys, none failed and none met the asset skew (8 journeys ran during the upgrade). The first `api` replica of the second bundle published 244 new files of 270 in 1.2 s, the next one found them all in 7 ms. The test took 257 s, the return to the dev release included. With the store in the image under test, the rolling test from v0.19.5 passed in the same session (the migration 00043 applied, the rollback to v0.19.5 on it) with 271 `npm ci`, 29 publishes, 333 `dotnet restore` and 44 journeys, none failed and none met the skew, since the bundle did not change.
 
-In CI (GitHub-hosted runner, a nightly of 2026-11-06, with a third test that is removed since): the job took 48 minutes, of which the test across two bundles 300 s and the rolling test 452 s; the rest is the bring-up (images, clients images, `make dev-up`). The set `upgrade` runs every night; `upgrade-release` runs on a dispatch alone until the first stable release ([releasing.md](releasing.md#switched-off-until-the-first-stable-release)).
-
-### Findings of the upgrade tests
-
-The first rows are of the runs up to 2026-11-06 and name a cut test that is removed (Q-HA-313).
-
-| Finding | Cause | Fix |
-|---|---|---|
-| Step 1 failed: the migration Job refused `the connection budget needs 403 connections but the server allows 400 (max_connections)` | the scatter profile has `api` 3, and the bridge in it holds 18 pods at their surge (20 connections each) beside `web`; the dev PostgreSQL was sized for `api` 2 (383) | `max_connections` 450 in [postgres.yaml](../../deploy/dev/postgres.yaml) ([Q-HA-98](../spec/ha-and-helm.md#q-ha-98--the-connection-budget-of-the-bridge-in-the-scatter-profile)); back to 400 with the bridge's removal (Q-HA-315) |
-| The journey stayed on a blank login page in 2 of 25 iterations during step 1 | The UI's assets are named after their content: of the requests for `main-*.js`, `polyfills-*.js` and `chunk-*.js` that one page load makes, the ones that reach a pod of the other release answer `404` (`quader-web-5bb78c9659-*` of the image under test against `quader-web-59876cdf84-*` of v0.16.0 in the trace). The pods of v0.16.0 cannot be changed. The rolling upgrade from v0.19.0 meets no skew because the bundle did not change | the shared asset store ([Q-HA-120](../spec/ha-and-helm.md#q-ha-120--how-a-replica-serves-a-hashed-ui-file-of-the-other-release)) between releases that both have it, proved by `TestUpgrade_R_HA_020_AcrossTwoBundles`. The cut test counted the skew against v0.16.0 as a finding until it was removed ([Q-HA-99](../spec/ha-and-helm.md#q-ha-99--the-uis-hashed-assets-across-an-upgrade), Q-HA-313) |
-| `GET /api/v1/system/migrations` answered `404` | the endpoint was specified (R-HA-018) and not built | built (`getMigrationStatus`, [Q-HA-114](../spec/ha-and-helm.md#q-ha-114--which-background-migrations-the-migration-report-lists-before-r-ha-022s-table-exists), [Q-HA-115](../spec/ha-and-helm.md#q-ha-115--how-a-contract-step-declares-the-background-migration-it-depends-on-and-what-the-guard-does-with-it)); the tests read it ([Q-HA-116](../spec/ha-and-helm.md#q-ha-116--the-upgrade-tests-read-get-apiv1systemmigrations-from-the-release-under-test)). |
-| One journey iteration of 14 failed in step 2 of the then two-step cut: `TimeoutError` waiting for the sign-in form, no `ASSET-SKEW` line | the edge answered `GET /ui/en/login?local=1` with `503` (`quader_quader_http/<NOSRV>`, `SC--`): Helm deleted the Service `quader` and moved the Ingress in one apply, HAProxy Ingress emptied the backend at once and took the new routes with its next reload, 1.4 s later; 509 requests met the gap, the npm clients repeated theirs | the cut takes three steps, each changing either the edge or the backends ([Q-HA-130](../spec/ha-and-helm.md#q-ha-130--the-cut-moves-the-edge-and-removes-the-bridge-in-two-separate-upgrades)); both tests read the edge's access lines for answers without a backend ([Q-HA-131](../spec/ha-and-helm.md#q-ha-131--the-upgrade-tests-read-the-edges-access-lines-for-answers-without-a-backend)); the trace of a failed iteration is kept per test |
-| The guard, the steps, the registry's roles and the rollback of a release (R-HA-064, R-HA-020, R-HA-052) | none: they behave as specified | |
-| Since the rename to Quader the set had no release to start from: the cut test installed `v0.16.0` and the rolling test the newest tag, while the chart repository and Docker Hub offer only the releases from `v0.56.0` under the new name | the releases of the former name are no longer published ([ADR-199](../decisions.md#adr-199--the-product-is-renamed-from-trove-to-quader-with-the-token-prefix-qdr_-and-a-new-mark)); a tag also exists minutes before its chart | the rolling test starts from the newest release the chart repository lists (Q-HA-311) and skips a commit that needs a new database (Q-HA-312); the cut test is removed (Q-HA-313); the set is cut in two, and the rolling upgrade of the commit runs nightly (Q-HA-314) |
+In CI (GitHub-hosted runner, a nightly of 2026-11-06): the test across two bundles took 300 s and the rolling test 452 s. The set `upgrade` runs every night; `upgrade-release` runs on a dispatch alone until the first stable release ([releasing.md](releasing.md#switched-off-until-the-first-stable-release)).
 
 ### Not covered by the upgrade tests
 
@@ -4559,20 +4175,17 @@ source's base URL (its edge port) and the dev CA at the source's path, so it acc
 
 The runs of 2026-11-07 each ran on this cluster after `make image`; `TestBackupDrain` (four subtests), `TestBackupDrill` (five) and `TestBackupJournal` (seven) passed in full.
 
-### Findings of the backup tests
+**For who writes a case.**
 
-| Finding | Cause | Fix |
-|---|---|---|
-| The first backup Job of the dev cluster failed at the probe of the target: `PutObject … InternalError (HTTP 500)` | the default `backup.target.sse.mode` is `s3` and the dev SeaweedFS has no KMS | `backup.target.sse.mode: none` in `values-dev.yaml` and `values-restore.yaml` (Q-HA-156) |
-| `helm upgrade` of the dev release failed at the migration Job: `migration 00002_storage_core.sql was changed after this database applied it` | the dev database was installed with an earlier build; before the first stable release a changed migration file needs a new database (Q-ARCH-340) | the database `quader` was dropped and created again by hand (the steps of `resetInstallation`); no product change |
-| The load's scenario waited for two minutes for the first trashed item: `relation "blob_gc_queue" does not exist` | the trigger of `items` names its tables without a schema and psql's `search_path` was `public`; the replicas set `search_path` to the schema | the load's SQL sets `search_path` to `quader` first; no product change (a statement written by hand outside a replica needs the same) |
-| The npm client call failed with `npm: No such file or directory` | the client pods have the wrappers `npm10` to `npm12`, not `npm` | `npm11`, as the CI tests do |
-| 294 `GET /files/…` of the restored installation answered `429 rate_limited` | the read class of the token (R-API-016) | the test honours `Retry-After` |
-| A drain test counted one pod for a Job that had been drained | the evicted pod is deleted, so it is gone from the list | the pods a Job created are counted from its `SuccessfulCreate` events |
-| The restore Job of the drain test ended before the drain started | the restore has no rate limit and copies server-side, which takes under a second on this data | the restore Jobs of the drain tests stream through the pod with one worker (`QUADER_BACKUP_COPY_SERVER_SIDE=never`); the restore Job has no scheduling values, so the test steers its pod by cordoning |
-| The overview of the restored installation was 2 blobs behind the `blobs` table, and the table had 259 rows more than at the end of the restore | the restore recounts the usage counters and the blobs' equal the table at its end (`701 totals, 0 physical deltas, 701 live, 701 rows; 1 repository deltas`: the replay of the journal runs after the recount and moves the unpublished npm tarball to the trash can, whose delta the first fold takes); `ui_assets` is a transient table, so the replicas that start publish the blobs of the UI bundle again, and the usage fold follows | no defect; the test judges the equality at the end of the restore and again once the roles have started and the fold has run |
-| The restored database listed no backup run | `backup_run` is a transient table (R-BAK-004): the run is the source installation's record | the test reads the run and the stored backups from the source's API and the restore origin from the restored one |
-| A replayed update of an exposure rule from `releases/**` to `releases/2.0/**` was `suspended`, not applied | the comparator compares patterns as strings, never by glob containment (Q-EP-79), so the rule is disabled | as specified (R-EP-020): the test narrows one rule provably (a pattern leaves the include list) and one unprovably, and expects the second disabled |
+- The dev object store has no KMS, so `backup.target.sse.mode` is `none` in `values-dev.yaml` and `values-restore.yaml`
+  ([Q-HA-156](../spec/ha-and-helm.md#q-ha-156--the-dev-profile-sets-backuptargetssemode-none)).
+- A server-side copy of this data takes under a second. A restore that is to be drained or killed streams through the pod with one worker (`QUADER_BACKUP_COPY_SERVER_SIDE=never`,
+  `QUADER_BACKUP_COPY_CONCURRENCY=1`). The restore Job has no scheduling values: cordon nodes to steer its pod.
+- Judge the usage counters against the `blobs` table at the end of the restore, and again once the roles have started and the fold has run: the journal's replay runs after the recount, and the
+  starting replicas publish the UI's files again.
+- `backup_run` is a transient table (R-BAK-004): read a run from the source installation, the restore's origin from the restored one.
+- A replayed update of an exposure rule is applied only when it narrows the rule provably, and patterns are compared as strings (Q-EP-79): `releases/**` to `releases/2.0/**` ends disabled (R-EP-020).
+- The client pods have `npm10` to `npm12`, and no `npm`.
 
 **Not covered by the backup tests** (the mechanism is covered by the integration tier, [test/integration/backup](../../test/integration/backup)):
 
@@ -6107,6 +5720,41 @@ verification of the file failed"). The Hex case ran on 2026-12-22 in 11 to 18 s:
 refused the altered one. The Terraform case was
 written on 2026-12-14 and not run before it landed; about 6 to 10 s are estimated from the set's measured `init` of 0.2 to 0.3 s. To run one case alone,
 name it: `QUADER_E2E_RUN='^TestOCI_R_STOR_071_ClientsCheckALink$' make e2e SET=oci`.
+
+## Before you write a case
+
+What holds for every set. What holds for one set alone stands at the end of that set's tests.
+
+**What a replica does.**
+
+- `GET /api/v1/system/ping` answers 200 while a replica drains, `/readyz` does not (Q-OPS-30): the edge routes to the pod until its
+  endpoint is gone.
+- A replica that has been ready stays ready for the first 20 s of a database outage (`health.database_outage_grace`, Q-OPS-31). A stop of
+  30 s turns `/readyz` to 503 after 20 to 25 s, a switchover does not.
+- A policy, a rule or a setting reaches every other process at its own poll of the change log (`cluster.epoch_poll_interval`, 1 s), and only
+  then while Valkey is stopped. Wait on the process you read afterwards: the `api` and the `packages` pods are different ones.
+- The usage counters follow a pass at the next fold. Compare a status that holds `usedBytes` after `awaitFolded`.
+- The write class admits a burst of 50 and 10 a second after it, the read class has its own burst (R-API-016). A client that sends more waits
+  out the `429` for its `Retry-After`; a retry once a second from many goroutines keeps the limit closed.
+
+**What the cluster does.**
+
+- A call of `kubectl` can miss a busy API server. `podsOfIn` repeats a listing that never reached it, three times, 2 s apart; no other error is
+  repeated. `touchStop` tries six times, because a loop that outlives its test sends a revoked token for as long as it runs, and the limit of rejected
+  credentials then refuses every client of the same pod.
+- `kubectl port-forward` loses connections under about 50 at once. A burst starts in the cluster, from a client pod pinned to a replica
+  (`burstGet`); every other request through a forward goes the way of [the control clients](#m1-tests).
+- `kubectl exec -i` with an empty standard input never ends. Make an empty file without `-i` (`npmClient.write`).
+- A NetworkPolicy stops new connections only. Restart the replicas after the cut.
+- An evicted pod is deleted and gone from the list. Count the pods of a Job by its `SuccessfulCreate` events.
+- What keeps its state in memory (the stubs, the issuer double) and every client pod runs on the control-plane node, which no test drains. A client image is loaded
+  into that node alone (`--nodes` in [e2e.sh](../../deploy/dev/e2e.sh)).
+- SQL written by hand goes through `pgQuader`, which sets `search_path` to `quader`: the schema's triggers name their tables without a schema.
+- An upload of bytes that have a blob row writes no object, even when the store has lost the object and no read has met that yet. Bytes a test uploads
+  depend on the store's pod (`storeNonce`, [Q-STOR-151](../spec/storage.md#q-stor-151--a-read-that-finds-no-object-marks-the-blob-missing-and-looks-once-more-after-the-mark)).
+- A setup that fails prints what the cluster says: failed and slow pulls, probe restarts, pods that are not ready, the machine's pressure
+  ([Q-HA-304](../spec/ha-and-helm.md#q-ha-304--a-setup-that-fails-says-whether-a-registry-or-the-machine-was-the-cause-and-the-test-idp-is-not-restarted-inside-the-wait)).
+  A runner that is slow in every step still fails the leg; run it again.
 
 ## Extension checklist
 
