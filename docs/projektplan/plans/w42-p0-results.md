@@ -2,8 +2,7 @@
 
 > **State (2026-12-24):** the record of the proof P0 of [w42-plan.md](w42-plan.md): Microsoft updates for isolated Windows Servers, tried
 > with real servers in the night of 2026-12-23 to 2026-12-24 on the owner's own hardware. The owner decided on 2026-12-24: "Ergebnis in den
-> Plan, W-42 bleibt geparkt, danach setzen wir es um." W-42 stays parked until the fixes of the security review are through
-> ([security-fixes-plan.md](security-fixes-plan.md)), and is then built by the plan.
+> Plan, W-42 bleibt geparkt, danach setzen wir es um." It starts on his word and is then built by the plan.
 
 Nothing of Quader took part: the server was Microsoft's own sample, patched for the test. Everything here was measured in that night
 unless it carries a mark: **[I]** is an inference, **[code]** and **[spec]** were read in this repository. One run per case, unless the

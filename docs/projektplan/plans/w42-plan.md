@@ -3,8 +3,8 @@
 > **State (2026-12-25):** open, and postponed without a date. The owner decided on 2026-12-24: "Ergebnis in den Plan, W-42
 > bleibt geparkt, danach setzen wir es um." On 2026-12-25 he answered the three questions of section J and first wanted to begin
 > on the next evening, then decided: "B, wir machen erstmal die anderen Restliste fertig. Dann verschieben wir den Start von W42
-> auf unbestimmt." So the rows of [security-fixes-plan.md](security-fixes-plan.md#the-order-of-the-follow-ups) come first, and
-> W-42 starts when he says so. It is then built by this plan. Design 2 is chosen: Quader alone serves the isolated servers, no
+> auf unbestimmt." So W-42 starts when he says so, and is then
+> built by this plan. Design 2 is chosen: Quader alone serves the isolated servers, no
 > WSUS. The proof P0 ran in the night of 2026-12-23 to 2026-12-24: a Windows Server 2019 and a Windows Server 2025 without
 > internet scanned, downloaded and installed their cumulative updates from a sample server, and took the update files over
 > HTTPS. It set four conditions, designed in section D. The full record is [w42-p0-results.md](w42-p0-results.md). Nothing is
@@ -870,7 +870,7 @@ it counted have been built since.
   of D.4; Quader's own icon with its tooltip; the display version in the shared screens that do not show it yet (D.1); the manual's page in full, as
   far as the format is built; every page that lists formats by mechanism (manual, `docs/developer/`, `docs/security/`), `format-capabilities.md` made
   again; the row in [FULL.md](../FULL.md); the format's column in
-  [test-cost.md §17](../../developer/test-cost.md#17-what-a-format-costs-per-tier-2026-12-09) with measured seconds.
+  [test-cost.md](../../developer/test-cost.md#17-what-a-format-costs-per-tier-2026-12-09) with measured seconds.
 - **Spec:** the format page's section on the API.
 - **Tests:** component tests under 0.5 s; the API's cases stand in MU-5a's integration test, under 0.5 s more. Renders: the format's cards in existing
   screens, no new pair. **Screen:** shown before it lands.
@@ -1165,7 +1165,7 @@ the owner's own hardware, written down (P0, P0b), repeated only when the protoco
 | The screens | component tests and renders | stories with realistic data |
 | A real server | measurement, by hand | P0b |
 
-| Tier | All packages [I] | Mean of a format ([test-cost.md §17](../../developer/test-cost.md#17-what-a-format-costs-per-tier-2026-12-09)) | What a push gains |
+| Tier | All packages [I] | Mean of a format ([test-cost.md](../../developer/test-cost.md#17-what-a-format-costs-per-tier-2026-12-09)) | What a push gains |
 |---|---:|---:|---|
 | Unit, package seconds | about 17 | 88 | about 4 s of the unit job's wall time |
 | Kit | 0.3 | 0.5 | under 1 s |

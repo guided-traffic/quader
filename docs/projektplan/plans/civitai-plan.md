@@ -1,8 +1,8 @@
 # Civitai · models from civitai.com and civitai.red through a remote repository
 
 > **State (2026-12-25):** planned, nothing built, no spec page yet. The owner's order of 2026-12-25: "Bitte den Support von
-> AI-Modellen von civitai.com und civitai.red einplanen". It is built after the current fix run, the packages of
-> [gaps-plan.md](gaps-plan.md) included; his word of the same day keeps the next week for the fixes. Recommended: **one new
+> AI-Modellen von civitai.com und civitai.red einplanen". It is not begun
+> ([open.md](../open.md#1--next-in-this-order)). Recommended: **one new
 > format `civitai` with the class remote and two upstream presets**, civitai.com and civitai.red. Eight packages CIV-1 to CIV-8,
 > about 18 hours of building [I] and at most eight landing chains; CIV-9 (the class virtual) is not built, by the owner's answer
 > of 2026-12-25. CIV-1 is a proof that lands no user-visible change and can overturn the shape. No change of the format contract
@@ -222,7 +222,7 @@ the AIR, SHA-256 and the other hashes in **Details** (R-UI-283), the delivery ru
 | safetensors, GGUF | the header is checked | nothing new |
 | PyTorch checkpoint, pickle | the imports are walked; a dangerous one makes the file `infected`, and it is not served | nothing new |
 | above ClamAV's limits (most checkpoints) | clean by its structure alone ([H-3060](../../security/malware-scanning.md#h-3060--a-model-file-above-clamavs-limits-is-clean-by-its-structure-alone)) | said on the guide's page |
-| Archive, workflow | ClamAV, and since GAP-27 the model check for the files of a zip or a compressed tar; what it does not read is listed ([H-3062](../../security/malware-scanning.md#h-3062--forms-of-a-model-file-the-model-check-does-not-read-are-judged-by-clamav-alone)) | the default takes the primary file only; the guide says it |
+| Archive, workflow | ClamAV, and the model check for the files of a zip or a compressed tar; what it does not read is listed ([H-3062](../../security/malware-scanning.md#h-3062--forms-of-a-model-file-the-model-check-does-not-read-are-judged-by-clamav-alone)) | the default takes the primary file only; the guide says it |
 | anything new, gate not strict | served until its verdict ([H-1110](../../security/malware-scanning.md#h-1110--with-the-switch-off-new-content-is-served-before-it-is-scanned)) | the installation's switch, not a new one |
 
 The site's own scan (`pickleScanResult`, `virusScanResult`) is shown as the site's word and never counts as Quader's verdict. A
@@ -310,8 +310,8 @@ invented models of harmless names. A builder who needs a fact of the site that i
 
 ## The tests and what they cost in CI
 
-Each behaviour once, at the cheapest tier. Estimates [I]; the comparison is [test-cost.md
-§17](../../developer/test-cost.md#17-what-a-format-costs-per-tier-2026-12-09) [V].
+Each behaviour once, at the cheapest tier. Estimates [I]; the comparison is
+[test-cost.md](../../developer/test-cost.md#17-what-a-format-costs-per-tier-2026-12-09) [V].
 
 | Tier | What | Data | Seconds [I] | Mean format [V] |
 |---|---|---|---:|---:|
@@ -345,7 +345,7 @@ nothing in the nightly, nothing in another format's set. CIV-4 changes shared co
 | No preview images | above, "Content level" |
 | The bound applies to stored files by the level stored | the administrator's rule must hold; the site's later word must not reach past the store |
 | A creator's permissions are shown and block nothing | they are terms between creator and user; Quader cannot see the use |
-| Built after the current fix run, the packages of the gaps plan included | the owner on 2026-12-25: the next week is for the fixes; it stands until he says otherwise |
+| Built after the run that closes the gaps | the owner on 2026-12-25: the next week is for the fixes; it stands until he says otherwise |
 
 ## Questions for the owner
 
