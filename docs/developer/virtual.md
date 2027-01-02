@@ -606,9 +606,12 @@ restored name, a copy's first target; none for a configuration change), whose di
 index of them is asked for ([proxy.md](proxy.md)). `Caller.AskedBy` goes with that fetch to the event of its fill (reason `shadow-check`, R-AUTHZ-008); `ShadowAnswers` takes it from the
 `repository.Caller` of the change. A copy names its source in `Caller.CopiedFrom` (`CopyOutShadowCheck` of
 [formathost/copy.go](../../internal/formathost/copy.go), a remote one alone): `besideSource` takes that remote's pairs out of the set for the origin `FetchedName`,
-where `Options.FixedVersions` says so of the format (`catalog.Facts.VersionsFixed`) and `repository.CopyHidesNothing` of the two members. `Basis`
+where `Options.FixedVersions` says so of the format (`catalog.Facts.VersionsFixed`) and `repository.CopyHidesNothing` of the two members as the
+set was read (the target of `Exposure.Virtual.Members()`, not the one the copy read before). `Basis`
 stays the whole set's, and a set left empty counts as `no-exposure`. `shadowCandidates` drops the same remote members of a name its query
-says is held without an own version ([Q-REPO-233980](../spec/repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
+says is held without an own version ([Q-REPO-233980](../spec/repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)),
+and keeps one the copies hid nothing of until the change (`undecided`: a switch of `priorityMember`,
+[Q-REPO-249710](../spec/repositories-and-proxy.md#q-repo-249710--a-member-switched-to-priority-is-asked-about-the-names-it-newly-hides)).
 The outcome follows the table of R-REPO-048;
 over the read-only view of the role `api` a probe answers `errs.ErrUpstreamElsewhere`, and a check that no stored document settles is `Unasked`:
 no verdict and no count, and `Err` is that error, on which the files layer enqueues the job ([Q-ARCH-33160](../spec/architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job));

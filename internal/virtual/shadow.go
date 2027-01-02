@@ -310,14 +310,21 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 }
 
 // besideSource is the exposure set without the pairs of the remote repository the caller copies an upstream's version from, where the copy
-// hides nothing of that remote (repository.CopyHidesNothing, Q-REPO-233980); the set itself for every other write.
+// hides nothing of that remote (repository.CopyHidesNothing, Q-REPO-233980); the set itself for every other write. Whether the target is a
+// priority member is what the set was read with, which the commit confirms (ShadowOutcome.Basis), not what the copy read of it before
+// (Q-REPO-249710).
 func (r *Resolver) besideSource(set []Exposure, c Caller, local repository.Repository, origin repository.NameOrigin) []Exposure {
 	if origin != repository.FetchedName || c.CopiedFrom == 0 || r.o.FixedVersions == nil {
 		return set
 	}
 	fixed := r.o.FixedVersions(local.Format)
 	return slices.DeleteFunc(slices.Clone(set), func(x Exposure) bool {
-		return x.Remote.NumericID() == c.CopiedFrom && repository.CopyHidesNothing(fixed, local, x.Remote)
+		if x.Remote.NumericID() != c.CopiedFrom {
+			return false
+		}
+		members := x.Virtual.Members()
+		i := slices.IndexFunc(members, func(m repository.Repository) bool { return m.NumericID() == local.NumericID() })
+		return i >= 0 && repository.CopyHidesNothing(fixed, members[i], x.Remote)
 	})
 }
 

@@ -23,9 +23,9 @@ import (
 // runs in the virtual engine; a configuration change can make the same shadowing without a publish: a local repository added to a
 // virtual repository with remote members, a remote member added or switched on beside a local one (a well-known repository of the
 // project upstream too) or given another upstream address, a virtual repository switched on, the patterns of a virtual or local
-// repository widened, a virtual repository that serves more suites, components, architectures or paths of its remote members, a local
-// repository whose exact claims join a virtual repository in which another repository's claim decided those
-// names, and a claim removed or narrowed that kept a name to its repository, also by the delete of that repository (Q-REPO-530). The
+// repository widened, a local member made a priority member in front of a remote one that is none, a virtual repository that serves more
+// suites, components, architectures or paths of its remote members, a local repository whose exact claims join a virtual repository in
+// which another repository's claim decided those names, and a claim removed or narrowed that kept a name to its repository, also by the delete of that repository (Q-REPO-530). The
 // write computes, in its own transaction, the names of the local members that the change lets another member serve beside them or lets
 // them serve in front of what served them; whether a remote member serves a name is asked outside every transaction (ShadowGuard), and
 // the write then runs again with the answers. It goes through only with the caller's confirmation, and each confirmed name is audited.
@@ -414,7 +414,7 @@ func (s *Service) askGuard(ctx context.Context, by Caller, cands []ShadowCandida
 }
 
 // shadowRelevant reports whether a write of a repository of class with these changed members can move the routing of a virtual
-// repository: a virtual repository's members, pin rules, patterns or switch, or a member's patterns or switch. member says
+// repository: a virtual repository's members, pin rules, patterns or switch, or a member's patterns, switch or priority. member says
 // whether a virtual repository lists the repository. A write of the product is not checked here: the reconcile has no confirmation
 // to carry, the switch-on of a well-known repository runs the check around its writes (shadowSwitchOn), and another address of one is
 // shadowBaseline's to see.
@@ -427,6 +427,8 @@ func shadowRelevant(c Caller, class Class, changes []string, member bool) bool {
 		routing = append(routing, "virtual")
 	} else if !member {
 		return false
+	} else {
+		routing = append(routing, "priorityMember")
 	}
 	return slices.ContainsFunc(changes, func(ch string) bool { return slices.Contains(routing, ch) })
 }
@@ -620,7 +622,8 @@ func markedIn(tx meta.Tx, cands []ShadowCandidate, key func(rid int64) any) map[
 // that resolve the name together with it after the change and did not before, and the claims that decided it before and no longer
 // do. A name the local member served before beside a remote member is no candidate for that member: that shadowing was decided
 // before (by the check of its publish, or by an earlier change). A name the local member holds only as copies of an upstream's versions
-// is no candidate for a remote member the copies hide nothing of (CopyHidesNothing).
+// is no candidate for a remote member the copies hide nothing of (CopyHidesNothing), and one for a remote member they hid nothing of until
+// the change (undecided).
 func (s *Service) shadowCandidates(ctx context.Context, qs *q.Queries, base *shadowBase, after *snapshot, idx *claimIndex, sc shadowScope) ([]ShadowCandidate, error) {
 	before, bidx := base.before, idx
 	if base.claims != nil {
@@ -748,8 +751,9 @@ func changeOf(cd ShadowCandidate, changed []int64, via qname.Repo) qname.Repo {
 // and bidx the claims before the change. What l serves the name in front of is what v would resolve it from without l
 // (displaced): the remote members, and the repositories whose claim decides it. A name l served before keeps out what l displaced
 // then, and adds the remote members that serve it beside l now and did not then (a claim that kept them out was removed or
-// narrowed). A name l did not serve before adds the repositories whose claim decided it then and no longer does. Where the change widens the
-// scope of v (former), the remote members displaced then stay, with the scope they were asked in: they may serve the name in what is new.
+// narrowed), and for a name l holds only as copies those the copies hid nothing of then (undecided). A name l did not serve before adds
+// the repositories whose claim decided it then and no longer does. Where the change widens the scope of v (former), the
+// remote members displaced then stay, with the scope they were asked in: they may serve the name in what is new.
 // fixed is the format's catalog.Facts.VersionsFixed, for a name l holds only as copies (withoutCopied).
 func (s *Service) candidate(idx, bidx *claimIndex, before, after *snapshot, v Repository, prev *Repository, former *FormerScope, l Repository, held q.ListHeldPackageNamesRow, fixed bool,
 ) (ShadowCandidate, bool) {
@@ -765,6 +769,9 @@ func (s *Service) candidate(idx, bidx *claimIndex, before, after *snapshot, v Re
 		if serves(was, l.rid) {
 			wasRemotes, wasClaimants := s.displaced(bidx, before, *prev, l, n, was)
 			remotes = slices.DeleteFunc(remotes, func(r Repository) bool {
+				if !held.Own && undecided(was, l.rid, r.rid, fixed) {
+					return false
+				}
 				if former == nil || !hasRepo(wasRemotes, r.rid) {
 					return hasRepo(wasRemotes, r.rid)
 				}
@@ -799,6 +806,22 @@ func (c ShadowCandidate) withoutCopied(now Route, fixed bool) ShadowCandidate {
 		return true
 	})
 	return c
+}
+
+// undecided reports whether nothing was decided, in the route before a change, of a name that local holds only as copies beside remote: both
+// took part in it and the copies hid nothing of the remote member, so nobody was asked about it.
+func undecided(was Route, local, remote int64, fixed bool) bool {
+	l, lok := memberOf(was, local)
+	r, rok := memberOf(was, remote)
+	return lok && rok && CopyHidesNothing(fixed, l, r)
+}
+
+// memberOf is the member of the id as a route holds it.
+func memberOf(r Route, id int64) (Repository, bool) {
+	if i := slices.IndexFunc(r.Members, func(m Repository) bool { return m.rid == id }); i >= 0 {
+		return r.Members[i], true
+	}
+	return Repository{}, false
 }
 
 // CopyHidesNothing reports whether the copies of an upstream's versions that local holds under their names and numbers leave the clients

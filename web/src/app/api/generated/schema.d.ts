@@ -4726,7 +4726,8 @@ export interface paths {
          *     A write that switches a local repository on again (`disabled` to false) answers the warning `claim_overlaps` when a stored manual
          *     claim of it overlaps a claim of another repository which is in effect together with it (R-REPO-023).
          *     A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
-         *     claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
+         *     claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a member
+         *     made a priority member in front of a remote one that is none, a local
          *     repository whose exact claims outrank another repository's claim), or that gives a remote member another `remote.url` behind names a
          *     local member serves in front of it, answers `409 shadowing_unconfirmed` with those names and stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
          *     read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half
@@ -4784,7 +4785,8 @@ export interface paths {
          *     A write that switches a local repository on again (`disabled` to false) answers the warning `claim_overlaps` when a stored manual
          *     claim of it overlaps a claim of another repository which is in effect together with it (R-REPO-023).
          *     A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
-         *     claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a local
+         *     claim (a local repository added beside remote members, a remote member added or switched on, a virtual repository switched on, patterns widened, a member
+         *     made a priority member in front of a remote one that is none, a local
          *     repository whose exact claims outrank another repository's claim), or that gives a remote member another `remote.url` behind names a
          *     local member serves in front of it, answers `409 shadowing_unconfirmed` with those names and stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
          *     read from what Quader stores of it first and then asked, with at most 50 probes and for at most 10 s per change (at most half

@@ -16351,3 +16351,14 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Render | three states more of `admin-bastions-signs` | the time of three states | three registrations | none: renders run locally |
 
 With 25 formats the same: no format is part of it.
+
+## 1111. What the check of a member switched to priority adds (SRF-PRIORITYSWITCH-1, 2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository`, `internal/virtual` | the names a switch of `priorityMember` asks about, the priority a copy's check goes by | under 0.01 s | literals | none measurable |
+| Integration, `npm` | three `PATCH` in the subtest of a copy out of the remote beside, in `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish` | under 0.3 s | none more | none measurable |
+
+With 25 formats the same: one rule decides it for every format.

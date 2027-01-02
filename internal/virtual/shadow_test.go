@@ -332,30 +332,34 @@ func TestR_REPO_048_Outcomes(t *testing.T) {
 // TestR_REPO_048_ACopyIsNotCheckedAgainstItsSource: an upstream's version copied out of a remote repository is not checked against that
 // remote where the copy hides nothing of it, and every other remote beside the target is asked; out of a local repository, in a format
 // that declares no fixed versions, into a priority member in front of a remote that is none, and for an own version, the source is asked
-// as well (Q-REPO-233980). Unit tier, fakes, microseconds.
+// as well (Q-REPO-233980). Whether the target is a priority member is what the exposure set was read with (Q-REPO-249710). Unit tier,
+// fakes, microseconds.
 func TestR_REPO_048_ACopyIsNotCheckedAgainstItsSource(t *testing.T) {
 	first := func(r repository.Repository) repository.Repository { r.PriorityMember = true; return r }
 	for _, tc := range []struct {
 		name          string
 		moving        bool
-		local, remote repository.Repository
-		beside        bool // npm-remote2 stands beside the target in npm-ops
+		local, remote repository.Repository // local as the virtual repository of the exposure set holds it
+		beside        bool                  // npm-remote2 stands beside the target in npm-ops
+		switched      bool                  // priorityMember of the target was switched after the copy read it and before the check read the exposure set
 		from          int64
 		origin        repository.NameOrigin
 		asked         []string // the remotes that serve the name as the check found it
 	}{
-		{"out of the remote beside", false, local, remote, false, idRemote, repository.FetchedName, nil},
-		{"out of the remote beside, with another remote", false, local, remote, true, idRemote, repository.FetchedName, []string{"npm-remote2"}},
-		{"out of a remote that stands beside nothing", false, local, remote, false, idRemote2, repository.FetchedName, []string{"npm-remote"}},
-		{"out of a local repository", false, local, remote, false, 0, repository.FetchedName, []string{"npm-remote"}},
-		{"in a format whose versions are not shown fixed", true, local, remote, false, idRemote, repository.FetchedName, []string{"npm-remote"}},
-		{"into a priority member", false, first(local), remote, false, idRemote, repository.FetchedName, []string{"npm-remote"}},
-		{"into a priority member beside a remote that is one", false, first(local), first(remote), false, idRemote, repository.FetchedName, nil},
-		{"an own version", false, local, remote, false, idRemote, repository.OwnName, []string{"npm-remote"}},
+		{"out of the remote beside", false, local, remote, false, false, idRemote, repository.FetchedName, nil},
+		{"out of the remote beside, with another remote", false, local, remote, true, false, idRemote, repository.FetchedName, []string{"npm-remote2"}},
+		{"out of a remote that stands beside nothing", false, local, remote, false, false, idRemote2, repository.FetchedName, []string{"npm-remote"}},
+		{"out of a local repository", false, local, remote, false, false, 0, repository.FetchedName, []string{"npm-remote"}},
+		{"in a format whose versions are not shown fixed", true, local, remote, false, false, idRemote, repository.FetchedName, []string{"npm-remote"}},
+		{"into a priority member", false, first(local), remote, false, false, idRemote, repository.FetchedName, []string{"npm-remote"}},
+		{"into a priority member beside a remote that is one", false, first(local), first(remote), false, false, idRemote, repository.FetchedName, nil},
+		{"into a member switched to priority since the copy read it", false, first(local), remote, false, true, idRemote, repository.FetchedName, []string{"npm-remote"}},
+		{"into a member switched back since the copy read it", false, local, remote, false, true, idRemote, repository.FetchedName, nil},
+		{"an own version", false, local, remote, false, false, idRemote, repository.OwnName, []string{"npm-remote"}},
 	} {
 		t.Run("R-REPO-048 "+tc.name, func(t *testing.T) {
 			w := shadowWorld(t, func(o *worldOpts) { o.fixed = !tc.moving })
-			set := []repository.Exposure{{Virtual: w.v, Remote: tc.remote}}
+			set := []repository.Exposure{{Virtual: vt.VirtualRepo(5, "npm-all", 7200, nil, tc.local, tc.remote), Remote: tc.remote}}
 			if tc.beside {
 				set = append(set, repository.Exposure{Virtual: vt.VirtualRepo(6, "npm-ops", 7200, nil, local, remote2), Remote: remote2})
 			}
@@ -363,13 +367,15 @@ func TestR_REPO_048_ACopyIsNotCheckedAgainstItsSource(t *testing.T) {
 			for _, r := range []string{"npm-remote", "npm-remote2"} {
 				w.remote.SetProbe(r, virtual.ProbeResult{Outcome: virtual.Served})
 			}
+			read := tc.local
+			read.PriorityMember = read.PriorityMember != tc.switched
 			check := func(sub authz.Subject) virtual.ShadowOutcome {
 				t.Helper()
 				idx, err := w.authz.Begin(t.Context(), sub, qr("npm-local"), qr("npm-all"))
 				if err != nil {
 					t.Fatal(err)
 				}
-				out, err := w.r.ShadowCheck(t.Context(), virtual.Caller{Subject: sub, Index: idx, CopiedFrom: tc.from}, tc.local, "lodash", "lodash", tc.origin)
+				out, err := w.r.ShadowCheck(t.Context(), virtual.Caller{Subject: sub, Index: idx, CopiedFrom: tc.from}, read, "lodash", "lodash", tc.origin)
 				if err != nil {
 					t.Fatal(err)
 				}

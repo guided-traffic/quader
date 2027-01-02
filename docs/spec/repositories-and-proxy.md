@@ -1739,6 +1739,7 @@ Priority: **P1** · Covers: REPO-018, RMT-037
   others) do not support priority members until their format page declares the capability. A
   container format page MUST define how priority interacts with tag resolution before it declares
   the capability.
+- Making a member a priority member is checked as R-REPO-048 says.
 - `priorityMember: true` on a virtual repository, or on a repository whose format lacks the
   capability, answers 422 `validation_failed` with `invalid_value` with the reason `not_for_kind` in `errors[]`.
 
@@ -2116,7 +2117,8 @@ A copy of a version out of a remote repository under its name and number is not 
 own, and its other versions stay beside it. Every other remote beside the target is asked, and the commit confirms the whole exposure set.
 This holds in a format that declares its versions fixed (Cargo, Go, npm, NuGet, pub and PyPI). In every other format the remote is asked
 too, since a copied tag or branch stays where it was, or a virtual repository takes the name whole from one member. The remote is asked as
-well where L is a priority member and the remote is not (R-REPO-022), and where the version is copied out of a local repository
+well where L is a priority member and the remote is not (R-REPO-022), as the exposure set the commit confirms was read, and where the
+version is copied out of a local repository
 ([Q-REPO-233980](#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
 
 **Exposure set.** The pairs (V, R) where V is an active virtual repository of L's format whose effective member
@@ -2320,6 +2322,7 @@ members of a virtual repository hold when the change can move that virtual repos
 | A remote member added, or switched on again, also a well-known repository of the project `upstream`; the patterns or pin rules of the virtual repository, or a local member's patterns, widened | Each held name that a remote member now serves beside the local one |
 | A virtual repository that serves more of its remote members: a Debian one with a further suite, component or architecture (`deb.suites`, `deb.components`, `deb.architectures`), an RPM one with a further path (`rpm.paths`) ([Q-REPO-205360](#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)) | Each held name that a remote member serves in what is served now and did not serve in what was served before |
 | A remote member that takes part, also a well-known registry, is given another upstream address (`remote.url`; for a registry `setUpstreamRepositoryAddress` and `resetUpstreamRepositoryAddress`) ([Q-REPO-8380](#q-repo-8380--another-upstream-address-of-a-remote-member-asks-first-and-the-new-upstream-is-not-asked-before-the-address-is-stored)) | Each held name a local member serves in front of it. The new upstream is asked only once its address is stored, so each is unchecked |
+| A local member becomes a priority member, or a remote member stops being one beside a local priority member ([Q-REPO-249710](#q-repo-249710--a-member-switched-to-priority-is-asked-about-the-names-it-newly-hides)) | Each name the local member holds only as copies, whose other versions the remote member served beside them until then |
 | A local repository whose exact claim of a name joins a virtual repository where another repository's claim covers it | The name: the more specific claim now decides it (no question to a remote member) |
 | A claim removed, or narrowed from `global` to `members` (`PUT …/claims`, R-REPO-023) | Each held name it covered that a remote member now serves beside the local one; each name another local member now serves where the claim decided it (no question) |
 | The delete of a local repository with claims (`DELETE …/repositories/{repoKey}`, R-REPO-013) | Each name another local member now serves where one of the repository's claims decided it (no question): its `global` claims in every virtual repository of the format, its `members` claims in those that listed it |
@@ -2352,6 +2355,7 @@ sequenceDiagram
   the formats and with the exception of a priority member that hold for the copy itself (above). It still is one where the local member's
   claim leaves the remote member out, and where another repository's claim decided it
   ([Q-REPO-233980](#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
+  A name published in the local member was decided when it was published or its member added, and is not asked for again.
 - A virtual repository that serves more of its remote members asks about every held name in the scope after the change. A name a
   remote member serves there is not listed where a parsed row lists it in the scope before the change too: the local name stood in
   front of it there already. The scope before is read from the rows Quader has (for Debian also from the files the
@@ -19819,6 +19823,34 @@ configuration's accounts (R-REPO-077) leave the switch alone.
 [render.go](../../internal/formats/hex/render.go). Tests: `TestR_REPO_080_ASwitchedOnRepositoryWithoutAKeyGetsItsFirst`,
 `TestR_REPO_080_ASwitchOnWaitsForTheRepositoriesThatAreOff`, `TestR_REPO_080_NoRepositoryTheProductSwitchesOnNeedsAKey`,
 `TestR_HEX_006_ARepositoryWithoutAKeySaysSo` (unit), `TestR_REPO_080_APresetHasItsKeyOnceItIsSwitchedOn` (integration, `repokeys`).
+
+### Q-REPO-249710 · A member switched to priority is asked about the names it newly hides
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-PRIORITYSWITCH-1) — it stands until the owner objects. R-REPO-022,
+R-REPO-048. Built: `shadowRelevant` and `undecided` of [shadowing.go](../../internal/repository/shadowing.go), `besideSource` of
+[shadow.go](../../internal/virtual/shadow.go). Tests: `TestR_REPO_048_AMemberSwitchedToPriorityAsksForTheNamesItNewlyHides`,
+`TestR_REPO_048_ACopyIsNotCheckedAgainstItsSource`, `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish` (area `npm`).
+
+Context: where a priority member holds a package, a remote member that is none adds no version (R-REPO-022). A name held only as copies of
+an upstream's versions asks nobody while the copies hide nothing (Q-REPO-233980), and a priority member's do. This concerns every format
+with fixed versions and priority members: Cargo, Go, npm, NuGet, pub and PyPI.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The switch asks for the names it newly hides (chosen)** | A switch that hides nothing new passes without a question | The check compares one member more |
+| (b) It asks for every held name a remote member serves | One rule for every name | Asks again for what was confirmed, and sends more names to upstreams |
+| (c) It asks nothing, and the field's description says so | Nothing to build | The one change that hides versions without a question |
+
+| Change | Names held only as copies | Names published in the local member |
+|---|---|---|
+| The local member becomes a priority member, the remote is none | asked | decided before |
+| The remote stops being one beside a local priority member | asked | decided before |
+| Both are priority members, or the local member stops being one | not asked | not asked |
+
+A copy leaves its source out of the check by the priority the exposure set was read with, the state its commit confirms. A change of the
+target that commits between the start of a copy and its check counts as it stands at the check.
+
+**Choice:** (a). **Applied in the spec:** R-REPO-022, R-REPO-048.
 
 ## What this does not cover
 

@@ -68,7 +68,7 @@ member's members stand in its place, under its rules.
 **Deployment target** names the local member that takes a publish; **None** makes it read-only. **Explain a path** shows each member's answer, the rule or claim that keeps the path from it, and the document it reads.
 
 A member may also be a switched-on registry of the project Upstream, written `upstream/<key>`.
-One switched off later stays listed as a placeholder, skipped:
+One switched off later stays as a placeholder, skipped:
 
 | Badge | What to do |
 |---|---|
@@ -85,7 +85,7 @@ A public package could replace an internal namesake.
 | Defence | What it does |
 |---|---|
 | Namespace claim of a local repository | A claimed name resolves only from the claimant: in virtual repositories containing it, or format-wide and refused at its remotes, whose stored copies only their managers see, with the reason |
-| Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of one held as fetched copies. Any change that shadows (claim removal, delete, Debian suite, RPM path) lists names first, audited, also those [not checked](../operate/limitations.md#remote-repositories-and-bastions) |
+| Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of one held as fetched copies. Any change that shadows (claim removal, delete, priority switch, Debian suite, RPM path) lists names first, audited, also those [not checked](../operate/limitations.md#remote-repositories-and-bastions) |
 | Pin rule of a virtual repository | Names come only from listed members |
 
 A claim or pin rule on `nginx` or `library/nginx` covers both only for Docker Hub members.
@@ -105,7 +105,7 @@ Pin rules, package ownership and these members have no field: change the **Store
 |---|---|
 | `local.packageOwnership` | `enforce` (default with package names): after the first publish only owners, `manage` holders and administrators change a name |
 | `local.autoClaim` | Whether a name's first version claims it; on with package names |
-| `priorityMember` | A local or remote member asked first in every virtual repository |
+| `priorityMember` | Local or remote member asked first in every virtual repository |
 | `virtual.mergedMetadataTtlSeconds` | Lifetime of merged documents |
 | `remote.connectTimeoutMs`, `readTimeoutMs` | Upstream request timeouts |
 | `remote.cacheFillAction` | What filling the cache needs besides `read`: nothing, or `deploy` |

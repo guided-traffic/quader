@@ -80,7 +80,8 @@ func (r *renv) releases(rep *testenv.Replica, repo, name, virtual, remote string
 // does, a publish as well as the copy of a version published elsewhere, which the target's copier does not see, and the restore of an own one, where the repository claims names by itself;
 // further copies and restores of fetched versions claim nothing and pass as before, and a name with an own version is not checked again (R-REPO-023). The refusal says so. A deploy
 // holder copies out of the remote beside the target, where no other remote serves the name, and a virtual repository over both asks about
-// own names alone; what the copy tagged latest is not that virtual repository's (Q-REPO-233980). One web and one worker replica, under twenty tarballs of a few hundred bytes, about 6 s past the stack.
+// own names alone; what the copy tagged latest is not that virtual repository's (Q-REPO-233980). The switch of the repository to a priority
+// member asks about the copied name alone (Q-REPO-249710). One web and one worker replica, under twenty tarballs of a few hundred bytes, about 6 s past the stack.
 func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T) {
 	r := newRemoteEnv(t, remoteOptions{})
 	rep := r.start(1)[0]
@@ -193,6 +194,26 @@ func TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish(t *testing.T)
 		if err := json.Unmarshal(a.Body, &refusal); err != nil || a.Status != http.StatusConflict || refusal.Code != "shadowing_unconfirmed" ||
 			!slices.Contains(refusal.Shadowed, ours) || slices.Contains(append(refusal.Shadowed, refusal.Unchecked...), name) {
 			t.Errorf("a virtual repository over both: %d %s, %v", a.Status, a.Body, err)
+		}
+		// As a priority member the repository hides the remote's other versions of the copied name, so the switch asks about that one alone.
+		patch := func(first bool, query string) testenv.Answer {
+			return r.st.Do(rep, http.MethodPatch, "/api/v1/projects/it/repositories/"+rClaims+query, r.opsPAT, map[string]any{"priorityMember": first},
+				"If-Match", "*", "Content-Type", "application/merge-patch+json")
+		}
+		var first struct {
+			Code, Confirmation  string
+			Shadowed, Unchecked []string
+		}
+		a = patch(true, "")
+		if err := json.Unmarshal(a.Body, &first); err != nil || a.Status != http.StatusConflict || first.Code != "shadowing_unconfirmed" ||
+			!slices.Equal(first.Shadowed, []string{name}) || len(first.Unchecked) != 0 {
+			t.Fatalf("the switch to a priority member: %d %s, %v", a.Status, a.Body, err)
+		}
+		if a = patch(true, "?confirmShadowing="+url.QueryEscape(first.Confirmation)); a.Status != http.StatusOK {
+			t.Errorf("the confirmed switch: %d %s", a.Status, a.Body)
+		}
+		if a = patch(false, ""); a.Status != http.StatusOK {
+			t.Errorf("the switch back: %d %s", a.Status, a.Body)
 		}
 	})
 

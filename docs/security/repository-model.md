@@ -253,7 +253,9 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   as against the remote's (R-VULN-010). What a virtual repository says of the package as a whole (npm's `latest`, pub's discontinuation)
   is not taken from a copy while a remote member says it. A format that declares nothing is asked whole. A
   configuration change asks no remote member about a name held only as such copies, unless a claim of the local member leaves the remote out
-  ([Q-REPO-233980](../spec/repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it)).
+  ([Q-REPO-233980](../spec/repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it))
+  or the change makes the local member a priority member in front of a remote that is none
+  ([Q-REPO-249710](../spec/repositories-and-proxy.md#q-repo-249710--a-member-switched-to-priority-is-asked-about-the-names-it-newly-hides)).
 - **A remote nobody has used yet is asked too.** Where a format's indexes stand beside the packages and the remote stored none of a
   directory the format names for the publish, the upstream is asked for it: apk names the upload's directory and the directories the remote
   names, Conda `noarch`, the platforms Quader knows and the upload's subdir. A configuration change asks the same for each name a local

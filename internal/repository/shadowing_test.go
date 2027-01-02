@@ -403,19 +403,19 @@ func TestR_REPO_048_ANameHeldOnlyAsCopiesIsNoCandidateForARemote(t *testing.T) {
 	own := buildClaimIndex([]q.ListNamespaceClaimsRow{{RepoID: rowLocal, Format: "npmlike", Pattern: "left-pad", Source: SourceManual, Scope: ScopeMembers}}, slog.New(slog.DiscardHandler))
 	both := []string{"acme-ui: upstream", "left-pad: upstream"}
 	for _, c := range []struct {
-		name     string
-		cat      *catalog.Registry
-		priority bool
-		claims   *claimIndex
-		want     []string
+		name   string
+		cat    *catalog.Registry
+		first  []int64
+		claims *claimIndex
+		want   []string
 	}{
-		{"a remote member is added", fixed, false, none, []string{"acme-ui: upstream"}},
-		{"a remote member is added in a format that declares nothing", npmCatalog(), false, none, both},
-		{"a remote member is added beside a priority member", fixed, true, none, both},
-		{"a remote member is added that the local member's own claim leaves out", fixed, false, own, both},
+		{"a remote member is added", fixed, nil, none, []string{"acme-ui: upstream"}},
+		{"a remote member is added in a format that declares nothing", npmCatalog(), nil, none, both},
+		{"a remote member is added beside a priority member", fixed, []int64{rowLocal}, none, both},
+		{"a remote member is added that the local member's own claim leaves out", fixed, nil, own, both},
 	} {
 		t.Run("R-REPO-048 "+c.name, func(t *testing.T) {
-			if got := heldAsked(t, c.cat, &shadowBase{}, prioritized(shadowRows([]int64{rowOuter}), c.priority), c.claims, rowInner); !slices.Equal(got, c.want) {
+			if got := heldAsked(t, c.cat, &shadowBase{}, firstMembers(shadowRows([]int64{rowOuter}), c.first...), c.claims, rowInner); !slices.Equal(got, c.want) {
 				t.Errorf("asked %q, want %q", got, c.want)
 			}
 		})
@@ -426,6 +426,49 @@ func TestR_REPO_048_ANameHeldOnlyAsCopiesIsNoCandidateForARemote(t *testing.T) {
 			t.Errorf("asked %q, want %q", got, want)
 		}
 	})
+}
+
+// TestR_REPO_048_AMemberSwitchedToPriorityAsksForTheNamesItNewlyHides: the switch of priorityMember is a change the check compares, and it
+// asks for a name the local member holds only as copies where the copies hide the remote's other versions from then on. acme-ui, published
+// in the local member, was decided then. In-memory snapshots; microseconds, no data.
+func TestR_REPO_048_AMemberSwitchedToPriorityAsksForTheNamesItNewlyHides(t *testing.T) {
+	entry := scopedEntry("npmlike")
+	entry.VersionsFixed = true
+	fixed := catalog.NewRegistry()
+	fixed.Register(entry)
+	none := buildClaimIndex(nil, slog.New(slog.DiscardHandler))
+	own := buildClaimIndex([]q.ListNamespaceClaimsRow{{RepoID: rowLocal, Format: "npmlike", Pattern: "left-pad", Source: SourceManual, Scope: ScopeMembers}}, slog.New(slog.DiscardHandler))
+	members := func(ids ...int64) *snapshot { return firstMembers(shadowRows([]int64{rowOuter}), ids...) }
+	newly := []string{"left-pad: upstream"}
+	for _, c := range []struct {
+		name          string
+		changed       int64
+		class         Class
+		before, after *snapshot
+		cat           *catalog.Registry
+		claims        *claimIndex
+		want          []string
+	}{
+		{"the local member becomes one", rowLocal, Local, members(), members(rowLocal), fixed, none, newly},
+		{"the remote member stops being one beside a local one", rowRemote, Remote, members(rowLocal, rowRemote), members(rowLocal), fixed, none, newly},
+		{"the local member becomes one beside a remote one", rowLocal, Local, members(rowRemote), members(rowLocal, rowRemote), fixed, none, nil},
+		{"the local member stops being one", rowLocal, Local, members(rowLocal), members(), fixed, none, nil},
+		{"the remote member becomes one", rowRemote, Remote, members(rowLocal), members(rowLocal, rowRemote), fixed, none, nil},
+		{"the local member becomes one in a format that declares nothing", rowLocal, Local, members(), members(rowLocal), npmCatalog(), none, nil},
+		{"the local member becomes one and its claim left the remote out before", rowLocal, Local, members(), members(rowLocal), fixed, own, nil},
+	} {
+		t.Run("R-REPO-048 "+c.name, func(t *testing.T) {
+			if !shadowRelevant(Caller{}, c.class, []string{"priorityMember"}, true) {
+				t.Error("the switch is not compared")
+			}
+			if got := heldAsked(t, c.cat, &shadowBase{before: c.before}, c.after, c.claims, c.changed); !slices.Equal(got, c.want) {
+				t.Errorf("asked %q, want %q", got, c.want)
+			}
+		})
+	}
+	if shadowRelevant(Caller{}, Local, []string{"priorityMember"}, false) {
+		t.Error("the switch of a repository in no virtual repository is compared")
+	}
 }
 
 // rowClaimant is a second local member, which claimantRows adds.
@@ -447,12 +490,12 @@ func claimantRows() *snapshot {
 	return snap
 }
 
-// prioritized is the snapshot with its local repository as a priority member where on is set.
-func prioritized(snap *snapshot, on bool) *snapshot {
+// firstMembers is the snapshot in which exactly the repositories of the ids are priority members.
+func firstMembers(snap *snapshot, ids ...int64) *snapshot {
 	for i := range snap.list {
 		if v := snap.list[i].virt; v != nil {
 			for j := range v.members {
-				v.members[j].PriorityMember = on && v.members[j].Class == Local
+				v.members[j].PriorityMember = slices.Contains(ids, v.members[j].rid)
 			}
 		}
 	}
