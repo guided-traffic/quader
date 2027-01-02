@@ -851,7 +851,7 @@ Q-HA-387, the platform matrix by Q-HA-386).
   3.3 s on the measuring machine's network with Docker; 13.5 and 15.6 s by a kind node of that machine under the load of other builders,
   measured 2026-11-21), the copy (0.33 and 0.95 s in a pod), then the scanner's start as before (0.6 and 1.7 s from the container's start to
   its listener, which follows the analyser's answer of its version; the pod ready 19 and 21 s after it was scheduled); the database's load
-  follows beside it (R-VULN-049). The pull and the copy on the owner's installation are recorded after the first release that carries it. The price, named to the owner: a node pulls a third party's image when
+  follows beside it (R-VULN-049). The price, named to the owner: a node pulls a third party's image when
   a scanner pod starts ([H-1182](../security/image-scanning.md#h-1182--a-node-pulls-the-analysers-image-from-a-third-partys-registry-when-a-scanner-pod-starts)).
 - **Values** (R-HA-031, whose copy of the values file gains them with the change that builds them): `trivy.image`, `trivy.pullPolicy`,
   `trivy.resources`, `vulnScannerTrivy.database.sizeLimit`, `vulnScannerTrivy.database.resources`.
@@ -875,7 +875,6 @@ Acceptance criteria:
   ([vuln_scanner_test.go](../../test/e2e/vuln_scanner_test.go)): the init container `trivy` terminated with exit code 0, its command and
   its one mount, `trivy-bin` read-only in `quader` alone, and every image scanner ready with the version of `TRIVY_IMAGE`'s tag, which only
   the copied binary can answer, the release image holding none.
-- Recorded once after the first release that carries it, on the owner's installation: the pull and the copy from the pod's events.
 
 ### R-HA-071 · The signing identity's Secret, in the worker pods only
 Priority: **P1** · Covers: quader-only
@@ -8391,7 +8390,7 @@ is pinned. The development agent would revisit the edge if the Ingress path cann
 **Applied in the spec:** R-HA-051 and the local profile describe the same mechanisms; no requirement text changed.
 
 **Owner decision, 2026-10-29 (revisits this question).** The edge of the local profile is the owner's controller, HAProxy
-Ingress: the chart `haproxy-ingress` at the owner's pin in the owner's own cluster base. The owner moved that pin from 0.15.3 to 0.16.3 on 2026-10-30, so the dev edge keeps mirroring production; the controller image of 0.16.3 runs HAProxy 2.8.31 (0.15.3 ran 2.6.25; both read from the images), and `helm template` of the 0.16.3 chart with the dev values (Helm 4.3.1) keeps the two replicas, the PodDisruptionBudget with `minAvailable: 1`, the NodePorts 30080 and 30443, the control-plane placement and the default IngressClass, while the pod no longer automounts the ServiceAccount token into the pod: it is mounted only into the controller container (a projected volume), as the chart documents. The controller, which watches Ingresses through the API, still has its token. The annotation prefix
+Ingress: the chart `haproxy-ingress` at the owner's pin. The controller image of 0.16.3 runs HAProxy 2.8.31 (read from the image), and `helm template` of the 0.16.3 chart with the dev values (Helm 4.3.1) keeps the two replicas, the PodDisruptionBudget with `minAvailable: 1`, the NodePorts 30080 and 30443, the control-plane placement and the default IngressClass, while the pod no longer automounts the ServiceAccount token into the pod: it is mounted only into the controller container (a projected volume), as the chart documents. The controller, which watches Ingresses through the API, still has its token. The annotation prefix
 `haproxy-ingress.github.io/`. Choice (a) therefore names HAProxy Ingress instead of Traefik, and the Traefik pins of the
 profile are withdrawn when the profile switches. The scatter profile keeps its purpose (one request, one backend) and moves
 to HAProxy's keys: a round-robin balance, and no upstream keep-alive through `option http-server-close` in a backend
@@ -13029,10 +13028,9 @@ Status: **Decided by the owner (2026-11-20)** — option (c). Supersedes [Q-HA-3
 and what [Q-VULN-163](vulnerability-scanning.md#q-vuln-163--the-worker-proves-itself-to-the-scanner-with-the-charts-certificate) says of the
 chart's one pair.
 
-Context: the owner's installation certificate allows server authentication only, so with the one pair of `tls.secretName` the scanner stayed
+Context: a certificate that allows server authentication only is common, and with the one pair of `tls.secretName` the scanner stayed
 not ready (R-HA-065). The review of the scanner role found that the scanner held the pair the edge trusts for `api` and `packages` (H-1035),
-that a pair of the scanner's own had to carry the edge's name (R-HA-066), and that the links admitted any client certificate of the CA (the
-owner's issuer had issued 76 certificates, 28 of them with client authentication); Q-HA-317 had dismissed a required pair of the scanner's
+that a pair of the scanner's own had to carry the edge's name (R-HA-066), and that the links admitted any client certificate of the CA; Q-HA-317 had dismissed a required pair of the scanner's
 own until the chart would render cert-manager Certificates itself. The owner asked: "Option A, macht es vielleicht Sinn das jeder Pod-kind
 sein eigenes Cert erhält?" The options were put to him so:
 
@@ -14935,8 +14933,8 @@ variable `QUADER_STORAGE_HISTORY_RETENTION` through `extraEnv`. The chart's sche
 ### Q-HA-500 · The malware scanners' Service is headless, under a name of its own
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
-Revised the same night on the coordinator's word: the shape must upgrade by itself, since the owner's cluster changes through git only and a
-permanent `force` on its release is not wanted.
+Revised the same night on the coordinator's word: the shape must upgrade by itself, since a cluster that changes through git only wants no
+permanent `force` on its release.
 
 Context: the scan controller ([malware-scanning.md](malware-scanning.md) R-MAL-038, Q-MAL-121) calls each malware scanner replica by its
 address, so that its calls follow the replicas the autoscaler runs; a ClusterIP Service spread each connection at random. A Service's
@@ -15070,8 +15068,7 @@ index or stored column folds case; the stored vectors still split their text wit
 | (c) The collation only, any character type | `LC_CTYPE` free | Unicode case rules of the C library | The indexes on `lower()` follow the C library's rules: H-2459's corruption, through the character type |
 
 **Choice:** (a). **Rationale:** it is the only choice that closes the gap without a condition on how a
-major version is upgraded. The search's cost is a capital letter outside ASCII, typed in the other case; the owner's own
-installation runs `C` and `C` already. The development agent would revisit it when a search must fold such letters: the fold would be
+major version is upgraded. The search's cost is a capital letter outside ASCII, typed in the other case. The development agent would revisit it when a search must fold such letters: the fold would be
 computed in Go into a stored column, as NuGet IDs are, not by the database.
 
 The refusal names what the database has, what Quader needs and the statement of a fitting database,
@@ -15099,7 +15096,7 @@ Status: **Decided by the development agent on 2026-12-01** — selected from the
 
 Context: under C ([Q-HA-510](#q-ha-510--quader-starts-only-on-a-database-that-orders-and-classifies-text-like-c)) `lower()`, `ILIKE`
 and the `simple` dictionary of the text search change ASCII letters only, so every search that left the fold to the database missed
-`Ölmann` for `ölmann`, the owner's installation included. A Unicode character type in the database would bring back the corruption
+`Ölmann` for `ölmann`. A Unicode character type in the database would bring back the corruption
 Q-HA-510 closes. So Quader folds, once, in Go ([textfold.go](../../internal/textfold/textfold.go)), the way NuGet's IDs always were: a
 stored column holds the folded text, the question is folded the same way, and the database compares bytes.
 

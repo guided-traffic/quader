@@ -4020,8 +4020,8 @@ a CI fleet of one token is seen to hold more of a replica than the replica's oth
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the new values reach an existing installation through a migration. Quader is pre-alpha (rule 9), but the owner's own
-installation follows every release, and an administrator may have changed a built-in profile's figure (R-LIM-010).
+Context: the new values reach an existing installation through a migration. Quader is pre-alpha (rule 9), but an
+installation may follow every release, and an administrator may have changed a built-in profile's figure (R-LIM-010).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4089,7 +4089,7 @@ this decision. Code: `BuiltinProfiles` in [model.go](../../internal/limits/model
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: as for the parallel figure (Q-LIM-295): the owner's installation follows every release, and an administrator may have changed
+Context: as for the parallel figure (Q-LIM-295): an installation may follow every release, and an administrator may have changed
 a built-in profile's figure (R-LIM-010).
 
 | Option | What it means | For | Against |

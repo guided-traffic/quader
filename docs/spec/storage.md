@@ -667,7 +667,7 @@ fetched files count together ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-t
 - **The refusal** is Quader's own, never the upstream's, and names both figures and the setting.
 - **Per replica, in memory:** what is protected is one replica's budget, and no count across replicas has to be cleaned up after a crash.
 
-Built 2026-12-06 for uploads (W68-C), 2026-12-27 for fetched files, 2026-12-31 for the parts of staged fills: `reserve`, `charge` and `discharge` of [spool.go](../../internal/blob/spool.go), `HoldPart` and `KeepPart` of
+Built for uploads, fetched files and the parts of staged fills: `reserve`, `charge` and `discharge` of [spool.go](../../internal/blob/spool.go), `HoldPart` and `KeepPart` of
 [spool_part.go](../../internal/blob/spool_part.go), asked by `inStagedRoom` and `stagedRoom` of [staged_bound.go](../../internal/proxy/staged_bound.go), `Retain` and `Release` of [arrival.go](../../internal/blob/arrival.go) and
 [window.go](../../internal/blob/window.go), `spoolKey` of
 [remote.go](../../internal/formathost/remote.go).
@@ -755,8 +755,8 @@ Built:
 limit from the host ([uploads.go](../../internal/formathost/uploads.go)); the column `declared_size` of `upload_sessions`
 ([00244](../../internal/meta/postgres/migrations/00244_upload_sessions_declared.sql)). Needed by
 [formats/oci.md](formats/oci.md) R-OCI-051, whose model layers run to 150 GiB, by [formats/ollama.md](formats/ollama.md) R-OLL-010, whose
-blobs do too, by [formats/huggingface.md](formats/huggingface.md) R-HF-028 (built by FC-13, which asks the bound ahead of a session through
-`PartSize`) and R-HF-031 (not built), whose model files do too, and by every format that receives blobs through sessions.
+blobs do too, by [formats/huggingface.md](formats/huggingface.md) R-HF-028 (it asks the bound ahead of a session through
+`PartSize`) and R-HF-031, whose model files do too, and by every format that receives blobs through sessions.
 
 A session holds at most one part in the spool (R-STOR-011 step 5); a single request spools its whole body (R-STOR-004). Each is bounded by
 what it holds ([Q-STOR-710](#q-stor-710--a-session-is-bounded-by-a-key-of-its-own-not-by-the-single-requests)):
@@ -819,13 +819,13 @@ Priority: **P2** · Covers: quader-only
 Built: `StageFill` and `Fill` of [fill.go](../../internal/uploads/fill.go) on the session code of
 R-STOR-011; `stages`, `ingest` and `commitStaged` of [staged.go](../../internal/proxy/staged.go), asked by `admitBody` of
 [fetch.go](../../internal/proxy/fetch.go) and `artifactBody` of [artifact.go](../../internal/proxy/artifact.go); the column `origin` of
-`upload_sessions` ([00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql)). The bound (package LF-2 of the
-follow-ups of L2 and L4): `stagedBound` and `inStagedRoom` of [staged_bound.go](../../internal/proxy/staged_bound.go), asked by `artifact`
+`upload_sessions` ([00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql)). The bound:
+`stagedBound` and `inStagedRoom` of [staged_bound.go](../../internal/proxy/staged_bound.go), asked by `artifact`
 of [artifact.go](../../internal/proxy/artifact.go), and `stagedRoom`, asked by the stager through `FillOptions.Room` of
 [stage.go](../../internal/uploads/stage.go); `ProxyStagedFills` of [outbound.go](../../internal/config/outbound.go). The
-continuation of a cut fill (2026-12-21): [resume.go](../../internal/proxy/resume.go) and
+continuation of a cut fill: [resume.go](../../internal/proxy/resume.go) and
 [stage.go](../../internal/uploads/stage.go), the columns `fill_path` and `fill_facts`
-([00336](../../internal/meta/postgres/migrations/00336_fill_stage.sql)). The read window (2026-12-28; SRF-STAGEDPACE-1, 2026-12-30):
+([00336](../../internal/meta/postgres/migrations/00336_fill_stage.sql)). The read window:
 [window.go](../../internal/blob/window.go), [window_lead.go](../../internal/blob/window_lead.go) and `offerWindow` of
 [staged.go](../../internal/proxy/staged.go). Needed by
 [formats/oci.md](formats/oci.md) R-OCI-051, [formats/huggingface.md](formats/huggingface.md) R-HF-011 and
@@ -1221,7 +1221,7 @@ Priority: **MVP** · Covers: ART-002
 deployment target of a virtual repository ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-021), as that target's write with
 `Location` naming the file in the target
 ([Q-REPO-544](repositories-and-proxy.md#q-repo-544--a-write-through-files-to-a-virtual-repository-is-its-deploy-targets-write-answered-with-the-targets-address);
-built, package GN-P3: `writtenTo` of [deploy.go](../../internal/files/deploy.go)).
+built: `writtenTo` of [deploy.go](../../internal/files/deploy.go)).
 
 | | |
 |---|---|
@@ -1668,8 +1668,7 @@ beside smaller ones ([usage-and-limits.md](usage-and-limits.md) does not count t
 limit profile). Startup refuses a value below `storage.uploads.max_size`, at which a session of the largest blob would refuse its own last
 chunk. The sum is read before the body, so what one principal stages beyond the bound is the
 bodies it has in flight at that moment
-([Q-STOR-561](#q-stor-561--the-staged-bytes-of-a-principal-are-read-before-each-body-not-held-under-a-lock)). Built 2026-12-06 (W68-C,
-`admitStaged` of [service.go](../../internal/uploads/service.go), the query `UploadStagedBytes`, the index
+([Q-STOR-561](#q-stor-561--the-staged-bytes-of-a-principal-are-read-before-each-body-not-held-under-a-lock)). Built (`admitStaged` of [service.go](../../internal/uploads/service.go), the query `UploadStagedBytes`, the index
 `upload_sessions_staged_per_principal`).
 
 **Live sessions per principal.** The same statement counts the principal's live sessions across every repository, each member of a group
@@ -1926,21 +1925,21 @@ ausliefern lassen" and "Es gibt ein Flag um die Daten im s3 verschlüsselt abzul
 und können das nicht mehr durch s3 links machen". In his option: one switch of the installation in the admin area, off by default; it
 applies only where a link costs nothing (the connection is not encrypted, the format's client checks a digest itself, no pace limit
 applies to the caller, no Bastion is between, only `GET`); the minimum size, the link's life and the public host are details behind a
-disclosure; a repository can opt out. *Changed on 2026-11-22 by [Q-LIM-99](usage-and-limits.md#q-lim-99--a-speed-limit-does-not-stop-a-link-the-budgets-are-charged-at-the-issue), decided by the development agent after the
-owner left the open questions to it: a pace limit of the caller is no longer a condition; the hour and day budgets are charged at the
-issue.* This block replaces the switch per repository it specified before
-([ADR-045](../decisions.md#adr-045--presigned-download-redirects-as-a-per-repository-opt-in-p2), superseded). Built behind the API on
-2026-11-22 (package 2 of [developer/download-links.md](../developer/download-links.md#work-packages)); the operations below, the settings page
-and the repository's section on the screen on 2026-11-23.
+disclosure; a repository can opt out. A pace limit of the caller is not a condition; the hour and day budgets are charged at the issue
+([Q-LIM-99](usage-and-limits.md#q-lim-99--a-speed-limit-does-not-stop-a-link-the-budgets-are-charged-at-the-issue), decided by the development agent after the
+owner left the open questions to it). The switch per repository
+([ADR-045](../decisions.md#adr-045--presigned-download-redirects-as-a-per-repository-opt-in-p2)) is superseded. Built
+([developer/download-links.md](../developer/download-links.md)), with the operations below, the settings page
+and the repository's section on the screen.
 
-**As built** (2026-11-22, package 2): the row `download_link_settings` (migration 00108) with its store, its audit event and the replay
+**As built:** the row `download_link_settings` (migration 00108) with its store, its audit event and the replay
 of a switch turned off ([internal/downloadlinks/store.go](../../internal/downloadlinks/store.go)), the replica's snapshot and its change
 area `download_link_settings` ([snapshot.go](../../internal/downloadlinks/snapshot.go)), the validation of a write
 (`downloadlinks.Validate`, [settings.go](../../internal/downloadlinks/settings.go)), the repository's member `storage.downloadLinks` with the
 closed object `storage` ([internal/repository/storage.go](../../internal/repository/storage.go)), and the serve point of R-STOR-070. The
 end-to-end driver (`driver links on|off`, [links.go](../../test/e2e/cmd/driver/links.go)) writes the row through the store as well.
 
-**As built** (2026-11-23, package 3): the four operations are [download_links_api.go](../../internal/api/v1/download_links_api.go), their
+**As built:** the four operations are [download_links_api.go](../../internal/api/v1/download_links_api.go), their
 answers `DownloadLinkSettings` and `DownloadLinkSwitch` of the OpenAPI document. `GET …/settings` reads the row from PostgreSQL and each
 connection's state from the answering replica (`downloadlinks.Links.States`); a connection's `publicAddress` is the saved address and
 `null` where its links name the endpoint, which `endpoint` holds
@@ -2009,9 +2008,7 @@ switched per Bastion registration ([bastion.md](bastion.md) R-BAS-071).
 
 - **Validation** of a write: `minSize` and `linkLifeSeconds` in their ranges; each public address as R-STOR-074 says (an `https` origin,
   not a host of Quader nor below one); a connection name the installation does not have is `422 invalid_value`.
-- **The configuration** carries no key of links. `storage.s3.presign.endpoint`, `ttl` and `min_size` are removed; whatever the
-  configuration of several connections becomes (stage 1 of the owner's topic, specified in parallel), it gains none. The chart's values
-  never listed them ([values.yaml](../../deploy/helm/quader/values.yaml) lines 428 to 437).
+- **The configuration** carries no key of links. None belongs to a connection's element either.
 
 **The repository's opt-out** ([Q-STOR-282](#q-stor-282--a-repository-opts-out-with-one-member-and-the-addressed-and-the-holding-repository-must-both-allow)):
 
@@ -2051,9 +2048,8 @@ Acceptance criteria:
   `{"enabled": true, "minSize": 0}` by an administrator answers `200`, by an auditor `403`, without `If-Match` `428`; a `GET` of an OCI
   blob through another replica answers `307` within 2 s, with Valkey stopped as well, and the `Location` fetched by a plain HTTP client
   returns the blob's bytes; `{"enabled": false}` makes the next `GET` there `200` with the bytes within 2 s, and its audit event carries
-  the journal flag (`TestR_STOR_014_TheSwitchReachesEveryReplica`). *As built: package 2 wrote the switch through the store
-  ([Q-STOR-353](#q-stor-353--the-cases-of-package-2-write-the-switch-through-the-store-and-the-end-to-end-cases-are-named-after-their-legs-sets));
-  since package 3 the case switches on and off through `PATCH` on the first replica and checks the `428` and an auditor's `403` first.*
+  the journal flag (`TestR_STOR_014_TheSwitchReachesEveryReplica`). The case
+  switches on and off through `PATCH` on the first replica and checks the `428` and an auditor's `403` first.
 - Integration (the same test, 3.3 s more): with the switch on, `quader admin post-restore` on a copy of the database whose object is gone
   from the store switches the links off, keeps the details and says so; a replica on that database answers the blob's `GET` with `503`
   twice, never with a link. Unit (`internal/backup/postrestore`): a missing copy, a copy beside a sound one, a copy not checked and a check
@@ -2129,7 +2125,7 @@ Steps 1 to 10 read the request, the item row, the request's charge and the repli
 is the round trip a streamed download takes as well, and steps 12 and 13 are local. A download handed to a link takes no request slot of
 the replica beyond its own answer, no copy buffer and no memory charge of the transfer.
 
-**As built** (2026-11-22, package 2): steps 1 to 6 and 8 to 10 in `itemStore.linkOptions`
+**As built:** steps 1 to 6 and 8 to 10 in `itemStore.linkOptions`
 ([download_links.go](../../internal/formathost/download_links.go)), called from `itemStore.Serve` after `serveChecks`, which reports whether
 every gate passed on a decided state (`sgate.Serve.RunDecided`, [serve.go](../../internal/signatures/gate/serve.go),
 [Q-STOR-350](#q-stor-350--a-gate-passed-on-a-decided-state-at-its-first-decision-a-download-that-waited-streams)); step 7 and step 11 in
@@ -2167,28 +2163,24 @@ owner's standing rule is that a decision taken at one format holds for every for
 Bastion ([bastion.md](bastion.md) R-BAS-058): those are format-wide and reach the Bastion in its handshake, this one is a fact of one
 route and is read only at the main installation's serve point.
 
-**As built** (2026-11-22, package 1 of [developer/download-links.md](../developer/download-links.md#work-packages)): `formats.Route.ClientDigest`
+**As built:** `formats.Route.ClientDigest`
 and `formats.ClientDigest` ([route.go](../../internal/formats/route.go)), the refusals of `Register` (`checkClientDigest`,
 [formats.go](../../internal/formats/formats.go)), kit check 20 (`formattest.CheckLinks`,
 [checks_links.go](../../internal/formats/formattest/checks_links.go); what it judges:
 [Q-STOR-295](#q-stor-295--kit-check-20-judges-every-200-a-declaring-route-answers-to-a-get-against-the-stored-blob-and-a-skip-while-a-route-declares-is-refused)),
 its two defects with the option `DeclaresClientDigest` in the test format
 ([Q-STOR-296](#q-stor-296--each-defect-of-check-20-takes-the-exemption-another-check-grants-its-route-so-that-it-fails-check-20-alone)), the three
-declarations of the table below and the table test. The contract's version stays 10. The serve point of R-STOR-070 reads the declaration since package 2 (2026-11-22); the client families the
-table names as still to be shown are shown by that package's end-to-end cases (R-STOR-074's last criterion), and a family that takes altered
-bytes turns its route's declaration back. *Changed on 2026-11-22 by package 2: the npm leg's case showed Yarn 4 installing a tarball whose
+declarations of the table below and the table test. The contract's version stays 10. The serve point of R-STOR-070 reads the declaration; the end-to-end cases
+(R-STOR-074's last criterion) show each client family of the table, and a family that takes altered
+bytes turns its route's declaration back: Yarn 4 installs a tarball whose
 object was altered, so `npm.tarball.get` declares nothing
-([Q-STOR-354](#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)). Changed on
-2026-12-14 by FC-26: a Terraform provider's zip got a route of its own, `terraform.provider.zip`, which declares
-([formats/terraform.md](formats/terraform.md#q-tf-86--a-providers-zip-is-a-route-of-its-own-the-one-that-declares-a-client-digest) Q-TF-86).
-Changed on 2026-12-17 by CARGO-4: `cargo.crate.get` declares ([formats/cargo.md](formats/cargo.md) Q-CARGO-42); CARGO-10's case showed the
-client on 2026-12-18. Changed on 2026-12-18 by COMPOSER-3: `composer.archive.get` declares, from Composer's source; COMPOSER-10's case showed
-the client on 2026-12-19. Changed on 2026-12-19 by GEMS-5: `rubygems.gem.get` declares nothing, as `gem install` compares nothing
-([formats/rubygems.md](formats/rubygems.md#q-gems-40--the-gem-is-served-through-quader-not-by-a-signed-link) Q-GEMS-40).
-Changed on 2026-12-19 by COMPOSER-4: `composer.dist.get`, a remote's archive, stays undeclared. Changed on 2026-12-19 by PUB-4:
-`pub.archive.get` declares, from pub's source and a run of `dart pub` ([formats/pub.md](formats/pub.md) R-PUB-002); PUB-11's case
-showed the client on 2026-12-20. Changed on 2026-12-22 by HEX-14: `hex.tarball.get` declares, from a run of Mix and rebar3 in the set
-`hex` ([formats/hex.md](formats/hex.md) Q-HEX-57); `hex.docs.get` stays undeclared.*
+([Q-STOR-354](#q-stor-354--yarn-4-installs-a-tarball-whose-object-was-altered-so-npms-tarball-route-declares-nothing)).
+`rubygems.gem.get` declares nothing, as `gem install` compares nothing
+([formats/rubygems.md](formats/rubygems.md#q-gems-40--the-gem-is-served-through-quader-not-by-a-signed-link) Q-GEMS-40), nor do
+`composer.dist.get`, a remote's archive, and `hex.docs.get`. A Terraform provider's zip has a route of its own, `terraform.provider.zip`, which declares
+([formats/terraform.md](formats/terraform.md#q-tf-86--a-providers-zip-is-a-route-of-its-own-the-one-that-declares-a-client-digest) Q-TF-86), and so do
+`cargo.crate.get` ([formats/cargo.md](formats/cargo.md) Q-CARGO-42), `composer.archive.get`,
+`pub.archive.get` ([formats/pub.md](formats/pub.md) R-PUB-002) and `hex.tarball.get` ([formats/hex.md](formats/hex.md) Q-HEX-57).
 
 - **The contract's addition** ([ADR-243](../decisions.md#adr-243--a-route-declares-whether-its-clients-check-a-digest-and-kit-check-20-holds-it);
   [Q-STOR-286](#q-stor-286--the-declaration-is-a-field-of-the-route)). `formats.Route` gains `ClientDigest`; the Go block of
@@ -2359,9 +2351,8 @@ Acceptance criteria:
 ### R-STOR-074 · The connection that serves a link, its public address, its link check and the test link
 Priority: **P1** · Covers: STOR-032
 
-Several connections are stage 1 of the owner's topic, specified in parallel: a connection has the property `encrypted` and a state, and a
-blob has a copy per connection. This block is written against those terms. Stage 1 is built (**As built** below), and so is the
-encryption of [R-STOR-048](#r-stor-048--client-side-encryption-of-stored-content).
+With several connections, a connection has the property `encrypted` ([R-STOR-048](#r-stor-048--client-side-encryption-of-stored-content)) and a state, and a
+blob has a copy per connection.
 
 - **Which connection** ([Q-STOR-291](#q-stor-291--any-connection-that-is-not-encrypted-and-holds-a-sound-copy-serves-the-link)): the first
   connection in the read order of stage 1 (a verified copy's before the others, Q-STOR-15180) that is not encrypted, holds a copy of the blob that is not marked damaged, is not failing (its
@@ -2393,8 +2384,8 @@ encryption of [R-STOR-048](#r-stor-048--client-side-encryption-of-stored-content
   [conformance.go](../../internal/blob/conformance.go), marked optional so that its failure fails no start.
 - **The test link** ([Q-UI-952](api-and-ui.md#q-ui-952--the-test-is-a-link-the-administrator-opens-from-a-client-of-his-network)),
   `POST /api/v1/download-links/test` with a connection and an address as entered, saved or not: the API checks the address as a save
-  would (`422`), answers `409 connection_unavailable` for a connection that is failing (*changed on 2026-11-22 by R-STOR-096: an
-  encrypted connection is tested too, since a Bastion reads it by a link; its probe is plain*), writes the probe
+  would (`422`), answers `409 connection_unavailable` for a connection that is failing (an
+  encrypted connection is tested too, since a Bastion reads it by a link, R-STOR-096; its probe is plain), writes the probe
   `_probe/link-test-<random>` with the 44 bytes `Quader download link test: this link works.\n` on that connection, and answers
   `{"url", "expiresAt", "command"}`: a link to it, signed against the entered address with a life of 60 s and the file name
   `quader-link-test.txt`, and the `curl -fsS '<url>'` that fetches it. The administrator opens it in his browser or runs the command on a
@@ -2404,7 +2395,7 @@ encryption of [R-STOR-048](#r-stor-048--client-side-encryption-of-stored-content
 - **The store's own limits** apply to the transfers of links as well and are not Quader's to enforce: a provider limits requests,
   concurrent requests and bandwidth per account or project (H-1283).
 
-**As built** (2026-11-22, package 2): several connections are built, and the choice reads the copies of the item lookup
+**As built:** several connections are built, and the choice reads the copies of the item lookup
 (`blob.Connections.ServableOf`, [copies.go](../../internal/blob/copies.go)), so a link costs no statement. The link check is `blob.CheckLink`
 ([linkcheck.go](../../internal/blob/linkcheck.go)), its two parts `blob.LinkCheck.Works` and `Overrides`, recorded on the connection; it
 runs on every replica with a client listener, in the background of its start, again when the switch turns on and at the snapshot's safety
@@ -2413,7 +2404,7 @@ Each connection's state, `Usable` with its reasons and `HandoverUsable` with its
 ([links.go](../../internal/downloadlinks/links.go)); the host rule is `downloadlinks.HostRule` ([hosts.go](../../internal/downloadlinks/hosts.go)).
 A connection that cannot serve links is logged while the switch is on
 ([Q-STOR-352](#q-stor-352--a-connection-that-cannot-serve-links-is-logged-while-the-switch-is-on)). The test link is
-`downloadlinks.Links.TestLink` ([testlink.go](../../internal/downloadlinks/testlink.go), package 3, 2026-11-23): it refuses an address as a
+`downloadlinks.Links.TestLink` ([testlink.go](../../internal/downloadlinks/testlink.go)): it refuses an address as a
 save would, writes the probe through the connection's own store without a payload checksum, signs the link with the overrides
 `text/plain; charset=utf-8`, `attachment; filename="quader-link-test.txt"` and `private, no-store`, and deletes the probe with a timer when
 the link's life is over; each test first deletes the probes of earlier tests older than an hour (at most ten pages of the listing). A
@@ -2452,8 +2443,8 @@ Priority: **P1** · Covers: quader-only
 
 The owner's decision 12 (b) of 2026-11-22 ([bastion.md](bastion.md) R-BAS-070): for a forward of a Bastion, the main installation may
 answer a download with a link of the object store and, for a copy on an encrypted connection, the copy's data key, instead of the bytes;
-the Bastion reads the object itself. Built for plain copies (package 2 of
-[developer/bastion-handover.md](../developer/bastion-handover.md)) and for encrypted ones, steps 8 and 10, as built below. The decision is made at the serve point of R-STOR-070 (`edge.ServeItem`, through
+the Bastion reads the object itself. Built for plain copies and for encrypted ones, steps 8 and 10
+([developer/bastion-handover.md](../developer/bastion-handover.md)). The decision is made at the serve point of R-STOR-070 (`edge.ServeItem`, through
 `itemStore.Serve` for a format's routes and through `/files/`), in `internal/downloadlinks` beside the links'
 ([Q-STOR-340](#q-stor-340--the-handover-is-decided-in-the-package-of-the-links-the-one-caller-of-copydatakey-besides-the-store));
 `edge.ServeItem` takes it as `ServeOptions.Handover`, which it calls after `Admit` and only for a `GET` that would carry the whole body.
@@ -2478,16 +2469,16 @@ the download as today; the steps that answer by themselves say so.
    a connection that is not encrypted, else the first on an encrypted one
    ([Q-STOR-341](#q-stor-341--a-plain-copy-is-handed-before-an-encrypted-one)). None: the download streams.
 8. **The data key**, for a copy on an encrypted connection: `blob.Store.CopyDataKey` opens its record (one `HeadObject`, steps 1 to 6 of
-   R-STOR-077, R-STOR-083); a failure streams, and the stream's read meets the copy and marks it as R-STOR-082 says. *Amended on
-   2026-11-23 ([Q-STOR-471](#q-stor-471--the-link-is-signed-before-the-data-key-is-taken)):* it runs after step 9, so a download that
+   R-STOR-077, R-STOR-083); a failure streams, and the stream's read meets the copy and marks it as R-STOR-082 says. It runs after step 9
+   ([Q-STOR-471](#q-stor-471--the-link-is-signed-before-the-data-key-is-taken)), so a download that
    streams for its credential or its signature takes no key and sends no `HeadObject`.
 9. **The credential and the signature**, as R-STOR-070 step 13: the signing credential lives at least 5 seconds more, and the link is signed
    for `GET` of the copy's `object_key` against the connection's public address, with no override, for `linkLifeSeconds` bounded by the
    credential (R-STOR-072); a failure streams.
 10. **The trace of a data key**, for a copy on an encrypted connection: `bastion.data_key.handed` is written in a transaction of its own
-    (R-STOR-096); a failure streams, and the data key is destroyed. *Amended on 2026-11-23
-    ([Q-STOR-472](#q-stor-472--the-value-is-encoded-before-the-trace-and-the-key-destroyed-before-the-insert)):* it is written after the
-    value is encoded and the key destroyed, and before the answer is noted for the marking.
+    (R-STOR-096); a failure streams, and the data key is destroyed. It is written after the
+    value is encoded and the key destroyed, and before the answer is noted for the marking
+    ([Q-STOR-472](#q-stor-472--the-value-is-encoded-before-the-trace-and-the-key-destroyed-before-the-insert)).
 11. **Issue** the answer of [bastion.md](bastion.md) R-BAS-073: the file's own `200` without its bytes, the class `handover` and the value
     in `Quader-Bastion-Handover`.
 
@@ -2527,8 +2518,7 @@ the `Recognition`, which the recognition stage alone fills, and the registration
 [download_links.go](../../internal/formathost/download_links.go): a route of the kind `Download`, not a system read, the gates decided)
 and [handler.go](../../internal/api/rawfiles/handler.go) (every file, the gates of `files.Service.Stat`, which now reports whether they
 passed on a decided state) set. The route's `ClientDigest` is no condition, nor are the switch of the clients' links and a repository's
-`storage.downloadLinks` (Q-STOR-345). Step 7 named no copy on an encrypted connection until package 4 (below), so a blob whose
-servable copies were all encrypted was streamed with the reason `connection`; a plain copy whose `stored_size` is not the blob's size is
+`storage.downloadLinks` (Q-STOR-345). A plain copy whose `stored_size` is not the blob's size is
 skipped. The answer is the file's `200` through the format's own writers with `Content-Length: 0`; the value is noted for the marking
 stage, which writes the class and the header (R-BAS-073's as-built note), and a refusal of `iface.EncodeHandover` streams. Counted at the
 issue as a link is: `Charge.ChargeLink` (the size as cached bytes, the request log's `bytes_cached`), `items.Store.Served` with
@@ -2536,15 +2526,13 @@ issue as a link is: `Charge.ChargeLink` (the size as cached bytes, the request l
 request log's `delivery` `handover`, `quader_storage_download_handovers_total{bastion, kind="link"}`; the label `bastion` joins R-OPS-007's
 list ([Q-STOR-430](#q-stor-430--the-label-bastion-joins-the-allowed-labels-of-r-ops-007)). `quader_storage_download_handovers_declined_total`
 counts `switch_off`, `not_artifact`, `gate` (and a content state that is not `ok` as `connection`, as the links count it), `size`,
-`connection`, `credential` and `signing`; `key` and `trace` come with package 4. An offer answered by Quader's own `304`, `206`, `412` or
+`connection`, `credential`, `signing`, `key` and `trace`. An offer answered by Quader's own `304`, `206`, `412` or
 `429` is no declined handover and is not counted. A writer's read the signature gate passed is traced (`signature.download_by_writer`) by
 `sgate.Serve.RunDecided` before the decision, whether it is then handed over, linked or streamed. Tests:
 `TestR_STOR_095_TheConditionsOfAHandover` and `TestR_STOR_095_WhatAHandoverCounts` (`internal/formathost`, the in-memory store; each
 condition taken away alone, the link's life bounded by a credential that ends in 20 s, a speed figure no condition),
-`TestR_STOR_095_AFileOfFilesIsHandedOver` (`internal/api/rawfiles`), `TestR_STOR_096_TheCopyOfAHandover` (`internal/downloadlinks`, since
-package 4 `TestR_STOR_096_ThePlainCopyFirstAndTheTraceOfAKey`); the
-integration cases `TestR_BAS_070_ALargeFileIsReadFromTheObjectStore` (area `bastion`: the main installation and a Bastion joined; it replaced
-the main installation's half, `TestR_STOR_095_AForwardThatOfferedIsHandedOverFromTheStacksStore`, on 2026-11-23,
+`TestR_STOR_095_AFileOfFilesIsHandedOver` (`internal/api/rawfiles`), `TestR_STOR_096_ThePlainCopyFirstAndTheTraceOfAKey` (`internal/downloadlinks`); the
+integration cases `TestR_BAS_070_ALargeFileIsReadFromTheObjectStore` (area `bastion`: the main installation and a Bastion joined,
 [bastion.md](bastion.md) R-BAS-070) and the query budget's handed-over OCI blob (area `querybudget`, one statement, R-ARCH-027).
 
 *As built:* [handover.go](../../internal/downloadlinks/handover.go) holds steps 8 and 10 and the
@@ -2594,7 +2582,7 @@ Priority: **P1** · Covers: quader-only
   `bastion.data_key.handed`, a transactional event (R-OPS-015) written in a transaction of its own before the answer leaves, whatever
   `audit.record_downloads` says: actor the forward's caller (or `anonymous`), `source_ip` the caller's address (bastion.md R-BAS-017),
   the resource the registration (`resource_type` `bastion`, `resource_id` its principal ID, as every event about a registration names it,
-  R-OPS-016; *amended on 2026-11-23 by the build, which named it*), `repository` and `project`, `path`, and in `details` the registration
+  R-OPS-016), `repository` and `project`, `path`, and in `details` the registration
   (`bastion`), the replica (`Quader-Bastion-Replica`), `sha256`,
   `connection`, `storageKeyId` (the identifier of the storage key that wrapped the data key) and `linkExpiresAt`; never the key, the wrap or the
   link. It is not journaled. The audit trail therefore lists every data key a Bastion has received, which bounds what a taken-over Bastion
@@ -2610,9 +2598,7 @@ Acceptance criteria:
 - Unit (`internal/downloadlinks`, the in-memory store with a plain and an encrypted connection): with a copy on each, the plain one is named
   and no key is handed; with the encrypted copy alone, the handed data key is the copy's (it opens the object), `bastion.data_key.handed` is
   written before the answer with its details and without the key, and a failing insert streams the download
-  (`TestR_STOR_096_ThePlainCopyFirstAndTheTraceOfAKey`). *As built:* the plain copy first and an encrypted copy
-  alone streamed (`TestR_STOR_096_TheCopyOfAHandover`); the handed key and its trace are package 4's. *As built:*
-  the test of that name replaces it and holds the criterion; besides, the trace is written after the key is destroyed and before the
+  (`TestR_STOR_096_ThePlainCopyFirstAndTheTraceOfAKey`). Besides, the trace is written after the key is destroyed and before the
   answer is noted, and a refused value, a panic of the trail and a key the replica does not hold leave no key held.
 - *As built, the trace:* `bastion.data_key.handed` is registered in
   [events_bastion_datakey.go](../../internal/audit/events_bastion_datakey.go) (category `content`, transactional, no journal flag, no
@@ -2620,11 +2606,11 @@ Acceptance criteria:
   address, `endpoint` the forward's, `resource_type` `bastion` and `resource_id` the registration's principal ID (so the audit query's
   resource filter lists every key one Bastion received), `repository`, `project` and `path` the item's; `details` exactly `bastion`,
   `replica` (empty when the forward named none), `sha256`, `connection`, `storageKeyId` and `linkExpiresAt` (RFC 3339, UTC), which its data
-  schema declares as the only members. The resource was the build's addition; the requirement above names it since the join with the surface.
+  schema declares as the only members.
 - Unit (`internal/blob`): a store fake that ignores `response-content-disposition` passes the first part of the link check and fails the
-  second, so its connection can serve a handover and no link (`TestR_STOR_096_TheLinkCheckHasTwoParts`). Built with the links' package 2,
-  which records the two parts and decides `HandoverUsable` with its reasons, and offers the test link for an encrypted connection;
-  package 2 of the handover adds the run of the link checks when a registration's handover is turned on (`Snapshot.CheckLinks`, asked by
+  second, so its connection can serve a handover and no link (`TestR_STOR_096_TheLinkCheckHasTwoParts`). The link check
+  records the two parts and decides `HandoverUsable` with its reasons, and the test link is offered for an encrypted connection;
+  the link checks run again when a registration's handover is turned on (`Snapshot.CheckLinks`, asked by
   the snapshot of the switches, `TestR_BAS_071_TheSnapshotOfTheSwitches`).
 - Unit (`internal/archtest`): a call of `CopyDataKey` from a package other than `internal/blob` and `internal/downloadlinks` fails
   (`TestR_STOR_096_CopyDataKeyHasTwoCallers`).
@@ -2640,7 +2626,7 @@ specification with test vectors, fuzzing and an offline tool that reads a blob w
 2026-11-06, which imported that proxy's storage format and Go module; nothing of it was built, and its eleven open points are answered by the
 section [Encryption of stored content](#encryption-of-stored-content) (R-STOR-075 to R-STOR-091). Stage 2 of the owner's topic, on the seams
 of stage 1 (R-STOR-062); its format (`internal/blob/blobcrypt`, R-STOR-076 to R-STOR-079) and its keys (`internal/blob/keys`, R-STOR-083 to
-R-STOR-085) are built, and so is the rest (R-STOR-075 to R-STOR-091, R-STOR-097 to R-STOR-103). Raised from P2 to P1 with the topic, as stages 1 and 3 were.
+R-STOR-085) are built, and so is the rest (R-STOR-075 to R-STOR-091, R-STOR-097 to R-STOR-103).
 
 Why: a provider, its operators and whoever can read or copy a connection's bucket see ciphertext only, under names that do not tell which
 file is stored, while the key stays with Quader; and a changed object fails authentication on every read, ranged reads included, which
@@ -2980,8 +2966,7 @@ Acceptance criteria:
 ### R-STOR-019 · Copy and move
 Priority: **P1** · Covers: ART-032, ART-033, STOR-002
 
-Status: **Built** (packages of [m8-plan.md](../projektplan/plans/m8-plan.md): the engine, the API, the jobs and generic M8-P3, each
-format's copier M8-2 to M8-12, the trash can M8-P1, the requirement of `Register` M8-P6, the dialog M8-P4).
+Status: **Built**.
 
 Built: `Service.Copy` of [files/copy.go](../../internal/files/copy.go) resolves both repositories, decides the coarse `read`
 and `deploy`, picks the mode by the target's format (`copyMode`) and plans the units; `Store.Copy` of [items/copy.go](../../internal/items/copy.go)
@@ -2991,7 +2976,7 @@ runs them in one transaction, each in a savepoint, rolled back whole for `dryRun
 `items-move` run it. What differs from the text below until later packages land:
 
 - An overwrite keeps the replaced content as a trashed entry of the cause `overwrite` when the target is local and its trash can on, then
-  replaces the target item's content in place (Q-STOR-746, built in M8-P1); a move's removal deletes the source rows for good with the
+  replaces the target item's content in place (Q-STOR-746); a move's removal deletes the source rows for good with the
   reason `move`, without an `artifact.deleted` event, and its storage hooks' cascades follow that reason (Q-STOR-744, ADR-481).
 - A copy from generic or another format into a format's repository answers `422 not_a_package`; no raw deploy is run
   ([Q-STOR-751](#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items)).
@@ -3316,14 +3301,14 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Status: **Built**: the route on R-STOR-019's engine, the copiers of npm, NuGet, OCI with its
-closure (M8-4, OC-8), Maven, PyPI with its closure, Helm, Go, Debian, Ansible, Terraform
+closure, Maven, PyPI with its closure, Helm, Go, Debian, Ansible, Terraform
 and Ollama with its closure, the screen and `Register`'s requirement. The owner placed promotion in M8 on 2026-12-12. The plain path of a promotion, for every format
 ([Q-STOR-740](#q-stor-740--a-promotion-is-the-copy-of-a-version-whose-closure-the-format-names)):
 
 Built: `CopyPackageVersion` of [copy_api.go](../../internal/api/v1/copy_api.go) hands the version to `Service.Copy` of
 [files/copy.go](../../internal/files/copy.go); `Store.PlanVersion` of [items/copy.go](../../internal/items/copy.go) takes the format's
 `VersionClosure` where it has one, otherwise the items of the version's `version_id`, and answers `404` for a version the source does not
-hold and `409` for a closure that names an item the source does not hold. Since M8-4 a format's closure may name an item with its refusal
+hold and `409` for a closure that names an item the source does not hold. A format's closure may name an item with its refusal
 (`ClosureItem.Refusal`, an OCI remote's `oci_not_cached`), which refuses the version item by item
 ([formats/oci.md](formats/oci.md) Q-OCI-336), and a version the source keeps no row of (an OCI remote's tag) is asked of the closure. A virtual source answers `422 not_applicable`
 ([Q-STOR-755](#q-stor-755--a-copy-job-plans-again-on-every-attempt-and-a-virtual-source-names-its-member)).
@@ -3502,7 +3487,7 @@ Acceptance criteria:
 ### R-STOR-022 · Trash can
 Priority: **P1** · Covers: ART-036, RET-038
 
-Status: **Built** (2026-12-13; its screens package M8-P5, 2026-12-14): a person's delete, a format's protocol delete, a person's overwrite and a cleanup
+Status: **Built**: a person's delete, a format's protocol delete, a person's overwrite and a cleanup
 rule's removal trash in a local repository ([trash.go](../../internal/items/trash.go)); one `trash_operations` row per deletion; the purge in
 every collection run ([gc.go](../../internal/blob/gc.go)); the settings member with the document's revision and `If-Match`
 ([storage_settings_api.go](../../internal/api/v1/storage_settings_api.go)); trashed bytes in `repository_usage`; the SQL rule
@@ -3634,7 +3619,7 @@ Acceptance criteria:
 ### R-STOR-023 · Restore and permanent removal from the trash can
 Priority: **P1** · Covers: ART-037, ART-038
 
-Status: **Built** (the screens of [api-and-ui.md](api-and-ui.md) R-UI-014 in package M8-P5): the item store's units, restore and removal
+Status: **Built** (the screens are [api-and-ui.md](api-and-ui.md) R-UI-014): the item store's units, restore and removal
 ([restore.go](../../internal/items/restore.go)), the decisions and the job `trash-restore` ([files/trash.go](../../internal/files/trash.go)), the
 routes ([trash_api.go](../../internal/api/v1/trash_api.go)) and the job `trash-purge`. `OnItemsRestored` runs in npm, NuGet, Debian, Terraform,
 PyPI, Helm, Go, Maven, Ansible, OCI and Ollama; every
@@ -4098,7 +4083,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: STOR-038, OPS-067
 
 The reverse check: walk each connection and remove the objects no row stands for, or adopt the object of a live blob whose copy row is
-missing. *Built* (package B of stage 1): [sweep.go](../../internal/blob/sweep.go) (`Collector.Sweep`), the job adapter `RunSweepJob`
+missing. *Built*: [sweep.go](../../internal/blob/sweep.go) (`Collector.Sweep`), the job adapter `RunSweepJob`
 ([gcjob.go](../../internal/blob/gcjob.go)), the registration in [wire_storage_sweep.go](../../internal/app/wire_storage_sweep.go), the
 statements in [sweep.sql](../../internal/meta/postgres/queries/sweep.sql).
 
@@ -4195,9 +4180,8 @@ Acceptance criteria (integration, PostgreSQL with two in-memory stores, a fake c
 Priority: **P1** · Covers: quader-only
 
 The owner's decision 10 of 2026-11-22: a worker job reads every copy once within a period, throttled, checks it whole, marks damage and
-replaces a damaged copy from another connection. **Built** (package D of the build plan,
-[docs/developer/blob-store.md](../developer/blob-store.md#the-scrub-r-stor-027)): the job with its repair, the gauge of the overdue copies,
-the audit event of a detection, the list of damaged blobs and the recheck; the gauges of the storage summary named below (`quader_storage_blobs_damaged{status}`, `quader_storage_copies{connection,state}`) are built with package F (R-STOR-028). Beside the scrub, the
+replaces a damaged copy from another connection. **Built** ([docs/developer/blob-store.md](../developer/blob-store.md#the-scrub-r-stor-027)): the job with its repair, the gauge of the overdue copies,
+the audit event of a detection, the list of damaged blobs and the recheck; the gauges of the storage summary named below (`quader_storage_blobs_damaged{status}`, `quader_storage_copies{connection,state}`) are R-STOR-028's. Beside the scrub, the
 downloads detect (R-STOR-013), a missing object is marked and rechecked after 30 s (R-STOR-012, Q-STOR-151, Q-STOR-153), and the operator
 check moved to R-STOR-058.
 
@@ -4267,7 +4251,7 @@ check moved to R-STOR-058.
   (Q-STOR-267). The recheck is audited as `storage.blob.rechecked` (`sha256`, `contentStatus`, each copy's `connection` and `state`,
   the caller as actor) in a transaction of its own before the answer: when the audit insert fails, the answer is `500`
   ([Q-API-477](api-and-ui.md#q-api-477--the-recheck-of-a-blob-is-audited-before-its-answer),
-  [operations-and-observability.md](operations-and-observability.md) R-OPS-014). Built with W-37's package P1:
+  [operations-and-observability.md](operations-and-observability.md) R-OPS-014). Built:
   [storage_damaged_api.go](../../internal/api/v1/storage_damaged_api.go) (`auditRecheck`),
   [events_storage.go](../../internal/audit/events_storage.go).
 - **Findings** (R-STOR-108). Each copy the scrub, its repair's sources or the recheck marks is a finding with the source `scrub` or
@@ -4317,11 +4301,11 @@ Acceptance criteria:
 ### R-STOR-028 · Storage summary
 Priority: **P1** · Covers: STOR-039
 
-*Built* (package F of the several connections): [internal/blob/summary](../../internal/blob/summary/) (`Compute`, `Assemble`, `Save`,
+*Built*: [internal/blob/summary](../../internal/blob/summary/) (`Compute`, `Assemble`, `Save`,
 `Latest`, `RunJob`, the gauges), the statements of [storage_summary.sql](../../internal/meta/postgres/queries/storage_summary.sql), the
 task's registration in [wire_storage_summary.go](../../internal/app/wire_storage_summary.go), the read path in
 [storage_connections_api.go](../../internal/api/v1/storage_connections_api.go); the snapshot table is migration 00109. The member `quota`
-is built with the capacity guard (W68-B of #68): read with the snapshot, from the levels in force and the answering replica's stated
+is the capacity guard's: read with the snapshot, from the levels in force and the answering replica's stated
 capacity ([Q-STOR-370](#q-stor-370--the-storage-summarys-member-quota-is-the-capacity-guard-read-at-the-read)).
 
 - The `storage-summary` task, its schedule, the snapshot table and the response envelope
@@ -4342,7 +4326,7 @@ capacity ([Q-STOR-370](#q-stor-370--the-storage-summarys-member-quota-is-the-cap
   the target and the sole copies with their bytes are a second pass grouped by blob that reduces to a handful of rows (`StorageSummaryCopies`),
   in place of a probe of the primary key per present copy
   ([Q-STOR-501](#q-stor-501--one-pass-grouped-by-blob-replaces-the-probe-per-copy); measured in
-  [blob-store.md](../developer/blob-store.md#the-storage-summary-and-the-connections-list-r-stor-028-r-stor-061)). Built with W-37's package P1 (R-STOR-106).
+  [blob-store.md](../developer/blob-store.md#the-storage-summary-and-the-connections-list-r-stor-028-r-stor-061)). Built (R-STOR-106).
 - Figures:
 
   ```json
@@ -4402,8 +4386,8 @@ Acceptance criteria:
 ### R-STOR-029 · Quotas and capacity thresholds
 Priority: **P1** · Covers: STOR-040, OPS-066
 
-Status: built (the owner's #68 of 2026-12-06): the repository and the project quotas with package W68-A, the installation's capacity
-guard and the bounds of the background additions with package W68-B ([internal/quota/capacity.go](../../internal/quota/capacity.go)).
+Status: built (the owner's #68 of 2026-12-06): the repository and the project quotas, the installation's capacity
+guard and the bounds of the background additions ([internal/quota/capacity.go](../../internal/quota/capacity.go)).
 
 The download limits of [usage-and-limits.md](usage-and-limits.md) do not count storage: a repository's and a project's storage quota
 are this requirement's.
@@ -4700,8 +4684,8 @@ Priority: **P1** · Covers: STOR-022
   `HeadObject`, R-STOR-035) and records it in `capabilities.sseApplied` (`{"algorithm": "AES256|aws:kms|aws:kms:dsse|", "kmsKeyId": …}`,
   the empty algorithm when the store reports none): the actual state of today's writes beside the configured mode, a bucket default under
   `none` included. It is known per connection and start, not per object
-  ([H-2425](../security/object-store-connections.md#h-2425--server-side-encryption-is-known-per-connection-not-per-object)). *Built* on
-  2026-11-26 (W-37 package P2: `ObjectInfo.SSE` in [objects.go](../../internal/blob/object/objects.go), the S3 adapter's `Head` and `Get` in
+  ([H-2425](../security/object-store-connections.md#h-2425--server-side-encryption-is-known-per-connection-not-per-object)). *Built*
+  (`ObjectInfo.SSE` in [objects.go](../../internal/blob/object/objects.go), the S3 adapter's `Head` and `Get` in
   [client.go](../../internal/blob/s3/client.go), `probeMetadata` in [startcheck.go](../../internal/blob/startcheck.go);
   `TestR_STOR_035_TheStoreAppliedEncryption` in `internal/blob` and `internal/blob/s3`, unit, milliseconds).
 
@@ -4921,7 +4905,7 @@ With several connections the table holds when **every** connection is unreachabl
 | Remote-repository miss | Behavior defined in [repositories-and-proxy.md](repositories-and-proxy.md) (it MAY pass the upstream body through without caching). |
 | Garbage collection, orphan sweep, scrub | Back off; claimed `deleting` rows are retried later; no status becomes `missing` because of errors. |
 | Retention runs | Continue; their deletions touch only PostgreSQL. |
-| Readiness | Object storage gates only a replica's first readiness (Q-STOR-1, INV-12 as revised): a replica becomes ready only after the startup check of R-STOR-035 passed, so a rollout with a broken S3 configuration stalls. Afterwards an outage leaves running replicas ready ([operations-and-observability.md](operations-and-observability.md) R-OPS-001, `health.require_object_store: false`): `/readyz` answers `200` with `"degraded": ["objectStore"]`, the circuit breaker fails blob operations per request (R-STOR-033), and `quader_storage_s3_circuit_open` feeds the shared-outage and single-replica alerts ([ha-and-helm.md](ha-and-helm.md) R-HA-045). With the opt-in `health.require_object_store: true`, R-OPS-001's `objectStore` check gates readiness continuously with that page's failure and success thresholds; this is meant for installations behind a load balancer that can fail over to another installation. |
+| Readiness | Object storage gates only a replica's first readiness (Q-STOR-1, INV-12): a replica becomes ready only after the startup check of R-STOR-035 passed, so a rollout with a broken S3 configuration stalls. Afterwards an outage leaves running replicas ready ([operations-and-observability.md](operations-and-observability.md) R-OPS-001, `health.require_object_store: false`): `/readyz` answers `200` with `"degraded": ["objectStore"]`, the circuit breaker fails blob operations per request (R-STOR-033), and `quader_storage_s3_circuit_open` feeds the shared-outage and single-replica alerts ([ha-and-helm.md](ha-and-helm.md) R-HA-045). With the opt-in `health.require_object_store: true`, R-OPS-001's `objectStore` check gates readiness continuously with that page's failure and success thresholds; this is meant for installations behind a load balancer that can fail over to another installation. |
 
 | Operation | While one or more connections, but not all, are unreachable or their circuits open |
 |---|---|
@@ -4945,8 +4929,7 @@ answers `507` with the problem code `quota_exceeded`, no `Retry-After`, and the 
 connection's id) and `storeCode` (the store's code, `HTTP 507` when it sent none); the detail says that an administrator has to free
 space or raise the store's quota. OCI answers it as every quota refusal, `413 SIZE_INVALID` with that detail as its message
 ([formats/oci.md](formats/oci.md) R-OCI-008). Each refusal counts `quader_storage_upload_rejections_total{reason="store_full"}`, a refused
-upload stands in the history as `upload_refused` with the code `store_full` (R-STOR-110), and the replica logs one `WARN` line per minute and connection with the store's code and status. Built 2026-12-06 (W68-C:
-[errors.go](../../internal/blob/s3/errors.go) `fullCode` and `diskFull`, the Guard's `full`, `storeFull` of
+upload stands in the history as `upload_refused` with the code `store_full` (R-STOR-110), and the replica logs one `WARN` line per minute and connection with the store's code and status. Built ([errors.go](../../internal/blob/s3/errors.go) `fullCode` and `diskFull`, the Guard's `full`, `storeFull` of
 [errors.go](../../internal/blob/errors.go)).
 
 Checked once by hand (2027-01-02) against the MinIO-compatible store of `SILO_IMAGE` in [versions.env](../../tools/versions.env), on a disk
@@ -5012,8 +4995,7 @@ summarized by [R-STOR-048](#r-stor-048--client-side-encryption-of-stored-content
 | 10 The scrub | A worker job reads every copy once within a period (proposed: 30 days), throttled, checks it whole, marks damage and replaces a damaged copy from another connection | R-STOR-027 |
 | 14 Stages | Several connections, reconciliation and scrub first; encryption second; signed links beside stage 1 | this section, R-STOR-062 |
 
-**Status.** Built, in the packages of [docs/developer/blob-store.md](../developer/blob-store.md#several-connections-the-build-plan).
-Built: the configuration and its validation (R-STOR-050); the records, the fixed properties, the marker and `forget-connection`
+**Status.** Built ([docs/developer/blob-store.md](../developer/blob-store.md)): the configuration and its validation (R-STOR-050); the records, the fixed properties, the marker and `forget-connection`
 (R-STOR-051); the copies and the derived content state (R-STOR-052); the commit over the connections with its copy and queue rows
 (R-STOR-053); the reads over the copies (R-STOR-055); the start check and the conformance check per connection with the capabilities
 (R-STOR-035); the breaker, the metrics with `connection`, the readiness and the registry's object-store view (R-STOR-060); the seams of
@@ -5062,13 +5044,13 @@ Priority: **P1** · Covers: STOR-011, STOR-012
   Q-STOR-281); the links' own keys
   (`storage.s3.presign.*`) are gone.
 - **`encrypted`** is a property of every connection, `false` by default (the owner's decision 6); `true` makes the connection keep its
-  blobs encrypted (R-STOR-075, with its detail `keyed_names`), accepted since stage 2's package 3 was built on 2026-11-22.
+  blobs encrypted (R-STOR-075, with its detail `keyed_names`), accepted.
 - **`drain: true`** takes a connection out (R-STOR-051): no upload goes to it, the reconciliation makes sure every blob it holds lies on
   the other connections, and then its copies are deleted.
 - **`capacity`** is what the operator states the store may hold, a size with its unit (`5TiB`), empty by default: a store reports no
   capacity (R-STOR-029), so the storage page shows the stored bytes against this statement, and the smallest statement of the connections
   without `drain` is the base of the capacity guard (R-STOR-029, R-STOR-106,
-  [Q-STOR-503](#q-stor-503--capacity-is-the-operators-statement-shown-and-the-base-of-the-capacity-guard)). Built with W-37's package P1.
+  [Q-STOR-503](#q-stor-503--capacity-is-the-operators-statement-shown-and-the-base-of-the-capacity-guard)).
 - **One connection stays as simple as today.** The plain path is one element with an `id` and a bucket (and, with static keys, one
   Secret in the chart): `storage.connections: [{bucket: quader-blobs}]`, whose `id` is `default`. Every other key has its default in the field;
   the minimum of copies, the reconciliation and the scrub need no setting. An installation with one connection behaves as before this
@@ -5388,7 +5370,7 @@ Acceptance criteria (unit, `internal/blob` with two in-memory stores and the fak
 ### R-STOR-054 · An upload session stays on its connection
 Priority: **P1** · Covers: quader-only
 
-*Built* (package B): [internal/uploads](../../internal/uploads/) (`Service.writable`, `Service.connection`, `pin`), the session step in
+*Built*: [internal/uploads](../../internal/uploads/) (`Service.writable`, `Service.connection`, `pin`), the session step in
 [gc_uploads.go](../../internal/blob/gc_uploads.go).
 
 - A multi-request upload session (R-STOR-011) is pinned to one connection, recorded in `upload_sessions.connection_id`: the first
@@ -5565,10 +5547,10 @@ empties a draining one, and replaces damaged copies.
 - **One connection.** The queue stays empty and the pass finds nothing; the run costs one batch query per thousand blobs per full pass,
   one full pass an hour (Q-STOR-257).
 
-**Status.** Built (package C of [docs/developer/blob-store.md](../developer/blob-store.md#the-reconciliation-r-stor-056)):
+**Status.** Built ([docs/developer/blob-store.md](../developer/blob-store.md#the-reconciliation-r-stor-056)):
 [internal/blob/reconcile](../../internal/blob/reconcile/), the hooks in [wire_storage_reconcile.go](../../internal/app/wire_storage_reconcile.go)
 and the signal after a commit ([reconcile_seams.go](../../internal/blob/reconcile_seams.go)); the decisions Q-STOR-255 to Q-STOR-259. The
-storage summary's three gauges are built with package F (R-STOR-028, [gauges.go](../../internal/blob/summary/gauges.go)); the gauges of the
+storage summary's three gauges are R-STOR-028's ([gauges.go](../../internal/blob/summary/gauges.go)); the gauges of the
 reconciliation also export
 `quader_storage_connection_detached` of R-STOR-060. The acceptance criteria below are
 [reconcile_test.go](../../test/integration/blob/reconcile_test.go) and, against two real buckets,
@@ -5598,11 +5580,11 @@ Priority: **P1** · Covers: quader-only
 R-STOR-024's per-blob protocol stays; its step (4) deletes every copy, and one connection's outage stops neither the run nor an
 uploader for long.
 
-*Built* (package B): [gc.go](../../internal/blob/gc.go) (`deleteObjects`, `removeCopies`, `deleteOn`, `recordDeleted`), the statements
+*Built*: [gc.go](../../internal/blob/gc.go) (`deleteObjects`, `removeCopies`, `deleteOn`, `recordDeleted`), the statements
 `ClaimBlobCopies`, `CollectCopies`, `DeleteCollectedCopies` ([sweep.sql](../../internal/meta/postgres/queries/sweep.sql)) and
-`RecordBlobsDeleted` ([blob.sql](../../internal/meta/postgres/queries/blob.sql)); the released copies since 2026-12-03:
+`RecordBlobsDeleted` ([blob.sql](../../internal/meta/postgres/queries/blob.sql)); the released copies:
 [gc_released.go](../../internal/blob/gc_released.go) (`releasedCopies`, `ReleasedSignal`), the table `blob_released_copies` (migration
-`00187_blob_released_copies`); a delete the store refuses also since 2026-12-03: `everyCopyRefused` in gc.go and the statement
+`00187_blob_released_copies`); a delete the store refuses: `everyCopyRefused` in gc.go and the statement
 `UnclaimRefusedBlobs`.
 
 - **Step (4) per copy.** The claim (step 3) sets the blob's copy rows `deleting` in its transaction (a copy a drain claimed keeps its
@@ -5666,8 +5648,7 @@ Acceptance criteria (integration, PostgreSQL with two in-memory stores; `TestR_S
 Priority: **P1** · Covers: quader-only
 
 The operator check moved here from R-STOR-027, whose scrub it is not
-([Q-STOR-240](#q-stor-240--the-scrubs-evidence-becomes-true-by-moving-the-tests-that-name-it-for-another-part)). **Built** (package D,
-[blob-store.md](../developer/blob-store.md#storage-verify-r-stor-058-q-stor-200)), with `restore-versions` per connection
+([Q-STOR-240](#q-stor-240--the-scrubs-evidence-becomes-true-by-moving-the-tests-that-name-it-for-another-part)). **Built** ([blob-store.md](../developer/blob-store.md#storage-verify-r-stor-058-q-stor-200)), with `restore-versions` per connection
 ([Q-STOR-268](#q-stor-268--restore-versions-takes-each-connections-element-of-the-journal-readers-credentials-file)).
 
 - `quader admin storage verify [--connection <id>] [--since <RFC 3339 time>] [--concurrency N] [--max-items N] [--json]` asks the store
@@ -5703,7 +5684,7 @@ The operator check moved here from R-STOR-027, whose scrub it is not
   the codes).
 - The recovery procedure runs it after a point-in-time restore ([ha-and-helm.md](ha-and-helm.md) R-HA-024, R-HA-025), whose
   post-restore step reads `Report.Lost` and the missing copies per connection; the pod-crash scenario of R-HA-052 and the cold-install
-  scenario of exit criterion E5.2 run it as the condition "no item row without its object".
+  scenario run it as the condition "no item row without its object".
 
 Acceptance criteria:
 
@@ -5752,9 +5733,9 @@ Acceptance criteria (unit, `internal/journal` with two in-memory stores):
 - A replay over two stores whose objects of one key differ replays both and flags them; identical objects are replayed once
   (`TestR_STOR_059_TheReplayReadsEveryConnection`).
 
-**Status.** Built (the rest of package E): the shipper per connection through the guards, the marks of `revocation_outbox_shipped`, the
-backlog per connection, the replay over every connection of a restore and of a post-restore. The journal pass of the reconciliation is
-package C's.
+**Status.** Built: the shipper per connection through the guards, the marks of `revocation_outbox_shipped`, the
+backlog per connection, the replay over every connection of a restore and of a post-restore. The journal pass is the
+reconciliation's.
 
 ### R-STOR-060 · The health of the connections
 Priority: **P1** · Covers: STOR-012
@@ -5797,7 +5778,7 @@ Acceptance criteria:
 ### R-STOR-061 · The connections in the API
 Priority: **P1** · Covers: quader-only
 
-*Built* (package F): [storage_connections_api.go](../../internal/api/v1/storage_connections_api.go) over
+*Built*: [storage_connections_api.go](../../internal/api/v1/storage_connections_api.go) over
 [internal/blob/summary](../../internal/blob/summary/connections.go) (`Rows`, `Row.State`, `Views`, `LocalOf`) and the system information's
 facts in [facts.go](../../internal/app/facts.go); the decisions Q-STOR-372 and
 [Q-API-406](api-and-ui.md#q-api-406--a-connection-of-the-list-carries-the-answering-replicas-settings-and-its-states-are-an-open-string).
@@ -5839,13 +5820,13 @@ facts in [facts.go](../../internal/app/facts.go); the decisions Q-STOR-372 and
   element that R-UI-196's fold shows; Q-API-406); `state` is R-STOR-051's, derived the same on every replica (Q-STOR-372); `summary` is
   `null` before the first storage summary and for a connection it did not count; `storageKeys[]` are R-STOR-088's, each with the copies
   of the latest summary and `retiredAt` (`null` while active). The list holds every connection ever seen, retired ones too: first the
-  answering replica's in the order of its configuration, then the others by id. With W-37's package P1 (R-STOR-106) each connection also
+  answering replica's in the order of its configuration, then the others by id. Each connection also
   carries `firstSeenAt`, `passStartedAt` (the reconciliation's current full pass, `null` between passes), `encryptedSince` (the creation
   of an encrypted connection's first storage key, `null` for a plain one), `capacityBytes` (the answering replica's `capacity`, `null`
   when it states none or does not configure the connection,
   [Q-API-476](api-and-ui.md#q-api-476--the-connection-lists-additions-are-nullable-for-a-connection-the-replica-does-not-configure)),
   `summary.soleBytes` and `summary.keyedCopies`, and `settings.sseKmsKeyId` and `settings.sseBucketKey` (identifiers and switches of
-  R-STOR-032, no key material). With W-37's package P4, `capabilities.sseApplied` names what the store reported for the start check's
+  R-STOR-032, no key material). `capabilities.sseApplied` names what the store reported for the start check's
   probe (`{"algorithm": "aws:kms", "kmsKeyId": "alias/quader"}`, `null` before a probe; R-STOR-032, Q-STOR-519).
 - `GET /api/v1/system/info` (R-OPS-004) replaces its object `objectStore` by `objectStore.connections[]` with `id`, `endpoint`, `bucket`,
   `prefix`, `credentialSource`, `encrypted` and `drain` per connection of the answering replica.
@@ -5924,7 +5905,7 @@ reaches the store through the host, [architecture.md](architecture.md) Q-ARCH-28
 | The race of R-STOR-005 and R-STOR-024 | integration, the existing race test run with two connections instead of one (it replaces, not adds) | as today | 0 s added |
 | Two real buckets: routing, server-side and streamed copy, metadata kept by a copy, fall-over and repair (R-STOR-056, R-STOR-062) | integration, `test/integration/blob`, the stack's SeaweedFS, the buckets `QUADER_TEST_S3_BUCKET_BLOBS` and `QUADER_TEST_S3_BUCKET_BACKUPS` ([testenv.go](../../test/integration/testenv/testenv.go)) | 3 objects of 1 KiB | 5 s |
 | Operator check per connection (R-STOR-058) | integration, `test/integration/storageverify` (two connections instead of one) | 3 objects | 1 s added |
-| Restore fills the first connection, the reconciliation the second ([backup-and-restore.md](backup-and-restore.md) R-BAK-030); the backup takes the second copy | integration, `test/integration/backup`: the destination of `TestR_BAK_021_RestoreEndToEnd` has a second connection, the damaged-source case a second in-memory store; the reconciliation's half with package C | the existing cases' data, one blob of 15 bytes more | 0 s added (built) |
+| Restore fills the first connection, the reconciliation the second ([backup-and-restore.md](backup-and-restore.md) R-BAK-030); the backup takes the second copy | integration, `test/integration/backup`: the destination of `TestR_BAK_021_RestoreEndToEnd` has a second connection, the damaged-source case a second in-memory store | the existing cases' data, one blob of 15 bytes more | 0 s added (built) |
 | Metadata round trip, copy with replaced metadata, a wrong payload checksum refused, the server-side copy between two buckets (R-STOR-035) | the conformance checks: unit against `blobtest`, and the job `s3-conformance` against Silo | probe objects | 2 s added to the job |
 
 What each pipeline job gains (estimates): the unit job about 4 s (Go) and 1.5 s (Vitest); the chart test about 1 s; the integration shard
@@ -5956,8 +5937,8 @@ this section is the specification. His answers that this section carries out
 
 **Status.** The format is built: the package `internal/blob/blobcrypt` holds the codec of R-STOR-076 to R-STOR-079, the tail segments of
 R-STOR-081 and the keyed name of R-STOR-086, with the vector files, their independent check and the fuzz targets of R-STOR-079 and the
-nightly job of R-STOR-091 (package 1 of the developer page). The Bastion's cache seals with it once its chart gives it a key
-([bastion.md](bastion.md) R-BAS-061, package 5, built). The keys are built: the migration of R-STOR-083 with the
+nightly job of R-STOR-091. The Bastion's cache seals with it once its chart gives it a key
+([bastion.md](bastion.md) R-BAS-061). The keys are built: the migration of R-STOR-083 with the
 table `storage_keys` and its two sealed columns, the drawing at a connection's first sight with the refusal over a used location, the keys a
 replica holds with the change area `storage_keys` and the re-read for an unknown identifier, `quader admin storage keys export`, `import` and
 `new-generation` with their audit events (R-STOR-085), and `blob.Store.CopyDataKey` with its architecture rule (`internal/blob/keys`,
@@ -5965,17 +5946,17 @@ replica holds with the change area `storage_keys` and the re-read for an unknown
 `encrypted: true` and `keyed_names` are accepted (R-STOR-075), the start check requires `metadata`, every write of a blob to an encrypted
 connection is the stored format with its record (R-STOR-080), the sessions seal their data keys and their staging (R-STOR-081), the reads
 open the record and authenticate every segment and mark as R-STOR-082 says, and the objects get keyed names (R-STOR-086). The connections'
-API shows `keyedNames` and `storageKeys[]` (R-STOR-088, built ahead with stage 1's package F). The jobs of R-STOR-087, the backup's pool with
+API shows `keyedNames` and `storageKeys[]` (R-STOR-088). The jobs of R-STOR-087, the backup's pool with
 its keys and the restore (backup-and-restore.md R-BAK-031, R-BAK-032) are built: every stage-1 job reads and
 writes an encrypted connection in the stored format, the backup and the restore handle its copies. The offline tool (R-STOR-089), the chart's
 acceptance of `encrypted` with its refusal of `keyed_names` alone ([ha-and-helm.md](ha-and-helm.md) R-HA-072), the alert
 `QuaderStorageUnknownKey`, the API's `state: destroyed` with `destroyedAt` and R-STOR-090's sentences are built.
-The order of the packages is on the developer page
+The developer page is
 [stored-content-encryption.md](../developer/stored-content-encryption.md). The destruction of a retired connection's keys, so that what stays
 at a provider becomes unreadable (R-STOR-097 to R-STOR-103,
 [Q-STOR-309](#q-stor-309--a-storage-key-is-a-row-with-an-identifier-of-its-own-drawn-at-the-connections-first-start-never-deleted) (b),
 [ADR-255](../decisions.md#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable)),
-is built; its part in the backup, the pool's keys of R-BAK-032, is built with package 4. Its security pages are [stored-content-format.md](../security/stored-content-format.md) (the format and what it withstands),
+is built, with its part in the backup, the pool's keys of R-BAK-032. Its security pages are [stored-content-format.md](../security/stored-content-format.md) (the format and what it withstands),
 [stored-content-keys.md](../security/stored-content-keys.md) (the keys and who holds them) and
 [stored-content-visibility.md](../security/stored-content-visibility.md) (what stays visible to a provider).
 
@@ -6267,7 +6248,7 @@ Priority: **P1** · Covers: STOR-022
 
 **Built**: [sealedwrite.go](../../internal/blob/sealedwrite.go) and the multipart of
 [transfer.go](../../internal/blob/transfer.go). The streams of the reconciliation, of the scrub's repair and of a restore into an encrypted
-connection (package 4, on 2026-11-23) go through `Connection.WriteSealedStream` ([sealedstream.go](../../internal/blob/sealedstream.go)),
+connection go through `Connection.WriteSealedStream` ([sealedstream.go](../../internal/blob/sealedstream.go)),
 the same writes with one part in memory in place of the spool
 ([Q-STOR-440](#q-stor-440--a-stream-into-an-encrypted-connection-holds-one-part-in-memory-not-the-spool)).
 
@@ -6420,9 +6401,9 @@ Acceptance criteria (unit, `internal/blob`, the in-memory store):
 ### R-STOR-083 · The storage keys and the name keys
 Priority: **P1** · Covers: STOR-022
 
-**Built** (package 2 of [stored-content-encryption.md](../developer/stored-content-encryption.md#package-2-the-keys-as-built)):
+**Built** ([stored-content-encryption.md](../developer/stored-content-encryption.md)):
 [internal/blob/keys](../../internal/blob/keys/doc.go), the migration `00107_storage_keys`, `blob.Store.CopyDataKey` and its rule in
-`internal/archtest`; the writer that wraps under the active key and the reader that looks a key up are package 3's, built the same day.
+`internal/archtest`, the writer that wraps under the active key and the reader that looks a key up.
 
 The storage keys lie once: a sealed row of the database per connection and generation (the owner's decision 15 (a)), sealed by the key ring
 like every other secret of the database (decision 4 (a))
@@ -6498,9 +6479,8 @@ INSERT INTO cluster_epoch (area) VALUES ('storage_keys');                       
 - **The room for the handover** of decision 12 (b) ([Q-STOR-320](#q-stor-320--the-handovers-room-is-one-function-of-the-store-that-nothing-calls-in-this-stage)):
   `blob.Store.CopyDataKey(ctx, digest, size, copy) (blobcrypt.DataKey, error)` opens the record of that copy (one `HeadObject`) and returns
   the copy's data key with its plaintext size and commitment, after steps 1 to 6 of R-STOR-077 against the copy row and the blob's digest and
-  size its caller read; it reads no row (*amended on 2026-11-23*,
-  [Q-STOR-470](#q-stor-470--copydatakey-opens-the-copy-the-requests-lookup-read-and-reads-no-row): it read the blob row and the copies again
-  in a transaction of its own and took the connection's identifier). Its one caller is the handover of package 4
+  size its caller read; it reads no row
+  ([Q-STOR-470](#q-stor-470--copydatakey-opens-the-copy-the-requests-lookup-read-and-reads-no-row)). Its one caller is the handover
   (`internal/downloadlinks`, R-STOR-095 step 8); an architecture test (`internal/archtest`, `CheckDataKeyCallers`) allows calls from
   `internal/blob` and from the handover's package only, which is `internal/downloadlinks` (R-STOR-096, Q-STOR-340, [Q-STOR-327](#q-stor-327--the-rule-of-copydatakey-reads-the-syntax-of-every-package-and-reserves-the-methods-name)). `DataKey`
   renders nothing of the key when logged.
@@ -6519,7 +6499,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: STOR-022
 
 **Built**: the walk over both sealed columns and the case with objects
-([rotation_test.go](../../test/integration/blob/rotation_test.go), package 3).
+([rotation_test.go](../../test/integration/blob/rotation_test.go)).
 
 The rotation of the owner's instance key is the existing rotation of the key ring (decision 4 (a); [architecture.md](architecture.md)
 R-ARCH-021, [ha-and-helm.md](ha-and-helm.md) R-HA-027). The root seals only the storage keys and name keys, so a rotation re-seals a few
@@ -6611,7 +6591,7 @@ Acceptance criteria (unit, `cmd/quader` with the fake database):
 Priority: **P1** · Covers: STOR-022
 
 **Built**: the name in `internal/blob/blobcrypt`, the naming function `Connection.Name` and the writes under it
-(package 3, [connections.go](../../internal/blob/connections.go)).
+([connections.go](../../internal/blob/connections.go)).
 
 The owner's decision 5 (a) with his note: on an encrypted connection an object's name is a keyed MAC of the digest, a detail that is on by
 default and fixed once the connection holds data
@@ -6709,10 +6689,9 @@ Acceptance criteria (integration, `test/integration/blob`, PostgreSQL of the sta
 ### R-STOR-088 · What an encrypted connection changes elsewhere
 Priority: **P1** · Covers: STOR-022
 
-**Built**: the links and the handover with package 3 and the links' packages; the API with stage 1's package F and, for its acceptance case
-and `state: destroyed` with `destroyedAt`, package 6 ([storage_connections_api.go](../../internal/api/v1/storage_connections_api.go); the
-statement reads `destroyed_at`, the column of package 7's migration, and a destroyed key shows its time); the alert with
-package 6 ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl), on 2026-11-23).
+**Built**: the links and the handover; the API
+([storage_connections_api.go](../../internal/api/v1/storage_connections_api.go); a destroyed key shows `state: destroyed` and its time,
+`destroyedAt`); the alert ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl)).
 
 - **Signed links** (R-STOR-014, R-STOR-070 step 12, R-STOR-074): an encrypted connection never serves a link, because a link would hand out
   ciphertext; a plain connection that holds a sound copy of the same blob still may
@@ -6737,9 +6716,8 @@ package 6 ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl), on 2026-
   (`active`, `retired` or `destroyed`, with `destroyedAt` for a destroyed one, R-STOR-097), creation
   time and the number of copies that name each (from `blob_copies.storage_key_id`), never a key or a sealed value; no operation of the API
   creates or changes a key ([Q-API-405](api-and-ui.md#q-api-405--the-connection-shows-its-storage-keys-by-identifier-and-no-operation-changes-them)).
-  Built ahead of this stage with package F of stage 1 (R-STOR-061): the members, the copies per key from the storage summary, and the
-  tab's fold, which lists the keys of a connection that has any. The admin tab of R-UI-196 shows `encrypted` already; this stage adds
-  nothing to a screen.
+  Built (R-STOR-061): the members, the copies per key from the storage summary, and the
+  tab's fold, which lists the keys of a connection that has any. The admin tab of R-UI-196 shows `encrypted`.
 - **The storage summary** (R-STOR-028) counts a connection's `presentBytes` in stored bytes; the logical figures of repositories and projects
   and the quotas count plaintext sizes, as before (Q-STOR-155).
 - **The alert** `QuaderStorageUnknownKey` fires, critical, when `quader_storage_encrypted_read_failures_total{reason="unknown_key"}` grows on a
@@ -6844,21 +6822,15 @@ Priority: **P1** · Covers: STOR-022
   6. destroy the exports of the storage keys made before;
   7. empty the bucket at the provider;
   8. export the storage keys again.
-- These edits land with the build of the feature (the documentation rule of the repository: a page describes what runs), not before; the
-  sentences about leaving a provider landed with package 7 on 2026-11-23, which builds the command. The others landed with package 3, which makes
-  `encrypted: true` accepted; the offline tool they name, its section in the manual's backup page, the installation page's paragraph on an
-  encrypted connection and the runbook's entry of `QuaderStorageUnknownKey` landed with package 6 (2026-11-23).
 
 Acceptance criteria:
 
-- The package that makes `encrypted: true` accepted changes the README and the two manual pages in the same change; the manual's build check
-  passes.
-- Package 7 adds the promise and the eight steps to the README and the two manual pages in the change that builds the command.
+- The README and the two manual pages hold these sentences, the promise and the eight steps; the manual's build check passes.
 
 ### R-STOR-097 · A destroyed key
 Priority: **P1** · Covers: STOR-022
 
-**Built** (package 7 of [stored-content-encryption.md](../developer/stored-content-encryption.md#package-7-destroying-a-retired-connections-keys-as-built):
+**Built** ([stored-content-encryption.md](../developer/stored-content-encryption.md):
 the migration step [00112_storage_keys_destroyed](../../internal/meta/postgres/migrations/00112_storage_keys_destroyed.sql), the
 destruction in [internal/blob/keys](../../internal/blob/keys/destroy.go)). The working paper promised that
 whoever leaves a provider destroys its storage key, so that what stays there becomes unreadable;
@@ -6866,7 +6838,7 @@ whoever leaves a provider destroys its storage key, so that what stays there bec
 builds it: the operator destroys every key of a retired connection on command (R-STOR-098 to R-STOR-100), and the row of each key stays as a
 mark that the key is gone ([Q-STOR-402](#q-stor-402--a-destroyed-key-keeps-its-row-loses-its-sealed-value-and-names-its-time)).
 
-The migration step of package 7, `00112` behind package 4's `00111` (the step names the CHECKs it adds `storage_keys_state_check`,
+The migration step `00112` (it names the CHECKs it adds `storage_keys_state_check`,
 `storage_keys_retired_check`, `storage_keys_destroyed_sealed_check` and `storage_keys_destroyed_at_check`, and drops the two of 00107 they
 replace):
 
@@ -7028,13 +7000,12 @@ archive …`) and ends with "refused: nothing was destroyed; run the command aga
 confirmation; `--dry-run` with `--confirm` ends with "dry run: the confirmation matches and every check passes; nothing was destroyed. To
 destroy, run: …". Where a value is not known the text says so: "exports made before: none recorded", "retained backups whose database
 holds these keys sealed: none, no backup recorded in this database" or "… not known on s3://… (the listing of run … records no
-sealedKeyIds)", "files whose data key was handed to a Bastion: none recorded (the audit log goes back to 2026-03-20)". *Amended on
-2026-11-23 by [Q-STOR-475](#q-stor-475--the-dry-run-counts-the-files-whose-data-key-was-handed-and-the-handovers-and-names-the-audit-logs-bound)*,
-which replaced "data keys handed to a Bastion: 3 (audit trail, last 365 days)", a count of the events that read as a count of keys: the
-line names the files (the distinct `sha256`) and the handovers (the events), and its bound is the day `audit.retention_days` of the
+sealedKeyIds)", "files whose data key was handed to a Bastion: none recorded (the audit log goes back to 2026-03-20)". The last
+line ([Q-STOR-475](#q-stor-475--the-dry-run-counts-the-files-whose-data-key-was-handed-and-the-handovers-and-names-the-audit-logs-bound))
+names the files (the distinct `sha256`) and the handovers (the events), and its bound is the day `audit.retention_days` of the
 command's configuration before the command's run (UTC), or "the audit log keeps every event" when the retention is `0`; `--json` carries
-the two numbers as `remaining.handed{files, handovers}` and not the bound, which is the configuration's. The change is the payload version
-2 of R-STOR-101 (`keys.DestroyedChange`).
+the two numbers as `remaining.handed{files, handovers}` and not the bound, which is the configuration's. The payload's version is
+2, of R-STOR-101 (`keys.DestroyedChange`).
 
 Acceptance criteria (unit, `cmd/quader` with keystest; `TestR_STOR_099_TheDestroyCommand`):
 
@@ -7048,10 +7019,10 @@ Acceptance criteria (unit, `cmd/quader` with keystest; `TestR_STOR_099_TheDestro
 ### R-STOR-100 · What the backups hold decides as well
 Priority: **P1** · Covers: STOR-022
 
-**Built** ([backups.go](../../internal/blob/keys/backups.go); the record it reads is package 4's,
-backup-and-restore.md R-BAK-032, built the same day: every backup since writes `storageKeys` into its manifest and every retention listing
-`retained[].poolKeyIds` and `sealedKeyIds`, arrays, `[]` where empty; a retained backup older than that gives `null`, and the check refuses
-for it, which fails closed). The keys' integration case reads hand-written runs; the backup's encrypted case
+**Built** ([backups.go](../../internal/blob/keys/backups.go); the record it reads is
+backup-and-restore.md R-BAK-032's: every backup writes `storageKeys` into its manifest and every retention listing
+`retained[].poolKeyIds` and `sealedKeyIds`, arrays, `[]` where empty; for a `null` there the check refuses,
+which fails closed). The keys' integration case reads hand-written runs; the backup's encrypted case
 (`TestR_BAK_031_EncryptedConnectionsBackedUpAndRestored`) reads the runs a real backup records: refused while the first backup's pool names
 the key, passing after the re-pool and `keep_last: 1`. The command reads no pool and holds no
 credential of the backup's target; it judges the backups by the newest retention listing in `backup_run.result` and the key identifiers each
@@ -7114,10 +7085,10 @@ Priority: **P1** · Covers: STOR-022
   foreign and never deletes it (Q-STOR-314). *As built:* the lookup returns an error that wraps `blobcrypt.ErrDestroyedKey`, which
   `blobcrypt.Open` passes through and the store's reader counts and marks by its reason, with no change to the reader but a comment. The
   scrub judges a refusal by `Reason.MarksCorrupt`, so `destroyed_key` marks the copy and queues its repair without a case of its
-  own; the orphan sweep's reading of a record (package 4, Q-STOR-441) treats any refusal, `destroyed_key` included, as a record that does not
+  own; the orphan sweep's reading of a record (Q-STOR-441) treats any refusal, `destroyed_key` included, as a record that does not
   open: reported as foreign, never adopted, never deleted.
-- The offline tool's `list` prints `destroyed_key` when the export lists the key as destroyed (R-STOR-089, R-STOR-103); built with package 6, it
-  reads the entry package 7's export writes.
+- The offline tool's `list` prints `destroyed_key` when the export lists the key as destroyed (R-STOR-089, R-STOR-103), which
+  it reads from the entry the export writes.
 
 Acceptance criteria:
 
@@ -7125,7 +7096,7 @@ Acceptance criteria:
   `internal/blob/keys`; `TestR_STOR_101_ReplicasForgetDestroyedKeysAndReadsAnswerDestroyedKey`).
 - A read of a copy whose record names a destroyed identifier falls over to the second copy, marks the first `corrupt` and counts
   `destroyed_key` (unit, `internal/blob`, the in-memory store; `TestR_STOR_101_AReadThatMeetsADestroyedKeyFallsOverAndMarksTheCopy`).
-- The rule test of `QuaderStorageUnknownKey` stays silent on `destroyed_key` (chart tests, package 6).
+- The rule test of `QuaderStorageUnknownKey` stays silent on `destroyed_key` (chart tests).
 
 ### R-STOR-102 · A connection id with destroyed keys is retired for good
 Priority: **P1** · Covers: STOR-022
@@ -7223,13 +7194,12 @@ release runs (R-STOR-035), not a test.
 The owner's two messages of 2026-11-26 (about 21:55 and 21:57): the admin area's storage page shows how many and which stores are
 connected, whether there are or were problems, whether, where and what Quader encrypts, whether the integrity of the data can be checked,
 the recent integrity problems with where and how much storage, the format's own integrity check, and the copies over several
-connections for availability, "kurz und bündig". This section holds the figures of the state now and their API (W-37's package P1); the
-history and the page are W-37's later packages. The page itself is [api-and-ui.md](api-and-ui.md)'s.
+connections for availability, "kurz und bündig". This section holds the figures of the state now, the history and their API. The page itself is [api-and-ui.md](api-and-ui.md)'s.
 
 ### R-STOR-106 · The copies of the installation in figures
 Priority: **P1** · Covers: quader-only
 
-*Built* (W-37's package P1): [internal/blob/summary](../../internal/blob/summary/summary.go) (`assembleCopies`, `Options.Targets`,
+*Built*: [internal/blob/summary](../../internal/blob/summary/summary.go) (`assembleCopies`, `Options.Targets`,
 `Row.EncryptedSince`, `Local.CapacityBytes`), the statements `StorageSummaryCopies` and `StorageSummaryConnections` of
 [storage_summary.sql](../../internal/meta/postgres/queries/storage_summary.sql), the element's `capacity` in
 [storage_connections.go](../../internal/config/storage_connections.go), the targets in
@@ -7272,7 +7242,7 @@ Acceptance criteria:
 ### R-STOR-107 · The storage overview
 Priority: **P1** · Covers: quader-only
 
-*Built* (W-37's package P1, the state now; package P4 on 2026-11-27, the period, the problems and the applied server-side encryption):
+*Built*:
 [storage_overview_api.go](../../internal/api/v1/storage_overview_api.go) over `DeriveOverview` and `Stored` of
 [overview.go](../../internal/blob/summary/overview.go), the service in [wire_storage_summary.go](../../internal/app/wire_storage_summary.go),
 the problems of R-STOR-111 from [history/derive.go](../../internal/blob/history/derive.go).
@@ -7764,8 +7734,8 @@ Priority: **P1** · Covers: RET-001, RET-013, RET-019
   ([Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)).
 - **Which repositories have rules** (`cleanup.Eligible`, the one place that decides it): local and remote repositories. A virtual
   repository holds no content of its own and a system repository of the project `upstream` is cleaned by the product: both answer
-  `422 not_applicable`, and no instance-wide rule reaches them. A remote repository is eligible by the owner's answer to O2 of
-  W-82 (2026-12-05, "b": the same rules on a remote's cache, none by default; D11 holds wherever no rule is set). A rule that reaches
+  `422 not_applicable`, and no instance-wide rule reaches them. A remote repository is eligible by the owner's answer
+  (2026-12-05, "b": the same rules on a remote's cache, none by default; D11 holds wherever no rule is set). A rule that reaches
   a remote repository carries the warning `remote_cache` in every answer: a removed version is fetched again from the upstream on its
   next request, but one the upstream no longer has is gone for good. The per-remote expiry `remote.cache.unusedRetentionHours`
   (R-STOR-045, the task `remote-cache-cleanup`) is a mechanism of its own beside the rules: both remove through the item store, and
@@ -7871,8 +7841,8 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)): a version's major, minor and patch and its
   line (an OCI tag's variant, so `-alpine` tags are measured against `-alpine` tags). The reference of a line is its latest release,
   else its latest version; a version in no line is never selected by either condition. A rule naming either condition on a format
-  without release lines answers 422 with the reason `not_for_kind` with the one text of `formats.NoVersionLine` (the owner's answer "a" to O3 of
-  W-82: Debian, generic and ClamAV have none). Within a line the order is the stored sort key, which orders as the format's
+  without release lines answers 422 with the reason `not_for_kind` with the one text of `formats.NoVersionLine` (the owner's answer
+  "a": Debian, generic and ClamAV have none). Within a line the order is the stored sort key, which orders as the format's
   `Compare` does (Q-API-429).
 - **The last download** of a version is the latest `item_download_stats.last_download_at` (R-STOR-015) of its files, its lead item
   and, for a version whose document is named by digest (an image's tag), of every item of the repository that holds that document (the
@@ -7886,7 +7856,7 @@ Priority: **P1** · Covers: RET-003, RET-004, RET-005, RET-006, RET-007, RET-008
   include and exclude patterns match the same, R-REPO-005), and the path of a file for a format without versions. An exclude is the
   rule's protection of a package or version; an empty include leaves the dimension open.
 - **Protections that hold whatever a rule says** (none is a switch): the package's latest version; the versions the format protects
-  through its optional `formats.CleanupProtector` (npm's dist-tag targets, Debian's newest per suite, package W82-B; the commits a
+  through its optional `formats.CleanupProtector` (npm's dist-tag targets, Debian's newest per suite; the commits a
   Hugging Face remote's branches and tags name, [ADR-499](../decisions.md#adr-499--a-branch-or-tag-a-hugging-face-remote-stores-protects-its-commit-from-a-cleanup-rule)); the versions the
   format withholds (a restore's replay, R-HA-054, `ViewAdapter.Withheld`); the versions a person kept against the rule (R-STOR-041).
   No protection by signature, vulnerability or malware state is built: the owner named none. A version the rule matches and a
@@ -7930,8 +7900,7 @@ Acceptance criteria (built, `internal/cleanup` unit tests and test/integration/c
 - A version downloaded after its mark is not deleted by the execution.
 - The rule editor offers the two conditions over the release line for a format exactly when the format reads a version's line:
   `TestR_STOR_038_TheRuleEditorOffersTheReleaseLinesTheServerAccepts` (internal/formats/all, milliseconds) holds `CAPS` of
-  [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts) to `formats.VersionLiner` of every registered format (it found
-  Maven, Helm, PyPI and Go offered none, fixed 2026-12-14, RS-23); a generic repository in the Maven 2 layout takes Maven's.
+  [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts) to `formats.VersionLiner` of every registered format; a generic repository in the Maven 2 layout takes Maven's.
 
 ### R-STOR-039 · Units: versions, and the files of a format without versions
 Priority: **P1** · Covers: RET-009, RET-010
@@ -7985,7 +7954,7 @@ Priority: **P1** · Covers: RET-009, RET-010
   | Attachments | the referrers and attachment tags of a removed manifest go with it | none; a tag `sha256-<hex>` is a tag |
   | Manifest rows | the storage hook drops them with the manifest's item | the removal drops them (the hook keeps a remote's); a row whose item the unused-cache expiry took holds nothing |
 
-  Built (SW-19, OCI; SW-35, Ollama): [cachedtags.go](../../internal/cleanup/cachedtags.go),
+  Built (OCI and Ollama): [cachedtags.go](../../internal/cleanup/cachedtags.go),
   [cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql) `CleanupCached*`, migration 00278; unit
   `TestR_STOR_039_ARuleSelectsARemoteOCIRepositorysCachedTagsByItsConditions`,
   `TestR_STOR_039_ARemovedCachedTagTakesOnlyWhatNoOtherCachedTagReaches`,
@@ -8266,7 +8235,7 @@ Priority: **P1** · Covers: RET-036
   period loses nothing to the task. A file an examination row names is left to the examination's retention (R-CUR-016). Removal is
   permanent (no trash can), through the item store with the system actor `remote-cache-cleanup`, so the format's hook runs (an OCI
   manifest takes its rows and its attachments); the content is fetched again on the next request. Removed blobs are collected by
-  R-STOR-024. `quader_remote_cache_files_removed_total` counts the files it removed. Built (W-82, the owner's O2 (b)):
+  R-STOR-024. `quader_remote_cache_files_removed_total` counts the files it removed. Built:
   [cleanup.go](../../internal/remotecache/cleanup.go), [remote_cache_cleanup.sql](../../internal/meta/postgres/queries/remote_cache_cleanup.sql).
 - The same task removes the metadata entries of such a repository whose recorded use (R-REPO-046) is older than the period plus 61
   minutes, the lag of that record ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-600), in batches of 500 after its
@@ -8278,7 +8247,7 @@ Priority: **P1** · Covers: RET-036
   ([Q-STOR-788](#q-stor-788--what-a-format-keeps-of-a-removed-documents-rows)), Ansible's flags, digests, documentation and role facts of
   what the remote holds no archive of ([formats/ansible.md](formats/ansible.md) Q-ANS-162); the next fill writes them again. A format that states
   `Descriptor.DocumentRows` without the hook, or has the hook without the statement, fails kit check 34
-  ([architecture.md](architecture.md) R-ARCH-010). Built (RS-28): `OnDocumentsRemoved` of
+  ([architecture.md](architecture.md) R-ARCH-010). Built: `OnDocumentsRemoved` of
   [formathost/hooks.go](../../internal/formathost/hooks.go), the formats' `DropDocumentRows`.
   The run's result counts the files as `removed` and the entries as `entries`.
 - The task never removes the item of the layer that is the image scanning's database in use: the item
@@ -8392,7 +8361,7 @@ Acceptance criteria:
   replicas and collection running on two `worker` replicas.
 - During [ha-and-helm.md](ha-and-helm.md) R-HA-059's drain test, one `worker` runs `gc-full` and
   another a retention run; both finish on the remaining `worker` replicas, and no client operation
-  of the test's load fails. The drain test (E5.9) runs the
+  of the test's load fails. The drain test runs the
   full collection run of this criterion; the retention run is not built yet, and the jobs of the queue `default` it stands for are
   judged on the drain test's probe jobs ([Q-STOR-211](#q-stor-211--r-stor-046s-drain-criterion-runs-a-real-full-collection-run-on-the-evicted-worker-and-judges-the-retention-half-on-the-probe-jobs-until-retention-runs-exist)).
 - A source test fails when a package below `internal/blob` or the storage job handlers imports the
@@ -8752,8 +8721,6 @@ Each question below was decided by the development agent from the listed options
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice stays (d). The rationale now covers a node drain during an object-store outage and states that Valkey plays no part in this rule; no requirement text changed.
-
 All replicas share one bucket. If readiness follows S3, an S3 outage makes every replica unready at
 the same moment and the Service loses all endpoints.
 
@@ -9089,7 +9056,7 @@ content is never rendered as part of Quader's origin.
 | (c) Only the two of the earlier block | | Less to sign | A shared cache could keep a bearer link's bytes |
 
 **Choice:** (a). **Applied in the spec:** R-STOR-072, R-STOR-074 (the link check proves the store honours the three).
-*Amended on 2026-12-25:* the content type a link asks for is `application/octet-stream` and not the item's
+The content type a link asks for is `application/octet-stream` and not the item's
 ([Q-STOR-1340](#q-stor-1340--every-link-asks-for-applicationoctet-stream)).
 
 ### Q-STOR-288 · The links' host is no host of Quader and lies below none
@@ -9106,7 +9073,7 @@ answers on the hosts of its base URLs, its endpoints' host sets, their wildcard 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Refuse a link host that is, or lies below, a host of Quader or below a wildcard's suffix, at save and at every start (chosen) | The host as signed, the bucket's name included where the addressing puts it there | Closes the case that breaks every image pull by link | A host Quader is reached by and its configuration does not list is not seen (H-1282, closed by the request-host check of R-STOR-074) |
+| (a) Refuse a link host that is, or lies below, a host of Quader or below a wildcard's suffix, at save and at every start (chosen) | The host as signed, the bucket's name included where the addressing puts it there | Closes the case that breaks every image pull by link | A host Quader is reached by and its configuration does not list is not seen by this rule; the request-host check of R-STOR-074 sees it |
 | (b) Refuse only equal hosts | | Simpler | The subdomain case, the one the Go clients meet, stays open |
 | (c) No rule, a note in the manual | | | A misconfiguration that fails every pull with an error from the store |
 
@@ -9574,13 +9541,13 @@ timeouts have a sane factory default, so a refusal would only block the operator
 agent would revisit (c) when the outbound layer gains `WithRootCAFile` and the remaining options, because then the keys
 are applied rather than defaulted.
 
-**Revisited in M0 (2026-10-29):** the outbound layer gained the trust store of a single client
+The outbound layer has the trust store of a single client
 (`outbound.TrustStore`), so `storage.s3.ca_file` is supported and replaces the system roots for the object-store client,
 reloaded like every other bundle ([blob/s3/client.go](../../internal/blob/s3/client.go)). The option (c) reasoning holds
-for the timeouts and the connection limit, which still take the factory's defaults. `proxy_credentials_file` is read since package
-RS-3 (R-STOR-034).
+for the timeouts and the connection limit, which take the factory's defaults. `proxy_credentials_file` is read
+(R-STOR-034).
 
-**Revisited on 2027-01-01:** `max_connections`, `tls_handshake_timeout` and `idle_conn_timeout` are no keys: a
+`max_connections`, `tls_handshake_timeout` and `idle_conn_timeout` are no keys: a
 key exists with the code that reads it ([Q-HA-77060](ha-and-helm.md#q-ha-77060--every-key-of-the-configuration-is-read-by-the-binary-that-loads-it)).
 The outbound layer's values hold (R-STOR-033).
 
@@ -9673,7 +9640,7 @@ R-STOR-018 deletes into the trash can where it is enabled (P1, R-STOR-022), writ
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The job re-checks the permission per batch | The job decides `delete` again for every item it removes | No item is removed that the caller may not delete at that time | The job has no caller: the authorization state of the request would have to be rebuilt in the worker |
-| (b) The check completes before the job is enqueued, the job removes what it finds (chosen) | The request checks every item of the subtree (403 and nothing changes otherwise); the job lists and removes in batches | R-STOR-018 as written ("the permission check still completes before the first removal") | An item a concurrent deploy adds below the folder between the check and the job is removed unchecked (H-154) |
+| (b) The check completes before the job is enqueued, the job removes what it finds (chosen) | The request checks every item of the subtree (403 and nothing changes otherwise); the job lists and removes in batches | R-STOR-018 as written ("the permission check still completes before the first removal") | An item a concurrent deploy adds below the folder between the check and the job is removed unchecked |
 
 **Choice:** (b). Without the trash can an item is deleted for good and its blob goes to the collection through the statement trigger. A file produces one `artifact.deleted` event in the transaction that removes it.
 
@@ -9741,22 +9708,22 @@ see, and the cost of a page must not depend on its size.
 `<id>.<key id>.<HMAC-SHA-256 over the repository, the listed folder and the id, 16 bytes>`, the key derived from the ring under
 `quader listing cursor v1` ([cursor.go](../../internal/items/cursor.go)). A cursor with another id, moved to another folder or
 repository, or sealed by a key that left the ring is `400 invalid_cursor`, so a forged cursor tells nothing about where a hidden
-item sorts. Since 2026-12-25 every list's cursor is encrypted as a whole as well
+item sorts. Every list's cursor is encrypted as a whole as well
 ([Q-API-2110](api-and-ui.md#q-api-2110--the-cursor-of-every-list-is-sealed-with-the-installations-key)).
 
 **Applied in the spec:** none; R-STOR-017 and Q-STOR-20 read unchanged apart from the pointer to this decision.
 
 ### Q-STOR-143 · The delete job removes only the items its permission check saw
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-STOR-190](#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then)**: the bound by the highest id stays, and every batch is decided again on what the caller holds then, so the insert in flight is decided too and H-154 is closed.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-STOR-190](#q-stor-190--the-delete-job-decides-every-batch-again-on-what-the-subject-that-asked-holds-then)**: the bound by the highest id stays, and every batch is decided again on what the caller holds then, so the insert in flight is decided too.
 
 R-STOR-018 decides `delete` for every item of a subtree larger than `storage.delete.max_sync_items` at the request and removes in a
 job. The job listed what it found, so a file that a holder of `deploy` added below the folder between the check and the batch that
-reached it was removed without a decision (H-154).
+reached it was removed without a decision.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Keep it as a documented gap | H-154 as written | No change | A principal without `delete` loses a file to another's delete |
+| (a) Keep it as a documented gap | The page says so | No change | A principal without `delete` loses a file to another's delete |
 | (b) Decide again per batch for the stored subject | The job carries the subject and calls `PathsAllowed` for every batch | Also follows a grant that was removed meanwhile | A job has no request: the subject, its token scope and the endpoint ceiling would have to be stored and rebuilt; a refused batch leaves a half-deleted subtree |
 | (c) Fix the set at check time (chosen) | The job carries the highest item id the check saw (`DeleteArgs.MaxID`) and removes only items up to it | One integer; the set that was decided is the set that goes; no subject in a job | An item with a lower id that is committed after the check's snapshot (an insert in flight at that moment) is still removed |
 
@@ -9767,7 +9734,7 @@ request. Item ids come from one sequence, so everything inserted after the check
 revisit it if a trash can (R-STOR-022) made the window recoverable, or if the in-flight insert has to be closed too (a snapshot
 horizon stored with the job).
 
-**Applied in the spec:** R-STOR-018 above; [file-transfer.md](../security/file-transfer.md) H-154 is narrowed to the in-flight insert.
+**Applied in the spec:** R-STOR-018 above; [file-transfer.md](../security/file-transfer.md).
 
 ### Q-STOR-144 · A deploy locks the whole ancestor chain, and `overwrite` is settled before the commit transaction
 
@@ -9934,7 +9901,7 @@ leaving pod) was counted as outside the outage because the k6 line carries the r
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: finding F-62 ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-202). [ha-and-helm.md](ha-and-helm.md) R-HA-024 says that a read
+Context ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-202): [ha-and-helm.md](ha-and-helm.md) R-HA-024 says that a read
 of a missing object counts `quader_storage_blobs_damaged_total{status="missing"}` and marks the blob `content_status = 'missing'`; `blob.Store.Open`
 returned `ErrNotFound` and marked nothing, so the loss was invisible to every other request and to the counter. A remote repository's refill needs
 the mark as well: the commit protocol deduplicates against a live row that is `ok` (R-STOR-005) and would not write the object again. The mark
@@ -9970,7 +9937,7 @@ Not changed: the audit event that R-STOR-027 asks of every detection is not writ
 
 **Rationale:** the mark is R-HA-024's own requirement, and the read is the only place where a loss is found before the scrub exists. The development
 agent would revisit the look after the mark when the recheck of R-STOR-027 ships (the recheck could then clear a stale mark instead). A mark that
-outlived its loss was found in review (amended 2026-11-06): Q-STOR-153 makes it heal.
+outlives its loss heals by Q-STOR-153.
 
 **Applied in the spec:** R-STOR-012 (the first read marks), R-STOR-027 (a read is a detection). Code: `internal/blob/download.go` (`markMissing`,
 `markDamaged`). Tests: `TestDownloadVerification` (`internal/blob/download_test.go`), `TestR_HA_024_ALocalTarballWhoseObjectIsMissingIs503AndItsBlobIsMarkedMissing`
@@ -9981,8 +9948,8 @@ outlived its loss was found in review (amended 2026-11-06): Q-STOR-153 makes it 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: [ha-and-helm.md](ha-and-helm.md) R-HA-045 lists `QuaderBlobMissing` (`increase(quader_storage_blobs_damaged_total{status="missing"}[1h]) > 0`,
-for 0m) among the alerts the chart does not render yet. Until Q-STOR-151 nothing produced the counter outside a test. F-62 was an object store that
-lost its data without anyone being told.
+for 0m) among the alerts, and the chart did not render it. An object store can
+lose its data without anyone being told.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10110,10 +10077,10 @@ bookkeeping at a move, and always equals the repositories' figures (Q-STOR-576).
 
 **Applied in the spec:** R-STOR-049; R-STOR-029 states that a project has no quota; Q-STOR-155 is built.
 
-**Revisited on 2026-12-13:** the trash can is built and `repository_usage.trashed_bytes` counts the logical bytes of the
+`repository_usage.trashed_bytes` counts the logical bytes of the
 trashed files of a repository, folded like the other counters (migration 00260). The project's figure and both quotas keep reading the
 untrashed bytes, because Q-STOR-745 makes a trashed file count toward no quota; the trashed bytes are kept beside them for the trash
-screens of M8-P5.
+screens.
 
 ### Q-STOR-162 · The usage recount is a SQL function, and the collector's hold check is a generated query
 
@@ -10310,7 +10277,7 @@ Its entry in the decision log: [ADR-162](../decisions.md#adr-162--the-upload-ses
 
 **Choice:** (c), with the multipart upload created when the first full part is sent and its id recorded with that part.
 
-**Rationale:** the cost of a request is then bounded by its own bytes except for the request that completes a part, whose bytes pay for the read, and the merge, which is one read of at most a part per 33 requests: an attacker's cost-to-effect ratio is the part size over 33, not over 1. The lazy multipart upload removes the only S3 request `Start` made, so that a session that is started and not continued costs a row (the open sessions of an attacker no longer fill the staging area of the store, only the table: H-590). The development agent would revisit the cap of 32 if the merge shows up in the profile of a real client. The claim is extended before the segments are read, because a request that lost it may find them removed by the request that completed the part, and then stops with 416 instead of failing the session.
+**Rationale:** the cost of a request is then bounded by its own bytes except for the request that completes a part, whose bytes pay for the read, and the merge, which is one read of at most a part per 33 requests: an attacker's cost-to-effect ratio is the part size over 33, not over 1. The lazy multipart upload removes the only S3 request `Start` made, so that a session that is started and not continued costs a row (the open sessions of an attacker fill only the table, not the staging area of the store: H-590). The development agent would revisit the cap of 32 if the merge shows up in the profile of a real client. The claim is extended before the segments are read, because a request that lost it may find them removed by the request that completed the part, and then stops with 416 instead of failing the session.
 
 **Applied:** R-STOR-011 *State*, *Stream*, *End of body*, the schema block; migration 00057, `queries/uploads.sql`; `internal/uploads/append.go` (`stream`, `endOfBody`, `joinTails`), `internal/uploads/finalize.go` (`tailAsPart`, `completeSmall`). Tests: `TestR_STOR_011_SmallChunksAreWrittenOnceAndReadOnceByTheRequestThatCompletesAPart`, `TestR_STOR_011_ASessionCostsNoObjectBeforeItsFirstPart`.
 
@@ -10406,7 +10373,7 @@ reproduced it: each of the three changes, made before the job's first batch, lef
 |---|---|---|---|
 | (a) The request's decision holds (Q-STOR-143) | The job removes what the request decided | One decision; the job holds no authority | A withdrawn token or principal keeps deleting until the job ends |
 | (b) Decide the cascade only, on the subject as the request saw it (as built) | The job carries the whole subject and decides the paths a hook cascades to | The cascade stays inside the request's grants | The subtree is never decided again, and the frozen groups, scope and CI grants outlive every withdrawal |
-| (c) Decide every batch again on the subject as it stands then (chosen) | The job carries who asked, with which credential, on which endpoint, and no grant; each batch reads what that subject holds now, takes the index installed now and decides on it `delete` on every item of the batch, the ownership question of R-AUTHZ-018 for its files and every path a hook cascades to | A withdrawal or a narrowed grant stops the job at the next batch, within `auth.revocation_bound`; an insert in flight at the request (H-154) is decided too | One principal lookup and one token or session row read per batch; a refusal leaves a partly removed subtree; a job fails where (a) would have finished |
+| (c) Decide every batch again on the subject as it stands then (chosen) | The job carries who asked, with which credential, on which endpoint, and no grant; each batch reads what that subject holds now, takes the index installed now and decides on it `delete` on every item of the batch, the ownership question of R-AUTHZ-018 for its files and every path a hook cascades to | A withdrawal or a narrowed grant stops the job at the next batch, within `auth.revocation_bound`; an insert in flight at the request is decided too | One principal lookup and one token or session row read per batch; a refusal leaves a partly removed subtree; a job fails where (a) would have finished |
 | (d) Cancel the job when a change could concern it | A listener on the change areas `auth` and `authz` cancels the jobs of the principal | No work per batch | It needs a map from changes to jobs; a change that does not touch the subtree cancels too; a missed event lets the job run on |
 
 **Choice:** (c). A batch is one transaction of the files (`storage.delete.batch_size`) or of the folders; the standing is read
@@ -10431,7 +10398,7 @@ show up in the cost of a large delete.
 
 **Applied in the spec:** R-STOR-018 (the job's bullet, two acceptance criteria) and the security note on delete jobs; [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-023 (the bound for the job); Q-STOR-19 and Q-STOR-143 are superseded in
 part; [authorization.md](authorization.md) Q-AUTHZ-260, Q-AUTHZ-261, R-AUTHZ-018 (the batches ask the ownership again), Q-AUTHZ-161 superseded in part; [formats/npm.md](formats/npm.md) R-NPM-017 (the raw delete);
-[formats/oci.md](formats/oci.md) H-653; [file-transfer.md](../security/file-transfer.md) (the delete job, H-154 and H-658 closed,
+[formats/oci.md](formats/oci.md) H-653; [file-transfer.md](../security/file-transfer.md) (the delete job,
 H-659). Code: `internal/items/delete.go` (`JobGuard`, `BatchGuard`, `batchGuard`, `refusal`), `internal/files/delete.go`
 (`DeleteJobGuard`, `Standings`), `internal/authz/jobsubject.go`, `internal/auth/standing.go`, `internal/auth/token/standing.go`,
 `internal/auth/session/standing.go`, `internal/meta/postgres/queries/login.sql` (`SessionStandingChain`),
@@ -10601,7 +10568,7 @@ long for installations with many virtual repositories.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-HA-024 and R-HA-025 name `quader admin storage verify --since <t − storage.gc.grace_period>` and say it prints the number of referenced blobs whose objects are missing; R-HA-052's pod-crash row and exit criterion E5.2 need "no item without its object". The spec did not say what the command reads, what it writes, which credential it holds, how it stays within memory on a large table or what `--since` selects. Verified in this repository: `blobs` has no column for the time a row's object was last needed; its time columns are `created_at`, `state_changed_at`, `checked_at` and `deep_checked_at`; only `items`, `remote_cache_entries`, `ui_assets` and `user_avatars` reference `blobs`.
+Context: R-HA-024 and R-HA-025 name `quader admin storage verify --since <t − storage.gc.grace_period>` and say it prints the number of referenced blobs whose objects are missing; R-HA-052's pod-crash row needs "no item without its object". The spec did not say what the command reads, what it writes, which credential it holds, how it stays within memory on a large table or what `--since` selects. Verified in this repository: `blobs` has no column for the time a row's object was last needed; its time columns are `created_at`, `state_changed_at`, `checked_at` and `deep_checked_at`; only `items`, `remote_cache_entries`, `ui_assets` and `user_avatars` reference `blobs`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10661,7 +10628,7 @@ Context: The settle wait (step 5 of R-STOR-024) ran a pass over the settled rows
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-137 ([architecture.md](architecture.md) Q-ARCH-501): in the nightly 44233617621 the evicted worker's `gc-full` job had deleted
+Context ([architecture.md](architecture.md) Q-ARCH-501): in a nightly run the evicted worker's `gc-full` job had deleted
 its objects before the eviction and spent the drain in its settle wait (R-STOR-024 step 5, `delete_settle` 30 s in the drain profile),
 which ended 0.24 s before the release instant of the worker's plan; the job finished on the stopping worker instead of moving, and
 R-STOR-046's drain criterion failed. The wait does no work: it lets `delete_settle` pass and then drops the rows.
@@ -10768,7 +10735,7 @@ once at start like the plain keys.
 
 Status: **Decided by the planner in the owner's absence** — selected from the options below; the owner reviews it. That a connection's
 properties are fixed once it holds data is the owner's (2026-11-22, decision 7). That a new database on an old bucket meets the marker is an
-open question for the owner (his installation is a playground he resets), specified meanwhile with (a).
+open question for the owner, specified meanwhile with (a).
 
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 
@@ -10909,8 +10876,7 @@ The owner's paper said: if its connection fails, the client starts again.
 
 ### Q-STOR-232 · A read falls over only before its first byte
 
-Status: **Decided by the planner in the owner's absence** — selected from the options below; the owner reviews it. **Amended by the
-development agent on 2026-12-21**: a file no larger than `storage.download.hold_back` is checked whole before its
+Status: **Decided by the planner in the owner's absence** — selected from the options below; the owner reviews it. A file no larger than `storage.download.hold_back` is checked whole before its
 first byte. Built: `copyReader` of [blob/download.go](../../internal/blob/download.go); unit
 `TestR_STOR_013_AFileNoLargerThanTheHoldBackIsCheckedBeforeItsFirstByte`.
 
@@ -11212,7 +11178,7 @@ Status: **Decided by the builder** — selected from the options below; the owne
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 
 Context: the specification says nothing about the blobs an installation holds when it takes the migration of the connections (00106).
-The owner's installation and the development stacks hold data. The migration knows that there was one connection, which the element
+The migration knows that there was one connection, which the element
 without an id names (`default`, R-STOR-050), but neither its bucket nor its prefix, and every reader takes an object's name from its copy row
 (R-STOR-062).
 
@@ -11525,7 +11491,6 @@ Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object
 
 Context: the owner's decision 10 says the scrub "replaces a damaged copy from another connection". One store of the owner's research has no
 upload checksum of its own and one applies overwrites and deletes with a delay (Q-STOR-249); no guarantee may rest on a conditional write.
-The reconciliation (package C) is built beside the scrub and may be behind or not yet landed.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11542,7 +11507,7 @@ too, which would let the scrub hand the write to it.
 ([blob_scrub.sql](../../internal/meta/postgres/queries/blob_scrub.sql)); gaps
 [H-1269](../security/object-store-connections.md#h-1269--a-copy-that-read-back-whole-may-still-be-served-stale-by-a-store-that-applies-overwrites-late).
 
-**Added at the landing on the reconciliation (package C).** *One mark.* The scrub marks a damaged copy, a source found damaged and a copy
+*One mark.* The scrub marks a damaged copy, a source found damaged and a copy
 its recheck finds damaged with the store's `MarkCopyDamaged`, the mark of the download and of the reconciliation's source; it reports
 whether the copy stands marked, and only then does the scrub repair. A "no such object" is looked for once more with `HeadObject` before it
 stands, so a store that answered one request wrongly leaves no mark. *A failed repair.* The mark queues a row of `blob_copy_queue`; the
@@ -11611,15 +11576,14 @@ Status: **Decided by the development agent** — selected from the options below
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 
 Context: `restore-versions` lists and deletes object versions on every connection of its run, with a credential the runtime one lacks
-(R-HA-023). Package D built the command per connection on a base where the file of `--credentials-file` held one credential
-(`replay.LoadCredentials`, the file of `post-restore`) and chose (a), to be revisited once package E's per-connection file existed. Package
-E landed in the same change and made that file a list of elements keyed by the connection
+(R-HA-023). The file of `--credentials-file`
+(`replay.LoadCredentials`, the file of `post-restore`) is a list of elements keyed by the connection
 ([backup-and-restore.md](backup-and-restore.md) [Q-BAK-73](backup-and-restore.md#q-bak-73--the-credentials-file-of-a-journal-reader-is-a-list-of-elements-keyed-by-the-connection)),
 which the chart renders for the post-restore Job with one `journalReader` per connection.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One credential of `--credentials-file` on every connection of the run; connections whose versioning logins differ get a run each with `--connection` | One credential per run | No second file format before package E's | The file holds no single credential once Q-BAK-73 is built; an installation with two providers runs the command twice |
+| (a) One credential of `--credentials-file` on every connection of the run; connections whose versioning logins differ get a run each with `--connection` | One credential per run | No second file format | The file holds no single credential once Q-BAK-73 is built; an installation with two providers runs the command twice |
 | (b) Each connection takes its element of the journal reader's file, and a connection the file names none for keeps its own credential, as for a journal reader (chosen) | One run, one file, one rule for the file | The file the chart already renders for the post-restore Job, so the one-off Job from its pod template works on every connection; one format and one check (`replay.LoadCredentials`); a connection without missing copies needs no versioning login | A connection with missing copies that the file leaves out ends with its store's refusal of the version listing (exit 2), not before the run |
 | (c) As (b), but a connection the file names none for refuses the run before anything is read | Strict | A missing login is named first | A draining connection without a `journalReader` (Q-HA-399 requires one only without drain) refuses every run over all connections, even with nothing missing there |
 
@@ -12033,8 +11997,7 @@ Its entry in the decision log: [ADR-244](../decisions.md#adr-244--encrypted-conn
 | (b) The journal encrypted under the storage key | Sealed entries | Hides identifiers and would authenticate entries against a bucket writer | A restore from a backup older than a generation could not read the newest entries, which are the ones the journal exists for |
 
 **Choice:** (a). **Rationale:** the journal's integrity wants a signature under a key outside the database, a topic of its own; encryption under
-a key from the database it replaces would break the one case it is for. That signature is built
-since 2026-12-23, under a key derived from the key ring ([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)).
+a key from the database it replaces would break the one case it is for. That signature is built, under a key derived from the key ring ([Q-HA-588](ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)).
 
 **Applied in the spec:** R-STOR-088.
 
@@ -12570,7 +12533,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-STOR-460 · An import changes nothing of a connection whose keys the file and the database disagree on destroyed
 
-Status: **Decided by the development agent** (package 7, at its build) — selected from the options below; the owner sees it when it is
+Status: **Decided by the development agent** — selected from the options below; the owner sees it when it is
 built.
 
 Context: Q-STOR-409 skips a sealed row whose identifier the database holds destroyed and inserts the destroyed rows the database lacks. The
@@ -12590,7 +12553,7 @@ ring no longer has still restores the other connections. **Applied in the spec:*
 
 ### Q-STOR-461 · No backup known is a configuration without a backup target, and a run's target is compared by bucket and prefix
 
-Status: **Decided by the development agent** (package 7, at its build) — selected from the options below; the owner sees it when it is
+Status: **Decided by the development agent** — selected from the options below; the owner sees it when it is
 built.
 
 Its entry in the decision log: [ADR-255](../decisions.md#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable).
@@ -12611,7 +12574,7 @@ same bucket and prefix at two endpoints is outside what the check sees, as H-137
 
 ### Q-STOR-462 · A destruction's change makes a replica forget every key of the connection
 
-Status: **Decided by the development agent** (package 7, at its build) — selected from the options below; the owner sees it when it is
+Status: **Decided by the development agent** — selected from the options below; the owner sees it when it is
 built.
 
 Context: R-STOR-101 has a holder destroy the keys whose identifiers the change's payload names. A change's payload is bounded at 1 KiB less
@@ -12630,7 +12593,7 @@ destroyed, so a forged change costs a re-read, never a copy marked corrupt. **Ap
 
 ### Q-STOR-350 · A gate passed on a decided state at its first decision; a download that waited streams
 
-Status: **Decided by the development agent** (package 2 of the signed links) — selected from the options below; the owner reviews it.
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it.
 
 Context: Q-STOR-284 hands a download to a link only when every gate that applies passed on a decided state. The gates decide together
 before one wait (R-SIG-069); a pending blob under a strict malware gate, or a pending signature, waits, and the wait can end with the
@@ -12650,7 +12613,7 @@ writer's read landed (Q-SIG-240): the trace is written by the decision, before t
 
 ### Q-STOR-351 · The link check runs on every replica with a client listener, in the background, and again until it answers
 
-Status: **Decided by the development agent** (package 2 of the signed links) — selected from the options below; the owner reviews it.
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-242](../decisions.md#adr-242--delivery-by-signed-links-of-the-object-store-one-switch-of-the-installation-where-a-link-costs-nothing).
 
@@ -12669,7 +12632,7 @@ take a connection out of links. **Applied in the spec:** R-STOR-074 (as built), 
 
 ### Q-STOR-352 · A connection that cannot serve links is logged while the switch is on
 
-Status: **Decided by the development agent** (package 2 of the signed links) — selected from the options below; the owner reviews it.
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-242](../decisions.md#adr-242--delivery-by-signed-links-of-the-object-store-one-switch-of-the-installation-where-a-link-costs-nothing).
 
@@ -12685,7 +12648,7 @@ use links, and an encrypted connection, or a store reached over `http` inside th
 
 ### Q-STOR-353 · The cases of package 2 write the switch through the store, and the end-to-end cases are named after their legs' sets
 
-Status: **Decided by the development agent** (package 2 of the signed links) — selected from the options below; the owner reviews it.
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-242](../decisions.md#adr-242--delivery-by-signed-links-of-the-object-store-one-switch-of-the-installation-where-a-link-costs-nothing).
 
@@ -12704,7 +12667,7 @@ The dev profile's malware scanning may have no verdict for a fresh blob within a
 
 ### Q-STOR-354 · Yarn 4 installs a tarball whose object was altered, so npm's tarball route declares nothing
 
-Status: **Decided by the development agent** (package 2 of the signed links) by R-STOR-071's rule of evidence, which turns a route's
+Status: **Decided by the development agent** by R-STOR-071's rule of evidence, which turns a route's
 declaration back when a supported client family takes altered bytes; the finding goes to the owner, who may choose (b).
 
 Context: the npm leg's case of R-STOR-074 ran on 2026-11-22 on a kind cluster of the package's own, with the leg's client image (npm 12.2.1,
@@ -12727,7 +12690,7 @@ serves. Streamed, Quader's own check (R-STOR-013) aborts such a download.
 
 ### Q-STOR-355 · A connection's publicAddress in the answer is the saved one, null for the endpoint
 
-Status: **Decided by the development agent** (package 3 of the signed links) — selected from the options below; the owner reviews it.
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it.
 
 Context: R-STOR-014's answer names per connection `endpoint` and `publicAddress` without saying whether `publicAddress` is the saved setting
 or the origin the links name now. The settings page shows the saved address, else the endpoint, as the field's value (Q-UI-951), and its
@@ -12747,7 +12710,7 @@ longer has is not shown, so a write checks only the addresses it changes, and su
 
 ### Q-STOR-356 · A test link of a connection that cannot take its probe is 409, and the test waits out the maintenance mode
 
-Status: **Decided by the development agent** (package 3 of the signed links) — selected from the options below; the owner reviews it.
+Status: **Decided by the development agent** — selected from the options below; the owner reviews it.
 
 Context: R-STOR-074 answers `409 connection_unavailable` for a connection that is failing. A store can refuse the probe's write while the
 circuit is still closed (a full bucket, a policy that forbids the prefix, a store that went away a second ago), and signing can fail. The
@@ -12765,10 +12728,9 @@ code `connection_unavailable` in [codes.go](../../internal/errs/codes.go).
 
 ### Q-STOR-370 · The storage summary's member quota is the capacity guard read at the read
 
-Status: **Decided by the development agent** while building package F of the several connections; revised with the capacity guard
-(W68-B of #68, 2026-12-06): the member is built, read at the read from the levels in force and the answering replica's capacity against
-the snapshot's `blobs.bytes`, without `enabled` (no switch exists, P7 of #68), because a level an administrator changes would otherwise
-show the old value for up to an hour. The original choice below held until then.
+Status: **Decided by the development agent** and revised on 2026-12-06 with the capacity guard (the owner's #68): the member is built, read at the read from the levels in force and the answering replica's capacity against
+the snapshot's `blobs.bytes`, without `enabled` (no switch exists), because a level an administrator changes would otherwise
+show the old value for up to an hour. The original choice stands below.
 
 Context: R-STOR-028 lists `quota` with the system quota settings of R-STOR-029 (`PUT /api/v1/settings/storage`), which are not built: no
 setting, no enforcement, nothing to read.
@@ -12783,7 +12745,7 @@ API document's `StorageSummary` has no `quota`.
 
 ### Q-STOR-371 · The summary counts the blobs only one connection holds
 
-Status: **Decided by the development agent** while building package F; the owner reviews it.
+Status: **Decided by the development agent**; the owner reviews it.
 
 Context: [api-and-ui.md](api-and-ui.md) R-UI-196 shows a detached connection with "*n* blobs are only here", and R-STOR-028's figures
 have no such count. Counting it per request would read every copy of the connection.
@@ -12798,7 +12760,7 @@ have no such count. Counting it per request would read every copy of the connect
 
 ### Q-STOR-372 · The connections' list derives every state the same for every replica and counts over the copies of live blobs
 
-Status: **Decided by the development agent** while building package F; the owner reviews it.
+Status: **Decided by the development agent**; the owner reviews it.
 
 Context: R-STOR-051's table names the states and when each holds, not which wins where two could (a connection configured with drain on
 some live replicas and without on others during a rollout, a drained connection still in a configuration), nor the state of a connection
@@ -12884,9 +12846,8 @@ served as the blob's bytes: ciphertext to a client, and to a ranged read without
 
 ### Q-STOR-384 · Until the jobs read the stored format, each passes over or refuses an encrypted connection
 
-Status: **Decided by the builder** — selected from the options below; the owner reviews it. *Ended on 2026-11-23 by package 4: every job reads
-and writes the stored format (R-STOR-087, backup-and-restore.md R-BAK-031); the filtered view of the scrub and the two refusals of the backup
-commands are gone, and so are the gaps the decision recorded.*
+Status: **Decided by the builder** — selected from the options below; the owner reviews it. *Superseded: every job reads
+and writes the stored format (R-STOR-087, backup-and-restore.md R-BAK-031).*
 
 Context: R-STOR-087 and R-BAK-031 are package 4's. After package 3 the stage-1 jobs meet encrypted copies: read through the connection's
 reader they get plaintext (the scrub would compare its length with the stored size and mark every copy `corrupt`); the backup copies objects
@@ -12899,15 +12860,14 @@ as they lie and checks them against the digest; the restore writes the pool's ob
 | (c) Let each job run as stage 1 | — | — | The scrub marks every encrypted copy corrupt; the restore writes plaintext |
 
 **Choice:** (a). With `storage.replication.min_copies` equal to the number of connections a commit writes every encrypted connection
-itself, so a second one is filled without the reconciliation. **Applied in the spec:** R-STOR-087, R-STOR-080, until package 4 closed the two
-gaps it recorded (an encrypted copy neither scrubbed, repaired nor backed up; the sweep adopting an unplaced encrypted object as corrupt).
+itself, so a second one is filled without the reconciliation. **Applied in the spec:** R-STOR-087, R-STOR-080.
 
 ### Q-STOR-385 · An encrypted read holds back its last segment
 
 Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Context: R-STOR-082 held back "the last `storage.download.hold_back` bytes" until the final segment and the digest passed. The reader of the
-format (`blobcrypt`, package 1) releases a segment only after its tag and holds the plaintext of the last data segment until the final
+format (`blobcrypt`) releases a segment only after its tag and holds the plaintext of the last data segment until the final
 segment and, where it hashes, the SHA-256 have passed.
 
 | Option | What it means | For | Against |
@@ -12919,7 +12879,7 @@ segment and, where it hashes, the SHA-256 have passed.
 
 ### Q-STOR-430 · The label bastion joins the allowed labels of R-OPS-007
 
-Status: **Decided by the development agent** during the build of R-STOR-095 (package 2 of the handover) — selected from the options
+Status: **Decided by the development agent** during the build of R-STOR-095 — selected from the options
 below; the owner sees it when it is built.
 
 Its entry in the decision log: [ADR-250](../decisions.md#adr-250--the-handover-per-blob-to-a-bastion-a-link-and-the-data-key-of-one-released-blob-in-the-answer-to-its-forward).
@@ -13046,7 +13006,7 @@ name is the name key's MAC of the digest (R-STOR-086).
 
 ### Q-STOR-470 · CopyDataKey opens the copy the request's lookup read, and reads no row
 
-Status: **Decided by the builder** (package 4 of the handover) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Context: R-STOR-095 says that step 8 is one `HeadObject` and that a handover of an encrypted copy costs, besides the item lookup, the
 trace's insert (step 10). `blob.Store.CopyDataKey(ctx, digest, connectionID)`, built with the keys (Q-STOR-320), read the blob row and the
@@ -13065,7 +13025,7 @@ R-STOR-095; [architecture.md](architecture.md) R-ARCH-027's budget line; code: [
 
 ### Q-STOR-471 · The link is signed before the data key is taken
 
-Status: **Decided by the builder** (package 4 of the handover) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-250](../decisions.md#adr-250--the-handover-per-blob-to-a-bastion-a-link-and-the-data-key-of-one-released-blob-in-the-answer-to-its-forward).
 
@@ -13082,7 +13042,7 @@ key and sent a `HeadObject`.
 
 ### Q-STOR-472 · The value is encoded before the trace, and the key destroyed before the insert
 
-Status: **Decided by the builder** (package 4 of the handover) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Context: R-STOR-095 puts the trace (step 10) before the issue (step 11), and R-STOR-096 wants the trace committed before the answer leaves and
 the key destroyed once its bytes are in the answer. Between them lie the encoding of the value, which can refuse it (a link above 8 KiB,
@@ -13159,7 +13119,7 @@ the cause for which the loader of the image scanner's database had been killed f
 
 ### Q-STOR-500 · The target is the computing worker's connections without drain
 
-Status: **Decided by the development agent** while building W-37's package P1; the owner reviews it.
+Status: **Decided by the development agent**; the owner reviews it.
 
 Context: R-STOR-050 has every connection without `drain` hold every blob; the storage page shows the copies per blob against that target.
 The configuration is per replica, and during a rolling update two replicas may hold two lists.
@@ -13176,7 +13136,7 @@ summary, counts the connections a live replica configures without `drain`.
 
 ### Q-STOR-501 · One pass grouped by blob replaces the probe per copy
 
-Status: **Decided by the development agent** while building W-37's package P1; the owner reviews it.
+Status: **Decided by the development agent**; the owner reviews it.
 
 Context: the summary counted a connection's sole copies with a probe of the primary key of `blob_copies` per present copy
 (Q-STOR-371). R-STOR-106 adds the copies per blob, the blobs below the target and the sole bytes, which a probe per copy cannot give.
@@ -13193,7 +13153,7 @@ Context: the summary counted a connection's sole copies with a probe of the prim
 
 ### Q-STOR-502 · Copies per blob count the connections that are not retired
 
-Status: **Decided by the development agent** while building W-37's package P1; the owner reviews it.
+Status: **Decided by the development agent**; the owner reviews it.
 
 Context: a blob's copies lie on active, filling, draining and detached connections. A detached connection's copies still serve a read on a
 replica that configures it, and R-STOR-052 counts them for the content state.
@@ -13207,8 +13167,7 @@ replica that configures it, and R-STOR-052 counts them for the content state.
 
 ### Q-STOR-503 · Capacity is the operator's statement, shown and the base of the capacity guard
 
-Status: **Decided by the development agent** while building W-37's package P1; revised with the capacity guard (W68-B of #68,
-2026-12-06, the plan's P7): the smallest statement of the connections without `drain` is the guard's base, no second capacity and no
+Status: **Decided by the development agent** and revised on 2026-12-06 with the capacity guard (the owner's #68): the smallest statement of the connections without `drain` is the guard's base, no second capacity and no
 switch; the option (c) below was built as the owner's #68. The original choice: (a), shown and never enforced.
 
 Context: the owner wants the storage page to show use against capacity. A store reports no capacity (R-STOR-029); the connections are
@@ -13226,7 +13185,7 @@ R-STOR-050, R-STOR-106, [ha-and-helm.md](ha-and-helm.md) R-HA-072; code: `parseC
 
 ### Q-STOR-504 · The overview's stored reads the folded totals
 
-Status: **Decided by the development agent** while building W-37's package P1; the owner reviews it.
+Status: **Decided by the development agent**; the owner reviews it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13237,7 +13196,7 @@ Status: **Decided by the development agent** while building W-37's package P1; t
 
 ### Q-STOR-505 · The overview derives every state server-side
 
-Status: **Decided by the development agent** while building W-37's package P1; the owner reviews it.
+Status: **Decided by the development agent**; the owner reviews it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13248,7 +13207,7 @@ Status: **Decided by the development agent** while building W-37's package P1; t
 
 ### Q-STOR-506 · The overview's states
 
-Status: **Decided by the development agent** while building W-37's package P1 after W-37's plan (B.14); the owner reviews it.
+Status: **Decided by the development agent**; the owner reviews it.
 
 Context: the plan's table names the states and when each holds; three of its rows needed a reading.
 
@@ -13256,7 +13215,7 @@ Context: the plan's table names the states and when each holds; three of its row
 |---|---|---|
 | Which connections count for Connections, Encryption and Integrity | Those neither retired nor drained, detached included | A drained or retired connection holds nothing; a detached one still holds content in the clear or encrypted |
 | "At risk": a backlog behind, or a target unreachable, "with sole copies" | Sole copies **and** (a target unreachable on a replica **or** the oldest gap of an active target older than an hour) | Without a blob on one connection only, the loss of a connection loses nothing; a filling connection's old gap is its filling |
-| "Provider only": asked for, or applied | Every counted connection whose store reported server-side encryption for the start check's probe (`capabilities.sseApplied`; W-37 P4, which replaced P1's reading by the configuration) | A store may encrypt under `none` (a bucket default) or ignore what it is asked for; what it applied is the fact |
+| "Provider only": asked for, or applied | Every counted connection whose store reported server-side encryption for the start check's probe (`capabilities.sseApplied`) | A store may encrypt under `none` (a bucket default) or ignore what it is asked for; what it applied is the fact |
 | The state before the first summary | Integrity `checking`; Availability `catching_up` while a gap is queued, otherwise by the target | Nothing is known to be damaged or verified yet |
 | No live replica configures a connection | Connections `degraded` | No connection can be said to be reachable, and none to be unreachable from every replica |
 
@@ -13264,7 +13223,7 @@ Context: the plan's table names the states and when each holds; three of its row
 
 ### Q-STOR-507 · The overview and the connections' list read the snapshot without its repositories
 
-Status: **Decided by the development agent** while building W-37's package P1, by the measurement the plan asked for; the owner reviews it.
+Status: **Decided by the development agent**, by a measurement; the owner reviews it.
 
 Context: the overview and the connections' list read the snapshot row, whose JSON holds up to 10,000 repositories. The plan set the bound:
 above 20 ms, `repositories[]` moves to a row of its own.
@@ -13283,7 +13242,7 @@ read as `summary - 'repositories'` reads and decodes in 2.4 ms.
 
 ### Q-STOR-510 · A trigger, not Go, opens and resolves findings
 
-Status: **Decided by the development agent** (W-37, 2026-11-26) — selected from the options below; the owner reviews it.
+Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; the owner reviews it.
 
 | Option | For | Against |
 |---|---|---|
@@ -13296,7 +13255,7 @@ moves it when it wrote the object). **Applied in the spec:** R-STOR-052, R-STOR-
 
 ### Q-STOR-511 · Source and reason ride on the copy row
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** on 2026-11-26.
 
 The one mark of every reader (R-STOR-055) gets a `Damage{Source, Reason}` and writes it into `damage_source` and `damage_reason` in the
 statement that changes the state; the trigger reads it. A BEFORE trigger clears both on every change of state that does not set them, so a
@@ -13306,7 +13265,7 @@ R-STOR-052, R-STOR-055, R-STOR-108.
 
 ### Q-STOR-512 · Three new metrics
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** on 2026-11-26.
 
 Where a count of the history had no metric, one is added, so that Prometheus and the page count the same events:
 `quader_storage_writes_fallen_over_total{connection,reason}` (the connection that failed and the failure's code),
@@ -13316,7 +13275,7 @@ R-STOR-110.
 
 ### Q-STOR-513 · Counts are flushed per minute per replica
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** on 2026-11-26.
 
 Each replica sums its counts in memory per UTC hour, connection, kind and reason and writes them once a minute and when it stops, with one
 upsert that adds to what the other replicas wrote; a failed write keeps them for the next. A crash loses at most a minute (H-2423); a write
@@ -13326,7 +13285,7 @@ tried. **Applied in the spec:** R-STOR-110.
 
 ### Q-STOR-514 · The tracker's hysteresis is 60 s
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** on 2026-11-26.
 
 An interval ends when its connection has stayed reachable for 60 s, at the time it became reachable; a transition back within the 60 s
 continues it and counts an occurrence. With the breaker's open duration of 10 s, a store that fails every probe for an hour is one
@@ -13334,14 +13293,14 @@ interval, not 360. **Applied in the spec:** R-STOR-109.
 
 ### Q-STOR-515 · The export class is data
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** on 2026-11-26.
 
 The history is kept in backups, like the audit log: it is most wanted after a disaster. A restore writes its own copies; the task's safety
 net (Q-STOR-518) resolves the restored open findings no copy holds. **Applied in the spec:** R-STOR-047, R-STOR-110.
 
 ### Q-STOR-516 · The caps: 1,000 findings per connection and day, 100 intervals per connection, replica and day
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** on 2026-11-26.
 
 A disaster (a bucket emptied, a key destroyed) must not fill the database: beyond 1,000 findings of a connection in a UTC day the trigger
 counts `findings_unlisted` with the bytes; beyond 100 intervals of a connection and replica in a UTC day the last interval counts the
@@ -13350,21 +13309,21 @@ spec:** R-STOR-108, R-STOR-109.
 
 ### Q-STOR-517 · Events store a code, never the SDK's text
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** on 2026-11-26.
 
 `blob.FailureCode` turns a failure into a short word from the store's code and status, or from the transport's error when the request got
 no answer; the start check adds the step. The text stays in the log, which already carries it. **Applied in the spec:** R-STOR-109.
 
 ### Q-STOR-518 · The safety net `reconciled`
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** on 2026-11-26.
 
 The task resolves as `reconciled` an open finding whose copy row is gone or not in the finding's status: a restored database, or any path
 the triggers did not see. It never deletes an open finding. **Applied in the spec:** R-STOR-110.
 
 ### Q-STOR-519 · The applied server-side encryption is the start check's probe
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** on 2026-11-26.
 
 | Option | For | Against |
 |---|---|---|
@@ -13376,14 +13335,14 @@ Status: **Decided by the development agent** (W-37, 2026-11-26).
 
 ### Q-STOR-520 · Copies damaged before the history existed open their findings at the migration
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** on 2026-11-26.
 
 The migration inserts a finding (source `other`, reason the status) for every copy then `missing` or `corrupt`, dated by its
 `state_changed_at`, so that "open" is complete from the first day. **Applied in the spec:** R-STOR-108.
 
 ### Q-STOR-521 · The task is hourly and exclusive, and deletes in batches of 10,000
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** on 2026-11-26.
 
 Task and kind `storage-history`, queue `maintenance`, exclusive, `37 * * * *` (away from the minutes of the other storage tasks); each
 statement deletes or resolves at most 10,000 rows and the run repeats it until fewer come back, so no statement holds long locks. It writes
@@ -13392,7 +13351,7 @@ no content, so it runs in read-only maintenance mode too (R-OPS-024). **Applied 
 
 ### Q-STOR-525 · A problem is derived at read time from the records
 
-Status: **Decided by the development agent** (W-37 package P4, 2026-11-27) — selected from the options below; the owner reviews it.
+Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; the owner reviews it.
 
 | Option | For | Against |
 |---|---|---|
@@ -13405,7 +13364,7 @@ a finding belongs to a period while it was unresolved at its start or later, in 
 
 ### Q-STOR-526 · Fall-overs are no problems of their own
 
-Status: **Decided by the development agent** (W-37 package P4, 2026-11-27).
+Status: **Decided by the development agent** on 2026-11-27.
 
 A read that went to another copy, a write the next connection took and a copy the reconciliation could not make are the symptoms of an
 outage or a damaged copy that the list already names; a problem of their own would list one event twice. They colour the cells (a warning)
@@ -13414,7 +13373,7 @@ R-UI-263.
 
 ### Q-STOR-527 · Cells are counted back from now
 
-Status: **Decided by the development agent** (W-37 package P4, 2026-11-27), after the plan's B.3.
+Status: **Decided by the development agent** on 2026-11-27.
 
 The cells of a period end at the answer's time and are aligned to no calendar, so no time zone decides a cell and the last cell is never a
 part of one. An hourly count belongs to the cell that holds the hour's start; an hour that began before the period and reaches into it
@@ -13423,7 +13382,7 @@ R-STOR-111.
 
 ### Q-STOR-528 · The tones of a cell
 
-Status: **Decided by the development agent** (W-37 package P4, 2026-11-27), after the plan's B.14.
+Status: **Decided by the development agent** on 2026-11-27.
 
 | Tone | When |
 |---|---|
@@ -13436,7 +13395,7 @@ A problem takes the same rule: `copies_damaged` is an error when one of its find
 
 ### Q-STOR-529 · "Ongoing" means within the last hour
 
-Status: **Decided by the development agent** (W-37 package P4, 2026-11-27).
+Status: **Decided by the development agent** on 2026-11-27.
 
 The overview's problems are `ongoing` while an outage, a failing start check, a refused upload or a read no copy served lasts or ended
 within the last hour (an outage that ended a minute ago is not yet a thing of the past for the reader), while a connection is unreachable
@@ -13446,7 +13405,7 @@ that has not ended (`endedAt` `null`). **Applied in the spec:** R-STOR-107, R-ST
 
 ### Q-STOR-530 · An acknowledgement never resolves
 
-Status: **Decided by the development agent** (W-37 package P4, 2026-11-27), after the plan's B.11.
+Status: **Decided by the development agent** on 2026-11-27.
 
 A finding resolves by what happens to its copy (R-STOR-108), never by a click: **Acknowledge** records that a person knows of it (when, who,
 a note) and takes it out of what the overview counts as needing an act. A resolved finding cannot be acknowledged (`409 finding_resolved`);
@@ -13454,7 +13413,7 @@ a second acknowledgement replaces the first, so the note says the latest knowled
 
 ### Q-STOR-531 · The items of a finding are read per page by digest
 
-Status: **Decided by the development agent** (W-37 package P4, 2026-11-27).
+Status: **Decided by the development agent** on 2026-11-27.
 
 A finding stores no item: an item is deleted and uploaded long after its blob was damaged. The first three items that reference a page's
 blobs and their number are read with the page, by the statements of the damaged blobs' list (`DamagedBlobItems`, `DamagedBlobItemCounts`),
@@ -13462,7 +13421,7 @@ two reads per page whatever its length; an item deleted since is not named (H-24
 
 ### Q-STOR-532 · A forgotten connection stays in the history by id
 
-Status: **Decided by the development agent** (W-37 package P4, 2026-11-27).
+Status: **Decided by the development agent** on 2026-11-27.
 
 The history has no foreign key to `storage_connections` (migration 00151), so a connection given up with `forget-connection` keeps its
 intervals, counts and findings. The cells list it by its id after the connections the registry knows; a connection retired before the
@@ -13574,8 +13533,7 @@ replica (gives up the revoke at its commit); the tokens' marker in Valkey for `r
 marker**, written when a link opens its file and read only when the address is throttled; the link is still looked up, so a revoke ends it
 at its commit. A guesser gains nothing: a marker is set only by a link that opened a file. The route writes it after the decision allowed
 the link's read and the path held its item (`Opened` of [filelinks.go](../../internal/filelinks/filelinks.go), called from
-[rawfiles/link.go](../../internal/api/rawfiles/link.go)), so a link whose creator may no longer read or deploy there is never marked; the lookup
-marked it before the decision until 2026-12-09. **Applied in the spec:** R-STOR-113.
+[rawfiles/link.go](../../internal/api/rawfiles/link.go)), so a link whose creator may no longer read or deploy there is never marked. **Applied in the spec:** R-STOR-113.
 
 ### Q-STOR-543 · A released copy is recorded and its delete sent when its connection answers again
 
@@ -13657,12 +13615,12 @@ its first schedule. The owner's #82 asks for deleting directly or marking a sche
 | (b) Created disabled, enabled by a call (the specified model) | A second look before anything runs | Two steps for every rule; a disabled rule that marks harms nothing, so the step guards only `delete` |
 | (c) `delete` as the default | One step less for the owner's "direkt löschen" | Nothing reversible on the plain path |
 
-**Choice:** (a). The screen (W82-C) asks for confirmation with the preview's numbers before a first run that deletes; `enabled` stays,
+**Choice:** (a). The screen asks for confirmation with the preview's numbers before a first run that deletes; `enabled` stays,
 because `POST /api/v1/cleanup-rules/disable-all` (R-STOR-041) and a pause of one rule need it.
 
 ### Q-STOR-547 · The newest versions and the latest follow the format's order, not the time of storing
 
-Status: **Decided by the development agent** from the plan of W-82 (the owner's "nicht die aktuelle major Version", "älterer Patch-Level
+Status: **Decided by the development agent** (the owner's "nicht die aktuelle major Version", "älterer Patch-Level
 einer älteren Minor-Version"); it stands until the owner objects. Built: [R-STOR-038](#r-stor-038--conditions-patterns-and-protections).
 
 | Option | For | Against |
@@ -13772,7 +13730,7 @@ before. The key `preview` is reserved in both scopes (`422 reserved_name`), sinc
 
 ### Q-STOR-560 · A caller's share of the spool is per replica and never below one upload of the largest size
 
-Status: **Decided by the development agent** under the planner's decision P14 of W-68 (a share of each replica's spool, 50 %, as
+Status: **Decided by the development agent** under the planner's decision (a share of each replica's spool, 50 %, as
 configuration with a generous default; the owner's "Dann bitte #68", 2026-12-06); it stands until the owner objects. Built:
 [R-STOR-004](#r-stor-004--upload-pipeline-admission-spool-and-single-pass-hashing) "The share of one caller".
 
@@ -13786,11 +13744,11 @@ installation with `503` for good.
 | (b) Startup refuses a share below `upload.max_size` | The percentage means what it says | The chart's defaults fail to start; an operator has to raise the spool or the percentage for a rule that protects nothing more |
 | (c) Exactly the percentage | Simplest | The largest upload the installation permits answers `503` forever on a default installation |
 
-**Choice:** (a). Since 2026-12-27 the share covers fetched files too ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)).
+**Choice:** (a). The share covers fetched files too ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)).
 
 ### Q-STOR-561 · The staged bytes of a principal are read before each body, not held under a lock
 
-Status: **Decided by the development agent** under the planner's decision P14 of W-68 (staged bytes across the cluster, 256 GiB, in
+Status: **Decided by the development agent** under the planner's decision (staged bytes across the cluster, 256 GiB, in
 PostgreSQL); it stands until the owner objects. Built: [R-STOR-011](#r-stor-011--multi-request-upload-sessions) "Staged bytes per
 principal".
 
@@ -13806,8 +13764,8 @@ bound until its sessions expire. The statement of a start also answers the numbe
 
 ### Q-STOR-562 · A full store answers 507, and the write does not fall over
 
-Status: **Decided by the development agent** under the planner's decisions P15 of W-68 ("a full store is an answer, not an outage") and
-§ 2.5 ("no fall-over"); it stands until the owner objects. Built: [R-STOR-036](#r-stor-036--behavior-during-an-object-store-outage)
+Status: **Decided by the development agent** under the planner's decisions ("a full store is an answer, not an outage",
+"no fall-over"); it stands until the owner objects. Built: [R-STOR-036](#r-stor-036--behavior-during-an-object-store-outage)
 "A full store is not an outage".
 
 | Option | For | Against |
@@ -13820,12 +13778,12 @@ Status: **Decided by the development agent** under the planner's decisions P15 o
 
 ### Q-STOR-575 · A remote's cache fill is never refused by a quota, and counts
 
-Status: **Decided by the owner on 2026-12-06** ("#68-O1: Wie du empfohlen hast", the recommended option (a) of the plan of W-68). Built:
+Status: **Decided by the owner on 2026-12-06** ("#68-O1: Wie du empfohlen hast", the recommended option (a)). Built:
 [R-STOR-029](#r-stor-029--quotas-and-capacity-thresholds), [fill.go](../../internal/quota/fill.go).
 
 Context: R-STOR-004 counted a remote's cache fill as a write through the same admission, and R-STOR-049 counts a remote's cache in its
 project's Size; R-STOR-029 as it was written would have answered `npm install` or `docker pull` with `507` on a cache miss once the project
-was full. The owner's D11 (2026-12-02) keeps what a remote cached and lets no internal process fail; W-82's O2 gave a remote's cache its own
+was full. The owner's D11 (2026-12-02) keeps what a remote cached and lets no internal process fail; a remote's cache has its own
 bound (cleanup rules, `remote.cache.unusedRetentionHours`).
 
 | Option | What it means | For | Against |
@@ -13840,7 +13798,7 @@ member `storage.quota` taken on a local repository only.
 
 ### Q-STOR-576 · A quota reads the gross figure with the unfolded deltas, in one statement per upload
 
-Status: **Decided by the development agent** (the plan of W-68, P2 and P3); it stands until the owner objects. Built:
+Status: **Decided by the development agent**; it stands until the owner objects. Built:
 [R-STOR-029](#r-stor-029--quotas-and-capacity-thresholds), [quota.sql](../../internal/meta/postgres/queries/quota.sql).
 
 | Option | For | Against |
@@ -13870,7 +13828,7 @@ upload is refused.
 
 ### Q-STOR-578 · A quota is at least 1 MiB, local repositories take one, a project quota is the administrator's
 
-Status: **Decided by the development agent** under the owner's rules (W-26 decision 14 "only the instance administrator raises above the
+Status: **Decided by the development agent** under the owner's rules ("only the instance administrator raises above the
 instance", "simple by default, details on demand", "no invented options"); it stands until the owner objects. Built:
 [R-STOR-029](#r-stor-029--quotas-and-capacity-thresholds).
 
@@ -13883,7 +13841,7 @@ instance", "simple by default, details on demand", "no invented options"); it st
 ### Q-STOR-600 · The capacity guard's levels: one key, declared per level
 
 Status: **Decided by the development agent** under the owner's rules ("values file rules them all", Q-AUTHZ-235; "a default is a value in
-the field"; "no invented options") while building W68-B (2026-12-06); it stands until the owner objects. Built:
+the field"; "no invented options") on 2026-12-06; it stands until the owner objects. Built:
 [R-STOR-029](#r-stor-029--quotas-and-capacity-thresholds), [capacity.go](../../internal/quota/capacity.go).
 
 | Option | What it means | For | Against |
@@ -13897,7 +13855,7 @@ declared level with its own value passes, so a document read and sent back works
 
 ### Q-STOR-601 · An admission reads the folded physical total; the screens the total with its deltas
 
-Status: **Decided by the development agent** (the plan's P2 of #68) while building W68-B (2026-12-06); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 Built: `QuotaAdmission` and `CapacityAdmission` of [quota.sql](../../internal/meta/postgres/queries/quota.sql), `Capacity` of
 [capacity.go](../../internal/quota/capacity.go).
 
@@ -13911,8 +13869,8 @@ figure it decided on.
 
 ### Q-STOR-602 · A cache fill is refused at the refusal level before its upstream is asked, artifacts only
 
-Status: **Decided by the development agent** under the plan's P10 and P11 of #68 (accepted with the owner's "#68-O1: Wie du empfohlen hast")
-while building W68-B (2026-12-06); it stands until the owner objects. Built: `AdmitFill` of [capacity.go](../../internal/quota/capacity.go),
+Status: **Decided by the development agent** on 2026-12-06 (accepted with the owner's "#68-O1: Wie du empfohlen hast");
+it stands until the owner objects. Built: `AdmitFill` of [capacity.go](../../internal/quota/capacity.go),
 the step before the fetch in [artifact.go](../../internal/proxy/artifact.go).
 
 - A client's miss of an artifact of a remote repository asks the guard after the remote's own checks (offline, circuit, negative cache, the
@@ -13926,7 +13884,7 @@ the step before the fetch in [artifact.go](../../internal/proxy/artifact.go).
 
 ### Q-STOR-603 · A sync's look stays `bounded`; a bulk names its storage bound
 
-Status: **Decided by the development agent** while building W68-B (2026-12-06); it stands until the owner objects. Built: `syncCheck` of
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects. Built: `syncCheck` of
 [sync.go](../../internal/remotecuration/queue/sync.go), `expand` of [bulk.go](../../internal/remotecuration/queue/bulk.go).
 
 | Option | What it means | For | Against |
@@ -13939,7 +13897,7 @@ Status: **Decided by the development agent** while building W68-B (2026-12-06); 
 
 ### Q-STOR-604 · quota-watch records the guard's state in its own system_state key
 
-Status: **Decided by the development agent** while building W68-B (2026-12-06); it stands until the owner objects. Built:
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects. Built:
 [watch_capacity.go](../../internal/quota/watch_capacity.go).
 
 The guard's transitions are recorded once per transition by a swap of the `system_state` key `storage_capacity_state` (`warning`, `limit`
@@ -13950,7 +13908,7 @@ records the transition from the restored state, as for the quotas.
 
 ### Q-STOR-605 · The administrators' notice is its own line above the content
 
-Status: **Decided by the development agent** under the plan's P16 of #68 while building W68-B (2026-12-06); it stands until the owner
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner
 objects. Built: [capacity-notice.ts](../../web/src/app/shared/capacity-notice.ts).
 
 - Shown to a holder of `settings:read` (the instance's administrators and auditors), on every screen of the main area, while the guard is
@@ -14152,7 +14110,7 @@ Status: **Decided by the development agent on 2026-12-09** — selected from the
 | (a) A session with a recent sign-in; every token `403 session_required` (chosen) | R-AUTH-011's rule for an act that mints a long-lived credential | A leaked, narrow or CI token mints no permanent public credential (R-AUTH-027) | A pipeline cannot make a link |
 | (b) Every credential, the link derived from its token | The link ends with the token that made it | Pipelines make links | A CI token's link would live minutes; a personal token's link ends with a token the publisher rotates |
 
-**Choice:** (a). **Applied in the spec:** R-STOR-112, R-API-088, R-UI-278; closes H-2513 with Q-STOR-645 and Q-STOR-646.
+**Choice:** (a). **Applied in the spec:** R-STOR-112, R-API-088, R-UI-278; Q-STOR-645 and Q-STOR-646 belong to it.
 
 ### Q-STOR-645 · A link opens only while its creator may deploy to its path
 
@@ -14179,7 +14137,7 @@ Status: **Decided by the development agent on 2026-12-09** — selected from the
 |---|---|---|---|
 | (a) The creator, through a session with a recent sign-in, with the creation's rights now; `POST …/links/{linkId}/reveal` (chosen) | Another who may manage the link lists and revokes it | One credential no longer collects the links of every publisher | Another publisher makes a link of their own |
 | (b) The creator and the project's Owners | An Owner recovers a departed publisher's link | | That link stops by Q-STOR-645 anyway |
-| (c) Every holder of `deploy` (built until 2026-12-09) | | | The gap H-2513 |
+| (c) Every holder of `deploy` | | | One credential collects the links of every publisher |
 
 **Choice:** (a). `GET …/links/{linkId}` never returns the link. **Applied in the spec:** R-STOR-112, R-API-088, R-UI-278.
 
@@ -14230,7 +14188,7 @@ gives a `packages` replica 18 GiB of budget (`spool.sizeLimit` 20Gi minus `spool
 
 **Applied in the spec:** R-STOR-114, H-2926.
 
-**Revisited on 2026-12-11:** a fill larger than one part takes option (d)
+A fill larger than one part takes option (d)
 ([Q-STOR-711](#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is), R-STOR-118, built); (b) stays for a fill
 of at most one part and for an upload.
 
@@ -14321,9 +14279,9 @@ renders the four as `BLOB_UPLOAD_UNKNOWN`, `BLOB_UPLOAD_INVALID`, `DIGEST_INVALI
 
 Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
 
-Context: a staged fill holds one part of the spool (Q-STOR-711), so the spool's budget no longer bounds how many large fills run at once:
-256 fetch slots of a replica did, each fill up to its remote's limit (a Hugging Face remote 50 GB), and nothing bounded what one caller
-started ([upload-sessions.md](../security/upload-sessions.md#a-remotes-fill), H-3171 until it was closed by this decision).
+Context: a staged fill holds one part of the spool (Q-STOR-711), so the spool's budget does not bound how many large fills run at once:
+256 fetch slots of a replica would, each fill up to its remote's limit (a Hugging Face remote 50 GB), and nothing would bound what one
+caller starts ([upload-sessions.md](../security/upload-sessions.md#a-remotes-fill)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14354,7 +14312,7 @@ unless a job built an index into it.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The merged view for a virtual repository of a format whose protocol is `/files/` (chosen) | The union of the members' folders, each name from the member that serves it, `resolvedFrom` per entry, the members' grants, patterns and unlisted settings applied | What the address serves is what the folder shows; a file listed is a file served | One query per readable member and page (at most `repositories.max_virtual_members`, 100) |
-| (b) The merged view for every virtual repository | One rule | — | Through `/files/` a virtual repository of another format serves none of its members' files (H-3234): it would list files it does not serve |
+| (b) The merged view for every virtual repository | One rule | — | Through `/files/` a virtual repository of another format serves none of its members' files: it would list files it does not serve |
 | (c) No listing; the members are links | Nothing to build | — | A generic virtual address shows nothing of what it serves |
 
 **Choice:** (a). The cursor is the last path; each page asks every readable member for the paths after it, at most the page's size each,
@@ -14367,8 +14325,7 @@ Q-GENERIC-31. Code: `mergedChildren`, `mergePages` and `openMergedCursor` of [ch
 ### Q-STOR-740 · A promotion is the copy of a version, whose closure the format names
 
 Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. The owner
-placed it in M8 on 2026-12-12 ([decisions.md](../projektplan/decisions.md#2026-12-12--promotion-is-built-with-m8s-copy-and-move)): packages
-M8-P3 and M8-4 of [m8-plan.md](../projektplan/plans/m8-plan.md).
+placed it in M8 on 2026-12-12 ([decisions.md](../projektplan/decisions.md#2026-12-12--promotion-is-built-with-m8s-copy-and-move)).
 
 Context: the catalog's promotion (PKG-DOCKER-032) copies an image with its tags between repositories; [api-and-ui.md](api-and-ui.md)
 R-API-036 reserved an OCI route for it. R-STOR-019 copies paths and is not built. An OCI tag's only item is its tag item [V,
@@ -14538,7 +14495,7 @@ format's own retention (OCI's sweeps, Maven's superseded builds, Debian's housek
 
 | Option | For | Against |
 |---|---|---|
-| (a) A person's removal and a cleanup rule's, in a local repository of a format that is not system-only, while the trash can is enabled (chosen) | The two accidents it is for: a wrong delete and a rule wider than meant (H-2579) | A rule's removal frees physical storage only after the retention |
+| (a) A person's removal and a cleanup rule's, in a local repository of a format that is not system-only, while the trash can is enabled (chosen) | The two accidents it is for: a wrong delete and a rule wider than meant | A rule's removal frees physical storage only after the retention |
 | (b) Every removal in a local repository | One rule | A format's own sweep fills the trash with what it removes by design; restoring it restores garbage |
 | (c) A person's removal only | A rule frees storage at once | A rule's mistake is the one that removes many versions at once |
 
@@ -14546,7 +14503,7 @@ format's own retention (OCI's sweeps, Maven's superseded builds, Debian's housek
 vulnerability and malware databases), a format's own retention, attestations the platform replaces, and a repository's deletion. The item
 store's `DeleteSpec` and `RemoveSpec` carry the decision, which the caller states. A trashed file counts toward no quota (R-STOR-029),
 so a rule frees quota at once. **Rationale:** the trash is for what a person or a person's rule did; what the system removes by its own
-rule it would only bring back to remove again. **Applied in the spec:** R-STOR-018, R-STOR-022, H-2579.
+rule it would only bring back to remove again. **Applied in the spec:** R-STOR-018, R-STOR-022.
 
 ### Q-STOR-746 · An overwrite sends the replaced content to the trash as an entry of its own
 
@@ -14607,7 +14564,7 @@ fourteen items of an image; and a hash is a detail ([api-and-ui.md](api-and-ui.m
 
 - `GET /api/v1/trash-can/items?operationId=` lists an operation's items: its details.
 - A restore re-links each version: the version row's `trashed_at` is cleared where no live row of the version exists, and the format's
-  `OnItemsRestored` runs, so a PyPI version comes back with its yank (H-3260, closed). A unit whose version was published again meanwhile, or whose format's
+  `OnItemsRestored` runs, so a PyPI version comes back with its yank. A unit whose version was published again meanwhile, or whose format's
   restore hook refuses with a code, is skipped with that code.
 - Audit: `artifact.deleted` with `trashed: true` and the operation's id; `artifact.restored` per file; `artifact.purged` per file for a
   person's permanent removal; the expiry's purge is counted by the collection run (`trashPurged`, R-STOR-025).
@@ -14686,7 +14643,7 @@ OCI's and Ollama's rows and Maven's file row are keyed by the path or the digest
 | (c) A push or deploy of the path purges the trashed item first | One owner per path | Puts a purge on the push path |
 
 **Choice:** (a). The kit's purge fails a cascade that names a path holding a live item
-([formattest/store.go](../../internal/formats/formattest/store.go) `Purge`). Since 2026-12-22 OCI and Ollama leave the rows as well while
+([formattest/store.go](../../internal/formats/formattest/store.go) `Purge`). OCI and Ollama leave the rows as well while
 another deletion of the same path lies in the trash can, which a restore can bring back
 ([Q-OLL-81](formats/ollama.md#q-oll-81--a-model-in-the-trash-can-refuses-no-deletion-into-it-and-keeps-its-rows-to-the-last-purge)). **Applied in the spec:** R-STOR-023.
 
@@ -14728,7 +14685,7 @@ format could take versions, but generic's rows would not describe them.
 
 ### Q-STOR-753 · A copy into a format with claims is refused until its shadowing check is built
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built; fulfilled by package M8-2, which built the check with npm's copier
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
 ([Q-STOR-761](#q-stor-761--a-copys-shadowing-check-is-the-publishs-run-once-per-name-before-the-transaction)).
 
 Context: R-STOR-019's shadowing check runs R-REPO-048's probes per (repository, package name) before the operation's transaction. No format
@@ -15132,7 +15089,7 @@ flowchart LR
 
 ### Q-STOR-779 · A signature attachment whose carrier is in the trash counts nowhere until the restore
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built. Closes H-3509 of [signatures.md](signatures.md).
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built.
 
 Context: the trash keeps an item's row, and with it the attachment of a signature file it carries, so that the restore needs no rewrite
 ([signatures.md](signatures.md) Q-SIG-498). Until the purge, a file stayed shown as signed by a signature file in the trash, and a signature
@@ -15160,7 +15117,7 @@ release list of a block ([signatures.md](signatures.md) Q-SIG-424: a trashed rel
 
 ### Q-STOR-780 · A listing of folders alone is a filter of the children listing
 
-Status: **Decided by the development agent** on 2026-12-14 (M8-L2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `FoldersOnly` of [children.go](../../internal/files/children.go), the query `ListChildFoldersDirect` and the filter of
 `ListChildrenRecursive` in [files.sql](../../internal/meta/postgres/queries/files.sql), the index `items_child_folders` of migration
 [00264](../../internal/meta/postgres/migrations/00264_items_child_folders.sql); used by the browse of the copy dialog (R-UI-013).
@@ -15179,7 +15136,7 @@ was there.
 
 ### Q-STOR-782 · A proxy credential file needs `proxy_url`
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `validateObjectStore` of [config/storage.go](../../internal/config/storage.go), `factoryClient` of
 [blob/s3/client.go](../../internal/blob/s3/client.go), the chart's `_validate.tpl`.
 
@@ -15195,7 +15152,7 @@ proxy's password to whatever proxy the environment of the pod names.
 
 ### Q-STOR-783 · A reference counts when the caller may list it and download it now
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-12) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `linkable` of [files/deploy_checksum.go](../../internal/files/deploy_checksum.go).
 
 Context: R-STOR-008 links content for a caller who "can read" a file that holds it. A level admits a fetch by path on an unlisted
@@ -15212,7 +15169,7 @@ signature rule.
 
 ### Q-STOR-784 · Where a deploy by checksum does not apply
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-12) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `checksumMode` of [rawfiles/handler.go](../../internal/api/rawfiles/handler.go), `checkExplicit` and `deployLinked` of
 [files/deploy_checksum.go](../../internal/files/deploy_checksum.go).
 
@@ -15228,7 +15185,7 @@ requests.
 
 ### Q-STOR-785 · The transparent form links only a body of the stored length
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-12) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `deployLinked` of [files/deploy_checksum.go](../../internal/files/deploy_checksum.go).
 
 Context: an upload with `Expect: 100-continue` states its digest and usually its `Content-Length` before the body.
@@ -15242,7 +15199,7 @@ Context: an upload with `Expect: 100-continue` states its digest and usually its
 
 ### Q-STOR-786 · The operator check ends a connection that proves unreachable
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-27) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `noteReach` and `unreachable` of [verify.go](../../internal/blob/verify/verify.go), `verifyExit` of
 [admin_storage.go](../../cmd/quader/admin_storage.go), `TestR_STOR_058_VerifyEndsTheChecksOfAnUnreachableConnection`.
 
@@ -15261,13 +15218,13 @@ per copy. **Applied in the spec:** R-STOR-058.
 
 ### Q-STOR-787 · A format's hook drops the rows of the documents the cache cleanup removes
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-28) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `DocumentRowsDropper` and `Descriptor.DocumentRows` of [formats/remote.go](../../internal/formats/remote.go) and
 [formats.go](../../internal/formats/formats.go), `cleanEntries` of [cleanup.go](../../internal/remotecache/cleanup.go), kit check 34
 ([checks_documents.go](../../internal/formats/formattest/checks_documents.go)), [ADR-551](../decisions.md#adr-551--the-format-contract-gains-the-hook-that-drops-the-rows-of-a-removed-document).
 
 Context: npm, Helm and Debian parse a document at its fill into rows of their own tables; the search, the name lists and the serving read
-them. The task removed the entry and left the rows (H-3627). Only the format knows which rows a document produced and which of them a
+them. The task removed the entry and left the rows. Only the format knows which rows a document produced and which of them a
 stored file still needs.
 
 ```mermaid
@@ -15283,7 +15240,7 @@ sequenceDiagram
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) An optional interface of the remote adapter, called once per batch of at most 500 entries of one repository in the transaction that deletes them, keyed by canonical path and variant; `Descriptor.DocumentRows` states it and kit check 34 holds the two to each other (chosen) | The entries and their rows go together or not at all | One statement per table per batch; the format decides what a stored file still needs; a format that states the rows cannot ship without the hook | A format that writes such rows and states nothing passes the kit: the statement is the format's (H-3650 (closed by FC-47)) |
+| (a) An optional interface of the remote adapter, called once per batch of at most 500 entries of one repository in the transaction that deletes them, keyed by canonical path and variant; `Descriptor.DocumentRows` states it and kit check 34 holds the two to each other (chosen) | The entries and their rows go together or not at all | One statement per table per batch; the format decides what a stored file still needs; a format that states the rows cannot ship without the hook | A format that writes such rows and states nothing passes the kit: the statement is the format's |
 | (b) The same interface called once per entry | — | The simplest signature | Up to 500 calls and statements per batch where one does |
 | (c) The format declares the tables and key columns of its document rows; the platform deletes by key | No code in the format | No hook to forget | A row a stored file still needs (npm's facts of a cached version, Debian's index with a by-hash copy) cannot be told apart by a key |
 | (d) The readers ignore rows whose document is not stored, and a sweep deletes them later | No change to the task | npm's search already joins the entry | Every reader of every format needs the join; the rows stay until the sweep |
@@ -15294,7 +15251,7 @@ repositories (R-REPO-020). **Applied in the spec:** R-STOR-045; [architecture.md
 
 ### Q-STOR-788 · What a format keeps of a removed document's rows
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-28) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `DropDocumentRows` of [npm/remote.go](../../internal/formats/npm/remote.go),
 [helm/remote.go](../../internal/formats/helm/remote.go) and [deb/remote_rows.go](../../internal/formats/deb/remote_rows.go),
 `NPMRemoteDropPackages`, `NPMRemoteDropVersions` and `DebRemoteDropIndexes` of the queries, `usableRelease` of
@@ -15308,7 +15265,7 @@ What the rows mean for a file the remote holds decides what stays.
 | npm | (a) A version whose tarball the remote holds keeps its facts, and its package keeps its record; every other version's facts and a package with no such version go (chosen) | The tarball is served with its integrity while the upstream is unreachable, a later document still marks it removed (R-NPM-026), the provenance check reads its repository (R-SIG-084). The audit still forwards the name (R-NPM-038), and may: the tarball came from that upstream, so the upstream has seen the name from this installation | — |
 | npm | (b) Every row of the package goes | One statement | A cached tarball is served offline without its announced integrity, and a version the upstream removed in between is no longer reported removed |
 | Helm | (a) Every entry of the removed `index.yaml` goes, the revision rises and each chart is announced (chosen) | The remote's index is rendered from the versions it stored (`helm_versions`), which stay with their archives | — |
-| Debian | (a) An index's rows go with its last stored copy: a metadata entry at its plain path under any compression, the by-hash file of the SHA-256 the parse read it by, or a SHA-512 by-hash file of the same bytes ([formats/debian.md](formats/debian.md) Q-DEB-165) (the file part of the task, through the item store's hook); the release records stay (chosen) | Debian's and Ubuntu's archives are read by hash, so a copy is mostly a file; the floor of the anti-rollback rule (R-DEB-019) stays | A package file fetched before a client's next update has no digest to be held to until its gate has the index parsed again (H-3651 (closed by FC-48), closed) |
+| Debian | (a) An index's rows go with its last stored copy: a metadata entry at its plain path under any compression, the by-hash file of the SHA-256 the parse read it by, or a SHA-512 by-hash file of the same bytes ([formats/debian.md](formats/debian.md) Q-DEB-165) (the file part of the task, through the item store's hook); the release records stay (chosen) | Debian's and Ubuntu's archives are read by hash, so a copy is mostly a file; the floor of the anti-rollback rule (R-DEB-019) stays | A package file fetched before a client's next update has no digest to be held to until its gate has the index parsed again |
 | Debian | (b) Only the plain copy's removal drops rows | No change to the file part | A remote that clients read by hash never loses a row |
 | Debian | (c) The rows go with the release document | One copy to watch | An index nobody reads keeps its rows while the suite is used |
 
@@ -15317,12 +15274,12 @@ release again first, since the indexes an old record names may be gone from the 
 
 ### Q-STOR-790 · A run names every version its rule matched and a protection kept, with each protection
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-40) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `eval.Package`, `eval.Files` and `eval.Withheld` of [select.go](../../internal/cleanup/select.go), `keptRows` and
 `candidates` of [run.go](../../internal/cleanup/run.go), `Protected` of [wire_cleanup.go](../../internal/app/wire_cleanup.go),
 migration `00274_cleanup_kept`.
 
-Context: FC-21 left open that no run said why a version stayed. The format's `CleanupProtector` already answered a kind and a detail
+Context: no run said why a version stayed. The format's `CleanupProtector` already answered a kind and a detail
 (ADR-331, ADR-499), and the wiring dropped both to a yes or no. A person who sees `1.0.0` survive a rule cannot tell a dist-tag from the
 latest from their own **Keep**.
 
@@ -15341,7 +15298,7 @@ marked); a run writes at most one kept row per version it evaluates. **Applied i
 
 ### Q-STOR-791 · A withheld version is matched in the order of every version of its package
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-40) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `eval.Withheld` of [select.go](../../internal/cleanup/select.go).
 
 Context: a version a restore's replay withheld (R-HA-054) is not among what the format serves, so the live selection never saw it.
@@ -15363,12 +15320,12 @@ Built: `servingItem` and `servingMember` of [files/properties.go](../../internal
 [files/download.go](../../internal/files/download.go), `TestR_STOR_012_AFilesReadOfAVirtualRepositoryResolvesThroughItsMembers`, the
 integration area `virtual`; through a Bastion, with a remote member's rules and the virtual repository's malware switch,
 `TestR_BAS_013_AFilesReadOfAVirtualRepositoryThroughABastionIsTheCallersOwnRead` of the area `bastion` ([bastion.md](bastion.md) R-BAS-013).
-*Amended on 2026-12-27:* a member's refusal no longer always ends the walk
+A member's refusal does not always end the walk
 ([Q-STOR-21500](#q-stor-21500--the-files-address-of-a-virtual-repository-goes-on-past-a-member-by-the-rule-of-the-formats-address)).
 
 Context: R-STOR-012 says a `/files/` read resolves the item through a virtual repository, and that `/files/` never contacts an upstream.
-`Stat` read the virtual repository's own items, which only a job-built index makes (Q-STOR-180), so a file its members hold was a `404`
-(H-3234). The description and the properties already walked the members (Q-STOR-626). A virtual repository of a format whose protocol is
+`Stat` read the virtual repository's own items, which only a job-built index makes (Q-STOR-180), so a file its members hold was a `404`.
+The description and the properties already walked the members (Q-STOR-626). A virtual repository of a format whose protocol is
 `/files/` is served by its format's route and fills there (Q-ARCH-1172).
 
 ```mermaid
@@ -15399,14 +15356,14 @@ repository's `malware.onlyChecked` is on (Q-MAL-32); the virtual repository's si
 ### Q-STOR-792 · The platform journals every format's removal and restore, and its replay goes through the trash can
 
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
-objects. Closes [H-3665](formats/huggingface.md#r-hf-036--removal-and-the-trash) by the decision that every format journals its
+objects. Every format journals its
 removals and restores. **Built**: [journal.go](../../internal/items/journal.go) (the entries, `Withhold`, `Lift`), the column
 `trash_operations.replay_of` ([00275_trash_replay.sql](../../internal/meta/postgres/migrations/00275_trash_replay.sql)), `RemovalJournal`
 of the format's descriptor ([architecture.md](architecture.md) R-ARCH-008,
 [ADR-569](../decisions.md#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself)), the replay's item store
 (`ReplayContent` of [wire_restore_items.go](../../internal/app/wire_restore_items.go)) and check 9 of the format contract's kit.
 
-Amended on 2026-12-22 by [Q-ARCH-1522](architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too), [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file) and [Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers): Ansible's archives follow this journal; so do npm's ([Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)) Debian's ([Q-DEB-302](formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)), OCI's ([Q-OCI-358](formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)), Ollama's ([Q-OLL-77](formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag)) and NuGet's ([Q-NUGET-259](formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)) since, and `RemovalJournal` is gone ([Q-ARCH-1546](architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)). A cascade is journaled with the removal it follows, and a format's sweep when it asks ([Q-ARCH-1532](architecture.md#q-arch-1532--the-entry-of-a-removal-names-its-cascade-and-a-sweep-asks-for-one)).
+By [Q-ARCH-1522](architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too), [Q-ARCH-1523](architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file) and [Q-ANS-172](formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers): Ansible's archives follow this journal; so do npm's ([Q-NPM-134](formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)) Debian's ([Q-DEB-302](formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)), OCI's ([Q-OCI-358](formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)), Ollama's ([Q-OLL-77](formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag)) and NuGet's ([Q-NUGET-259](formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)) since, and `RemovalJournal` is gone ([Q-ARCH-1546](architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)). A cascade is journaled with the removal it follows, and a format's sweep when it asks ([Q-ARCH-1532](architecture.md#q-arch-1532--the-entry-of-a-removal-names-its-cascade-and-a-sweep-asks-for-one)).
 
 Context: OCI, Ollama, npm, Debian, Ansible and NuGet journal a removal with events of their own; Hugging Face, Helm, PyPI, Maven, Go,
 Terraform and generic journaled none, so a restore from before a removal served the removed content again. A format's removal leaves rows of
@@ -15450,14 +15407,14 @@ move's removal of its source is journaled on its `artifact.moved`.
 
 ### Q-STOR-797 · How a version arrived is stored on its row when the version is written
 
-Status: **Decided by the development agent** on 2026-12-14 (SW-6b), its choice moved from (a) to (b) on 2026-12-15 —
+Status: **Decided by the development agent** on 2026-12-14 —
 selected from the options below; it stands until the owner objects. Built: `package_versions.arrived_by`
 ([00283_version_arrival.sql](../../internal/meta/postgres/migrations/00283_version_arrival.sql)), written by `InsertPackageVersion` of
 [packages.sql](../../internal/meta/postgres/queries/packages.sql) and read by `PackageViewVersions` of
 [package_view.sql](../../internal/meta/postgres/queries/package_view.sql) and `arrivalOf` of
 [view/service.go](../../internal/packages/view/service.go); unit `TestR_API_029_EachHolderSaysHowTheVersionArrivedThere`, integration
 `TestR_API_029_AVersionCopiedOrMovedBetweenLocalRepositoriesReadsCopied` (area `packages`) and
-`TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong` (area `ansibleremote`). Closes H-3680.
+`TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstreamsSignaturesAlong` (area `ansibleremote`).
 
 Context: an image's date reads Pushed, Copied or Fetched by how it came to each repository (api-and-ui.md Q-UI-2140). The read had
 derived it: a remote's row `fetch`, a local repository's row whose lead item carries an upstream address `copy`, else `upload`. A copy
@@ -15494,7 +15451,7 @@ Built: `MarksOfItems` of [cleanup/marks.go](../../internal/cleanup/marks.go), `v
 [cleanup_api.go](../../internal/api/v1/cleanup_api.go), `VersionIDs` of a holder and `ShownID` of a list's entry in
 [view/model.go](../../internal/packages/view/model.go); unit `TestR_STOR_041_AVersionsReadCarriesEachRepositorysMark`,
 `TestR_STOR_041_AGenericFilesReadAndItsFolderCarryItsMark`, `TestR_STOR_041_EachHolderNamesTheRowsWhoseMarksAreItsOwn`, integration
-`TestR_STOR_040_DeleteRulesTimesAndTheGate` (area `cleanup`). Closes H-2580 and api-and-ui.md H-2584.
+`TestR_STOR_040_DeleteRulesTimesAndTheGate` (area `cleanup`).
 
 Context: a rule marks a row of `package_versions` in one repository, or a file of a format without versions (R-STOR-039). A version's
 read described it by its oldest row and named that row's mark alone; a file's read named none.
@@ -15516,7 +15473,7 @@ of a remote tag; the version page reads and edits its properties as a local vers
 [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts)); component test "a remote repository's cached tag
 shows its manifest's properties and the mark a rule set on it" of
 [package-version.spec.ts](../../web/src/app/features/packages/package-version.spec.ts), integration
-`TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags` (`files[0].lead`). Closes H-2811.
+`TestR_STOR_039_ARuleCleansARemoteOCIRepositorysCachedTags` (`files[0].lead`).
 
 Context: a version's properties are its lead item's (Q-STOR-621). A remote repository's image tag (an Ollama model's tag too) is a cache
 entry with no version row and so had no lead item: its version page offered no properties, while its one file, the item of the manifest
@@ -15573,7 +15530,7 @@ Extended on 2026-12-15 by Q-STOR-801: a move's `artifact.moved` carries the over
 ### Q-STOR-801 · A move journals its source's removal on its own artifact.moved
 
 Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
-objects. Closes H-3692. **Built**: `MoveEntry` and `replayMove` of
+objects. **Built**: `MoveEntry` and `replayMove` of
 [journal.go](../../internal/items/journal.go), `moveSources` and `linkUnit` of [copy.go](../../internal/items/copy.go).
 
 Context: a move removes its source for good with the reason `move` and records `artifact.moved`, no `artifact.deleted` (Q-STOR-743). That
@@ -15634,7 +15591,7 @@ Status: **Decided by the development agent** on 2026-12-15 — selected from the
 Built: `CleanupMarksOfItems` and `CleanupMarksOfVersions` of [cleanup.sql](../../internal/meta/postgres/queries/cleanup.sql), `MarksOfItems`
 of [cleanup/marks.go](../../internal/cleanup/marks.go), `itemCleanup` and `childrenCleanup` of
 [cleanup_api.go](../../internal/api/v1/cleanup_api.go); unit `TestR_STOR_041_AFileOfAPackageVersionCarriesItsVersionsMark`, integration
-`TestR_STOR_041_PreviewMarkKeepExecute` (area `cleanup`). Closes api-and-ui.md H-3689.
+`TestR_STOR_041_PreviewMarkKeepExecute` (area `cleanup`).
 
 Context: a rule of a format with versions marks the version's row, and the execution deletes its files with it; a file's read and a
 folder's rows read only marks of files, so an npm tarball under **Files** showed none. A mark's read named no repository, so the UI
@@ -15686,7 +15643,7 @@ name no unit.
 ### Q-STOR-805 · A version too large for one entry is journaled in parts that the replay withholds together
 
 Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
-objects. Closes H-3672. **Built**: `cutWithin`, `filesSum`, `partOf` and `decodeEntry` of [journal.go](../../internal/items/journal.go),
+objects. **Built**: `cutWithin`, `filesSum`, `partOf` and `decodeEntry` of [journal.go](../../internal/items/journal.go),
 the replayer's groups of [parts.go](../../internal/journal/replay/parts.go)
 ([backup-and-restore.md](backup-and-restore.md#q-bak-138--the-replay-applies-an-entry-cut-into-parts-once-it-holds-every-part) Q-BAK-138);
 unit `TestR_STOR_022_AVersionCutIntoPartsIsReplayedWhole`, `TestR_STOR_023_AnEntryIsBoundedByTheBytesItIsWrittenWith`.
@@ -16023,8 +15980,8 @@ Context: the kit's check 17 holds each format's answer to the sentence of Q-STOR
 Status: **Decided by the development agent on 2026-12-21** (on the owner's word that long downloads must be taken up
 again "ohne viel Verlust") — selected from the options below; it stands until the owner objects.
 
-Context: a staged fill cut by a rollout, a killed replica or a pre-emption was aborted, and the next one fetched from the first byte. The
-owner's installation rolls out several times a day and downloads models of 30 GB and more.
+Context: a staged fill cut by a rollout, a killed replica or a pre-emption was aborted, and the next one fetched from the first byte. An
+installation may roll out several times a day and download models of 30 GB and more.
 
 | Option | For | Against |
 |---|---|---|
@@ -16036,7 +15993,7 @@ owner's installation rolls out several times a day and downloads models of 30 GB
 that the bytes are of the same file. Of two stages of one item (the flight lock was bypassed) the one with more bytes is continued, the
 other ages out. The next fill needs no job state: it finds the stage by the repository and the path.
 
-**Applied in the spec:** R-STOR-118; H-3144 closed.
+**Applied in the spec:** R-STOR-118.
 
 ### Q-STOR-852 · A stage waits 20 hours from its first byte
 
@@ -16119,7 +16076,7 @@ which S3 cannot read.
 | (c) Stream to the client from the first byte and drop the stage | R-REPO-078 rule 1 as it was | A client's request throws away a background download of any size |
 
 **Choice:** (a). **Rationale:** the wait is the time of the rest. A client that resumes with a `Range` behind the staged bytes reads them as
-they arrive since 2026-12-28 ([Q-REPO-77140](repositories-and-proxy.md#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)).
+they arrive ([Q-REPO-77140](repositories-and-proxy.md#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)).
 **Applied in the spec:** R-STOR-118; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-078 rule 1.
 
 ### Q-STOR-857 · The item store tells a hook what another file still holds
@@ -16160,7 +16117,7 @@ the trash can of the whole installation was not emptied. On the other side a ver
 | (b) Each format asks for the version's state first and deletes the old row itself | The writer stays strict | The same lines in every format whose versions have several files |
 | (c) The purge skips a deletion that fails and goes on | One format's fault stops no other | The files of that deletion stay for ever, and the fault with them |
 
-**Choice:** (a). **Applied in the spec:** R-STOR-022. Since 2026-12-22 the purge also does (c), told to the administrators and tried again
+**Choice:** (a). **Applied in the spec:** R-STOR-022. The purge also does (c), told to the administrators and tried again
 ([Q-STOR-859](#q-stor-859--a-deletion-that-cannot-be-purged-waits-and-the-others-go)).
 
 ### Q-STOR-859 · A deletion that cannot be purged waits, and the others go
@@ -16480,11 +16437,10 @@ Context: a client could set `npm.deprecated` with an invisible character in it, 
 [H-5044](../security/item-properties.md#h-5044--a-key-in-letters-of-another-script-can-look-like-one-of-quaders). A stored key is
 grouped under **Set by Quader** only by its exact bytes, so a look-alike never stands there. **Applied in the spec:** R-STOR-020.
 
-**Amended on 2026-12-25: a removal takes a stored key as it stands.** The rule also refused the removal of a key
-stored before it. A read by `keys`, a `null` in the patch and `DELETE` now name such a key by its exact bytes (`checkStoredKey`); a key
+**A removal takes a stored key as it stands.** A read by `keys`, a `null` in the patch and `DELETE` now name such a key by its exact bytes (`checkStoredKey`); a key
 spelled as Quader or a format writes it stays `422 reserved_property`. Unit `TestR_STOR_020_ARemovalTakesAStoredKeyAsItStands`.
 
-**Amended on 2026-12-31: the set comes from what Unicode calls invisible, not from three categories.** Characters
+**The set comes from what Unicode calls invisible, not from three categories.** Characters
 outside Cf, Zl and Zp are drawn as nothing too, and every space reads like the plain one.
 
 | Refused besides Cf, Zl and Zp | Why |
@@ -16750,10 +16706,10 @@ options below; it stands until the owner objects.
 **Built:** `formats.PropertyUnread` and `untrusted.UnreadCode`; the marks of PyPI
 ([remote_fill.go](../../internal/formats/pypi/remote_fill.go)), Maven ([remote_fill.go](../../internal/formats/maven/remote_fill.go)),
 npm ([describe.go](../../internal/formatdata/npm/describe.go)) and Debian ([remote_fill.go](../../internal/formats/deb/remote_fill.go)),
-beside those of pub and RubyGems, and since 2026-12-26 of apk
+beside those of pub and RubyGems, of apk
 ([Q-APK-16631](formats/alpine.md#q-apk-16631--a-fetched-package-an-upload-would-refuse-for-its-entry-is-served-and-marked-and-its-texts-are-not-kept))
-and of RPM ([Q-RPM-20110](formats/rpm.md#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked)),
-since 2026-12-27 of Cargo ([Q-CARGO-20420](formats/cargo.md#q-cargo-20420--a-remotes-crate-is-described-by-its-own-cargotoml-and-readme-read-once-at-the-fill))
+of RPM ([Q-RPM-20110](formats/rpm.md#q-rpm-20110--a-cached-package-whose-header-does-not-read-is-stored-and-marked)),
+of Cargo ([Q-CARGO-20420](formats/cargo.md#q-cargo-20420--a-remotes-crate-is-described-by-its-own-cargotoml-and-readme-read-once-at-the-fill))
 and of Composer ([Q-COMPOSER-7451](formats/composer.md#q-composer-7451--a-remote-marks-an-archive-quaders-reader-refuses-not-one-whose-composerjson-says-something-else));
 `refuseUnread` of
 [formathost/copy.go](../../internal/formathost/copy.go); Conan's own check answers the same code. Tests: unit
@@ -16945,7 +16901,7 @@ had a share per caller; a spooled fetch had none.
 |---|---|---|
 | (a) Leave it, and write the gap down | Nothing to build | One caller can hold a replica's whole spool |
 | (b) A faster minimum pace for a reader | A file is let go sooner | It cuts real clients on slow lines, and the first client keeps the old pace |
-| (c) After the commit a reader goes on from the stored blob | A reader holds the spool no longer than the fetch | Two sources in one answer; the first client holds the file as before. Built since for a staged file: its window ends when the file is stored (Q-REPO-77150) |
+| (c) After the commit a reader goes on from the stored blob | A reader holds the spool no longer than the fetch | Two sources in one answer; the first client holds the file as before. Built for a staged file: its window ends when the file is stored (Q-REPO-77150) |
 | (d) A caller's share covers what it fetches and reads (chosen) | Bounds the first client and the reader alike, with the setting uploads have; a reader beyond it loses only the early bytes | Several callers together still fill a spool ([H-14](#h-14--one-principal-holds-its-share-of-every-replicas-spool-and-many-principals-together-the-whole)); anonymous clients behind one address share one share |
 | (e) No client paces a fetch: the first client reads the arriving file as every other, and (c) | The spool is held for the upstream's transfer alone | It replaces the first client's stream; the first half is built since, for a spooled file ([Q-REPO-31350](repositories-and-proxy.md#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)) |
 | (f) Under pressure the spool lets go of files only readers hold | Unnoticed without pressure | Cuts answers in the middle; does nothing about the first client |
@@ -17086,7 +17042,7 @@ counted as fetched, and the version was copied without it.
 ### Q-STOR-21880 · A copy's job repeats no failed fetch
 
 Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
-owner objects. **Built** as it was: a failed fetch is a unit's refusal, and the job succeeds with it in its result.
+owner objects. **Built**: a failed fetch is a unit's refusal, and the job succeeds with it in its result.
 
 Context: a fetch failure now says whether another copy can help, so a job could act on it.
 
@@ -17486,7 +17442,7 @@ What a copy hands on:
 
 | Option | For | Against |
 |---|---|---|
-| (a) The target path of the first file of the name's first unit, the same way (chosen) | One rule for both; a format with such indexes that starts to take copies is asked as for an upload | No such format took a copy on the day of the decision; Conda does since GAP-60 ([Q-CONDA-60770](formats/conda.md#q-conda-60770--a-copy-is-an-upload-by-another-road-the-files-rows-are-copied-in-the-database-and-its-shards-memory-is-taken-at-once-or-not-at-all)) |
+| (a) The target path of the first file of the name's first unit, the same way (chosen) | One rule for both; a format with such indexes that starts to take copies is asked as for an upload | Conda is such a format ([Q-CONDA-60770](formats/conda.md#q-conda-60770--a-copy-is-an-upload-by-another-road-the-files-rows-are-copied-in-the-database-and-its-shards-memory-is-taken-at-once-or-not-at-all)) |
 | (b) No path until a format needs it | Less to read now | What a copy is compared with then differs from a publish until somebody notices |
 
 **Choice:** both (a). A configuration change hands on the path of the first file the local member holds of each name
@@ -17853,11 +17809,11 @@ bounds is `keyTexts` of [keytexts_test.go](../../test/integration/conventions/ke
 Anyone who can read the bucket prefix reads every blob of every repository; anyone who can write
 it can replace content. Quader detects replacement only on full streamed downloads (R-STOR-013)
 and in the scrub (R-STOR-027): ranged downloads and presigned redirects deliver whatever the
-bucket holds, and between two scrub passes altered content can be served this way. There is no
-client-side encryption and no object signature. Live today for every installation; the exposure
+bucket holds, and between two scrub passes altered content can be served this way. Live on every plain connection, which has no
+client-side encryption and no object signature; the exposure
 is the set of principals with access to the bucket, which Quader cannot see. Mitigations are
 operational: least-privilege bucket policy, no other principals on the prefix, S3 Object Lock or
-versioning to make replacement detectable and reversible. An encrypted connection (R-STOR-075, built) narrows it for
+versioning to make replacement detectable and reversible. An encrypted connection (R-STOR-075) narrows it for
 that connection: its readers see ciphertext under keyed names, and a replaced
 object fails authentication on every read, ranged ones included (R-STOR-082); what stays is on the pages
 [stored-content-format.md](../security/stored-content-format.md) and
@@ -17914,22 +17870,20 @@ store regains.
 ### H-2820 · A checksum file read through a Bastion reaches the main installation every time
 
 Component: the checksum files of `/files/` (R-STOR-010) through a Bastion ([bastion.md](bastion.md) R-BAS-058). Subject: a build that
-fetches `<file>.sha1` after each download of a generic repository a Bastion distributes. Live since the checksum files are built. The answer is Quader's rendering of the blob row and carries no content address, so the Bastion keeps nothing and forwards
+fetches `<file>.sha1` after each download of a generic repository a Bastion distributes. Live. The answer is Quader's rendering of the blob row and carries no content address, so the Bastion keeps nothing and forwards
 every such read; the file itself it serves from its cache. What makes it real: many builds behind a Bastion that fetch the checksum files
 of a large file set; each read is some 100 bytes and one decision on the main installation. Not measured.
 
 ### H-2926 · A fill holds the whole file in the spool of the replica that fetches it
 
-Component: the spool (R-STOR-004, R-STOR-114). Subject: an operator who offers remotes of large files. Live, since R-STOR-118 was built,
-only for a fill the stager does not take: a fill of at most one part, a fill whose format's hook reads the body (a Debian package file of
-hundreds of MB, an RPM package its upstream's metadata do not list yet, NuGet, Ansible and Terraform archives, OCI manifests; ADR-392), and
+Component: the spool (R-STOR-004, R-STOR-114). Subject: an operator who offers remotes of large files. Live
+only for a fill the stager (R-STOR-118) does not take: a fill of at most one part, a fill whose format's hook reads the body (a Debian package
+file of hundreds of MB, an RPM package its upstream's metadata do not list yet, NuGet, Ansible and Terraform archives, OCI manifests; ADR-392), and
 every fill of a replica built without the upload sessions. Such a fill is spooled whole before it is verified and committed, so the spool of
 each `packages` replica and of each worker must hold the largest artifact a remote may fetch times the fills that run at once (the chart's
-budgets: 18 GiB and 3 GiB). A fill larger than the whole budget is refused at once and for good, naming the value to raise (R-STOR-114,
-built); one that fits the budget but not what other fills leave of it waits (`503`, a mirror pass's spool wait). What makes it real: a
-Hugging Face remote with its default limit of 50 GB on the chart's defaults ([formats/huggingface.md](formats/huggingface.md) R-HF-011),
-before R-STOR-118 staged it. Closed when no fill passes through the spool whole (Q-STOR-701 option (d)); R-STOR-118 takes that way for every
-fill larger than one part that no fill hook reads first.
+budgets: 18 GiB and 3 GiB). A fill larger than the whole budget is refused at once and for good, naming the value to raise (R-STOR-114); one that fits the budget but not what other fills leave of it waits (`503`, a mirror pass's spool wait). What makes it real: many
+clients that fetch such packages of hundreds of MB through one replica at once. It closes when no fill passes through the spool whole
+(Q-STOR-701 option (d)); R-STOR-118 takes that way for every fill larger than one part that no fill hook reads first.
 
 ### H-3170 · A Hugging Face file in git above one part is refused when the part size is lowered
 
@@ -17938,7 +17892,7 @@ Component: the staged fill (R-STOR-118) and the Hugging Face fill hook (`Inspect
 Dormant on the default of 16 MiB. The format's hook says it reads size and digests alone (ADR-392), so a fill above one part is staged
 and the hook sees no content. A file in git (not LFS) is checked by its git blob SHA-1, which the hook computes over the content; a staged one has
 no content at hand, and its fill is refused with 502. The Hub's documentation puts a file above 10 MB into LFS (not checked against the Hub
-here), so only a part size between 5 MiB and 10 MiB makes it real. Closed when the staged fill computes the git blob digest in its one
+here), so only a part size between 5 MiB and 10 MiB makes it real. It closes when the staged fill computes the git blob digest in its one
 pass, or the hook tells a file in git from an LFS file before the fetch.
 
 ### H-4704 · A file stored again after its deletion stays in the trash can after a restore
@@ -17967,5 +17921,5 @@ the upload is complete, which needs another staging layout (Q-STOR-851 option (c
 
 Component: the staged fill (R-STOR-118, `stageFacts` of [resume.go](../../internal/proxy/resume.go)). Subject: a remote whose upstream sends
 a large file without a length, with a content coding, with `Accept-Ranges: none`, or without a strong `ETag`, a strong `Last-Modified` or
-a digest the format knows. **Live** for such an upstream. A cut costs the whole transfer, as before; nothing wrong is stored. It closes for
+a digest the format knows. **Live** for such an upstream. A cut costs the whole transfer; nothing wrong is stored. It closes for
 an upstream that sends one of them.
