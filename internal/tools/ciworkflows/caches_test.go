@@ -733,7 +733,7 @@ func isGoBuildCache(s step) bool { return s.Uses == "./.github/actions/go-build-
 
 // The lint and GoSec jobs restore the build cache after the module cache and before golangci-lint runs; only the lint saves, after
 // its make lint, also after findings, and only when its own restore ran and found no entry of the day. No other job uses the cache,
-// so an entry of the day stays one (about 0.8 GB zstd, test-cost.md section 50).
+// so an entry of the day stays one (about 0.8 GB zstd).
 func TestTheLintJobsShareOneGoBuildCacheOfTheDay(t *testing.T) {
 	t.Parallel()
 	targets := map[string]string{"release.yml/lint": "make lint", "release.yml/gosec": "make gosec"}

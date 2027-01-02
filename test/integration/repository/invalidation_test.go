@@ -122,7 +122,7 @@ func (e *env) createdAt(id int64) time.Time {
 // TestInvalidationAtScale holds what the shape of an invalidation decides (Q-REPO-481): the call is one insert and one count and
 // touches no entry, every replica finds every cached package invalid without a query, and the fold expires them in batches. It
 // does so with 2,000 entries and a fold batch of 250, eight batches, in about a second. The million of R-REPO-045's criterion
-// and its one second are a measurement, run once and written down (docs/developer/test-cost.md, "Measurements"): with
+// and its one second are a measurement, run once and written down (docs/developer/test-cost.md, "Measurements of the product"): with
 // QUADER_TEST_INVALIDATION_ENTRIES=1000000 the test seeds that many, folds with the product's batch and fails when the call
 // takes a second or more. As a test the million cost 74 s of seeding and up to 207 s of fold on a loaded host, where the fold
 // met the statement timeout (2026-11-23).

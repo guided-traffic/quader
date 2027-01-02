@@ -9,8 +9,8 @@ import (
 )
 
 // nightlyMinutes are the minutes of each lane job of performance.yml, from its first leg's start to its last leg's end, rounded up.
-// The seven formats' jobs (format-terraform, -huggingface, -ollama, -helm, -maven, -pypi, -go) are measured in the nightly 49350391071
-// (2026-12-14); the rest are the longer of the nightlies 47638922542 (2026-12-06) and 48069772257 (2026-12-08). A new lane job writes
+// The seven formats' jobs (format-terraform, -huggingface, -ollama, -helm, -maven, -pypi, -go) are measured in the nightly of
+// 2026-12-14; the rest are the longer of the nightlies of 2026-12-06 and 2026-12-08. A new lane job writes
 // its own here from a nightly or a dispatch of its sets (Q-ARCH-545). docs-search-index is an estimate until its first nightly: the
 // index build took 3.6 to 5.5 minutes in Docker on an M1 Ultra (docs/developer/docs-search.md), plus the model's download and the
 // builds of the indexer and the check. format-rpm's 11 are format-deb's, the leg of the same shape (a fresh cluster, a stub, a client pod
@@ -19,9 +19,9 @@ import (
 // set of one client image of about the same size, format-composer's 8 are format-cargo's with a client image a quarter of its size,
 // format-rubygems' 8 and format-conan's 8 are format-composer's and format-pub's 9 are format-cargo's, each a client image of about the
 // same size, until a nightly writes their own. format-cran's 10 are derived from its set measured on a local kind cluster
-// (docs/developer/test-cost.md section 122) until a nightly writes its own. format-vsx's 7 and format-hex's 7 are measured in the dispatch
-// 51134052561 of 2026-12-22 (6.9 and 6.8 minutes). format-maven's 15
-// are the 14 measured and a minute for sbt's case (SBT-5, docs/developer/test-cost.md section 58) until a nightly writes its own.
+// until a nightly writes its own. format-vsx's 7 and format-hex's 7 are measured in a dispatch
+// of 2026-12-22 (6.9 and 6.8 minutes). format-maven's 15
+// are the 14 measured and a minute for sbt's case until a nightly writes its own.
 var nightlyMinutes = map[string]int{
 	"docs-search-index": 12,
 	"e2e-npm":           150, "e2e-nuget": 110,

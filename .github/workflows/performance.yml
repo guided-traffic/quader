@@ -2557,7 +2557,7 @@ jobs:
   # >>> CRAN-12 format-cran
   # The CRAN set of Test and Release in the nightly (above). Lane 3 (Q-ARCH-431; Q-ARCH-545), the lane that ended first when the set came
   # (215 minutes with format-pub, against 216 of lane 2 and 260 of lane 1): after format-pub, whatever its result. Its minutes in
-  # nightlyMinutes are derived from the set measured on a local kind cluster (docs/developer/test-cost.md), until a nightly writes its own.
+  # nightlyMinutes are derived from the set measured on a local kind cluster, until a nightly writes its own.
   format-cran:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-pub]

@@ -47,14 +47,14 @@ func Transcript(answers []Answer, typed []Typed) string {
 // Run starts cmd and types each answer into its standard input once the command's output, since the previous answer, shows the
 // answer's prompt. An answer typed before its prompt is lost: npm reads each prompt through Node's readline, which reads
 // everything typed so far with the first prompt, takes one line and drops the rest, so an npm that took longer to start than the
-// old fixed pauses waited at "Password: " until its context ended (e2e (npm) of run 50418944804, a login during the Valkey
+// old fixed pauses waited at "Password: " until its context ended (e2e (npm) of 2026-12-19, a login during the Valkey
 // flushes). An answer whose prompt never comes is never typed.
 //
 // Standard input stays open while the command runs (closed after the last answer, it made script end the client while its
 // request was still out, the e2e (npm) leg of 2026-12-13) and is closed when the command has exited; the command's context ends
 // it. cmd has no Stdin of its own; its Stdout and Stderr are the caller's, which Run watches for the prompts. Standard input is an
 // operating-system pipe written by Run, not a reader that exec copies from: exec waits for its copy of a reader to end, and a
-// reader that is never closed kept Wait from returning after the client had exited (e2e (npm) of run 49354245641 sat 53
+// reader that is never closed kept Wait from returning after the client had exited (e2e (npm) of 2026-12-14 sat 53
 // minutes in a login).
 func Run(cmd *exec.Cmd, answers []Answer) ([]Typed, error) {
 	stdin, err := cmd.StdinPipe()

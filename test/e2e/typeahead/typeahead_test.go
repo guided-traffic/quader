@@ -151,8 +151,8 @@ func TestR_NPM_021_AClientThatNeverEndsIsEndedByItsContext(t *testing.T) {
 // A client that starts slowly gets each answer only after it printed that answer's prompt, also when its first prompt comes long
 // after the moment a fixed pause would have typed every answer. The client is the test binary itself (readlineClient), which reads
 // as Node's readline does for npm's prompts: one read of whatever is there, one line of it kept, the rest dropped.
-// Answers typed ahead of the first prompt left the password in the dropped rest, and npm waited at "Password: " (e2e (npm) of run
-// 50418944804). Data: two answers of a few bytes; one process of the test binary, about 0.5 s.
+// Answers typed ahead of the first prompt left the password in the dropped rest, and npm waited at "Password: " (e2e (npm) of
+// 2026-12-19). Data: two answers of a few bytes; one process of the test binary, about 0.5 s.
 func TestR_NPM_021_AnAnswerIsTypedOnlyAfterItsPrompt(t *testing.T) {
 	if os.Getenv(readlineChild) == "1" {
 		readlineClient()
