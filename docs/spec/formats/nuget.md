@@ -3430,6 +3430,8 @@ Acceptance criteria:
   (`TestR_NUGET_041_AnEntryHoldsWhatTheClientsRead`), and `IsLatestVersion` and `IsAbsoluteLatestVersion` over a listed release, a
   listed pre-release, an unlisted higher release and a SemVer 2 version with and without `semVerLevel`
   (`TestR_NUGET_041_TheLatestVersions`).
+- Unit (`nuget`, milliseconds, a feed of a few KiB): one version of a remote whose versions an exposure or the delivery rules narrow
+  states the flags the list gives it (`TestR_NUGET_041_OneVersionHasTheLatestFlagsTheListGivesIt`).
 
 ### R-NUGET-042 · The queries a v2 feed answers
 Priority: **P2** · Covers: PKG-NUGET-004
@@ -3645,7 +3647,8 @@ is not stored is answered as the upstream's failure.
   remote holds within its period, else from the upstream's own entry of that version, `Packages(Id='<id>',Version='<version>')`, one
   request of at most 2 MiB. It is stored as `{lower_id}/.v2/<version>.entry.xml` with the periods of a page, and lists no versions for the
   gone rule. An upstream that has no such entry is read by its feed; one that limits requests, refuses the credential or fails is not. The
-  two latest flags of such an answer are the upstream's, neither for a version only the remote still stores
+  two latest flags of such an answer are the upstream's, neither for a version only the remote still stores; where an exposure or the
+  delivery rules narrow the ID's versions and the upstream states a flag as false, the flags are decided over the feed, as a list's are
   ([Q-NUGET-66240](#q-nuget-66240--one-version-of-a-v2-upstream-is-read-from-its-own-entry-the-feed-only-where-there-is-none)).
 - A package: from the entry's `content src`, kept as the package's URL-map row and asked, as every such row, only on the upstream's
   origin or an extra host ([Q-NUGET-238](#q-nuget-238--a-v2-entrys-package-address-is-judged-by-the-hosts-of-the-remote-as-every-url-map-row));
@@ -9239,6 +9242,11 @@ or not the entry of the ID and the version asked for. It does not follow a rate 
 the feed's requests would only meet again; a page past its period answers then, within `cache.maxStaleSeconds` (R-REPO-029). The
 caller's read, the exposure and the delivery rules are decided before the first request, so a version hidden from the caller is asked of
 nobody. A virtual repository's merge reads its members' feeds (R-NUGET-047).
+
+*Amended on 2027-01-02 (SRF-V2LATESTFLAGS-1):* where an exposure or the delivery rules narrow the ID's versions, a latest flag the
+upstream states as false is decided over the feed, of the versions the request may see (R-NUGET-041). Such a question costs the feed
+beside the entry, and fails where the feed cannot be read; one about a version the upstream states as the latest by both flags costs the
+entry alone. Test: `TestR_NUGET_041_OneVersionHasTheLatestFlagsTheListGivesIt` (unit).
 
 **Applied in the spec:** R-NUGET-045.
 

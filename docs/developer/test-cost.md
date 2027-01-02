@@ -15882,3 +15882,13 @@ Measured on the first development machine (`darwin/arm64`) [V].
 | Unit, `internal/formats/nuget` | `TestR_NUGET_045_TheShadowingProbeReadsAPageThatIsCut`: a page cut at every byte, eight bodies that say nothing | 0.1 s | a page of 2 KB | none measurable |
 
 With 25 formats the same: the feed is NuGet's.
+
+## 1072. What the latest flags of one version in a narrowed repository add (SRF-V2LATESTFLAGS-1, 2027-01-02)
+
+Measured on the first development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget` | `TestR_NUGET_041_OneVersionHasTheLatestFlagsTheListGivesIt`: two ways to narrow, two ways to ask | 0.02 s | the feed of three pages of section 1070 | none measurable |
+
+With 25 formats the same: the flags are NuGet v2's.

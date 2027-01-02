@@ -295,6 +295,77 @@ func TestR_NUGET_045_AFilterThatFixesOneVersionAsksForItsEntry(t *testing.T) {
 	}
 }
 
+// TestR_NUGET_041_OneVersionHasTheLatestFlagsTheListGivesIt: where an endpoint's exposure or the delivery rules narrow the ID's versions, the
+// entry of one version states the latest flags over the versions the request may see, as the list does, by Packages(Id,Version) and by a
+// $filter that fixes the version alike: its tags stay whole, and a version the feed does not name yet is answered. A version the upstream
+// states as the latest is answered by its entry alone.
+func TestR_NUGET_041_OneVersionHasTheLatestFlagsTheListGivesIt(t *testing.T) {
+	const pinned = "1.1.0.entry.xml"
+	flags := func(e map[string]string) string { return e["IsLatestVersion"] + " " + e["IsAbsoluteLatestVersion"] }
+	hosts := map[string]func() (*formattest.Host, *readingRemote){
+		"delivery rules": func() (*formattest.Host, *readingRemote) {
+			return longFeedHost(t, blockVersion("acme.widgets", "2.0.0"))
+		},
+		"an exposure": func() (*formattest.Host, *readingRemote) {
+			h, r := longFeedHost(t)
+			useEndpoint(t, h, &formats.EndpointFacts{Name: "customers", Rules: true, ExposureFingerprint: "fp", Exposure: exposureView{
+				packages: map[string]bool{"acme.widgets": true}, versions: map[string]bool{"1.0.0": true, "1.1.0": true},
+			}})
+			return h, r
+		},
+	}
+	roads := map[string]func(t *testing.T, h *formattest.Host, version string) []map[string]string{
+		"Packages(Id,Version)": func(t *testing.T, h *formattest.Host, version string) []map[string]string {
+			t.Helper()
+			a := get(t, h, http.MethodGet, "v2/Packages(Id='Acme.Widgets',Version='"+version+"')")
+			if a.Code != http.StatusOK {
+				t.Fatalf("%s: %d %s", version, a.Code, a.Body.String())
+			}
+			return readV2(t, a.Body.Bytes()).entries
+		},
+		"a $filter": func(t *testing.T, h *formattest.Host, version string) []map[string]string {
+			return v2Query(t, h, "v2/FindPackagesById()", "id='Acme.Widgets'&$filter="+url.QueryEscape("Version eq '"+version+"'")).entries
+		},
+	}
+	for narrowing, host := range hosts {
+		for road, ask := range roads {
+			t.Run(narrowing+", "+road, func(t *testing.T) {
+				h, r := host()
+				one := ask(t, h, "1.1.0")
+				if got := strings.Join(r.asked, " "); got != pinned+" "+pagesAsked {
+					t.Errorf("asked the upstream %q, want the entry and the feed", got)
+				}
+				old := ask(t, h, "1.0.0")
+				list := v2Query(t, h, "v2/FindPackagesById()", "id='Acme.Widgets'").entries
+				if len(list) != 2 || len(one) != 1 || len(old) != 1 {
+					t.Fatalf("the list %v, 1.1.0 %v, 1.0.0 %v", list, one, old)
+				}
+				if flags(list[0]) != "true true" || flags(one[0]) != flags(list[0]) || flags(old[0]) != flags(list[1]) {
+					t.Errorf("the flags of 1.1.0 and 1.0.0: %q and %q, in the list %q and %q", flags(one[0]), flags(old[0]), flags(list[0]), flags(list[1]))
+				}
+				if one[0]["Tags"] != commandWords(2<<10) {
+					t.Errorf("the tags of 1.1.0: %q", one[0]["Tags"])
+				}
+			})
+		}
+	}
+	for road, ask := range roads {
+		h, r := longFeedHost(t, blockVersion("acme.widgets", "2.0.0"))
+		r.Docs[V2EntryPath("acme.widgets", "1.0.1")] = v2EntryDoc("Acme.Widgets", "1.0.1", nil, false, false)
+		if e := ask(t, h, "1.0.1"); len(e) != 1 || flags(e[0]) != "false false" {
+			t.Errorf("%s of a version the feed does not name yet: %v", road, e)
+		}
+		h, r = longFeedHost(t, blockVersion("acme.widgets", "1.0.0"))
+		if e := ask(t, h, "2.0.0"); len(e) != 1 || flags(e[0]) != "true true" || strings.Join(r.asked, " ") != "2.0.0.entry.xml" {
+			t.Errorf("%s of the upstream's latest: %v, asked %q, want its entry alone", road, e, r.asked)
+		}
+		h, r = longFeedHost(t)
+		if e := ask(t, h, "1.1.0"); len(e) != 1 || flags(e[0]) != "false false" || strings.Join(r.asked, " ") != pinned {
+			t.Errorf("%s where nothing narrows: %v, asked %q, want the entry alone", road, e, r.asked)
+		}
+	}
+}
+
 // TestR_NUGET_045_AnAnswerOfOneVersionCarriesItsTagsWhole: the list of a module of many commands shows each version without the words of
 // its commands; an answer that holds one version alone carries every tag, from the upstream's entry of it, and where that entry cannot be
 // had the shortened ones. The fetch of a package asks for no entry a held page names.

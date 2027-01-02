@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/nuget/odata"
 	"github.com/guided-traffic/quader/internal/formats/nuget/remote"
+	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 )
 
@@ -77,11 +78,17 @@ func (f *Format) v2RemoteVersions(ctx context.Context, rq *formats.Request, lowe
 			return f.v2RemoteVersion(ctx, rq, lowerID, key)
 		}
 	}
-	up, err := f.upstreamVersions(ctx, rq, lowerID)
+	stored, err := storedV2(ctx, rq.Host, rq.RepoRef().ID, lowerID)
 	if err != nil {
 		return nil, err
 	}
-	stored, err := storedV2(ctx, rq.Host, rq.RepoRef().ID, lowerID)
+	return f.v2ListedVersions(ctx, rq, lowerID, stored, nil)
+}
+
+// v2ListedVersions are the versions of lowerID the upstream lists and the remote stores, less those the exposure or the delivery rules take
+// from the request. one is a version of them the upstream's own entry was read of, nil for none: it stands for what the list says of it.
+func (f *Format) v2ListedVersions(ctx context.Context, rq *formats.Request, lowerID string, stored map[string]*rows.V2Entry, one *v2Candidate) ([]v2Candidate, error) {
+	up, err := f.upstreamVersions(ctx, rq, lowerID)
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +103,9 @@ func (f *Format) v2RemoteVersions(ctx context.Context, rq *formats.Request, lowe
 		}
 		seen[v] = true
 		cands = append(cands, c)
+	}
+	if one != nil {
+		add(*one)
 	}
 	for _, v := range up.versions {
 		ver := v.Row.LowerVersion
@@ -117,8 +127,9 @@ func (f *Format) v2RemoteVersions(ctx context.Context, rq *formats.Request, lowe
 
 // v2RemoteVersion are the candidates of a question about the version key of a v2 upstream (Q-NUGET-66240), which v2RemoteVersions decided
 // the caller may see: the upstream's entry of it, completed with what the remote stores, and the other versions the remote stores, which
-// count toward the ID's downloads. The latest flags are the upstream's; a version only the remote still holds has none. What the entry
-// holds stays charged until the request ends, as upstreamVersions'.
+// count toward the ID's downloads. The latest flags are the upstream's; a version only the remote still holds has none. Where an exposure or
+// the delivery rules narrow the ID's versions, a flag the upstream states as false is decided over the versions the request may see, as a
+// list's is (R-NUGET-041), so the candidates are the list's. What the entry holds stays charged until the request ends, as upstreamVersions'.
 func (f *Format) v2RemoteVersion(ctx context.Context, rq *formats.Request, lowerID, key string) ([]v2Candidate, error) {
 	stored, err := storedV2(ctx, rq.Host, rq.RepoRef().ID, lowerID)
 	if err != nil {
@@ -133,10 +144,16 @@ func (f *Format) v2RemoteVersion(ctx context.Context, rq *formats.Request, lower
 		return nil, err
 	}
 	var cands []v2Candidate
+	filter := newDocumentFilter(rq, lowerID)
 	if e != nil {
-		cands = append(cands, v2Candidate{reg: e.version.Row, sha512: e.sha512, latest: &e.latest}.withStored(stored[key]))
+		c := v2Candidate{reg: e.version.Row, sha512: e.sha512}.withStored(stored[key])
+		if filter.filters() && (!e.latest.Latest || !e.latest.Absolute) {
+			return f.v2ListedVersions(ctx, rq, lowerID, stored, &c)
+		}
+		c.latest = &e.latest
+		cands = append(cands, c)
 	}
-	keep := newDocumentFilter(rq, lowerID).keep()
+	keep := filter.keep()
 	for v, st := range stored {
 		if v == key && e != nil || keep != nil && !keep(v) {
 			continue

@@ -273,7 +273,7 @@ larger walk into a 400.
 **A remote and a virtual repository.** A query that names an ID (`v2NamedID`: the key, `id`, or a `$filter` that fixes one) is answered
 from candidates, one per version, by `answerCandidates`, which runs them through the same selection, `$filter`, order and page as a
 local's rows: a remote's are the upstream's versions (`upstreamVersions`: a v2 upstream's feed, a v3 upstream's registration, both
-through the remote engine, so a read fills; `v2RemoteVersion` for one version of a v2 upstream, with the upstream's latest flags) with what the remote stores of a cached version (`storedV2`, `withStored`); a virtual's are
+through the remote engine, so a read fills; `v2RemoteVersion` for one version of a v2 upstream, with the upstream's latest flags, or through `v2ListedVersions` with the list's where the ID is narrowed) with what the remote stores of a cached version (`storedV2`, `withStored`); a virtual's are
 the entries of the merged registration of R-NUGET-017 (`Resolver.Metadata`, variant `registration`). Any other query is a search:
 `v2SearchOf` passes it to a v2 upstream's `Search()` (`v2SearchRequest` writes the query anew below the upstream's root; `askV2Upstream`
 asks again from where the upstream's entries ended, at most `maxV2SearchAsks`, and hides its paging behind the answer's `paged` and
