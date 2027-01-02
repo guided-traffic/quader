@@ -9,7 +9,7 @@ what is open. An item here names a gap only where the plan tracks it as work. Th
 ## 1 · Next, in this order
 
 **No package of the run that closed the gaps is waiting to be built.** The last of it came with v0.443.0 and v0.443.1.
-What is left are measurements and one run of the nightly workflow.
+What is left is one run of the nightly workflow.
 
 1. **The nightly workflow runs once in full.** "HA and Performance (nightly)" (`performance.yml`) is switched off since 2026-12-31
    ([decisions.md](decisions.md#2026-12-31--no-performance-tests-until-the-fixes-of-the-run-have-landed)). It is switched on
@@ -20,19 +20,7 @@ What is left are measurements and one run of the nightly workflow.
    ([Q-VULN-41210](../spec/vulnerability-scanning.md#q-vuln-41210--v-4-is-asserted-as-a-round-trip-and-a-median-and-its-p99-is-recorded)).
    The run also says whether the fuzz job of the stored format gains from a shorter time for shrinking an input
    (SRF-FUZZSHRINK-1).
-2. **The measurements.** Each runs once and its numbers are written down; those that need a quiet host run beside no gate and no
-   builder.
-
-   | Measurement | The question |
-   |---|---|
-   | SRF-VULNTAILSHIFT-1 | The slowest publishes with the vulnerability check took about 2.6 ms until 2026-12-08 and 4.3 ms from 2026-12-17 (the p99 of quiet nights, which is recorded and gates nothing). Both ends are measured on one quiet host |
-   | SRF-CLAMDMEMSLOTS-1 | How much memory `clamd` needs for each scan that runs at the same time, so that its container's limit can follow the setting ([H-5100](../security/malware-scanning.md#h-5100--an-archive-can-need-more-memory-than-clamd-has)) |
-   | SRF-SCANNERLINE-1 | At one file the malware scanner wrote an error of its own to its log and went on. The file is found first, then the cause |
-   | The index of the findings' search | What it costs for each finding written (55 to 95 µs so far), and what a very common search text costs ([H-4379](../security/vulnerability-scanning.md#h-4379--a-search-text-whose-trigrams-every-record-holds-reads-every-such-record)); `fastupdate` is the change to try |
-   | An endpoint's cut of an RPM index | What its two statements cost where a remote holds very many packages |
-   | SRF-RPMMOVEMEASURE-1 | What a change of an RPM repository's folder depth costs in a large repository: the check at the save, the move of the packages, and three cuts at once |
-
-3. **Five small finds.** None of them is begun.
+2. **Six small finds.** None of them is begun.
    - SRF-UISTATESCACHE-1: `make ui-states` fails now and then with a syntax error while it imports `web/init-compiler.js`, where
      the dependency cache is cold. The cause is to be found first.
    - SRF-DEADLOCKCOUNT-1: the test `TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock` counts a deadlock that the
@@ -44,17 +32,22 @@ What is left are measurements and one run of the nightly workflow.
    - The downloads screen says of a gated model that the upstream refused the repository's credentials, and names the missing
      acceptance of its conditions only in the details
      ([R-UI-299](../spec/api-and-ui.md#r-ui-299--a-failed-download-from-a-remote-says-why-with-its-technical-details-on-demand)).
-4. **The list of keys in a backup.** The list, and the restore's check of it, still name retired keys under which nothing is
+   - SRF-CLAMDMEMSLOTS-1: the chart accepts a number of malware scans at a time that the memory limit of `clamd` does not hold, such
+     as 8 with the default 2 GiB ([H-5100](../security/malware-scanning.md#h-5100--an-archive-can-need-more-memory-than-clamd-has),
+     [measured](../developer/malware.md#an-archive-of-many-files-m)). The check stands in `quader.validateMalware` of
+     [_malware.tpl](../../deploy/helm/quader/templates/_malware.tpl) and asks for 1.5 GiB whatever `malware.scanner.slots` is. It is to
+     follow that key: at least the larger of 1.5 GiB and 1 GiB + 192 MiB for each slot.
+3. **The list of keys in a backup.** The list, and the restore's check of it, still name retired keys under which nothing is
    sealed any more; only the keys a restore needs are to be asked for ("KEY-LIST soll in der nächsten Session umgesetzt werden",
    2026-12-23; [R-BAK-003](../spec/backup-and-restore.md#r-bak-003--manifest),
    [R-BAK-020](../spec/backup-and-restore.md#r-bak-020--restore-preconditions)). One question is open: whether the list names
    the active key while nothing is sealed under it.
-5. **Development packages with a published advisory.** `ws`, `js-yaml` and `minimatch` in `web/`, and `cross-spawn` in the lock
+4. **Development packages with a published advisory.** `ws`, `js-yaml` and `minimatch` in `web/`, and `cross-spawn` in the lock
    file at the root, which holds the release tools, are lifted. None of them is in code the product runs. To be decided with it:
    whether `test/e2e/clients`, which holds old reference clients on purpose, counts for the alerts.
-6. **W-42, Microsoft updates for isolated Windows Servers** ([w42-plan.md](plans/w42-plan.md)). It starts on the owner's word
+5. **W-42, Microsoft updates for isolated Windows Servers** ([w42-plan.md](plans/w42-plan.md)). It starts on the owner's word
    alone. The models from Civitai ([civitai-plan.md](plans/civitai-plan.md)) are planned too and not begun.
-7. **Clean-up:** old worktrees and local branches whose work is on `main` are removed.
+6. **Clean-up:** old worktrees and local branches whose work is on `main` are removed.
 
 ## 2 · Open work
 

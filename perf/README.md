@@ -121,6 +121,18 @@ second and third round in an older run's note.
 From 2026-12-30 the gate reads V-4's median; the p99 stands in the note, per round and as the median of the three rounds
 ([Q-VULN-41210](../docs/spec/vulnerability-scanning.md#q-vuln-41210--v-4-is-asserted-as-a-round-trip-and-a-median-and-its-p99-is-recorded)).
 
+The nightlies' p99 of V-4 rose in December 2026, from about 2.6 ms until 2026-12-08 to 4.3 ms from 2026-12-17 (without the first round).
+Both ends were run on 2027-01-02 on a quiet development machine, four times each in turn, a fresh stack for each run:
+
+| | 5df1cd1ed8 | 94c952fd16 |
+|---|---|---|
+| V-4, p99 of the second and third round | 0.92 to 1.22 ms | 0.76 to 1.03 ms |
+| V-4, median | 0.61 to 0.65 ms | 0.49 to 0.50 ms |
+| V-7a | 10.9 to 15.5 ms | 13.5 to 18.4 ms |
+
+V-4's rise did not show there; its median fell by a fifth. So nothing points to the code or the pins of that span, and the runner was not
+tested. V-7a was higher in three of the four pairs, far below its 300 ms.
+
 ## The npm load scripts
 
 [k6/npm.js](k6/npm.js) runs five k6 scenarios one after the other against one `web` pod's listener, from inside the cluster: P-1 (time

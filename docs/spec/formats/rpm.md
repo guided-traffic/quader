@@ -3354,6 +3354,19 @@ endpoint that fills, and every caller on an endpoint with `exposure: all` that d
 state is read once per period since Q-RPM-99. **Applied in the spec:** R-RPM-019, R-RPM-029; [endpoints.md](../endpoints.md)
 R-EP-018.
 
+What the two statements cost, measured on 2027-01-02 on a quiet development machine (PostgreSQL 18.7): two remote
+members that each cache as many packages below the root as below another one, beside 4,000,000 packages of another remote; the median of
+six runs.
+
+| Packages each member caches below the root | `RpmMembersCacheState` | `RpmMembersCached` |
+|---|---|---|
+| 27,000 (EPEL 9's size) | 17 ms | 25 ms |
+| 100,000 | 128 ms | 164 ms |
+| 400,000 | 222 ms | 376 ms |
+
+Up to 27,000 both read the root's own entries of the index `items_live_path`; from 100,000 the planner scanned the table instead. A cut
+of EPEL's size takes seconds (Q-RPM-35381), so neither statement matters to it.
+
 ### Q-RPM-98 · A caller who may not fill a remote member reads the cut on every endpoint
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
@@ -4808,6 +4821,23 @@ The check still reads a line per package under the lock of the repository's row,
 full for the stored file, so it refuses a little before that bound. **Applied in the spec:** R-RPM-002, R-RPM-009, R-RPM-012, R-RPM-013,
 Q-RPM-45.
 
+Measured on 2027-01-02 on a quiet development machine: the depth 2 to 1 in a repository of three folders, with
+synthetic packages of 20 files each, smaller than a distribution's, and an upload every 200 ms beside it.
+
+| | 8,100 packages | 81,000 packages |
+|---|---|---|
+| The save | 42 ms | 195 ms |
+| of it the read of a line per package (median of five, alone) | 10 ms | 79 ms |
+| The move | 0.8 s, 17 batches | 7.7 s, 162 batches |
+| The settings' lock, held in one piece by the save | 21 ms | 173 ms |
+| The repository's row, longest in one piece | 22 ms | 169 ms |
+| A root's row, longest in one piece | 41 ms | 84 ms |
+| The slowest upload beside it | 72 ms | 192 ms |
+| The builds after the move | 0.3 s | 1.5 s |
+
+Of the 40 uploads beside the larger one, 39 were stored and one answered `409`, as an upload that is open during the save does; its body
+was not read.
+
 ### Q-RPM-35381 · A replica runs at most three cuts at a time
 
 Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
@@ -4836,6 +4866,10 @@ full caches and the heap gate, which then answers new requests `503` (R-ARCH-005
 | (e) The cut stored beside its generation | Each is made once for all replicas | A signed generation per endpoint and set, its retention and clean-up (Q-RPM-93 (b)) |
 
 **Choice:** (a). A request that joins a cut takes no turn of its own, and one that ends while it waits gives its place up.
+
+Three cuts at once, measured on 2027-01-02 on a quiet development machine, three roots of 27,000 synthetic packages
+of 20 files each (smaller than EPEL's): 2.0 to 2.1 s each, against 1.9 s for one alone. The heap of the whole process peaked at 317 MiB,
+from 124 MiB before; one cut alone took it from 51 to 152 MiB. Three cuts of roots with a distribution's own metadata were not run.
 
 **What stays by design.** A cut file above an eighth of `cache.rendition_bytes` (32 MiB of the default 256 MiB) is not kept, so a request
 that meets none in flight cuts again; and an entry lives at most an hour, so each replica cuts a root again hourly for each endpoint and set.
