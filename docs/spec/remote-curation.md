@@ -946,7 +946,7 @@ Below `/api/v1/projects/{projectKey}/repositories/{repoKey}` (tag `remote-curati
   within a day, [Q-CUR-306](#q-cur-306--a-failed-download-shows-in-its-versions-row-for-a-day): its row's ID, its time and its failure in
   the list's form of R-CUR-036, [Q-CUR-331](#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does)) and `request` (the open request entry of its subject, R-CUR-015).
   As built, `stored` is `none` or `partial` for a hit and a package and `none` or `whole` for a version, and a stored version's gate
-  verdicts are read from the package API's version view, not repeated in the row; `examination` waits for R2b
+  verdicts are read from the package API's version view, not repeated in the row; so is what an examination stored
   ([Q-CUR-61](#q-cur-61--a-rows-stored-state-is-what-the-repository-holds-the-stored-versions-verdicts-stay-the-version-views)).
   The versions a repository holds are the ones its package screens list: its version rows, and for an OCI remote the tags it lists,
   which are cache entries and no version rows (R-OCI-036,
@@ -1103,8 +1103,8 @@ Acceptance criteria:
 - Integration (area `npm`, `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage`, about 3 s, the stub's corpus): a reader who may
   populate downloads one version, which ends `done` and is charged to the reader (usage row `background_fetches` 1); the reader's `POST`
   of a package answers `403`; the Maintainer's preview of the package answers; the Maintainer's bulk with `maxVersions: 2` queues two
-  rows that end `done`, the newest version among them. The preview's counts of a package (3 versions, size `null`, `sizeUnknown: 3`) wait
-  for the catalogue (R3, Q-CUR-80).
+  rows that end `done`, the newest version among them. The preview of the package with
+  `maxVersions: 2` counts 2 versions with the size `null` and `sizeUnknown: 2`.
 - Unit (`internal/limits`, `TestR_CUR_010_APersonsDownloadOfOneVersionIsChargedToThePerson`, milliseconds): one background download and
   one upstream request of the person's budget key, no request.
 - Unit (`internal/api/v1`, `TestR_CUR_010_AStartChecksWhatItNames`, milliseconds): each refused name, version and section at the preview,
@@ -1463,7 +1463,7 @@ Acceptance criteria:
 ### R-CUR-013 · A probe's background download is a row of the queue
 Priority: **P1** · Covers: quader-only
 
-The owner's decisions of 2026-11-19 (W-25) about the trigger, the platforms, the bound and every format stand
+The owner's decisions of 2026-11-19 about the trigger, the platforms, the bound and every format stand
 ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065). What changes:
 
 - The decision's step 5 inserts a row of origin `probe` (with the probe's files, document and digest, and the caller's ticket) instead of
@@ -1582,7 +1582,7 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
 - **One entry per subject.** The same package (or package and version) asked by several people is one open entry with every asker
   and its count; what clients asked for and the rules refused counts in the entry of the same subject (`refusals`, R-CUR-004), so a
   subject that only clients asked for is an entry with no asker. The list tells them apart: "asked by 3 people", "refused to clients 214
-  times", or both (the owner's addition of the development agent, T-24 item 5).
+  times", or both (an addition of the development agent).
 - **Asking** (`POST delivery-requests`, `{"name", "version"?, "note"?}`): the caller may not set rules and may read the artifact of
   the name and version asked for, decided before the rules, the guard and the upstream are asked: a name he may not read answers `404` like
   a missing one, and `content:metadata-read` alone asks for nothing
@@ -2144,7 +2144,7 @@ remote:
 ```
 
 The installation's keys ([remote_curation.go](../../internal/config/remote_curation.go), [jobs.go](../../internal/config/jobs.go),
-[maintenance.go](../../internal/config/maintenance.go), `docs/developer/configuration.md`; `proxy.downloads.*`, `jobs.workers.downloads` and the schedule of `remote-downloads-dispatch` are read since R4, the rest by their packages). A duration is a
+[maintenance.go](../../internal/config/maintenance.go), `docs/developer/configuration.md`). A duration is a
 duration and not an integer with a unit in its name ([../developer/configuration.md](../developer/configuration.md#adding-a-key)), so the
 catalogue's cache period and call time are `cache_ttl` and `timeout`:
 
@@ -2250,7 +2250,7 @@ of this page changes for it. The protocol research of 2026-11-23 forecast four f
 ### R-CUR-024 · A package's and a version's switch
 Priority: **P1** · Covers: SEC-007
 
-The owner's working paper W-28 (2026-11-25): a switch between allow and block instead of three buttons, at the right and apart from
+The owner's wish of 2026-11-25: a switch between allow and block instead of three buttons, at the right and apart from
 the download; a switch on every version; the row's menu dissolved.
 
 - **What a switch shows.** A version's switch is on when the rules deliver the version (R-CUR-001), off when they do not. A package's
@@ -2366,7 +2366,7 @@ Acceptance criteria:
 ### R-CUR-026 · A range of versions in a package's allow
 Priority: **P1** · Covers: SEC-007
 
-The owner's task (W-28, 2026-11-25): "Es muss möglich sein, nur einfach alle versionen herunterzuladen, sondern alle Versionen ab einer
+The owner's task of 2026-11-25: "Es muss möglich sein, nur einfach alle versionen herunterzuladen, sondern alle Versionen ab einer
 bestimmten Version […] Oder blockieren aller Versionen unterhalb einer bestimten Version ODER oberhalb einer bestimmten Version."
 
 - **The range** ([Q-CUR-220](#q-cur-220--a-range-is-one-optional-pair-of-bounds-of-a-packages-allow)) is an optional part of a `package` rule with the effect `allow`: a lower bound `fromVersion`
@@ -2590,7 +2590,7 @@ Acceptance criteria:
 ### R-CUR-028 · An opened package of the tab Upstream shows its documentation and the facts of its newest version, read through and not stored
 Priority: **P1** · Covers: quader-only
 
-The owner's rule of 2026-11-25 (working paper W-30, G2): "wenn die dafür notwendigen Metainformationen vorhanden sind, soll sie von uns
+The owner's rule of 2026-11-25: "wenn die dafür notwendigen Metainformationen vorhanden sind, soll sie von uns
 verwendet und dargestellt werden. Das gilt immer: Doku die mit zum Format gehört und regelmäßig vorhanden ist, soll auch bei uns umgesetzt
 werden." A person who decides on the tab **Upstream** whether to allow, block or download a package reads its documentation first.
 
@@ -2611,7 +2611,7 @@ werden." A person who decides on the tab **Upstream** whether to allow, block or
   | npm | the README (Markdown); the facts of the version `latest` names; the keywords | the full package document the lookup reads; its top-level `readme` is the latest version's | none beyond the lookup: the lookup hands the README to the catalogue's cache ([Q-CUR-264](#q-cur-264--npms-readme-is-handed-over-by-the-lookup)); the document is bounded by `proxy.catalogue.max_document_bytes` | the README of an older version (the registry keeps the latest's only) |
   | NuGet | the README (Markdown); the newest registration leaf's licence, project address, tags, dependencies per target framework and deprecation | the registration the lookup reads; the README at the address `ReadmeUriTemplate/6.13.0` of the service index names | one request for the README, at most 1 MiB (`discover.MaxReadmeBytes`); the service index is read from the store where the remote holds it | a feed that announces no template has no README to show; a README on a host the repository does not reach is not asked |
   | Ansible Galaxy | a collection's README (the HTML the Galaxy rendered, sanitized as R-ANS-039); the highest version's licence, links and dependencies; the collection's deprecation | the highest version's document the lookup reads for its tags (R-ANS-047); its `docs-blob/` | one request for the docs-blob, at most its 16 MiB bound, read whole for its `collection_readme` (H-2203); a role: one request of its content document | the documentation tree of a version not stored (its plugins' pages come with the stored version, R-ANS-035) |
-  | Debian | the short description of the newest version's rows | the parsed indexes (no request) | none | the long description, the homepage and the relations: the parse of the indexes does not keep them ([Q-CUR-262](#q-cur-262--debian-shows-the-short-description-the-parse-keeps-and-no-more), H-2200) |
+  | Debian | the short description of the newest version's rows | the parsed indexes (no request) | none | the long description, which the parse keeps for the search alone (Q-CUR-269), and the homepage and the relations, which it does not keep ([Q-CUR-262](#q-cur-262--debian-shows-the-short-description-the-parse-keeps-and-no-more), H-2200) |
   | Hugging Face | the model's or the dataset's card (Markdown, its front matter stripped) of the commit the lookup named | the info the lookup read, which names the commit; the card `{org}/{name}/resolve/{commit}/README.md`, a dataset's `datasets/{org}/{name}/resolve/…` | one request for the card, at most 1 MiB (`discover.MaxReadmeBytes`), through the remote's account ([formats/huggingface.md](formats/huggingface.md) R-HF-018) | the facts of R-HF-019 before the remote holds the commit: the lookup reads no card |
   | OCI | nothing beyond today's | — | none | an image carries no README; the catalogue reads no manifest of an image it lists, so the annotations are not read; a chart's README lives in its layer and is not fetched ([Q-CUR-263](#q-cur-263--an-image-shows-no-readme-and-nothing-is-fetched-for-one)) |
 
@@ -3151,8 +3151,8 @@ development agent would offer ranges for npm and NuGet if allow lists grow to hu
 
 **Applied in the spec:** R-CUR-001, R-CUR-006.
 
-**Revisited by [Q-CUR-220](#q-cur-220--a-range-is-one-optional-pair-of-bounds-of-a-packages-allow) (2026-11-25):** the owner asked for "all versions from a certain version" and for blocking "every
-version below or above a certain version" (W-28). A range of two bounds in the format's own order, never a range syntax, is part of a
+**A range** ([Q-CUR-220](#q-cur-220--a-range-is-one-optional-pair-of-bounds-of-a-packages-allow)): the owner asked for "all versions from a certain version" and for blocking "every
+version below or above a certain version". A range of two bounds in the format's own order, never a range syntax, is part of a
 package's allow (R-CUR-026); a `version` rule still names one version.
 
 **Corrected with the contracts package (2026-11-23).** R-CUR-006 named NuGet's canon "its normalized version". R-NUGET-003's normalized
@@ -3529,7 +3529,7 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-CUR-26 · A stored version the rules do not deliver is listed, marked, with no install command
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. R-API-081 is the
-owner's decision of 2026-11-19 (W-24, "Option A": what was fetched is listed, every cell true); it stands.
+owner's decision of 2026-11-19 ("Option A": what was fetched is listed, every cell true); it stands.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3574,7 +3574,7 @@ remote lists what was fetched) describe what a package client and the package li
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The catalogue is a management API surface for a person; every protocol route and the package list keep their answers, filtered by the rules (chosen) | R-CUR-007, R-CUR-009 | A client's resolution never depends on an upstream's search; the owner's W-24 stands; the sentences change by one clause each | Two places show packages of a remote, the cached and the upstream's |
+| (a) The catalogue is a management API surface for a person; every protocol route and the package list keep their answers, filtered by the rules (chosen) | R-CUR-007, R-CUR-009 | A client's resolution never depends on an upstream's search; the sentences change by one clause each | Two places show packages of a remote, the cached and the upstream's |
 | (b) The protocol routes also answer from the upstream (npm's search forwarded, the catalog of the upstream) | One surface | A client could search | Docker Hub cannot list a namespace by the protocol (Q-API-343's reason); a client's search would spend the catalogue's budget |
 
 **Choice:** (a). R-NPM-037, R-OCI-017 and R-ANS-017 gain the clause that the upstream is the catalogue's; R-NUGET-016 filters by the rules
@@ -3594,22 +3594,21 @@ Context: R-CUR-007 put the interface `Catalogue` and its types in `internal/form
 (`internal/remotecuration/catalogue`) and the expansion of a bulk (`internal/remotecuration/queue`) call it, and both are domain packages,
 which may not import the format contract, an edge package (R-ARCH-002). The mirror met the same wall and solved it with the leaf
 `internal/mirror/discover` (ADR-152). Second, `Register` was to refuse a format whose adapter does not answer a declared call, while every
-format declares the lookup and the five formats' catalogues are the catalogue's package (R3), not the contracts package.
+format declares the lookup and the five formats' catalogues are built apart from the contracts.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The browsing calls (`CatalogueCaps`, `Search`, `Children`, `Package`) and their types in `discover`; `formats.Catalogue` embeds them and adds `VersionProbe`, whose `Probe` is a type of the contract; `Register` refuses a missing adapter from the change that brings the five catalogues (chosen) | ADR-152's shape | The domain packages call the catalogue as the mirror engine calls the lister; `VersionProbe` is called only by the queue's run in `internal/formathost`, an edge package; no format claims a call it does not answer | Two packages to read for one interface; the contracts package leaves one check of R-ARCH-010 to the catalogue's package |
 | (b) Everything in `formats`, the engine in `internal/formathost` | No leaf | One place | The engine and the expansion leave the domain package the work packages give them, and the queue's expansion moves with them |
 | (c) A port per call in the domain package, bound by the composition root | No leaf | Narrow ports | Every type twice, one copy per side (Q-ARCH-284's reason against it) |
-| (d) Stubs of the five catalogues in the contracts package that answer `ErrNotOffered`, so the check holds at once | Full check now | R-ARCH-010 whole from the start | Five adapters that say they answer the lookup and answer nothing: the declaration would lie until R3 |
+| (d) Stubs of the five catalogues in the contracts package that answer `ErrNotOffered`, so the check holds at once | Full check now | R-ARCH-010 whole from the start | Five adapters that say they answer the lookup and answer nothing: the declaration would lie until then |
 
 **Choice:** (a). **Rationale:** the leaf is the project's answer to a contract that a domain package calls; `VersionProbe` stays in the
 contract because its result is the contract's `Probe`, and its only caller is an edge package. The development agent would revisit the
 split if a domain package needs `VersionProbe`.
 
 **Applied in the spec:** R-CUR-007 (the interface block); [architecture.md](architecture.md) R-ARCH-008 (the contract block) and R-ARCH-010
-(the check of the adapter from the catalogue's package on); [../developer/remote-curation.md](../developer/remote-curation.md) (the files of
-C and R3).
+(the check of the adapter from the catalogue's package on); [../developer/remote-curation.md](../developer/remote-curation.md) (the files).
 
 ### Q-CUR-110 · The ports of the domain package speak in a repository's ID, and the decider reads no database
 
@@ -3674,7 +3673,7 @@ step 5 (a sentence); the function in [00114_remote_curation.sql](../../internal/
 
 ### Q-CUR-40 · A refusal's count is summed on the replica and written every five seconds
 
-Status: **Decided by the development agent** — selected from the options below while building the delivery rules (package R2); it
+Status: **Decided by the development agent** — selected from the options below while building the delivery rules; it
 stands until the owner objects.
 
 Context: R-CUR-004 said the count of a client's refusals in the request list is "written with the event's throttle", once a minute per
@@ -3694,7 +3693,7 @@ point of the throttle. The development agent would revisit the period if the req
 
 ### Q-CUR-41 · The vocabulary and the compiled rules are leaves; the contract hands a format the rules; the Host records a refusal
 
-Status: **Decided by the development agent** — selected from the options below while building the delivery rules (package R2); it
+Status: **Decided by the development agent** — selected from the options below while building the delivery rules; it
 stands until the owner objects. It changes the layering the contracts package chose (R-ARCH-002, Q-CUR-110).
 
 Context: a format filters its documents by the rules of the request's repository (R-CUR-003 point 3) and refuses a package whole at its
@@ -3716,7 +3715,7 @@ names); `internal/archtest/layers.go`, `internal/archtest/imports.go`.
 
 ### Q-CUR-42 · The places the rules decide, as built; kit check 23; OCI and Debian in the kit
 
-Status: **Decided by the development agent** — selected from the options below while building the delivery rules (package R2); it
+Status: **Decided by the development agent** — selected from the options below while building the delivery rules; it
 stands until the owner objects.
 
 Context: R-CUR-003 names three places; building them showed four details the page left open: where step 5a stands for a document, how a
@@ -3732,7 +3731,7 @@ for a Debian remote whose documents pass unchanged.
 **Choice:** (a). The check of the delivery rules is kit check 23: 21 was taken by the package shapes (R-BAS-086) and 22 is the
 catalogue's (R-ARCH-010).
 
-**Built and held** (package R2, 2026-11-23):
+**Built and held:**
 - R-CUR-001: the decision (`internal/remotecuration/rules`, `TestR_CUR_001_TheDecisionTable`, `TestR_CUR_001_ThePackagesDecision`).
 - R-CUR-002: no patterns on a remote (`TestR_CUR_002_ARemoteHasNoIncludeOrExcludePatterns`), a blocked package listed and marked
   (`TestR_CUR_002_ABlockedPackageStaysListedAndIsMarkedNotDelivered`), the search guard (`TestR_CUR_002_TheSearchGuard`, NuGet's forwarded
@@ -3834,16 +3833,16 @@ The development agent would revisit it if a remote's old lists were wanted as a 
 
 ### Q-CUR-130 · Until the catalogue's screens land, the strip holds the content and Downloads, and a visitor sees none
 
-Status: **Superseded by [Q-CUR-150](#q-cur-150--the-strip-holds-the-content-upstream-and-downloads-for-every-signed-in-reader-the-strip-counts-the-open-requests-itself)** with the tab Upstream (R5b); it was
+Status: **Superseded by [Q-CUR-150](#q-cur-150--the-strip-holds-the-content-upstream-and-downloads-for-every-signed-in-reader-the-strip-counts-the-open-requests-itself)** ; it was
 decided by the development agent while building the tab strip and the tab Downloads.
 
-Context: R-CUR-018 gives a remote's page three tabs, and the tab **Upstream** (search, levels, rules, requests) is R5b's, which needs the
-catalogue (R3) and the rules' screens. The specification says how **Upstream** looks once built, not before. The queue's API answers a
+Context: R-CUR-018 gives a remote's page three tabs, and the tab **Upstream** (search, levels, rules, requests) needs the
+catalogue and the rules' screens. The specification says how **Upstream** looks once built, not before. The queue's API answers a
 signed-in reader only (`authenticated: true`, R-CUR-005); a public remote is read by visitors without a session.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The strip holds the content and **Downloads** until R5b adds **Upstream**; a visitor without a session sees no strip (chosen) | Two tabs now, three later | Every tab leads to a screen that does its job; no label promises what is not there; one tab is no strip, as on the page System status (Q-UI-652) | The strip changes when R5b lands |
+| (a) The strip holds the content and **Downloads** until **Upstream** is built; a visitor without a session sees no strip (chosen) | Two tabs now, three later | Every tab leads to a screen that does its job; no label promises what is not there; one tab is no strip, as on the page System status (Q-UI-652) | The strip changes later |
 | (b) **Upstream** as a tab now, with a sentence that the upstream's search comes later | Three tabs now | The final shape at once | A tab that does nothing: a label that promises more than the thing does (the style guide's rule of text) |
 | (c) The strip for a visitor too, with **Downloads** answering 401 | One shape for everyone | Uniform | A tab that leads a visitor to a refusal |
 
@@ -3986,7 +3985,7 @@ at a level and beside the field of a root that lists nothing (Q-CUR-270).
 
 ### Q-CUR-152 · A version's acts are a word for a reader and a menu for those who decide; the rule is a column, the verdicts a word or a link
 
-Status: **Superseded by [Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands) (W-28, 2026-11-25).** Decided by the
+Status: **Superseded by [Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands).** Decided by the
 development agent on 2026-11-24 — selected from the options below while building the tab Upstream; it
 stands until the owner objects.
 
@@ -4069,7 +4068,7 @@ sentences the server writes per upstream.
 
 **Choice:** (a). The sentence of the budget says "the upstream catalogue's budget": the API's refusal does not say whether the
 repository's or the person's ran out. **Rationale:** the development agent would revisit the server's sentences if the API answers them
-as codes. Revisited for the sentence under the search field by [Q-CUR-166](#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language): `searchNote` and `searchReason` became the code
+as codes. For the sentence under the search field see [Q-CUR-166](#q-cur-166--the-hint-under-the-upstream-search-is-a-code-the-screen-says-in-its-language): the code
 `searchHint`, which the screen says in its language.
 
 **Applied in the spec:** R-CUR-018 (the states). Code:
@@ -4077,7 +4076,7 @@ as codes. Revisited for the sentence under the search field by [Q-CUR-166](#q-cu
 
 ### Q-CUR-156 · An OCI remote's stored tags are the tags its package screens list
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below when R5b's renders showed the tags an OCI
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below when the renders of the tab Upstream showed the tags an OCI
 remote had pulled as not stored; it stands until the owner objects.
 
 Context: `stored` (R-CUR-009, Q-CUR-61) was read from the live rows of `package_versions`. An OCI remote writes none: a tag it holds is
@@ -4102,7 +4101,7 @@ entry.
 
 ### Q-CUR-157 · A package's versions are three columns: the facts under the version, the rule under the delivery, the verdicts under the cache
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below when R5b's renders showed a package's
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below when the renders of the tab Upstream showed a package's
 versions as blocks at 1,024 px; it stands until the owner objects.
 
 Context: the list of a package's versions on the tab Upstream had seven columns and the acts (**Version**, **Published**, **Size**,
@@ -4140,7 +4139,7 @@ The size is a column of its own
 ### Q-CUR-160 · An OCI referrers tag is no version: it follows its subject
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below when the end-to-end case of the leg `oci`
-(R6) found it; it stands until the owner objects.
+found it; it stands until the owner objects.
 
 Context: with the tag `3` of an image allowed in mode `onlyAllowed`, `docker pull` (Docker 29 with the containerd image store) fetched the
 index, the platform manifest and its layers, then asked the referrers API for the platform manifest's digest; the upstream answered 404,
@@ -4168,7 +4167,7 @@ rules: those stay versions here, since no client of the legs asks for them on a 
 
 ### Q-CUR-161 · Each format's end-to-end case is the remote's own refusal, an allow and a download ahead; what the clients print is measured
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building R6; it stands until the
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-CUR-022 named what each format's leg shows: a range resolved from a filtered document (npm, NuGet), `denied:` of `docker
@@ -4192,7 +4191,7 @@ behaviour through a virtual repository differs from its behaviour through the re
 ### Q-CUR-162 · A Debian index APT fetched by its hash is parsed
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below when the end-to-end case of the leg `deb`
-(R6) found it; it stands until the owner objects.
+found it; it stands until the owner objects.
 
 Context: R-DEB-023 says every `Packages` index a remote stores is parsed. The parse was enqueued only by the fill of an index at its plain
 path; APT 3.0 fetches every index by its hash when the release says `Acquire-By-Hash: yes` (the test upstream's, Debian's and Ubuntu's
@@ -4216,7 +4215,7 @@ large archive's second fetch per release shows in the upstream's quota.
 ### Q-CUR-163 · The background engine of the role api shares the caches of its read-only view
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below when the journey of the tab Upstream
-(R6) found it on the kind cluster; it stands until the owner objects.
+found it on the kind cluster; it stands until the owner objects.
 
 Context: Q-CUR-60 lets the role `api` build a background engine at the first catalogue call. That role has built, at its start, the
 read-only view of the remote members for the explanation of a resolution (Q-ARCH-294), on the same engine code, which registers the
@@ -4241,7 +4240,7 @@ development agent would revisit it if the role `api` gets the remote engine of t
 
 ### Q-CUR-164 · The catalogue keeps a page that found nothing only when it asked the upstream
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below after R6's builder recorded that a Debian
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below after it was recorded that a Debian
 lookup made before the remote's index was parsed stayed empty for up to five minutes; it stands until the owner objects.
 
 Context: the catalogue kept every page for `proxy.catalogue.cache_ttl` (300 s) per replica (R-CUR-008), a not-found as well. The period
@@ -4582,7 +4581,7 @@ from every neighbour of its address.
 |---|---|---|---|
 | (a) As built: the run waits inside itself | A row holds its job and a worker's place while the limit lasts | Nothing new | Four places held for hours; requests every few minutes per row; the rows end `download_timeout`; "Running" for what waits |
 | (b) The row waits again with its own `not_before` and the attempt counted | R-CUR-011's retry, the upstream's time per row | Small | Every waiting row asks once into the limit when its turn comes; five limits end a row `failed`; the queue has no "since" or "until" to say |
-| (c) The row waits again, the attempt not counted, and the repository's queue is held: no row starts until the limit's time, then one asks first, and the first answer without a limit ends it (chosen) | A limit is the upstream's state, not the artifact's | The places are free and the counts true; one request per probe instead of one per row; the screens can say since when and until when | A table more; the hold of the queue and a mirror pass's of the same upstream are two (H-1880) |
+| (c) The row waits again, the attempt not counted, and the repository's queue is held: no row starts until the limit's time, then one asks first, and the first answer without a limit ends it (chosen) | A limit is the upstream's state, not the artifact's | The places are free and the counts true; one request per probe instead of one per row; the screens can say since when and until when | A table more; the hold of the queue and a mirror pass's of the same upstream are two |
 
 **Choice:** (c), in the shared engine (`internal/remotecuration/queue`), for every format: npmjs, nuget.org, a Debian mirror, Galaxy,
 a generic host and an OCI registry answer R-REPO-054's rate limits alike, and the queue's run is the same for each, so no format has a
@@ -4648,9 +4647,9 @@ Status: **Decided by the development agent** — selected from the options below
 | (c) The mirror's `rate_limited_until` of `mirror_state` | One hold per upstream | The pass and the queue would share it | A repository without a mirror has no state row; the pass's state carries its counters and events; two writers of one row |
 
 **Choice:** (a). Transient: a limit is a live state of an upstream, and the first row that meets it after a restore writes it anew.
-**Rationale:** the smallest store that holds what the screens say; the development agent would revisit (c) with H-1880.
+**Rationale:** the smallest store that holds what the screens say; the development agent would revisit it with another holder of a limit.
 
-**Revisited 2026-11-28** (H-1880 closed): the table stays the one store, and the mirror shares it instead of (c): each wait of a pass
+**The mirror** shares the table: each wait of a pass
 upserts the repository's row (`MirrorShareRateLimit`, a limit in force keeps its start, its count and the later end), and `MirrorDue`
 starts no pass while the row's `until` lies ahead. A repository without a mirror is unchanged, and the pass's own counters stay in
 `mirror_state`.
@@ -4700,7 +4699,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the panel of T-26 lists the downloads whose bodies are in flight (R-OPS-049); a queue a limit holds has none, so it said "No
+Context: the panel of the top bar lists the downloads whose bodies are in flight (R-OPS-049); a queue a limit holds has none, so it said "No
 download from an upstream is running" while 206 rows waited, which read as "done".
 
 | Option | What it means | For | Against |
@@ -5060,7 +5059,7 @@ R-CUR-027. Code: [download-preview-dialog.ts](../../web/src/app/features/reposit
 
 ### Q-CUR-260 · The README is a call of its own; the facts ride on the lookup
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (2026-11-26) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5076,7 +5075,7 @@ filter, which would repeat the README's request, so it is a call of its own. **A
 
 ### Q-CUR-261 · The README is of the version the facts name
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (2026-11-26) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5091,7 +5090,7 @@ pick asks that version's README (one catalogue request, charged to the budget). 
 
 ### Q-CUR-262 · Debian shows the short description the parse keeps, and no more
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (2026-11-26) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5100,12 +5099,12 @@ Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected 
 | (c) Read the index file again for the paragraph | — | — | Megabytes per opened package, or a request where the remote stored the index by its hash |
 
 **Choice:** (a). The plan said "no request: the index is read"; the code reads the index and keeps of each paragraph only the name,
-version, architecture, path, digest, size, `Provides`, the short description and `Description-md5`; `deb_remote_descriptions` exists and
-is not written (Q-CUR-62). **Applied in the spec:** R-CUR-028, R-DEB-036. Gap: H-2200.
+version, architecture, path, digest, size, `Provides`, the short description and `Description-md5`. The long descriptions of
+`deb_remote_descriptions` serve the search (Q-CUR-269). **Applied in the spec:** R-CUR-028, R-DEB-036. Gap: H-2200.
 
 ### Q-CUR-263 · An image shows no README, and nothing is fetched for one
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (2026-11-26) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5117,7 +5116,7 @@ README lives in its layer and is not fetched. **Applied in the spec:** R-CUR-028
 
 ### Q-CUR-264 · npm's README is handed over by the lookup
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (2026-11-26) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5128,7 +5127,7 @@ Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected 
 
 ### Q-CUR-265 · A README on a host the repository does not reach is an answer, not a failure
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (2026-11-26) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5141,7 +5140,7 @@ one unit of the catalogue's budget, as every refused catalogue request does (H-2
 
 ### Q-CUR-266 · The wiki check of the README is the handler's
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (2026-11-26) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5152,7 +5151,7 @@ Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected 
 
 ### Q-CUR-267 · A package the rules block still shows its documentation
 
-Status: **Decided by the development agent** (2026-11-26, W-30 G2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** (2026-11-26) — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5189,9 +5188,9 @@ consumer view.
 
 ### Q-CUR-269 · Debian's long descriptions come from Translation-en and from a Packages record's own lines, under apt's Description-md5
 
-Status: **Decided by the development agent** while building the rest of T-24; it stands until the owner objects.
+Status: **Decided by the development agent**; it stands until the owner objects.
 
-Context: R-DEB-036 searched the long descriptions of `i18n/Translation-en`; the task of T-24 named the continuation lines of a `Packages`
+Context: R-DEB-036 searched the long descriptions of `i18n/Translation-en`; the owner's task named the continuation lines of a `Packages`
 record's `Description`. Both places exist: Debian's and Ubuntu's archives write the short description and a `Description-md5` into
 `Packages` and the long description into `Translation-en` only (trixie's `main/binary-amd64/Packages`: 68,829 records, none with an
 inline long description); most third-party archives (download.docker.com, the stub of the tests) write it inline and have no translation.
@@ -5236,7 +5235,7 @@ The bound of a catalogue call, `proxy.catalogue.timeout` (20 s), holds with a ma
 
 ### Q-CUR-270 · Read the index is a row of the download queue, charged to who starts it, parsed in its run
 
-Status: **Decided by the development agent** while building the rest of T-24; it stands until the owner objects.
+Status: **Decided by the development agent**; it stands until the owner objects.
 
 Context: Debian's catalogue searches only what the remote parsed (Q-CUR-16), so a suite no client fetched finds nothing. R-DEB-036
 names **Read the index**, "a download ahead of the index documents" whose row names the release directory with an empty version.
@@ -5296,7 +5295,7 @@ component the release names and Quader has not read" of `remote-upstream.spec.ts
 
 ### Q-CUR-271 · The gauge of open requests is set by the dispatch task with the queue's gauges
 
-Status: **Decided by the development agent** while building the rest of T-24; it stands until the owner objects.
+Status: **Decided by the development agent**; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5435,7 +5434,7 @@ never sees, so a name a block protects reached the site's operator on a click.
 
 Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner objects.
 R-CUR-008, R-CUR-009. The lookup by exact name was the one call of the catalogue the guard did not ask: a person who typed a blocked name
-sent it to the upstream's operator (H-3669), and in mode `onlyAllowed` a reader saw by name every package the search withheld (H-1721).
+sent it to the upstream's operator, and in mode `onlyAllowed` a reader saw by name every package the search withheld.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5464,7 +5463,7 @@ whether the upstream has the name) would answer `404` for every blocked name; an
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `Target.Explicit` (was `DownloadAhead`) marks a person's explicit act, a preview or an ask's check, which the guard passes; a page's `note` is a code (`guarded`, `notAllowed`) and `withheldNote` goes, the screen writes each sentence (chosen) | One flag for both acts, codes as R-UI-214 has them | An ask for a blocked name is still possible, as its examination's download asks the upstream anyway (R-CUR-014); a sentence in the reader's language | The ask's check still tells an asker whether the upstream has a name (H-3688) |
+| (a) `Target.Explicit` (was `DownloadAhead`) marks a person's explicit act, a preview or an ask's check, which the guard passes; a page's `note` is a code (`guarded`, `notAllowed`) and `withheldNote` goes, the screen writes each sentence (chosen) | One flag for both acts, codes as R-UI-214 has them | An ask for a blocked name is still possible, as its examination's download asks the upstream anyway (R-CUR-014); a sentence in the reader's language | The ask's check still tells an asker whether the upstream has a name |
 | (b) Guard the ask's check too | Strict | No name leaves on an ask | An ask for a blocked name could never be made |
 | (c) Keep the English sentences beside codes | Both | — | Two sources for one sentence (no backward compatibility before the first stable release) |
 
@@ -5484,12 +5483,12 @@ Status: **Decided by the development agent on 2026-12-15** — selected from the
 R-CUR-008, R-CUR-015. The check of an ask (Q-CUR-281) answered a reader `404` or `201` by whether the upstream has the name, past the
 search guard: in mode `onlyAllowed`, where a reader's lookup of a name not delivered asks the upstream nothing (Q-CUR-280), a reader who
 guessed names learned which a private upstream holds, and an ask for a blocked name sent it to the upstream's operator, with its
-examination's download after it (H-3688). One rule for one question, as for the lookup: an ask shows no more than the reader's lookup.
+examination's download after it. One rule for one question, as for the lookup: an ask shows no more than the reader's lookup.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The ask checks the upstream only where the reader's lookup would (mode `allExceptBlocked`, a name the guard passes); a name the guard withholds is not examined either; the allow looks the subject up as the decider's act where no examination stored it (chosen) | The ask's answer is the same for any name; the check moves to the decider | No name a block protects leaves on a reader's act; an allow of a typo writes no rule that a later upstream package of that name would meet | A typo becomes an entry: the decider learns at the examination or at the allow; with `examineOnRequest` on, the examination told the asker what the check told (H-3700, closed by Q-CUR-283) |
-| (b) As (a), and no examination of a reader's ask in mode `onlyAllowed` before a decider acts | Nothing reaches the upstream on a reader's act | Closes H-3700 too | The decider decides without verdicts, which Q-CUR-23 chose against; the switch `examineOnRequest` does this already where an upstream's names are confidential |
+| (a) The ask checks the upstream only where the reader's lookup would (mode `allExceptBlocked`, a name the guard passes); a name the guard withholds is not examined either; the allow looks the subject up as the decider's act where no examination stored it (chosen) | The ask's answer is the same for any name; the check moves to the decider | No name a block protects leaves on a reader's act; an allow of a typo writes no rule that a later upstream package of that name would meet | A typo becomes an entry: the decider learns at the examination or at the allow; with `examineOnRequest` on, the examination told the asker what the check told |
+| (b) As (a), and no examination of a reader's ask in mode `onlyAllowed` before a decider acts | Nothing reaches the upstream on a reader's act | The same answer for any name | The decider decides without verdicts, which Q-CUR-23 chose against; the switch `examineOnRequest` does this already where an upstream's names are confidential |
 | (c) Keep the check and answer `201` either way | One call | A typo is still found | The upstream is still asked on a reader's act; a blocked name still leaves |
 
 **Choice:** (a). Asks cost the upstream nothing more than their examination; the bounds that stay are 20 open entries per person and
@@ -5503,7 +5502,7 @@ request. **Applied in the spec:** R-CUR-008, R-CUR-015. Code: `Check`, `CheckAll
 Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner objects.
 R-CUR-012, R-CUR-014, R-CUR-015; revisits Q-CUR-282 and, for what a request's examination stored, Q-CUR-26. With the ask answering the
 same for any name (Q-CUR-282), the examination it starts still told the asker whether the upstream has the name: its row in the queue
-failed `upstream_not_found` or stored a version, the entry named it, and the stored version was listed with its verdicts (H-3700). A
+failed `upstream_not_found` or stored a version, the entry named it, and the stored version was listed with its verdicts. A
 reader who guessed names learned what a private upstream holds, one ask at a time.
 
 | Option | What it means | For | Against |
@@ -5766,7 +5765,7 @@ with the validators of `proxy.Get`, `discover.Keeping` of [kept.go](../../intern
 
 Context: on a Helm remote no client had read through, each lookup of another chart, or of the same one after the period, fetched the
 whole index ([H-4261](../security/remote-curation.md#h-4261--a-helm-index-the-catalogue-cannot-keep-is-read-whole-at-each-call)), and
-the search found nothing (H-4259): the owner's first try of a remote found nothing he searched for (2026-12-18). prometheus-community's
+the search found nothing: the owner's first try of a remote found nothing he searched for (2026-12-18). prometheus-community's
 index was 7,004,706 bytes on 2026-12-19; its parse took 273 ms and allocated 137 MB, its kept form counts 2,979,520 bytes, a search over
 that form takes 0.6 ms, and the upstream answers `ETag` and `Last-Modified` and a conditional request `304` (measured on 2026-12-19).
 
@@ -5779,7 +5778,7 @@ that form takes 0.6 ms, and the upstream answers `ETag` and `Last-Modified` and 
 **Choice:** (b). R-CUR-008's reason holds for the index: the catalogue is a `GET` a link can make a browser send, and a refreshed index
 advertises versions, which counts as populating (R-AUTHZ-008). A remote that stores its index is read from its rows as before, so what
 the catalogue shows equals what clients get. A call the search guard withholds is lent no keeper: it answers from what the repository
-holds, never from a form of the upstream's answer. Closes H-4259; H-4261 narrowed to what cannot be kept or revalidated. **Applied in the
+holds, never from a form of the upstream's answer. What cannot be kept or revalidated is H-4261. **Applied in the
 spec:** R-CUR-007, R-CUR-008; [formats/helm.md](formats/helm.md) R-HELM-014.
 
 ### Q-CUR-297 · A first lookup on a remote whose indexes Quader reads reads the index it needs
@@ -6087,7 +6086,7 @@ outgrows a quarter of `cache_bytes`: [H-4272](../security/remote-curation.md#h-4
 Status: **Decided by the owner on 2026-11-25 (d1 = b)**, the development agent's favourite of three.
 
 Context: the owner wants to switch a package and a version between allowed and blocked, and asked what happens when the delivery mode
-is changed later (W-28). A switch can store the state it shows, or only the exceptions of the mode; the mode then decides everything no
+is changed later. A switch can store the state it shows, or only the exceptions of the mode; the mode then decides everything no
 rule names, and a change of the mode changes what such a package delivers.
 
 | Option | What it means | For | Against |
@@ -6122,7 +6121,7 @@ revises [Q-CUR-157](#q-cur-157--a-packages-versions-are-three-columns-the-facts-
 
 ### Q-CUR-202 · The switch is one operation of the server
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below while building W-28's switches; it stands until the
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below while building the switches; it stands until the
 owner objects.
 
 Context: what a subject inherits is known only against the rules as stored; the screen's copy can lag the snapshot, and a second person
@@ -6250,7 +6249,7 @@ spec:** R-CUR-001, R-CUR-026. Code: [rules.go](../../internal/remotecuration/rul
 
 ### Q-CUR-221 · The bounds are compared in the format's order; the catalog hands it to the rules
 
-Status: **Decided by the development agent on 2026-11-25** — selected from the options below while building W-28's range; it stands until the
+Status: **Decided by the development agent on 2026-11-25** — selected from the options below while building the range; it stands until the
 owner objects.
 
 Context: the rules' store, the replica's rule set and the replay of a restore must compare versions without importing the format
@@ -6393,13 +6392,13 @@ Status: **Decided by the development agent** — selected from the options below
 owner objects.
 
 Context: R-CUR-011's run starts from the row's probe, else from the format's `Catalogue.VersionProbe` (Q-CUR-109), and a bulk is
-expanded through the catalogue's interface. The catalogue's package (R3) is not built: no format's adapter implements `formats.Catalogue`,
-so a person's download of one version, the acceptance of R-CUR-010 and R-CUR-011, and every bulk would have nothing to start from.
+expanded through the catalogue's interface. While no format's adapter implements `formats.Catalogue`,
+a person's download of one version, the acceptance of R-CUR-010 and R-CUR-011, and every bulk would have nothing to start from.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `VersionProbe` is the interface `formats.VersionProber`, which `formats.Catalogue` embeds and `CapabilitiesOf` finds as `RemoteCaps.VersionProbe`; the five formats implement it now in `version_probe.go`; a package bulk is expanded through the format's mirror lister (`MirrorPlan`) with the bulk's bounds until the catalogue answers it; a sub-section answers `400 catalogue_not_offered` until the catalogue lists levels (chosen) | One method of the contract ahead of the rest | A version and a package can be downloaded ahead now in every format, with their integration cases; the declaration never claims a browsing call the adapter does not answer (Q-CUR-109's reason against stubs); R3 adds the browsing calls beside it | The contract surface grows by one interface; the preview of a package counts nothing until the catalogue does (`versions` and `bytes` are `null` with a note) |
-| (b) The queue waits for R3 | Nothing new | One package fewer touches the contract | No download ahead runs, and R4's acceptance waits for another package |
+| (a) `VersionProbe` is the interface `formats.VersionProber`, which `formats.Catalogue` embeds and `CapabilitiesOf` finds as `RemoteCaps.VersionProbe`; the five formats implement it now in `version_probe.go`; a package bulk is expanded through the format's mirror lister (`MirrorPlan`) with the bulk's bounds until the catalogue answers it; a sub-section answers `400 catalogue_not_offered` until the catalogue lists levels (chosen) | One method of the contract ahead of the rest | A version and a package can be downloaded ahead now in every format, with their integration cases; the declaration never claims a browsing call the adapter does not answer (Q-CUR-109's reason against stubs); the browsing calls come beside it | The contract surface grows by one interface; the preview of a package counts nothing until the catalogue does (`versions` and `bytes` are `null` with a note) |
+| (b) The queue waits for the catalogue | Nothing new | One change fewer touches the contract | No download ahead runs |
 | (c) Every format answers `VersionProbe` through its mirror plan in the format host | No contract change | One generic path | OCI reads every tag's manifest of an image and filters by the mirror's tag patterns; Ansible Galaxy reads every version document; a Debian remote without mirror suites finds nothing |
 
 **Choice:** (a). npm, NuGet and Debian name a version's files from their mirror plan's rows (`formats.ProbeFromPlan`); OCI reads the tag's
@@ -6411,7 +6410,7 @@ a remote with no mirror suites can download ahead what its clients have read the
 version's files more cheaply than the plan.
 
 **Applied in the spec:** R-CUR-010 (the preview without the catalogue), R-CUR-011 (the run's plan); [architecture.md](architecture.md)
-R-ARCH-008 (the contract block); [../developer/remote-curation.md](../developer/remote-curation.md) (R4).
+R-ARCH-008 (the contract block); [../developer/remote-curation.md](../developer/remote-curation.md).
 
 ### Q-CUR-81 · The step of a failure is the exchange's where an exchange failed
 
@@ -6552,22 +6551,21 @@ Status: **Decided by the development agent** — selected from the options below
 owner objects.
 
 Context: a request for a package examines its newest versions that are no prereleases, and an allow of a package without
-`downloadEveryVersion` downloads its newest version (R-CUR-015). The catalogue (R3) is not built, and only a worker holds the upstream
+`downloadEveryVersion` downloads its newest version (R-CUR-015). Only a worker holds the upstream
 client that can name a package's versions (the format's mirror plan, the planner of a bulk, Q-CUR-80); the ask and the allow are answered
 by an `api` replica.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A bulk of the package with `maxVersions` the examination's count (`examine_versions_per_request`) or 1, no prereleases, whose rows take the origin `request` (with the asker's charge) or `allow`, the entry's ID and the person; the bulk table gains `origin`, `request_id` and `ticket` (chosen) | The planner that expands every bulk names them on a worker | One way to name versions; the rows are the request's (order, the entry's examination, the decline's cancel); the asker is charged as R-CUR-010 says | Three columns of the bulk table; until the bulk is expanded the entry shows no row |
-| (b) Name the version at the ask through the catalogue | Ask the upstream on the `api` replica | The row exists at once | Waits for R3; an upstream call inside the ask |
+| (b) Name the version at the ask through the catalogue | Ask the upstream on the `api` replica | The row exists at once | An upstream call inside the ask |
 | (c) A row with an empty version that the run resolves | One row | No bulk | An empty version means a file of no version (an OCI blob, Q-CUR-83); the row's version changes while it runs |
 
-**Choice:** (a). **Rationale:** the development agent would revisit it when the catalogue (R3) answers the newest versions on every
-replica, which would make the ask's row exist at once.
+**Choice:** (a). **Rationale:** the development agent would revisit it where the ask's row must exist at once.
 
-**With the catalogue (R3, 2026-11-24).** The bulk is kept: its expansion now names the newest versions through the catalogue's `Package`
+**With the catalogue.** The expansion of the bulk names the newest versions through the catalogue's `Package`
 on the worker ([Q-CUR-65](#q-cur-65--a-bulk-and-a-preview-read-the-catalogue-a-preview-is-one-page-of-the-bulks-bound)), so the order is
-the catalogue's; naming the version at the ask stays the revisit above.
+the catalogue's.
 
 **Applied in the spec:** R-CUR-011 (the bulk's columns), R-CUR-015 ("Examination at once", "Allow").
 
@@ -6631,20 +6629,17 @@ before anything goes.
 
 ### Q-CUR-145 · Until the catalogue is wired, an ask is not checked against the upstream
 
-Status: **Decided by the development agent** — selected from the options below while building the requests, before the catalogue
-(R3) lands; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below while building the requests; it stands until the owner objects.
 
 Context: the subject of an ask is checked by the catalogue's lookup, so a typo cannot become a request (`404 catalogue_not_found`,
-R-CUR-015). The catalogue is built beside R2b.
+R-CUR-015).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The requests' service takes a lookup port; while none is wired an ask is checked by the format's name rule only, and the examination's download says whether the upstream has the subject (`upstream_not_found`) (chosen) | The check arrives with R3's wiring | Requests work before R3; the decider sees the failure in the entry's examination | A typo becomes an entry until then |
-| (b) Refuse asks until the catalogue lands | Strict | No typo entries | No requests at all until R3 |
+| (a) The requests' service takes a lookup port; while none is wired an ask is checked by the format's name rule only, and the examination's download says whether the upstream has the subject (`upstream_not_found`) (chosen) | The check arrives with the catalogue's wiring | Requests work without a catalogue; the decider sees the failure in the entry's examination | A typo becomes an entry until then |
+| (b) Refuse asks until the catalogue lands | Strict | No typo entries | No requests at all without a catalogue |
 
-**Choice:** (a). **Rationale:** R3 wires its lookup into `requests.Options.Lookup`; nothing else changes.
-
-**Wired with the catalogue (R3, 2026-11-24).** An ask is checked by the catalogue's lookup on the replica that answers it, spent from the
+**Choice:** (a). The catalogue is wired (`requests.Options.Lookup`): an ask is checked by the catalogue's lookup on the replica that answers it, spent from the
 asker's budget: a package the upstream does not have, or a version it does not list, answers `404 catalogue_not_found`; an upstream that
 cannot be asked answers the catalogue's error (`catalogueLookup` in [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go)).
 
@@ -6664,13 +6659,13 @@ visibility.
 | (a) The member `examined` lists each version the examination stored with its time and its count of files; a screen reads its verdicts where every stored version's are read (chosen) | No second path to the verdicts | The verdicts' visibility stays the scanners'; the list reads only its own tables | A screen makes one more call per examined version |
 | (b) Join the three scanners' verdicts into each entry | One answer | Fewer calls | Three domains joined into a list; their visibility rules repeated |
 
-**Choice:** (a). **Rationale:** the development agent would revisit it if the tab **Upstream** (R5b) needs the verdicts in the list.
+**Choice:** (a). **Rationale:** the development agent would revisit it if the tab **Upstream** needs the verdicts in the list.
 
 **Applied in the spec:** R-CUR-015 ("The list").
 
 ### Q-CUR-147 · The mirror's admission asks the rules for a pass, never for a row of the queue
 
-Status: **Decided by the development agent** while building the examination: a defect of how R2 and R4 met; it stands until the
+Status: **Decided by the development agent** while building the examination; it stands until the
 owner objects.
 
 Context: the admission of a background fill (`MirrorHost.admitted`) asked the delivery rules for every fill, so a row of the download queue
@@ -6724,7 +6719,7 @@ credential; a preset that declared one with `sendCredentials` would still get no
 **Rationale:** the egress and credential rules are the remote engine's, and a second path would have to be held to them twice. The
 development agent would revisit (b) if the background engine's memory shows on `api` replicas.
 
-**Applied in the spec:** R-CUR-008; [architecture.md](architecture.md) R-ARCH-001 (the area table) and Q-ARCH-316; [../developer/remote-curation.md](../developer/remote-curation.md) (R3).
+**Applied in the spec:** R-CUR-008; [architecture.md](architecture.md) R-ARCH-001 (the area table) and Q-ARCH-316; [../developer/remote-curation.md](../developer/remote-curation.md).
 
 ### Q-CUR-61 · A row's stored state is what the repository holds; the stored version's verdicts stay the version view's
 
@@ -6737,11 +6732,11 @@ are computed by the package API's version view over the scopes of the caller, th
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `stored` from the live package versions of the repository: a package `none` or `partial` (some version held), a version `none` or `whole`; a stored version's verdicts are read from the package API's version view, which R5b's screen opens (chosen) | One statement per page | No second computation of three gates' badges that could disagree with the version view | A row says "stored" without its verdicts; OCI's platforms held are not shown |
+| (a) `stored` from the live package versions of the repository: a package `none` or `partial` (some version held), a version `none` or `whole`; a stored version's verdicts are read from the package API's version view, which the screen opens (chosen) | One statement per page | No second computation of three gates' badges that could disagree with the version view | A row says "stored" without its verdicts; OCI's platforms held are not shown |
 | (b) Compute the three verdicts per row | As R-CUR-009 says | One answer | Three readers per page, and a second place that decides a badge |
 
 **Choice:** (a). **Rationale:** the version view is the one place a badge is decided; the catalogue names the version so that the screen
-can open it. The development agent would revisit (b) when R5b's screen needs the badges in the list itself.
+can open it. The development agent would revisit (b) when the screen needs the badges in the list itself.
 
 **Applied in the spec:** R-CUR-009 (as built).
 
@@ -6813,7 +6808,7 @@ development agent would revisit (b) when such answers are frequent.
 Status: **Decided by the development agent** — selected from the options below while building the catalogue; it stands until the
 owner objects.
 
-Context: R4 expanded a package's bulk through the format's mirror plan (Q-CUR-80) and answered a section `400 catalogue_not_offered`;
+Context: the queue expanded a package's bulk through the format's mirror plan (Q-CUR-80) and answered a section `400 catalogue_not_offered`;
 R-CUR-007 says a bulk expands through `Package` and `Children`, never a second lister.
 
 | Option | What it means | For | Against |
@@ -6830,7 +6825,7 @@ more expensively than its plan.
 
 ### Q-CUR-311 · An unspecific code is classified by the exchange the attempt saw, and a bound by a mark it carries
 
-Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects.
 
 Context: the formats and the engine raise 115 errors with the code `upstream_error` and 66 with `upstream_failed` (`internal/formats`,
@@ -6851,7 +6846,7 @@ R-CUR-011 (the class list).
 
 ### Q-CUR-312 · An attempt is retried only where another can end otherwise
 
-Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects.
 
 Context: the owner, 2026-12-20, at an attempt 4 of 5 that every attempt had to end the same: "Es muss möglich sein, am Fehler zu erkennen,
@@ -6871,7 +6866,7 @@ most the row's attempts times those seconds. **Applied in the spec:** R-CUR-034,
 
 ### Q-CUR-313 · What an attempt saw is kept in the row's failure, bounded, and goes with the row
 
-Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects.
 
 Context: the details the browser shows must be kept somewhere a replica can answer them after the attempt. The row's `failure` is jsonb
@@ -6887,7 +6882,7 @@ Context: the details the browser shows must be kept somewhere a replica can answ
 
 ### Q-CUR-314 · What Quader knows of an attempt goes to every reader, what the upstream wrote to who acts on it
 
-Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects. It applies the owner's line of [Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)
 to the new members and does not change it.
 
@@ -6906,10 +6901,10 @@ or what the upstream wrote. The queue's readers are the readers of the repositor
 
 ### Q-CUR-315 · A failed attempt writes no audit event and sends no notification
 
-Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects.
 
-Context: the brief of DL-WHY asked for every place a failed download is shown. The queue writes `remote.download.started`, `.retried` and
+Context: the owner asked for every place a failed download is shown. The queue writes `remote.download.started`, `.retried` and
 `.cancelled` (R-CUR-019), the metric `quader_remote_download_failures_total{repo,class}` counts failed attempts, and Quader has no
 notifications of its own.
 
@@ -6923,7 +6918,7 @@ notifications of its own.
 
 ### Q-CUR-316 · A download's stages are the run's five steps, composed from what the row keeps
 
-Status: **Decided by the development agent on 2026-12-20** (plan DL-WHY) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects.
 
 Context: R-UI-299 shows a failed download in stages, as R-UI-288 shows a connection. A run plans (reads the documents that name the files),
@@ -7056,7 +7051,7 @@ spec:** R-CUR-035.
 
 ### Q-CUR-325 · The address a failure names follows the configuration's consumer view
 
-Status: **Decided by the owner on 2026-12-21**, his answer to the question of the plan DL-WHY: "Option A", the development agent's
+Status: **Decided by the owner on 2026-12-21**, his answer to the question: "Option A", the development agent's
 favourite.
 
 Context: by [Q-CUR-268](#q-cur-268--what-an-upstream-wrote-into-a-failure-is-shown-to-who-manages-the-repository-or-started-the-row)
@@ -7127,7 +7122,7 @@ who started the queue row the download ran for what its starter reads. **Applied
 Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
-Context: the page of a level the upstream does not have named the upstream by its host to every reader of the catalogue (H-4583), while
+Context: the page of a level the upstream does not have named the upstream by its host to every reader of the catalogue, while
 a failure withholds that host from the same reader (Q-CUR-325).
 
 | Option | For | Against |
@@ -7136,8 +7131,8 @@ a failure withholds that host from the same reader (Q-CUR-325).
 | (b) Never the host | Simpler | The administrator who fixes it loses the host |
 
 **Choice:** (a). `catalogueUpstream` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go);
-`upstreamSubject` of [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts). Closes H-4583 of
-[../security/remote-curation.md](../security/remote-curation.md). **Applied in the spec:** R-CUR-009, R-CUR-036.
+`upstreamSubject` of [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts).
+**Applied in the spec:** R-CUR-009, R-CUR-036.
 
 ### Q-CUR-334 · The preview's timeout is a 504 the document declares
 
@@ -8040,9 +8035,9 @@ its rows end `skipped`, and the sync's last outcome reads `started`. What makes 
 ### H-2200 · A Debian package of the upstream shows no long description, homepage or relations
 
 Component: the catalogue of a Debian remote (R-CUR-028, Q-CUR-262). Subject: a reader of the tab Upstream. Live. The parse of the indexes
-keeps the short description and not the long one, the `Homepage` or the relations; `deb_remote_descriptions` is not written (Q-CUR-62).
-The tab says that they are shown once a version is stored. What closes it: the parse keeps them (a migration, and the parse of
-`Translation-en`).
+keeps the long description for the search alone ([Q-CUR-269](#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5)), and neither the `Homepage` nor the relations.
+The tab says that they are shown once a version is stored. What closes it: the opened package reads the long description, and the parse
+keeps the other two (a migration).
 
 ### H-2202 · A README address the repository does not reach costs a unit of the budget
 

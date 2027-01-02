@@ -2401,7 +2401,7 @@ R-EP-011 says that an endpoint removed from the configuration leaves its bound t
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-`endpoint_exposure_rule.repo_id` deletes with the repository row, so the rules vanished without `endpoint.exposure.deleted` (R-EP-012 asks the event with cause `repository_deleted`, H-164).
+`endpoint_exposure_rule.repo_id` deletes with the repository row, so the rules vanished without `endpoint.exposure.deleted` (R-EP-012 asks the event with cause `repository_deleted`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2413,7 +2413,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** the rules stop exposing when the repository is marked `deleting` (the grant index leaves them out), so the event completes the trail and the revocation journal. The development agent would revisit this if a second kind of row refers to a repository by a cascading key and needs the same.
 
-**Applied in the spec:** none; R-EP-012 reads unchanged. Closes H-164.
+**Applied in the spec:** R-EP-012.
 
 ### Q-EP-26 · A rule patch is written conditional on the revision it was computed on
 

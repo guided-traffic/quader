@@ -10775,7 +10775,7 @@ Status: **Decided by the development agent on 2026-12-09** — option (b), repla
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Refuse a query (and `?` alone) in `remote.url` for mode mirror only, 422 `invalid_value` at `/remote/url` | Fragments and user information are refused for every remote already (R-REPO-024) | No stored pull-through document breaks | A credential in the query is returned as written to every reader of the configuration (H-2519) |
+| (a) Refuse a query (and `?` alone) in `remote.url` for mode mirror only, 422 `invalid_value` at `/remote/url` | Fragments and user information are refused for every remote already (R-REPO-024) | No stored pull-through document breaks | A credential in the query is returned as written to every reader of the configuration |
 | (b) Refuse a query, and `?` alone, in every remote's url, 422 `invalid_upstream_url` at `/remote/url` (chosen) | The rule of user information and fragments, one more part | One rule; no credential in a configuration every reader of it sees | An upstream that takes its token in the query needs a header or a reference |
 | (c) Keep the query and treat it as a secret | A second secret field in a url | Such an upstream works | Redacted wherever a url is shown, in every answer, event and screen |
 
@@ -10784,7 +10784,7 @@ the importer's addresses (R-IMP-002) apply the same rule. A row stored with a qu
 
 **Rationale:** (a)'s only argument against (b) was the stored configurations, which the stage rule (no backward compatibility before
 the first stable release) removes. Its other premise, that the formats' requests drop the query, did not hold for the upstream test,
-which kept it; that handling is gone. Closes H-2519.
+which kept it; that handling is gone.
 
 **Applied in the spec:** R-REPO-024 (the table of the section), R-REPO-052, [import.md](import.md) R-IMP-002. Code:
 `validate_remote.go` (`NormalizeUpstreamURL`), `internal/proxy/upstream/probe.go` (`probeURL`).
@@ -13400,7 +13400,7 @@ with the key ring, or a `secretRef` to a file under `config_as_code.secrets_dir`
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The chart mounts the Secret and a stored `secretRef` names the file | Reuses the reference's reading | Nothing new at use | Nothing declares the reference: someone calls the API after every install or restore, which Flux cannot; `remote.username` is plain text and cannot come from the Secret; a file under `secrets_dir` can be named by any holder of `repositories:write-config` for any address (H-281) |
+| (a) The chart mounts the Secret and a stored `secretRef` names the file | Reuses the reference's reading | Nothing new at use | Nothing declares the reference: someone calls the API after every install or restore, which Flux cannot; `remote.username` is plain text and cannot come from the Secret; a file under `secrets_dir` can be named by any holder of `repositories:write-config` for any address |
 | (b) A task imports the Secret's value into the sealed store | The value sealed in PostgreSQL | One way at use | The value lives twice; the migration Job would need the Secret and the key ring, which it never holds; a rotation needs a run; the UI and the import overwrite each other |
 | (c) A declaration in the configuration, applied by `quader migrate`, read from files at every use, shown read-only (chosen) | `repositories.upstream_accounts`, rendered by the chart from `secrets.upstreamAccounts` | The shape of `ci.issuers`, `authz.role_bindings` and `signatures.anchors`; the file handling of the signing identity and the OIDC client secrets: an existing Secret mounted only where it is read, rotated without a restart; the value never in PostgreSQL | A field of the configuration more; a missing Secret is found at use |
 
@@ -13438,7 +13438,7 @@ Context: the chart's source of the Secret is optional, so a pod starts before th
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) That registry's fetches answer 502 `upstream_secret_unavailable`; the log names the path; the page shows the files' state; no readiness check, metric or alert (chosen) | As an unresolved reference | One registry's account never takes a replica out; every other repository serves | Found at use (H-280) and on the page, not by an alert |
+| (a) That registry's fetches answer 502 `upstream_secret_unavailable`; the log names the path; the page shows the files' state; no readiness check, metric or alert (chosen) | As an unresolved reference | One registry's account never takes a replica out; every other repository serves | Found at use and on the page, not by an alert |
 | (b) A readiness check | The pod is not ready | Found at the rollout | One registry's account takes every replica of a role out of service |
 | (c) The registry is used without an account | | Pulls go on | The installation falls back to the limit the account was declared to avoid, silently |
 
@@ -13470,7 +13470,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: `setUpstreamRepositoryAccount` took the password as a value or as a `secretRef`. A file reference under
 `config_as_code.secrets_dir` is what an account from the configuration now does with a declaration of its own (R-REPO-077), and a
-reference lets any holder of `repositories:write-config` send a mounted file to an address of their choice (H-281).
+reference lets any holder of `repositories:write-config` send a mounted file to an address of their choice.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13771,7 +13771,7 @@ gave is decided, not presented; here D11: an internal pull must not fail through
 
 Context: the one immediate retry of R-REPO-029 also repeated a connect timeout. An upstream whose connections are dropped without an
 answer (a firewall that drops, a Service without an endpoint) made every request wait twice `connectTimeoutMs`: 20 s for one referrers
-request, after which a Docker client had given up on the pull (H-751 of [formats/oci.md](formats/oci.md), closed by this decision).
+request, after which a Docker client had given up on the pull.
 TCP retransmits its SYN within the connect timeout already, so a second attempt finds nothing the first missed. The stable code
 `timeout` of `upstream.Classify` named every timeout alike, the dial's, the TLS handshake's and the response headers', so the retry
 could not tell them apart.
@@ -13824,7 +13824,7 @@ gave is decided, not presented; here D11: a restore must not fail because an ups
 
 Context: the engine left out a remote member it could not ask, but a format's merge could only succeed or fail as a whole. A NuGet
 registration page that could not be read, or a member larger than the merge's budget, answered the merged registration with 502, the
-local member's versions included (H-348 of [nuget-remote.md](../security/nuget-remote.md), closed by this decision).
+local member's versions included.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13876,7 +13876,7 @@ manifests were stored started nothing, although a layer of one of them was not (
 **Choice:** (a). The decision reads only the cache: the expansion's upstream answers a stored file and nothing else, a format that would
 ask its upstream for the expansion counts as not stored and starts the download. With `downloadOnProbe` off nothing starts, as the
 operator chose: the image scan of such an image ends `layer_missing` and `onMissingData` decides
-([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-165); the scanner never fetches. No setting is added. H-1018 is closed.
+([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-165); the scanner never fetches. No setting is added.
 **Applied in the spec:** R-REPO-065 step 4. Code: `probeContentStored` and `cacheUpstream` in
 [probe.go](../../internal/formathost/probe.go). Test: `TestR_REPO_065_AProbeOfAStoredIndexWhosePlatformLacksALayerStartsTheDownload`.
 
@@ -14097,14 +14097,14 @@ Status: **Decided by the development agent on 2026-12-09** — selected from the
 
 Context: Q-REPO-127 held only a project administrator to the rule; a holder of `repositories:write-config` (a token with that
 capability included), who never reads a sealed value, could keep it with `{"set": true}` and move the url to a host of its own, and the
-next fetch or the saved upstream test sent it there (H-2515 of [data-and-secret-flow.md](../security/data-and-secret-flow.md)).
+next fetch or the saved upstream test sent it there.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Every writer: a kept sealed value with a changed `url`, a new `sendCredentials` host, `forwardAuthOnRedirect` switched on or a changed `ansible.authUrl` answers `422 secret_value_required` (chosen) | | No writer sends a secret it cannot read to a host it chose | An administrator types the secret again |
 | (b) Owners only (Q-REPO-127 until 2026-12-09) | | | H-2515 |
 
-**Choice:** (a). Amends Q-REPO-127; a mounted reference stays bound to its domain (Q-REPO-493). Closes H-2515. The comparison is
+**Choice:** (a). Amends Q-REPO-127; a mounted reference stays bound to its domain (Q-REPO-493). The comparison is
 Q-REPO-127's, with the stored section under the row lock. The product's writes in the project `upstream` (the reconcile and the
 address operations of R-REPO-069) keep their own rule, which compares the hosts that receive the account and holds every caller
 already.
@@ -15233,7 +15233,7 @@ events, [bastion.md](bastion.md) R-BAS-059.
 ### Q-REPO-606 · The switch cuts the fetches running on a replica at its epoch there
 
 Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
-owner objects. Closes H-3573 of [remote-repositories.md](../security/remote-repositories.md). Built: `Switch.Cut` of
+owner objects. Built: `Switch.Cut` of
 [offline.go](../../internal/proxy/offline/offline.go), `Options.OfflineCut` of [engine.go](../../internal/proxy/engine.go), `epoch`,
 `cutOff` and `uncut` of [fetch.go](../../internal/proxy/fetch.go), the refusal in the fill's transactions (`entryWriter`, `fillLink`,
 `notModified`), `call` of [request.go](../../internal/mirror/request.go). Tests: `TestR_REPO_031_TheOfflineSwitchCutsTheFetchesAlreadyRunning`,
@@ -15241,7 +15241,7 @@ owner objects. Closes H-3573 of [remote-repositories.md](../security/remote-repo
 `TestR_REPO_031_TheSwitchCutsAFetchRunningOnAnotherReplica` (integration).
 
 Context: the switch was read when a request decided to fetch. A fetch, a refresh or a mirror's item already sent finished and stored
-what it received, so an operator who cut a compromised upstream kept the answers it sent in the second before (H-3573).
+what it received, so an operator who cut a compromised upstream kept the answers it sent in the second before.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16809,7 +16809,7 @@ rule 1; [architecture.md](architecture.md) R-ARCH-033.
 
 Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until the
 owner objects. It amends [Q-REPO-731](#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done) and
-closes H-4743. Built: `client`, `takeOver`, `watch` and `moving` of [takeover.go](../../internal/proxy/takeover.go). Tests:
+Built: `client`, `takeOver`, `watch` and `moving` of [takeover.go](../../internal/proxy/takeover.go). Tests:
 `TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves`, `TestR_REPO_078_AClientThatIsHeldAnywayIsToldFromOneThatStreams`,
 `TestR_REPO_078_OnlyAReadThatWaitsForTheUpstreamIsSilence` (unit, `internal/proxy`).
 

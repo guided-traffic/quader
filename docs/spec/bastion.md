@@ -7035,7 +7035,7 @@ The places, read in the code on 2026-11-26, and what each shows once its package
 | 12 | Client set-up for a Bastion (`client-setup?bastion=`, R-BAS-007) | served by the main installation to its own users, on the Bastion's host, without publish snippets | unchanged; W-35's web interface renders its own on its host | — |
 | 13 | Version strings | no `Server` or version header in the Bastion's answers; `User-Agent` only on its outbound requests; `/metrics` only on the ops listener | unchanged | — |
 | 14 | The anonymous `/v2/_catalog` | the main installation's answer, forwarded | from W-35's public catalogue | W-35; built by RS-22 ([Q-BAS-565](#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)) |
-| 15 | Problem texts of a remote's fill that a forward relays (`classify.go` of `internal/proxy`; found while writing this table, not in the planner's list) | "The upstream of web/npm-remote answered 503." and "… cannot be reached." / "… did not answer in time.", which name the member repository of a virtual repository the caller addressed as `web/npm-all` | for a recognized forward, a text without a repository the caller did not address ("The package could not be fetched right now."); the codes stay | E16, with the inventory of W-35's P8 (H-2295) |
+| 15 | Problem texts of a remote's fill that a forward relays (`classify.go` of `internal/proxy`; found while writing this table, not in the planner's list) | "The upstream of web/npm-remote answered 503." and "… cannot be reached." / "… did not answer in time.", which name the member repository of a virtual repository the caller addressed as `web/npm-all` | for a recognized forward, a text without a repository the caller did not address ("The package could not be fetched right now."); the codes stay | E16, with the inventory of W-35's P8 |
 
 Where the code differs from what the planner read: `Quader-Error-Code` is not a header of a package route (only the image scanning's pull
 sets it, `internal/vuln/scanner/pull.go`), so row 5 does not list it; the allowlist covers it either way.
@@ -7086,7 +7086,7 @@ sets it, `internal/vuln/scanner/pull.go`), so row 5 does not list it; the allowl
   `content_unavailable` and the others of `errs.neutralDetail`) has the detail "The package could not be fetched right now.", and
   `populate_not_permitted` "The caller may not bring new content into the cache of this repository."; the code, the status, the headers
   and the members stay. A miss of every member of a virtual repository is the virtual engine's own `404`, which names no member. What
-  the formats' handlers write of their own was not inventoried text by text then (H-2295); W-35's P8 inventoried it since (R-BAS-029's
+  the formats' handlers write of their own was not inventoried text by text then; W-35's P8 inventoried it since (R-BAS-029's
   table of what a forward relays, R-BAS-114).
 
 *Built on 2026-11-26 by E7:* rows 1 and 2, the codes (`read_only`, and the Bastion's own codes of Q-BAS-321, in `iface/problems.go` and
@@ -7688,7 +7688,7 @@ A document of the catalogue is named by a path of this grammar (`iface.Catalogue
   the grade in the list and its details on the page, is R-UI-067's.
 
 *Built on 2026-11-26 (P5 with E7):* the grammar as pure functions. *Built on 2026-11-26 (P6):* the builder's documents and its duty
-above: every time member goes into the version's state by JSON pointer (R-BAS-106, Q-BAS-359; `TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck`). *Built on 2026-12-04 (H-2328):* the form of a signed generic file's report, interface version 23.
+above: every time member goes into the version's state by JSON pointer (R-BAS-106, Q-BAS-359; `TestR_BAS_103_NoDocumentCarriesATimeOfItsCheck`). *Built on 2026-12-04:* the form of a signed generic file's report, interface version 23.
 *Built on 2026-12-19 (BASTION-CATALOGUE):* the document `formats`, interface version 30 (`FormatsDocument` of
 [formats.go](../../internal/bastionmain/catalogue/formats.go), written with the registration's other documents by `wholeRegistration`;
 the Bastion's reader serves it whatever the public set holds).
@@ -7862,7 +7862,7 @@ Priority: **P1** · Covers: quader-only
   ([Q-BAS-566](#q-bas-566--a-hugging-face-models-stored-documents-that-name-its-commits-are-part-of-its-fingerprint)),
   what a remote's delivery rules and the open requests say of the package ([Q-BAS-167100](#q-bas-167100--a-packages-fingerprint-reads-the-delivery-rules-that-name-it)),
   never a time of a check; a generic repository's: its files with their blobs, verdicts and releases and the
-  signatures of each with their trust (H-2328); with the package's index entry and a salt of what changes every document at once (the
+  signatures of each with their trust; with the package's index entry and a salt of what changes every document at once (the
   public set, `docs`, the base URL, the main installation's own addresses (`server.base_url`, `server.additional_base_urls`, the further
   endpoints'), in whatever order they are configured, the README renderer's policy, the builder's revision). Apart from it the same statement reads the
   unit's malware checks (each file's `scanned_at`, set and set's date). A change of them alone, a rescan, renders what carries them and
@@ -10613,7 +10613,7 @@ Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an
 (vulnerability reports of dependencies the role never runs) the module count met. Built in three packages: W99-A the binary and the
 archtest's guards (rooted at the binary, the ban of third-party libraries, the reverse rule for the product's binary); W99-B its
 image, the chart's default image and the deletion of `quader serve --role bastion`; W99-S the split of `internal/cluster`,
-`internal/httpserver`, `internal/blob` and `internal/blob/s3`, which empties the guard's lists of exceptions (H-473). *Built:* W99-A
+`internal/httpserver`, `internal/blob` and `internal/blob/s3`, which empties the guard's lists of exceptions. *Built:* W99-A
 (2026-12-06) and W99-B (2026-12-07): the image `guidedtraffic/quader-bastion` of the Containerfile's target `bastion` is released with
 the product's, the chart `quader-bastion` runs it by its digest, and `quader serve` has no role `bastion` any more. W99-S
 (2026-12-09) split the four packages and deleted the guard's lists of exceptions; H-473 is closed ([Q-BAS-129](#q-bas-129--the-import-rule-follows-the-dependency-closure-of-the-bastions-binary-and-lists-what-it-cannot-narrow)).
@@ -12956,7 +12956,7 @@ and made every answer obtained since unusable. (Part (4) is replaced by [Q-BAS-1
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The start read ends at the page that says `more: false`; a page is recorded whole and then dropped in one pass with sets of the tokens, principals and repositories it names; every call ends after `unreachable_after`; IDs are kept for at least the lookback (chosen) | Each cause is removed | Four small changes with one test each | The default lookback is a constant of the Bastion (H-470) |
+| (a) The start read ends at the page that says `more: false`; a page is recorded whole and then dropped in one pass with sets of the tokens, principals and repositories it names; every call ends after `unreachable_after`; IDs are kept for at least the lookback (chosen) | Each cause is removed | Four small changes with one test each | The default lookback is a constant of the Bastion |
 | (b) Keep the first page's behaviour and the per-entry drop, and rely on the 5 s bound | Nothing changes | None | B3 leaves a replica with a half-known history; B7 costs seconds under a burst |
 | (c) Read the lookback from the handshake | The Bastion follows the main installation's value | Exact | A change of the interface, and `InterfaceVersion` |
 
@@ -13030,7 +13030,7 @@ imports the audit types, the scope type and the CI claims, and `internal/blob/s3
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The rule is transitive; the packages it cannot narrow are listed with their importer and reason (chosen) | `CheckBastionImports` walks the closure from the allowed platform packages; a package that enters it and is not allowed or listed is a violation that names the chain. A runtime test proves the operative claim: no connection attempt to a PostgreSQL address | Honest and enforced; a new edge fails the build with its chain | The binary still contains the listed packages (H-473) |
+| (a) The rule is transitive; the packages it cannot narrow are listed with their importer and reason (chosen) | `CheckBastionImports` walks the closure from the allowed platform packages; a package that enters it and is not allowed or listed is a violation that names the chain. A runtime test proves the operative claim: no connection attempt to a PostgreSQL address | Honest and enforced; a new edge fails the build with its chain | The binary still contains the listed packages |
 | (b) Split `internal/cluster`, `internal/httpserver` and `internal/blob/s3` now | A Valkey-only package, a request-context package without audit and principal types, the S3 client without the interface | The closure is really narrow | `kv.NewValkey`, `caller.SourceFrom` and `caller.Principal` have dozens of callers in the packages the other developers of this wave are changing; the split belongs to a wave of its own |
 | (c) Keep the direct rule and correct the sentence | Smaller | Nothing is enforced for the closure | A new transitive subsystem enters unseen |
 
@@ -13845,7 +13845,7 @@ repository, `/.well-known/terraform.json` would have been keyed and forwarded as
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `BoundPrefixes()` is the derived `/v2/` and the declared paths; the handshake keeps naming a binding of the registry root's format only (Q-BAS-188); the Bastion serves `/v2/` of a bound host and answers a declared path `404` itself (chosen) | Facts only; the Bastion's classification outside `/v2/` is removed | No interface change; the Bastion never keys a request by a repository the main installation does not serve it from | `terraform init` through a Bastion's host fails discovery (H-3000, closed by Q-BAS-563) |
+| (a) `BoundPrefixes()` is the derived `/v2/` and the declared paths; the handshake keeps naming a binding of the registry root's format only (Q-BAS-188); the Bastion serves `/v2/` of a bound host and answers a declared path `404` itself (chosen) | Facts only; the Bastion's classification outside `/v2/` is removed | No interface change; the Bastion never keys a request by a repository the main installation does not serve it from | `terraform init` through a Bastion's host fails discovery |
 | (b) The handshake names the bound repository's format (`boundFormat`, Q-BAS-188 (c)), and the Bastion serves the declared paths of that format | The Bastion forwards and caches the discovery document | Terraform through a Bastion | An interface version and a read flow for a document no test of the Bastion has seen; the format itself is not built |
 | (c) Leave the Bastion as it was | — | No change | The misclassification above |
 
@@ -14148,7 +14148,7 @@ Context: R-BAS-052 refuses a request with a registry token past "the expiry the 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The expiry of the subject the marking or the check reported for the token, kept by the replica for the token's credential key, bounded (100,000 tokens) (chosen) | The main installation's statement, as for every answer | No interface change; the expiry is the one the main installation verified | A replica that did not see the token, or forgot it, forwards it and counts the main installation's `401` as a failure (H-1295, closed on 2026-11-23 by Q-BAS-252) |
+| (a) The expiry of the subject the marking or the check reported for the token, kept by the replica for the token's credential key, bounded (100,000 tokens) (chosen) | The main installation's statement, as for every answer | No interface change; the expiry is the one the main installation verified | A replica that did not see the token, or forgot it, forwards it and counts the main installation's `401` as a failure |
 | (b) The `exp` of the token's unverified claims | Read like the anonymous claim (Q-BAS-185) | Every replica knows it; trusting it can only refuse | A new reader in the interface, which raises its version again |
 | (c) The answers' own expiry only | No memory | Nothing new | Every expired token costs a request and a counted failure |
 
@@ -14673,7 +14673,7 @@ Its entry in the decision log: [ADR-254](../decisions.md#adr-254--read-shapes-pe
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) By use, as URL answers do (Q-BAS-84) (chosen) | Once the answer has expired, the next read sends a conditional request whose marking renews it | Registry tokens gain nothing from a refresh; the main installation's limits act within one period (H-1381, closed by [Q-BAS-554](#q-bas-554--the-check-renews-nothing-for-a-blocked-or-limited-subject)) | A long-lived narrowed token pays one conditional request per package per period |
+| (a) By use, as URL answers do (Q-BAS-84) (chosen) | Once the answer has expired, the next read sends a conditional request whose marking renews it | Registry tokens gain nothing from a refresh; the main installation's limits act within one period | A long-lived narrowed token pays one conditional request per package per period |
 | (b) By the background refresh, as shape answers | A collapsed check in the last fifth of the period | No request on the read path | Keeps a blocked subject's answer alive without the limits being consulted |
 
 **Choice:** (a). **Applied in the spec:** R-BAS-020, R-BAS-084. *As built on 2026-11-23 (package P4):* no background refresh asks a
@@ -14731,7 +14731,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a); the builder may leave it out without touching the rest. **Applied in the spec:** R-BAS-087; Q-BAS-202. *As built on
 2026-11-22 (package P1):* kept; `iface.RegistryTokenExpiry` reads the member `exp`. *As built on 2026-11-23 (package P4):*
 `registryTokenExpired` in [registry.go](../../internal/bastion/engine/registry.go) refuses a registry token past the `exp` of its claims, on
-every replica, without a request and without a count, and the per-replica memory of Q-BAS-202 is gone; H-1295 is closed. The same reading
+every replica, without a request and without a count, and the per-replica memory of Q-BAS-202 is gone. The same reading
 bounds a registry token's package answer: its expiry is the earlier of the one the main installation reported and the claims' `exp`, so a
 report that names a later expiry or none cannot extend it (`TestR_BAS_052_RegistryTokensAtTheBastion`, `TestR_BAS_084_PackageAnswers`).
 
@@ -14860,7 +14860,7 @@ step 4 of R-BAS-085, a check with the entry's package, and the check consults no
 
 **Choice:** (a). **Rationale:** what (b) and (c) would protect is a bound the check itself takes away from full readers today; the fix
 belongs in the check (consulting the subject's block and request figures), which closes both cases at once. **Applied in the spec:**
-R-BAS-084 (as built), H-1381; code: `fromEntry` and `checkShape` in [readflow.go](../../internal/bastion/engine/readflow.go).
+R-BAS-084 (as built); code: `fromEntry` and `checkShape` in [readflow.go](../../internal/bastion/engine/readflow.go).
 
 ### Q-BAS-271 · The end-to-end warm assertion counts what a warm pull asks about artifacts
 
@@ -14888,7 +14888,7 @@ revalidated whatever answer its caller held (R-BAS-020, R-BAS-022).
 
 **Choice:** (a). **Rationale:** it asserts the mechanism the requirement adds and nothing the clients decide; the measurement of
 [developer/bastion.md](../developer/bastion.md#the-real-clients-through-a-bastion) gives the whole count per client. **Applied in the
-spec:** R-BAS-085 (the end-to-end criterion, as built), H-1242, H-1420; code: `noArtifactRequest` and `ociFeedQuiet` in
+spec:** R-BAS-085 (the end-to-end criterion, as built), H-1242; code: `noArtifactRequest` and `ociFeedQuiet` in
 [oci_bastion_test.go](../../test/e2e/oci_bastion_test.go). *Amended on 2026-12-03 by Q-BAS-544:* a new credential's first read costs one
 request, so the kubelet's pull, where one of containerd's resolvers reads the manifest by digest first with its own registry token, is
 judged by `firstReadsOnly` (per registry token at most one conditional request answered `304` and one refused anonymous attempt), and
@@ -15619,7 +15619,7 @@ konfigurieren könnte".
 | (b) At the main installation | It slows what it writes to a Bastion | Cannot be manipulated | Cannot slow a read from the object store |
 | (c) Both | | The strongest | Twice the code for one figure |
 
-**Choice:** (a), the owner's decision. **Applied in the spec:** R-BAS-025, R-BAS-054, R-BAS-074, R-BAS-097; H-1244, H-2273.
+**Choice:** (a), the owner's decision. **Applied in the spec:** R-BAS-025, R-BAS-054, R-BAS-074, R-BAS-097; H-1244.
 
 ### Q-BAS-332 · The throughput has two buckets: the total and the anonymous share
 
@@ -15802,7 +15802,7 @@ Context: R-BAS-100. The Bastion has no web interface yet; the owner: "Je kleiner
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The replica renders the pages when it starts and holds them (`Server.Legal`); no route (chosen) | | Nothing new is reachable; a text the renderer cannot take shows at start, not with the web interface | A Bastion that serves visitors today shows no imprint (H-2304) |
+| (a) The replica renders the pages when it starts and holds them (`Server.Legal`); no route (chosen) | | Nothing new is reachable; a text the renderer cannot take shows at start, not with the web interface | A Bastion that serves visitors today shows no imprint |
 | (b) A route of its own now (`/legal/…` as HTML) | | The pages are reachable at once | A listener's family and a page design the web interface would replace |
 
 **Choice:** (a). *Followed by W-35's P9 on 2026-11-26:* the web interface serves the pages at `/ui/data/v1/legal` (R-BAS-118).
@@ -17118,7 +17118,7 @@ virtual repository the remote is a member the caller did not address. The same e
 **Choice:** (a), with "The package could not be fetched right now." for the failures and "The caller may not bring new content into the
 cache of this repository." for `populate_not_permitted`. **Rationale:** a caller of a Bastion needs the status and the code to act; the
 member and the upstream are the main installation's structure. The development agent would revisit it if a format's client is found that
-prints a detail it must show unchanged. **Applied in the spec:** R-BAS-099 row 15, H-2295.
+prints a detail it must show unchanged. **Applied in the spec:** R-BAS-099 row 15.
 
 ### Q-BAS-427 · A Location on another host is answered 502 at the Bastion, whatever the status
 
@@ -17383,7 +17383,7 @@ the interface (`iface.ErrorShape`: "the body of each carries the answer's code a
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One renderer, `writeShaped`, for every answer of the Bastion's own (the write's refusal, the guard's refusals, `busy`, `unavailable`, `bad_gateway`, `gateway_timeout`, the `401`s and the rest of R-BAS-029's table), by the `errorShape` of the request's format; npm's body `{"error": "<detail>", "code": "<code>"}` (chosen) | Each client reads every refusal it meets at a Bastion; the limits of E9b take the same path; every shape carries the code for curl and the logs | Before the first handshake no format's shape is known, and the answer is problem details (H-2359, closed by Q-BAS-327's stored table and Q-BAS-577's built-in one) |
+| (a) One renderer, `writeShaped`, for every answer of the Bastion's own (the write's refusal, the guard's refusals, `busy`, `unavailable`, `bad_gateway`, `gateway_timeout`, the `401`s and the rest of R-BAS-029's table), by the `errorShape` of the request's format; npm's body `{"error": "<detail>", "code": "<code>"}` (chosen) | Each client reads every refusal it meets at a Bastion; the limits of E9b take the same path; every shape carries the code for curl and the logs | Before the first handshake no format's shape is known, and the answer is problem details |
 | (b) The shapes for the refusal of a write and the limits only | | Fewer answers change | A `401`, a `503 busy` and an unreachable main installation stay unreadable to npm and ansible-galaxy |
 | (c) npm's body without the code | As the table wrote it | — | The code is gone where npm's own `WriteError` renders it |
 
@@ -17990,7 +17990,7 @@ batch charged by its rows would never fit.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The bound is `max_batch` × 10 KiB + 100,000 × 640 bytes + 256 KiB (about 71 MiB with the defaults); the rows are not charged to the events' budget; usage and status are stored after the batch's refusals were decided, whether or not downloads are recorded (chosen) | A row of an anonymous subject is about 300 bytes, one with a repository name of 255 characters and some limit events about 600 | Every batch the interface allows fits; a batch refused and sent again is never counted twice | A Bastion's token can make the main installation decode about 71 MiB per batch (H-2354) |
+| (a) The bound is `max_batch` × 10 KiB + 100,000 × 640 bytes + 256 KiB (about 71 MiB with the defaults); the rows are not charged to the events' budget; usage and status are stored after the batch's refusals were decided, whether or not downloads are recorded (chosen) | A row of an anonymous subject is about 300 bytes, one with a repository name of 255 characters and some limit events about 600 | Every batch the interface allows fits; a batch refused and sent again is never counted twice | A Bastion's token can make the main installation decode about 71 MiB per batch |
 | (b) Charge the rows too | | One budget | A full batch never fits the default burst |
 | (c) A smaller bound, a full report split by the Bastion | | Less memory per request | A second rule of the interface beside Q-LIM-308 |
 
@@ -18702,7 +18702,7 @@ request the Bastion answers with its own challenge takes the class `challenge`
 
 ### Q-BAS-526 · The web interface's files and data count as pages
 
-Status: **Decided by the development agent** on 2026-11-27 (H-2448) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-117, Q-LIM-307. Measured on 2026-11-27 with headless Chromium against the built bundle and the web interface's test
@@ -18719,7 +18719,7 @@ scripts it names, two fonts, 15 lazy chunks and five data calls); a headed brows
 
 ### Q-BAS-527 · A request for a foreign host takes no token
 
-Status: **Decided by the development agent** on 2026-11-27 (H-2448) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-BAS-018 step 1 answers `421 misdirected_request` before the block list. The chart's Ingress routes only the Bastion's hosts
@@ -18735,7 +18735,7 @@ network or through a proxy in front that routes any host.
 
 ### Q-BAS-528 · A not-served request costs one Valkey round trip more until its address is blocked
 
-Status: **Decided by the development agent** on 2026-11-27 (H-2448) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; it stands until the
 owner objects.
 
 Context: H-455. Measured on 2026-11-27 in process (the engine with the guard in memory, no TLS, no log; 20 cores at load 9 to 11): a `404`
@@ -19047,11 +19047,11 @@ counts it under the registration's event budget. **Applied in the spec:** R-BAS-
 
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
 purpose or a rule he already gave is decided, not presented): the Bastion faces the internet, and nothing it answers may tell a cached path
-from a missing one ([Q-BAS-124](#q-bas-124--a-404-that-is-not-marked-absent-is-never-kept-as-a-url-answer)). It closes H-1384.
+from a missing one ([Q-BAS-124](#q-bas-124--a-404-that-is-not-marked-absent-is-never-kept-as-a-url-answer)).
 
 Context: until 2026-12-03 a caller without a usable shape answer was asked the check before a cached entry was decided. A narrowed reader
 with a new credential, which registry tokens make cheap, paid a check and a conditional request for a cached hidden path and one forward
-for an uncached one, and could tell by timing whether a path it may not read was cached (H-1384).
+for an uncached one, and could tell by timing whether a path it may not read was cached.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19085,7 +19085,7 @@ without any grant, the conditional request of a cached tarball is answered with 
 of an uncached one is; no byte of the cached tarball reaches the caller; one check follows each, and the next reads of either path are
 refused without a request. The unit test is `TestR_BAS_022_AFirstReadCostsOneRequestWhetherThePathIsCachedOrNot`; end to end, the kubelet's
 pull of `TestOCI_R_BAS_051_ThroughABastion` (`firstReadsOnly`, `refusalsCarryNoArtifact`). **Applied in the spec:**
-R-BAS-011, R-BAS-018, R-BAS-022, R-BAS-023, R-BAS-084, R-BAS-085, Q-BAS-245, Q-BAS-248, Q-BAS-270, H-1381; code: `fromEntry` and
+R-BAS-011, R-BAS-018, R-BAS-022, R-BAS-023, R-BAS-084, R-BAS-085, Q-BAS-245, Q-BAS-248, Q-BAS-270; code: `fromEntry` and
 `firstRead` in [readflow.go](../../internal/bastion/engine/readflow.go), `followFill` in [fill.go](../../internal/bastion/engine/fill.go),
 `learnShape` and `checkInBackground` in [background.go](../../internal/bastion/engine/background.go).
 
@@ -19093,7 +19093,7 @@ R-BAS-011, R-BAS-018, R-BAS-022, R-BAS-023, R-BAS-084, R-BAS-085, Q-BAS-245, Q-B
 
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
 purpose or a rule he already gave is decided, not presented): the Bastion faces the internet, and no timing may tell a caller what it
-holds ([Q-BAS-124](#q-bas-124--a-404-that-is-not-marked-absent-is-never-kept-as-a-url-answer)). It closes H-1382.
+holds ([Q-BAS-124](#q-bas-124--a-404-that-is-not-marked-absent-is-never-kept-as-a-url-answer)).
 
 Context: Q-BAS-544 left the negative entry as it was. A caller without a shape answer that read a path with a negative entry was asked the
 check first, and an unknown path cost it the forward:
@@ -19126,7 +19126,7 @@ either way: no answer, entry or negative entry records the member. H-1382 is clo
 token still learns per package comes from a forward with a credential it holds, whose marking names the package shape only of content
 that credential receives (R-BAS-082), no more than the credential's own request tells (H-386).
 
-**Applied in the spec:** R-BAS-009, R-BAS-011, R-BAS-024, R-BAS-083, R-BAS-084, R-BAS-085, Q-BAS-255, Q-BAS-544; H-1382 closed; code:
+**Applied in the spec:** R-BAS-009, R-BAS-011, R-BAS-024, R-BAS-083, R-BAS-084, R-BAS-085, Q-BAS-255, Q-BAS-544; code:
 `fromNegative` in [readflow.go](../../internal/bastion/engine/readflow.go) (`checkShape`, `storedCheck` and `applyCheck` removed),
 `iface.CheckRequest` and `iface.CheckAnswer` in [wire.go](../../internal/bastion/iface/wire.go), `BastionCheck` in
 [bastion_check_api.go](../../internal/api/v1/bastion_check_api.go).
@@ -19163,7 +19163,7 @@ installation that receive one line at the same moment insert each ID once betwee
 interface change does (R-BAS-009): `400 bastion_interface_mismatch` before a body is read, which the Bastion does not count as a refusal of
 the batch, so its buffer and its spool keep the events until the versions agree (`TestR_BAS_009_AnInterfaceMismatchKeepsTheEventsAndTheSpool`).
 
-**Applied in the spec:** R-BAS-009, R-BAS-016, R-BAS-039, Q-BAS-78; H-444 closed; code: `iface.DownloadEvent.ID` in
+**Applied in the spec:** R-BAS-009, R-BAS-016, R-BAS-039, Q-BAS-78; code: `iface.DownloadEvent.ID` in
 [wire.go](../../internal/bastion/iface/wire.go), `spool` and `keepRest` in [reporter.go](../../internal/bastion/downloads/reporter.go),
 `once` in [downloads.go](../../internal/bastionmain/downloads.go), [spooled.go](../../internal/bastionmain/spooled.go), migration 00184.
 
@@ -19171,7 +19171,7 @@ the batch, so its buffer and its spool keep the events until the versions agree 
 
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
 purpose or a rule he already gave is decided, not presented): whoever causes a transfer pays for it, the leader rule of R-LIM-006. It
-closes H-2374.
+
 
 Context: the `GET` a cold `HEAD` of a document sends (Q-BAS-476) reads up to the memory bound, 64 MiB, from the main installation while
 the caller receives a few hundred bytes. It was charged as a miss of the address and an upstream request, and its bytes nowhere, so a
@@ -19195,7 +19195,7 @@ H-2374 closed; code: `admitFill`, `admitHeadRead`, `headAsGet` and `fillForHead`
 
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
 purpose or a rule he already gave is decided, not presented): `parallelTransfers` bounds the transfers a subject has in progress, whenever
-they began. It closes H-2368.
+they began.
 
 Context: a lease of R-BAS-096 is counted in the counter of the hour it began in and given back there (`claimLease`); the counter of the
 next hour starts at zero. A subject holding its figure's transfers across the hour's turn could start as many again, and with transfers
@@ -19207,7 +19207,7 @@ paced at the floor hold twice its figure's request slots.
 | (b) One counter per subject without a window, with an expiry renewed while transfers run | | Exact for any length | A replica that dies holding leases leaves them counted until the expiry; a renewal per transfer |
 | (c) Leave it | | Nothing to build | Twice the figure at every turn |
 
-**Choice:** (a). **Applied in the spec:** R-BAS-096; H-2368 closed; code: `claimLease` in
+**Choice:** (a). **Applied in the spec:** R-BAS-096; code: `claimLease` in
 [budget.go](../../internal/bastion/budget/budget.go), `ClaimWithPrevious` of `shared.Bytes` in
 [bytes.go](../../internal/bastion/shared/bytes.go) and of `kv.BastionStore` in
 [valkey_bastion_bytes.go](../../internal/cluster/kv/valkey_bastion_bytes.go).
@@ -19217,7 +19217,7 @@ paced at the floor hold twice its figure's request slots.
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
 purpose or a rule he already gave is decided, not presented): a slowed caller must not take a replica from its other callers, by the
 pattern the owner chose for waiting downloads ([Q-BAS-329](#q-bas-329--a-transfer-at-a-bastion-takes-a-lease-that-waits-at-most-10-s-and-the-waiting-leases-hold-at-most-a-quarter-of-a-replicas-request-slots)).
-It closes H-2288.
+It
 
 Context: a transfer paced to its subject's bytes per second (Q-BAS-330), never below 64 KiB a second, holds its request slot until its
 last byte: a layer of 1 GB at the floor about 4.2 hours [derived]. Only the subject's `parallelTransfers` bounded them, so many slow
@@ -19232,7 +19232,7 @@ subjects could hold most of a replica's `max_in_flight` and the replica shed eve
 **Choice:** (a). A transfer is paced when its subject's per-second figure of its kind is set in Enforce; it holds its place from its
 admission to its end. The refusal is the replica's, not a figure of the subject: it names no limit, counts in no usage row and marks no
 subject limited, and `quader_bastion_budget_events_total{figure="parallelTransfers",mode="limited"}` counts it. **Applied in the spec:**
-R-BAS-096, Q-BAS-330; H-2288 closed; code: `takePaced` and `wait` in [budget.go](../../internal/bastion/budget/budget.go),
+R-BAS-096, Q-BAS-330; code: `takePaced` and `wait` in [budget.go](../../internal/bastion/budget/budget.go),
 `budgetDetail` in [budget.go](../../internal/bastion/engine/budget.go).
 
 ### Q-BAS-552 · A Bastion sends its usage in batches of at most 10,000 rows
@@ -19279,12 +19279,12 @@ The spooled event IDs of Q-BAS-546 meet no usage: a spool line carries events an
 events from the buffer, which have no ID. In the intake the principals' kinds and the IDs come before the usage is handed on, so a batch
 refused or failed keeps no ID and stores no usage. A main installation and a Bastion of different versions refuse each other at the handshake
 (`400 bastion_interface_mismatch`, R-BAS-009). **Applied in the spec:** R-BAS-009, R-BAS-016, the wire, Q-BAS-442,
-[usage-and-limits.md](usage-and-limits.md) R-LIM-045; H-2354 closed; code: `MaxUsageRows` in [usage.go](../../internal/bastion/iface/usage.go),
+[usage-and-limits.md](usage-and-limits.md) R-LIM-045; code: `MaxUsageRows` in [usage.go](../../internal/bastion/iface/usage.go),
 `MaxRows` in [usage.go](../../internal/bastion/usage/usage.go).
 
 ### Q-BAS-553 · A rule created or deleted at a Bastion's place, and a joined group, stale the answers at once
 
-Status: **Decided by the development agent under the owner's rule** (his D5: a narrowing holds at once). It closes H-2284.
+Status: **Decided by the development agent under the owner's rule** (his D5: a narrowing holds at once).
 
 Context: the main installation names a signed-in caller's rule at a Bastion's place with its answers
 ([Q-LIM-302](usage-and-limits.md#q-lim-302--the-main-installation-resolves-a-signed-in-callers-rule-the-bastion-the-address-and-kind-rules)),
@@ -19322,7 +19322,7 @@ sequenceDiagram
 Tests: `TestR_LIM_043_ARuleCreatedAtABastionsPlaceNamesTheRulesItTakesCallersFrom` (every caller a created rule moves held a rule it
 names), `TestR_BAS_015_TheMappingTableOfTheFeed`, `TestR_BAS_096_ARuleEntryDropsTheAnswersThatNameItsRuleAndKeepsTheOthers` (unit,
 milliseconds, no data). **Applied in the spec:** R-BAS-015, R-BAS-020, R-BAS-096, the wire of version 20,
-[security/usage-and-limits.md](../security/usage-and-limits.md#a-bastion-as-a-place); H-2284 closed.
+[security/usage-and-limits.md](../security/usage-and-limits.md#a-bastion-as-a-place).
 
 ### Q-BAS-554 · The check renews nothing for a blocked or limited subject
 
@@ -19356,7 +19356,7 @@ holds nothing either. Code: `checkHeld` in [bastion_check_api.go](../../internal
 `TestR_BAS_020_ARefusedRenewalEndsTheAnswers` (unit over the engine's double, milliseconds, blobs of 64 bytes), the case
 `R-BAS-011 the Bastion check renews nothing for the blocked token` of `TestR_LIM_025_RefusedRequestsBlockTheBudgetKeyAndNothingElse`
 (integration, area `limits`, two checks of bytes). **Applied in the spec:** R-BAS-011, R-BAS-085's table, Q-BAS-248, Q-BAS-270 (their
-references), [security/usage-and-limits.md](../security/usage-and-limits.md#a-bastion-as-a-place); H-1381 closed.
+references), [security/usage-and-limits.md](../security/usage-and-limits.md#a-bastion-as-a-place).
 
 ### Q-BAS-555 · A caller in several groups is charged at a Bastion the figures the main installation computes
 
@@ -19437,7 +19437,7 @@ Tests (unit, `internal/bastion/engine`, milliseconds each, payloads of bytes):
 `TestR_BAS_022_AnAnonymousCallerLearnsNothingOfWhatAnotherAddressAsked`, `TestR_BAS_020_WhatTheAnonymousCallerReadsIsSharedByEveryAddress`,
 `TestR_BAS_022_ANarrowedRepositoryRefusesEveryAddress`, `TestR_BAS_025_AnAnonymousRefusalMarksItsPathForItsOwnAddressAlone` and
 `TestR_BAS_020_TheSharedRecordOfAnAnonymousRefusalNamesNoAddress`.
-**Applied in the spec:** R-BAS-019, R-BAS-022, R-BAS-094, H-1242; H-1420 closed; code: `learnShape`, `anonymousRefusal` and `checkOwner`
+**Applied in the spec:** R-BAS-019, R-BAS-022, R-BAS-094, H-1242; code: `learnShape`, `anonymousRefusal` and `checkOwner`
 in [background.go](../../internal/bastion/engine/background.go), `anonymousAt` in
 [credential.go](../../internal/bastion/engine/credential.go), `shapeFor`, `keepShape` and `dropAnonymous` in
 [answerstore.go](../../internal/bastion/engine/answerstore.go), `volatileKeyOf` in
@@ -19494,10 +19494,10 @@ R-STOR-038, R-STOR-042; [security/bastion.md](../security/bastion.md) H-2582. In
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it
 stands until the owner objects. Its entry in the decision log: [ADR-524](../decisions.md#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation). It revisits
 [Q-BAS-562](#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet) (takes its (b)) and
-[Q-BAS-188](#q-bas-188--the-bound-repository-is-named-as-the-match-of-v2-reads-the-binding) (takes its (c)), and closes H-3000 and H-3118.
+[Q-BAS-188](#q-bas-188--the-bound-repository-is-named-as-the-match-of-v2-reads-the-binding) (takes its (c)), and closes H-3000.
 
 Context: the handshake named a binding of the registry root's format only. A Bastion answered Terraform's `/.well-known/terraform.json`
-`404` (H-3000) and read `/v2/team/llama/manifests/3b` on a host bound to an Ollama repository as an OCI image by path (H-3118). Ollama's
+`404` and read `/v2/team/llama/manifests/3b` on a host bound to an Ollama repository as an OCI image by path. Ollama's
 pull needs two more things of the Bastion. Its token request (R-AUTH-050) carries a signature without a scheme over the URL the client
 built on the Bastion's host. Its GGUF answer on the bound host names, in `Location`, the reader's download grant (endpoints.md R-EP-023),
 and the parts it then reads carry no `Authorization`.
@@ -19693,7 +19693,7 @@ every Xet route is `Volatile` (Q-HF-100), so nothing of a Xet read was kept.
 - **No handover** is offered for a xorb: the reader gets the synthesized xorb, not the file.
 
 **Applied in the spec:** R-BAS-009, R-BAS-019, R-BAS-021, R-BAS-052, R-BAS-054; [formats/huggingface.md](formats/huggingface.md) R-HF-034,
-Q-HF-114, H-3626; [architecture.md](architecture.md) R-ARCH-007, R-ARCH-010 check 7. Code: [xet.go](../../internal/bastion/engine/xet.go),
+Q-HF-114; [architecture.md](architecture.md) R-ARCH-007, R-ARCH-010 check 7. Code: [xet.go](../../internal/bastion/engine/xet.go),
 [source.go](../../internal/bastion/iface/source.go), `RegistryTokenXet` of [regtoken.go](../../internal/bastion/iface/regtoken.go),
 `xetXorb` of [xet_read.go](../../internal/formats/huggingface/xet_read.go), `source` of [mark.go](../../internal/api/bastionmark/mark.go),
 `SourceMaxBytes` of [recognition.go](../../internal/bastionmain/recognition.go). Interface version 27.
@@ -19903,7 +19903,7 @@ Bastion learned a moved binding at its next handshake, up to `bastion.main.hands
 | (c) The forward's answer names the binding and the Bastion handshakes on a difference | No record | Follows the replica that answers | A path the Bastion serves from its cache sends no forward; an interface change |
 
 **Choice:** (a). The event is not journaled: a restore brings back no binding, the configuration holds it. **Applied in the spec:**
-R-BAS-015, R-BAS-057, H-1248 (closed); [operations-and-observability.md](operations-and-observability.md) R-OPS-014. Code:
+R-BAS-015, R-BAS-057; [operations-and-observability.md](operations-and-observability.md) R-OPS-014. Code:
 [binding.go](../../internal/bastionmain/binding.go), `recordBoundHosts` of [wire_bastion.go](../../internal/app/wire_bastion.go), the
 mapping of [feed.go](../../internal/bastionmain/feed.go).
 
@@ -19928,7 +19928,7 @@ the repository the main installation decided the read for: an entry and the fill
 and a negative entry. A marking names none only on a `pass` answer that addresses no repository; the refusal such an answer leaves is kept
 for the request's repository. Off a bound host the two are the address's repository, except on a route whose file another repository serves
 (npm's `-/external/`): there what is kept is that repository's, and a read by the route's address asks the main installation.
-**Applied in the spec:** R-BAS-020, R-BAS-054, R-BAS-057, H-1248 (closed). Code: `decidedFor` of [forward.go](../../internal/bastion/engine/forward.go) names the repository of what an
+**Applied in the spec:** R-BAS-020, R-BAS-054, R-BAS-057. Code: `decidedFor` of [forward.go](../../internal/bastion/engine/forward.go) names the repository of what an
 answer leaves, and `keptFor` of [readflow.go](../../internal/bastion/engine/readflow.go) is asked where a kept thing answers a read without
 a request:
 
