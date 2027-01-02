@@ -151,32 +151,8 @@ func ParseUpstreamDocs(doc []byte) (rows.DocSet, error) {
 		return rows.DocSet{}, fmt.Errorf("%w: %w", ErrDocsInvalid, untrusted.TooLarge(fmt.Sprintf("the documentation lists more than %d contents", maxContents),
 			errs.WithBound(errs.BoundUpstreamListEntries, maxContents, int64(len(items)))))
 	}
-	keys := map[string]bool{}
-	for i, raw := range items {
-		var it blobItem
-		if err := json.Unmarshal(raw, &it); err != nil {
-			return rows.DocSet{}, fmt.Errorf("%w: content %d is not an object", ErrDocsInvalid, i)
-		}
-		if it.ContentName == "" || it.ContentType == "" || !contentName(it.ContentName) || !contentType(it.ContentType) {
-			return rows.DocSet{}, fmt.Errorf("%w: content %d has no usable content_name and content_type", ErrDocsInvalid, i)
-		}
-		k := it.ContentType + "\x00" + it.ContentName
-		if keys[k] {
-			return rows.DocSet{}, fmt.Errorf("%w: content %s %s is listed twice", ErrDocsInvalid, it.ContentType, it.ContentName)
-		}
-		keys[k] = true
-		e, err := upstreamEntry(&set, it)
-		if err != nil {
-			return rows.DocSet{}, err
-		}
-		size := int64(len(e.Doc) + len(e.ReadmeHTML) + len(e.SearchText))
-		if total+size > maxVersionBytes {
-			e.HasDocs, e.Doc, e.ReadmeHTML = false, nil, ""
-			set.Truncated = true
-			size = int64(len(e.SearchText))
-		}
-		total += size
-		set.Entries = append(set.Entries, e)
+	if err := addContents(&set, items, total); err != nil {
+		return rows.DocSet{}, err
 	}
 	sort.Slice(set.Entries, func(i, j int) bool {
 		if set.Entries[i].Type != set.Entries[j].Type {
@@ -185,6 +161,55 @@ func ParseUpstreamDocs(doc []byte) (rows.DocSet, error) {
 		return set.Entries[i].Name < set.Entries[j].Name
 	})
 	return set, nil
+}
+
+// addContents adds the items of an upstream's contents to a set that holds total bytes, one entry per type and name: an upstream lists a
+// plugin once per file, so a source and its sidecar are two items of one plugin (Q-ANS-15620). The first item that says something stays; a
+// repeat is read only while none has.
+func addContents(set *rows.DocSet, items []json.RawMessage, total int64) error {
+	at := map[string]int{}
+	for i, raw := range items {
+		var it blobItem
+		if err := json.Unmarshal(raw, &it); err != nil {
+			return fmt.Errorf("%w: content %d is not an object", ErrDocsInvalid, i)
+		}
+		if it.ContentName == "" || it.ContentType == "" || !contentName(it.ContentName) || !contentType(it.ContentType) {
+			return fmt.Errorf("%w: content %d has no usable content_name and content_type", ErrDocsInvalid, i)
+		}
+		key := it.ContentType + "\x00" + it.ContentName
+		have, repeated := at[key]
+		if repeated && saysSomething(set.Entries[have]) {
+			continue
+		}
+		e, err := upstreamEntry(set, it)
+		if err != nil {
+			return err
+		}
+		if repeated {
+			if !saysSomething(e) {
+				continue
+			}
+			total -= entrySize(set.Entries[have])
+		}
+		if total+entrySize(e) > maxVersionBytes {
+			e.HasDocs, e.Doc, e.ReadmeHTML = false, nil, ""
+			set.Truncated = true
+		}
+		total += entrySize(e)
+		if repeated {
+			set.Entries[have] = e
+			continue
+		}
+		at[key] = len(set.Entries)
+		set.Entries = append(set.Entries, e)
+	}
+	return nil
+}
+
+func saysSomething(e rows.DocEntry) bool { return e.HasDocs || e.ReadmeHTML != "" }
+
+func entrySize(e rows.DocEntry) int64 {
+	return int64(len(e.Doc) + len(e.ReadmeHTML) + len(e.SearchText))
 }
 
 // warnSet adds a warning to a set, at most rows.MaxDocWarnings.

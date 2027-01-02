@@ -78,8 +78,48 @@ func TestR_ARCH_028_AnUpstreamsDocumentationIsStorable(t *testing.T) {
 	}
 }
 
-// TestR_ANS_035_ADocumentThatIsNotTheShapeIsRefused: an item without a content_name or a content_type, a name or a type outside the grammar, a
-// duplicate and a document above the bound are errors of the kinds the fill records.
+// TestR_ANS_035_APluginListedTwiceIsOneEntry: an upstream lists a plugin once per file, so one of a source and a sidecar of one name stands
+// there twice (Q-ANS-15620). The entry is the first that says something, a filter and a test of one name stay two entries, and the
+// repeats count towards the bound of the list. Unit, under 1 MiB, milliseconds.
+func TestR_ANS_035_APluginListedTwiceIsOneEntry(t *testing.T) {
+	item := func(typ, short string) string {
+		docs := "null"
+		if short != "" {
+			docs = `{"doc":{"short_description":"` + short + `"}}`
+		}
+		return `{"content_name":"from_toml","content_type":"` + typ + `","doc_strings":` + docs + `}`
+	}
+	for name, tc := range map[string]struct{ items, want string }{
+		"the source without documentation first": {item("filter", "") + "," + item("filter", "Reads TOML"), "filter Reads TOML"},
+		"the source without documentation last":  {item("filter", "Reads TOML") + "," + item("filter", ""), "filter Reads TOML"},
+		"both documented":                        {item("filter", "Reads TOML") + "," + item("filter", "Other"), "filter Reads TOML"},
+		"neither documented":                     {item("filter", "") + "," + item("filter", ""), "filter "},
+		"a filter and a test":                    {item("test", "Is TOML") + "," + item("filter", "Reads TOML"), "filter Reads TOML, test Is TOML"},
+	} {
+		set, err := galaxydoc.ParseUpstreamDocs([]byte(`{"docs_blob":{"contents":[` + tc.items + `]}}`))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		var got []string
+		for _, e := range set.Entries {
+			got = append(got, e.Type+" "+e.ShortDescription)
+			if e.HasDocs != (e.ShortDescription != "") || e.Name != "from_toml" {
+				t.Errorf("%s: entry %+v", name, e)
+			}
+		}
+		if strings.Join(got, ", ") != tc.want || set.Truncated || len(set.Warnings) != 0 {
+			t.Errorf("%s: %q, want %q (%+v)", name, got, tc.want, set)
+		}
+	}
+	repeats := strings.Repeat(item("filter", "")+",", 5000) + item("filter", "")
+	if _, err := galaxydoc.ParseUpstreamDocs([]byte(`{"docs_blob":{"contents":[` + repeats + `]}}`)); !errors.Is(err, galaxydoc.ErrDocsInvalid) {
+		t.Errorf("5,001 items of one name: %v", err)
+	}
+}
+
+// TestR_ANS_035_ADocumentThatIsNotTheShapeIsRefused: an item without a content_name or a content_type, a name or a type outside the grammar
+// and a document above the bound are errors of the kinds the fill records.
 func TestR_ANS_035_ADocumentThatIsNotTheShapeIsRefused(t *testing.T) {
 	for name, doc := range map[string]string{
 		"not json":        `<html>`,
@@ -88,7 +128,6 @@ func TestR_ANS_035_ADocumentThatIsNotTheShapeIsRefused(t *testing.T) {
 		"no content_type": `{"docs_blob":{"contents":[{"content_name":"x"}]}}`,
 		"a bad name":      `{"docs_blob":{"contents":[{"content_name":"A__b","content_type":"module"}]}}`,
 		"a bad type":      `{"docs_blob":{"contents":[{"content_name":"x","content_type":"nope"}]}}`,
-		"twice":           `{"docs_blob":{"contents":[{"content_name":"x","content_type":"module"},{"content_name":"x","content_type":"module"}]}}`,
 		"contents object": `{"docs_blob":{"contents":{}}}`,
 		"a long name":     `{"docs_blob":{"contents":[{"content_name":"` + strings.Repeat("a", 257) + `","content_type":"module"}]}}`,
 	} {

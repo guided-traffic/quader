@@ -18053,10 +18053,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ANS
 
-160 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
+161 questions on [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-ANS: 160 questions</summary>
+<summary>Q-ANS: 161 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -18212,6 +18212,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ANS-9940](spec/formats/ansible.md#q-ans-9940--an-entry-takes-over-the-fragments-of-other-collections-when-it-is-read-from-any-repository-its-reader-may-read) | An entry takes over the fragments of other collections when it is read, from any repository its reader may read | Decided by the development agent on 2026-12-26 | (c) and (f). | — |
 | [Q-ANS-14850](spec/formats/ansible.md#q-ans-14850--what-a-remote-keeps-beside-an-archive-goes-with-the-last-of-what-it-was-read-from) | What a remote keeps beside an archive goes with the last of what it was read from | Decided by the development agent on 2026-12-26 | (d); the table of R-ANS-018 names the source of each row. | — |
 | [Q-ANS-15610](spec/formats/ansible.md#q-ans-15610--a-page-link-names-no-origin) | A page link names no origin | Decided by the development agent on 2027-01-02 | (a), for the four `links` of a version list in every class and for `next_link` and `previous_link` of a role page; its `next` and `previous` stay whole, as the Galaxy's. | — |
+| [Q-ANS-15620](spec/formats/ansible.md#q-ans-15620--a-plugin-an-upstream-lists-twice-is-one-entry) | A plugin an upstream lists twice is one entry | Decided by the development agent on 2027-01-02 | (a). | — |
 | [Q-ANS-19880](spec/formats/ansible.md#q-ans-19880--what-a-roles-archive-says-of-it-is-kept-in-a-row-of-the-archive) | What a role's archive says of it is kept in a row of the archive | Decided by the development agent on 2026-12-26 | (c), as `ansible_collection_versions` holds the manifest. | — |
 | [Q-ANS-20240](spec/formats/ansible.md#q-ans-20240--the-documentations-similar-names-come-from-the-vocabulary-which-its-writer-fills) | The documentation's similar names come from the vocabulary, which its writer fills | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-ANS-30180](spec/formats/ansible.md#q-ans-30180--a-remote-that-allows-roles-by-number-looks-up-those-roles-alone) | A remote that allows roles by number looks up those roles alone | Decided by the development agent on 2026-12-31 | (c). | — |

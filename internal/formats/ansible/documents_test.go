@@ -212,6 +212,7 @@ var ownDocuments = map[string]string{
 	"roles.go roleWords":                          partOf,
 	"signatures.go Detect":                        partOf,
 	"galaxydoc/docs.go ParseUpstreamDocs":         partOf,
+	"galaxydoc/docs.go addContents":               partOf,
 	"galaxydoc/docs.go upstreamEntry":             partOf,
 	"galaxydoc/docs.go examples":                  partOf,
 	"galaxydoc/docs.go namesOf":                   partOf,

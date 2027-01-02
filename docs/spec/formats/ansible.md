@@ -1584,8 +1584,9 @@ Quader (as the upstream of a remote) read; no client of the matrix does. The ver
   - `PrepareFill` validates the shape before anything is stored, outside every transaction (as for the version document, R-ANS-017): JSON of the shape
     above, `contents` an array of at most 5,000 items with `content_name` matching `^(?!.*__)[a-z_][0-9a-z_.]*$` in at most 256 bytes and a `content_type` among the types of
     R-ANS-034 and `role`, no item above 1 MiB of `doc_strings` kept (a larger one is kept as a name and short description with `has_docs` false and the
-    set `truncated`), the document at most `MaxDocumentBytes` (16 MiB, the descriptor's bound; the largest seen is 6.5 MB). An error is 502
-    `upstream_unavailable` and keeps the previous entry; the fetch row becomes `unavailable` (`too_large` or `invalid_document`).
+    set `truncated`), a type and name listed again read as the same entry, the first that holds documentation
+    ([Q-ANS-15620](#q-ans-15620--a-plugin-an-upstream-lists-twice-is-one-entry)), the document at most
+    `MaxDocumentBytes` (16 MiB, the descriptor's bound; the largest seen is 6.5 MB). An error is 502 `upstream_unavailable` and keeps the previous entry; the fetch row becomes `unavailable` (`too_large` or `invalid_document`).
   - `OnFill` writes the rows (`source = 'upstream'`, `generator` 0) in the fill transaction, under the entry's row lock, with `PutDocs`; an upstream 404 (a
     negative entry of 300 s) writes the fetch row `none`; a 5xx or a network error writes `unavailable` with `upstream_error`.
   The upstream's `html` and `readme_html` members are **untrusted HTML**: the route serves the parsed document with every one of them run through the
@@ -5863,6 +5864,28 @@ works with both. A Bastion passes the links through as they are.
 `TestAnsibleRemote`, where 2.17.14 installs a version from the third page. Run once by hand on 2027-01-02: both releases installed the newest
 version and one of the last page through a remote (250 versions), a local repository (105) and a virtual one over each, and 2.17.14
 through a remote over another repository of Quader.
+
+### Q-ANS-15620 · A plugin an upstream lists twice is one entry
+
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands until
+the owner objects. **Built.** R-ANS-035.
+
+Context: on 2027-01-02 the public Galaxy's documentation of `community.general` was refused with "content filter from_toml is listed
+twice", and the collection had none in Quader. The reader compares the type and the name, so the list names the filter twice and no filter
+is taken for a test. Its importer lists one item per file of `plugins/<type>/`; a filter whose documentation stands in a `.yml` of its name
+is two files there, as in several collections. That `from_toml` is such a pair is concluded from this, not read: the document was not
+kept.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) One entry per type and name: the first item that holds documentation or a README, else the first (chosen)** | The documentation shows, whichever of the two files the upstream attached it to | Of two documented items the second is not shown |
+| (b) The first item | Simpler | The entry is empty where the source comes first and only the sidecar's item is documented |
+| (c) Both entries | Nothing left out | Two rows with one address and one key in the database |
+| (d) Refuse the document (as built before) | Strict | One repeat hides the documentation of a whole collection |
+
+**Choice:** (a). Every item counts towards the 5,000 of the list and is held to the grammar of its name and type; the bounds of an entry and of a
+version stand. **Applied:** `addContents` of [docs.go](../../../internal/formats/ansible/galaxydoc/docs.go). Test:
+`TestR_ANS_035_APluginListedTwiceIsOneEntry` (unit).
 
 ## What this does not cover
 
