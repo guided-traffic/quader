@@ -1445,8 +1445,41 @@ Where the counts differ from the first table (derived from them):
   not 62 (the first tables say so).
 - **NuGet**: the caller's 401 match; the upstream sees 601, the background's 200 registration indexes included.
 - **npm** and **Debian** match: 950 for 475 packages; an index costs two upstream requests, a package one.
-- Not counted: a public registry itself (Docker Hub's counting of manifest requests, Galaxy's paging of a long version list), NuGet over
-  several feeds, a real Debian suite (H-2264). Changing a figure is the owner's decision.
+- Changing a figure is the owner's decision.
+
+**Counted at the public registries, on 2027-01-02**: one act each, anonymous, through an empty remote whose upstream is the format's
+preset. *Upstream* is every HTTP request of Quader's upstream log, redirects and token requests included, with what Quader did
+afterwards; *charged* is the caller's row in `/api/v1/usage`, *system* what the same list shows for the system. npm 11.21.3, .NET SDK
+11.0.101, APT 3.0.4 and ansible-core (2.15.8 for `ansible.posix`, 2.21.6 for `community.general`) ran themselves. The OCI pulls are
+`docker pull`'s sequence sent with `curl`, `linux/arm64`, with the attestation's config, which a docker that skips it does not fetch.
+
+| Format | Act | The tables above say | Charged to the caller | Charged to the system | Upstream |
+|---|---|---|---|---|---|
+| npm | `npm install picocolors`, one package | 2 | 2; 19 kB | 1; 1 kB: the signing keys | 3 |
+| npm | `npm install express`, 68 packages, no lockfile | 136 | 136; 5.4 MB, of it 4.6 MB package documents | 14; 0.1 MB: the attestations of 7 packages, the signing keys 7 times | 150 |
+| NuGet | `dotnet restore` of 9 packages from nuget.org | 19 | 19; 8.5 MB | 14; 0.1 MB: 9 registration indexes, 5 of their pages | 33 |
+| NuGet | the same 9 through a virtual repository over nuget.org and the PowerShell Gallery | 29: a service index per feed, a version list per package and feed, the package | 29; 8.7 MB | 14; 0.1 MB, as above | 43 |
+| OCI | `alpine:3.22` of Docker Hub, one layer | 7 | 8; 4.2 MB: 3 manifests, the config, the layer, 3 blobs of the attestation | 7; 3.9 MB: `linux/amd64` ahead | 30 |
+| OCI | `nginx:1.29-alpine` of Docker Hub, 8 layers | 14 | 15; 26.7 MB | 14; 26.9 MB: `linux/amd64` ahead | 58 |
+| Debian | `apt-get update`, `trixie`, `main`, one architecture, English descriptions | about 12 | 3; 16.2 MB: `InRelease`, `Packages` (9.6 MB), `Translation-en` (6.5 MB) | none | 3 |
+| Debian | `apt-get install curl`, 27 packages | 27 | 27; 5.5 MB | none | 27 |
+| Ansible Galaxy | `ansible.posix`, a version list of one page | about 7 | 5; 0.24 MB: the API root, the collection, the list, the version, the archive | 2; 0.1 MB: the documentation, the collection again | 13 |
+| Ansible Galaxy | `community.general`, 251 versions, with its one dependency | about 13 | 9; 1.0 MB: the API root, 2 collections, 4 pages of version lists, 2 versions (one of 0.9 MB) | 6; 6.1 MB: 2 archives, 2 documentations (one of 3.3 MB), 2 collections again | 29 |
+
+- **The prices hold.** npm and NuGet cost what the tables say, a second feed what Q-LIM-59 derives. Debian and Galaxy cost the caller less.
+- **OCI costs the layers and 7**, 6 without the attestation's config: the index is asked once, by its tag, not twice as the first table
+  has it, and an image of Docker Hub's library has two attestation blobs beside that config, not one. An image of 40 layers is then 46 or
+  47 requests, and Anonymous holds 63 such pulls an hour by upstream requests, above the 20 it holds by bytes.
+- **Debian answers every index at its first address**, the one by SHA-256, so an index costs one request, not the stub's two.
+- **Galaxy pages a version list by 100**: each further 100 versions are one more request. The archive is the system's where the download
+  ahead, which the version's document starts (R-REPO-065), is there before the client asks for it.
+- **The bytes of npm follow the packages**: 68 kB a document here, 711 kB in the lockfile of the first table.
+- **Upstream is about twice the charge where the registry redirects**: Docker Hub sends each blob to its CDN, Galaxy answers each
+  document's address with a redirect and an archive's with two. A redirect belongs to its exchange (R-LIM-006).
+- **Each built-in profile holds the uses R-LIM-010 promises it** at these counts (derived). Not measured: how many of Docker Hub's counted
+  pulls a first pull takes (H-2264).
+- **ansible-core 2.17.14 and 2.15.8 did not install `community.general`**: they append the next page's address to the server's, and Quader
+  writes that address whole (formats/ansible.md R-ANS-004), so both stopped after the first page. 2.21.6 reads it.
 
 What one act met in the built-in profiles before Q-LIM-296, and how many of it each holds within an hour now:
 
@@ -4074,8 +4107,8 @@ built-in figure is for; Unlimited stays the administrators' profile (decision 9)
 **Rationale:** the owner's rule is that normal use of a large company never meets a built-in figure; the uses are the ones R-LIM-010
 promised already, and with their cost measured or documented per format each figure can hold them with room instead of a guess, while
 the order of the profiles and a finite value keep every figure a bound. The development agent would revisit a figure when
-`quader_limits_decisions_total{outcome="limited"}` shows normal use meeting it, when a format's act costs more than R-LIM-042 says
-(H-2264), or when an installation's egress costs make a day's figure too generous for one caller.
+`quader_limits_decisions_total{outcome="limited"}` shows normal use meeting it, when a format's act costs more than R-LIM-042 says,
+or when an installation's egress costs make a day's figure too generous for one caller.
 
 **Applied in the spec:** R-LIM-010, R-LIM-042, the introduction to the decisions; Q-LIM-59 and Q-LIM-294 point here. Code: `BuiltinProfiles` in [model.go](../../internal/limits/model.go), migration
 [00143_limits_builtin_byte_figures.sql](../../internal/meta/postgres/migrations/00143_limits_builtin_byte_figures.sql). Tests:
@@ -4905,13 +4938,13 @@ a probe's download decided while the ceiling had room runs to its end and may pa
 Hub refuses, the remote's circuit opens and every caller gets 503 `upstream_rate_limited` for what is not cached until it closes. What
 closes it for an installation: the account of a paid Docker Hub plan on the remote.
 
-### H-2264 · The upstream cost of an act was counted at the test stubs, not at the public registries
+### H-2264 · How many of Docker Hub's counted pulls a first pull takes is not measured
 
-Component: the column *First time through a remote* of R-LIM-042, from which the upstream figures of Q-LIM-296 are set. Subject: every
-built-in profile's `upstreamRequestsPerHour` and `uncachedBytesPerHour`. Live. Counted on 2026-12-04, one run per format through a remote
-against its counting stub (R-LIM-042's second table): npm, NuGet and Debian cost the caller what the first table says, Galaxy about 6
-upstream requests a collection. An OCI first pull costs its caller its own platform alone; the
-download ahead of the other platforms is the system's (R-LIM-037,
-[Q-LIM-315](#q-lim-315--a-probes-background-download-is-the-systems-work-the-callers-step-9a-only-decides-whether-it-starts)). What makes it real: a public registry that
-counts differently from its stub (Docker Hub's counting of manifest requests, Galaxy's paging of a long version list), a NuGet restore
-over several feeds, a real Debian suite. What would close it: a run against the public registries, which the measurement does not do.
+Component: a remote of Docker Hub without an account and the anonymous ceiling it starts with
+([Q-LIM-17251](#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling)). Subject: every caller of such a
+remote, for what is not cached. Live. Counted on 2027-01-02 (R-LIM-042): a first pull of an image with both default platforms fetches
+five manifests from Docker Hub, three for the caller and two for the download ahead. Which of them Docker Hub counts as a pull is not
+known here. What makes it real: small images. `alpine` takes 15 upstream requests of the ceiling, so 380 an hour admit 25 such images an
+hour, 152 in six hours, and Docker Hub allows an address 100 pulls in that time (H-2263). What would close it: Docker Hub's
+`ratelimit-remaining` before and after one first pull. A `HEAD` without a token was answered without it, and Quader reads it in a mirror
+pass alone and shows it nowhere.

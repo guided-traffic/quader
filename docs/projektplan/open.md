@@ -31,7 +31,6 @@ nightly workflow.
    | The index of the findings' search | What it costs for each finding written (55 to 95 µs so far), and what a very common search text costs ([H-4379](../security/vulnerability-scanning.md#h-4379--a-search-text-whose-trigrams-every-record-holds-reads-every-such-record)); `fastupdate` is the change to try |
    | An endpoint's cut of an RPM index | What its two statements cost where a remote holds very many packages |
    | SRF-RPMMOVEMEASURE-1 | What a change of an RPM repository's folder depth costs in a large repository: the check at the save, the move of the packages, and three cuts at once |
-   | The first act of each format | How many requests it costs at the public registries; so far it was counted at the test stubs ([H-2264](../spec/usage-and-limits.md#h-2264--the-upstream-cost-of-an-act-was-counted-at-the-test-stubs-not-at-the-public-registries)) |
 
 3. **Three small finds.** None of them is begun.
    - SRF-UISTATESCACHE-1: `make ui-states` fails now and then with a syntax error while it imports `web/init-compiler.js`, where
