@@ -569,9 +569,9 @@ func (f *Factory) checkedProxy(sel func(*http.Request) (*url.URL, error), egress
 		if resolver == nil {
 			resolver = net.DefaultResolver
 		}
-		ips, rerr := resolver.LookupNetIP(r.Context(), "ip", host)
+		ips, rerr := resolver.LookupNetIP(unobserved{r.Context()}, "ip", host)
 		if pr != nil {
-			pr.resolvedForPolicy(time.Since(start))
+			pr.resolvedForPolicy(host, start, rerr)
 		}
 		if rerr != nil {
 			return nil, fmt.Errorf("resolve %s for the egress check: %w", host, rerr)
@@ -592,6 +592,14 @@ func (f *Factory) checkedProxy(sel func(*http.Request) (*url.URL, error), egress
 		return p, nil
 	}
 }
+
+// unobserved is a request's context without its values, so that the request's trace does not take the egress check's own lookup of a
+// target behind a proxy for the connection's: the connection test counted the lookup in the stages Address and DNS, and its time was
+// missing in the protocol's stage. The request's end still ends the lookup.
+type unobserved struct{ context.Context }
+
+// Value holds no value of the request.
+func (unobserved) Value(any) any { return nil }
 
 func (f *Factory) denyWrap(err error, onDeny func()) error {
 	if err != nil && onDeny != nil {

@@ -170,6 +170,40 @@ func nxResolver() *net.Resolver {
 	}}
 }
 
+// loopbackResolver is a resolver stub that answers every name with 127.0.0.1 after the time a resolver takes, in process as nxResolver.
+func loopbackResolver(after time.Duration) *net.Resolver {
+	return &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
+		client, server := net.Pipe()
+		go func() {
+			defer func() { _ = server.Close() }()
+			for {
+				var n uint16
+				if err := binary.Read(server, binary.BigEndian, &n); err != nil {
+					return
+				}
+				q := make([]byte, n)
+				if _, err := io.ReadFull(server, q); err != nil || n < 12 {
+					return
+				}
+				end := 12 + bytes.IndexByte(q[12:], 0) + 5 // the question: the name, its type and its class
+				out := append([]byte(nil), q[:end]...)
+				out[2], out[3] = 0x81, 0x80                                         // a response, recursion available
+				out[6], out[7], out[8], out[9], out[10], out[11] = 0, 0, 0, 0, 0, 0 // no answer, and no additional record of the question
+				if binary.BigEndian.Uint16(q[end-4:]) == 1 {                        // type A
+					out[7] = 1
+					out = append(out, 0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 127, 0, 0, 1)
+				}
+				time.Sleep(after)
+				_ = binary.Write(server, binary.BigEndian, uint16(len(out)))
+				if _, err := server.Write(out); err != nil {
+					return
+				}
+			}
+		}()
+		return client, nil
+	}}
+}
+
 // TestR_UI_288_TheStagesOfAConnection: the recorder decides Address, DNS, TCP and TLS from what the test's own client saw, in
 // process, against loopback servers and a resolver stub: each failure lands on its stage with its reason and facts, and every later
 // stage is not reached. Unit tier, bytes of data, under a second (the server that never answers is bounded at 300 ms).
@@ -408,6 +442,34 @@ func TestR_UI_288_TheStagesOfAConnection(t *testing.T) {
 					t.Fatalf("a fact holds the proxy's password: %+v", s)
 				}
 			}
+		}
+	})
+
+	t.Run("quader's own lookup of the target behind a proxy is the address's time alone", func(t *testing.T) {
+		const lookup, answer = 120 * time.Millisecond, 60 * time.Millisecond
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { time.Sleep(answer) }))
+		t.Cleanup(srv.Close)
+		pu, _ := url.Parse(srv.URL)
+		r := runGet(t, New(allowLoopback(), WithResolver(loopbackResolver(lookup))).Client(PurposeAgentModel, WithProxyURL(pu)), "http://upstream.example/v1", 5*time.Second)
+		wantStates(t, r, StagePassed, StageSkipped, StagePassed, StageSkipped, StagePassed)
+		addr, dns, asked := stageOf(t, r, StageAddress), stageOf(t, r, StageDNS), stageOf(t, r, "http")
+		if factOf(addr, "allowed") != "127.0.0.1" || addr.Duration < lookup {
+			t.Errorf("address: %+v", addr)
+		}
+		if dns.Reason != ReasonIPAddress || factOf(dns, "name") != pu.Hostname() || factOf(dns, "resolvedByProxy") != "upstream.example" || dns.Duration != 0 {
+			t.Errorf("dns: %+v", dns)
+		}
+		if asked.Duration < answer {
+			t.Errorf("the request took %s, its answer alone takes %s: %+v", asked.Duration, answer, r.Stages)
+		}
+	})
+
+	t.Run("a target behind a proxy whose name does not exist fails DNS", func(t *testing.T) {
+		pu, _ := url.Parse("http://127.0.0.1:1")
+		r := runGet(t, New(allowLoopback(), WithResolver(nxResolver())).Client(PurposeAgentModel, WithProxyURL(pu)), "http://upstream.example/v1", 5*time.Second)
+		wantStates(t, r, StagePassed, StageFailed, StageNotReached, StageNotReached, StageNotReached)
+		if s := stageOf(t, r, StageDNS); s.Reason != ReasonNameNotFound || factOf(s, "name") != "upstream.example" {
+			t.Errorf("dns: %+v", s)
 		}
 	})
 

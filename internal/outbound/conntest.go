@@ -762,6 +762,9 @@ func (c conn) dns() (Stage, bool) {
 		}
 		st.State, st.Reason, st.Detail = StageSkipped, ReasonIPAddress, name+" is an address: nothing to resolve"
 		st.Facts = []Fact{{Name: "name", Value: name}}
+		if p.proxy != nil && name != c.host() {
+			st.Facts = append(st.Facts, Fact{Name: "resolvedByProxy", Value: c.host()})
+		}
 		return st, true
 	}
 	st.Facts = []Fact{{Name: "name", Value: p.dnsHost}}

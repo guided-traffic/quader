@@ -169,10 +169,16 @@ func (p *probe) verdict(a netip.Addr, err error) {
 	p.mu.Unlock()
 }
 
-func (p *probe) resolvedForPolicy(d time.Duration) {
+// resolvedForPolicy records quader's own lookup of a target behind a proxy, which began at start: its time is the stage Address's. A name
+// it does not find is the stage DNS's failure, as without a proxy.
+func (p *probe) resolvedForPolicy(host string, start time.Time, err error) {
 	p.mu.Lock()
-	p.policyDur = d
-	p.mu.Unlock()
+	defer p.mu.Unlock()
+	if err != nil {
+		p.dnsHost, p.dnsStart, p.dnsDone, p.dnsErr = host, start, time.Now(), err
+		return
+	}
+	p.policyDur = time.Since(start)
 }
 
 func (p *probe) connectAnswer(res *http.Response) {
