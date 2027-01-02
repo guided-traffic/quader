@@ -45,6 +45,9 @@ const headerSHA256 = "X-Checksum-Sha256"
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	// A file is answered from the remote engine's answer and held to its revision's manifest, which one that is passed through brings with
+	// its request (passed_manifest.go), so the remote can pass it through (R-REPO-044, Q-REPO-595).
+	d.PassThrough = true
 	d.UpstreamPresets = upstreamPresets()
 	d.ProbePath = pathPing
 	d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL

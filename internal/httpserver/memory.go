@@ -587,7 +587,7 @@ func (t *Ticket) ChargeWorkFor(ctx context.Context, holder string, n int64) (rel
 			short = t.shed(short)
 			detail := "The replica is at the limit of what its memory holds; retry."
 			if short == ShedWorkShare {
-				detail = "The caller's other reads hold its share of the replica's memory; retry when one of them has ended."
+				detail = "Other requests of the same caller or repository hold their share of the replica's memory; retry when one of them has ended."
 			}
 			return nil, errs.E(errs.Unavailable, CodeServerBusy, detail, errs.WithRetryAfter(time.Second))
 		}

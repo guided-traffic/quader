@@ -461,7 +461,7 @@ func remoteRepository(f formats.Format, o HostOptions) *repository.Repository {
 	if err != nil {
 		panic("formattest: the remote repository does not build: " + err.Error())
 	}
-	r.ID, r.Lifecycle = "1", repository.Active
+	r.ID, r.Lifecycle = strconv.FormatInt(o.RepoID, 10), repository.Active
 	return &r
 }
 

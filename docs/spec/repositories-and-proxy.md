@@ -6144,7 +6144,7 @@ Acceptance criteria:
 ### R-REPO-044 · Pass-through mode
 Priority: **P1** · Covers: RMT-017
 
-Built (package RS-4) for every format with the class remote but the two Q-REPO-595 names: the format's facet `catalog.Facts.PassThrough` (each
+Built (package RS-4) for every format with the class remote: the format's facet `catalog.Facts.PassThrough` (each
 format's answer in [Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)), the
 save's refusals ([validate_remote.go](../../internal/repository/validate_remote.go) `passThrough`), the engine's path
 ([passthrough.go](../../internal/proxy/passthrough.go)), the kit's check 32 and the setting **Keep a copy of every downloaded artifact**
@@ -6156,7 +6156,7 @@ in the section **Cache** of a remote's settings ([api-and-ui.md](api-and-ui.md) 
   offline modes apply; uncached artifacts are unavailable while the upstream cannot be asked.
 - Artifact requests are not collapsed across clients (nothing is shared afterwards), and no items are
   created, so browsing, properties, copy and cleanup do not apply to them.
-- A format whose plug-in requires stored artifacts refuses the setting with 422 `validation_failed` with `invalid_value` with the reason `not_for_kind` in `errors[]`;
+- A format whose plug-in requires stored artifacts refuses the setting with 422 `validation_failed` with `invalid_value` with the reason `not_for_kind` in `errors[]`, with the format's reason in `detail`;
   so do a mirror and a repository whose own malware or signature gate needs the stored copy
   ([Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)), a remote of images
   whose `vulnerabilities.onMissingData` is `block`
@@ -14988,9 +14988,10 @@ remote ([api-and-ui.md](api-and-ui.md) Q-UI-2114).
 
 Which formats declare it (package LO-10, 2026-12-16): each route of a format that answers an artifact was read for a stored copy read
 back after the engine answered, and each background job that fetches an artifact for one that a remote passing through refuses; kit
-check 32 runs in every format's conformance test. Two formats with the class remote refuse it: Conan, whose every file is held to the
-revision's stored manifest, and VS Code extensions, whose web resources are read out of the stored `.vsix`. ClamAV's definitions have no
-remote class.
+check 32 runs in every format's conformance test. A format with the class remote that cannot pass through: none. A format declares
+pass-through or the reason why it cannot (`catalog.Facts.NoPassThrough`), which the save's refusal repeats; kit check 32 fails one that does
+neither ([Q-REPO-248690](#q-repo-248690--a-format-with-the-class-remote-passes-artifacts-through-or-says-why-it-cannot)). ClamAV's definitions
+have no remote class.
 
 | Format | Passes through | What needs a stored copy, and what that remote answers instead |
 |---|---|---|
@@ -14998,7 +14999,7 @@ remote class.
 | Ansible | yes | nothing |
 | Cargo | yes | nothing |
 | Composer | yes | nothing |
-| Conan | no | a revision's `conanmanifest.txt`, which every other file is held to ([formats/conan.md](formats/conan.md) R-CONAN-018) |
+| Conan | yes | nothing; a revision's manifest, which every other file is held to, is fetched for each file ([formats/conan.md](formats/conan.md) R-CONAN-018) |
 | Conda | yes | nothing; a package file's record is read from its name's shard, fetched for each file ([formats/conda.md](formats/conda.md) R-CONDA-014) |
 | CRAN | yes | nothing |
 | Debian | yes | the parse reads an index by its hash, an artifact: it reads it at its plain path instead ([formats/debian.md](formats/debian.md) Q-DEB-168) |
@@ -15017,7 +15018,7 @@ remote class.
 | RPM | yes | under delivery rules, the header of a package no parsed row lists: `404` until a row does ([formats/rpm.md](formats/rpm.md) R-RPM-016) |
 | RubyGems | yes | nothing |
 | Terraform | yes | the `h1:` hash of a stored zip: the network mirror names its `zh:` hash alone |
-| VS Code extensions | no | a file inside the `.vsix` ([formats/vsx.md](formats/vsx.md) R-VSX-008) |
+| VS Code extensions | yes | a file inside the `.vsix` (web resources), and the manifest of a version for which the upstream lists none: `404`, unless the `.vsix` was stored before ([formats/vsx.md](formats/vsx.md) R-VSX-008) |
 
 **Applied in the spec:** R-REPO-024 (the table, the refusals), R-REPO-044, [malware-scanning.md](malware-scanning.md) R-MAL-020,
 [signatures.md](signatures.md) R-SIG-061.
@@ -19944,6 +19945,31 @@ and Conda declare the mode: no route of theirs that answers an artifact reads a 
 **Applied in the spec:** R-REPO-044, Q-REPO-595, [formats/cran.md](formats/cran.md) R-CRAN-017, [formats/pub.md](formats/pub.md)
 R-PUB-016, [formats/hex.md](formats/hex.md) R-HEX-017, [formats/rubygems.md](formats/rubygems.md) R-GEMS-017,
 [formats/conda.md](formats/conda.md) R-CONDA-014.
+
+### Q-REPO-248690 · A format with the class remote passes artifacts through or says why it cannot
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-PASSTHROUGH-2) — selected from the options below; it stands until
+the owner objects. R-REPO-044. Built: `catalog.Facts.NoPassThrough` and `checkRemoteFacts` of
+[catalog.go](../../internal/formats/catalog/catalog.go), check 32 of
+[checks_passthrough.go](../../internal/formats/formattest/checks_passthrough.go), `passThrough` of
+[validate_remote.go](../../internal/repository/validate_remote.go). Tests: `TestR_REPO_044_KitCheck32`,
+`TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy`, `TestR_REPO_044_EveryRemoteFormatPassesArtifactsThrough` (unit).
+
+Context: the save refuses pass-through for a format that does not declare it. Who reads the refusal wants the reason, and a new format
+has to make the choice.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A second fact, the reason, in the format's words; the save's refusal ends with it, and check 32 fails a remote format with neither (chosen) | The reason is true for the format, and no format is silent | One fact more in the catalog |
+| (b) One sentence of the save for every format | Nothing to declare | It cannot say what the one format needs |
+| (c) Pass-through as the default, a fact against it | A new format passes through without a word | A format that never looked at the mode would claim it |
+
+**Choice:** (a). The registration refuses both facts together, and either without the class remote. The fact is an addition to the format
+contract: no method or field changes its meaning, so `ContractVersion` stays ([architecture.md](architecture.md) R-ARCH-025). No format
+carries a reason: VS Code extensions answer `404` for what only a stored `.vsix` holds ([formats/vsx.md](formats/vsx.md) Q-VSX-31060), and a
+Conan file brings its revision's manifest with its request ([formats/conan.md](formats/conan.md) Q-CONAN-49100).
+
+**Applied in the spec:** R-REPO-044, Q-REPO-595, [architecture.md](architecture.md) (kit check 32).
 
 ## What this does not cover
 

@@ -526,6 +526,8 @@ export function costOf(format: string): string {
       return $localize`:@@repo.cache.store.cost-generic:Where the upstream has no checksum file, Quader then answers none of its own: the request is not found (404).`;
     case 'oci':
       return $localize`:@@repo.cache.store.cost-oci:An image's signatures are then not fetched from the upstream.`;
+    case 'vsx':
+      return $localize`:@@repo.cache.store.cost-vsx:An editor in a browser then cannot load an extension's files from this repository (404).`;
     default:
       return '';
   }

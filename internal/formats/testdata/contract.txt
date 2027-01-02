@@ -1589,6 +1589,7 @@ catalog.Facts: field MatrixParameters bool
 catalog.Facts: field NameScope []string
 catalog.Facts: field Namespaces *NamespaceRule
 catalog.Facts: field NoPackageDocument string
+catalog.Facts: field NoPassThrough string
 catalog.Facts: field OwnershipDefault string
 catalog.Facts: field PackageNames bool
 catalog.Facts: field PassThrough bool

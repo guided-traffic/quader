@@ -342,7 +342,7 @@ Code's form of `latest`, unit `TestR_VSX_008_VSCodesFormOfTheLatestPathAnswersAs
 [local.go](../../../internal/formats/vsx/local.go), and the wiki level at every route that hands out a readme, unit
 `TestR_VSX_008_TheReadmeIsReadByWhoReadsTheWiki`, integration `vsxlocal` (`reads_test.go`) and `vsxremote` (`gallery_test.go`); GAP-62: the
 kept zip directory, [stored.go](../../../internal/formats/vsx/vsix/stored.go), unit `TestR_VSX_008_AStoredVSIXsDirectoryIsReadOnce`; a lost
-`.vsix`, unit `TestR_VSX_008_ALostVSIXIsFetchedAgain`, integration `vsxremote` (`gallery_test.go`)). The
+`.vsix`, unit `TestR_VSX_008_ALostVSIXIsFetchedAgain`, integration `vsxremote` (`gallery_test.go`); a remote without a copy, unit `TestR_VSX_008_ARemoteWithoutACopyReadsNoMemberOfAVSIX`). The
 malware gate and the vulnerability block of the `.vsix` asset
 and of a web resource are the file route's (VSX-6, integration `vsxremote`, `advisory_test.go` and `malware_test.go`).
 
@@ -367,6 +367,10 @@ and of a web resource are the file route's (VSX-6, integration `vsxremote`, `adv
   that is not there or lies outside `extension/` is `404`; a version not yet stored is filled first, and a member is read only from a
   `.vsix` whose stored check holds. Each replica keeps the zip directories of the archives read last, so the next member of a `.vsix` costs
   the reading of that member alone (Q-VSX-16920).
+- A remote with `cache.storeArtifacts: false` answers a member of a `.vsix` it does not hold `404` and fetches nothing for it, and so the
+  manifest of a version for which the upstream lists none
+  (H-5304, [Q-VSX-31060](#q-vsx-31060--a-remote-without-a-copy-answers-no-file-inside-a-vsix-it-does-not-hold)); every other asset is answered as on any
+  remote.
 - A web resource and an `unpkg` path are parts of the `.vsix` and are decided as its download ([architecture.md](../architecture.md)
   Q-ARCH-140600). The manifest and the other named files of a version are documents, decided on their own paths, also where an upstream lists no
   manifest and it is read out of the stored `.vsix`. Unit `TestR_VSX_008_AMemberIsDecidedAsTheDownloadOfItsVSIX`. The routes of the
@@ -612,6 +616,7 @@ At a remote's fill of a `.vsix`, before the item is stored (`PrepareFill`, `OnFi
   remote stores what the storage's bounds take and reads no more than the two members of it into memory.
 - **The signature**: R-VSX-015.
 - A refused fill stores nothing, answers the client `502` and records the reason on the repository's events (Q-VSX-15).
+- Passed through, a `.vsix` is checked the same way; a file that fails is not delivered whole.
 
 Acceptance criteria:
 
@@ -3437,6 +3442,26 @@ VSX's `VersionsJson` as known when this was built [I]; it was not compared with 
 `restVersions` of [restrender.go](../../../internal/formats/vsx/restrender.go). Tested by
 `TestR_VSX_010_TheVersionsOfAnExtensionAreListedFromTheRows` (unit), the kit, `vsxremote` and `vsxlocal`.
 
+### Q-VSX-31060 · A remote without a copy answers no file inside a `.vsix` it does not hold
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-PASSTHROUGH-2) — selected from the options below; it stands until
+the owner objects. R-VSX-008, R-VSX-014. Built: `storedVSIX` and `storesNone` of [assets.go](../../../internal/formats/vsx/assets.go). Tests:
+`TestR_VSX_008_ARemoteWithoutACopyReadsNoMemberOfAVSIX`, kit check 32 in `TestR_VSX_001_Conformance` (unit).
+
+Context: with `cache.storeArtifacts: false` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044) a remote stores no
+`.vsix`. The web resources of an extension, and the manifest of a version for which the upstream lists none, are read out of the stored one.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `404`, before anything is fetched; a `.vsix` stored earlier serves its members (chosen) | Installing an extension works in every editor; no archive crosses the network for one file | An editor in a browser cannot load an extension's files from such a remote |
+| (b) The `.vsix` is fetched for each member and read in memory | Everything answers | An archive of up to hundreds of megabytes for each of an extension's files |
+| (c) The format refuses the mode | Nothing to answer differently | A remote loses the mode for what most editors never ask |
+
+**Choice:** (a). The settings page says so beside the box ([api-and-ui.md](../api-and-ui.md) Q-UI-2177). A stored `.vsix` whose object is
+lost answers its own `503` and is not fetched again for a member.
+
+**Applied in the spec:** R-VSX-008, R-VSX-014, [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-595.
+
 ## What this does not cover
 
 ### H-4431 · Editors without a credential read only public repositories
@@ -3608,3 +3633,12 @@ to everyone, with a token set. **Live**: open-vsx.org answers the search `200` w
 Bearer token [V-live 2026-12-22], so the stage Credential passes a token the registry never reads; the remote's reads work, for they need
 none. A Quader repository that the token may not read answers `404`, as for one that does not exist, so the test fails the stage Format
 with `vsx_registry_absent`, not the stage Credential: the installation names no repository's existence to who may not read it.
+
+### H-5304 · A remote without a copy answers no manifest its upstream does not list
+
+Component: the asset and file routes of a version's documents (R-VSX-008, R-REPO-044,
+[Q-VSX-31060](#q-vsx-31060--a-remote-without-a-copy-answers-no-file-inside-a-vsix-it-does-not-hold)). Subject: a version for which the
+upstream names no manifest among its files, on a remote with `cache.storeArtifacts: false`. **Live** for such a remote; dormant with the
+default, which stores the `.vsix` and reads the manifest from it. The manifest answers `404`, and so do the web resources of every version;
+the `.vsix` itself is delivered and checked, and a `.vsix` stored before the box was cleared serves both as before. What ends it: the box
+**Keep a copy of every downloaded artifact**.

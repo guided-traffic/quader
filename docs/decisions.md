@@ -20768,10 +20768,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONAN
 
-84 questions on [spec/formats/conan.md](spec/formats/conan.md).
+85 questions on [spec/formats/conan.md](spec/formats/conan.md).
 
 <details>
-<summary>Q-CONAN: 84 questions</summary>
+<summary>Q-CONAN: 85 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20859,6 +20859,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONAN-10510](spec/formats/conan.md#q-conan-10510--a-rule-that-keeps-the-newest-revisions-has-the-recipe-revision-as-its-unit) | A rule that keeps the newest revisions has the recipe revision as its unit | Decided by the development agent on 2026-12-27 in building package GAP-58 | (a) A condition of the cleanup rules that makes the revision the rule's unit | — |
 | [Q-CONAN-20230](spec/formats/conan.md#q-conan-20230--a-conan-client-is-told-to-wait-at-most-30-seconds) | A Conan client is told to wait at most 30 seconds | Decided by the development agent on 2026-12-31 | (a) At most 30 s, declared by the format as NuGet and Ansible Galaxy do | [ADR-299](#adr-299--the-longest-wait-a-formats-client-is-told-is-a-fact-of-the-format) |
 | [Q-CONAN-34970](spec/formats/conan.md#q-conan-34970--the-catalogue-reads-a-recipe-search-up-to-100000-references) | The catalogue reads a recipe search up to 100,000 references | Decided by the development agent on 2027-01-01 | (a) Up to 100,000 references, the bound of every list of a Conan remote, each charged before it is read; a search past it ranks those and says that there are more; the versions of one name past it are refused | — |
+| [Q-CONAN-49100](spec/formats/conan.md#q-conan-49100--the-manifest-of-a-file-that-is-passed-through-lives-with-its-request) | The manifest of a file that is passed through lives with its request | Decided by the development agent on 2027-01-02 | (a) The request fetches the manifest, holds it for its one file and lets it go | — |
 
 </details>
 
@@ -23938,10 +23939,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-474 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+475 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 474 questions</summary>
+<summary>Q-REPO: 475 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24415,6 +24416,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-234540](spec/repositories-and-proxy.md#q-repo-234540--a-creation-has-the-place-of-its-first-key-before-its-transaction-opens) | A creation has the place of its first key before its transaction opens | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-REPO-234560](spec/repositories-and-proxy.md#q-repo-234560--a-page-names-a-virtual-repository-where-its-route-asks-a-member-that-holds-the-package) | A page names a virtual repository where its route asks a member that holds the package | Decided by the development agent on 2027-01-01 | (a) The decision the routing makes of the one member, for the package's name | — |
 | [Q-REPO-248680](spec/repositories-and-proxy.md#q-repo-248680--the-kit-checks-a-passed-through-artifact-as-the-engine-does) | The kit checks a passed-through artifact as the engine does | Decided by the development agent on 2027-01-02 | (a) Check 32 runs the three steps as the engine does, stores nothing, and seeds documents only | — |
+| [Q-REPO-248690](spec/repositories-and-proxy.md#q-repo-248690--a-format-with-the-class-remote-passes-artifacts-through-or-says-why-it-cannot) | A format with the class remote passes artifacts through or says why it cannot | Decided by the development agent on 2027-01-02 | (a) A second fact, the reason, in the format's words; the save's refusal ends with it, and check 32 fails a remote format with neither | — |
 | [Q-REPO-249560](spec/repositories-and-proxy.md#q-repo-249560--a-preset-gets-its-first-key-from-the-act-that-switches-it-on) | A preset gets its first key from the act that switches it on | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-REPO-249700](spec/repositories-and-proxy.md#q-repo-249700--the-reconcile-queues-the-builds-over-a-changed-preset-for-every-format-that-builds-an-index) | The reconcile queues the builds over a changed preset for every format that builds an index | Decided by the development agent on 2027-01-02 | (a). | — |
 | [Q-REPO-249710](spec/repositories-and-proxy.md#q-repo-249710--a-member-switched-to-priority-is-asked-about-the-names-it-newly-hides) | A member switched to priority is asked about the names it newly hides | Decided by the development agent on 2027-01-02 | (a). | — |
@@ -26963,10 +26965,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VSX
 
-117 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
+118 questions on [spec/formats/vsx.md](spec/formats/vsx.md).
 
 <details>
-<summary>Q-VSX: 117 questions</summary>
+<summary>Q-VSX: 118 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -27087,6 +27089,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VSX-9663](spec/formats/vsx.md#q-vsx-9663--the-connection-test-reads-the-signing-key-and-offers-it) | The connection test reads the signing key and offers it | Decided by the development agent on 2026-12-26 | (a). | — |
 | [Q-VSX-16920](spec/formats/vsx.md#q-vsx-16920--a-replica-keeps-the-zip-directories-of-the-vsix-files-read-last) | A replica keeps the zip directories of the `.vsix` files read last | Decided by the development agent on 2026-12-27 | (a): at most 16 MiB on a replica, each directory for at most an hour after it was read. | — |
 | [Q-VSX-16930](spec/formats/vsx.md#q-vsx-16930--the-list-of-an-extensions-versions-is-a-page-of-the-kept-versions-without-aliases) | The list of an extension's versions is a page of the kept versions, without aliases | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-VSX-31060](spec/formats/vsx.md#q-vsx-31060--a-remote-without-a-copy-answers-no-file-inside-a-vsix-it-does-not-hold) | A remote without a copy answers no file inside a `.vsix` it does not hold | Decided by the development agent on 2027-01-02 | (a) `404`, before anything is fetched; a `.vsix` stored earlier serves its members | — |
 
 </details>
 

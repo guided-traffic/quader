@@ -17,13 +17,14 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/conan/recipe"
 	"github.com/guided-traffic/quader/internal/formats/conan/rows"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // The files a remote stores (R-CONAN-018, Q-CONAN-21): each is fetched once and held to its revision before it is stored, by the checks of
 // an upload. The revision is the hash of its manifest, so the manifest is fetched before any other file of it.
 //
 //	GET conan_package.tgz ─▶ BeforeArtifact ─┬▶ latest, else revisions: names the revision and its time, else 404
-//	                                         └▶ conanmanifest.txt, where it is not stored
+//	                                         └▶ conanmanifest.txt, where it is not stored (a remote that stores none: passed_manifest.go)
 //	                      ─▶ InspectFill: the manifest ↔ the revision; conanfile.py, conaninfo.txt, the archive's members ↔ the manifest
 //	                      ─▶ OnCommit: the file's row; with the manifest and the named file the revision is complete, at the upstream's time
 
@@ -47,6 +48,7 @@ func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *f
 	if !ok || rq.CacheView {
 		return formats.Digests{}, nil
 	}
+	manifestsOf(ctx).only(manifestKey{repo: rq.Repo.NumericID(), path: l.stored(manifest.FileName)})
 	if _, found, err := h.Remote().Cached(ctx, rq, p); err != nil || found {
 		return formats.Digests{}, err
 	}
@@ -91,14 +93,22 @@ func (a docAnswer) timeOf(rev string) (time.Time, bool) {
 	return a.revisions[i].RevisedAt, true
 }
 
-// fetchManifest has the engine store the revision's manifest, unless the remote holds it. One whose object is lost is fetched again
-// (Q-REPO-202).
+// fetchManifest has the engine store the revision's manifest, unless the remote holds it, and on a remote that stores no artifact fetches
+// it for the request alone. One whose object is lost is fetched again (Q-REPO-202).
 func fetchManifest(ctx context.Context, h formats.Host, rq *formats.Request, l location) error {
 	p := formats.Path{Path: l.stored(manifest.FileName)}
 	if _, found, err := h.Remote().Cached(ctx, rq, p); found || err != nil && !errs.ContentLost(err) {
 		return err
 	}
+	if s, ok := rq.Repo.Remote(); ok && !s.Cache.StoreArtifacts {
+		return fetchPassed(ctx, h, rq, l, p)
+	}
 	_, err := h.Remote().FetchOwn(ctx, rq, p, formats.Digests{}, 0)
+	return manifestUnread(l, err)
+}
+
+// manifestUnread names the revision in the error of a manifest that did not arrive whole; any other error stays, nil included.
+func manifestUnread(l location, err error) error {
 	if errors.Is(err, formats.ErrOwnFetchCut) {
 		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The manifest of the revision "+l.revision()+" could not be read.", errs.WithCause(err))
 	}
@@ -234,13 +244,19 @@ func storedListing(ctx context.Context, st Store, repoID int64, d document) (out
 // hold runs the checks of R-CONAN-012 that one file allows, and returns what the commit keeps of a named file.
 func (a remoteAdapter) hold(ctx context.Context, rc formats.RemoteContext, l location, sp formats.Spooled) (*namedFacts, error) {
 	if l.kind() == fileManifest {
-		_, err := readManifest(l, sp)
+		release, err := workmem.Charge(ctx, manifest.Cost(sp.Size()))
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		_, err = readManifest(l, sp)
 		return nil, err
 	}
-	m, err := storedManifest(ctx, rc, l)
+	m, done, err := manifestOf(ctx, rc, l)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	rev := archive.NewPackage(m)
 	if l.isRecipe() {
 		rev = archive.NewRecipe(m)
@@ -286,21 +302,36 @@ func (a remoteAdapter) holdArchive(ctx context.Context, m *manifest.Manifest, re
 	return rev.Done()
 }
 
-// storedManifest reads the manifest of the location's revision, which BeforeArtifact had stored and which was held to the revision then.
+// manifestOf reads the manifest of the location's revision, which BeforeArtifact fetched and which was held to the revision then: the one
+// the request holds for this repository, else the stored one. done lets go of it once the file was checked.
+func manifestOf(ctx context.Context, rc formats.RemoteContext, l location) (m *manifest.Manifest, done func(), err error) {
+	if rc.Repo == nil {
+		return nil, nil, errs.E(errs.Internal, errs.CodeInternal, "conan: the fill has no repository")
+	}
+	if held, ok := manifestsOf(ctx).take(manifestKey{repo: rc.Repo.NumericID(), path: l.stored(manifest.FileName)}); ok {
+		if m, err = manifest.Parse(held.data); err != nil {
+			held.release()
+			return nil, nil, err
+		}
+		return m, held.release, nil
+	}
+	m, err = storedManifest(ctx, rc, l)
+	return m, func() {}, err
+}
+
+// storedManifest reads the manifest the remote stores.
 func storedManifest(ctx context.Context, rc formats.RemoteContext, l location) (*manifest.Manifest, error) {
 	st, err := portOf(rc.Data)
 	if err != nil {
 		return nil, err
-	}
-	if rc.Repo == nil {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "conan: the fill has no repository")
 	}
 	data, _, found, err := st.StoredFile(ctx, rc.Repo.NumericID(), l.stored(manifest.FileName), manifest.MaxBytes)
 	if err != nil {
 		return nil, err
 	}
 	if !found {
-		// Removed since BeforeArtifact stored it: the next request fetches it again.
+		// Removed since BeforeArtifact stored it, or passed through without a manifest of the request: no file goes out unchecked, and the
+		// next request fetches the manifest again.
 		return nil, errs.E(errs.Unavailable, errs.CodeUnavailable, "The manifest of the revision is gone; try again.", errs.WithRetryAfter(time.Second))
 	}
 	return manifest.Parse(data)

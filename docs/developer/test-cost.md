@@ -16416,3 +16416,15 @@ With 25 formats the same: the revision row is Conda's.
 | Unit, `internal/formats/all` | `TestR_REPO_044_WhichFormatsPassArtifactsThrough` | under 0.01 s | none | none measurable |
 
 With 25 formats: each format runs the check once over its own fixture.
+
+## 1117. What a remote of Conan packages or VS Code extensions without a copy adds (SRF-PASSTHROUGH-2, 2027-01-02)
+
+| Tier | What | Run time | Data | CI |
+|---|---|---|---|---|
+| Unit, kit check 32 | it runs in the conformance tests of Conan and VS Code extensions; a format that neither declares the mode nor says why not fails it | milliseconds | the fixture's file, under a kilobyte; a `.vsix` of a few kilobytes | none measurable |
+| Unit, `internal/formats/conan` | `TestR_CONAN_018_APassedFileIsHeldToItsManifest`, `…_AManifestIsChargedBeforeItIsFetched`, `…_TheManifestsPendingOnAReplicaAreBounded`, `…_EachMemberPassesAFileByItsOwnSetting`, `…_AMemberWithoutTheFileLeavesNoManifestBehind` | milliseconds | files below a kilobyte | none measurable |
+| Unit, `internal/formats/vsx` | `TestR_VSX_008_ARemoteWithoutACopyReadsNoMemberOfAVSIX` | milliseconds | a `.vsix` of a few kilobytes | none measurable |
+| Unit, `internal/formats/catalog`, `internal/repository`, `internal/formats/formattest/testformat` | cases in tables that are there | under 0.01 s | none | none measurable |
+| Web unit, `remote-cache.spec.ts` | one sentence in a case that is there | milliseconds | none | none measurable |
+
+With 25 formats: each format runs its one check.

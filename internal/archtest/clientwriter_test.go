@@ -92,7 +92,7 @@ func upstream(u Upstream) error { _, _, err := u.Artifact(ctx, path, 0); return 
 			}
 		}
 		slices.Sort(got)
-		if want := "conan.fetchManifest conda.shardBytes oci.fetchLayer oci.heldDigest vsx.fetchVSIX"; strings.Join(got, " ") != want {
+		if want := "conan.fetchManifest conan.fetchPassed conda.shardBytes oci.fetchLayer oci.heldDigest vsx.fetchVSIX"; strings.Join(got, " ") != want {
 			t.Errorf("FetchOwn is called by %v, want %s: a new caller must not write the fetched file into the client's response", got, want)
 		}
 	})

@@ -40,6 +40,9 @@ const (
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	// A .vsix is answered from the remote engine's answer, so the remote can pass it through (R-REPO-044, Q-REPO-595); a file inside one
+	// is read from the stored .vsix alone (storedVSIX).
+	d.PassThrough = true
 	d.UpstreamPresets = upstreamPresets()
 	// The connection test asks the registry's search with the remote's credential, which every Open VSX answers to a caller that may
 	// read it and a Quader repository answers itself, so the stage Credential judges the credential (R-VSX-017, Q-VSX-109).

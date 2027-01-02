@@ -34,9 +34,9 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 	}
 	switch rq.RepoRef().Class {
 	case formats.Remote:
-		return remoteFile(ctx, rq, w, l)
+		return f.remoteFile(ctx, rq, w, l)
 	case formats.Virtual:
-		return virtualFile(ctx, rq, w, l)
+		return f.virtualFile(ctx, rq, w, l)
 	}
 	it, found, err := rq.Host.Items().Stat(ctx, rq.RepoRef(), formats.Path{Path: stored})
 	if err != nil {
@@ -52,8 +52,9 @@ func (f *Format) handleFile(ctx context.Context, rq *formats.Request, w http.Res
 }
 
 // remoteFile answers a file of a revision on a remote, once the caller may read it: a version the delivery rules hold back is refused
-// before anything is asked of the upstream. A HEAD of a recipe revision's conanfile.py is a probe of the version (R-REPO-065).
-func remoteFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
+// before anything is asked of the upstream. A HEAD of a recipe revision's conanfile.py is a probe of the version (R-REPO-065). The
+// manifest of a file that is passed through lives as long as the request (passed_manifest.go).
+func (f *Format) remoteFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
 	name, v, p := l.ref.Name, l.ref.VersionText(), formats.Path{Path: l.stored(l.file)}
 	kind := rules.KindArtifact
 	if l.kind() == fileMetadata {
@@ -68,7 +69,9 @@ func remoteFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter,
 	if l.kind() == fileMetadata {
 		return handleMetadataFile(ctx, rq, w, p)
 	}
-	if err := rq.Host.Remote().Artifact(ctx, rq, p, formats.Digests{}, immutableWriter{w}); err != nil {
+	passing, done := f.withManifests(ctx)
+	defer done()
+	if err := rq.Host.Remote().Artifact(passing, rq, p, formats.Digests{}, immutableWriter{w}); err != nil {
 		return err
 	}
 	if rq.Method == http.MethodHead && l.isRecipe() && l.kind() == fileNamed {

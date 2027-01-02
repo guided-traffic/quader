@@ -91,8 +91,9 @@ func (r *reading) handleVirtualBinaries(ctx context.Context, w http.ResponseWrit
 // virtualFile answers a file of a revision on a virtual repository, once the caller may read it: the engine's walk of the tiers (a local
 // member's item, a remote member's stored file, a fetch through a remote member whose upstream lists the revision), so the file comes from
 // the member that holds it; a file below metadata/ is the first member's that has one (FirstMatch). A HEAD of a recipe revision's
-// conanfile.py is a probe of the member that serves it (R-REPO-065).
-func virtualFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
+// conanfile.py is a probe of the member that serves it (R-REPO-065). The manifest of a file a member passes through lives as long as the
+// request (passed_manifest.go).
+func (f *Format) virtualFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location) error {
 	name, v, p := l.ref.Name, l.ref.VersionText(), formats.Path{Path: l.stored(l.file)}
 	if view := formats.DocumentView(rq); view != nil && (!view.Package(name) || !view.Version(name, v)) {
 		return notFound("file " + p.Path)
@@ -106,7 +107,9 @@ func virtualFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		return writeBody(w, rq, mediaArchive, m.Bytes)
 	}
-	if err := rq.Host.Resolver().Artifact(ctx, rq, p, info, immutableWriter{w}); err != nil {
+	passing, done := f.withManifests(ctx)
+	defer done()
+	if err := rq.Host.Resolver().Artifact(passing, rq, p, info, immutableWriter{w}); err != nil {
 		return err
 	}
 	if rq.Method == http.MethodHead && l.isRecipe() && l.kind() == fileNamed {

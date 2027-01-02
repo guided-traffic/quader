@@ -213,6 +213,10 @@ type Facts struct {
 	// answer and read no stored copy of it afterwards, which the kit's check 32 holds the format to. False, the default, refuses the
 	// setting with 422 not_applicable. Register refuses it on a format without the class remote.
 	PassThrough bool
+	// NoPassThrough is why a remote of the format needs a stored copy of its artifacts: a clause in English that ends the save's sentence
+	// ("…cannot pass artifacts through: " and the clause). It is empty for a format that declares PassThrough, with which Register refuses
+	// it, and for one without the class remote; a remote format with neither fails the kit's check 32.
+	NoPassThrough string
 	// PrereleaseFlag names the fact of a version's data that makes it a pre-release beside its number, for a format whose data marks
 	// one that the number does not (Open VSX's preRelease, formats/vsx.md Q-VSX-114); empty for a format whose number alone says it,
 	// its view adapter's Prerelease (architecture.md Q-ARCH-1507). Such a format sets formats.NewVersion.Prerelease where its data
@@ -1207,14 +1211,17 @@ func checkSignatureSuffix(e Entry) error {
 }
 
 // checkRemoteFacts refuses the facts that only a remote repository reads on a format without the class remote: a default artifact
-// limit, also one below one byte, which a repository without a limits section cannot store (Q-HF-11), and pass-through, which only the
-// class that fetches an artifact can do (repositories-and-proxy.md R-REPO-044).
+// limit, also one below one byte, which a repository without a limits section cannot store (Q-HF-11), and pass-through or the reason
+// against it, which only the class that fetches an artifact can have, and never both (repositories-and-proxy.md R-REPO-044).
 func checkRemoteFacts(f Facts) error {
 	if l := f.DefaultMaxArtifactBytes; l != nil && (*l < 1 || !f.Supports(Remote)) {
 		return fmt.Errorf("%q declares the default artifact limit %d, which needs the class remote and at least one byte (Q-HF-11)", f.ID, *l)
 	}
-	if f.PassThrough && !f.Supports(Remote) {
-		return fmt.Errorf("%q declares pass-through and has no class remote, the only class that fetches an artifact (R-REPO-044)", f.ID)
+	if (f.PassThrough || f.NoPassThrough != "") && !f.Supports(Remote) {
+		return fmt.Errorf("%q declares pass-through, or a reason against it, and has no class remote, the only class that fetches an artifact (R-REPO-044)", f.ID)
+	}
+	if f.PassThrough && f.NoPassThrough != "" {
+		return fmt.Errorf("%q declares pass-through and a reason why it cannot (R-REPO-044)", f.ID)
 	}
 	return nil
 }

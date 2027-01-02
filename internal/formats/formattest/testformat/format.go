@@ -431,6 +431,9 @@ const (
 	// to the signature file beside it, which its gate has the engine fetch and which the check reads from what the remote stores: a remote
 	// that stores no artifact refuses every tarball. Check 32 (repositories-and-proxy.md R-REPO-044).
 	ChecksStoredCopy Defect = "checks-stored-copy"
+	// SilentAboutPassThrough neither declares pass-through nor says why its remote needs a stored copy (catalog.Facts.NoPassThrough).
+	// Check 32 (repositories-and-proxy.md R-REPO-044).
+	SilentAboutPassThrough Defect = "silent-about-pass-through"
 	// FileKeyOutsideNamespace declares "os", a key outside the test format's property namespace "tf.", as a key that describes one file
 	// of a version (Descriptor.FileProperties): the writer of package rows would refuse it. Check 33 (storage.md R-STOR-020); check 1 fails
 	// with it, as Register refuses such a declaration.
@@ -648,6 +651,12 @@ func (f Format) passesThrough() bool {
 	return f.has(string(PassesThrough)) || f.has(string(ChecksStoredCopy))
 }
 
+// declaresPassThrough reports whether the format declares catalog.Facts.PassThrough: what passes a tarball through, and the defect that
+// says so and does not.
+func (f *Format) declaresPassThrough() bool {
+	return f.passesThrough() || f.has(string(ReadsStoredCopy))
+}
+
 // Store is the data port of the format: the tags it keeps beside the generic rows.
 type Store interface {
 	SetTag(pkg, tag, version string)
@@ -837,6 +846,10 @@ func (f Format) Descriptor() formats.Descriptor {
 	if f.has(string(ClaimsNoDocument)) {
 		noDocument = "the test format claims its packages have no document"
 	}
+	storedOnly := "its tarballs are served from the rows of its store"
+	if f.declaresPassThrough() || f.has(string(SilentAboutPassThrough)) {
+		storedOnly = ""
+	}
 	noProbe := "the kit's test format answers no request of its remote class without fetching it; check 28 holds the probes of the formats that declare them"
 	var probes []formats.ProbeRoute
 	if f.probesAFile() || f.probesTheVersion() {
@@ -853,7 +866,7 @@ func (f Format) Descriptor() formats.Descriptor {
 			Layout: "testfmt", ProtocolBasePath: "/api/testfmt/{project}/{key}/", PatternSubject: formats.SubjectName, PackageNames: true,
 			DefaultMetadataTTLSeconds: &ttl, OwnershipDefault: catalog.OwnershipEnforce, Wiki: f.has(string(WithWiki)),
 			Bastion: bastion, NoPackageDocument: noDocument, PinsAndClaims: f.checksShadowing(), VersionsFixed: f.fixesVersions(),
-			PassThrough: f.passesThrough() || f.has(string(ReadsStoredCopy)),
+			PassThrough: f.declaresPassThrough(), NoPassThrough: storedOnly,
 			// The test format's documents announce no digest of a tarball, so require would refuse every one.
 			ChecksumRequireUnsupported: !f.has(string(AdmitsRequireUnannounced)),
 		},

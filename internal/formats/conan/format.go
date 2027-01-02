@@ -52,6 +52,8 @@ const (
 type Format struct {
 	formats.Base
 	routes []formats.Route
+	// passing counts the manifests held for files that are passed through (passed_manifest.go).
+	passing *pendingManifests
 }
 
 var (
@@ -62,7 +64,7 @@ var (
 
 // New creates the format.
 func New() *Format {
-	f := &Format{}
+	f := &Format{passing: newPendingManifests()}
 	f.routes = f.buildRoutes()
 	return f
 }

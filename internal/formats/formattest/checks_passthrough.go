@@ -154,8 +154,15 @@ func (r *run) passHost(o HostOptions, up *MemRemote) (*Host, *passRemote, error)
 
 // passThrough is check 32.
 func (r *run) passThrough() {
-	if !r.d.PassThrough {
-		r.res.Skipped = "the format does not declare pass-through (catalog.Facts.PassThrough): its remote repositories store every artifact"
+	switch {
+	case !r.d.Supports(formats.Remote):
+		r.res.Skipped = "the format has no class remote, the only class that passes an artifact through"
+		return
+	case r.d.NoPassThrough != "":
+		r.res.Skipped = "the format's remote repositories store every artifact: " + r.d.NoPassThrough
+		return
+	case !r.d.PassThrough:
+		r.failf("%s: declare catalog.Facts.PassThrough, or say in NoPassThrough why a remote needs a stored copy", CheckPassThrough)
 		return
 	}
 	fx := r.fx.Delivery

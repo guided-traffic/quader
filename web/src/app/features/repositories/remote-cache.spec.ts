@@ -190,6 +190,7 @@ describe('Keep a copy of every downloaded artifact (R-REPO-044)', () => {
     expect(await help({ format: 'nuget' })).toBe(`${every} A package's embedded icon, license and README then answer 404.`);
     expect(await help({ format: 'generic' })).toBe(`${every} Where the upstream has no checksum file, Quader then answers none of its own: the request is not found (404).`);
     expect(await help({ format: 'oci' })).toBe(`${every} An image's signatures are then not fetched from the upstream.`);
+    expect(await help({ format: 'vsx' })).toBe(`${every} An editor in a browser then cannot load an extension's files from this repository (404).`);
     expect(await help({ format: 'oci', fixedBy: 'Only images scanned for vulnerabilities can be downloaded from this repository.' })).toBe(every);
     expect(await help({ format: 'npm' })).toBe(every);
   });

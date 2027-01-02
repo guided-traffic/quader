@@ -44008,14 +44008,15 @@ not on the page.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The help goes on with one sentence of the format's own cost while nothing holds the box; the sentences are the web's, by format (chosen) | The cost stands where the setting is made; a box a gate holds says why it is held, not what clearing it would cost | The web names four formats' costs beside the table that the server's routes decide; a format that gains a cost needs its sentence here too |
+| (a) The help goes on with one sentence of the format's own cost while nothing holds the box; the sentences are the web's, by format (chosen) | The cost stands where the setting is made; a box a gate holds says why it is held, not what clearing it would cost | The web names five formats' costs beside the table that the server's routes decide; a format that gains a cost needs its sentence here too |
 | (b) A fact of the format catalog with the cost, written by the server | One place beside the routes | A text of the server is not translated: the UI's German comes from messages.de.xlf |
 | (c) Every format's help as it is | Nothing to keep in step | A Hugging Face user learns the 50 GB limit from a failed `hf download` |
 
 **Choice:** (a). The formats with a sentence: Hugging Face (files are downloaded over HTTP, not through Xet, and `huggingface_hub` cannot
 download a file above 50 GB that way, [formats/huggingface.md](formats/huggingface.md)
 R-HF-033), NuGet (a package's embedded icon, license and README answer 404, [formats/nuget.md](formats/nuget.md) Q-NUGET-137), generic (where
-the upstream has no checksum file, Quader answers none of its own: 404, [formats/generic.md](formats/generic.md) R-GENERIC-025)
+the upstream has no checksum file, Quader answers none of its own: 404, [formats/generic.md](formats/generic.md) R-GENERIC-025),
+VS Code extensions (a browser's editor cannot load an extension's files, [formats/vsx.md](formats/vsx.md) R-VSX-008)
 and OCI (an image's signatures are not fetched, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-616; that the image is not
 scanned for vulnerabilities, [H-3843](../security/image-scanning.md#h-3843--an-image-a-remote-passes-through-is-never-scanned), is every
 format's "never scanned", which the help says once). Ollama and Debian change nothing

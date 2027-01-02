@@ -386,7 +386,7 @@ func TestRemoteWarnings(t *testing.T) {
 }
 
 // TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy: cache.storeArtifacts false is stored for a format that
-// declares pass-through, and answers 422 not_applicable at the member for a format that does not, for a mirror, and beside the
+// declares pass-through, and answers 422 not_applicable at the member for a format that does not, with its reason, for a mirror, and beside the
 // repository's own malware.onlyChecked or signatures.onlyVerified (Q-REPO-595). Unit tier, in process, documents of a few hundred bytes.
 func TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy(t *testing.T) {
 	cat := remoteCatalog()
@@ -402,6 +402,10 @@ func TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy(t *te
 		ID: "advisorylike", Classes: []Class{Local, Remote, Virtual}, Layout: "advisorylike", ProtocolBasePath: catalog.FilesBasePath,
 		PatternSubject: SubjectPath, PassThrough: true,
 	}, Ecosystem: "advisorylike"})
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "storelike", Classes: []Class{Local, Remote, Virtual}, Layout: "storelike", ProtocolBasePath: catalog.FilesBasePath,
+		PatternSubject: SubjectPath, NoPassThrough: "its index is built from the stored files",
+	}})
 	check := func(format, members string) (Document, *validation) {
 		t.Helper()
 		d, err := DecodeDocument([]byte(`{"key":"pass-remote","class":"remote","format":"` + format + `",` + members + `}`))
@@ -434,9 +438,16 @@ func TestR_REPO_044_PassThroughIsAFormatsChoiceAndNeedsNoGateOfAStoredCopy(t *te
 			}
 		})
 	}
+	t.Run("R-REPO-044 the refusal of a format that cannot pass through gives its reason", func(t *testing.T) {
+		_, v := check("storelike", pass)
+		const want = "a remote repository of the storelike format cannot pass artifacts through: its index is built from the stored files"
+		if e, ok := errs.As(v.err()); !ok || len(e.Fields) != 1 || e.Fields[0].Detail != want {
+			t.Fatalf("%v, want %q", v.err(), want)
+		}
+	})
 	for name, c := range map[string]struct{ format, members string }{
-		"a format that does not declare pass-through": {"npmlike", `"remote":{"cache":{"storeArtifacts":false}}`},
-		"a mirror": {"passlike", `"remote":{"url":"https://files.example.org/","mode":"mirror","cache":{"storeArtifacts":false}}`},
+		"a format that says why it cannot": {"storelike", pass},
+		"a mirror":                         {"passlike", `"remote":{"url":"https://files.example.org/","mode":"mirror","cache":{"storeArtifacts":false}}`},
 		"the repository's malware gate, which serves only checked artifacts":    {"passlike", pass + `,"malware":{"onlyChecked":true}`},
 		"the repository's signature gate, which serves only verified artifacts": {"passlike", pass + `,"signatures":{"onlyVerified":true}`},
 		"the repository's image gate, which serves only scanned images":         {"imagelike", pass + `,"vulnerabilities":{"onMissingData":"block"}`},

@@ -502,7 +502,7 @@ func (r *remoteResolver) cache(s *RemoteSettings, in remoteInput) {
 }
 
 // passThrough holds cache.storeArtifacts false, pass-through (R-REPO-044), to where it can hold: a format that declares it
-// (catalog.Facts.PassThrough), a remote that is no mirror, and a repository whose own malware, signature and image gates need no stored
+// (catalog.Facts.PassThrough; the refusal gives the reason of one that does not, NoPassThrough), a remote that is no mirror, and a repository whose own malware, signature and image gates need no stored
 // copy (Q-REPO-595, Q-REPO-617): an artifact that is never stored is never checked, and a gate that let it through would be no gate.
 func (r *remoteResolver) passThrough(s *RemoteSettings, d *Document) {
 	if s.Cache.StoreArtifacts {
@@ -510,7 +510,7 @@ func (r *remoteResolver) passThrough(s *RemoteSettings, d *Document) {
 	}
 	const at = "/remote/cache/storeArtifacts"
 	if !r.info.PassThrough {
-		r.notApplicable(at, "the "+string(r.info.ID)+" format's routes need a stored copy of every artifact, so its remote repository cannot pass artifacts through")
+		r.notApplicable(at, "a remote repository of the "+string(r.info.ID)+" format cannot pass artifacts through: "+r.info.NoPassThrough)
 	}
 	if s.Mode == ModeMirror {
 		r.notApplicable(at, "a mirror stores every artifact it discovers, so it cannot pass artifacts through")

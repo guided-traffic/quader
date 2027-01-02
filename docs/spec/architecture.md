@@ -5295,11 +5295,11 @@ Check 30 is specified with the hiding answer ([authorization.md](authorization.m
 Check 32 is specified with the pass-through mode ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044, built in
 `checks_passthrough.go`):
 
-32. Pass-through, for a format that declares it (`catalog.Facts.PassThrough`): on a remote with `cache.storeArtifacts: false` and nothing
+32. Pass-through, for a format that declares it (`catalog.Facts.PassThrough`): on a remote with `cache.storeArtifacts: false` and no file
     stored, a `GET` of the `Delivery` fixture's artifact (`PassArtifact`, else `Artifact`: a tag's manifest a remote keeps as metadata is
     none) asks the remote engine, answers `200` with the upstream's bytes, reads no stored
-    copy after the engine answered and leaves no item. A format that does not declare it skips with that reason; the catalog refuses the
-    facet on a format without the class remote. In process, bytes, milliseconds.
+    copy after the engine answered and leaves no item. A format that says why it cannot (`catalog.Facts.NoPassThrough`) skips with that
+    reason, and a remote format with neither fact fails; the catalog refuses both together, and either on a format without the class remote. In process, bytes, milliseconds.
 
 Check 33 is specified with the keys that describe one file of a version ([storage.md](storage.md) R-STOR-020,
 [api-and-ui.md](api-and-ui.md) Q-UI-2065, built in `checks_properties.go`):
@@ -5503,8 +5503,8 @@ Acceptance criteria:
   fixture none of whose reads answers `404`; one whose `WriteError` names the requested path from the request's URL (`NamesRequestedPath`)
   passes it on the scoped package document `@scope%2Fname` (`TestR_AUTHZ_016_KitCheck30`).
 - A test format that declares pass-through and reads the stored copy after the engine answered (`ReadsStoredCopy`) fails kit check 32
-  and no other check, and so does one whose fill check reads a file its gate had the engine fetch (`ChecksStoredCopy`); one that streams the
-  engine's answer (`PassesThrough`) passes it (`TestR_REPO_044_KitCheck32`).
+  and no other check, and so do one whose fill check reads a file its gate had the engine fetch (`ChecksStoredCopy`) and one that
+  neither declares it nor says why not (`SilentAboutPassThrough`); one that streams the engine's answer (`PassesThrough`) passes it (`TestR_REPO_044_KitCheck32`).
 - A test format that declares a file property outside its namespace (`FileKeyOutsideNamespace`) fails kit check 33 and check 1, whose
   `Validate` is Register's; one that declares `tf.os` (`DeclaresFileKey`) passes it (`TestR_STOR_020_KitCheck33`).
 - A test format that states `DocumentRows` without the hook (`KeepsDocumentRows`), or has the hook without the statement
@@ -16762,6 +16762,7 @@ the request ends", a job's step or its run ends it.
 | Every parse of an Ollama manifest, each model a list names included (`chargeParse` of [references.go](../../internal/formats/ollama/references.go), Q-OLL-82) | the same per manifest; the models of a pushed list twice their bytes besides, and 600 bytes for each file and 200 for each row a push writes | while the parse runs; the models, files and rows until the push ends |
 | Avatar upload (`Process` of [process.go](../../internal/avatar/process.go)) | `decodeCost`, the header's estimate, at most 40 MiB, after the decoding slot; a changed cut the same for the stored source | from before the decode until both PNGs are written |
 | The catalogue reads of a Bastion ([bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go), [bastion.md](bastion.md#q-bas-37540--what-the-catalogue-reads-of-one-registration-hold-is-a-share-of-the-replicas-work-memory) Q-BAS-37540) | by the kind of read, in the name of the registration, whose charges hold a quarter of the guard's budget at most (`Ticket.ChargeWorkFor`) | until the answer is written, the decoding of a batch's body until it ends |
+| The manifest of a Conan file that is passed through (`fetchPassed` of [passed_manifest.go](../../internal/formats/conan/passed_manifest.go), [formats/conan.md](formats/conan.md) Q-CONAN-49100) | 16 MiB before the fetch, then twice its length and 250 bytes for each line it may have (`manifest.Cost`), in the name of the remote, whose charges hold a quarter of the guard's budget at most | from before the fetch until its file is checked |
 | Every shared reader of an archive (`Meter` of [tar.go](../../internal/formats/untrusted/tar.go), [zip.go](../../internal/formats/untrusted/zip.go), [Q-ARCH-169330](#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads)) | the names, a fixed amount per entry, a zip's extra fields and comments | a tar until its end or its close, a zip until it is closed |
 | npm's pass over a tarball and NuGet's reader ([tarball.go](../../internal/formats/npm/tarball/tarball.go), [charge.go](../../internal/formats/nuget/nupkg/charge.go), Q-NPM-33570, Q-NUGET-52770) | the same of their entries | what the read hands out, npm's list of files and NuGet's archive, until the request ends; the rest until the read ends |
 | The documentation of an Ansible collection or role (`room` of [docgen](../../internal/formats/ansible/docgen/room.go), [formats/ansible.md](formats/ansible.md#q-ans-175--the-generators-loops-ask-no-context) Q-ANS-175) | the texts it keeps, the tree of each YAML text by its indicators, a fragment of another collection by its values; the documentation it returns by its size | a tree until it is shaped; the texts and the fragments until the pass ends; what it returns until the request that stores it ends |

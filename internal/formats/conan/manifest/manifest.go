@@ -58,6 +58,19 @@ type Manifest struct {
 	paths []string
 }
 
+const (
+	// lineBytes is the shortest line Parse keeps: a path of one byte, ": ", an MD5 and the line feed.
+	lineBytes = 1 + 2 + 32 + 1
+	// lineCost is what a line costs beside its text while the map and the list of the paths grow.
+	lineCost = 250
+)
+
+// Cost is what a manifest of n bytes holds with its parse: its bytes as sent, the text the parse keeps, and as many lines as fit into it.
+func Cost(n int64) int64 {
+	n = min(n, MaxBytes)
+	return 2*n + lineCost*min(n/lineBytes, MaxLines)
+}
+
 // Parse reads a manifest within [MaxBytes] and [MaxLines]. It refuses what Conan cannot have written or cannot read: a first line that
 // is no integer, a line that is not "<path>: <md5>" with 32 lower-case hexadecimal digits, a path Conan's walk of a folder does not
 // write (see [ValidPath]) or one of the files it never lists, and a path listed twice, which Conan's reader keeps the last of and

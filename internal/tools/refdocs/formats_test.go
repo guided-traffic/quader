@@ -79,6 +79,7 @@ var notShown = map[string]map[string]string{
 		"Revisions":        "the single revisions a document's 404 took with it; part of Versions the upstream offers",
 	},
 	"Facts": {
+		"NoPassThrough":             "the sentence the save refuses with for a format whose remotes need a stored copy; which remotes can keep none is the column Without a copy",
 		"Layout":                    "the one built-in layout's name, equal for every format",
 		"RegistryRoot":              "true for OCI alone; the column Client address shows it",
 		"BoundPaths":                "the paths of a bound host; endpoints.md lists them",

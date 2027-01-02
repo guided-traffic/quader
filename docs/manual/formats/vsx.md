@@ -206,7 +206,7 @@ editor installs the version before, and a download answers `404`. 0 offers every
 
 ## What a remote checks
 
-Before a `.vsix` is stored:
+Before storing a `.vsix` or [passing it on](../administer/remote-without-a-copy.md):
 
 | Check | Refused with |
 |---|---|
@@ -242,7 +242,7 @@ A remote also serves a stored file when Open VSX drops the version or is unreach
 | `vsx_invalid_name`, `vsx_invalid_version`, `vsx_invalid_platform` | the path names none Open VSX accepts |
 | `not_allowed_in_repository` | the delivery rules block the extension or the version |
 | `malformed_request` | a parameter Open VSX refuses, or a query without an extension |
-| `upstream_integrity_mismatch`, `upstream_package_mismatch`, `vsx_upstream_signature_invalid`, `vsx_upstream_key_untrusted` | the upstream's file failed a check above; nothing was stored |
+| `upstream_integrity_mismatch`, `upstream_package_mismatch`, `vsx_upstream_signature_invalid`, `vsx_upstream_key_untrusted` | the upstream's file failed a check above |
 | `foreign_host_denied` | a redirect led elsewhere; add the host as a further host if it is the registry's |
 | `upstream_error` | Open VSX answered with an error, not at all, or beyond a bound |
 | `shadows_remote_package` | a remote member of a virtual serves this ID |

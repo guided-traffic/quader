@@ -204,7 +204,7 @@ runs, the store is skipped: the body streams through a hash to its one client, t
 an unstored body ([malware-scanning.md](malware-scanning.md)) let it pass; a body the host holds, the format inspects, that fits in the tail or
 announces no length is spooled whole first and refused before its first byte. Nothing of it is kept, so it is never scanned afterwards
 ([H-3610](malware-scanning.md#h-3610--an-artifact-passed-through-is-never-scanned)). The save refuses the setting for a format that does not
-declare it, a mirror, and a repository whose own malware or signature gate needs the stored copy
+declare it, with that format's reason, a mirror, and a repository whose own malware or signature gate needs the stored copy
 ([Q-REPO-595](../spec/repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)).
 
 ```mermaid

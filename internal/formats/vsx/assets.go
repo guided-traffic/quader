@@ -239,14 +239,15 @@ func memberName(l location, member string) string {
 }
 
 // answerMember is serveMember once the read is decided, on the .vsix or on the document the member is. A stored .vsix of a remote whose
-// object the read finds lost, which marks its blob, is fetched again once; a second loss is the answer (Q-REPO-202).
+// object the read finds lost, which marks its blob, is fetched again once; a second loss is the answer (Q-REPO-202), and so is the first
+// on a remote that stores no artifact.
 func (f *Format) answerMember(ctx context.Context, rq *formats.Request, w http.ResponseWriter, l location, member string) error {
 	it, err := storedVSIX(ctx, rq, l)
 	if err != nil {
 		return err
 	}
 	lost := f.answerMemberOf(ctx, rq, w, l, it, member)
-	if !errs.ContentLost(lost) || rq.RepoRef().Class != formats.Remote || rq.CacheView {
+	if !errs.ContentLost(lost) || rq.RepoRef().Class != formats.Remote || rq.CacheView || storesNone(rq) {
 		return lost
 	}
 	d, err := prepareVSIX(ctx, rq.Host, rq, l)
@@ -322,7 +323,8 @@ func (f *Format) openHeld(ctx context.Context, rq *formats.Request, it formats.I
 }
 
 // storedVSIX is the stored .vsix of a version and platform, filled first by a remote that has none: the listing, the .sha256 and the
-// signature as the file route reads them, then the fetch of a GET whose bytes go to the store alone. The cache view fills nothing.
+// signature as the file route reads them, then the fetch of a GET whose bytes go to the store alone. The cache view fills nothing, and a
+// remote that stores no artifact fetches no .vsix for a file inside it (R-REPO-044).
 func storedVSIX(ctx context.Context, rq *formats.Request, l location) (formats.Item, error) {
 	if rq.RepoRef().Class == formats.Local {
 		return heldVSIX(ctx, rq, l)
@@ -332,7 +334,7 @@ func storedVSIX(ctx context.Context, rq *formats.Request, l location) (formats.I
 	if err != nil || found && !it.Folder {
 		return it, err
 	}
-	if rq.CacheView {
+	if rq.CacheView || storesNone(rq) {
 		return formats.Item{}, notFound("file " + l.fileName())
 	}
 	d, err := prepareVSIX(ctx, rq.Host, rq, l)
@@ -340,6 +342,12 @@ func storedVSIX(ctx context.Context, rq *formats.Request, l location) (formats.I
 		return formats.Item{}, err
 	}
 	return fetchVSIX(ctx, rq, l, d)
+}
+
+// storesNone says that the request's repository is a remote that passes artifacts through (cache.storeArtifacts false).
+func storesNone(rq *formats.Request) bool {
+	s, ok := rq.Repo.Remote()
+	return ok && !s.Cache.StoreArtifacts
 }
 
 // fetchVSIX has the engine store the .vsix, held to the digest, and reads the stored item.

@@ -54,9 +54,8 @@ The box's help names what stops working; the table also names what costs the ups
 | Container images | Images are not scanned for vulnerabilities either, and their signatures are not fetched from the upstream |
 | Hugging Face | Files are served over HTTP, not through Xet; `huggingface_hub` cannot download a file above 50 GB that way |
 | NuGet | A package's embedded icon, license and README answer `404` |
+| Conan | Each file asks the upstream twice: for the list of checksums of its revision, and for the file |
 | Conda | Each download asks the upstream twice: for the part of the index that names the package, and for the package |
 | Generic | A `<file>.sha256` the server lacks answers `404` ([Files](../formats/files-remote-and-virtual.md#without-a-copy)) |
+| VS Code extensions | An editor in a browser cannot load an extension's files (`404`); installing works |
 | Every other format | Nothing beyond the table above |
-
-A remote for Conan packages or VS Code extensions always keeps a copy: Quader checks or reads its files with the stored one. Its
-settings do not show the box.

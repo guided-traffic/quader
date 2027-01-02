@@ -89,6 +89,11 @@ func storedUpstream(m *formattest.MemRemote) func(h *formattest.Host) error {
 	}
 }
 
+// storedDocuments is storedUpstream without a file, for a remote that stores none (R-REPO-044).
+func storedDocuments(m *formattest.MemRemote) func(h *formattest.Host) error {
+	return storedUpstream(&formattest.MemRemote{Docs: m.Docs})
+}
+
 // holdRefused stores what the remote holds of the refused version once an install fetched its recipe.
 func holdRefused(h *formattest.Host) error {
 	ctx := context.Background()
@@ -140,7 +145,7 @@ func remoteConformance(fx *formattest.Fixture) {
 	fx.Delivery = &formattest.DeliveryFixture{
 		Remote:   func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) },
 		Upstream: kitUpstream, Package: kitPackage, Refused: kitRefused, Kept: kitKept,
-		Listings: []string{search}, Queries: []string{search, pathSearch + "?q=" + kitPackage}, Seed: storedUpstream(up),
+		Listings: []string{search}, Queries: []string{search, pathSearch + "?q=" + kitPackage}, Seed: storedUpstream(up), PassSeed: storedDocuments(up),
 		Artifact: refused.Path("conanfile.py"), KeptArtifact: recipe.Path("conanfile.py"),
 		Held: &formattest.HeldFixture{
 			Dropped: droppedRemote, Hold: holdRefused, Lists: []string{search},

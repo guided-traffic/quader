@@ -458,7 +458,7 @@ func capabilityReference(all []formatFacts) ([]byte, error) {
 	d.para("Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope reach: `list` the upstream's list or feed, `search` " +
 		"a wildcard by the upstream's search, `names` whole names only, `upstream` a list or names by the upstream " +
 		"([mirror.md](mirror.md)). Versions: `formats.VersionLister` (removed upstream). Renewed: `formats.ViewRefresher`. Pass-through: " +
-		"`cache.storeArtifacts: false`. A large staged fill: `formats.StagedFillInspector`.")
+		"`cache.storeArtifacts: false`; a format without it says why in `catalog.Facts.NoPassThrough`. A large staged fill: `formats.StagedFillInspector`.")
 
 	d.heading("The shadowing check")
 	d.formatTable(all, id, column{"What says that a remote member serves a name", shadowing})

@@ -715,7 +715,8 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CONAN-011
 
 Status: **Built** (CONAN-6: `BeforeArtifact`, `InspectFill` and `commitFill` of [fill.go](../../../internal/formats/conan/fill.go),
-`AcceptResponse` of [remote.go](../../../internal/formats/conan/remote.go); unit `TestR_CONAN_018_*`, integration `conanremote`).
+`AcceptResponse` of [remote.go](../../../internal/formats/conan/remote.go); SRF-PASSTHROUGH-2: the manifest of a file that is passed
+through, [passed_manifest.go](../../../internal/formats/conan/passed_manifest.go); unit `TestR_CONAN_018_*`, integration `conanremote`).
 
 - **A recipe or binary file** below a revision is an artifact (Q-CONAN-21): fetched on the first request, stored at its path, served from
   then on without asking the upstream; its bytes never change (the path carries the revision).
@@ -734,6 +735,11 @@ Status: **Built** (CONAN-6: `BeforeArtifact`, `InspectFill` and `commitFill` of 
 - **`metadata/…` files** of a remote are documents with the metadata period, at most 16 MiB each, as they may change upstream without a
   new revision.
 - **The malware gate** (R-MAL-013) holds a stored file as every other; a held file answers `403` (R-MAL-016).
+- **A remote with `cache.storeArtifacts: false`** ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044) checks a file the
+  same way and passes it on without storing it. The revision's manifest is then fetched for each file, checked against the revision, held
+  in memory for that request and not stored; one above its bound refuses the file. A manifest stored before is used. An archive past the
+  bounds of the check is passed on, and nothing keeps its mark. A replica holds at most 256 such manifests at once, charges each to its
+  work memory before it reads it, and answers the next request `503` with `Retry-After` ([Q-CONAN-49100](#q-conan-49100--the-manifest-of-a-file-that-is-passed-through-lives-with-its-request)).
 
 Acceptance criteria:
 
@@ -2637,6 +2643,52 @@ whole answer before it knows them.
 **Choice:** (a). The client's own search of a remote (R-CONAN-019) and the shadowing check read the answer by the same function; past the
 bound the client is answered `502`, which names it, and the check is undetermined unless a reference read is of the name. **Applied in the spec:** R-CONAN-020.
 
+### Q-CONAN-49100 · The manifest of a file that is passed through lives with its request
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-PASSTHROUGH-2) — selected from the options below; it stands until
+the owner objects. R-CONAN-018. Built: `withManifests`, `fetchPassed` and `pendingManifests` of
+[passed_manifest.go](../../../internal/formats/conan/passed_manifest.go), `manifestOf` of
+[fill.go](../../../internal/formats/conan/fill.go). Tests: `TestR_CONAN_018_APassedFileIsHeldToItsManifest`,
+`TestR_CONAN_018_AManifestIsChargedBeforeItIsFetched`, `TestR_CONAN_018_TheManifestsPendingOnAReplicaAreBounded`,
+`TestR_CONAN_018_EachMemberPassesAFileByItsOwnSetting`, `TestR_CONAN_018_AMemberWithoutTheFileLeavesNoManifestBehind`, kit check 32 in
+`TestR_CONAN_001_Conformance` (unit).
+
+Context: every file of a revision is held to the revision's manifest. A remote with `cache.storeArtifacts: false`
+([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044) stores no manifest to read.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The request fetches the manifest, holds it for its one file and lets it go (chosen) | The check is the same as of a stored file; nothing outlives the request | One small upstream request more for each file |
+| (b) A map of manifests on the replica | One request for the files of a revision | A cache of bodies of up to 16 MiB in the mode that keeps none |
+| (c) The manifest is stored as a document | One request for each period | An artifact kept by a remote that says it keeps none |
+| (d) The format refuses the mode | Nothing to build | The protocol does not ask for it |
+
+**Choice:** (a).
+
+```mermaid
+flowchart LR
+  G[request for a file] --> P{manifest stored?}
+  P -- yes --> F[file fetched]
+  P -- no --> B{"fewer than 256 held, fewer than 64 by this remote?"}
+  B -- no --> X["503, Retry-After"]
+  B -- yes --> W{room in the work memory?}
+  W -- no --> X
+  W -- yes --> M[manifest fetched, held to the revision] --> F
+  F --> C{the file matches the manifest?}
+  C -- yes --> D[delivered, nothing stored]
+  C -- no --> E[502]
+```
+
+| What holds | How |
+|---|---|
+| No file goes out unchecked | Without a manifest of the request and without a stored one the check answers `503` |
+| One request reads its own manifest alone | It is kept under the remote's ID and the manifest's path, in the request's context; through a virtual repository each member has its own, and a member that lacks the file lets its manifest go before the next one is asked |
+| One manifest is bounded | 16 MiB, as a stored one; a longer one ends the request before the file is asked for |
+| Together they are bounded | 256 at once on a replica, counted from before the fetch to the end of the check. The work memory is charged for a manifest before its bytes are read, and for its parse; a replica without room refuses the request and asks the upstream for nothing |
+| One remote leaves room for the others | A remote holds at most a quarter of the places and of the work memory's share |
+
+**Applied in the spec:** R-CONAN-018, H-4391, [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-595.
+
 ## What this does not cover
 
 ### H-4340 · A recipe revision in scm mode is taken as written
@@ -2644,7 +2696,8 @@ bound the client is answered `502`, which names it, and the check is undetermine
 Component: the completion check (R-CONAN-012). Subject: a recipe exported with `revision_mode = "scm"`, whose 40-digit revision is the
 commit of its repository [V-doc]. **Live** for such recipes: Quader cannot check the commit, so two uploads with one revision and different
 files are told apart only by the second being refused as other bytes (R-CONAN-013); the manifest and the archives are still checked
-against each other.
+against each other. On a remote that stores no artifacts each file of such a revision is checked against the manifest fetched with it;
+nothing holds the files of one revision to one manifest.
 
 ### H-4345 · No advisories for Conan packages
 
@@ -2707,8 +2760,8 @@ alone.
 ### H-4391 · A remote's archive past the bounds of the check is not compared with its manifest
 
 Component: the remote's fill (R-CONAN-018, Q-CONAN-49). Subject: an archive of an upstream past the bounds of H-4355. **Live** for such
-packages on every remote: it is stored and served with the property `conan.unchecked`, which the version's page marks (Q-CONAN-66). Its
-manifest, `conanfile.py` and `conaninfo.txt` are checked, and the whole archive where the upstream states `X-Checksum-Sha256`, as
+packages on every remote: it is stored and served with the property `conan.unchecked`, which the version's page marks (Q-CONAN-66); a
+remote that stores no artifacts passes it on, and no page marks it. Its manifest, `conanfile.py` and `conaninfo.txt` are checked, and the whole archive where the upstream states `X-Checksum-Sha256`, as
 ConanCenter does. No package of ConanCenter is known to be past a bound; its `boost/1.86.0` is far from each.
 
 ### H-4392 · A revision the upstream dropped keeps only the files Quader fetched

@@ -45,7 +45,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | Ansible Galaxy | Ansible Galaxy | yes | yes | yes | yes |
 | Cargo | crates.io | yes | yes | yes | yes |
 | Composer | Packagist, Drupal | yes | yes | yes | yes |
-| Conan | ConanCenter | yes | yes | yes | – |
+| Conan | ConanCenter | yes | yes | yes | yes |
 | Conda | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | yes | yes | – | yes |
 | CRAN | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | yes | yes | yes | yes |
 | Dart and Flutter (pub) | pub.dev | yes | yes | yes | yes |
@@ -64,7 +64,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | RPM (YUM/DNF) | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | yes | yes | – | yes |
 | RubyGems | rubygems.org | yes | yes | yes | yes |
 | Terraform | Terraform Registry, OpenTofu Registry | yes | – | – | yes |
-| VS Code extensions | Open VSX | yes | yes | yes | – |
+| VS Code extensions | Open VSX | yes | yes | yes | yes |
 
 ## Packages and versions
 

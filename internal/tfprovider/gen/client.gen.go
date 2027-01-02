@@ -2547,9 +2547,9 @@ type FormatDescriptor struct {
 	PackageNames bool `json:"packageNames"`
 
 	// PassThrough Whether a remote repository of this format can pass artifacts through without storing them (`remote.cache.storeArtifacts`
-	// `false`, R-REPO-044), the format's choice (Q-REPO-595). `false` for a format whose routes need a stored copy of every
-	// artifact and for one without the class remote; the setting on it answers 422 with the reason `not_for_kind`, and a settings page does not
-	// offer it.
+	// `false`, R-REPO-044), the format's choice (Q-REPO-595). `false` for a format whose remote has to hold its artifacts, with
+	// the reason in the refusal, and for one without the class remote; the setting on it answers 422 with the reason `not_for_kind`,
+	// and a settings page does not offer it.
 	PassThrough bool `json:"passThrough"`
 
 	// PathPatterns Whether a path pattern can narrow a repository of the format. False for a format whose packages have no document and so no

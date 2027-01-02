@@ -84,6 +84,12 @@ func TestR_REPO_003_RegisterRefusesAMalformedEntry(t *testing.T) {
 		"pass-through without the class remote": {Facts: Facts{ID: "nopass", Classes: []Class{Local, Virtual}, Layout: "x", PatternSubject: SubjectPath, PassThrough: true}},
 		// R-REPO-048: the shadowing check runs for a format with package names and claims alone.
 		"fixed versions without claims": {Facts: Facts{ID: "nofixed", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectName, PackageNames: true, VersionsFixed: true}, Names: lower{}},
+		"a reason against pass-through without the class remote": {
+			Facts: Facts{ID: "nowhy", Classes: []Class{Local, Virtual}, Layout: "x", PatternSubject: SubjectPath, NoPassThrough: "it reads its files back"},
+		},
+		"pass-through and a reason against it": {
+			Facts: Facts{ID: "both", Classes: []Class{Remote}, Layout: "x", PatternSubject: SubjectPath, PassThrough: true, NoPassThrough: "it reads its files back"},
+		},
 		// Q-VSX-116: the decision point reads a version's number alone, so a rule without pre-releases would expose a flagged one.
 		"versions exposed and a pre-release flag of the data": {
 			Facts:    Facts{ID: "noflag", Classes: []Class{Local}, Layout: "x", PatternSubject: SubjectName, PackageNames: true, PrereleaseFlag: "a flag"},

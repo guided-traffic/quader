@@ -90,7 +90,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `cargo` | `names` | yes | – | yes | – | always verified | read before it is stored; streams to the first client |
 | `clamav` | – | – | – | – | – | – | – |
 | `composer` | `names` | yes | – | yes | – | by policy; `require` refused | read before it is stored; streams to the first client; a large one whose bytes are not read is staged |
-| `conan` | `names` | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |
+| `conan` | `names` | yes | – | yes | – | by policy; `require` refused | read before it is stored; streams to the first client |
 | `conda` | – | – | – | yes | – | always verified | read before it is stored; streams to the first client |
 | `cran` | `names` | yes | – | yes | – | always verified; `require` refused | read before it is stored; streams to the first client |
 | `pub` | `names` | yes | – | yes | – | always verified | read before it is stored; held back until then |
@@ -109,9 +109,9 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `rpm` | – | – | – | yes | – | by policy | read before it is stored unless the metadata list it; streams to the first client |
 | `rubygems` | `names` | yes | – | yes | – | always verified | read before it is stored; streams to the first client |
 | `terraform` | – | yes | yes | yes | yes | always verified | read before it is stored; held back until then |
-| `vsx` | `search` | yes | – | – | – | always verified | read before it is stored; streams to the first client |
+| `vsx` | `search` | yes | – | yes | – | always verified | read before it is stored; streams to the first client |
 
-Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope reach: `list` the upstream's list or feed, `search` a wildcard by the upstream's search, `names` whole names only, `upstream` a list or names by the upstream ([mirror.md](mirror.md)). Versions: `formats.VersionLister` (removed upstream). Renewed: `formats.ViewRefresher`. Pass-through: `cache.storeArtifacts: false`. A large staged fill: `formats.StagedFillInspector`.
+Names for a mirror: `discover.Lister.MirrorReach`, what the lines of its scope reach: `list` the upstream's list or feed, `search` a wildcard by the upstream's search, `names` whole names only, `upstream` a list or names by the upstream ([mirror.md](mirror.md)). Versions: `formats.VersionLister` (removed upstream). Renewed: `formats.ViewRefresher`. Pass-through: `cache.storeArtifacts: false`; a format without it says why in `catalog.Facts.NoPassThrough`. A large staged fill: `formats.StagedFillInspector`.
 
 ## The shadowing check
 
