@@ -163,7 +163,7 @@ func TestR_DEB_019_AnOlderReleaseDoesNotReplaceAVerifiedOneButReplacesAnUnverifi
 	if a.Status != http.StatusBadGateway || a.Code(t) != "deb_release_invalid" {
 		t.Errorf("the older Release during the outage: %d %s", a.Status, a.Body)
 	}
-	if !strings.Contains(e.r.Logs.String(), "a refreshed document is served and not stored") {
+	if !strings.Contains(e.r.Logs.String(), "a fetched document is served and not stored") {
 		t.Error("the Release was not served unstored: the test did not meet the outage")
 	}
 	if n := e.st.Number(`SELECT count(*) FROM deb_remote_releases WHERE repo_id = $1 AND document = 'Release'`, e.repoID(rFast)); n != 0 {

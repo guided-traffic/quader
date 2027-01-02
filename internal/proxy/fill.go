@@ -3,7 +3,6 @@ package proxy
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -108,8 +107,7 @@ func (e *Engine) Fill(ctx context.Context, rq Request) (FillOutcome, error) {
 	case res.stored:
 		return e.filled(ctx, rq, st.collapsed, lost)
 	}
-	return FillOutcome{}, errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail,
-		"The artifact could not be stored; retry.", errs.WithRetryAfter(5*time.Second))
+	return FillOutcome{}, refetching(damage, unstoredAnswer(res.unstored, "The artifact could not be stored; retry."))
 }
 
 // fillAdmits refuses a request Fill does not run: one of a client, one the engine's rules refuse as malformed, one that may not contact

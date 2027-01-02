@@ -4347,7 +4347,7 @@ subjects' pending signatures due at priority 0 now, the job `signature-verify` w
 `signature-fetch` of a due target at priority 0 now, a running one left alone) and a kick of the queues `signatures` and `index`; the
 signal area `signature_verdict` is raised after the commit of a verdict and after a fetch's run with the subject's digest, and with `*` after
 a batch of the trust step ([Q-SIG-139](#q-sig-139--the-trust-step-signals-every-waiting-download)). The held fill is `holdFill`; a body the
-remote engine would pass unstored during an outage of the object store answers pending where a gate applies
+remote engine would pass unstored because the object store is unavailable or full answers pending where a gate applies
 ([Q-SIG-140](#q-sig-140--an-unstored-body-through-a-gated-remote-answers-pending)). Built 2026-12-15 (package SW-50, [Q-SIG-501](#q-sig-501--the-fetch-of-a-remotes-signatures-ignores-the-signal-mirror_yield)): the job's
 upstream is `MirrorHost.BackgroundIgnoringYield`, whose requests carry `proxy.Request.IgnoresYield`, which the background slots
 (`slots.acquireBackgroundJoined`, `yieldRuns`) read.

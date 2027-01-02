@@ -72,6 +72,8 @@ type denv struct {
 type envOptions struct {
 	// storeProxy puts the replica's object store behind a proxy the test can take away (R-STOR-036).
 	storeProxy bool
+	// store is the object store the replica reaches, nil for the stack's own.
+	store *fullStore
 	// scripts are the maintainer scripts of the stub's packages by name (R-DEB-3980).
 	scripts map[string][]debgen.Script
 }
@@ -138,6 +140,9 @@ func newEnvWith(t *testing.T, o envOptions) *denv {
 	if o.storeProxy {
 		e.store = testenv.NewStoreProxy(t)
 		env = e.store.Env(t, e.st)
+	}
+	if o.store != nil {
+		env = o.store.env(t, e.st)
 	}
 	e.r = e.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", Env: env})
 	return e

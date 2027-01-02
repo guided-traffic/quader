@@ -19,16 +19,16 @@ func (downItems) Commit(context.Context, items.CommitSpec) (items.CommitResult, 
 	return items.CommitResult{}, errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "the object store is unavailable; retry")
 }
 
-// lateDownItems fails a commit once begun reports true.
+// lateDownItems hands a commit to its store, which takes none, once begun reports true.
 type lateDownItems struct {
-	downItems
+	ItemStore
 	t     *testing.T
 	begun func() bool
 }
 
 func (l lateDownItems) Commit(ctx context.Context, spec items.CommitSpec) (items.CommitResult, error) {
 	waitFor(l.t, l.begun)
-	return l.downItems.Commit(ctx, spec)
+	return l.ItemStore.Commit(ctx, spec)
 }
 
 // TestR_BAS_059_AnArtifactTheEngineDoesNotStoreIsToldUncountedBeforeItsStatusLine: the engine tells the host (Request.Uncounted) before
@@ -48,24 +48,26 @@ func TestR_BAS_059_AnArtifactTheEngineDoesNotStoreIsToldUncountedBeforeItsStatus
 	})
 	stores := w.e.o.Items
 	for _, c := range []struct {
-		name       string
-		path       string
-		pass, down bool
-		told       bool
-		want       int
+		name    string
+		path    string
+		pass    bool
+		refused error
+		told    bool
+		want    int
 	}{
-		{"a pass-through past the withheld tail", "pkg/a.tgz", true, false, true, size},
-		{"a pass-through within the withheld tail", "tiny/b.txt", true, false, true, 5},
-		{"a stored miss", "pkg/c.tgz", false, false, false, size},
-		{"a held fill the object store refused", "tiny/d.txt", false, true, true, 5},
-		{"a streamed miss the object store refused after its status line", "pkg/e.tgz", false, true, false, size},
+		{"a pass-through past the withheld tail", "pkg/a.tgz", true, nil, true, size},
+		{"a pass-through within the withheld tail", "tiny/b.txt", true, nil, true, 5},
+		{"a stored miss", "pkg/c.tgz", false, nil, false, size},
+		{"a held fill an unavailable object store did not take", "tiny/d.txt", false, storeErrors()["unavailable"], true, 5},
+		{"a streamed miss the object store refused after its status line", "pkg/e.tgz", false, storeErrors()["unavailable"], false, size},
+		{"a held fill a full object store refused", "tiny/f.txt", false, storeErrors()["full"], true, 5},
 	} {
 		t.Run("R-BAS-059 "+c.name, func(t *testing.T) {
 			w.rem.Settings.Cache.StoreArtifacts = !c.pass
 			w.e.o.Items = stores
 			cw := &clientWriter{header: http.Header{}}
-			if c.down {
-				w.e.o.Items = lateDownItems{downItems{w.items}, t, func() bool { n, _ := cw.got(); return c.told || n > 0 }}
+			if c.refused != nil {
+				w.e.o.Items = lateDownItems{refusingItems{w.items, c.refused}, t, func() bool { n, _ := cw.got(); return c.told || n > 0 }}
 			}
 			rq := w.artifact(c.path)
 			rq.Remote = w.rem

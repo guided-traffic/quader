@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/errs"
 )
 
 // The staging area of the multi-request upload sessions (R-STOR-011): every object of a session lives below
@@ -60,6 +61,13 @@ func IsNoSuchUpload(err error) bool {
 // unreachable or refusing store, the caller's own cancellation as it is. It is for the code that calls the [ObjectStore] itself,
 // as the store does for the writes it makes.
 func MapStoreError(err error) error { return mapStoreErr(err) }
+
+// NotTaken reports that err, as [MapStoreError] maps it, is the object store's own: it does not answer, or it refuses the write as full
+// (R-STOR-036). The refusal of a quota or of the capacity guard has the code of a full store and no error of it: it is none.
+func NotTaken(err error) bool {
+	ee, ok := errs.As(err)
+	return ok && ee.Code == errs.CodeObjectStoreUnavail || object.IsFull(err)
+}
 
 // Staged is a blob whose bytes are on the connection conn already, at the staging key, with the digests of the whole content as
 // the session computed them while the bytes arrived. It is committed like a spooled body (Commit, CommitAll): the commit

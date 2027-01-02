@@ -172,7 +172,8 @@ func TestR_OPS_049_TheEngineReportsEachArtifactBody(t *testing.T) {
 				DownloadFailed,
 				remotecuration.ClassStorage, "spool_busy",
 			},
-			{"passed to its client unstored", context.Background(), flightResult{}, DownloadFailed, remotecuration.ClassStorage, errs.CodeObjectStoreUnavail},
+			{"passed to its client, the object store unavailable", context.Background(), flightResult{unstored: storeErrors()["unavailable"], sent: true}, DownloadFailed, remotecuration.ClassStorage, errs.CodeObjectStoreUnavail},
+			{"passed to its client, the object store full", context.Background(), flightResult{unstored: storeFull(), sent: true}, DownloadFailed, remotecuration.ClassStorage, errs.CodeQuotaExceeded},
 		} {
 			outcome, f := downloadOutcome(c.ctx, c.res)
 			if outcome != c.outcome || (f == nil) != (c.class == "") || (f != nil && (f.Class != c.class || f.Code != c.code)) {
@@ -180,6 +181,9 @@ func TestR_OPS_049_TheEngineReportsEachArtifactBody(t *testing.T) {
 			}
 			if f != nil && (f.Step == "" || f.Detail == "" || f.Side == "") {
 				t.Errorf("%s: the failure keeps no step, detail or side, which the page Downloads says (R-CUR-034): %+v", c.name, f)
+			}
+			if c.res.sent && !strings.Contains(f.Detail, "went to its client unstored.") {
+				t.Errorf("%s: the sentence does not say that the client has the file: %s", c.name, f.Detail)
 			}
 		}
 	})

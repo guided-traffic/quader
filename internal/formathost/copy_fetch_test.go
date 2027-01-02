@@ -13,6 +13,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -277,6 +279,27 @@ func TestR_STOR_019_ACopysFetchIsDoneWhenTheRemoteHoldsTheFile(t *testing.T) {
 	cancel()
 	if _, err := copyFetch(t, ctx, answers(held), holdingEngine{stored: true}); !errors.Is(err, context.Canceled) {
 		t.Errorf("a caller who went away: %v", err)
+	}
+}
+
+// TestR_STOR_036_ACopyOfAFileAFullStoreRefusedRepeats: a file the source remote fetched and a full object store refused is the store's 507,
+// which the next copy meets as well; one the store could not be asked about may be copied later. Unit tier, no store, microseconds.
+func TestR_STOR_036_ACopyOfAFileAFullStoreRefusedRepeats(t *testing.T) {
+	source := backgroundTestRepo(t, "4", "2")
+	for _, tc := range []struct {
+		name  string
+		cause error
+		code  string
+		retry remotecuration.RetryReason
+	}{
+		{"full", blob.MapStoreError(&object.StoreError{Kind: object.KindFull}), errs.CodeQuotaExceeded, remotecuration.RetryRepeats},
+		{"unavailable", errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "x"), errs.CodeObjectStoreUnavail, remotecuration.RetryMayPass},
+		{"unknown", nil, errs.CodeObjectStoreUnavail, remotecuration.RetryMayPass},
+	} {
+		_, f := copyFetchFailure(t.Context(), notKept(source, tc.cause))
+		if f.Code != tc.code || f.Class != remotecuration.ClassStorage || f.Side != remotecuration.SideQuader || f.Retry.Reason != tc.retry {
+			t.Errorf("%s: %+v, want %s and %s", tc.name, f, tc.code, tc.retry)
+		}
 	}
 }
 

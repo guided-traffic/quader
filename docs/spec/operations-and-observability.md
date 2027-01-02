@@ -1184,8 +1184,8 @@ once.
   from the newest attempt of each of its files: `completed` when every file was stored (or a duplicate flight found it stored,
   R-REPO-026); `failed` when the queue row's run failed (`DownloadHold.Fail`, its failure's class, code and file) or a file failed, with
   that file's failure of R-CUR-011 with its step, side and sentence (`proxy.Describe`: the body broke off, the size limit, the integrity check, the format's
-  inspection, the store, or the object store was unavailable and the body went to its client unstored, class `storage`, code
-  `object_store_unavailable`) and its path (the failure's `file`); the failure is kept in the queue's form of
+  inspection, the store, or the object store did not take the body and it went to its client unstored, class `storage`, code
+  `object_store_unavailable`, or `quota_exceeded` where it is full) and its path (the failure's `file`); the failure is kept in the queue's form of
   [remote-curation.md](remote-curation.md) R-CUR-036 without what the upstream wrote
   ([Q-CUR-331](remote-curation.md#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does)); `cancelled` when a file's fetch was cancelled and none failed (its context
   ended before its result: a client's fetch pre-empted a background fill, R-REPO-055; the job was cancelled; the replica shut down);
@@ -1198,7 +1198,7 @@ Acceptance criteria:
   and the unit's key (a client's by default, the cause's version for a request without one, no total without a length; the key of every
   cause and format); every byte read is counted; each result of a fetch maps to its outcome: stored `completed`, a pre-empted or cancelled
   fetch `cancelled`, a digest mismatch `failed` with class `integrity`, the size limit class `bound`, a refused spool class `storage`, a
-  body passed to its client unstored class `storage` and code `object_store_unavailable`.
+  body passed to its client unstored class `storage` and code `object_store_unavailable`, or `quota_exceeded` where the store is full.
 - Unit (`internal/fills`, `TestR_OPS_049_TheFilesOfOneKeyAreOneDownload`, `TestR_OPS_049_AQueueRowsRunIsOneDownload`,
   `TestR_OPS_049_APullsVersionIsResolvedByThePublication`, `TestR_OPS_049_TheReadMergesTheRecordsOfOneUnit`, a fake clock, milliseconds,
   31 parts of 10 bytes), `TestR_OPS_049_AUnitSaysUntilWhenItWaitsForItsTurn` and `TestR_OPS_049_TheReadKeepsTheLaterWait` (milliseconds: a

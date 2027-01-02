@@ -257,8 +257,7 @@ func (e *Engine) artifactAnswer(ctx context.Context, rq Request, st *reqState, w
 	case res.stored:
 		return e.serveStored(ctx, rq, w, storedStatus(st, res))
 	}
-	return errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail,
-		"The artifact could not be stored and a ranged request cannot be answered from the transfer; retry.", errs.WithRetryAfter(5*time.Second))
+	return unstoredAnswer(res.unstored, "The artifact could not be stored, and only the stored file answers this request; retry.")
 }
 
 // storedStatus is the status of an answer from the item a flight left stored: forwarded where the request's own fetch asked the upstream,
@@ -602,26 +601,9 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 		return f.fillRefused(ctx, again.err, resp.StatusCode, sp)
 	case errors.Is(err, errDigestChanged):
 		return f.digestChanged(ctx, sp, changed)
+	case blob.NotTaken(err):
+		return f.notTaken(ctx, sp, resp, fill != nil, early, err)
 	case err != nil:
-		if ee, ok := errs.As(err); ok && ee.Code == errs.CodeObjectStoreUnavail {
-			// The body has no verdict of its own: the row of its digest decides whether it may pass (R-MAL-013). A refused body
-			// that already streamed is cut, which the answer of the flight does with a started stream.
-			if refused := f.unstoredRefusal(ctx, sp, early); refused != nil {
-				return flightResult{err: refused, status: resp.StatusCode}
-			}
-			f.arriving.release(sp.SHA256, true)
-			f.arriving.settle(f.unstored(sp.Digests))
-			if fill != nil && tee == nil {
-				return flightResult{err: err} // a staged body is in the store that cannot be asked, not in the spool: nothing to pass on
-			}
-			if tee == nil && f.st.stream != nil && !f.leaderReads && resp.ContentLength >= 0 {
-				// Verified, and inspected where the format inspects, so the leader's client, which waited for the stored file, may have
-				// it now; its status line leaves after the commit failed, so it is known to count nothing (Q-BAS-576).
-				f.uncounted(ctx)
-				tee = f.replay(sp, resp)
-			}
-			return f.passThrough(tee, sp.Digests)
-		}
 		return flightResult{err: err}
 	}
 	if waited, _ := window.Waited(); waited == 0 && !f.pacedNow() {
@@ -632,7 +614,7 @@ func (f *fetcher) artifactBody(ctx context.Context, resp *http.Response, idle *a
 	// whichever of the two goroutines runs first.
 	window.End()
 	f.arriving.release(sp.SHA256, false)
-	f.arriving.settle(stored)
+	f.arriving.settle(stored, nil)
 	if f.finishTail(tee, early) { // the leader's client has the whole body: a download of the stored item (Q-REPO-331)
 		f.st.streamed = stored
 	}
@@ -770,17 +752,6 @@ func (e *Engine) IntegrityMismatch(ctx context.Context, rq Request, sha256 []byt
 	}))
 }
 
-// replay hands the spooled body to the leader's client: the artifact could not be stored
-// because the object store is unavailable and the client waited for the stored entry: for the fill hook,
-// which has accepted the body, because the body fits in the withheld tail, or because only a stored file answers its request.
-// The client is written to without a fetch slot: the file lies whole in the spool (R-REPO-040).
-func (f *fetcher) replay(sp *items.Spooled, resp *http.Response) *stream {
-	f.hold.release()
-	tee := f.begin(resp)
-	_, _ = io.Copy(tee, sp.Reader()) // the stream drops a client that went away and never fails
-	return tee
-}
-
 // begin fixes the headers of the answer streamed to the leader's own client: the upstream's
 // media type and length, the Cache-Status, the headers of a stored answer the host names
 // that do not depend on the body (Request.Headers, Q-NUGET-86), and the strong ETag of an
@@ -824,20 +795,6 @@ func bodySink(w *blob.Window, s *stream) io.Writer {
 		return w
 	}
 	return io.MultiWriter(w, s)
-}
-
-// passThrough ends a fetch whose artifact could not be stored because the object
-// store is unavailable: the verified body goes to the leader's client and nothing is
-// stored; the requests that waited fetch for themselves (R-REPO-025).
-func (f *fetcher) passThrough(tee *stream, d blob.Digests) flightResult {
-	f.e.log.Warn("the object store is unavailable: an artifact is streamed and not stored", "repo", f.rq.Remote.Repo.Name)
-	if tee != nil { // only a client's hold: a background one ends the context its request waits under ([slotHold.release])
-		f.hold.release() // as in finishTail
-		if tee.finish() {
-			f.deliveredUnstored(d)
-		}
-	}
-	return flightResult{}
 }
 
 // deliveredUnstored notes that the leader's client received the whole body of an artifact the engine did not store: a download of the

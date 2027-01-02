@@ -328,9 +328,7 @@ func (e *Engine) metadataAnswer(ctx context.Context, rq Request, st *reqState, h
 	case res.negative:
 		return negativeDocument(st.collapsed, res.askedAt), nil
 	case res.doc != nil:
-		d := *res.doc
-		d.Status.Collapsed = st.collapsed
-		return &d, nil
+		return e.fetchedDocument(ctx, rq, st, held, res), nil
 	}
 	return nil, errs.E(errs.Unavailable, errs.CodeUnavailable, "The refresh left no document to serve; retry.", errs.WithRetryAfter(time.Second))
 }
@@ -779,10 +777,8 @@ func (f *fetcher) fillDocument(ctx context.Context, resp *http.Response, sp *ite
 	var out fillOutcome
 	_, err = e.o.Blobs.Commit(ctx, sp, f.fillLink(resp, sp, prepared, fetchedUs, &out))
 	if err != nil {
-		if ee, ok := errs.As(err); ok && ee.Code == errs.CodeObjectStoreUnavail {
-			AttemptLogOf(ctx).unrenewed(errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail,
-				rem.Repo.Name.String()+" fetched the document, and it could not be stored.", errs.WithCause(err)))
-			return f.unstoredDocument(sp, resp)
+		if blob.NotTaken(err) {
+			return f.unstoredDocument(sp, resp, err)
 		}
 		return flightResult{err: err}
 	}
@@ -807,28 +803,6 @@ func (f *fetcher) fillDocument(ctx context.Context, resp *http.Response, sp *ite
 	cs = ofAsked(en, cs)
 	f.box.set(cs.Header())
 	return flightResult{doc: e.document(en, cs), status: resp.StatusCode}
-}
-
-// unstoredDocument serves a refreshed document that could not be stored because the
-// object store is unavailable: it is served, the entries are not updated
-// (R-REPO-025, R-STOR-036).
-func (f *fetcher) unstoredDocument(sp *items.Spooled, resp *http.Response) flightResult {
-	b, err := io.ReadAll(sp.Reader())
-	if err != nil {
-		return flightResult{err: err}
-	}
-	cs := CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode}
-	f.e.log.Warn("the object store is unavailable: a refreshed document is served and not stored", "repo", f.rq.Remote.Repo.Name)
-	d := &Document{Digest: sp.SHA256, Size: sp.Size, Status: cs}
-	d.Bytes = func(context.Context) ([]byte, error) { return b, nil }
-	d.Open = func(context.Context) (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(b)), nil }
-	d.OpenRange = func(_ context.Context, off, n int64) (io.ReadCloser, error) {
-		if off < 0 || n < 0 || off+n > int64(len(b)) {
-			return nil, errs.E(errs.Internal, errs.CodeInternal, "proxy: a range outside the document")
-		}
-		return io.NopCloser(bytes.NewReader(b[off : off+n])), nil
-	}
-	return flightResult{doc: d, status: resp.StatusCode}
 }
 
 // bodyFailure maps an error of the transfer to the fetch's result.

@@ -18,7 +18,7 @@ kubectl -n quader port-forward pod/quader-api-6f7c9d-x2k8p 8081:8081 &
 curl -sk "https://localhost:8081/readyz?verbose=1" | jq .
 ```
 
-Do not restart Quader when a dependency fails: readiness returns by itself; a restart only drops the caches.
+Do not restart Quader when a dependency fails: readiness returns by itself; restarting only drops caches.
 
 ## Alerts
 
@@ -27,7 +27,7 @@ Do not restart Quader when a dependency fails: readiness returns by itself; a re
 
 ### Replicas, jobs and PostgreSQL
 
-While PostgreSQL is gone, **System status** and sign-in answer `503` too: use the ops port. A write whose connection dropped after its
+While PostgreSQL is gone, **System status** and sign-in answer `503`: use the ops port. A write whose connection dropped after its
 commit answers `503`: repeat it.
 
 | Alert | Sev. | Means | Do |
@@ -48,7 +48,7 @@ commit answers `503`: repeat it.
 
 ### Valkey
 
-Valkey holds no only copy: while it is gone nothing fails, and replicas run degraded ([Maintenance](maintenance.md#when-a-dependency-is-unavailable)).
+Valkey holds no only copy: without it nothing fails, replicas run degraded ([Maintenance](maintenance.md#when-a-dependency-is-unavailable)).
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
@@ -60,9 +60,9 @@ Valkey holds no only copy: while it is gone nothing fails, and replicas run degr
 
 ### Object store and storage
 
-Blobs only a failing connection holds answer `503`; an outage marks none missing. A full store raises no alert: uploads answer
-`507` (Settings › Storage, **Problems**). Make room; indexes follow within about twelve minutes, at once with **Rebuild all indexes**.
-Until then restarted replicas stay unready.
+Blobs only a failing connection holds answer `503`, none marked missing. A full store alerts nobody: uploads answer `507`
+(Settings › Storage, **Problems**), new remote files reach clients uncached, stored package lists stay. Make room; indexes follow within
+about twelve minutes, at once with **Rebuild all indexes**; replicas restarted before stay unready.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|

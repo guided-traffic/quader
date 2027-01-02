@@ -88,6 +88,8 @@ type AttemptLog struct {
 	// request of the attempt went to an upstream.
 	stale error
 	sent  bool
+	// unstored is the object store's error that left what was fetched unstored, nil for none.
+	unstored error
 }
 
 type attemptLogKey struct{}
@@ -201,6 +203,27 @@ func (l *AttemptLog) Unrenewed() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.stale
+}
+
+// leftUnstored notes err, the object store's, as the reason that what the attempt fetched is not stored; nil notes nothing.
+func (l *AttemptLog) leftUnstored(err error) {
+	if l == nil || err == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.unstored = err
+}
+
+// Unstored is the object store's error for which what the attempt fetched went to its reader alone and is not stored (repositories-and-proxy.md
+// R-REPO-025); nil for none. The answer is no error, so a caller that needs the file stored (a copy's fetch) classifies this one.
+func (l *AttemptLog) Unstored() error {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.unstored
 }
 
 // sending notes that a request of the attempt goes to an upstream now.

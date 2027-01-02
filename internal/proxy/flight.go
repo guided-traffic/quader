@@ -59,6 +59,11 @@ type flightResult struct {
 	stored bool
 	// linked: the entry is the content of another path of the repository, linked without an upstream request (Q-OCI-280).
 	linked bool
+	// unstored is the object store's error for which what was fetched is not stored: a document is served all the same (doc), an artifact
+	// went to the clients that read it while it arrived (sent), and to nobody of a background fetch. It answers nobody else
+	// ([unstoredAnswer]); err is set beside it where nobody else may fetch for itself either.
+	unstored error
+	sent     bool
 	// err: the fetch failed; every request applies its own fallback (stale copy).
 	err error
 	// status is the upstream status of a failed fetch, for Cache-Status.

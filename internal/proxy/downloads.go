@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 )
 
@@ -208,8 +207,8 @@ func endDownload(ctx context.Context, d Download, res flightResult) {
 // downloadOutcome maps the result of an artifact's fetch to the outcome of its download (R-OPS-049): stored (also by a duplicate flight)
 // or passed through whole to its client (R-REPO-044) is completed; a fetch whose context ended before its result, a pre-emption or its
 // replica's shutdown is cancelled; every other result failed, with the whole failure of R-CUR-034: its step, side and sentence are what
-// the overview says of it. A body that went to its client unstored because the object store was unavailable failed
-// with the class storage.
+// the overview says of it. A body the object store did not take failed with the store's error, class storage, also where its client
+// has it ([unstoredOutcome]).
 func downloadOutcome(ctx context.Context, res flightResult) (string, *remotecuration.Failure) {
 	switch {
 	case res.stored, res.passed:
@@ -221,8 +220,8 @@ func downloadOutcome(ctx context.Context, res flightResult) (string, *remotecura
 	if err == nil {
 		err = res.own
 	}
-	if err == nil {
-		err = errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "The object store is unavailable; the artifact went to its client unstored.")
+	if err == nil || res.unstored != nil {
+		err = unstoredOutcome(res)
 	}
 	d := Describe(ctx, err)
 	d.Fit() // what the row of a finished download keeps is bounded (R-CUR-035)

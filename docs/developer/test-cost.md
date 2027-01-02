@@ -16547,3 +16547,15 @@ Measured on the second development machine (`darwin/arm64`) beside other runs [V
 
 No test has a store that is full: what a full store answers is a unit test's (§1107). With 25 formats the same: one frame serves every
 format.
+
+## 1127. What a body the object store does not take adds (SRF-FULLSTOREMISS-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/proxy` | nine cases of `full_store_test.go`: artifacts, documents new and stored with the charge of their readers, a body of unknown length, a ranged request, a background fill, the gate, a quota; one row in the cases of R-OPS-049 and R-BAS-059 | 0.1 s together | bodies of up to 400 KB in process | none measurable |
+| Unit, `internal/formathost` | `TestR_STOR_036_ACopyOfAFileAFullStoreRefusedRepeats` | under 0.01 s | none | none measurable |
+| Integration, `debremote` | `TestR_DEB_019_R_DEB_021_AChangedReleaseAndIndexOnAFullStoreAnswerTheStoredOnes`: a proxy in front of the stack's store refuses the writes | 6.9 s, most of it the installation | documents of up to 7 KB | the leg of `debremote` 7 s |
+
+With 25 formats the same: the one case with a format is Debian's, whose release and indexes must agree.

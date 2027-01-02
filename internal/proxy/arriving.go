@@ -133,8 +133,9 @@ type arriving struct {
 	// settled says that the fate of the file is known; delivered is then what a download of it is recorded as, nil for a file that is no
 	// download. downloads wait for it.
 	settled   bool
-	known     chan struct{} // closed with settled, before which delivered is not read without mu
+	known     chan struct{} // closed with settled, before which delivered and refused are not read without mu
 	delivered *Delivered
+	refused   error // the object store's error for which the file is not stored, nil for none
 	downloads []func(Delivered)
 }
 
@@ -179,9 +180,9 @@ func (a *arriving) release(digest [32]byte, unstored bool) {
 	}
 }
 
-// settle says what a download of the file is recorded as, nil for a file that is none, and records those that wait. The first call
-// counts.
-func (a *arriving) settle(d *Delivered) {
+// settle says what a download of the file is recorded as, nil for a file that is none, and records those that wait; refused is the object
+// store's error of a file it did not take. The first call counts.
+func (a *arriving) settle(d *Delivered, refused error) {
 	if a == nil {
 		return
 	}
@@ -190,7 +191,7 @@ func (a *arriving) settle(d *Delivered) {
 		a.mu.Unlock()
 		return
 	}
-	a.settled, a.delivered = true, d
+	a.settled, a.delivered, a.refused = true, d, refused
 	close(a.known)
 	waiting := a.downloads
 	a.downloads = nil
@@ -213,7 +214,7 @@ func (a *arriving) end() {
 		close(a.decided)
 	}
 	a.mu.Unlock()
-	a.settle(nil)
+	a.settle(nil, nil)
 }
 
 // isDecided reports whether decided is closed.
@@ -334,7 +335,9 @@ func (e *Engine) readArriving(ctx context.Context, a *arriving, body arrivingBod
 	}
 	if st.answer == nil && r.whole {
 		// The whole file is with its client; the caller may count on the entry, as after every whole answer.
-		_ = e.await(ctx, fl, time.Time{})
+		if e.await(ctx, fl, time.Time{}) == endDone {
+			AttemptLogOf(ctx).leftUnstored(fl.res.unstored)
+		}
 	}
 	fl.leave()
 	return true
@@ -550,7 +553,7 @@ func (r *arrivingReader) openStored() error {
 	case d == nil:
 		return errWithheld
 	case !d.Stored:
-		return errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "The object store did not take the file, and the rest of the answer was to come from there; retry.")
+		return unstoredAnswer(r.a.refused, "The object store did not take the file, and the rest of the answer was to come from there; retry.")
 	}
 	body, err := r.blobs.Open(r.ctx, r.a.digest, r.body.Length(), blob.OpenOptions{Range: &object.ByteRange{Offset: r.off, Length: r.end - r.off}})
 	if err != nil {

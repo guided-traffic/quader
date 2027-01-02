@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages"
+	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/virtual"
@@ -486,7 +487,7 @@ func (s *FilesSeam) CopyFetch(ctx context.Context, source repository.Repository,
 	case cachedErr != nil && (err == nil || errs.IsUpstreamNotFound(err)):
 		err = cachedErr // the read says nothing of what the remote holds
 	case err == nil:
-		err = notKept(source)
+		err = notKept(source, proxy.AttemptLogOf(rq.Context()).Unstored())
 	case errs.IsUpstreamNotFound(err):
 		return false, nil
 	}

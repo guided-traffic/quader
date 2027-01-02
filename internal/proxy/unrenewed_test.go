@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"strings"
@@ -11,11 +12,14 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
-// storeAway is a blob store whose object store takes nothing.
-type storeAway struct{ BlobStore }
+// storeAway is a blob store whose object store takes nothing: for err, or because it is unavailable.
+type storeAway struct {
+	BlobStore
+	err error
+}
 
-func (storeAway) Commit(context.Context, *blob.Spooled, blob.LinkFunc) (blob.CommitResult, error) {
-	return blob.CommitResult{}, errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "The object store is unavailable.")
+func (s storeAway) Commit(context.Context, *blob.Spooled, blob.LinkFunc) (blob.CommitResult, error) {
+	return blob.CommitResult{}, cmp.Or[error](s.err, errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "The object store is unavailable."))
 }
 
 // TestR_STOR_019_ADocumentAnsweredWithoutItsRenewalSaysWhy: the engine answers a stored document past its period without an error when it

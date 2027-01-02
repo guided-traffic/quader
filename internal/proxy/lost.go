@@ -283,8 +283,8 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	case st.share != nil:
 		return withStatus(refetchFailed(ctx, damage, st.share), failedStatus(st.share, res.status))
 	case res.err != nil:
-		if ee, ok := errs.As(res.err); ok && ee.Code == errs.CodeObjectStoreUnavail {
-			return withStatus(res.err, fwd) // the store that lost the object cannot take it either: its own 503 (R-STOR-036)
+		if blob.NotTaken(res.err) {
+			return withStatus(res.err, fwd) // the store that lost the object cannot take it either: its own error (R-STOR-036)
 		}
 		if errors.Is(res.err, errUnrepaired) {
 			return withStatus(res.err, fwd)
@@ -293,8 +293,7 @@ func (e *Engine) refillArtifact(ctx context.Context, rq Request, w http.Response
 	case res.negative:
 		return withStatus(lostContent(ctx, damage, "the upstream does not have it", nil), fwd)
 	case !res.stored:
-		return withStatus(errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail,
-			"The artifact could not be stored again; retry.", errs.WithRetryAfter(5*time.Second)), fwd)
+		return withStatus(unstoredAnswer(res.unstored, "The artifact could not be stored again; retry."), fwd)
 	}
 	cs := storedStatus(st, res)
 	again, found, err := e.o.Items.Live(ctx, e.liveRef(rem.Repo, rq.Facts), rq.Path)

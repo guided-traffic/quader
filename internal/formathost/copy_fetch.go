@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -58,10 +59,15 @@ func readForCopy(rq *formats.Request) (err error) {
 }
 
 // notKept is the failure of a read that ended well and left nothing in the remote: a pass-through remote stores nothing it fetches; any
-// other could not store the file, which the engine then gave its reader alone.
-func notKept(source repository.Repository) error {
+// other could not store the file, which the engine then gave its reader alone, for the object store's error cause (proxy's
+// AttemptLog.Unstored): a full one refuses the next copy as well.
+func notKept(source repository.Repository, cause error) error {
 	if rem, err := proxy.NewRemote(source); err == nil && !rem.Settings.Cache.StoreArtifacts {
 		return errs.E(errs.Conflict, errs.CodeConflict, source.Name.String()+" stores none of the files it fetches, so the copy has none to take.")
+	}
+	if object.IsFull(cause) {
+		return errs.E(errs.InsufficientStorage, errs.CodeQuotaExceeded,
+			source.Name.String()+" fetched the file, and it could not be stored because the object store is full or over its quota.", errs.WithCause(cause))
 	}
 	return errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, source.Name.String()+" fetched the file, and it could not be stored.")
 }

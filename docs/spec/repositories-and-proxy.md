@@ -4017,11 +4017,16 @@ sequenceDiagram
   `upstream_url` set): they can be browsed, annotated, copied and deleted. Metadata documents are
   cache entries only; their bytes are blobs as well (INV-4), counted as references by garbage
   collection, but they are not items.
-- **Object store unavailable** ([R-STOR-036](storage.md)): an artifact miss is streamed to the client
-  without storing it, under the pass-through rules of R-REPO-044 (verification included); a
-  refreshed metadata document is served but not stored, and entries are not updated. A request that reads the file while it arrives
-  (R-REPO-026) gets it whole or its part, verified, from the spool. The others that waited for the flight fetch for themselves, and a
-  ranged one of them is answered 503 `object_store_unavailable`, because its range is served from a stored item (Q-REPO-95).
+- **Object store unavailable or full** ([R-STOR-036](storage.md),
+  [Q-REPO-15340](#q-repo-15340--a-miss-a-full-object-store-does-not-take-reaches-its-client-whole)): an artifact miss is streamed to the
+  client without storing it, under the pass-through rules of R-REPO-044 (verification included); a new
+  metadata document is served but not stored, and entries are not updated, whether the store does not answer or refuses the write
+  as full. A refreshed one is served the same way in an outage; a full store still reads, so there the stored copy answers as stale while
+  `cache.maxStaleSeconds` allows it (R-REPO-029). A request that reads the file while it arrives
+  (R-REPO-026) gets it whole or its part, verified, from the spool. The others that waited for the flight fetch for themselves (Q-REPO-95).
+  A request that only the stored file answers (a ranged one, one that continues an earlier fill, one of unknown length) and a background
+  fill get the store's own error before their first byte: `503 object_store_unavailable`, or `507 quota_exceeded` without `Retry-After`.
+  A quota of Quader's own and the capacity guard (R-STOR-029) are no such refusal: they stay the answer.
 - **Lost content** ([storage.md](storage.md) R-STOR-027, [ha-and-helm.md](ha-and-helm.md) R-HA-024, Q-REPO-202 to
   Q-REPO-204): an entry whose blob is marked `missing` or `corrupt`, by the read that found its object gone or damaged or by the
   scrub, counts as absent in step 4 and every later step, and is filled again under steps 5 to 10, one flight per cluster
@@ -19977,6 +19982,43 @@ carries a reason: VS Code extensions answer `404` for what only a stored `.vsix`
 Conan file brings its revision's manifest with its request ([formats/conan.md](formats/conan.md) Q-CONAN-49100).
 
 **Applied in the spec:** R-REPO-044, Q-REPO-595, [architecture.md](architecture.md) (kit check 32).
+
+### Q-REPO-15340 · A miss a full object store does not take reaches its client whole
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-FULLSTOREMISS-1) — selected from the options below; it stands until
+the owner objects. **Built:** `blob.NotTaken` of [staged.go](../../internal/blob/staged.go), `notTaken`, `fetchedDocument` and
+`unstoredAnswer` of [unstored.go](../../internal/proxy/unstored.go).
+
+Context: a full store answers, so its circuit stays closed (R-STOR-036), and it lasts until somebody makes room. Whether the store takes a
+file is known only when it is written: by then the file is fetched and its client may have most of it.
+
+| Option | For | Against |
+|---|---|---|
+| (A) A full store takes the outage's road where a fetched body is committed | One predicate; every check before delivery runs as in an outage | A file above one part is refused before its commit, and its client is cut |
+| (B) (A), and a staged file whose part the store refuses is read to its end, unstored (chosen) | The answer does not depend on the file's size, in an outage either | The stager reads on without storing |
+| (C) A replica remembers that the store takes no writes and passes misses through from the start | The status line and `Cache-Status` are right from the first byte | Pass-through runs outside every flight, so each client of one file is a fetch; the first file that meets the full store is still cut |
+| (D) The same memory, and `507` before the fetch | No upstream request for a file that is not stored | Nothing new installs while the store is full, although the upstream answers |
+
+**Choice:** (B).
+
+| Question | Rule |
+|---|---|
+| What counts as full | The store's own answer (`object.IsFull`), never the code `quota_exceeded` alone, which is a project's quota and the capacity guard as well |
+| Who gets the store's error | Whoever needs the file stored: a ranged request that waited, a background fill, a copy's fetch. `507` has no `Retry-After` and the download queue does not repeat it |
+| The gates | The same as in an outage: an infected digest is cut or refused, a strict gate answers pending (R-MAL-013, Q-SIG-140) |
+| A refreshed document | On a full store the stored copy answers while it may be served stale. What a format writes in the fill's transaction is written for no unstored document, so the stored copy is the one its rows describe |
+| The files of a document that was never stored | A format that finds them by those rows (npm, Helm, Ansible) lists none, or answers `404` for them, until the document is stored |
+| What the overview says | Failed, class storage, with the store's error; where the client has the file, the sentence says so (R-OPS-049) |
+| The upstream | Each request asks it while the store is full, bounded by the caller's download limits and the remote's slots |
+
+**Applied in the spec:** R-REPO-025; [storage.md](storage.md) R-STOR-036. Tests:
+`TestR_REPO_025_AMissTheObjectStoreDoesNotTakeReachesItsClientWhole`, `TestR_MAL_013_TheGateOfABodyDecidesOnAFullStore`,
+`TestR_STOR_029_ARefusalThatIsNotTheObjectStoresPassesNothingOn`,
+`TestR_REPO_025_ARequestThatOnlyTheStoredFileAnswersGetsTheStoresError`, `TestR_STOR_036_ADocumentTheObjectStoreDoesNotTakeIsServed`,
+`TestR_STOR_036_ARefreshedDocumentOnAFullStoreIsTheStoredOne`, `TestR_STOR_036_AnUnstoredDocumentIsChargedToItsReader`,
+`TestR_OPS_049_ABodyOfUnknownLengthTheStoreDoesNotTakeIsNotSaidToBeDelivered`,
+`TestR_REPO_025_ABackgroundFillOnAFullStoreIsNotRepeated` (unit, `internal/proxy`),
+`TestR_DEB_019_R_DEB_021_AChangedReleaseAndIndexOnAFullStoreAnswerTheStoredOnes` (`test/integration/debremote`).
 
 ## What this does not cover
 

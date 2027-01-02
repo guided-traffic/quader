@@ -193,7 +193,7 @@ refuses the read, `generic.followChanges` off keeps the first copy, and the new 
 ([formats/generic.md](../spec/formats/generic.md) R-GENERIC-021, [H-3231](../spec/formats/generic.md#h-3231--a-generic-remote-can-serve-a-file-its-upstream-has-replaced)).
 
 Fetched artifacts become items of the remote through the commit of an upload (origin `fill`, the final URL without user info as
-`upstream_url`); documents are cache entries whose bytes are blobs. While the object store is unavailable a verified artifact is streamed to the
+`upstream_url`); documents are cache entries whose bytes are blobs. While the object store is unavailable or full a verified artifact is streamed to the
 leader's client and nothing is stored. A body its client receives whole, stored or not (this one, a pass-through below), is an
 `artifact.downloaded` of the audit trail under `audit.record_downloads`, with the caller, the path and the SHA-256 (`deliveredUnstored`,
 [Q-REPO-605](../spec/repositories-and-proxy.md#q-repo-605--a-body-a-remote-delivers-without-storing-it-is-a-download-of-the-audit-trail));
@@ -668,6 +668,7 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
   replica's own, and several callers together fill a repository's share.
 - [H-5218](#h-5218--a-file-that-asked-the-old-upstream-is-stored-after-the-upstreams-address-changed): a file that asked the old
   upstream is stored after the address changed.
+- [H-5305](#h-5305--a-document-served-unstored-is-held-in-memory): a document served unstored is held in memory.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 
@@ -926,3 +927,13 @@ What helps: a new repository for another registry, or delivery rules that name w
 
 What would end it: for a run, one that keeps the address it began with and ends when the repository has another; for the held names nothing,
 since a held package is kept current by asking for it.
+
+### H-5305 · A document served unstored is held in memory
+
+Component: `unstoredDocument` of [unstored.go](../../internal/proxy/unstored.go) (R-REPO-025, R-STOR-036). Subject: a replica's memory. A
+metadata document the object store did not take is read into memory and answered from there, since its spool ends with its fetch (INV-13).
+One document holds at most the metadata limit (`proxy.max_metadata_bytes`, 256 MiB by default), once per replica for the requests of one
+fetch; each request that reads it is charged its size as for a stored document
+([Q-ARCH-1566](../spec/architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)), so the memory guard
+bounds the sum. Live while the object store is unavailable, for documents the upstream serves new or changed, and while it is full, for
+documents of which none is stored or the stored one is too old to serve; a stored document is never read this way.
