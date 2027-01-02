@@ -3609,7 +3609,7 @@ export interface paths {
          * Create a permission policy
          * @description Validates the policy (R-AUTHZ-021), stores it as an instance-wide policy and notifies the `authz` change area in one
          *     transaction with the audit event `authz.policy.created`. Its selectors are qualified: `<projectGlob>/<keyGlob>`,
-         *     `@any…` (a bare key is `422 invalid_pattern`). The name is unique among the instance-wide policies: `409
+         *     `@any…` (a bare key is `422 validation_failed` with the reason `pattern`). The name is unique among the instance-wide policies: `409
          *     already_exists`. The answer carries the epoch the write produced in `Quader-Authz-Epoch` and the policy's `ETag`.
          *     Warnings do not block saving; a rule that fails answers `422 validation_failed` with every problem in
          *     `errors`, each named by its rule (`unknown` for a principal, a repository, a format or an action, `pattern`, `duplicate`,
@@ -8791,7 +8791,7 @@ export interface paths {
          * Replace the manual namespace claims of a repository
          * @description Replaces the manual claims of the repository as a whole (R-REPO-023). Automatic claims stay
          *     unless their pattern is listed under `removeAuto`. A claim pattern is an exact name or a
-         *     literal followed by one trailing `*` or `**` (`422 invalid_pattern` otherwise); it is folded
+         *     literal followed by one trailing `*` or `**` (`422 validation_failed` with the reason `pattern` otherwise); it is folded
          *     with the format's name rule, and a claim of a pattern an automatic claim already holds turns
          *     that claim into a manual one. A repository holds at most 1,000 manual claims, whatever number of
          *     automatic ones it has; the answer lists the manual claims. A longer list, or one that removes more automatic claims
@@ -15733,7 +15733,12 @@ export interface components {
         AuditEvent: {
             /** @description A UUIDv7 the producer made; the time it carries is close to `occurredAt`. */
             id: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the event happened. The event of a change carries the database's time in the last step before the change's commit, one
+             *     time for all events of a transaction, so it can be read a moment later than it says. An event that belongs to no change
+             *     carries the time it was recorded; a download through a Bastion carries the time the Bastion reports.
+             */
             occurredAt: string;
             /** @example authz.policy.created */
             action: string;
@@ -15815,7 +15820,10 @@ export interface components {
         AuditGroupItem: {
             /** @description The ID of the item's event. */
             id: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description The time of the item's event, as `occurredAt` of `AuditEvent`.
+             */
             occurredAt: string;
             /** @description The item's event, such as `artifact.deployed` or `package.published`. */
             action: string;
@@ -18056,7 +18064,7 @@ export interface components {
             policies?: string[];
             /** @description At most 256 (`422 invalid_value`). */
             groups?: string[];
-            /** @description At most 256 (`422 invalid_pattern`). */
+            /** @description At most 256 (`422 validation_failed` with the reason `pattern`). */
             inline?: components["schemas"]["CiInlineGrant"][];
             /** @description Service accounts whose live grants the token also carries, by name without the `sa:` prefix (`deploy-bot`, `web/publisher`, `web/npm-internal/publisher`); stored by ID, so a deleted account drops out of a read (Q-CI-101). `422 unknown_service_account` at the index of a name that names none; at most 64 (`422 invalid_value`). Under `derived_grants_read_only` they give read only (Q-CI-100). */
             serviceAccounts?: string[];
@@ -20118,7 +20126,7 @@ export interface components {
             timeFormat?: string | null;
             keyboardShortcuts?: boolean | null;
         };
-        /** @description The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343). */
+        /** @description The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is refused (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is refused with the repository named on the entry (Q-AUTHZ-343). The refusal is `422 validation_failed` with the reason `pattern` in a policy and an exposure rule, `422 invalid_pattern` in the inline grant of a CI mapping and `422 invalid_scope` in a token scope. */
         PatternLists: {
             include?: string[];
             exclude?: string[];
@@ -22062,7 +22070,7 @@ export interface components {
         /** @description A new client certificate (R-REPO-034). */
         ClientCertificateInput: {
             name: string;
-            /** @description The hosts the certificate may be presented to, at least one (Q-REPO-593): host names in the spelling of a remote's `extraHosts` (letters, digits, `.`, `-`, `_`, with `*` and `?` as wildcards, no port), kept in lower case, once each. A pattern that is none is `422 validation_failed` with `invalid_pattern` at `/hosts/<index>`. */
+            /** @description The hosts the certificate may be presented to, at least one (Q-REPO-593): host names in the spelling of a remote's `extraHosts` (letters, digits, `.`, `-`, `_`, with `*` and `?` as wildcards, no port), kept in lower case, once each. A pattern that is none is `422 validation_failed` with the reason `host` at `/hosts/<index>`. */
             hosts: string[];
             /** @description The PEM bundle of the chain, the leaf first, and the unencrypted private key; sealed at once. */
             pem: {

@@ -16493,7 +16493,11 @@ type AuditEvent struct {
 	Endpoint *string                `json:"endpoint"`
 
 	// Id A UUIDv7 the producer made; the time it carries is close to `occurredAt`.
-	Id         string    `json:"id"`
+	Id string `json:"id"`
+
+	// OccurredAt When the event happened. The event of a change carries the database's time in the last step before the change's commit, one
+	// time for all events of a transaction, so it can be read a moment later than it says. An event that belongs to no change
+	// carries the time it was recorded; a download through a Bastion carries the time the Bastion reports.
 	OccurredAt time.Time `json:"occurredAt"`
 
 	// Outcome `warning`: the action happened, and an administrator should look at it (Q-AUTH-402).
@@ -16572,7 +16576,9 @@ type AuditGroupItem struct {
 	Delivery *string `json:"delivery"`
 
 	// Id The ID of the item's event.
-	Id         string    `json:"id"`
+	Id string `json:"id"`
+
+	// OccurredAt The time of the item's event, as `occurredAt` of `AuditEvent`.
 	OccurredAt time.Time `json:"occurredAt"`
 	Path       string    `json:"path"`
 	Replica    *string   `json:"replica"`
@@ -18935,7 +18941,7 @@ type CiGrants struct {
 	// GroupsFromClaim Groups named by a claim of the job (R-CI-024, Q-CI-102): the template renders once per element of the claim's array (or once for a string), and a rendered name counts when a group of that name exists and an `allowed` glob matches it; the issuance record lists the others with their reason. Refused on a public issuer (`422 claim_groups_on_public_issuer`).
 	GroupsFromClaim *CiGroupsFromClaim `json:"groupsFromClaim,omitempty"`
 
-	// Inline At most 256 (`422 invalid_pattern`).
+	// Inline At most 256 (`422 validation_failed` with the reason `pattern`).
 	Inline *[]CiInlineGrant `json:"inline,omitempty"`
 
 	// Policies At most 256 (`422 invalid_value`).
@@ -20567,7 +20573,7 @@ type ClientCertificate struct {
 
 // ClientCertificateInput A new client certificate (R-REPO-034).
 type ClientCertificateInput struct {
-	// Hosts The hosts the certificate may be presented to, at least one (Q-REPO-593): host names in the spelling of a remote's `extraHosts` (letters, digits, `.`, `-`, `_`, with `*` and `?` as wildcards, no port), kept in lower case, once each. A pattern that is none is `422 validation_failed` with `invalid_pattern` at `/hosts/<index>`.
+	// Hosts The hosts the certificate may be presented to, at least one (Q-REPO-593): host names in the spelling of a remote's `extraHosts` (letters, digits, `.`, `-`, `_`, with `*` and `?` as wildcards, no port), kept in lower case, once each. A pattern that is none is `422 validation_failed` with the reason `host` at `/hosts/<index>`.
 	Hosts []string `json:"hosts"`
 	Name  string   `json:"name"`
 
@@ -27730,7 +27736,7 @@ type PathName struct {
 // UTF-8. Absent where a format refuses the path by a rule of its own.
 type PathRule string
 
-// PatternLists The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
+// PatternLists The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is refused (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is refused with the repository named on the entry (Q-AUTHZ-343). The refusal is `422 validation_failed` with the reason `pattern` in a policy and an exposure rule, `422 invalid_pattern` in the inline grant of a CI mapping and `422 invalid_scope` in a token scope.
 type PatternLists struct {
 	Exclude *[]string `json:"exclude,omitempty"`
 	Include *[]string `json:"include,omitempty"`
@@ -27970,10 +27976,10 @@ type PolicyRef struct {
 
 // PolicyResources The resource set of a policy (R-AUTHZ-004, R-AUTHZ-005).
 type PolicyResources struct {
-	// Packages The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
+	// Packages The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is refused (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is refused with the repository named on the entry (Q-AUTHZ-343). The refusal is `422 validation_failed` with the reason `pattern` in a policy and an exposure rule, `422 invalid_pattern` in the inline grant of a CI mapping and `422 invalid_scope` in a token scope.
 	Packages *PatternLists `json:"packages,omitempty"`
 
-	// Paths The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is `422 invalid_pattern` (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is `422 invalid_pattern` with the repository named on the entry (Q-AUTHZ-343).
+	// Paths The include and exclude globs of one dimension of a resource set (R-AUTHZ-005). An empty include list is unrestricted. A path pattern names a package or a folder, never a version or a file of one; a pattern the format of a covered repository places inside a package is refused (Q-AUTHZ-255). A covered repository whose packages have no path (Debian, the ClamAV definitions) takes no path pattern but `**`; every other one is refused with the repository named on the entry (Q-AUTHZ-343). The refusal is `422 validation_failed` with the reason `pattern` in a policy and an exposure rule, `422 invalid_pattern` in the inline grant of a CI mapping and `422 invalid_scope` in a token scope.
 	Paths *PatternLists `json:"paths,omitempty"`
 
 	// Repositories Repository selectors, a key (`npm-internal`), a key pattern (`npm-team-*`) or a class (`@any-local`, `@any-remote`, `@any-virtual`, `@any`), each optionally restricted to a format (`@any-local:npm`).
