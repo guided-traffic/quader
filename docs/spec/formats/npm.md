@@ -586,8 +586,8 @@ Processing:
    `published_at` and `modified_at` from PostgreSQL's clock after the lock is held (R-NPM-012),
    update the search vector, write the audit event (R-NPM-044). No correctness depends on a
    message to other replicas after the commit: every replica reads the new revision on its next
-   document request (R-NPM-010), and merged entries check it (R-NPM-030). Since 2026-10-28 Quader
-   issues no `NOTIFY` ([architecture.md](../architecture.md) R-ARCH-018, Q-ARCH-15).
+   document request (R-NPM-010), and merged entries check it (R-NPM-030). Quader issues no `NOTIFY` ([architecture.md](../architecture.md)
+   R-ARCH-018, Q-ARCH-15).
    A provenance bundle is a companion file of the same commit (Q-NPM-58): its hook runs after the tarball's, in the
    same transaction, and links the bundle to the version the tarball's hook inserted; a failure of either leaves neither.
 6. Answer 201 `{"ok": true, "id": "<name>", "rev": "<rev>"}` once the blob is durable and the
@@ -1321,7 +1321,7 @@ handler), [wire_trusted_publishing.go](../../../internal/app/wire_trusted_publis
 `internal/ci`), the package binding of the CI exchange (`ci.PackageBinding`, `bindPackage` in
 [exchange_scope.go](../../../internal/ci/exchange_scope.go), `CIScope.DeploysPackage` in
 [ci_scope.go](../../../internal/authz/ci_scope.go)), `npm.trusted_publishing` in [npm.go](../../../internal/config/npm.go), and
-since FC-43 the role `packages` answering the route below a registry URL (`servesExchangeBelowRegistry` in
+the role `packages` answering the route below a registry URL (`servesExchangeBelowRegistry` in
 [surface.go](../../../internal/httpserver/surface.go)); where they are served is
 [Q-NPM-108](#q-npm-108--the-exchange-routes-are-the-composition-roots-and-look-up-no-repository), the answers while it is switched
 off [Q-NPM-109](#q-npm-109--switched-off-each-route-answers-as-a-path-without-it). The handler calls the format contract's
@@ -1419,7 +1419,7 @@ Read again on 2026-12-14 in the published packages npm 11.21.3 (`lib/utils/oidc.
 - Quader MUST NOT set `_npmUser.trustedPublisher` on such publishes: pnpm's trust policy treats that field together with
   provenance as the strongest trust level, and the field would be Quader's claim about the publisher, which stage 1 of
   [signatures.md](../signatures.md) does not make (Q-SIG-12); the provenance itself is served at the attestations endpoint, and named in
-  `dist.attestations` of the local document, once the public Sigstore verified it (R-SIG-028, Q-SIG-103 revised).
+  `dist.attestations` of the local document, once the public Sigstore verified it (R-SIG-028, Q-SIG-103).
 - Clients without a native exchange (npm 10, pnpm 10 on top of npm 10, Yarn 1) publish from GitLab
   CI through the generic exchange as a pipeline step (R-NPM-041).
 
@@ -1603,8 +1603,9 @@ Priority: **MVP** · Covers: PKG-NPM-038, PKG-NPM-062, RMT-022
   conventional URL under the **serving** repository's registry URL,
   `<registry URL><name>/-/<basename>-<v>.tgz`, `<v>` a canonical version and escaped as one path segment; through a virtual repository the virtual's URL is
   used (R-REPO-043). Clients then fetch every tarball through Quader with credentials, and Yarn 2+
-  keeps lockfiles registry-agnostic (R-NPM-042). `dist.attestations.url` and every other URL pass
-  through unchanged (R-NPM-027).
+  keeps lockfiles registry-agnostic (R-NPM-042). `dist.attestations.url` is written onto the serving repository in the same way
+  ([signatures.md](../signatures.md#r-sig-028--npm-registry-signatures-the-keys-endpoint-provenance-and-the-attestations-endpoint) R-SIG-028);
+  every other URL passes through unchanged (R-NPM-027).
 - A tarball request for a version not yet cached finds the upstream URL and expected digests from
   the records of R-NPM-024. If the document is not stored or does not list the version, the plug-in
   first fetches or refreshes the document; still unknown: 404. This serves lockfile-driven installs
@@ -1727,8 +1728,8 @@ Acceptance criteria:
 ### R-NPM-027 · Signatures, attestations and publisher fields
 Priority: **MVP** · Covers: PKG-NPM-038
 
-- Remote repositories MUST pass through unchanged `dist.signatures`, `dist.attestations`
-  (including `url`), `dist.fileCount`, `dist.unpackedSize`, `_npmUser` (including
+- Remote repositories MUST pass through unchanged `dist.signatures`, `dist.attestations` (but for its `url`, below), `dist.fileCount`,
+  `dist.unpackedSize`, `_npmUser` (including
   `trustedPublisher` and `approver`), `_hasShrinkwrap`, `hasInstallScript`, `deprecated`, and every
   field the plug-in does not rewrite. pnpm's `trustPolicy` reads `_npmUser.trustedPublisher`,
   `_npmUser.approver` and `dist.attestations.provenance` together with `time`, and refuses a
@@ -3362,9 +3363,9 @@ audience default, R-ARCH-005, R-HA-037 and Q-HA-4.
 
 ### Q-NPM-2 · Serve versions the upstream removed
 
-Status: **Default changed by the owner** in [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted) (2026-12-02, corrected 2026-12-03): `serveRemovedVersions` stays and defaults to `true`, so a remote serves and lists what it cached; `false` behaves as chosen here. Was: decided by the development agent with the default `false`.
+Status: **Default changed by the owner** in [Q-REPO-494](../repositories-and-proxy.md#q-repo-494--every-remote-keeps-serving-what-the-upstream-deleted) (2026-12-02): `serveRemovedVersions` defaults to `true`, so a remote serves and lists what it cached; `false` behaves as chosen here.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged. Its premise, that hiding reaches lockfile installs, now holds on n replicas and across a restore: every request reads the marks from PostgreSQL, the gone mark is the core's single `upstream_gone_at`, the stale-copy cap uses PostgreSQL's clock, and Q-NPM-13 makes a cached tarball wait for a current document.
+That hiding reaches lockfile installs holds on n replicas and across a restore: every request reads the marks from PostgreSQL, the gone mark is the core's single `upstream_gone_at`, the stale-copy cap uses PostgreSQL's clock, and Q-NPM-13 makes a cached tarball wait for a current document.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3388,8 +3389,8 @@ curation capability can quarantine versions with an allow list.
 time, so one future-dated document cannot freeze the cache and with it every later takedown; the
 rule is skipped when a document has no `time.modified`. R-NPM-026 states the default, covers
 lockfile requests explicitly, re-lists a version the upstream lists again, names the fixes for a
-legitimately withdrawn version, and gains an acceptance criterion for the stale copy. R-NPM-044
-lists the new metric. Since 2026-10-28: R-NPM-024 caps the stored value at the store time on
+legitimately withdrawn version, and gains an acceptance criterion for the stale copy. R-NPM-044 lists the metric. R-NPM-024 caps the stored
+value at the store time on
 PostgreSQL's clock and evaluates the rule inside the storing transaction; R-NPM-026 reads the marks
 per request, uses the core's gone mark instead of an npm column, and applies them on `/files` and
 the cache view; R-NPM-025 and R-NPM-047 carry Q-NPM-13.
@@ -3483,8 +3484,8 @@ conditional request. The development agent would revisit this if upstream transf
 document parse time shows up as a bottleneck in the fetch and render metrics.
 
 **Applied in the spec:** No change to the rule; the requirement text already follows this option.
-R-NPM-024 now states the verified fact that the upstream abbreviated form lacks `time` and
-`_npmUser`. Since 2026-10-28, R-NPM-024 also states that both variants use the flight key of the
+R-NPM-024 states the verified fact that the upstream abbreviated form lacks `time` and `_npmUser`, and that both variants use the flight key of
+the
 `full` entry, and that the npm records and removal marks are written in the cache-entry
 transaction, only when it replaces the stored document, with the stale-copy rule evaluated in that
 transaction against the document stored at that moment; R-NPM-026 writes its audit event once.
@@ -3564,8 +3565,8 @@ depend on a role. The development agent would revisit this if an import from ano
 to bring tombstoned versions back.
 
 **Applied in the spec:** R-NPM-008 states that no API, UI or `quader admin` operation removes a
-tombstone and that a republish of identical bytes is refused. Since 2026-10-28, R-NPM-008 also
-states how a backup restore treats tombstones and points to R-NPM-047. The acknowledged retry of
+tombstone and that a republish of identical bytes is refused, and how a backup restore treats tombstones and points to R-NPM-047. The
+acknowledged retry of
 Q-NPM-11 is not a republish: it applies only to a live version, never to a tombstone, and changes
 nothing. R-NPM-008 marks the trash-can restore as
 P1, because the trash can is (R-STOR-022).
@@ -3742,7 +3743,7 @@ confirms or reverses each withdrawal.
   out. A forged entry could then burn version numbers for good, while the case they cover (a
   version published and unpublished after the snapshot) is narrow and fails loudly with
   `EINTEGRITY` if its number is reused.
-- [formats/nuget.md](nuget.md) Q-NUGET-10 answers the same question for NuGet. Since 2026-12-22 both move a version the backup
+- [formats/nuget.md](nuget.md) Q-NUGET-10 answers the same question for NuGet. Both move a version the backup
   holds into the trash can and back through the platform's journal (Q-NPM-134, Q-NUGET-259). They differ in the number of a version
   published after the snapshot: NuGet reserves it for its journaled bytes, npm leaves it free (previous bullet).
 - Both points this decision left open are settled: the replay moves the files into the trash can (Q-NPM-134), and dist-tags and
@@ -4103,7 +4104,7 @@ the `npm.*` configuration and exports metrics, and a process may hold several re
 
 ### Q-NPM-22 · The provenance bundle of a publish
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by Q-NPM-58**: option (c) was built once the item store could commit several files in one transaction (Q-ARCH-228).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by Q-NPM-58**: option (c), since the item store commits several files in one transaction (Q-ARCH-228).
 
 A publish with a provenance bundle stores two items, the tarball and `<name>/-/<basename>-<version>.sigstore` (R-NPM-006). The item
 store commits one item per transaction, and a commit of an item runs the format's hook.
@@ -4138,8 +4139,8 @@ statements need an owner: who computes the tags, and what is stored in `warn` mo
 | (b) The format computes | `tagAfterPublish` and `tagsAfterRemoval` use `semver` on the tags read under the package row lock; the store writes the map | One order, tested as a table | The format reads the tags (`Store.Tags`) before it writes them |
 
 **Choice:** (b). `warn` accepts the publish, records `npm.publish.manifest_mismatch` and stores the request's manifest, as R-NPM-007 says; the
-description of `npm.publish.manifest_consistency` is corrected. `npm.latestGuard` is on for every repository: the repository document has no
-format section yet, so the setting of R-NPM-016 cannot be written, and a published version never moves `latest` backwards. *Update:* the format section exists (Q-NPM-59), and the guard is a setting of local repositories, on by default.
+description of `npm.publish.manifest_consistency` says so. `npm.latestGuard` (R-NPM-016) is a setting of local repositories, on by default
+(Q-NPM-59): a published version never moves `latest` backwards.
 
 **Rationale:**
 - The guard exists to stop a maintenance release from becoming `latest`; leaving it on until the setting exists errs towards the safe side, and the
@@ -4430,9 +4431,10 @@ R-NPM-001 answers 405 for a write to a remote repository, R-NPM-029 routes every
 | (a) Handlers check the class | Every write handler refuses | No dispatcher change | Twelve checks, one forgotten |
 | (b) Write routes list `Classes: local`; the dispatcher redirects every write kind | The 405 is the dispatcher's; npm's `WriteError` words it `npm_class_not_writable` for a remote repository; a virtual repository's writes (publish, tag, `-rev`) go to the target | One place, and the route table says it | A write the decision point refuses first is a 403, not a 405 |
 
-**Choice:** (b). A caller without `deploy` on a remote repository gets 403 before the class is looked at (R-AUTHZ-016); a virtual repository without a target is refused by the decision point (403) before the dispatcher could answer `no_deploy_target`.
+**Choice:** (b). A caller without `deploy` on a remote repository gets 403 before the class is looked at (R-AUTHZ-016); a virtual repository
+without a target is refused by the decision point, to a caller past the gate with the 405 `no_deploy_target`
+([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)).
 
-**Amended 2026-12-12 ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)):** the decision point's refusal of a virtual repository without a target is itself the 405 `no_deploy_target`, to a caller past the gate.
 
 **Rationale:**
 - R-NPM-029 said 405; the decision point decides first (R-AUTHZ-009 rule 5). Written back.
@@ -4624,8 +4626,9 @@ corpus with the corpus's integrity and the dev profile's `npm-all` address.
 - The `resolved` addresses are those of the dev profile (`https://localhost:8080/api/npm/e2e/npm-all/`),
   produced by the stub's `-public-url`, so the e2e suite installs the file unmodified.
 - The Go test makes every `make test` notice a drift between corpus and lockfile.
-- **Revised on 2026-12-09** ([Q-ARCH-1107](../architecture.md#q-arch-1107--the-reference-lockfile-is-held-by-a-unit-test-not-by-a-regeneration-in-docker)): the Docker check `make npm-reference-check`,
-  which no CI job ran, is gone. What only it showed, a different byte output of another npm, breaks no install.
+- No check in Docker repeats it
+  ([Q-ARCH-1107](../architecture.md#q-arch-1107--the-reference-lockfile-is-held-by-a-unit-test-not-by-a-regeneration-in-docker)): a different
+  byte output of another npm breaks no install.
 - The development agent would revisit this if the clients image of the client matrix pins a
   different Node than `web/.nvmrc`, since both then read one key and would have to be split.
 
@@ -4807,25 +4810,18 @@ page did not match what the clients do:
 **Choice:** (a).
 
 **Rationale:** A `PUT` that is not implemented is the 404 the page already prescribes; a 5xx there
-cost a user 70 seconds. The client behaviors are facts to record, not to hide. The development agent would
-revisit 2 when audit is built (R-NPM-038): the 501 then no longer occurs.
-
-Revisited 2026-10-31, when audit was built: point 2 holds where Quader answers 501, and only there.
+cost a user 70 seconds. The client behaviors are facts to record, not to hide. Point 2 holds where Quader answers 501, and only there.
 Through a forwarding repository pnpm 11 and 12 get the provider's answer and retry nothing. A
 repository without a forwarder (a local repository, mode `disabled`, a virtual repository without a
 forwarding remote member) still answers 501, which pnpm retries for 70 seconds per request. pnpm 10
 asks npm 6's audit endpoints, which answer 501 everywhere, and reports after about 140 seconds
-(Q-NPM-65). The choice stays (a); the scenario now asserts the advisories for every row but pnpm 10
-and Yarn 1, and the 501 for pnpm 10. Since the owner's decision of 2026-10-31 (Q-NPM-65) the audit
-scenario of pnpm 10 is not applicable, as Yarn 1's is, and asserts no 501.
+(Q-NPM-65). The scenario asserts the advisories for every row but pnpm 10 and Yarn 1, whose audit is not applicable (the owner's decision of
+2026-10-31, Q-NPM-65).
 
-**Applied in the spec:** R-NPM-018 (the answer until it is built), R-NPM-001 (the 501 note), R-NPM-043 (the
+**Applied in the spec:** R-NPM-018, R-NPM-001 (the 501 note), R-NPM-043 (the
 criterion). Code: `internal/formats/npm/handlers_deprecate.go`, `TestR_NPM_043_DeprecateIsRefusedWithoutRetries`.
-Open, for the owner, until 2026-10-31: pnpm 11 and 12 cannot unpublish through a virtual repository as the design stands (point 5); letting a
-`-rev` write through a virtual repository accept the merge's `_rev` would make it work for packages that exist only in the
-deployment target, and would need a rule for versions that only a remote member holds (the `PUT` names them, R-NPM-017 answers 400).
-Decided by the owner on 2026-10-31 in [Q-NPM-68](#q-npm-68--pnpm-11-and-12-unpublish-at-the-deployment-target-not-through-a-virtual-repository):
-point 5 stays documented as it is, pnpm 11 and 12 unpublish at the deployment target, and the question is examined again in M6.
+Point 5 is decided by the owner in [Q-NPM-68](#q-npm-68--pnpm-11-and-12-unpublish-at-the-deployment-target-not-through-a-virtual-repository):
+pnpm 11 and 12 unpublish at the deployment target.
 
 ### Q-NPM-50 · A package or version of the install snippet that a client would read as an option
 
@@ -4884,9 +4880,13 @@ Context: the validation pass bounded the inflated bytes by `max_unpacked_size` (
 | (b) 1,000:1 | Admits nearly everything deflate can express | Refuses nothing legitimate | A DEFLATE stream cannot exceed about 1,032:1, so it limits nothing |
 | (c) A configuration key | The operator chooses | Flexible | A security limit that an operator can weaken per installation; one more key to document |
 
-**Choice:** (a). The check is in the inflating reader of `internal/formats/npm/tarball`: output bytes against 100 times the compressed bytes the inflater has consumed, plus 8 MiB. The streaming memory test lifts the cap explicitly, because it feeds 64 MiB of zeros.
+**Choice:** (a). The check is in the inflating reader of `internal/formats/npm/tarball`: output bytes against 100 times the compressed bytes the
+inflater has consumed, plus a slack of 64 MiB ([Q-NPM-3460](#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib)), the one number
+of every format
+([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)). The
+streaming memory test lifts the cap explicitly, because it feeds 64 MiB of zeros.
 
-**Rationale:** the inflater has consumed at least n/1,032 compressed bytes for n output bytes, so the check is sound for every byte it reports. The development agent would revisit the choice when a legitimate package is refused: the answer is a measured default, or a key, not a removal. Revisited on 2026-12-25: the slack is 64 MiB ([Q-NPM-3460](#q-npm-3460--the-allowance-beside-the-ratio-of-a-tarball-is-64-mib)), since 2027-01-01 the one number of every format ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
+**Rationale:** the inflater has consumed at least n/1,032 compressed bytes for n output bytes, so the check is sound for every byte it reports. The development agent would revisit the choice when a legitimate package is refused: the answer is a measured default, or a key, not a removal.
 
 **Applied in the spec:** R-NPM-007 step 3 (the resource bounds).
 
@@ -5183,9 +5183,7 @@ Context: the format registered its clients as "npm", "pnpm", "Yarn" and "Yarn Cl
 
 ### Q-NPM-68 · pnpm 11 and 12 unpublish at the deployment target, not through a virtual repository
 
-Status: **Decided by the owner on 2026-12-14** — option (d): "(d) Sofort klare Ablehnung". He had chosen (a) on 2026-10-31, to be
-examined more thoroughly in M6, and kept it earlier the same day when the formats plan examined it again ("Wie heute ist denke
-ich erstmal okay."). FC-6 built (d).
+Status: **Decided by the owner on 2026-12-14** — option (d): "(d) Sofort klare Ablehnung". Built.
 
 Context: Q-NPM-49 point 5: pnpm 11 and 12 read the package with a plain `GET` and send its `_rev` back in
 `PUT {name}/-rev/{rev}` (unpublish of versions), `DELETE {name}/-rev/{rev}` (of the package) and the body of `PUT {name}` (deprecate).
@@ -5220,7 +5218,7 @@ and `pnpm deprecate <name>@<version> <message>`, each `--registry` the virtual r
 
 | pnpm | Read before the write | Unpublish | Deprecate |
 |---|---|---|---|
-| 11.28.9, 12.16.1 (the e2e matrix's pins until 2026-12-16) | plain `GET` | refused at once (0.47 s, 0.13 s): `400 npm_virtual_rev`, pnpm prints `Failed to unpublish package: 400 Bad Request.` and the whole JSON body, whose sentence names the virtual repository and ends "Run the command again with --registry https://…/api/npm/<project>/npm-local/, its deployment target." | the same, `Failed to deprecate package: 400 Bad Request.` and the body (0.47 s, 0.10 s) |
+| 11.28.9, 12.16.1 | plain `GET` | refused at once (0.47 s, 0.13 s): `400 npm_virtual_rev`, pnpm prints `Failed to unpublish package: 400 Bad Request.` and the whole JSON body, whose sentence names the virtual repository and ends "Run the command again with --registry https://…/api/npm/<project>/npm-local/, its deployment target." | the same, `Failed to deprecate package: 400 Bad Request.` and the body (0.47 s, 0.10 s) |
 | 11.29.1, 12.29.0 (the newest) | `GET …?write=true` | done through the virtual repository, "Successfully unpublished 1 version(s)" (0.51 s, 0.17 s) | done, "Successfully deprecated 1 version(s)" (0.48 s, 0.09 s) |
 
 So the owner's "Sofort klare Ablehnung" reaches the person in full with the pnpm versions that send the merge's `_rev`, and pnpm from
@@ -5232,8 +5230,8 @@ R-NPM-018 (the body's `_rev`), R-NPM-041 (the `npm.maintain` row), Q-NPM-49 (the
 [e2e.md](../../developer/e2e.md#findings-of-the-npm-tests). Code: `refuseMergedRev`, `MergedRev` of
 [rev.go](../../../internal/formats/npm/rev.go), the guide's [maintain.md](../../../internal/formats/npm/guide/maintain.md) and
 [troubleshooting.md](../../../internal/formats/npm/guide/troubleshooting.md); tests `TestR_NPM_009_TheMergedRevisionIsRecognisedByItsForm`
-(unit) and `TestR_NPM_009_TheMergedRevisionIsRefusedAtOnceThroughAVirtualRepository` (integration `npm`). Since 2026-12-16 the matrix
-pins pnpm 11.29.1 and 12.29.0 (R-NPM-045) and runs every row's unpublish and deprecation through `npm-all`, as a person would
+(unit) and `TestR_NPM_009_TheMergedRevisionIsRefusedAtOnceThroughAVirtualRepository` (integration `npm`). The matrix pins pnpm 11.29.1 and
+12.29.0 (R-NPM-045) and runs every row's unpublish and deprecation through `npm-all`, as a person would
 (`scenarioUnpublish`, `scenarioDeprecate` of [npm_matrix_test.go](../../../test/e2e/npm_matrix_test.go)).
 
 ### Q-NPM-69 · An npm mirror discovers through the public registry's replication service, and by exact names elsewhere
@@ -5462,7 +5460,7 @@ Context: R-REPO-041 says npm verifies the announced digest whatever `remote.inte
 
 **Rationale:** the policy exists for formats that may announce nothing; npm's protocol addresses tarballs by the digest, so a choice would only produce the failure it is meant to avoid. The development agent would revisit the `sha384` refusal if an upstream announces it (compute it in the blob pass for a request that needs it).
 
-**Applied in the spec:** R-NPM-025 (the digests and the two sentences on a document without digest and on `require`), [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041 (reference corrected to R-NPM-025), [architecture.md](../architecture.md) R-ARCH-008 (`VerifyAnnouncedDigests`), the manual row of `integrity.checksumPolicy`. The catalog fact is [ADR-160](../../decisions.md#adr-160--the-catalog-says-which-formats-always-verify-the-announced-digest). Code: [format.go](../../../internal/formats/npm/format.go), [remote.go](../../../internal/formats/npm/remote.go) `announcedDigests`, [validate_remote.go](../../../internal/repository/validate_remote.go). Tests: the catalog fact in `TestR_REPO_003_TheCatalogFactsOfNPM`, the digest npm announces in `TestR_REPO_041_TheAnnouncedDigestIsTheStrongestTheSpoolComputes`, the engine's comparison under every policy in `TestVerify` of [internal/proxy](../../../internal/proxy/proxy_test.go), formathost's `TestR_DEB_021_ADigestInThePathBindsTheFillWhateverThePolicy`, and end to end `TestR_REPO_041_*` in [test/integration/npm](../../../test/integration/npm/remote_digest_test.go), [test/integration/mirror](../../../test/integration/mirror/digest_test.go) and [checksum_always_test.go](../../../internal/repository/checksum_always_test.go).
+**Applied in the spec:** R-NPM-025 (the digests and the two sentences on a document without digest and on `require`), [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041, [architecture.md](../architecture.md) R-ARCH-008 (`VerifyAnnouncedDigests`), the manual row of `integrity.checksumPolicy`. The catalog fact is [ADR-160](../../decisions.md#adr-160--the-catalog-says-which-formats-always-verify-the-announced-digest). Code: [format.go](../../../internal/formats/npm/format.go), [remote.go](../../../internal/formats/npm/remote.go) `announcedDigests`, [validate_remote.go](../../../internal/repository/validate_remote.go). Tests: the catalog fact in `TestR_REPO_003_TheCatalogFactsOfNPM`, the digest npm announces in `TestR_REPO_041_TheAnnouncedDigestIsTheStrongestTheSpoolComputes`, the engine's comparison under every policy in `TestVerify` of [internal/proxy](../../../internal/proxy/proxy_test.go), formathost's `TestR_DEB_021_ADigestInThePathBindsTheFillWhateverThePolicy`, and end to end `TestR_REPO_041_*` in [test/integration/npm](../../../test/integration/npm/remote_digest_test.go), [test/integration/mirror](../../../test/integration/mirror/digest_test.go) and [checksum_always_test.go](../../../internal/repository/checksum_always_test.go).
 
 ### Q-NPM-80 · The npm routes are decided on the package document's path or on the tarball's
 
@@ -5493,11 +5491,8 @@ would revisit (b) if a version document ever carries something the package docum
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the second penetration test of F-82 (2026-11-08). The forwarded set of R-NPM-038 is decided by what the
-forwarding remote has fetched and what the installation treats as internal, not by what the caller may read. A caller
-whose grant excludes `lodash/**` was refused every read of `lodash` (404), yet an audit naming `lodash` was forwarded and
-answered with its advisories, and the notice's count told whether the remote had fetched it: an existence oracle for the
-names a grant hides.
+Context: the forwarded set of R-NPM-038 follows from what the forwarding remote has fetched and what the installation treats as internal. The
+question is what an audit says of a name the caller may not read.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5520,10 +5515,8 @@ package list).
 
 Status: **Superseded by [authorization.md](../authorization.md) Q-AUTHZ-255** (owner, 2026-11-29): no grant hides a version of a package the caller may read, so an npm document is filtered by the endpoint's exposure view alone and every write sees every version. The text below is the record.
 
-Context: finding F-83 ([authorization.md](../authorization.md) Q-AUTHZ-255). With `paths.exclude:
-["hidden/-/hidden-2.0.0.tgz"]` the tarball of 2.0.0 answered 404 and the package document listed 2.0.0 with its manifest and
-the README of 2.0.0 (its `latest`), the version and tag documents of 2.0.0 answered 200, the dist-tags pointed at it, the
-`?write=true` document carried it, and a revisioned `PUT` that the client built from that document could remove it.
+Context: a grant whose path patterns name a version's tarball, and what the package's documents, its tags and the writes built from them say of
+that version.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5533,7 +5526,7 @@ the README of 2.0.0 (its `latest`), the version and tag documents of 2.0.0 answe
 
 **Choice:** (a). `callerVersions` and `filterOf` ([versions.go](../../../internal/formats/npm/versions.go)); a filtered
 rendition of rows read at another revision than the fingerprinted one is served and not kept. Remote and virtual documents
-are filtered by the endpoint only (H-655 in [permissions.md](../../security/permissions.md)).
+are filtered by the endpoint only.
 
 **Rationale:** what a document says of a version is a copy of its tarball. The development agent would revisit the remote and
 virtual classes when their documents keep a version list per revision as the local class does.
@@ -5549,9 +5542,8 @@ Tests: `TestR_AUTHZ_005_AVersionPathPatternHidesTheVersionFromNPMDocuments`
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: H-586 ([authorization.md](../authorization.md) Q-AUTHZ-256). A publish was decided on `<name>` and the tarball and
-stored the provenance bundle too; both unpublish forms were decided on `<name>` and removed every removed version's tarball
-and bundle.
+Context: a publish stores the tarball and can store a provenance bundle; an unpublish removes every removed version's tarball and bundle. The
+question is on which paths each is decided ([authorization.md](../authorization.md) Q-AUTHZ-256).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5571,12 +5563,8 @@ withholds bundles from `delete` proves common.
 
 Status: **Superseded by [authorization.md](../authorization.md) Q-AUTHZ-255** (owner, 2026-11-29): no version is hidden from a caller who may read its package, so no write meets one. The text below is the record.
 
-Context: the code review and the penetration test of F-83 (2026-11-08) found three npm writes that answered a hidden version
-otherwise than a missing one. The revisioned `PUT {name}/-rev/{rev}` compared the body's versions with the unfiltered live
-versions: a body that named the hidden 1.0.0 answered 200, one that named 9.9.9 answered 400 "which the package does not
-hold". The tarball `DELETE {name}/-/{file}/-rev/{rev}` of a caller who may delete a tarball it may not read answered 400
-"still published" for the hidden version and 200 for a missing one. A dist-tag at a hidden version answered a `DELETE` with
-the 404 of an unknown tag, while a `PUT` moved it to a version the caller sees, `latest` included.
+Context: what the revisioned `PUT {name}/-rev/{rev}`, the tarball `DELETE {name}/-/{file}/-rev/{rev}` and the dist-tag writes answer where they
+meet a version the caller's grant hides.
 
 Two rules decide, in this order: a write never changes what the caller may not read ([authorization.md](../authorization.md)
 Q-AUTHZ-256), and the answer gives the smallest signal that something hidden exists, which is the answer the caller's own
@@ -5609,10 +5597,7 @@ publish carries follows the same rule; its answer is
 
 Status: **Superseded by [authorization.md](../authorization.md) Q-AUTHZ-255** (owner, 2026-11-29): a publish applies its tag as R-NPM-016 says; the notice and `tag_held` are gone. The text below is the record.
 
-Context: the review of F-83 (2026-11-08, round 3). A publish applied the tag of its body without the publisher's view: a caller
-whose grant hides `keep@1.0.0`, with `beta` and `latest` at 1.0.0, published `keep@1.2.0 --tag beta` (201) and moved `beta`
-off the hidden version, the move a dist-tag `PUT` is refused (Q-NPM-84). Its publish of `keep@0.9.0` under `latest` answered
-201 with `npm-notice: latest stays at 1.0.0`, the number of a version it may not read. Two rules decide, in the order of
+Context: a publish applies the tag of its body, which can point at a version the publisher's grant hides. Two rules decide, in the order of
 Q-NPM-84: a write never changes what the caller may not read, and the answer gives the smallest signal that something hidden
 exists.
 
@@ -5642,7 +5627,7 @@ default chose. The development agent would revisit (b) if a team asks that a pub
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Since [authorization.md](../authorization.md) Q-AUTHZ-255 (owner, 2026-11-29) no grant hides a version, so the case of its context no longer arises; the rule of (a) stands for every removal.
 
-Context: F-112. A caller whose grant hides some versions unpublishes the version `latest` points to. R-NPM-016 moves `latest` to
+Context: a caller whose grant hides some versions unpublishes the version `latest` points to. R-NPM-016 moves `latest` to
 the highest remaining version, which may be one the caller may not read; `latest` then leaves the caller's view. Q-NPM-85 keeps a
 publish from moving a tag onto or off a hidden version; the question is whether the removal of a readable version is bound the same way.
 
@@ -5703,7 +5688,7 @@ tag, version and abbreviated documents it never reaches. A local or remote repos
 ### Q-NPM-89 · The version document and a HEAD of the tarball are probes
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a request
-naming exactly one version without fetching it starts its download is the owner's (2026-11-19, W-25,
+naming exactly one version without fetching it starts its download is the owner's (2026-11-19,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-065).
 
 Context: npm's protocol names one version in two requests that fetch none of the tarball: the version document `GET /<name>/<ref>`,
@@ -5724,17 +5709,16 @@ the merged document, and a `HEAD` of the tarball are the probes of the member th
 
 ### Q-NPM-90 · `npm view` of a version is no probe; the rule fires for tools that ask the version document
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found on the
-kind cluster on 2026-11-20, when W-25 was first run with the real client.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: Q-NPM-89 named `npm view lodash@4.17.21` as a probe. npm 11.21 sends `GET /<name>` for it, the package document with every
+Context: npm 11.21 sends `GET /<name>` for `npm view lodash@4.17.21`, the package document with every
 version, and picks the version itself; the request log of the packages replicas shows no other request of the command, and no
 background download started. No command of the npm client asks for the version document; tools that check one version (a script with
-`curl`, a dependency bot) do. By the owner's rule of W-25 a request that names a package with all its versions starts nothing.
+`curl`, a dependency bot) do. By the owner's rule a request that names a package with all its versions starts nothing.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) As built: the version document and a `HEAD` of the tarball are the probes; the specification and the manual say that npm's own commands send none (chosen) | A correction of the text, no change of the product | The owner's rule holds as he gave it; the behaviour is what the tests show | npm's users gain nothing from W-25 |
+| (a) As built: the version document and a `HEAD` of the tarball are the probes; the specification and the manual say that npm's own commands send none (chosen) | A correction of the text, no change of the product | The owner's rule holds as he gave it; the behaviour is what the tests show | npm's users gain nothing from the rule |
 | (b) Treat a package document that a client asks for with a version in mind as a probe | Not possible: the request names no version | — | The protocol carries no such request |
 | (c) Treat the package document as a probe of its `latest` | Q-NPM-89 (b) | Covers `npm view <pkg>` and an install of the newest version | The owner decided against it: a request that names every version starts nothing |
 
@@ -5742,15 +5726,14 @@ background download started. No command of the npm client asks for the version d
 remaining probes serve tools that use the registry's version endpoint. Revisit if an npm release asks for the version document.
 
 **Applied in the spec:** Q-NPM-89's context, R-REPO-065's table ([repositories-and-proxy.md](../repositories-and-proxy.md)), the
-manual's table of [Downloads a client only asked about](../../manual/administer/remote-downloads.md#downloads-a-client-only-asked-about). W-25
-runs on the cluster with a real client in the OCI set only (`TestOCIProbe_R_REPO_065_…`).
+manual's table of [Downloads a client only asked about](../../manual/administer/remote-downloads.md#downloads-a-client-only-asked-about). The
+rule runs on the cluster with a real client in the OCI set only (`TestOCIProbe_R_REPO_065_…`).
 
 ### Q-NPM-91 · A version a remote cached is described by a job from its entry in the stored document and one read of its tarball
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found by W-30
-(G1) on 2026-11-25 and reproduced on the integration stack: a version installed through `npm-remote` had no row of `npm_versions`, and
-its version answered no licence, no dependencies, no deprecation and `hasReadme: false`, its README `404`. The owner's rule of the same
-day: the documentation a format regularly carries is shown wherever it is present.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. A version installed through a
+remote needs a row of `npm_versions` to answer its licence, its dependencies, its deprecation and its README. The owner's rule of 2026-11-25:
+the documentation a format regularly carries is shown wherever it is present.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5760,11 +5743,9 @@ day: the documentation a format regularly carries is shown wherever it is presen
 
 **Choice:** (c). **Rationale:** the fill path keeps its streaming and its transactions short, and the screens read the upstream's own
 description of the version, which a later deprecation updates. The README stays in the tarball and is read when a screen asks
-(R-NPM-051), as NuGet and Ansible Galaxy read theirs; the job stores its file name so that `hasReadme` needs no read (revised by
-[Q-NPM-131](#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball): the job stores
-the text). Revisit if the
-fill gains a hook outside the transaction that does not hold the stream. It has gained one, and the choice stands
-([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)).
+(R-NPM-051), as NuGet and Ansible Galaxy read theirs; the job stores its text
+([Q-NPM-131](#q-npm-131--a-cached-versions-readme-is-stored-so-that-a-copy-of-it-is-a-publish-of-the-same-tarball)). The fill's hook outside the
+transaction does not change the choice ([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)).
 
 **Applied in the spec:** R-NPM-006 (the data model), R-NPM-050, R-NPM-051, [api-and-ui.md](../api-and-ui.md) R-API-029 and R-UI-007.
 Code: [describe.go](../../../internal/formatdata/npm/describe.go), `commitFill` in [hooks.go](../../../internal/formats/npm/hooks.go),
@@ -5773,11 +5754,8 @@ Code: [describe.go](../../../internal/formatdata/npm/describe.go), `commitFill` 
 
 ### Q-NPM-92 · A version whose description job failed is described by a maintenance task
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Asked by the
-development agent's coordinator on 2026-11-25: the owner's profile and installation hold npm and Debian packages cached before
-R-NPM-050 and R-DEB-037, and a package whose upstream never changes would stay without its description ("metadata that is there is used
-and shown"). Revised by the development agent on 2026-12-10: under the pre-alpha rule nothing is kept that only older data needs, so
-what was cached before the jobs existed is no reason any more; the task stays for the other: a fill queues the job in its transaction,
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. "Metadata that is there is
+used and shown": a fill queues the job in its transaction,
 and only a job that failed after its attempts leaves a version without its row, which nothing else describes while its upstream does not
 change.
 
@@ -5808,8 +5786,8 @@ with `npm deprecate` (R-NPM-018, P1).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The management operation writes the state R-NPM-018 describes (`npm_versions.deprecated`, the revision, `modified_at`, `npm.deprecate`), decided as `npm deprecate` would be (deploy and the ownership of the name, Q-NPM-9); the protocol's `PUT` stays the 404 of R-NPM-043 (chosen) | One write for the screen and the API now | The document serves the message at once and `npm install` warns; the protocol write, with its `_rev` and its ranges, is its own package of work | Until 2026-11-28, a person who ran `npm deprecate` was refused and had to use the page |
-| (b) Build `npm deprecate` in the same change | The client's own way | — | The `_rev` check needs the publish scanner to keep `_rev`, and the e2e matrix's case changes from refused to accepted, a leg this package cannot run |
+| (a) The management operation writes the state R-NPM-018 describes (`npm_versions.deprecated`, the revision, `modified_at`, `npm.deprecate`), decided as `npm deprecate` would be (deploy and the ownership of the name, Q-NPM-9); the protocol's `PUT` stays the 404 of R-NPM-043 (chosen) | One write for the screen and the API now | The document serves the message at once and `npm install` warns; the protocol write, with its `_rev` and its ranges, is a change of its own | Until then a person who runs `npm deprecate` is refused and uses the page (settled by R-NPM-018) |
+| (b) Build `npm deprecate` in the same change | The client's own way | — | The `_rev` check needs the publish scanner to keep `_rev`, and the e2e matrix's case changes from refused to accepted, a leg of its own |
 
 **Choice:** (a), then (b) on 2026-11-28: the protocol write calls the same store write (`Store.SetDeprecated`) per changed version, in one
 transaction with one revision.
@@ -5867,8 +5845,8 @@ a byte. A publish stores the normalized manifest, the integrity, the tarball fac
 
 ### Q-NPM-98 · A copy moves `latest` with the latest guard on
 
-Status: **Superseded by [Q-NPM-101](#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)**: option (b) was built
-once the copy event carried the target's settings. Was: decided by the development agent on 2026-12-13, built in M8-2.
+Status: **Superseded by [Q-NPM-101](#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)**: option (b), since the copy event carries the
+target's settings.
 
 Context: a publish applies the tag of its body under the target's `npm.latestGuard` (R-NPM-016). A copy carries no tag and its event names
 no repository settings [V, `formats.CopyEvent`].
@@ -5918,7 +5896,7 @@ exposure, a remote's delivery rules, patterns, claims and pin rules): those name
 | (b) Decide only the page's names and estimate the total | — | Any number of matches | A total and a page that disagree; pages that skip or repeat names a caller may not see |
 | (c) No bound | — | Never refused | One request reads every package of every member |
 
-**Amended 2026-12-30:** on an endpoint with `exposure: rules` the kept names are ordered by score and name, so the order of equal hits says
+On an endpoint with `exposure: rules` the kept names are ordered by score and name, so the order of equal hits says
 nothing about the members ([endpoints.md](../endpoints.md) R-EP-018; unit
 `TestR_EP_018_ASearchOrdersEqualHitsByNameOnAnEndpointWithRules`).
 
@@ -5998,7 +5976,7 @@ serving what it served. **Applied in the spec:** R-NPM-035. Code: `rewriteOf` an
 ### Q-NPM-108 · The exchange routes are the composition root's and look up no repository
 
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
-Amended the same day by the owner's choice of [Q-HA-72](../ha-and-helm.md) (b): the registry-relative pattern is kept where the role
+With the owner's choice of [Q-HA-72](../ha-and-helm.md) (b) the registry-relative pattern is kept where the role
 serves `packages` (`packages`, `web`, `all`), where it is more specific than the dispatcher's, and the host-root one where it serves
 `ci_exchange`; both still need `ci_exchange` in the endpoint's surface.
 
@@ -6033,7 +6011,7 @@ exchange" and goes on with its configured credential (R-NPM-022's table).
 | Option | For | Against |
 |---|---|---|
 | (a) 404 on both routes | One answer | Below a registry URL a 404 reads as a package that does not exist in npm's shape |
-| **(b) The host root answers the 404 of every host-root path without a route (R-ARCH-005), the registry URL the 501 of an npm endpoint Quader does not implement (R-NPM-043) (chosen)** | Each route answers as its place does without it; the switched-off route below a registry URL answers as it did before R-NPM-022 was built | Two answers |
+| **(b) The host root answers the 404 of every host-root path without a route (R-ARCH-005), the registry URL the 501 of an npm endpoint Quader does not implement (R-NPM-043) (chosen)** | Each route answers as its place does without it; the switched-off route below a registry URL answers as any endpoint that is not there | Two answers |
 | (c) 403 | Says that something refused | Reads as a refused job identity in the client's log, which it is not |
 
 **Choice:** (b). `ci.exchange.enabled: false` answers 404 on both routes, as the generic exchange does. **Rationale:** a switch that
@@ -6059,9 +6037,8 @@ default"); an administrator who routes external tarballs through Quader names th
 ### Q-NPM-112 · A key is checked when it is written and again when a document is served
 
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
-**Revised by the development agent on 2026-12-15**: the 2026-12-14 choice was to skip an unusable key at serve time only,
-because the repository service had no hook to read other repositories; it has one (`checkInTx`, which already checks an outbound proxy
-and a client certificate), and a mistyped key that rewrites nothing and says nothing is the mistake the setting invites.
+The repository service reads other repositories in `checkInTx`, which also checks an outbound proxy and a client certificate, and a mistyped key
+that rewrites nothing and says nothing is the mistake the setting invites.
 
 Context: the keys name other repositories, which may be created, disabled, deleted or changed after the virtual repository's setting
 was written. [Q-NPM-59](#q-npm-59--npms-settings-are-the-npm-member-of-the-repository-document-with-a-schema-and-four-settings) named this
@@ -6158,9 +6135,9 @@ without `simple` ([decisions.md](../../decisions.md) ADR-619). The vectors are b
 **Applied in the spec:** R-NPM-037; NuGet's search ([Q-NUGET-198](nuget.md#q-nuget-198--the-searchs-questions-are-read-by-the-parser-of-their-vectors));
 [ha-and-helm.md](../ha-and-helm.md) Q-HA-511; [bastion.md](../bastion.md) Q-BAS-418. Code: `NPMSearchLocal` and `NPMSearchRemote` of
 [npm_search.sql](../../../internal/meta/postgres/queries/npm_search.sql), `tsqueryScan` of
-[casefold.go](../../../internal/archtest/casefold.go). *Amended on 2026-12-16 by the development agent*
-([Q-NPM-124](#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix)): the prefix mark lands on the last part of a cut
-word alone, so `1e5x` no longer finds `1e55 xylophone`; `f8` still finds `00e3f8`.
+[casefold.go](../../../internal/archtest/casefold.go). The prefix mark lands on the last part of a cut word alone
+([Q-NPM-124](#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix)), so `1e5x` does not find `1e55 xylophone`; `f8` finds
+`00e3f8`.
 
 ### Q-NPM-124 · Only the last part of a word the parser cuts is a prefix
 
@@ -6239,7 +6216,7 @@ and on a further endpoint the host of an endpoint that serves no web interface.
 | (a) The link builder's page, `LinkBuilder.Page("projects/<project>/packages/npm/<name>")` (chosen) | The page opens; the origin is the one rule of [endpoints.md](../endpoints.md) Q-EP-111 | A client on a further endpoint's network may not reach `server.base_url`: the endpoint's `ui_base_url` names another address or none ([endpoints.md](../endpoints.md) Q-EP-112) |
 | (b) No `links` member | Names nothing a client cannot open | npm prints the link, and pnpm reads the member |
 
-**Amended 2026-12-30:** on an endpoint with `exposure: rules` the project is the addressed repository's for every hit, as in the links of
+On an endpoint with `exposure: rules` the project is the addressed repository's for every hit, as in the links of
 NuGet, Hex, Cargo and RubyGems: the project of the member that supplied a hit tells which member that was. A link left out for such hits
 alone would tell the same. The page opens where the addressed repository's project holds the package.
 
@@ -6676,8 +6653,8 @@ until the owner objects.
 [check.go](../../../internal/formats/npm/remote/check.go), `Parse` of [document.go](../../../internal/formats/npm/remote/document.go),
 `Entry` and `attestationsAt` of [rewrite.go](../../../internal/formats/npm/remote/rewrite.go).
 
-Context: a version of an upstream's document was only compared with its own entry, and its text went into the addresses of the served
-document as it was. The tarball route takes canonical versions only (R-NPM-015), so any other was listed and answered 404.
+Context: a version of an upstream's document goes into the addresses of the served document, and the tarball route takes canonical versions only
+(R-NPM-015).
 
 | Option | For | Against |
 |---|---|---|
@@ -7021,9 +6998,8 @@ reachable, and while the upstream is unreachable the stored marks keep deciding.
 ### H-34 · Audit forwarding discloses the dependency set
 
 Component: audit forwarding (R-NPM-038). Subject: the dependency set of every project that runs
-`npm audit`, `pnpm audit` or `yarn npm audit` against a repository whose remote forwards (the
-default until M4b). Live since R-NPM-038 was built (M2), and from M4b only for repositories in mode
-`forward`, which is then opt-in while scanning is on: the default mode `local` sends nothing out
+`npm audit`, `pnpm audit` or `yarn npm audit` against a repository whose remote forwards. Live for repositories in mode `forward`, which is
+opt-in while scanning is on: the default mode `local` sends nothing out
 ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-017, Q-VULN-9). Quader forwards only names its remote has already fetched
 from the upstream and that no local repository, claim or pin rule marks internal, so no internal
 name the upstream has not seen leaves the installation. What still leaves it: the combination of
