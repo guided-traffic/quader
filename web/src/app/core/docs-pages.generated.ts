@@ -261,8 +261,7 @@ export interface DocPages {
     | 'remove-restore-copy-and-move'
     | 'the-versions-page'
     | 'upload-a-recipe-and-its-binaries'
-    | 'use-conancenter-through-quader'
-    | 'what-works-today';
+    | 'use-conancenter-through-quader';
   'formats/cran':
     | 'a-packages-page'
     | 'advisories'
@@ -294,7 +293,6 @@ export interface DocPages {
     | 'the-extensions-page'
     | 'upstream-keys'
     | 'what-a-remote-checks'
-    | 'what-works-today'
     | 'who-reads-the-readme';
   'formats/hex':
     | 'advisories'

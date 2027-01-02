@@ -11,13 +11,6 @@ Publish extensions for the editors built on VS Code's code, and fetch Open VSX's
 A package is the extension's ID, `<namespace>.<name>`, such as `redhat.vscode-yaml`; its case does not matter. A version has one `.vsix`
 per target platform (`universal`, `linux-x64`, `darwin-arm64`, …).
 
-## What works today
-
-| Act | State |
-|---|---|
-| the editors' gallery | works; tried with code-server 4.151.0 |
-| Open VSX's API for `ovsx`, Theia and another Quader's remote | works; tried with ovsx 1.5.0 |
-
 ## Create a repository
 
 **New VS Code extension repository** asks the class and the key; for a virtual one its **Members** and its **Deployment target**, for a remote
@@ -41,7 +34,7 @@ administrator switches on `upstream/open-vsx` in [Upstream registries](../admini
 **Upload extension** on the repository's page takes one `.vsix`; the file names the extension, the version and the platform.
 
 A pipeline publishes with `ovsx`, also [without a stored token](../use/vsx-trusted-publishing.md). **Set up client**, client
-**ovsx**, shows these lines for your repository and creates the token, which needs **deploy**:
+**ovsx** (tried with 1.5.0), shows these lines for your repository and creates the token, which needs **deploy**:
 
 ```sh
 # example: the repository platform/vsx-own
@@ -120,7 +113,7 @@ repository: a token as `Authorization: Bearer`, or none where the repository is 
 | Editor | Where |
 |---|---|
 | VSCodium | `VSCODE_GALLERY_*` variables, or `product.json` |
-| code-server | `EXTENSIONS_GALLERY`, with the token |
+| code-server (tried with 4.151.0) | `EXTENSIONS_GALLERY`, with the token |
 | Kiro | the policy `ExtensionGalleryServiceUrl` |
 | Devin Desktop | two user settings; not tested by Quader |
 | Theia | `VSX_REGISTRY_URL` |
@@ -215,7 +208,7 @@ Before storing a `.vsix` or [passing it on](../administer/remote-without-a-copy.
 | That key is one of the **Upstream keys**, if there are any | `vsx_upstream_key_untrusted` |
 | A redirect leads to the registry's host or a further host of the repository | `foreign_host_denied` |
 
-A file without a listed signature shows **No signature**; one whose key is missing, without upstream keys, **Key unavailable**.
+A file without a listed signature shows **No signature**; one whose key is missing, without upstream keys, **Registry signature, key unavailable**.
 
 ### Upstream keys
 
@@ -240,8 +233,7 @@ A remote also serves a stored file when Open VSX drops the version or is unreach
 | `unauthenticated`, `invalid_token` | no valid token |
 | `vsx_invalid_name`, `vsx_invalid_version`, `vsx_invalid_platform` | the path names none Open VSX accepts |
 | `not_allowed_in_repository` | the delivery rules block the extension or the version |
-| `malformed_request` | a parameter Open VSX refuses, or a query naming no extension |
-| `upstream_integrity_mismatch`, `upstream_package_mismatch`, `vsx_upstream_signature_invalid`, `vsx_upstream_key_untrusted` | the upstream's file failed a check above |
+| `malformed_request` | a parameter Open VSX refuses, or a query without an extension |
 | `foreign_host_denied` | a redirect led elsewhere; add the host as a further host if it is the registry's |
 | `quota_exceeded`, `object_store_unavailable` | the full or unreachable object store did not take the versions; tell an administrator |
 | `upstream_error` | Open VSX answered with an error, not at all, or beyond a bound |

@@ -67,13 +67,11 @@ Restoring needs read, pushing and relisting deploy, unlisting and deleting delet
 | Remote | No writes (`405`); version lists and registrations are asked again after the metadata period |
 | Virtual | Push, unlist, relist and delete go to the deployment target; without one `405 no_deploy_target` |
 
-A dependency group whose target framework holds `|`, `:` or a control character is refused at the push (`400`).
-
 **Unlisting**, what `dotnet nuget delete` does by default, hides a version from search; a project that names it still restores it, and its page shows **Unlisted.** NuGet has no relist command; the guide shows the request. The first push of an ID claims it for the local repository, as for npm ([Protection against dependency confusion](../administer/repositories.md#protection-against-dependency-confusion)).
 
 `packages.lock.json` (switched on with `RestorePackagesWithLockFile`) records each package's content hash and no source, so it moves to another repository that serves the same bytes. A failed push prints the status only; `curl` shows the code in the body, and the guide's troubleshooting table explains each.
 
-Visual Studio and the package page show the icon, licence and, to readers of the [wiki](../administer/repositories.md#visibility), README a package embeds; a remote has them for cached versions. Visual Studio's package manager autocompletes IDs and lists their versions; it finds words anywhere in an ID, exact and leading matches first. Search and autocomplete forgive a typo in one word of four letters or more (`newtonsfot` finds `Newtonsoft.Json`) and list it last. A virtual repository's result count may be too high.
+Visual Studio and the package page show the icon, licence and, to readers of the [wiki](../administer/repositories.md#visibility), README a package embeds; a remote has them for cached versions. Visual Studio's package manager autocompletes IDs and lists their versions; it finds words anywhere in an ID, exact and leading matches first. Search and autocomplete forgive a typo in one word of four letters or more (`newtonsfot` finds `Newtonsoft.Json`) and list it last.
 
 ## Search the upstream
 
@@ -84,8 +82,6 @@ A remote's tab **Upstream** searches nuget.org with its field syntax (`id:`, `ta
 | nuget.org | `dotnet add package Newtonsoft.Json --version 13.0.3` |
 | PowerShell Gallery | `Install-Module -Name Az -RequiredVersion 13.0.0` |
 | Chocolatey | `choco install git --version=2.47.1`, the package page's address |
-
-A module with hundreds of commands is listed without its per-command tags; one version shows all.
 
 ## Debug with symbols
 
@@ -116,4 +112,4 @@ A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further
 
 **Automatic** takes Quader's advisory data while vulnerability scanning is on and its OSV source is not off, and otherwise the upstream's on a remote or virtual repository and none on a local one. The installation's limits of a package and of search are the keys of [`nuget`](../reference/configuration.md#nuget).
 
-**Package metadata** of a local repository is for whoever may manage it (`manage` on the repository). **Read all packages again** reads every stored package again as a push does. It rewrites what Quader keeps of it (description, dependencies, package types, search words, SemVer 2.0.0 class) where it now reads differently. Use it after an upgrade whose release notes name a fix of the NuGet package reader. Clients stay served, the stored files never change, a deprecation stays, and the symbol packages are tried again too. While a reindex waits or runs, the section shows it with its progress, also one started elsewhere; closed, its heading says **Reading the packages again**. When it ends, it counts the packages read, rewritten and left as stored because the reader refuses them now. `GET …/reindex` in the [API](../reference/api.md#repositories) answers the same.
+**Package metadata** of a local repository is for whoever may manage it (`manage` on the repository). **Read all packages again** reads every stored package again as a push does. It rewrites what Quader keeps of it (description, dependencies, package types, search words, SemVer 2.0.0 class) where it now reads differently. Use it after an upgrade whose release notes name a fix of the NuGet package reader. Clients stay served, the stored files never change, a deprecation stays, and the symbol packages are tried again too. At the end the section counts the packages read, rewritten and left as stored because the reader refuses them now.

@@ -61,14 +61,10 @@ apk add hello=1.0-r0
   use another. A virtual repository answers it for a merged `Packages.adb` over 256 MiB alone: take a member out.
 - A package with a field or dependency over 127 KiB answers `413` with the field's name. Lists may be longer.
 - An upload to a virtual repository goes to its **Deployment target**.
-- A name's first upload is compared with every package list the remote members stored, and with those of its own directory and of the
-  directories a remote names ([table](#create-a-repository)). Where a remote names none, Alpine's two default ones are also read for the
-  upload's architecture. A missing list is fetched first, which can take seconds; a stored one counts at any age.
+- A name's first upload is compared with the package lists of the remote members: every stored one, its own directory's, and those of the
+  directories the remote names ([table](#create-a-repository)). A missing list is fetched first, which can take seconds.
 - To compare another directory (`edge/testing`), a holder of `repositories:write-config`, not a project's Owner, adds it to the remote's
-  **Directories** under **Advanced settings**. The list replaces the table's, and nothing is added for the upload's architecture: name every
-  directory that counts. A mirror keeps those of **Mirror › Directories** whole, else what its include patterns name.
-- An address that ends at a release, or a vendor's tree, has other directories: **Test connection** offers those it finds. Until they are
-  named, a first upload is compared with its own directory and the stored lists alone.
+  **Directories** under **Advanced settings**. The list replaces the table's: name every directory that counts.
 
 | Code | Means |
 |---|---|
@@ -85,11 +81,11 @@ directory.
 **OpenWrt**; their keys come with it, under **Advanced settings** as **Upstream keys**, which an upstream of another address
 needs. Changed keys hold from the next request. **Test connection** checks the index's signature. An index that sends apk to
 another server is refused. A package whose entry Quader cannot read answers `404` and no virtual lists it; the test counts them. An index
-is read up to 64 MiB, as sent and uncompressed. Where a host answers `403` for missing files, Quader reads the directory's other package list; once
-it read one directory, a search skips those without, until `cache.notFoundTtlSeconds` passed or the remote's settings change. A virtual asks its **Members** and **Deployment target**.
+is read up to 64 MiB, as sent and uncompressed. A virtual asks its **Members** and **Deployment target**.
 
-**Test connection** also lists the directories. One **Missing** fails nothing. **Use these directories** takes over those **Found below the
-address**; save the repository. Where no index is found, name the tree's directories, such as `v3.25/main/aarch64`.
+**Test connection** also lists the directories. One **Missing** fails nothing. An address that ends at a release, or a vendor's tree, has
+others: **Use these directories** takes over those **Found below the address**; save the repository. Where no index is found, name the
+tree's directories, such as `v3.25/main/aarch64`.
 
 The tab **Upstream** of a remote lists its directories, each with **Read the index**. A lookup you type
 reads them in turn until one lists the package, charged to you; one opened from a link offers a button:
@@ -122,9 +118,8 @@ repeat the command ([Requests answered 503](../operate/troubleshooting.md#reques
 
 The search finds a package by origin and description.
 
-A remote also serves a package whose description or lists are longer than an upload may have, without keeping them. The version's page then
-shows the file, its sizes and checksums and, where it is a package's name, the origin. The file's **Details** say so under
-**Set by Quader**: `apk.unread` with the code an upload would answer.
+A remote also serves a package whose description or lists are longer than an upload may have, without keeping them: its version's page shows
+the file alone, and the file's **Details** say `apk.unread` under **Set by Quader**.
 
 ## On a customer endpoint
 
@@ -149,8 +144,6 @@ A package is checked against Alpine's advisories by the release its directory na
 | the directory of a release with advisories (`v3.25/main/x86_64`) | **Checked**, with its findings |
 | `edge`, `latest-stable`, a layout of your own, a release Alpine has no advisories for (`v3.0`) | **No release**: no advisories for these |
 | a remote of OpenWrt (`downloads.openwrt.org`) | **Not scanned**: no public advisory source lists OpenWrt's packages |
-
-Where an upstream's index omits a package's origin, the first download starts once Quader holds the whole file.
 
 Findings, grades and the download block work as for [every format](../security/vulnerabilities.md). The advisories are
 Alpine's SecDB from osv.dev, CC-BY-SA 4.0 ([Vulnerability sources](../security/vulnerability-sources.md)).

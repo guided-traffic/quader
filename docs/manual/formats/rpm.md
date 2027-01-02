@@ -76,15 +76,14 @@ A package whose metadata Quader cannot read is left out; the log says why. Yum o
 Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`; boot images need a
 [generic](files-remote-and-virtual.md) remote.
 
-A saved remote without **Upstream keys** whose upstream signs says so under **Upstream**. Paste the vendor's key
-file: one valid key suffices; RSA outside 2048-8192 bits, DSA below 2048 are refused.
+A saved remote without **Upstream keys** whose upstream signs says so under **Upstream**. Paste the vendor's key file: one valid key suffices.
 
 If all have expired, find a newer file; only for an unchanging archive, switch on
 **Accept signatures of expired keys**. Leap 15.6's Backports need it from 2027-05-09. It is about the index: AlmaLinux 8's packages
 built before 2024, their key expired, pass no signature gate.
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, else the address), **Read the index** beside unread ones. A
-typed lookup reads them in turn until one lists the package, charged to you.
+typed lookup reads them in turn until one lists the package, charged to you; **Try again** reads a failed folder.
 **Read another root** takes a path like `10/HighAvailability/x86_64/os`.
 
 **Upload package** on a local repository's page asks for file and folder and refuses one above the depth.
@@ -127,8 +126,7 @@ Such metadata are cut at the request; a replica keeps a cut file up to an eighth
 | EPEL 9 | 26,820 | `filelists`, 17.6 MB | about 141 MB |
 
 The default of 256 MiB keeps both; every format and endpoint shares it. More needs a larger
-`packages.resources.limits.memory`. A cut of EPEL's size holds about 150 MiB of heap;
-a replica makes three at a time. Against `503 server_busy`, [add `packages` replicas or
+`packages.resources.limits.memory`. Against `503 server_busy`, [add `packages` replicas or
 memory](../operate/maintenance.md#scale-the-roles).
 
 ## Vulnerabilities and cleanup
@@ -145,16 +143,12 @@ its packages were built for: another's advisories miss findings.
 
 A package of no release with advisories reads **No release**, as below openSUSE's `repositories/` and `non-oss/`; other repositories
 read **Not scanned**. AlmaLinux's and openSUSE's [advisories](../security/vulnerabilities.md) state no severity: **Unknown**.
-Rocky Linux's fixed versions carry your package's epoch. AlmaLinux's bug-fix and enhancement updates are no findings without
-a CVE; a block set on one ends with it.
+Rocky Linux's fixed versions carry your package's epoch.
 
 A module's package (`.module_el8`) is compared with every advisory of its name: dismiss a finding whose fix is another stream's.
 
-Until Quader has read a folder's metadata, a package is stored first, then its own name and version decide: every package of a remote with
-[delivery rules](../security/remote-curation.md), else one a vulnerability blocks or whose file name says no version.
-A remote that stores no packages answers `404` until then.
-
-To a cleanup rule by release line the epoch is the line: `1:2.4.1-3.el9` is 2.4.1 in line 1.
+Until Quader has read a folder's metadata, a package of a remote with [delivery rules](../security/remote-curation.md) is stored first, then
+its own name and version decide.
 
 [`503` after a restore](../operate/troubleshooting.md#requests-answered-503): retry.
 

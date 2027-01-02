@@ -28,7 +28,6 @@ it from then on. Once an hour, when the file is read, it asks the server whether
 | `<file>.sha256` and the others | The server's checksum file where it has one, else the digest Quader computed; `404` for a file the repository's rules do not deliver |
 | `HEAD` of a file not yet stored | `Repr-Digest` with the SHA-256 the server states in `Repr-Digest` or `X-Checksum-Sha256`; once stored, Quader's own |
 | An upload | `405 method_not_allowed`: a remote takes no files |
-| A query string | Never sent to the server |
 
 - **What it delivers:** the tab **Upstream** shows the mode and **Rules**; a rule allows or blocks a path pattern such as `nightly/**`
   (`*` within a folder or file name, `**` across folders). **Only what is allowed** fetches nothing no rule allows. There is no search,
@@ -70,14 +69,13 @@ export FLUTTER_STORAGE_BASE_URL=https://quader.example.com/files/platform/flutte
 
 Packages come from a [pub repository](pub.md) through `PUB_HOSTED_URL`; set both.
 
-A remote of another server with a delivery rule for `flutter_infra_release/**`, and a virtual repository over either remote, have the line
-too. The virtual repository and every member must be **Public**.
+Through a virtual repository it works the same; it and every member must be **Public**.
 
 The repository delivers two folders, `flutter_infra_release/` and `download.flutter.io/`: what the SDK reads (checked with 3.38.5 and
 3.50.4). They stand under **Advanced settings** › **Delivery** when you create it, and on the tab **Upstream** afterwards.
 
 If a newer SDK reads another folder, its download answers `403` with `not_allowed_in_repository` and names the path.
-Allow the path's first folder on the tab **Upstream**, for example `new_folder/**` *(example)*. The audit log lists refused paths as `remote.delivery.refused`.
+Allow the path's first folder on the tab **Upstream**, for example `new_folder/**` *(example)*.
 
 ### Without a copy
 

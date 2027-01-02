@@ -79,16 +79,11 @@ the channel says of it. Best create a virtual repository with conda-forge as its
 A remote of a channel on prefix.dev needs `shards.prefix.dev` under **Further hosts**, where its package lists lie. Without it
 **Test connection** fails at **Index** and names it.
 
-Some hosts answer `403` for missing files. Quader then reads the channel's other package list; once it read one platform, a search
-skips those without. It asks for a skipped platform again after `cache.notFoundTtlSeconds`, or once you save a change of the remote's
-settings.
-
 **Indexes** in the settings offers **Rebuild all indexes** to whoever may manage the repository, with the state of the last build. A
 virtual repository builds its channel's index again from its members; a local one writes every package's shard again from its records.
 
 A build leaves out an entry of an upstream's index that Quader cannot read, that names another package than its file, or an address of its
-own: a client that reads the whole list does not find that file. The log says how many entries, of which member and subdir, and why the
-first. Of a channel without a shard index, **Test connection** counts those of `noarch` that Quader cannot read.
+own: a client that reads the whole list does not find that file. The log says how many, of which member and subdir.
 
 ### The memory for package lists
 
@@ -120,7 +115,7 @@ lists every code.
 | `conda_file_exists` | the channel holds this file name with other bytes: publish a new build number |
 | `conda_name_full` | the package's list in this subdir is as large as Quader reads one: delete builds nobody needs, by hand or with a cleanup rule. The limit is Quader's own |
 | `shadows_remote_package` | a remote member of a virtual repository serves this name: one who may manage the repository uploads it first |
-| `shadow_check_unavailable` | Quader could not find out whether a remote member serves this name: its upstream did not answer within 10 seconds, answered with an error or a refusal, or Quader does not keep its package list (see `upstream_error` below). Nothing was stored. Upload again after the time the answer names (`Retry-After`); until then the upstream is not asked again. The answer says which: late, or refused. After a refusal a later try can end the same: then one who may manage the repository uploads the name, or claims it |
+| `shadow_check_unavailable` | Quader could not find out whether a remote member serves this name: its upstream did not answer within 10 seconds, answered with an error or a refusal, or Quader does not keep its package list (see `upstream_error` below). Nothing was stored. Upload again after the time the answer names (`Retry-After`), or have one who may manage the repository upload or claim the name |
 | `upstream_error` (502) with "names a place of its own for its files" | the channel's index sends clients to another address for its packages, past Quader, so it is not kept; the answer names the member. If the address itself serves a channel, a remote can point there |
 | `unavailable` (503) with "hold more package names or records than Quader merges into one" | the members of a virtual repository hold too many packages in this subdir together: take a member out, or delete packages nobody needs from a local one |
 | `unavailable` (503) with "than Quader decides for one caller" | you may read only some of this subdir's more than 500,000 package names: ask for access to the whole repository |

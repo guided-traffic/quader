@@ -10,19 +10,6 @@ Keep the C and C++ recipes and binaries you build with Conan 2, fetch those of C
 
 A package is the recipe's name. Its version is the rest of the reference: `1.3.1`, or `1.3.1@acme/stable` with a user and a channel.
 
-## What works today
-
-| Act | State |
-|---|---|
-| `conan remote add`, `conan remote login`, `conan upload` | works |
-| `conan install`, also from a lockfile, `conan search`, `conan list`, `conan download` | works |
-| a remote of ConanCenter or another Conan 2 remote, its search on the tab **Upstream**, the mode **Mirror** | works |
-| **Set up client** for every class, and its guide with the lines for CI | works |
-| the recipe's page in the web interface: its versions, revisions, binaries, facts and dependencies | works |
-| cleanup rules by version line or revision, an endpoint that serves only some recipes or versions | works |
-| `conan remove`, **Delete** on the tab **Revisions**, the trash can, copy and move | works |
-| a virtual repository over local and remote ones, uploads and removals through it | works |
-
 ## Configure the client
 
 Under **Client**, **Set up client** has **Conan**. The remote's URL is `<base URL>/api/conan/<project>/<repository>`. Conan 1 is not

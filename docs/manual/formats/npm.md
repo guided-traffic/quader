@@ -70,9 +70,7 @@ A GitLab job publishes without a stored token by [trusted publishing](../use/npm
 | Remote | Only packages whose document it has fetched; it never asks the upstream |
 | Virtual | Each name once, from the first member in order that has it |
 
-A package whose `latest` a rule hides shows the newest version you may see.
-
-A search with over 50,000 matches to check answers `400`; add a word.
+A package whose `latest` a rule hides shows the newest version you may see. A search with over 50,000 matches to check answers `400`; add a word.
 
 ### Publish without the npm client
 
@@ -82,7 +80,7 @@ A search with over 50,000 matches to check answers `400`; add a word.
 quader_curl --fail --upload-file ui-1.3.0.tgz "https://quader.example.com/files/web/npm-local/@acme/ui/-/ui-1.3.0.tgz"   # example
 ```
 
-It is a publish: Quader reads name, version and manifest from the tarball's `package.json` and runs every check of `npm publish`, with deploy permission and the name's ownership. The tag is `latest`, which **Guard the latest tag** keeps where it is for a lower version or a pre-release; `?distTag=next` names another. `201` publishes the version; `200` is the same upload again within the retry window. The `npm-notice` header says when the tag stayed or the upload was such a retry, and **Upload package** shows it under "The server notes:". A virtual repository publishes into its deployment target; a remote repository answers `405`. Another path answers `400 npm_deploy_path` with the right one in `canonicalPath`, and a file that is no `.tgz` the same, before its bytes are read; properties come with the header `Quader-Properties`.
+It is a publish, with every check of `npm publish`: Quader reads name, version and manifest from the tarball's `package.json`. The tag is `latest`, which **Guard the latest tag** keeps where it is for a lower version or a pre-release; `?distTag=next` names another. `201` publishes the version; `200` is the same upload again within the retry window. The `npm-notice` header, on the screen "The server notes:", says when the tag stayed or the upload was such a retry. Another path answers `400 npm_deploy_path` with the right one in `canonicalPath`; properties come with the header `Quader-Properties`.
 
 The first publish of a name to a local repository makes you its owner and claims the name, so a virtual repository never takes a public package of that name from a remote member ([Protection against dependency confusion](../administer/repositories.md#protection-against-dependency-confusion)). `npm publish --stage` answers `501`. What an endpoint with exposure rules serves of npm is on [Endpoints](../operate/endpoints.md#npm-through-a-customer-endpoint).
 
@@ -124,12 +122,8 @@ The installation's limits of a publish (tarball size, entries) are the keys of [
 
 **Package metadata** of a local repository is for whoever may manage it (`manage` on the repository). Use **Read all packages again** after an upgrade whose release notes name a fix of the npm tarball reader:
 
-- Every stored tarball is read once more as a publish reads it.
-- Where it now reads differently, Quader rewrites what it keeps: file count, unpacked size, install script, shrinkwrap and README.
-- The dist-tags are put right and the search words rebuilt.
-- Clients keep being served throughout. The stored files never change.
-- The section shows the progress without a reload, also of a reindex started elsewhere. Closed, its heading says **Reading the packages again**.
-- At the end it counts the packages read and rewritten. It names the versions left as stored: a damaged tarball, or one the reader refuses now.
+- Every stored tarball is read once more as a publish reads it, and what Quader keeps of it is rewritten: file count, unpacked size, install script, shrinkwrap, README, dist-tags and search words.
+- Clients keep being served. The stored files never change.
+- At the end the section counts the packages read and rewritten, and names the versions left as stored: a damaged tarball, or one the reader refuses now.
 
-A remote or virtual repository has no reindex. To drop a virtual repository's merged package documents, use **Invalidate cache**
-in the section **Cache** of its settings.
+To drop a virtual repository's merged package documents, use **Invalidate cache** in the section **Cache** of its settings.
