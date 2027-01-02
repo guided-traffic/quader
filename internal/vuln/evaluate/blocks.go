@@ -140,7 +140,7 @@ func (r *run) redetectHeld(ctx context.Context, rv repoView, v store.StoredVersi
 	if err != nil || !done {
 		return err
 	}
-	if err := r.ev.RefreshFinding(ctx, f.ID, f.Revision, store.NewFinding{
+	if err := r.refresh(ctx, f, store.NewFinding{
 		Kind: f.Kind, Severity: f.Severity, CVSS: f.CVSS, KnownExploited: f.KnownExploited, FixAvailable: f.FixAvailable,
 		FixedVersions: f.FixedVersions, AdvisoryModifiedU: f.AdvisoryModifiedU, PackageID: v.PackageID, VersionID: v.VersionID,
 	}); err != nil {

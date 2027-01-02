@@ -316,6 +316,9 @@ type run struct {
 	rule ClaimRule
 	// single is true for the commit hook's evaluation of one version.
 	single bool
+	// holdsPackage is true where the run's transaction holds the package of the version, as the commit of a format that locks it does: no
+	// other row of the version can be stored meanwhile, so a finding's link moves to it whatever the finding's revision (refresh).
+	holdsPackage bool
 	// holdBlocked is true for the commit hook's evaluation while the ecosystem's data cannot judge a blocked finding whose version
 	// is gone (incomplete, or not synced since the last restore): such a finding of the committed version returns as blocked
 	// (Q-VULN-132).
@@ -858,7 +861,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 		if err != nil {
 			return err
 		}
-		if err := r.ev.RefreshFinding(ctx, f.ID, f.Revision, nf); err != nil {
+		if err := r.refresh(ctx, f, nf); err != nil {
 			return err
 		}
 		r.wrote(v.RepoID)
@@ -881,7 +884,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 			if err != nil {
 				return err
 			}
-			if err := r.ev.RefreshFinding(ctx, f.ID, f.Revision, nf); err != nil {
+			if err := r.refresh(ctx, f, nf); err != nil {
 				return err
 			}
 			r.wrote(v.RepoID)
@@ -899,7 +902,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 		return r.ev.TouchModified(ctx, f.ID, m.ModifiedUs)
 	}
 	if len(changed) > 0 || pointsElsewhere {
-		if err := r.ev.RefreshFinding(ctx, f.ID, f.Revision, nf); err != nil {
+		if err := r.refresh(ctx, f, nf); err != nil {
 			return err
 		}
 		r.wrote(v.RepoID)
@@ -912,6 +915,15 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 		return r.recordBlockSet(ctx, rv, v, blockFacts{ID: f.ID, AdvisoryID: m.ID, Kind: m.Kind, Severity: m.Severity}, f, f.Status, f.Status, causeKindChanged)
 	}
 	return nil
+}
+
+// refresh stores what the run found of a finding, and the version the finding points to (store.Eval.RefreshFinding).
+func (r *run) refresh(ctx context.Context, f *store.Finding, nf store.NewFinding) error {
+	revision := f.Revision
+	if r.holdsPackage {
+		revision = store.AnyRevision
+	}
+	return r.ev.RefreshFinding(ctx, f.ID, revision, nf)
 }
 
 // reopen writes the history of a dismissed finding that returned to needs_triage after a material change of its advisory, or to

@@ -48,6 +48,18 @@ func bumpsOf(tx meta.Tx) *bumps {
 	return b
 }
 
+// Holds reports whether a writer of the transaction holds the row of the package, by its lock or by a raise of its revision: no other
+// transaction stores a version of the package until this one ends.
+func Holds(tx meta.Tx, pkg int64) bool {
+	b, ok := tx.Value(bumpsKey{}).(*bumps)
+	if !ok {
+		return false
+	}
+	_, locked := b.refs[pkg]
+	_, raised := b.rev[pkg]
+	return locked || raised
+}
+
 // Raised is called once for every package whose revision a transaction raised, at the
 // moment of the first raise, with the transaction the writer is bound to. The host
 // attaches the signal that evicts merged metadata early to it, so no format repeats

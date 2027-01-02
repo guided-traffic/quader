@@ -327,9 +327,14 @@ func (e *Eval) FindingByID(ctx context.Context, id string) (Finding, bool, error
 	return findingOf(q.VulnFindingsOfRepoNamesRow(rows[0])), true, nil
 }
 
+// AnyRevision is the revision of a caller that holds the package of the version it links: no other transaction stores another row of the
+// version meanwhile, so the link moves whatever else was written to the finding.
+const AnyRevision int64 = -1
+
 // RefreshFinding stores the advisory's facts as the evaluation last saw them, and the version the finding points to where that version is
 // stored and the finding still carries the revision the caller read: the link never moves to a row in the trash can or one that is gone, and
-// a finding another transaction wrote meanwhile keeps its link (R-VULN-011).
+// a finding another transaction wrote meanwhile keeps its link (R-VULN-011). A caller whose transaction holds the version's package passes
+// [AnyRevision].
 func (e *Eval) RefreshFinding(ctx context.Context, id string, revision int64, f NewFinding) error {
 	return e.qs.VulnRefreshFinding(ctx, q.VulnRefreshFindingParams{
 		ID: id, ReadRevision: revision, Kind: string(f.Kind), Severity: string(f.Severity), SeverityRank: int16(f.Severity.Rank()), //nolint:gosec // a rank is 0 to 5

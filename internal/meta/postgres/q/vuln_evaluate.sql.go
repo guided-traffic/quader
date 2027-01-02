@@ -1618,11 +1618,11 @@ UPDATE vuln_finding f
        fix_available = $6::boolean, fixed_versions = $7::text[],
        advisory_modified = to_timestamp($8::bigint / 1000000.0),
        package_id = CASE WHEN $9::bigint = 0
-                         OR (f.revision = $10::bigint
+                         OR (($10::bigint < 0 OR f.revision = $10::bigint)
                             AND EXISTS (SELECT 1 FROM package_versions n WHERE n.id = $9::bigint AND n.trashed_at IS NULL))
                          THEN NULLIF($11::bigint, 0) ELSE f.package_id END,
        version_id = CASE WHEN $9::bigint = 0
-                         OR (f.revision = $10::bigint
+                         OR (($10::bigint < 0 OR f.revision = $10::bigint)
                             AND EXISTS (SELECT 1 FROM package_versions n WHERE n.id = $9::bigint AND n.trashed_at IS NULL))
                          THEN NULLIF($9::bigint, 0) ELSE f.version_id END,
        revision = f.revision + 1
@@ -1645,8 +1645,9 @@ type VulnRefreshFindingParams struct {
 }
 
 // The facts of the advisory as the evaluation last saw them, and the version the finding points to now (a version fetched
-// again is a new row). The link moves only to a version that is stored, and only while the finding carries the revision the caller
-// read: a finding another transaction wrote meanwhile keeps its link. Without a version the link is cleared. The status is not touched.
+// again is a new row). The link moves only to a version that is stored. A job moves it only while the finding carries the revision it
+// read: a finding another transaction wrote meanwhile keeps its link. A commit whose transaction holds the package of its version moves the
+// link whatever the revision (a negative read_revision). Without a version the link is cleared. The status is not touched.
 func (q *Queries) VulnRefreshFinding(ctx context.Context, arg VulnRefreshFindingParams) error {
 	_, err := q.db.Exec(ctx, vulnRefreshFinding,
 		arg.Kind,

@@ -31,6 +31,25 @@ func TestR_STOR_019_ARefusedUnitsRaiseIsForgotten(t *testing.T) {
 	}
 }
 
+// TestR_VULN_011_ATransactionHoldsThePackagesItsWritersLocked: a transaction holds a package its writers locked or raised, until a savepoint
+// that took the lock is rolled back; one whose writers touched no package holds none.
+func TestR_VULN_011_ATransactionHoldsThePackagesItsWritersLocked(t *testing.T) {
+	tx := &meta.TxState{}
+	if Holds(tx, 1) {
+		t.Error("a transaction without a writer holds the package 1")
+	}
+	(&Writer{tx: tx}).known(Ref{ID: 1})
+	mark := tx.Mark()
+	bumpsOf(tx).rev[2] = 7
+	if !Holds(tx, 1) || !Holds(tx, 2) || Holds(tx, 3) {
+		t.Errorf("the packages 1, 2 and 3 are held: %t, %t, %t; want the locked and the raised one", Holds(tx, 1), Holds(tx, 2), Holds(tx, 3))
+	}
+	tx.Discard(mark)
+	if !Holds(tx, 1) || Holds(tx, 2) {
+		t.Errorf("after the rollback the packages 1 and 2 are held: %t, %t; want the first alone", Holds(tx, 1), Holds(tx, 2))
+	}
+}
+
 // TestR_ARCH_028_VersionFactsAndPropertiesAreCleaned: attributes and properties read out of a package reach their statements without what
 // jsonb refuses, U+0000, bytes that are no UTF-8 and half a surrogate pair; attributes with nothing to clean stay byte for byte. A table
 // of bytes, microseconds.

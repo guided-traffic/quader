@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
@@ -197,9 +198,10 @@ func (s *Service) evaluateCommit(ctx context.Context, tx meta.Tx, ev *store.Eval
 	}
 	r := &run{
 		s: s, tx: tx, ev: ev, eco: eco, trigger: trigger, canResolve: canResolveWith(rd.gate), rule: ClaimRule{Claims: claims}, single: true,
-		holdBlocked: holdsEvictedBlocks(rd.gate.Complete, rd.gate.NotSyncedSinceRestore),
-		repos:       func(id int64) (repoView, bool) { return rv, id == rv.ID },
-		claimed:     rd.claimed,
+		holdsPackage: packages.Holds(tx, ver.PackageID),
+		holdBlocked:  holdsEvictedBlocks(rd.gate.Complete, rd.gate.NotSyncedSinceRestore),
+		repos:        func(id int64) (repoView, bool) { return rv, id == rv.ID },
+		claimed:      rd.claimed,
 	}
 	if eco.Keys == nil {
 		r.affected = &rd.affected

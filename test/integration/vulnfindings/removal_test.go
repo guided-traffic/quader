@@ -192,8 +192,9 @@ func TestR_VULN_011_AFindingDetectedAgainWhileItsVersionIsDeletedEndsResolved(t 
 
 // TestR_VULN_011_TheLinkOfAFindingMovesOnlyToAStoredVersion: a job whose version goes to the trash can and is published again while it runs
 // leaves the finding with the stored version, whose download stays blocked, also once the older row is purged. So does a refresh that waits
-// for the transaction that replaces the row or brings an older one back. Data: two wheels of a few hundred bytes, four advisory rows, three
-// version rows.
+// for the transaction that replaces the row or brings an older one back. A publish or a restore that waits for a triage of the finding links
+// it to the version it stores; a commit that does not hold the package leaves the link. Data: four wheels and a tarball of a few hundred
+// bytes, seven advisory rows, seven version rows.
 func TestR_VULN_011_TheLinkOfAFindingMovesOnlyToAStoredVersion(t *testing.T) {
 	const repo = "pypi-local"
 	e := newEnvSeeded(t, func(st *testenv.Stack) {
@@ -303,6 +304,56 @@ func TestR_VULN_011_TheLinkOfAFindingMovesOnlyToAStoredVersion(t *testing.T) {
 			}
 			if got := e.st.Text(`SELECT severity`+of, c.name); got != "critical" {
 				t.Errorf("the finding's severity is %q, want the refresh's critical", got)
+			}
+		})
+	}
+
+	// An open finding without a link, which a person triages while the version is committed: the commit's refresh waits for the triage.
+	const npm, plain = "npm-vendor", "quader-test-link-plain"
+	e.addAdvisory("npm", "GHSA-aaaa-aaaa-0549", "", "vulnerability", "high")
+	e.addAffected("npm", "GHSA-aaaa-aaaa-0549", 0, plain, everyVersionRange, nil, true, nil)
+	wheel := func(name string) string {
+		return "packages/" + name + "/" + strings.ReplaceAll(name, "-", "_") + "-1.0.1-py3-none-any.whl"
+	}
+	for i, c := range []struct {
+		by, name, want string
+		commit         func(e *env, name string)
+	}{
+		{"publish", "acme-link-publish", "blocked, the stored row", func(e *env, name string) { e.uploadWheel(repo, name, "1.0.1", "") }},
+		{"restore", "acme-link-restore", "blocked, the stored row", func(e *env, name string) {
+			operation := e.st.Text(`SELECT trash_operation::text FROM items WHERE path = $1 AND trashed_at IS NOT NULL`, wheel(name))
+			if a := e.st.Do(e.rep, http.MethodPost, "/api/v1/trash-can/restorations", e.adm, map[string]any{"operationId": operation}); a.Status != http.StatusOK {
+				e.t.Errorf("the restore: %d %s", a.Status, a.Body)
+			}
+		}},
+		{"commit that does not hold the package", plain, "blocked, no row", func(e *env, name string) {
+			svc, db := e.serviceDB(evaluate.Options{}, nil)
+			e.commit(svc, db, npm, name, "1.0.0")
+		}},
+	} {
+		t.Run("R_VULN_011 a triage beside a "+c.by, func(t *testing.T) {
+			e := e.at(t)
+			_, db := e.serviceDB(evaluate.Options{}, nil)
+			if c.name == plain {
+				e.publish(npm, c.name, "1.0.0")
+			} else {
+				advisory := fmt.Sprintf("GHSA-aaaa-aaaa-155%d", 7+i)
+				e.addAdvisory("PyPI", advisory, "", "vulnerability", "high")
+				e.addAffected("PyPI", advisory, 0, c.name, everyVersionRange, nil, true, nil)
+				e.uploadWheel(repo, c.name, "1.0.1", "")
+				if a := e.st.Do(e.rep, http.MethodDelete, "/files/it/"+repo+"/"+wheel(c.name), e.adm, nil); a.Status != http.StatusNoContent {
+					t.Fatalf("the deletion of the wheel: %d %s", a.Status, a.Body)
+				}
+			}
+			e.st.Exec(`UPDATE vuln_finding SET status = 'needs_triage', status_before_resolution = NULL, resolved_reason = NULL, resolved_at = NULL,
+				version_id = NULL, package_id = NULL WHERE package_name = $1`, c.name)
+			e.whileOpenTx(db, func(ctx context.Context, tx meta.Tx) error {
+				raw, _ := postgres.Unwrap(tx)
+				_, err := raw.Exec(ctx, `UPDATE vuln_finding SET status = 'blocked', revision = revision + 1 WHERE package_name = $1`, c.name)
+				return err
+			}, `-- name: VulnRefreshFinding :`, func() { c.commit(e, c.name) })
+			if got := rows(e, c.name); got != c.want {
+				t.Errorf("the finding is %q, want %s", got, c.want)
 			}
 		})
 	}

@@ -227,19 +227,20 @@ RETURNING id::text AS id;
 
 -- name: VulnRefreshFinding :exec
 -- The facts of the advisory as the evaluation last saw them, and the version the finding points to now (a version fetched
--- again is a new row). The link moves only to a version that is stored, and only while the finding carries the revision the caller
--- read: a finding another transaction wrote meanwhile keeps its link. Without a version the link is cleared. The status is not touched.
+-- again is a new row). The link moves only to a version that is stored. A job moves it only while the finding carries the revision it
+-- read: a finding another transaction wrote meanwhile keeps its link. A commit whose transaction holds the package of its version moves the
+-- link whatever the revision (a negative read_revision). Without a version the link is cleared. The status is not touched.
 UPDATE vuln_finding f
    SET kind = sqlc.arg(kind)::text, severity = sqlc.arg(severity)::text, severity_rank = sqlc.arg(severity_rank)::smallint,
        cvss_score = NULLIF(sqlc.arg(cvss_score)::float8, -1)::numeric(3,1), known_exploited = sqlc.arg(known_exploited)::boolean,
        fix_available = sqlc.arg(fix_available)::boolean, fixed_versions = sqlc.arg(fixed_versions)::text[],
        advisory_modified = to_timestamp(sqlc.arg(advisory_modified_us)::bigint / 1000000.0),
        package_id = CASE WHEN sqlc.arg(version_id)::bigint = 0
-                         OR (f.revision = sqlc.arg(read_revision)::bigint
+                         OR ((sqlc.arg(read_revision)::bigint < 0 OR f.revision = sqlc.arg(read_revision)::bigint)
                             AND EXISTS (SELECT 1 FROM package_versions n WHERE n.id = sqlc.arg(version_id)::bigint AND n.trashed_at IS NULL))
                          THEN NULLIF(sqlc.arg(package_id)::bigint, 0) ELSE f.package_id END,
        version_id = CASE WHEN sqlc.arg(version_id)::bigint = 0
-                         OR (f.revision = sqlc.arg(read_revision)::bigint
+                         OR ((sqlc.arg(read_revision)::bigint < 0 OR f.revision = sqlc.arg(read_revision)::bigint)
                             AND EXISTS (SELECT 1 FROM package_versions n WHERE n.id = sqlc.arg(version_id)::bigint AND n.trashed_at IS NULL))
                          THEN NULLIF(sqlc.arg(version_id)::bigint, 0) ELSE f.version_id END,
        revision = f.revision + 1

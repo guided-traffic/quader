@@ -16661,7 +16661,7 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Integration, `vulnfindings` | `TestR_VULN_011_TheLinkOfAFindingMovesOnlyToAStoredVersion`, four cases on one stack | 2 s, 0.8 s of it past the stack | two wheels of a few hundred bytes, three version rows | the `integration` leg 2 s |
+| Integration, `vulnfindings` | `TestR_VULN_011_TheLinkOfAFindingMovesOnlyToAStoredVersion`, seven cases on one stack | 3 s, 1 s of it past the stack | four wheels and a tarball of a few hundred bytes, seven version rows | the `integration` leg 3 s |
 | Integration, `vulnfindings` | `TestR_VULN_011_AJobLooksOnceMoreAtTheFindingsItWrote`, five cases on one stack | 1.1 s, 0.4 s of it past the stack | five version rows, one advisory with an entry for each | the `integration` leg 1 s |
 | Unit, `internal/vuln/evaluate` | `TestR_VULN_011_AJobLooksAgainOncePerRepository` | milliseconds | none | `test` nothing |
 
