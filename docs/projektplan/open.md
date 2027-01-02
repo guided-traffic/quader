@@ -1,95 +1,69 @@
 # Quader · What is open
 
-Only what is open, as of 2026-12-31. An item that is done is deleted in the commit that closes it, never moved to a "closed"
+Only what is open, as of 2027-01-02. An item that is done is deleted in the commit that closes it, never moved to a "closed"
 list ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). Gaps (`H-…`) live on their spec and security pages; an item here
 names one only when the plan tracks it as work. The open plans are in [plans/](plans/README.md).
 
 ## 1 · Next, in this order
 
-**Resume here.** Chains 75 to 90 are released (items 1, 2 and 4). **The security review's four High findings**
+**Resume here.** Chains 75 to 91 are released. **The security review's four High findings**
 ([SECURITY_REPORT.md](SECURITY_REPORT.md); the owner, 2026-12-23: "Ja, direkt mit den 4 high beginnen.") landed on 2026-12-23,
 SR-002 as signed backups (Ed25519 and ML-DSA-65, both required; the key in the backup pod only), which ends the parked hardening
 #29. His installation keeps the backup lane off, so it needs no signing key yet; when he switches it on, the key is a Secret he
 fills (`backup.signing.existingSecret`, made with `quader backup keygen`), and a backup no trusted key signed is refused from
 then on.
 
-**20 packages of the run are open** (counted at 10:37 on 2027-01-02, with chain 90 on `main`): two stand in chain 91, eleven are
-the documentation's, five are measurements, one is a reading that nobody builds, and one waits for an act of his. With chain 91
-18 are left. Beside the run stand 60 more, 37 of them in chain 91.
+**12 packages of the run are open** (counted at 11:29 on 2027-01-02 from the pages, with chain 91 on `main` and chain 92
+built): five are the documentation's, five are measurements, one is a reading that nobody builds, and one waits for an act of
+his. Beside the run stand 22 more, the three small finds of item 2 among them.
 
-**Chain 90 landed on 2027-01-02**, with eighty-seven commits and twelve migrations, 00434 to 00445, and is released as v0.442.0.
-What the gates of chains 82 to 90 showed stands in [section 3](#3--findings-of-tests-and-ci). It holds SRF-OWNFILEBLOCK-1 (a
-version copied from a remote that a file of the repository's own joins); SRF-MEMBERTRUST-2 and SRF-TSAOFF-1 (which project's
-trust a signature is shown with, and what rests on a timestamping authority); SRF-GRADESCANSLOW-1 (the grades of an image with
-thousands of tags); SRF-LEADREMOVED-2 (the findings of a stored version); SRF-RESTOREOWNER-1 (who restores a version from the
-trash can and removes it for good), SRF-SERVEDTHROUGH-1 (which virtual repositories a package's page names), and
-SRF-COMPOSERHASHVER-1 (the version of a Composer remote's archive); nine integration cases for what had only been read until
-then; the limits a Bastion was handed, watched at the main installation; SRF-HELMPROVREQUIRE-1, SRF-HEADREFUSEDFILE-1,
-SRF-PUBADVISORYRANGE-1 and SRF-MAVENENTRIES-1 (what a remote fetches and how it answers for Helm, for a `HEAD`, for pub and for
-Maven); SRF-LATEACCOUNT-1 (the accounts younger than a restored backup), SRF-BLOCKREASON-1 and SRF-ANCHORNOTE-1 (who reads the
-words of the signature settings), and SRF-FILEWHY-1 (why a listed file is not served); SRF-V2FEEDBIG-1, SRF-V2SHADOWPAGE-1,
-SRF-V2FRESHPIN-1 and SRF-V2LATESTFLAGS-1 (the long feed of a NuGet v2 package, a version published after it was read, and the
-NuGet v2 flags); SRF-RPMSCRIPTFLAGS-1, SRF-BASTIONSCRIPTLABEL-1 and SRF-SCRIPTSREADTESTS-1 (what a page says of a package's
-scripts), and SRF-CATALOGUETOTAL-1, SRF-BASTIONRULELATE-1 and SRF-PUBLICSETFIRST-1 (the Bastion catalogue); SRF-RPMVIRTRULES-1,
-SRF-VIRTSHARED-1, SRF-RPMVIRTREMOTE-1 and SRF-RPMNOLIST-1 (the folders of a virtual RPM repository), and SRF-GEMEMPTYINFO-1 (the
-compact index of a gem that is no longer served); SRF-SIGNEDINBURST-1, SRF-HOURLYBUILDS-1, SRF-EDGEDEFAULT-1 and SRF-MAINHOURS-1
-(the request figures a restore of 1,000 packages and a loop of builds meet), and SRF-FILLPAYER-1 (whom the bytes of a Bastion's
-fetch count for); SRF-DETACHHOOKS-1 (the index of a virtual repository whose member is deleted), SRF-SHADOWCHECKAUDIT-1 (the
-audit of an index fetched for the shadowing check), SRF-COPYDEPLOY-1 and SRF-COPYCONFIRM-1 (a version copied out of a remote
-repository), and SRF-SAVEGATETESTS-1 and SRF-RESTOREJOBTESTS-1 (tests alone); SRF-CARDOVERMARK-1 (where a details card stands),
-SRF-HASHFOLDERS-1 (the names of commits and manifests in the files browser), and SRF-COPYTAGLINK-1 (a tag of an image or a model
-that a copy moves); SRF-KEYTEXT-3 (the longest texts of the remaining keys of the database), SRF-HEXPMKEY-1 (the signing key of
-the preset of hex.pm), and SRF-DELEGATIONAUDIT-1 (CI delegations); SRF-PROJECTTIME-1 (timestamping authorities where a
-repository has chosen its trust anchors), SRF-TRUSTORDER-1 (the order in which the trust of the signatures is computed), and
-SRF-TRUSTROWKEPT-1 (a signature's verdict at an attachment); SRF-TRASHCOMMITNAME-1 (the name of a deleted commit of a model),
-and SRF-FILETAGNAMES-1 (the files browser); SRF-PLACEBACK-1 (the place of a finished transfer), and SRF-PROVWITHDRAWN-1 (the
-provenance file of a chart its upstream no longer lists); SRF-SIGNINGFACTS-1 (the facts of the signing identity),
-SRF-EDITORNAME-1 (the settings of the installation), SRF-TRIAGENAMES-1 (triage), and SRF-REPLAYSTART-1 and SRF-REPLAYACTOR-1
-(the start after a restore); a full object store; and the likely signs of a Bastion in wrong hands and of an attack that passes
-through it.
-
-**Chain 91 stands on it, in fifty-seven commits, with one migration, 00446:** SRF-PRIORITYSWITCH-1 (what making a repository a
-priority member asks), SRF-FINDINGRACE-1 (a finding written while its version is deleted), SRF-RECONCILEHOOKS-1 (the virtual
-repositories over a changed RPM or RubyGems preset), and SRF-FORMATSKEYS-1 (the settings of a well-known upstream in the
-creation form); SRF-PASSTHROUGH-1 and SRF-PASSTHROUGH-2 (remotes that serve without keeping a copy, for every format with
-remotes), SRF-CONDAFIRSTPUBLISH-1 (the index revision of a Conda upload), and SRF-DIRECTLEAVE-1 (a request that fetches on its
-own); SRF-JOBTRIGGER-1 (the list of jobs), and SRF-NAMESREST-1 (the downloads of the top bar); SRF-HANDOVERROOM-1 (when a
+**Chain 91 landed on 2027-01-02**, with fifty-seven commits and one migration, 00446, and is released as v0.443.0. What the
+gates of chains 82 to 90 showed stands in [section 3](#3--findings-of-tests-and-ci). It holds SRF-PRIORITYSWITCH-1 (what making
+a repository a priority member asks), SRF-FINDINGRACE-1 (a finding written while its version is deleted), SRF-RECONCILEHOOKS-1
+(the virtual repositories over a changed RPM or RubyGems preset), and SRF-FORMATSKEYS-1 (the settings of a well-known upstream
+in the creation form); SRF-PASSTHROUGH-1 and SRF-PASSTHROUGH-2 (remotes that serve without keeping a copy, for every format
+with remotes), SRF-CONDAFIRSTPUBLISH-1 (the index revision of a Conda upload), and SRF-DIRECTLEAVE-1 (a request that fetches on
+its own); SRF-JOBTRIGGER-1 (the list of jobs), and SRF-NAMESREST-1 (the downloads of the top bar); SRF-HANDOVERROOM-1 (when a
 Bastion offers to read a file from the object store); what the client runs of 2027-01-02 showed; SRF-TRASHFILETIME-1 (the names
 of the files of a deleted model or Conan package); what the live reads and a sign-in through Dex showed; SRF-CATALOGUEFAILED-1
-and SRF-CATALOGUELISTREAD-1 (a package the Bastion's catalogue cannot bring up to date), and SRF-RUNNOWWAITING-1 (**Run now** of
-a task whose job waits); SRF-INDEXBUILDAGAIN-1 (an index build that meets a full or missing object store); SRF-FULLSTOREMISS-1
-(a new download from a remote repository while the object store is full); SRF-CANCELKEPT-1 (a cancellation asked for while a
-job's run fails); SRF-RELATIVETIME-1 (a relative time is true of the date beside it); SRF-POPULATERULES-1 (remote repositories),
-SRF-GLOBALCLAIMDELETE-1 (claims of names), and SRF-SHADOWNAMES-1 (virtual repositories); SRF-HEXAPPNAME-1 (the application name
-of a Hex release); SRF-SHADOWAUDIT-1 (the audit of a change of a repository); SRF-FINDINGRACE-2, SRF-RESOLVESTALE-1 and
-SRF-FETCHEDMARK-1 (the findings of a stored version); SRF-TOKENREFUSAL-1 (the sign-in through an identity provider),
-SRF-VIRTUALFILTER-1 and SRF-WITHHELDNAME-1 (the lists of packages and versions), and SRF-LISTCACHEHEADER-1 (the lists of pub and
-CRAN); and SRF-PROVIDERDOCTEXT-1 (the documentation of Terraform providers), SRF-ISSUANCEVIEW-1 (CI trusts), SRF-MALSWITCHREAD-1
-(the malware check's settings), SRF-OCITAGCHILDREN-1 (the tags of images), SRF-OLLAMATEXTS-1 (the texts of Ollama models), and
-SRF-HFCOMMITSIZE-1 (the commits of Hugging Face repositories).
+and SRF-CATALOGUELISTREAD-1 (a package the Bastion's catalogue cannot bring up to date), and SRF-RUNNOWWAITING-1 (**Run now**
+of a task whose job waits); SRF-INDEXBUILDAGAIN-1 (an index build that meets a full or missing object store);
+SRF-FULLSTOREMISS-1 (a new download from a remote repository while the object store is full); SRF-CANCELKEPT-1 (a cancellation
+asked for while a job's run fails); SRF-RELATIVETIME-1 (a relative time is true of the date beside it); SRF-POPULATERULES-1
+(remote repositories), SRF-GLOBALCLAIMDELETE-1 (claims of names), and SRF-SHADOWNAMES-1 (virtual repositories);
+SRF-HEXAPPNAME-1 (the application name of a Hex release); SRF-SHADOWAUDIT-1 (the audit of a change of a repository);
+SRF-FINDINGRACE-2, SRF-RESOLVESTALE-1 and SRF-FETCHEDMARK-1 (the findings of a stored version); SRF-TOKENREFUSAL-1 (the sign-in
+through an identity provider), SRF-VIRTUALFILTER-1 and SRF-WITHHELDNAME-1 (the lists of packages and versions), and
+SRF-LISTCACHEHEADER-1 (the lists of pub and CRAN); and SRF-PROVIDERDOCTEXT-1 (the documentation of Terraform providers),
+SRF-ISSUANCEVIEW-1 (CI trusts), SRF-MALSWITCHREAD-1 (the malware check's settings), SRF-OCITAGCHILDREN-1 (the tags of images),
+SRF-OLLAMATEXTS-1 (the texts of Ollama models), and SRF-HFCOMMITSIZE-1 (the commits of Hugging Face repositories).
+
+**Chain 92 stands on it, in 88 commits, without a migration:** SRF-NEVERSTOREDDOC-1 (what a remote answers from a document it
+could not store), SRF-REFUSALAUDIT-1 (the audit log), and five parts of the documentation pass: architecture, high
+availability, storage, backup and limits; signatures, scanning, sign-in, permissions and the security pages; the formats; what
+tests cost and how they and a release run; and the manual.
 
 **No performance tests until the fixes of the run have landed** (the owner, 2026-12-31,
 [decisions.md](decisions.md#2026-12-31--no-performance-tests-until-the-fixes-of-the-run-have-landed)): the nightly workflow "HA
 and Performance (nightly)" is switched off, and with it the long high-availability sets, the upgrade, the Kubernetes versions
 and every format's client. After the run it is switched on again and runs once in full; the issues #65 to #82 wait for that run.
 
-What the packages of chains 67 to 91 change stands in [section 4](#4--waiting-for-the-owner). **No new package is started** (the
-owner, 2027-01-02, [decisions.md](decisions.md#2027-01-02--no-new-package-is-started)): what is in work is finished (item 1),
-and items 2 to 6 wait for his word to go on. They come in this order:
+What the packages of chains 67 to 92 change stands in [section 4](#4--waiting-for-the-owner). **No new package is started**
+(the owner, 2027-01-02, [decisions.md](decisions.md#2027-01-02--no-new-package-is-started)): what was in work is finished, and
+everything below waits for his word to go on. It comes in this order:
 
-1. what is being built: SRF-NEVERSTOREDDOC-1 and SRF-REFUSALAUDIT-1. Both land with chain 92, and with them the five parts of
-   the documentation pass that are finished;
-2. **the rest of the documentation pass**, in four parts: the API and the UI, operations, the agent and the roadmap; the
+1. **the rest of the documentation pass**, in four parts: the API and the UI, operations, the agent and the roadmap; the
    Bastion, repositories, curation and endpoints; the other developer pages, the decision log and the comments in the code; and
    this folder last, with which the security review's report is deleted;
-3. **SRF-UISTATESCACHE-1:** `make ui-states` fails at times with a syntax error while it imports `web/init-compiler.js`, where
-   the cache of the dependencies is empty. Its cause is found first. SRF-DEADLOCKCOUNT-1, which changes one test, goes with it;
-4. **the closing of the run:** the nightly workflow "HA and Performance (nightly)" is switched on again and runs once in full,
+2. **the three small finds:** SRF-UISTATESCACHE-1: `make ui-states` fails at times with a syntax error while it imports
+   `web/init-compiler.js`, where the cache of the dependencies is empty; its cause is found first. SRF-DEADLOCKCOUNT-1, which
+   changes one test. SRF-REFUSALAUDIT-2 (the audit log);
+3. **the closing of the run:** the nightly workflow "HA and Performance (nightly)" is switched on again and runs once in full,
    and the issues #65 to #82 are read against that run; then what needs a quiet host: SRF-VULNTAILSHIFT-1, SRF-CLAMDMEMSLOTS-1
    and GAP-64b of the gaps plan, of which each format's first act at the public registries is left. SRF-ENTRIESMEASURE-1 waits
    for an act of his (section 4);
-5. **W-42:** its run is prepared and the prompt for its start is given to him. It starts on his word alone;
-6. **the clean-up:** the branches and working copies of the run are removed.
+4. **W-42:** its run is prepared and the prompt for its start is given to him. It starts on his word alone;
+5. **the clean-up:** the branches and working copies of the run are removed.
 
 How the follow-ups were ordered stands in [the plan](plans/security-fixes-plan.md#the-order-of-the-follow-ups), and the lanes of
 the gaps plan in [plans/gaps-plan.md](plans/gaps-plan.md#read-against-main-on-2026-12-25).
@@ -201,9 +175,10 @@ there** (chain 84, on 2027-01-01): four migrations, 00414 to 00417, and nothing 
 pods, which were raised before. **Since v0.438.1 there** (chain 86, on 2027-01-01): three migrations, 00423 to 00425, and
 nothing to set; under v0.438.0 the new scanner pods never got ready and the former ones went on. **Since v0.440.0 there** (chain
 88, on 2027-01-01): four migrations, 00427 to 00430, and nothing to set. **Since v0.442.0 there** (chain 90, on 2027-01-02):
-twelve migrations, 00434 to 00445; his worker's memory limit is 1792Mi, raised by the development agent before the update, since
-the chart refuses less than 1685Mi; and the trust of the stored signatures is computed once more in the background. **What waits
-for it:** chain 91, with one migration, 00446, and nothing to set.
+twelve migrations, 00434 to 00445; his worker's memory limit is 1792Mi, raised by the development agent before the update,
+since the chart refuses less than 1685Mi; and the trust of the stored signatures is computed once more in the background.
+**What waits for it:** chain 91, with one migration, 00446, and nothing to set; and chain 92, without a migration and with
+nothing to set.
 
 **Planned on 2026-12-23** (the owner: "Lass uns gleich die nächsten Finding-fixes planen"):
 [plans/security-fixes-plan.md](plans/security-fixes-plan.md) cuts the 58 Medium findings into 49 packages (about 52
@@ -528,7 +503,7 @@ worked on and shown to him; the rule holds for the security fixes, not for other
    with chain 63, GAP-53, GAP-54, GAP-60, GAP-79 and GAP-95 with chain 64, and beside the packages H-746 and H-3144 (item 8);
    GAP-22 ended with its first part; 2 are left, with the eight the triage of 2026-12-26 added and the three he pulled the same
    day. A planner read them against `main` on 2026-12-25 ([the result](plans/gaps-plan.md#read-against-main-on-2026-12-25)):
-   1,527 open headings that day (1,167 with chain 91), 81 of them without a triage row; 87 packages to build then in 99 builds,
+   1,527 open headings that day (1,168 with chain 92), 81 of them without a triage row; 87 packages to build then in 99 builds,
    in fourteen lanes beside the list of the follow-ups, at most four builders at once. They add about 2.0 to 3.4 days, and the
    whole run ends after about 4.0 to 5.6 days if it goes on through the nights [I]. GAP-49 took one builder about an hour.
    GAP-22a and GAP-51a, which let something real through, and GAP-18b landed with chain 33. With chain 34 landed GAP-51c,
@@ -1991,19 +1966,13 @@ gaps; it starts on the owner's word. Item 8's new registries and the UI fixes:
 ### The bundles, in the order of their start
 
 Small packages are built together ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)); a bundle that is one package alone
-carries that package's name. What each package builds stands in its row of
-[the plan](plans/security-fixes-plan.md#follow-ups-the-builders-reported). Both are in work, and nothing new is started.
+carries that package's name. What each package builds stands in its row of [the
+plan](plans/security-fixes-plan.md#follow-ups-the-builders-reported). Nothing is in work, and nothing new is started.
 
 - **One after another** are built the bundles that write one of the generated files again: the record of the format contract
-  ("contract"), the API file or the interface of the Bastion. Those in work go first. The bundles without such a mark run beside
-  them.
-- **Migrations:** the next one is 00447. The bundles that bring one are marked in the table. One chain may carry two of them
-  where they change different tables and functions.
-
-| | Bundle | Packages, in the order they are built | Waits for | Brings |
-|---|---|---|---|---|
-| 1 | SRF-NEVERSTOREDDOC-1 | SRF-NEVERSTOREDDOC-1 | in work | |
-| 2 | SRF-REFUSALAUDIT-1 | SRF-REFUSALAUDIT-1 | in work | |
+  ("contract"), the API file or the interface of the Bastion. The bundles without such a mark run beside them.
+- **Migrations:** the next one is 00447. One chain may carry two bundles that bring one where they change different tables and
+  functions.
 
 ## 2 · Open work
 
@@ -6034,67 +6003,73 @@ reverse:
   refused or slowed by it. An unlisted address is added with one click. **What he should know:** `QuaderBastionCallersPooled`
   fires only where a registration lists no address at all; an address missing from a list raises `QuaderBastionSuspicious`.
   Rendered and looked at. He can reverse each.
-- **Making a repository a priority member asks before it hides versions of a remote repository** (SRF-PRIORITYSWITCH-1, landing
-  with chain 91; Q-REPO-249710): the names whose other versions the remote served until then are listed, and the change is
-  confirmed. No new screen. He can reverse it.
+- **Making a repository a priority member asks before it hides versions of a remote repository** (SRF-PRIORITYSWITCH-1, on
+  `main` with chain 91; Q-REPO-249710): the names whose other versions the remote served until then are listed, and the change
+  is confirmed. No new screen. He can reverse it.
 - **An upgrade that changes an RPM or RubyGems preset builds the virtual repositories that list it again**
-  (SRF-RECONCILEHOOKS-1, landing with chain 91; Q-REPO-249700), and a finding written while its version is deleted ends with the
-  version (SRF-FINDINGRACE-1; Q-VULN-109880). No screen. He can reverse each.
-- **The creation form reads the settings of a well-known upstream when it is chosen** (SRF-FORMATSKEYS-1, landing with chain 91;
-  Q-REPO-249730), and the list of formats names them only. Rendered and looked at. He can reverse it.
-- **Every remote can serve files without keeping a copy** (SRF-PASSTHROUGH-1, SRF-PASSTHROUGH-2, landing with chain 91;
-  Q-REPO-248680, Q-REPO-248690, Q-VSX-31060, Q-CONAN-49100, `H-5304`): the box "Keep a copy of every downloaded artifact" stands
-  in the settings of CRAN, pub, Hex, RubyGems, Conda, Conan and VS Code extensions too. **What he should know:** an editor in a
-  browser cannot load an extension's files from such a remote. Rendered and looked at. He can reverse it.
-- **An upload to a Conda repository raises the index revision in its last step** (SRF-CONDAFIRSTPUBLISH-1, landing with chain
-  91; Q-CONDA-139330), and a request that fetches from an upstream on its own ends when its client has gone (SRF-DIRECTLEAVE-1).
-  No screen. He can reverse each.
-- **The list of jobs, and the downloads of the top bar** (SRF-JOBTRIGGER-1, SRF-NAMESREST-1, landing with chain 91;
+  (SRF-RECONCILEHOOKS-1, on `main` with chain 91; Q-REPO-249700), and a finding written while its version is deleted ends with
+  the version (SRF-FINDINGRACE-1; Q-VULN-109880). No screen. He can reverse each.
+- **The creation form reads the settings of a well-known upstream when it is chosen** (SRF-FORMATSKEYS-1, on `main` with chain
+  91; Q-REPO-249730), and the list of formats names them only. Rendered and looked at. He can reverse it.
+- **Every remote can serve files without keeping a copy** (SRF-PASSTHROUGH-1, SRF-PASSTHROUGH-2, on `main` with chain 91;
+  Q-REPO-248680, Q-REPO-248690, Q-VSX-31060, Q-CONAN-49100, `H-5304`): the box "Keep a copy of every downloaded artifact"
+  stands in the settings of CRAN, pub, Hex, RubyGems, Conda, Conan and VS Code extensions too. **What he should know:** an
+  editor in a browser cannot load an extension's files from such a remote. Rendered and looked at. He can reverse it.
+- **An upload to a Conda repository raises the index revision in its last step** (SRF-CONDAFIRSTPUBLISH-1, on `main` with chain
+  91; Q-CONDA-139330), and a request that fetches from an upstream on its own ends when its client has gone
+  (SRF-DIRECTLEAVE-1). No screen. He can reverse each.
+- **The list of jobs, and the downloads of the top bar** (SRF-JOBTRIGGER-1, SRF-NAMESREST-1, on `main` with chain 91;
   Q-API-15270). Rendered and looked at. He can reverse each.
-- **A Bastion reads a file from the object store only for a caller whose byte budget has room** (SRF-HANDOVERROOM-1, landing
+- **A Bastion reads a file from the object store only for a caller whose byte budget has room** (SRF-HANDOVERROOM-1, on `main`
   with chain 91); a download without room is answered `429` before a byte is read. No screen. He can reverse it.
-- **A file of a deleted model or Conan package is named by what it belongs to and its time** (SRF-TRASHFILETIME-1, landing with
-  chain 91; R-UI-283), in the trash can with the seconds; its hashes stand in the details with a copy action. Rendered and
+- **A file of a deleted model or Conan package is named by what it belongs to and its time** (SRF-TRASHFILETIME-1, on `main`
+  with chain 91; R-UI-283), in the trash can with the seconds; its hashes stand in the details with a copy action. Rendered and
   looked at. He can reverse it.
-- **The audit log names who signed out** and whose session a request without the CSRF token used (with chain 91), and a
-  connection test through an outbound proxy counts Quader's own lookup once. No screen. He can reverse each.
+- **The audit log names who signed out** and whose session a request without the CSRF token used (on `main` with chain 91), and
+  a connection test through an outbound proxy counts Quader's own lookup once. No screen. He can reverse each.
 - **A package whose page cannot be brought up to date on a Bastion is shown without what failed, for at most an hour as it was,
-  and then not at all** (SRF-CATALOGUEFAILED-1, SRF-CATALOGUELISTREAD-1, landing with chain 91; Q-BAS-182335, Q-BAS-182340,
+  and then not at all** (SRF-CATALOGUEFAILED-1, SRF-CATALOGUELISTREAD-1, on `main` with chain 91; Q-BAS-182335, Q-BAS-182340,
   `H-5306`; one migration, 00446; the Bastion's interface is at version 43). The Bastion's card names each such package, list
-  and client setup with the reason and the next attempt; downloads are not affected. **What he should know:** every catalogue is
-  rendered once again after the upgrade. Rendered and looked at. He can reverse it.
-- **Run now starts a scheduled task whose job waits for its next attempt** (SRF-RUNNOWWAITING-1, landing with chain 91;
+  and client setup with the reason and the next attempt; downloads are not affected. **What he should know:** every catalogue
+  is rendered once again after the upgrade. Rendered and looked at. He can reverse it.
+- **Run now starts a scheduled task whose job waits for its next attempt** (SRF-RUNNOWWAITING-1, on `main` with chain 91;
   Q-OPS-12670). No screen. He can reverse it.
-- **An index build waits for the object store and goes on by itself** (SRF-INDEXBUILDAGAIN-1, landing with chain 91;
+- **An index build waits for the object store and goes on by itself** (SRF-INDEXBUILDAGAIN-1, on `main` with chain 91;
   Q-STOR-15330) once the store has room or is back, within about twelve minutes; the list of jobs says since when it waits.
   Rendered and looked at. He can reverse it.
-- **A new download from a remote repository reaches its client while the object store is full** (SRF-FULLSTOREMISS-1, landing
-  with chain 91; Q-REPO-15340, `H-5305`), checked as always and not stored, as in an outage; a mirror, a background download and
-  a copy, which need the file stored, answer with the store's refusal. No screen. He can reverse it.
-- **A cancelled job ends cancelled also when its run fails meanwhile** (SRF-CANCELKEPT-1, landing with chain 91; Q-ARCH-15530).
-  No screen. He can reverse it.
+- **A new download from a remote repository reaches its client while the object store is full** (SRF-FULLSTOREMISS-1, on `main`
+  with chain 91; Q-REPO-15340, `H-5305`), checked as always and not stored, as in an outage; a mirror, a background download
+  and a copy, which need the file stored, answer with the store's refusal. No screen. He can reverse it.
+- **A cancelled job ends cancelled also when its run fails meanwhile** (SRF-CANCELKEPT-1, on `main` with chain 91;
+  Q-ARCH-15530). No screen. He can reverse it.
 - **A relative time counts calendar days up to 13 and then whole weeks, months and years with their number**
-  (SRF-RELATIVETIME-1, landing with chain 91; R-UI-103, Q-UI-174090): "in 13 days", "1 month ago". Rendered and looked at. He
+  (SRF-RELATIVETIME-1, on `main` with chain 91; R-UI-103, Q-UI-174090): "in 13 days", "1 month ago". Rendered and looked at. He
   can reverse it.
-- **Claims of names, and the shadowing check of virtual repositories** (SRF-GLOBALCLAIMDELETE-1, SRF-SHADOWNAMES-1, landing with
-  chain 91; Q-AUTHZ-15370, Q-REPO-15350, `H-5307`). The dialog was rendered and looked at. He can reverse each.
-- **Remote repositories that fill their cache on deploy** (SRF-POPULATERULES-1, landing with chain 91; Q-AUTHZ-15390). No
+- **Claims of names, and the shadowing check of virtual repositories** (SRF-GLOBALCLAIMDELETE-1, SRF-SHADOWNAMES-1, on `main`
+  with chain 91; Q-AUTHZ-15370, Q-REPO-15350, `H-5307`). The dialog was rendered and looked at. He can reverse each.
+- **Remote repositories that fill their cache on deploy** (SRF-POPULATERULES-1, on `main` with chain 91; Q-AUTHZ-15390). No
   screen. He can reverse it.
-- **The application name of a Hex release is one word in every snippet** (SRF-HEXAPPNAME-1, landing with chain 91; Q-HEX-23620).
-  No screen. He can reverse it.
-- **The audit of a change of a repository** (SRF-SHADOWAUDIT-1, landing with chain 91; Q-AUTHZ-15550). No screen of its own. He
-  can reverse it.
-- **The findings of a stored version** (SRF-FINDINGRACE-2, SRF-RESOLVESTALE-1, SRF-FETCHEDMARK-1, landing with chain 91;
+- **The application name of a Hex release is one word in every snippet** (SRF-HEXAPPNAME-1, on `main` with chain 91;
+  Q-HEX-23620). No screen. He can reverse it.
+- **The audit of a change of a repository** (SRF-SHADOWAUDIT-1, on `main` with chain 91; Q-AUTHZ-15550). No screen of its own.
+  He can reverse it.
+- **The findings of a stored version** (SRF-FINDINGRACE-2, SRF-RESOLVESTALE-1, SRF-FETCHEDMARK-1, on `main` with chain 91;
   Q-VULN-15540, Q-VULN-15570). No screen. He can reverse each.
-- **The sign-in through an identity provider, and its event in the audit log** (SRF-TOKENREFUSAL-1, landing with chain 91;
+- **The sign-in through an identity provider, and its event in the audit log** (SRF-TOKENREFUSAL-1, on `main` with chain 91;
   Q-AUTH-88200). Rendered and looked at. He can reverse it.
 - **The lists of packages and versions, and the lists of pub and CRAN** (SRF-VIRTUALFILTER-1, SRF-WITHHELDNAME-1,
-  SRF-LISTCACHEHEADER-1, landing with chain 91; Q-API-125340, Q-CUR-123680, Q-PUB-59100). No screen. He can reverse each.
+  SRF-LISTCACHEHEADER-1, on `main` with chain 91; Q-API-125340, Q-CUR-123680, Q-PUB-59100). No screen. He can reverse each.
 - **CI trusts, the tags of images, and the texts of Ollama models** (SRF-ISSUANCEVIEW-1, SRF-OCITAGCHILDREN-1,
-  SRF-OLLAMATEXTS-1, landing with chain 91; Q-CI-37750, Q-OCI-86080, Q-OLL-15530). Rendered and looked at. He can reverse each.
+  SRF-OLLAMATEXTS-1, on `main` with chain 91; Q-CI-37750, Q-OCI-86080, Q-OLL-15530). Rendered and looked at. He can reverse
+  each.
 - **The documentation of Terraform providers, the malware check's settings, and the commits of Hugging Face repositories**
-  (SRF-PROVIDERDOCTEXT-1, SRF-MALSWITCHREAD-1, SRF-HFCOMMITSIZE-1, landing with chain 91; Q-TF-51480, Q-MAL-132200, Q-HF-56220).
-  No screen of its own. He can reverse each.
+  (SRF-PROVIDERDOCTEXT-1, SRF-MALSWITCHREAD-1, SRF-HFCOMMITSIZE-1, on `main` with chain 91; Q-TF-51480, Q-MAL-132200,
+  Q-HF-56220). No screen of its own. He can reverse each.
+- **What a remote repository names only in a list the object store could not take is answered as not stored, never as missing**
+  (SRF-NEVERSTOREDDOC-1, landing with chain 92; Q-REPO-15560, `H-5309`): while the store is full or away, a client still gets
+  the document it asked for and the files behind it, and what Quader cannot answer without the stored rows is refused with 507
+  or 503 instead of 404. No screen. He can reverse it.
+- **The audit log** (SRF-REFUSALAUDIT-1, landing with chain 92; Q-AUTHZ-15550). No screen. He can reverse it.
 - **What the next packages change that he would notice** ([the lanes](plans/gaps-plan.md#read-against-main-on-2026-12-25)).
 - **GAP-22b, which he released, is not built** (decided by the deciding agent on 2026-12-27;
   [Q-CONDA-12060](../spec/formats/conda.md#q-conda-12060--the-content-of-a-conda-package-beside-info-stays-unread)). It was to
@@ -7614,6 +7589,13 @@ For his information, nothing to decide:
   is cut at 500 characters. The format contract stays at version 41, with what a hook reads of a stored document
   (`DocumentRead`, `RemoteContext.PassesThrough`), and the interface to a Bastion at version 39.
 - **Seen on the way with chain 76:** no package adds a case with a client.
+- **For the release notes of chain 92:** (SRF-NEVERSTOREDDOC-1) What a remote repository names only in a list the object store
+  could not take is answered as not stored, with 507 or 503, never as missing, and a virtual repository takes such a member as
+  one that failed. (SRF-REFUSALAUDIT-1) The audit log. Five parts of the documentation say what is, and the manual says the
+  same in fewer words.
+- **To know, with chain 92's release; nothing to decide:** no migration, no configuration key that is new or gone, no new value
+  of the chart. The format contract stays at version 48, and the interface of the Bastion at version 43.
+- **Seen on the way with chain 92:** no package adds a case with a client.
 - **For the release notes of chain 91:** (SRF-PRIORITYSWITCH-1) Making a repository a priority member lists the packages whose
   versions of a remote repository it would hide, and asks. (SRF-RECONCILEHOOKS-1) An upgrade that changes an RPM or RubyGems
   preset builds the virtual repositories that list it again. (SRF-FINDINGRACE-1) A finding detected again while its version is
@@ -8060,30 +8042,22 @@ For his information, nothing to decide:
   SRF-PUBRATIO-1 (the first part of SRF-RATIO-1), SRF-AGENTEVENT-1, SRF-GEMSHA1-1, SRF-LONGPATH-1 and SRF-RATIO-2 (its second
   part) the last; SRF-BOUNDSENTENCE-1 landed with chain 73. No decision among them is his.
 
-Kept for the documentation pass:
+Kept for the rest of the documentation pass (the owner's order of 2026-12-29, section 1):
 
-- **Kept for the documentation pass after the run** (the owner's order of 2026-12-29, section 1). The manual's pages at their
-  word limit are split or shortened first: troubleshooting, whose sentence on how long a repeated answer lasts comes back, the
-  runbook, installation, monitoring, backup and restore, maintenance, packages, remote repositories and downloads, container
-  images and Alpine packages; then the pages on permissions and on sign-in.
 - **Failures seen once** move from section 3 into one table of `docs/developer/build-and-test.md`, a line for each that has a
   test's name and an error text to search for; a second occurrence makes a package of it.
 - **Limits that move from this page to their own:** NuGet's `LastEdited` and the `.nuspec` of a virtual repository with a v2
   member; the toolchain's setting for certificates (Q-REPO-680); that Debian's commit step runs one at a time per repository
   (Q-ARCH-1118).
 - **Figures and lists that went stale:** the number of fuzz targets (Q-ARCH-278), the version in the specification's listing of
-  the format contract, the numbers of CI runs in two test files and in `e2e.md`, three sections 159 of `test-cost.md`, the lines
-  on NuGet's symbols, the copiers of Q-STOR-741, the status of R-CRAN-025, the table of R-API-086, the malware metrics in
+  the format contract, the line on NuGet's symbols in `built-features.md`, the table of R-API-086, the malware metrics in
   `naming-conventions.md`, and the head comment of `deploy/dev/e2e.sh`. Seven security pages and the manual outside `formats/`
   are gone through against the code.
-- **Sentences of the specification and the developer pages:** npm's attestation address, the rule on OCI's layers, Hex's
-  documentation, the rule on additions to the contract and the checklist of a fill, H-4660, H-1223 and H-4166, the code of an
-  exposure pattern's refusal, a mirror's pass and a stored file, the two times of the journal, the reindex of CRAN and Hex, and
-  a dated note beside his words in Q-LIM-59.
-- **Sentences of the security pages and the manual:** which formats take a deploy through `/files/`, the gap of RSA keys in
-  Q-AUTH-750, how long a malware verdict lasts, who can read an entry of the journal; CRAN's `PACKAGES.rds` and its binaries,
-  Hugging Face, two keys of the backup, npm's bound of an unpacked package, Ansible's netrc file, and a share link whose file
-  was replaced.
+- **Sentences of the specification and the developer pages:** the checklist of a fill, the code of an exposure pattern's
+  refusal, the description of an audit event's time in the API, and a dated note beside his words in Q-LIM-59.
+- **Sentences on the configuration:** two keys of the backup, and npm's bound of an unpacked package.
+- **Sentences of this folder and of the security review's report** that state a tool's behaviour as the reason of a rule
+  (SRF-LAYERWORDS-1, SRF-HEXDOCS-1): they go with the report.
 
 Acts only he can do. Until he does one, what stands here holds, and none of them holds the run back:
 
