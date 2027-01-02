@@ -427,6 +427,10 @@ const (
 	// stores, as the test format's remote class does without PassesThrough: a file the engine passed through without storing it answers
 	// 404. Check 32 (repositories-and-proxy.md R-REPO-044).
 	ReadsStoredCopy Defect = "reads-stored-copy"
+	// ChecksStoredCopy declares pass-through and answers a remote's tarball as PassesThrough does, while its fill check holds the tarball
+	// to the signature file beside it, which its gate has the engine fetch and which the check reads from what the remote stores: a remote
+	// that stores no artifact refuses every tarball. Check 32 (repositories-and-proxy.md R-REPO-044).
+	ChecksStoredCopy Defect = "checks-stored-copy"
 	// FileKeyOutsideNamespace declares "os", a key outside the test format's property namespace "tf.", as a key that describes one file
 	// of a version (Descriptor.FileProperties): the writer of package rows would refuse it. Check 33 (storage.md R-STOR-020); check 1 fails
 	// with it, as Register refuses such a declaration.
@@ -639,6 +643,11 @@ func With[T ~string](flags ...T) Format {
 
 func (f Format) has(x string) bool { return f.flags[x] }
 
+// passesThrough reports whether a remote's tarball is answered from the engine's answer (PassesThrough, or the defect that implies it).
+func (f Format) passesThrough() bool {
+	return f.has(string(PassesThrough)) || f.has(string(ChecksStoredCopy))
+}
+
 // Store is the data port of the format: the tags it keeps beside the generic rows.
 type Store interface {
 	SetTag(pkg, tag, version string)
@@ -653,6 +662,9 @@ type Store interface {
 	// afterwards and whether that changed. Yanked reads it.
 	SetYank(pkg, version string, y *formats.Yank) (held *formats.Yank, changed bool)
 	Yanked(pkg, version string) *formats.Yank
+	// KeepFile records that the remote stores the file at path; KeepsFile reads it (ChecksStoredCopy).
+	KeepFile(path string)
+	KeepsFile(path string) bool
 	// NoteWiki records the wiki text of a stored version of the repository repo (a qualified name), which the publish of a format with
 	// wiki content writes; FindWiki reads back at most limit ids of the versions of repos (of every repository with everyRepo) whose wiki text
 	// holds text.
@@ -666,7 +678,25 @@ type MemStore struct {
 	tags   map[string]map[string]string
 	held   map[int64]map[string][]string
 	yanked map[[2]string]string
+	files  map[string]bool
 	wiki   []wikiNote
+}
+
+// KeepFile implements Store.
+func (m *MemStore) KeepFile(path string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.files == nil {
+		m.files = map[string]bool{}
+	}
+	m.files[path] = true
+}
+
+// KeepsFile implements Store.
+func (m *MemStore) KeepsFile(path string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.files[path]
 }
 
 // SetYank implements Store.
@@ -823,7 +853,7 @@ func (f Format) Descriptor() formats.Descriptor {
 			Layout: "testfmt", ProtocolBasePath: "/api/testfmt/{project}/{key}/", PatternSubject: formats.SubjectName, PackageNames: true,
 			DefaultMetadataTTLSeconds: &ttl, OwnershipDefault: catalog.OwnershipEnforce, Wiki: f.has(string(WithWiki)),
 			Bastion: bastion, NoPackageDocument: noDocument, PinsAndClaims: f.checksShadowing(), VersionsFixed: f.fixesVersions(),
-			PassThrough: f.has(string(PassesThrough)) || f.has(string(ReadsStoredCopy)),
+			PassThrough: f.passesThrough() || f.has(string(ReadsStoredCopy)),
 			// The test format's documents announce no digest of a tarball, so require would refuse every one.
 			ChecksumRequireUnsupported: !f.has(string(AdmitsRequireUnannounced)),
 		},
@@ -1801,7 +1831,7 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 	if err != nil {
 		return err
 	}
-	if !ok && f.has(string(PassesThrough)) && rq.Repo.Class == formats.Remote {
+	if !ok && f.passesThrough() && rq.Repo.Class == formats.Remote {
 		return rq.Host.Remote().Artifact(ctx, rq, rq.Path, formats.Digests{}, w)
 	}
 	if !ok {
@@ -2149,7 +2179,7 @@ func (remoteAdapter) OnFill(context.Context, formats.Tx, formats.FillEvent) (for
 	return formats.FillByFetchTime, nil
 }
 
-// ExpectsType is the default of the contract; BeforeArtifact is too, but under GateAnnouncesOtherBytes.
+// ExpectsType is the default of the contract; BeforeArtifact is too, but under GateAnnouncesOtherBytes and ChecksStoredCopy.
 func (remoteAdapter) ExpectsType(formats.Path, string) bool { return false }
 
 var _ formats.DocumentNamedArtifacts = remoteAdapter{}
@@ -2168,7 +2198,10 @@ func (a remoteAdapter) NamingDocument(p formats.Path) (formats.Path, bool) {
 	return formats.Path{}, false
 }
 
-func (a remoteAdapter) BeforeArtifact(_ context.Context, _ formats.Host, _ *formats.Request, p formats.Path) (formats.Digests, error) {
+func (a remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
+	if a.f.has(string(ChecksStoredCopy)) && strings.HasSuffix(p.Path, ".tgz") {
+		return formats.Digests{}, fetchSignature(ctx, h, rq, p)
+	}
 	if a.f.has(string(GateAnnouncesOtherBytes)) && strings.HasSuffix(p.Path, ".tgz") {
 		other := sha256.Sum256([]byte("other bytes"))
 		return formats.Digests{SHA256: other[:]}, nil

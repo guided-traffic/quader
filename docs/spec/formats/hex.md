@@ -672,6 +672,8 @@ Status: **Built** (2026-12-21, package HEX-8; the replaced release, package HEX-
 - The release's dependencies are written with its tarball (R-API-086), so what a remote holds counts among a package's dependents.
 - **The probe** (R-REPO-065) is a `HEAD` of a tarball, as Cargo's, pub's and RubyGems' are [V]: it downloads that tarball. Mix and
   rebar3 read `packages/<name>`, which names every release, and fetch the tarball themselves [V-run]; `packages/<name>` is no probe.
+- A remote with `cache.storeArtifacts: false` checks a file the same way and passes it to its client without storing it
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044); kit check 32.
 
 Acceptance criteria:
 

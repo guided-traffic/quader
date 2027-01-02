@@ -91,14 +91,14 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `clamav` | – | – | – | – | – | – | – |
 | `composer` | `names` | yes | – | yes | – | by policy; `require` refused | read before it is stored; streams to the first client; a large one whose bytes are not read is staged |
 | `conan` | `names` | yes | – | – | – | by policy; `require` refused | read before it is stored; streams to the first client |
-| `conda` | – | – | – | – | – | always verified | read before it is stored; streams to the first client |
-| `cran` | `names` | yes | – | – | – | always verified; `require` refused | read before it is stored; streams to the first client |
-| `pub` | `names` | yes | – | – | – | always verified | read before it is stored; held back until then |
+| `conda` | – | – | – | yes | – | always verified | read before it is stored; streams to the first client |
+| `cran` | `names` | yes | – | yes | – | always verified; `require` refused | read before it is stored; streams to the first client |
+| `pub` | `names` | yes | – | yes | – | always verified | read before it is stored; held back until then |
 | `deb` | `list` | – | – | yes | – | by policy | read before it is stored; streams to the first client |
 | `generic` | – | – | – | yes | – | by policy | – |
 | `go` | `names` | yes | yes | yes | – | by policy; the format's own hashes count | read before it is stored; streams to the first client |
 | `helm` | `list` | yes | yes | yes | – | always verified | read before it is stored; streams to the first client |
-| `hex` | `list` | yes | – | – | – | always verified | read before it is stored; held back until then |
+| `hex` | `list` | yes | – | yes | – | always verified | read before it is stored; held back until then |
 | `huggingface` | – | yes | yes | yes | – | always verified; `require` refused | read before it is stored; streams to the first client; a large one whose bytes are not read is staged |
 | `maven` | `names` | yes | yes | yes | – | always verified; `require` refused | read before it is stored; streams to the first client |
 | `npm` | `upstream` | yes | yes | yes | – | always verified | – |
@@ -107,7 +107,7 @@ Probe: what the connection test asks below the upstream's address; a dash asks t
 | `ollama` | – | yes | yes | yes | – | always verified | read before it is stored; streams to the first client; a large one whose bytes are not read is staged |
 | `pypi` | `list` | yes | yes | yes | – | always verified | read before it is stored; streams to the first client |
 | `rpm` | – | – | – | yes | – | by policy | read before it is stored unless the metadata list it; streams to the first client |
-| `rubygems` | `names` | yes | – | – | – | always verified | read before it is stored; streams to the first client |
+| `rubygems` | `names` | yes | – | yes | – | always verified | read before it is stored; streams to the first client |
 | `terraform` | – | yes | yes | yes | yes | always verified | read before it is stored; held back until then |
 | `vsx` | `search` | yes | – | – | – | always verified | read before it is stored; streams to the first client |
 

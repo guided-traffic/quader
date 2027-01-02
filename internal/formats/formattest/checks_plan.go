@@ -250,6 +250,16 @@ func (r *run) planWorld(fx *DeliveryFixture) (*planWorld, bool) {
 			return nil, false
 		}
 	}
+	rc, ok := r.remoteContext(h, up, o.Data)
+	if !ok {
+		return nil, false
+	}
+	u := &planUpstream{base: rc.Upstream, settings: rc.Settings, up: up, ra: r.f.Remote(), rc: rc, h: h, filled: map[string]bool{}, aliases: map[string][]byte{}, read: map[string]bool{}, of: map[string]string{}}
+	return &planWorld{h: h, rm: rm, u: u}, true
+}
+
+// remoteContext is what the engine hands the format's remote adapter for the remote repository of h over the fixture's upstream up.
+func (r *run) remoteContext(h *Host, up *MemRemote, data any) (rc formats.RemoteContext, ok bool) {
 	base := "https://upstream.kit.test/"
 	var settings json.RawMessage
 	if r.fx.Remote != nil {
@@ -264,9 +274,9 @@ func (r *run) planWorld(fx *DeliveryFixture) (*planWorld, bool) {
 	bu, err := url.Parse(base)
 	if err != nil {
 		r.failf("the upstream %q is no URL", base)
-		return nil, false
+		return rc, false
 	}
-	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: bu, Settings: settings, Data: o.Data}
+	rc = formats.RemoteContext{Repo: h.Repo(), Upstream: bu, Settings: settings, Data: data}
 	// A format that follows a discovery document reads its addresses from it (NuGet's service index): the remote holds it before a plan
 	// runs.
 	if dc := formats.CapabilitiesOf(r.f).Remote.Discovery; dc != nil {
@@ -274,13 +284,12 @@ func (r *run) planWorld(fx *DeliveryFixture) (*planWorld, bool) {
 			if doc, found := up.Docs[p.Path]; found {
 				if rc.Discovery, err = dc.ParseDiscovery(context.Background(), rc, doc); err != nil {
 					r.failf("ParseDiscovery of the fixture's discovery document %s fails: %v", p.Path, err)
-					return nil, false
+					return rc, false
 				}
 			}
 		}
 	}
-	u := &planUpstream{base: bu, settings: settings, up: up, ra: r.f.Remote(), rc: rc, h: h, filled: map[string]bool{}, aliases: map[string][]byte{}, read: map[string]bool{}, of: map[string]string{}}
-	return &planWorld{h: h, rm: rm, u: u}, true
+	return rc, true
 }
 
 // versionPlan is check 28.

@@ -756,6 +756,10 @@ Status: **Built** (CONDA-7): [remote_fill.go](../../../internal/formats/conda/re
   a file whose record in the classic index does not read; the replica's read of the index says in the log how many there are (Q-CONDA-36220).
 - **Read once**: the remote reads the stored file as R-CONDA-004 says and keeps the record from the bytes, as a local does, for the view,
   the catalogue and the dependencies; it never changes the record the upstream's index serves.
+- A remote with `cache.storeArtifacts: false` checks a file the same way and passes it to its client without storing it
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044); kit check 32. The
+  file's shard is then fetched for each file, and a shard no index names any more is `404`. A file its upstream's index does not list is
+  passed on unverified, and nothing keeps its mark (H-4042).
 
 Acceptance criteria:
 
@@ -3925,8 +3929,9 @@ a team.
 
 Component: the remote's fill (R-CONDA-014). Subject: a file outside the index, such as one conda-forge moved to its `broken` label, or one
 whose record in a classic index does not read (Q-CONDA-36220).
-Live with CONDA-7. Stored as its upstream sent it and marked `conda.unverified` (Q-CONDA-41). What makes it real: an upstream that serves bytes its index does
-not describe; a lock file's own `sha256` still catches it at the client.
+Live with CONDA-7. Stored as its upstream sent it and marked `conda.unverified` (Q-CONDA-41); a remote that stores no artifacts passes it
+on, and no page marks it. What makes it real: an upstream that serves bytes its index does not describe; a lock file's own
+`sha256` still catches it at the client.
 
 ### H-4044 · A filtered classic index the cache does not keep is filtered at each download
 

@@ -6144,7 +6144,7 @@ Acceptance criteria:
 ### R-REPO-044 · Pass-through mode
 Priority: **P1** · Covers: RMT-017
 
-Built (package RS-4, every format with the class remote since package LO-10): the format's facet `catalog.Facts.PassThrough` (each
+Built (package RS-4) for every format with the class remote but the two Q-REPO-595 names: the format's facet `catalog.Facts.PassThrough` (each
 format's answer in [Q-REPO-595](#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)), the
 save's refusals ([validate_remote.go](../../internal/repository/validate_remote.go) `passThrough`), the engine's path
 ([passthrough.go](../../internal/proxy/passthrough.go)), the kit's check 32 and the setting **Keep a copy of every downloaded artifact**
@@ -6205,8 +6205,9 @@ or stored; a digest mismatch and the gate's refusal never complete; Fill refuses
 [remote_test.go](../../internal/repository/remote_test.go) (the save's refusals, the image gate's of Q-REPO-617 among them),
 [pass_through_switch_test.go](../../internal/repository/pass_through_switch_test.go)
 `TestR_REPO_044_PassThroughIsRefusedUnderTheInstallationsSwitch` (which writes turn it on, the refusal under the switch, Q-REPO-598);
-the kit's check 32 in the conformance test of each of the thirteen formats with the class remote (a format that declares it streams
-without an item, a few milliseconds each); integration `genericremote`
+the kit's check 32 in the conformance test of each format with the class remote (a format that declares it streams
+without an item, a few milliseconds each; it runs the format's gate and its fill check as the engine does,
+[Q-REPO-248680](#q-repo-248680--the-kit-checks-a-passed-through-artifact-as-the-engine-does)); integration `genericremote`
 ([remote_test.go](../../test/integration/genericremote/remote_test.go) `TestR_REPO_044_…`: two GETs of 64 bytes, two upstream requests,
 no item, no row of a probe's download), `ociremote` (`TestR_SIG_026_ARemotesSignaturesAreFetchedInTheBackground`: no signature asked,
 Q-REPO-616; `TestR_REPO_044_ARemoteOfImagesPassesThroughOnlyBesideNoMissingDataBlock`: the save's refusal beside the image gate on a
@@ -14961,8 +14962,8 @@ certificate keeps one pool. **Applied in the spec:** R-REPO-034; [security/egres
 ### Q-REPO-595 · Pass-through is a format's choice, and a gate that needs the stored copy refuses it
 
 Status: **Decided by the development agent** on 2026-12-14 (RS-4) — selected from the options below; it stands until the owner
-objects. Built: `passThrough` of [validate_remote.go](../../internal/repository/validate_remote.go), `catalog.Facts.PassThrough`; every
-format with the class remote declares it since package LO-10 (the table below).
+objects. Built: `passThrough` of [validate_remote.go](../../internal/repository/validate_remote.go), `catalog.Facts.PassThrough` (the table
+below).
 
 Context: R-REPO-044 lets a format refuse pass-through. A format's routes may read an artifact back from the store after the engine
 answered (a manifest's digest, an index built from stored files), and the malware gate of a repository (R-MAL-020) and its signature
@@ -14987,24 +14988,36 @@ remote ([api-and-ui.md](api-and-ui.md) Q-UI-2114).
 
 Which formats declare it (package LO-10, 2026-12-16): each route of a format that answers an artifact was read for a stored copy read
 back after the engine answered, and each background job that fetches an artifact for one that a remote passing through refuses; kit
-check 32 runs in every format's conformance test. A format with the class remote that cannot pass through: none. ClamAV's definitions
-have no remote class.
+check 32 runs in every format's conformance test. Two formats with the class remote refuse it: Conan, whose every file is held to the
+revision's stored manifest, and VS Code extensions, whose web resources are read out of the stored `.vsix`. ClamAV's definitions have no
+remote class.
 
 | Format | Passes through | What needs a stored copy, and what that remote answers instead |
 |---|---|---|
+| Alpine | yes | nothing |
 | Ansible | yes | nothing |
+| Cargo | yes | nothing |
+| Composer | yes | nothing |
+| Conan | no | a revision's `conanmanifest.txt`, which every other file is held to ([formats/conan.md](formats/conan.md) R-CONAN-018) |
+| Conda | yes | nothing; a package file's record is read from its name's shard, fetched for each file ([formats/conda.md](formats/conda.md) R-CONDA-014) |
+| CRAN | yes | nothing |
 | Debian | yes | the parse reads an index by its hash, an artifact: it reads it at its plain path instead ([formats/debian.md](formats/debian.md) Q-DEB-168) |
 | Generic | yes (RS-4) | Quader's own digest of a file: `404` ([formats/generic.md](formats/generic.md) R-GENERIC-025) |
 | Go | yes | nothing |
 | Helm | yes | nothing |
+| Hex | yes | nothing |
 | Hugging Face | yes, over HTTP | a Xet read of a file above the threshold: the file's `HEAD` names no Xet signal, and a Xet read answers `422` ([formats/huggingface.md](formats/huggingface.md) Q-HF-134) |
 | Maven | yes | nothing |
 | npm | yes | nothing |
 | NuGet | yes | a package's icon, license and README, read from the stored package: `404` ([formats/nuget.md](formats/nuget.md) Q-NUGET-137) |
 | OCI | yes | a tag's manifest stays stored as metadata; the image scanning and the background fetch of signatures read stored layers and store signatures: neither runs ([formats/oci.md](formats/oci.md) Q-OCI-352, Q-REPO-616, Q-REPO-617) |
 | Ollama | yes | a tag's manifest stays stored as metadata |
+| pub | yes | nothing |
 | PyPI | yes | nothing |
+| RPM | yes | under delivery rules, the header of a package no parsed row lists: `404` until a row does ([formats/rpm.md](formats/rpm.md) R-RPM-016) |
+| RubyGems | yes | nothing |
 | Terraform | yes | the `h1:` hash of a stored zip: the network mirror names its `zh:` hash alone |
+| VS Code extensions | no | a file inside the `.vsix` ([formats/vsx.md](formats/vsx.md) R-VSX-008) |
 
 **Applied in the spec:** R-REPO-024 (the table, the refusals), R-REPO-044, [malware-scanning.md](malware-scanning.md) R-MAL-020,
 [signatures.md](signatures.md) R-SIG-061.
@@ -19907,6 +19920,30 @@ entered. The form can be sent while the read runs and after it failed: a create 
 settings they omit from the catalog. The form of a repository set shows none of the format's settings and reads none.
 
 **Choice:** (a). **Applied in the spec:** R-REPO-003, R-REPO-062, R-UI-084, R-API-022.
+
+### Q-REPO-248680 · The kit checks a passed-through artifact as the engine does
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-PASSTHROUGH-1) — selected from the options below; it stands until
+the owner objects. R-REPO-044. Built: `passRemote` of [checks_passthrough.go](../../internal/formats/formattest/checks_passthrough.go),
+`DeliveryFixture.PassSeed` of [checks_delivery.go](../../internal/formats/formattest/checks_delivery.go). Tests:
+`TestR_REPO_044_KitCheck32`, check 32 in each format's conformance test, `TestR_CONDA_014_APassedFileIsHeldToItsShardsRecord` (unit).
+
+Context: in the pass-through mode the engine runs a format's gate, the comparison with the announced digests and the format's fill check on
+an artifact nothing stores. A format declares the mode for all of them.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Check 32 runs the three steps as the engine does, stores nothing, and seeds documents only (chosen) | A fill check or a gate that reads a stored artifact fails the format's own conformance test, in milliseconds | A format whose gate reads rows of its documents names a seed for them |
+| (b) An integration case for each format | The engine itself | Seconds for each format, and the same engine road each time |
+| (c) The declaration rests on reading the routes | Nothing to build | Nothing holds a later change of a fill check |
+
+**Choice:** (a). The seed may store documents and their rows; a fixture that stores the asked file fails the check. A file the gate fetches
+for the format itself (`FetchOwn`, Conda's shard) runs the same steps and is stored no more than the asked one. CRAN, pub, Hex, RubyGems
+and Conda declare the mode: no route of theirs that answers an artifact reads a stored one.
+
+**Applied in the spec:** R-REPO-044, Q-REPO-595, [formats/cran.md](formats/cran.md) R-CRAN-017, [formats/pub.md](formats/pub.md)
+R-PUB-016, [formats/hex.md](formats/hex.md) R-HEX-017, [formats/rubygems.md](formats/rubygems.md) R-GEMS-017,
+[formats/conda.md](formats/conda.md) R-CONDA-014.
 
 ## What this does not cover
 

@@ -43,6 +43,9 @@ const (
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	// A package file is answered from the remote engine's answer and never read back from the store, so the remote can pass it through
+	// (R-REPO-044, Q-REPO-595).
+	d.PassThrough = true
 	// The upstream test reads the source index every repository root has, PACKAGES where PACKAGES.gz is missing (Q-CRAN-24, Q-CRAN-76),
 	// and then, in the format's own stages, the whole index and one package file (probe_hint.go).
 	d.ProbePath, d.ProbeFallbackPath = dirSources+"/"+FilePackagesGz, dirSources+"/"+FilePackages

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -387,5 +388,39 @@ func TestR_ARCH_028_AGuardWithoutRoomIsNoFaultOfTheUpstream(t *testing.T) {
 		if err := read(); !untrusted.NoRoom(err) {
 			t.Errorf("%s: %v, want the guard's refusal", name, err)
 		}
+	}
+}
+
+// TestR_CONDA_014_APassedFileIsHeldToItsShardsRecord: a remote that stores no artifact reads a file's record from its name's shard, which
+// it fetches for itself and keeps no copy of: two files of one name are each one answer to the client and one fetch of the shard, both
+// held to their record, and a file whose bytes its record does not name is 502. Unit tier, the kit's engine, five packages of under a
+// kilobyte, milliseconds.
+func TestR_CONDA_014_APassedFileIsHeldToItsShardsRecord(t *testing.T) {
+	up := kitRemote(kitKept, kitRefused, "1.3.0")
+	o := hostOptions()
+	o.RemoteURL = kitUpstream
+	h, err := formattest.PassHost(New(), o, up)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shard := "own " + kitChannel(kitKept, kitRefused, "1.3.0").ShardPath(noarch, kitPackage)
+	var want []string
+	for _, v := range []string{kitKept, kitRefused} {
+		r, err := get(h, kitFile(v))
+		if err != nil || r.Code != http.StatusOK || !bytes.Equal(r.Body.Bytes(), up.Artifacts[kitFile(v)]) {
+			t.Fatalf("%s: %d with %d bytes, %v", v, r.Code, r.Body.Len(), err)
+		}
+		want = append(want, shard, "artifact "+kitFile(v))
+	}
+	files := slices.DeleteFunc(up.Asked(), func(s string) bool { return strings.HasPrefix(s, "metadata ") })
+	if !slices.Equal(files, want) {
+		t.Errorf("the remote asked for %v, want %v", files, want)
+	}
+	up.Artifacts[kitFile("1.3.0")] = up.Artifacts[kitFile(kitKept)]
+	if r, err := get(h, kitFile("1.3.0")); err != nil || r.Code != http.StatusBadGateway {
+		t.Errorf("a file its record does not name: %d %s, %v; want 502", r.Code, r.Body.String(), err)
+	}
+	if n := h.LiveItems(""); len(n) != 0 {
+		t.Errorf("the remote stored %v", n)
 	}
 }

@@ -46,14 +46,14 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | Cargo | crates.io | yes | yes | yes | yes |
 | Composer | Packagist, Drupal | yes | yes | yes | yes |
 | Conan | ConanCenter | yes | yes | yes | – |
-| Conda | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | yes | yes | – | – |
-| CRAN | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | yes | yes | yes | – |
-| Dart and Flutter (pub) | pub.dev | yes | yes | yes | – |
+| Conda | conda-forge, bioconda, Anaconda main, Anaconda R, Anaconda MSYS2 | yes | yes | – | yes |
+| CRAN | CRAN, Bioconductor, Bioconductor annotation, Bioconductor experiment | yes | yes | yes | yes |
+| Dart and Flutter (pub) | pub.dev | yes | yes | yes | yes |
 | Debian (APT) | Debian, Debian security updates, Ubuntu, Ubuntu security updates, Ubuntu ports, Debian archive (old releases), Ubuntu old releases | yes | yes | yes | yes |
 | Generic | GitHub releases, Flutter SDK | – | – | – | yes |
 | Go | Go module mirror | yes | – | yes | yes |
 | Helm | Prometheus Community | yes | yes | yes | yes |
-| Hex | hex.pm | yes | yes | yes | – |
+| Hex | hex.pm | yes | yes | yes | yes |
 | Hugging Face | Hugging Face | yes | yes | – | yes |
 | Maven | Maven Central, Google Maven, Gradle Plugin Portal | yes | – | yes | yes |
 | npm | npm public registry | yes | yes | yes | yes |
@@ -62,7 +62,7 @@ What a remote repository can do with its upstream: offer packages it has not sto
 | Ollama | Ollama, Hugging Face GGUF | yes | – | – | yes |
 | PyPI | PyPI | yes | – | yes | yes |
 | RPM (YUM/DNF) | Rocky Linux, AlmaLinux, CentOS Stream, Fedora, EPEL, openSUSE | yes | yes | – | yes |
-| RubyGems | rubygems.org | yes | yes | yes | – |
+| RubyGems | rubygems.org | yes | yes | yes | yes |
 | Terraform | Terraform Registry, OpenTofu Registry | yes | – | – | yes |
 | VS Code extensions | Open VSX | yes | yes | yes | – |
 

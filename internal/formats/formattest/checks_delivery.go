@@ -86,6 +86,9 @@ type DeliveryFixture struct {
 	// PassArtifact is the escaped request path of the file check 32 passes through when Artifact is not one: a tag's manifest, which a
 	// remote keeps as metadata (Q-OCI-352). Empty, check 32 passes Artifact through.
 	PassArtifact string
+	// PassSeed stores what check 32's remote holds before the file is asked for, in place of Seed, whose files and contents a remote that
+	// passes through would not hold: documents and the rows their fills wrote. nil runs Seed.
+	PassSeed func(h *Host) error
 	// Seed stores what the format reads besides the fake upstream (a remote's parsed rows), in a Host built for the request; nil
 	// stores nothing.
 	Seed func(h *Host) error

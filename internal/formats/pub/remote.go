@@ -43,6 +43,9 @@ const MaxDocumentBytes = 16 << 20
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	// An archive is answered from the remote engine's answer and never read back from the store, so the remote can pass it through
+	// (R-REPO-044, Q-REPO-595).
+	d.PassThrough = true
 	d.UpstreamPresets = upstreamPresets()
 	// The connection test reads the listing of meta, which every mirror and proxy of pub.dev holds (Q-PUB-22, probe_hint.go).
 	d.ProbePath = probePath

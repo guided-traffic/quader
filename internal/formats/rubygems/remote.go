@@ -57,6 +57,9 @@ const headBytes = 4096
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	// A .gem and a .gemspec.rz are answered from the remote engine's answer and never read back from the store, so the remote can pass them
+	// through (R-REPO-044, Q-REPO-595).
+	d.PassThrough = true
 	d.UpstreamPresets = upstreamPresets()
 	// The connection test asks the compact index's versions (R-GEMS-018).
 	d.ProbePath = pathVersions

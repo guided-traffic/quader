@@ -68,6 +68,9 @@ const FileTerms = "terms.json"
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	// A shard and a package file are answered from the remote engine's answer and never read back from the store, so the remote can pass
+	// them through (R-REPO-044, Q-REPO-595).
+	d.PassThrough = true
 	// The upstream test reads a channel's noarch classic index, which every channel has (CEP-26), and cuts it at the probe's bound.
 	d.ProbePath = noarch + "/" + FileRepodata
 	d.DefaultMetadataTTLSeconds, d.DefaultNotFoundTTLSeconds = &metadataTTL, &notFoundTTL

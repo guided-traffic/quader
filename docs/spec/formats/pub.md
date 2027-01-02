@@ -708,6 +708,8 @@ what it stored.
   While the upstream lists the version it is served as every other, and it is not copied into a local repository (R-PUB-013). A later
   release reads the stored archive again and replaces the row by the archive's own when it takes the pubspec
   ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
+- A remote with `cache.storeArtifacts: false` checks a file the same way and passes it to its client without storing it
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044); kit check 32.
 
 Acceptance criteria:
 

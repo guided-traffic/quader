@@ -16405,3 +16405,14 @@ unit test, well under a millisecond each.
 | Unit, `internal/formats/conda` | `TestR_CONDA_010_AnUploadRaisesTheRevisionLast`, `TestR_CONDA_008_AnUploadNearTheBoundTakesItsChargeOnce` | milliseconds | four packages of under a kilobyte | none measurable |
 
 With 25 formats the same: the revision row is Conda's.
+
+## 1116. What the pass-through check of a format adds (SRF-PASSTHROUGH-1, 2027-01-02)
+
+| Tier | What | Run time | Data | CI |
+|---|---|---|---|---|
+| Unit, kit check 32 | the format's gate and fill check run on the passed file; it runs in the conformance test of CRAN, pub, Hex, RubyGems and Conda too | milliseconds for each format | the fixture's file, under a kilobyte | under 0.1 s in the unit leg |
+| Unit, `internal/formats/conda` | `TestR_CONDA_014_APassedFileIsHeldToItsShardsRecord` | milliseconds | two packages of under a kilobyte | none measurable |
+| Unit, `internal/formats/formattest/testformat` | one defect more in `TestR_REPO_044_KitCheck32` | milliseconds | bytes | none measurable |
+| Unit, `internal/formats/all` | `TestR_REPO_044_WhichFormatsPassArtifactsThrough` | under 0.01 s | none | none measurable |
+
+With 25 formats: each format runs the check once over its own fixture.

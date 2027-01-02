@@ -346,6 +346,9 @@ func conformance(t *testing.T) formattest.Fixture {
 				}
 			},
 			Package: "left-pad", Refused: "2.0.0", Kept: "1.0.0",
+			PassSeed: func(h *formattest.Host) error {
+				return h.FillUpstreamVariant(context.Background(), "left-pad", documentVariant)
+			},
 			Documents: []string{"left-pad", "-/package/left-pad/dist-tags", "left-pad/latest"},
 			Artifact:  "left-pad/-/left-pad-2.0.0.tgz", KeptArtifact: "left-pad/-/left-pad-1.0.0.tgz",
 			// Check 24 (R-NPM-026, Q-REPO-494): the upstream dropped 2.0.0, whose tarball the remote cached and described.

@@ -817,6 +817,8 @@ have, or whose line names no checksum, is filled unchecked and carries the prope
   | the line's checksum | lists the file with it | absent | the upstream's |
   | the line's checksum | no longer lists the file, or names another checksum | absent | the specification's, with the stored SHA-256 |
   | nothing (no info file, no checksum) | anything | `true` | the upstream's if it names the stored SHA-256, else the specification's |
+- A remote with `cache.storeArtifacts: false` checks a file the same way and passes it to its client without storing it
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044); kit check 32.
 
 Acceptance criteria:
 

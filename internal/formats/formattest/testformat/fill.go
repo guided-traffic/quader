@@ -25,8 +25,13 @@ func (a remoteAdapter) InspectsFill(p formats.Path) bool {
 
 // InspectFill refuses a file that is not the one the test format builds for its path with 502 upstream_integrity_mismatch. It reads
 // the spool's size and SHA-256 alone, and records nothing: the commit lists the version as a fetched file's.
-func (a remoteAdapter) InspectFill(_ context.Context, _ formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
+func (a remoteAdapter) InspectFill(_ context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	want, _ := a.built(p)
+	if a.f.has(string(ChecksStoredCopy)) && strings.HasSuffix(p.Path, ".tgz") {
+		if st, ok := rc.Data.(Store); !ok || !st.KeepsFile(SigPath(p.Path)) {
+			return nil, errs.E(errs.Unavailable, errs.CodeUnavailable, "The stored signature file of "+p.Path+" is gone; try again.")
+		}
+	}
 	if a.f.marksUnread() && strings.HasSuffix(p.Path, ".tgz") {
 		return a.f.inspectMarked(p, sp)
 	}
@@ -38,6 +43,18 @@ func (a remoteAdapter) InspectFill(_ context.Context, _ formats.RemoteContext, p
 		return nil, errs.E(errs.UpstreamFailed, code, "The upstream's file "+p.Path+" is not the one its name names; it is not stored.")
 	}
 	return nil, nil //nolint:nilnil // accepted, nothing to record
+}
+
+// fetchSignature has the engine fetch the signature file of the tarball at p, unless the remote stores it (ChecksStoredCopy). The kit's
+// engines store nothing, so a fixture's seed says what a remote that keeps its files holds (Store.KeepFile).
+func fetchSignature(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) error {
+	sig := formats.Path{Path: SigPath(p.Path)}
+	st, ok := h.FormatData(ID).(Store)
+	if ok && st.KeepsFile(sig.Path) {
+		return nil
+	}
+	_, err := h.Remote().FetchOwn(ctx, rq, sig, formats.Digests{}, 0)
+	return err
 }
 
 // built is the file the test format builds for p: a tarball of the name and version Classify reads from its path, or the signature

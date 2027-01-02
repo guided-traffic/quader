@@ -1,15 +1,15 @@
 # Remote repositories without a copy
 
-Let a remote repository stream every download from its upstream and keep nothing, when another cache already keeps the artifacts.
+Let a remote repository fetch every download from its upstream and keep nothing, when another cache already keeps the artifacts.
 
 ```mermaid
 flowchart LR
   accTitle: A download through a remote that keeps no copy
-  accDescr: A client asks for an artifact. One stored before the box was cleared is served from the store; any other is fetched from the upstream, verified while it streams, and passed to the client without being stored.
+  accDescr: A client asks for an artifact. One stored before the box was cleared is served from the store; any other is fetched from the upstream, checked before it is sent on, and passed to the client without being stored.
   C["A client asks for an artifact"] --> S{"Stored before?"}
   S -->|"yes"| R["Served from the store"]
   S -->|"no"| U["Fetched from the upstream"]
-  U --> V["Verified while it streams"]
+  U --> V["Checked before it is sent on"]
   V --> P["Passed to the client,<br/>nothing stored"]
 ```
 
@@ -28,6 +28,7 @@ its period. The formats that can do this are marked **Without a copy** in [What 
 | Malware scan, signature check, download counts, browsing | Yes | No: nothing is stored |
 | A download in the audit log | Yes | Yes |
 | While the upstream is down | The stored copy is served | Only what was stored before the box was cleared |
+| When a download starts | While the file arrives | After the whole file has arrived and passed its check, for a file Quader reads to check it |
 | A range request | The part asked for | The whole body, `200` |
 | Downloads ahead, examination, syncs | Run | Download nothing; their settings stay and act again once the box is checked |
 
@@ -46,12 +47,16 @@ While the box is cleared, these settings stand read-only with the same reason th
 
 ## What each format's clients meet
 
-The box's help names it:
+The box's help names what stops working; the table also names what costs the upstream a request more:
 
 | Format | Without a copy |
 |---|---|
 | Container images | Images are not scanned for vulnerabilities either, and their signatures are not fetched from the upstream |
 | Hugging Face | Files are served over HTTP, not through Xet; `huggingface_hub` cannot download a file above 50 GB that way |
 | NuGet | A package's embedded icon, license and README answer `404` |
+| Conda | Each download asks the upstream twice: for the part of the index that names the package, and for the package |
 | Generic | A `<file>.sha256` the server lacks answers `404` ([Files](../formats/files-remote-and-virtual.md#without-a-copy)) |
 | Every other format | Nothing beyond the table above |
+
+A remote for Conan packages or VS Code extensions always keeps a copy: Quader checks or reads its files with the stored one. Its
+settings do not show the box.

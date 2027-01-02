@@ -19,6 +19,11 @@ import (
 // rows before a check's request, over whichever upstream the check built the Host with. The Host's upstream is HostOptions.Remote: a
 // *MemRemote, or one of the kit's engines over one.
 func (h *Host) FillUpstream(ctx context.Context, p string) error {
+	return h.FillUpstreamVariant(ctx, p, "")
+}
+
+// FillUpstreamVariant is FillUpstream for a document a format stores in variants (npm's package document, variant full).
+func (h *Host) FillUpstreamVariant(ctx context.Context, p, variant string) error {
 	up := upstreamOf(h.opts.Remote)
 	ra := h.f.Remote()
 	if up == nil || ra == nil {
@@ -29,7 +34,7 @@ func (h *Host) FillUpstream(ctx context.Context, p string) error {
 		return fmt.Errorf("formattest: the fake upstream has no document %s", p)
 	}
 	if lr, ok := h.opts.Remote.(*listedRemote); ok {
-		lr.note(p, "")
+		lr.note(p, variant)
 	}
 	base := "https://upstream.kit.test/"
 	if rs, ok := h.Repo().Remote(); ok && rs.URL != "" {
@@ -40,13 +45,13 @@ func (h *Host) FillUpstream(ctx context.Context, p string) error {
 		return err
 	}
 	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: bu, Settings: h.settings(), Data: h.opts.Data}
-	prep, err := ra.PrepareFill(ctx, rc, formats.Path{Path: p}, "", bytes.NewReader(b), int64(len(b)))
+	prep, err := ra.PrepareFill(ctx, rc, formats.Path{Path: p}, variant, bytes.NewReader(b), int64(len(b)))
 	if err != nil {
 		return fmt.Errorf("formattest: PrepareFill refuses the upstream's document %s: %w", p, err)
 	}
 	return h.Write(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
 		_, err := ra.OnFill(ctx, tx, formats.FillEvent{
-			Repo: h.Ref(), Path: formats.Path{Path: p}, Digest: sha256.Sum256(b), Prepared: prep, FetchedAt: time.Now(), Packages: w,
+			Repo: h.Ref(), Path: formats.Path{Path: p}, Variant: variant, Digest: sha256.Sum256(b), Prepared: prep, FetchedAt: time.Now(), Packages: w,
 			Data: h.opts.Data,
 		})
 		return err
@@ -75,6 +80,8 @@ func upstreamOf(r formats.RemoteFetcher) *MemRemote {
 	case *goneRemote:
 		return r.MemRemote
 	case *planRemote:
+		return r.MemRemote
+	case *passRemote:
 		return r.MemRemote
 	case *listedRemote:
 		return r.MemRemote

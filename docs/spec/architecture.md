@@ -5503,7 +5503,8 @@ Acceptance criteria:
   fixture none of whose reads answers `404`; one whose `WriteError` names the requested path from the request's URL (`NamesRequestedPath`)
   passes it on the scoped package document `@scope%2Fname` (`TestR_AUTHZ_016_KitCheck30`).
 - A test format that declares pass-through and reads the stored copy after the engine answered (`ReadsStoredCopy`) fails kit check 32
-  and no other check; one that streams the engine's answer (`PassesThrough`) passes it (`TestR_REPO_044_KitCheck32`).
+  and no other check, and so does one whose fill check reads a file its gate had the engine fetch (`ChecksStoredCopy`); one that streams the
+  engine's answer (`PassesThrough`) passes it (`TestR_REPO_044_KitCheck32`).
 - A test format that declares a file property outside its namespace (`FileKeyOutsideNamespace`) fails kit check 33 and check 1, whose
   `Validate` is Register's; one that declares `tf.os` (`DeclaresFileKey`) passes it (`TestR_STOR_020_KitCheck33`).
 - A test format that states `DocumentRows` without the hook (`KeepsDocumentRows`), or has the hook without the statement

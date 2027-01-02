@@ -235,6 +235,7 @@ func Fixture() formattest.Fixture {
 				}
 				return Publish(context.Background(), h, "left-pad", "2.0.0")
 			},
+			PassSeed: func(*formattest.Host) error { return nil }, // the seed stores tarballs, which a remote that passes through holds none of
 		},
 		Copy: &formattest.CopyFixture{Package: "left-pad", Version: "1.0.0", Seed: func(h *formattest.Host) error {
 			return Publish(context.Background(), h, "left-pad", "1.0.0")

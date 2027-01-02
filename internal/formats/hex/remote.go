@@ -50,6 +50,9 @@ const MaxDocumentBytes = 16 << 20
 func remoteFacts(d *formats.Descriptor) {
 	metadataTTL, notFoundTTL := remoteMetadataTTL, remoteNotFoundTTL
 	d.Classes = append(d.Classes, formats.Remote)
+	// A tarball and a documentation file are answered from the remote engine's answer and never read back from the store, so the remote can
+	// pass them through (R-REPO-044, Q-REPO-595).
+	d.PassThrough = true
 	d.UpstreamPresets = upstreamPresets()
 	d.SettingsSchema = settingsSchema
 	// The upstream test reads names, which every Hex repository has.

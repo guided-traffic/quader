@@ -23938,10 +23938,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-473 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+474 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 473 questions</summary>
+<summary>Q-REPO: 474 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24414,6 +24414,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-233980](spec/repositories-and-proxy.md#q-repo-233980--a-copy-out-of-a-remote-is-not-checked-against-that-remote-where-it-hides-nothing-of-it) | A copy out of a remote is not checked against that remote where it hides nothing of it | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 | [Q-REPO-234540](spec/repositories-and-proxy.md#q-repo-234540--a-creation-has-the-place-of-its-first-key-before-its-transaction-opens) | A creation has the place of its first key before its transaction opens | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-REPO-234560](spec/repositories-and-proxy.md#q-repo-234560--a-page-names-a-virtual-repository-where-its-route-asks-a-member-that-holds-the-package) | A page names a virtual repository where its route asks a member that holds the package | Decided by the development agent on 2027-01-01 | (a) The decision the routing makes of the one member, for the package's name | — |
+| [Q-REPO-248680](spec/repositories-and-proxy.md#q-repo-248680--the-kit-checks-a-passed-through-artifact-as-the-engine-does) | The kit checks a passed-through artifact as the engine does | Decided by the development agent on 2027-01-02 | (a) Check 32 runs the three steps as the engine does, stores nothing, and seeds documents only | — |
 | [Q-REPO-249560](spec/repositories-and-proxy.md#q-repo-249560--a-preset-gets-its-first-key-from-the-act-that-switches-it-on) | A preset gets its first key from the act that switches it on | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-REPO-249700](spec/repositories-and-proxy.md#q-repo-249700--the-reconcile-queues-the-builds-over-a-changed-preset-for-every-format-that-builds-an-index) | The reconcile queues the builds over a changed preset for every format that builds an index | Decided by the development agent on 2027-01-02 | (a). | — |
 | [Q-REPO-249710](spec/repositories-and-proxy.md#q-repo-249710--a-member-switched-to-priority-is-asked-about-the-names-it-newly-hides) | A member switched to priority is asked about the names it newly hides | Decided by the development agent on 2027-01-02 | (a). | — |

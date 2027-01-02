@@ -685,6 +685,8 @@ integration area `cranremote`.
 - The format declares `ChecksumAlwaysVerified`: the check runs whatever the repository's checksum policy.
 - A stored source file's DESCRIPTION is read when it is stored (R-CRAN-004): the screens show it, and a name and version that disagree
   with the path refuse it (`502`, nothing stored).
+- A remote with `cache.storeArtifacts: false` checks a file the same way and passes it to its client without storing it
+  ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044); kit check 32.
 
 Acceptance criteria:
 
