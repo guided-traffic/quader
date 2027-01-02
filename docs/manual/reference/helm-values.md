@@ -534,9 +534,9 @@ An example of `config.authz`:
 authz:
   role_bindings:
     - role: admin                   # example: admin | security-admin | auditor | repository-admin | webhook-admin
-      group: gh-wds18-k8s-main-admins   # exactly one of group, user, service_account
+      group: gh-example-platform-admins   # exactly one of group, user, service_account
     - role: auditor                 # example: reads every repository's metadata and the configuration, changes nothing
-      group: gh-wds18-k8s-main-auditors
+      group: gh-example-platform-auditors
 ```
 
 GitLab CI OIDC federation. Every key has a default and is rendered only when set here. ci.issuers declares GitLab instances as trusted CI issuers: the migration Job applies the list on every install and upgrade (an issuer taken out of it is disabled, not deleted), the API and the UI show them read-only with source "configuration", and their mappings are managed through the API.

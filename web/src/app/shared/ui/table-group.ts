@@ -86,7 +86,7 @@ function share(min: readonly number[], max: readonly number[], room: number): nu
   }
   // What a column lacks for its widest value: the columns that lack least get it in full first, so a short value stands in one line;
   // shared in proportion alone, a name 9 px short stayed in two lines beside a column of warnings that took nearly all of the rest
-  // (System status, a replica named wds18-small-runner-7frzt). What is left after them goes to the others by what they lack.
+  // (System status, a replica named prod1-small-runner-7frzt). What is left after them goes to the others by what they lack.
   const lack = max.map((m, i) => m - min[i]!);
   const widths = [...min];
   let free = room - sum(min);

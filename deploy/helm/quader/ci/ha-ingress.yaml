@@ -38,9 +38,9 @@ config:
   authz:
     role_bindings:                                 # applied by the migration Job
       - role: admin
-        group: gh-wds18-k8s-main-admins
+        group: gh-example-platform-admins
       - role: auditor
-        group: gh-wds18-k8s-main-auditors
+        group: gh-example-platform-auditors
   ci:                                              # the GitLab CI OIDC federation
     token:
       max_ttl: 30m                                 # at most auth.tokens.cit.max_ttl

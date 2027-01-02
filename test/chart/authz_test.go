@@ -29,8 +29,8 @@ func TestR_AUTHZ_010_DeclaredRoleBindingsReachTheMigrationJob(t *testing.T) {
 		return at(cfg, "authz", "role_bindings")
 	}
 	want := []any{
-		map[string]any{"role": "admin", "group": "gh-wds18-k8s-main-admins"},
-		map[string]any{"role": "auditor", "group": "gh-wds18-k8s-main-auditors"},
+		map[string]any{"role": "admin", "group": "gh-example-platform-admins"},
+		map[string]any{"role": "auditor", "group": "gh-example-platform-auditors"},
 	}
 	t.Run("R-AUTHZ-010 the migration Job's file carries the declaration", func(t *testing.T) {
 		t.Parallel()

@@ -76,7 +76,7 @@ describe('System roles (R-UI-024)', () => {
           ...api.bindingList,
           {
             role: 'admin',
-            principal: 'group:gh-wds18-k8s-main-admins',
+            principal: 'group:gh-example-platform-admins',
             grantedAt: '2026-11-02T08:00:00Z',
             grantedBy: '',
             source: 'configuration',
@@ -86,7 +86,7 @@ describe('System roles (R-UI-024)', () => {
     });
     const admin = root.querySelectorAll('section.card')[0] as HTMLElement;
     const rows = Array.from(admin.querySelectorAll('tbody tr')) as HTMLElement[];
-    const declared = rows.find((r) => text(r).includes('group gh-wds18-k8s-main-admins'))!;
+    const declared = rows.find((r) => text(r).includes('group gh-example-platform-admins'))!;
     const made = rows.find((r) => text(r).includes('group platform'))!;
     expect(text(declared)).toContain('Helm configuration');
     // No granter: the dash of a cell without a value, never an empty cell.

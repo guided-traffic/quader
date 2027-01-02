@@ -8,14 +8,14 @@ import { Schema, Schemas, amend } from './answer';
  * answers: each replica a copy of the profile's own with its name, instance, role, node and state, the counts those of the rows.
  */
 const replicas: readonly { role: 'api' | 'packages' | 'worker'; name: string; node: string; state: 'ready' | 'starting' }[] = [
-  { role: 'api', name: 'quader-api-6d8b9c7f5-k3m8n', node: 'wds18-k8s-w1', state: 'ready' },
-  { role: 'api', name: 'quader-api-6d8b9c7f5-p9x2r', node: 'wds18-k8s-worker-large-02', state: 'ready' },
+  { role: 'api', name: 'quader-api-6d8b9c7f5-k3m8n', node: 'prod1-k8s-w1', state: 'ready' },
+  { role: 'api', name: 'quader-api-6d8b9c7f5-p9x2r', node: 'prod1-k8s-worker-large-02', state: 'ready' },
   { role: 'api', name: 'quader-api-6d8b9c7f5-z7t4h', node: 'n3', state: 'ready' },
-  { role: 'packages', name: 'quader-packages-5f7d8c9b6-q2w8e', node: 'wds18-k8s-w2', state: 'ready' },
-  { role: 'packages', name: 'quader-packages-5f7d8c9b6-m4n6b', node: 'wds18-k8s-w3', state: 'ready' },
-  { role: 'worker', name: 'quader-worker-7f9c6d5b8-x2v4q', node: 'wds18-k8s-w1', state: 'ready' },
-  { role: 'worker', name: 'quader-worker-7f9c6d5b8-h5j7k', node: 'wds18-k8s-storage-node-07', state: 'ready' },
-  { role: 'worker', name: 'quader-worker-7f9c6d5b8-c3d9f', node: 'wds18-k8s-w2', state: 'starting' },
+  { role: 'packages', name: 'quader-packages-5f7d8c9b6-q2w8e', node: 'prod1-k8s-w2', state: 'ready' },
+  { role: 'packages', name: 'quader-packages-5f7d8c9b6-m4n6b', node: 'prod1-k8s-w3', state: 'ready' },
+  { role: 'worker', name: 'quader-worker-7f9c6d5b8-x2v4q', node: 'prod1-k8s-w1', state: 'ready' },
+  { role: 'worker', name: 'quader-worker-7f9c6d5b8-h5j7k', node: 'prod1-k8s-storage-node-07', state: 'ready' },
+  { role: 'worker', name: 'quader-worker-7f9c6d5b8-c3d9f', node: 'prod1-k8s-w2', state: 'starting' },
   { role: 'worker', name: 'quader-w-7f9c-a1', node: 'w4', state: 'ready' },
 ];
 

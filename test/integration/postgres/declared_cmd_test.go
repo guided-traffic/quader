@@ -37,7 +37,7 @@ func TestR_AUTHZ_010_MigrateCommandAppliesTheDeclaredBindings(t *testing.T) {
 	owner := `authz:
   role_bindings:
     - role: admin
-      group: gh-wds18-k8s-main-admins
+      group: gh-example-platform-admins
 `
 
 	t.Run("R-AUTHZ-010 quader migrate up creates the schema, the declared group and its binding", func(t *testing.T) {
@@ -45,11 +45,11 @@ func TestR_AUTHZ_010_MigrateCommandAppliesTheDeclaredBindings(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("exit %d\nstdout %s\nstderr %s", code, stdout, stderr)
 		}
-		if !strings.Contains(stderr, `"msg":"role bindings of the configuration applied"`) || !strings.Contains(stderr, "gh-wds18-k8s-main-admins") {
+		if !strings.Contains(stderr, `"msg":"role bindings of the configuration applied"`) || !strings.Contains(stderr, "gh-example-platform-admins") {
 			t.Fatalf("log lines: %s", stderr)
 		}
 		got := scalar[string](t, admin, `SELECT b.source FROM quader.authz_role_binding b JOIN quader.principal p ON p.id = b.principal_id
-		                                 WHERE b.role = 'admin' AND p.kind = 'group' AND p.name = 'gh-wds18-k8s-main-admins'`)
+		                                 WHERE b.role = 'admin' AND p.kind = 'group' AND p.name = 'gh-example-platform-admins'`)
 		if got != "configuration" {
 			t.Fatalf("source %q", got)
 		}

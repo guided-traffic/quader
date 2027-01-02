@@ -22,8 +22,8 @@ const twoWorkers: Load = {
     { queue: 'contents', maximum: 4, slots: 4, busy: 0, waiting: 0 },
   ],
   workers: [
-    { name: 'quader-worker-7f9c6d5b8-x2v4q', node: 'wds18-k8s-w1', pool: null, state: 'ready', bytesPerSecond: 128_734_496, downloads: 4, queues: slots([3, 1, 0, 0], 3) },
-    { name: 'quader-worker-7f9c6d5b8-h5j7k', node: 'wds18-k8s-storage-node-07', pool: null, state: 'ready', bytesPerSecond: 0, downloads: 0, queues: slots([0, 0, 0, 0], 3) },
+    { name: 'quader-worker-7f9c6d5b8-x2v4q', node: 'prod1-k8s-w1', pool: null, state: 'ready', bytesPerSecond: 128_734_496, downloads: 4, queues: slots([3, 1, 0, 0], 3) },
+    { name: 'quader-worker-7f9c6d5b8-h5j7k', node: 'prod1-k8s-storage-node-07', pool: null, state: 'ready', bytesPerSecond: 0, downloads: 0, queues: slots([0, 0, 0, 0], 3) },
   ],
 };
 
@@ -34,7 +34,7 @@ const lowered: Load = {
   workers: [
     { ...twoWorkers.workers[0]!, queues: slots([3, 1, 0, 0], 1).slice(0, 3) },
     { ...twoWorkers.workers[1]!, queues: slots([0, 0, 0, 0], 1).slice(1, 3) },
-    { name: 'quader-worker-downloads-5c7d9f8b64-m2k9t', node: 'wds18-k8s-w2', pool: 'downloads', state: 'ready', bytesPerSecond: 3_412_000, downloads: 2, queues: slots([2, 0, 0, 0], 1).slice(0, 1) },
+    { name: 'quader-worker-downloads-5c7d9f8b64-m2k9t', node: 'prod1-k8s-w2', pool: 'downloads', state: 'ready', bytesPerSecond: 3_412_000, downloads: 2, queues: slots([2, 0, 0, 0], 1).slice(0, 1) },
   ],
 };
 

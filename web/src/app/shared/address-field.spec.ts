@@ -29,8 +29,8 @@ const LONG = 'https://quader.example.net/' + 'a'.repeat(274);
 
 describe('Address field', () => {
   it.each([
-    'https://quader.k8s-main.wds18.de/api/npm/npm-internal/',
-    'quader.k8s-main.wds18.de/docker-hub-remote',
+    'https://quader.teams.example.com/api/npm/npm-internal/',
+    'quader.teams.example.com/docker-hub-remote',
     LONG,
   ])('R-UI-065 shows the full address %#, read-only, with an accessible name and no ellipsis', async (address) => {
     const { root, input } = await render(address);

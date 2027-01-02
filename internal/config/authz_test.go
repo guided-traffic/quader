@@ -16,7 +16,7 @@ func TestR_AUTHZ_010_RoleBindingsFromTheConfiguration(t *testing.T) {
 		l, err := loadRoleBindings(t, `authz:
   role_bindings:
     - role: admin
-      group: gh-wds18-k8s-main-admins
+      group: gh-example-platform-admins
     - role: auditor
       user: alice@example.com
     - role: auditor
@@ -27,7 +27,7 @@ func TestR_AUTHZ_010_RoleBindingsFromTheConfiguration(t *testing.T) {
 		}
 		got := l.Config.Authz.RoleBindings
 		want := []AuthzRoleBinding{
-			{Role: "admin", Group: "gh-wds18-k8s-main-admins"},
+			{Role: "admin", Group: "gh-example-platform-admins"},
 			{Role: "auditor", User: "alice@example.com"},
 			{Role: "auditor", ServiceAccount: "audit-bot"},
 		}
@@ -40,7 +40,7 @@ func TestR_AUTHZ_010_RoleBindingsFromTheConfiguration(t *testing.T) {
 			}
 		}
 		refs := []string{got[0].Reference(), got[1].Reference(), got[2].Reference()}
-		if strings.Join(refs, " ") != "group:gh-wds18-k8s-main-admins user:alice@example.com sa:audit-bot" {
+		if strings.Join(refs, " ") != "group:gh-example-platform-admins user:alice@example.com sa:audit-bot" {
 			t.Fatalf("references %v", refs)
 		}
 		if l.Sources["authz.role_bindings"].Kind != "file" {
