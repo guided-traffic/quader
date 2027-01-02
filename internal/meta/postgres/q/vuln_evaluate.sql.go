@@ -1603,14 +1603,21 @@ func (q *Queries) VulnRecentFindingEvents(ctx context.Context, arg VulnRecentFin
 }
 
 const vulnRefreshFinding = `-- name: VulnRefreshFinding :exec
-UPDATE vuln_finding
+UPDATE vuln_finding f
    SET kind = $1::text, severity = $2::text, severity_rank = $3::smallint,
        cvss_score = NULLIF($4::float8, -1)::numeric(3,1), known_exploited = $5::boolean,
        fix_available = $6::boolean, fixed_versions = $7::text[],
        advisory_modified = to_timestamp($8::bigint / 1000000.0),
-       package_id = NULLIF($9::bigint, 0), version_id = NULLIF($10::bigint, 0),
-       revision = revision + 1
- WHERE id = $11::text::uuid
+       package_id = CASE WHEN $9::bigint = 0
+                         OR (f.revision = $10::bigint
+                            AND EXISTS (SELECT 1 FROM package_versions n WHERE n.id = $9::bigint AND n.trashed_at IS NULL))
+                         THEN NULLIF($11::bigint, 0) ELSE f.package_id END,
+       version_id = CASE WHEN $9::bigint = 0
+                         OR (f.revision = $10::bigint
+                            AND EXISTS (SELECT 1 FROM package_versions n WHERE n.id = $9::bigint AND n.trashed_at IS NULL))
+                         THEN NULLIF($9::bigint, 0) ELSE f.version_id END,
+       revision = f.revision + 1
+ WHERE f.id = $12::text::uuid
 `
 
 type VulnRefreshFindingParams struct {
@@ -1622,13 +1629,15 @@ type VulnRefreshFindingParams struct {
 	FixAvailable       bool
 	FixedVersions      []string
 	AdvisoryModifiedUs int64
-	PackageID          int64
 	VersionID          int64
+	ReadRevision       int64
+	PackageID          int64
 	ID                 string
 }
 
 // The facts of the advisory as the evaluation last saw them, and the version the finding points to now (a version fetched
-// again is a new row). The status is not touched.
+// again is a new row). The link moves only to a version that is stored, and only while the finding carries the revision the caller
+// read: a finding another transaction wrote meanwhile keeps its link. Without a version the link is cleared. The status is not touched.
 func (q *Queries) VulnRefreshFinding(ctx context.Context, arg VulnRefreshFindingParams) error {
 	_, err := q.db.Exec(ctx, vulnRefreshFinding,
 		arg.Kind,
@@ -1639,8 +1648,9 @@ func (q *Queries) VulnRefreshFinding(ctx context.Context, arg VulnRefreshFinding
 		arg.FixAvailable,
 		arg.FixedVersions,
 		arg.AdvisoryModifiedUs,
-		arg.PackageID,
 		arg.VersionID,
+		arg.ReadRevision,
+		arg.PackageID,
 		arg.ID,
 	)
 	return err

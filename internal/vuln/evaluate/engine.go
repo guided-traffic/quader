@@ -805,7 +805,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 		if err != nil {
 			return err
 		}
-		if err := r.ev.RefreshFinding(ctx, f.ID, nf); err != nil {
+		if err := r.ev.RefreshFinding(ctx, f.ID, f.Revision, nf); err != nil {
 			return err
 		}
 		r.wrote(v.RepoID)
@@ -828,7 +828,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 			if err != nil {
 				return err
 			}
-			if err := r.ev.RefreshFinding(ctx, f.ID, nf); err != nil {
+			if err := r.ev.RefreshFinding(ctx, f.ID, f.Revision, nf); err != nil {
 				return err
 			}
 			r.wrote(v.RepoID)
@@ -846,7 +846,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 		return r.ev.TouchModified(ctx, f.ID, m.ModifiedUs)
 	}
 	if len(changed) > 0 || pointsElsewhere {
-		if err := r.ev.RefreshFinding(ctx, f.ID, nf); err != nil {
+		if err := r.ev.RefreshFinding(ctx, f.ID, f.Revision, nf); err != nil {
 			return err
 		}
 		r.wrote(v.RepoID)

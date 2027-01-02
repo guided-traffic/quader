@@ -16654,3 +16654,13 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `virtual` | three deletes that are refused, in two tests that are there | 0.1 s | none | the `integration` leg the same |
 
 With 25 formats the same: the refusals are every format's.
+
+## 1136. What the cases of a job beside a removal or a publish of its version add (SRF-FINDINGRACE-2, 2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnfindings` | `TestR_VULN_011_TheLinkOfAFindingMovesOnlyToAStoredVersion`, four cases on one stack | 2 s, 0.8 s of it past the stack | two wheels of a few hundred bytes, three version rows | the `integration` leg 2 s |
+
+With 25 formats the same: one statement moves the link for every format.

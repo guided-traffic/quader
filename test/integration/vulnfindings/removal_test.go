@@ -4,6 +4,7 @@ package vulnfindings
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,6 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/guided-traffic/quader/internal/formats/pypi"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/vuln"
@@ -185,6 +189,154 @@ func TestR_VULN_011_AFindingDetectedAgainWhileItsVersionIsDeletedEndsResolved(t 
 	})
 }
 
+// TestR_VULN_011_TheLinkOfAFindingMovesOnlyToAStoredVersion: a job whose version goes to the trash can and is published again while it runs
+// leaves the finding with the stored version, whose download stays blocked, also once the older row is purged. So does a refresh that waits
+// for the transaction that replaces the row or brings an older one back. Data: two wheels of a few hundred bytes, four advisory rows, three
+// version rows.
+func TestR_VULN_011_TheLinkOfAFindingMovesOnlyToAStoredVersion(t *testing.T) {
+	const repo = "pypi-local"
+	e := newEnvSeeded(t, func(st *testenv.Stack) {
+		st.Repository(repo, "local", "pypi", `{"local":{"autoClaim":false}}`)
+	}, "all")
+	e.setComplete("PyPI", true)
+	rows := func(e *env, name string) string {
+		return e.st.Text(`SELECT f.status || CASE WHEN v.id IS NULL THEN ', no row' WHEN v.trashed_at IS NULL THEN ', the stored row' ELSE ', a row in the trash can' END
+			FROM vuln_finding f LEFT JOIN package_versions v ON v.id = f.version_id WHERE f.package_name = $1`, name)
+	}
+
+	for _, c := range []struct{ when, name, advisory, trashedAt, publishedAt string }{
+		{"the finding read before the publish", "acme-before", "GHSA-aaaa-aaaa-0543", "VulnFindingsOfRepoNames", "VulnAffectedForNames"},
+		{"the finding read after the publish", "acme-after", "GHSA-aaaa-aaaa-0544", "VulnFindingsOfRepoNames", "VulnFindingsOfRepoNames"},
+	} {
+		t.Run("R_VULN_011 a job beside a publish, "+c.when, func(t *testing.T) {
+			e := e.at(t)
+			e.addAdvisory("PyPI", c.advisory, "", "vulnerability", "high")
+			e.addAffected("PyPI", c.advisory, 0, c.name, everyVersionRange, nil, true, nil)
+			e.uploadWheel(repo, c.name, "1.0.1", "")
+			e.triage(repo, c.name, "1.0.1", "confirmed", "blocked")
+			file := "packages/" + c.name + "/" + strings.ReplaceAll(c.name, "-", "_") + "-1.0.1-py3-none-any.whl"
+			blocked := func(when string) {
+				t.Helper()
+				if got := rows(e, c.name); got != "blocked, the stored row" {
+					t.Errorf("%s the finding is %q, want blocked, the stored row", when, got)
+				}
+				a := e.st.Do(e.rep, http.MethodGet, "/api/pypi/it/"+repo+"/"+file, e.adm, nil)
+				if a.Status != http.StatusForbidden || !strings.Contains(string(a.Body), "vulnerability_blocked") {
+					t.Errorf("%s the download answers %d, want 403 vulnerability_blocked", when, a.Status)
+				}
+			}
+			tr := &atStatement{}
+			tr.before(c.trashedAt, func() {
+				if a := e.st.Do(e.rep, http.MethodDelete, "/files/it/"+repo+"/"+file, e.adm, nil); a.Status != http.StatusNoContent {
+					t.Errorf("the deletion of the wheel: %d %s", a.Status, a.Body)
+				}
+			})
+			tr.before(c.publishedAt, func() { e.uploadWheel(repo, c.name, "1.0.1", "") })
+			svc, _ := e.serviceDB(evaluate.Options{Ecosystems: []evaluate.Ecosystem{{Name: "PyPI", Formats: []string{"pypi"}, Adapter: pypi.New()}}}, tr)
+			args, err := json.Marshal(vuln.RescanArgs{Repository: repo, RepositoryID: e.st.Number(`SELECT id FROM repositories WHERE key = $1`, repo)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := svc.RunRescan(t.Context(), &fakeRun{}, args); err != nil {
+				t.Fatal(err)
+			}
+			if left := tr.left(); left != 0 {
+				t.Fatalf("%d of the steps beside the job did not run", left)
+			}
+			blocked("after the job")
+			operation := e.st.Text(`SELECT i.trash_operation::text FROM items i JOIN repositories r ON r.id = i.repo_id
+				WHERE r.key = $1 AND i.path = $2 AND i.trashed_at IS NOT NULL`, repo, file)
+			if a := e.st.Do(e.rep, http.MethodDelete, "/api/v1/trash-can/items?operationId="+operation, e.adm, nil); a.Status != http.StatusNoContent {
+				t.Fatalf("the purge: %d %s", a.Status, a.Body)
+			}
+			blocked("after the purge of the older row")
+		})
+	}
+
+	for _, c := range []struct{ by, name, advisory, stored string }{
+		{
+			"publish", "quader-test-replaced", "GHSA-aaaa-aaaa-0545",
+			`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease)
+				SELECT package_id, version, display_version, sort_key, prerelease FROM package_versions WHERE id = $1 RETURNING id`,
+		},
+		{
+			"restore of an older row", "quader-test-brought-back", "GHSA-aaaa-aaaa-0547",
+			`UPDATE package_versions v SET trashed_at = NULL FROM package_versions x WHERE x.id = $1 AND v.package_id = x.package_id AND v.id <> x.id RETURNING v.id`,
+		},
+	} {
+		t.Run("R_VULN_011 a refresh that waits for a "+c.by, func(t *testing.T) {
+			e := e.at(t)
+			_, db := e.serviceDB(evaluate.Options{}, nil)
+			e.addVersion("npm-vendor", c.name, "1.0.0")
+			e.addAdvisory("npm", c.advisory, "", "vulnerability", "high")
+			e.addAffected("npm", c.advisory, 0, c.name, everyVersionRange, nil, true, nil)
+			if c.by != "publish" {
+				e.st.Exec(`UPDATE package_versions v SET trashed_at = now() FROM packages p WHERE p.id = v.package_id AND p.name = $1`, c.name)
+				e.addVersion("npm-vendor", c.name, "1.0.0")
+			}
+			e.rescan("npm-vendor")
+			const of = ` FROM vuln_finding WHERE package_name = $1`
+			id, linked, pkg := e.st.Text(`SELECT id::text`+of, c.name), e.st.Number(`SELECT version_id`+of, c.name), e.st.Number(`SELECT package_id`+of, c.name)
+			read := e.st.Number(`SELECT revision`+of, c.name)
+			e.whileOpenTx(db, func(ctx context.Context, tx meta.Tx) error {
+				raw, _ := postgres.Unwrap(tx)
+				if _, err := raw.Exec(ctx, `UPDATE package_versions SET trashed_at = now() WHERE id = $1`, linked); err != nil {
+					return err
+				}
+				_, err := raw.Exec(ctx, `WITH s AS (`+c.stored+`) UPDATE vuln_finding SET version_id = (SELECT id FROM s), revision = revision + 1
+					WHERE id = $2::text::uuid`, linked, id)
+				return err
+			}, `-- name: VulnRefreshFinding :`, func() {
+				if err := db.InTx(context.Background(), func(tx meta.Tx) error {
+					ev, err := store.EvalOf(tx)
+					if err != nil {
+						return err
+					}
+					return ev.RefreshFinding(context.Background(), id, read, store.NewFinding{Kind: "vulnerability", Severity: "critical", CVSS: store.NoScore, PackageID: pkg, VersionID: linked})
+				}); err != nil {
+					t.Error(err)
+				}
+			})
+			if got := rows(e, c.name); got != "needs_triage, the stored row" {
+				t.Errorf("the finding is %q, want needs_triage, the stored row", got)
+			}
+			if got := e.st.Text(`SELECT severity`+of, c.name); got != "critical" {
+				t.Errorf("the finding's severity is %q, want the refresh's critical", got)
+			}
+		})
+	}
+}
+
+// atStatement is a tracer that runs steps before the traced pool sends a statement for the first time.
+type atStatement struct {
+	steps []struct {
+		statement string
+		step      func()
+	}
+}
+
+// before adds a step to run before the named statement, after the steps added for it earlier.
+func (a *atStatement) before(statement string, step func()) {
+	a.steps = append(a.steps, struct {
+		statement string
+		step      func()
+	}{"-- name: " + statement + " :", step})
+}
+
+// left is the number of steps that have not run.
+func (a *atStatement) left() int { return len(a.steps) }
+
+func (a *atStatement) TraceQueryStart(ctx context.Context, _ *pgx.Conn, d pgx.TraceQueryStartData) context.Context {
+	for len(a.steps) > 0 && strings.Contains(d.SQL, a.steps[0].statement) {
+		step := a.steps[0].step
+		a.steps = a.steps[1:]
+		step()
+	}
+	return ctx
+}
+
+func (*atStatement) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
 // lockPackage takes the row of a version's package, which a removal holds before it writes the version.
 const lockPackage = `SELECT id FROM packages WHERE id = (SELECT package_id FROM package_versions WHERE id = $1) FOR UPDATE`
 
@@ -192,14 +344,22 @@ const lockPackage = `SELECT id FROM packages WHERE id = (SELECT package_id FROM 
 // waits for it: the removal's, whatever job of the replica waits beside it.
 func (e *env) whileOpen(db *postgres.DB, evaluation func(context.Context, *store.Eval) error, statement string, removal func()) {
 	e.t.Helper()
-	ctx, done := e.t.Context(), make(chan struct{})
-	started := false
-	if err := db.InTx(ctx, func(tx meta.Tx) error {
+	e.whileOpenTx(db, func(ctx context.Context, tx meta.Tx) error {
 		ev, err := store.EvalOf(tx)
 		if err != nil {
 			return err
 		}
-		if err := evaluation(ctx, ev); err != nil {
+		return evaluation(ctx, ev)
+	}, statement, removal)
+}
+
+// whileOpenTx is whileOpen for a transaction that writes other rows than findings: beside runs beside it, and waits at the statement.
+func (e *env) whileOpenTx(db *postgres.DB, write func(context.Context, meta.Tx) error, statement string, beside func()) {
+	e.t.Helper()
+	ctx, done := e.t.Context(), make(chan struct{})
+	started := false
+	if err := db.InTx(ctx, func(tx meta.Tx) error {
+		if err := write(ctx, tx); err != nil {
 			return err
 		}
 		raw, _ := postgres.Unwrap(tx)
@@ -211,8 +371,8 @@ func (e *env) whileOpen(db *postgres.DB, evaluation func(context.Context, *store
 			return errors.New("the transaction ran a second time")
 		}
 		started = true
-		go func() { defer close(done); removal() }()
-		testenv.WaitFor(e.t, "the removal waits for the evaluation at "+statement, 20*time.Second, func() bool {
+		go func() { defer close(done); beside() }()
+		testenv.WaitFor(e.t, "the other transaction waits at "+statement, 20*time.Second, func() bool {
 			return e.st.Number(`SELECT count(*) FROM pg_stat_activity WHERE $1::bigint = ANY(pg_blocking_pids(pid)) AND strpos(query, $2) > 0`, pid, statement) > 0
 		})
 		return nil
