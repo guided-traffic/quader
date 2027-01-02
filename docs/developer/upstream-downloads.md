@@ -60,7 +60,7 @@ R-UI-212), which read the schemas named below through `web/src/app/api/upstream-
    the counted reader sits under the size limit and the charge of the download limits, so the bytes are those read before the spool.
 4. **A file ends.** `endDownload` maps the fetch's result: `stored` is `completed` (a duplicate flight that found it stored too); a fetch
    whose context ended (a pre-emption, a cancelled job, the shutdown) or that reports `ErrPreempted` is `cancelled`; every other result is
-   `failed` with `Describe`'s class and code; an empty result (the body went to its client unstored) is `failed` with the class `storage`
+   `failed` with the whole failure of `Describe` (class, code, step, side, sentence), bounded by `Fit`; an empty result (the body went to its client unstored) is `failed` with the class `storage`
    and the code `object_store_unavailable`. The file leaves the unit's running set; its bytes stay the unit's.
 5. **The unit ends** when no file of it runs, no hold holds it and, for an open unit, `proxy.UnitLinger` (5 s) passed since its last
    file (the publication's snapshot ends those). Its outcome is the run's failure if the run failed it, else failed by the newest attempt

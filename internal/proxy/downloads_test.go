@@ -178,6 +178,9 @@ func TestR_OPS_049_TheEngineReportsEachArtifactBody(t *testing.T) {
 			if outcome != c.outcome || (f == nil) != (c.class == "") || (f != nil && (f.Class != c.class || f.Code != c.code)) {
 				t.Errorf("%s: %s %+v", c.name, outcome, f)
 			}
+			if f != nil && (f.Step == "" || f.Detail == "" || f.Side == "") {
+				t.Errorf("%s: the failure keeps no step, detail or side, which the page Downloads says (R-CUR-034): %+v", c.name, f)
+			}
 		}
 	})
 }

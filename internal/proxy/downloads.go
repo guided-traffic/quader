@@ -207,7 +207,8 @@ func endDownload(ctx context.Context, d Download, res flightResult) {
 
 // downloadOutcome maps the result of an artifact's fetch to the outcome of its download (R-OPS-049): stored (also by a duplicate flight)
 // or passed through whole to its client (R-REPO-044) is completed; a fetch whose context ended before its result, a pre-emption or its
-// replica's shutdown is cancelled; every other result failed, with the failure's class and code of R-CUR-011. A body that went to its client unstored because the object store was unavailable failed
+// replica's shutdown is cancelled; every other result failed, with the whole failure of R-CUR-034: its step, side and sentence are what
+// the overview says of it. A body that went to its client unstored because the object store was unavailable failed
 // with the class storage.
 func downloadOutcome(ctx context.Context, res flightResult) (string, *remotecuration.Failure) {
 	switch {
@@ -224,5 +225,6 @@ func downloadOutcome(ctx context.Context, res flightResult) (string, *remotecura
 		err = errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, "The object store is unavailable; the artifact went to its client unstored.")
 	}
 	d := Describe(ctx, err)
-	return DownloadFailed, &remotecuration.Failure{Class: d.Class, Code: d.Code}
+	d.Fit() // what the row of a finished download keeps is bounded (R-CUR-035)
+	return DownloadFailed, &d
 }

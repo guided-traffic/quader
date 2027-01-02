@@ -1183,7 +1183,7 @@ once.
 - **The outcome of a finished download** ([Q-OPS-432](#q-ops-432--the-outcome-of-a-download-is-its-files-the-runs-failure-decides-before-them-and-cached-files-are-no-files)),
   from the newest attempt of each of its files: `completed` when every file was stored (or a duplicate flight found it stored,
   R-REPO-026); `failed` when the queue row's run failed (`DownloadHold.Fail`, its failure's class, code and file) or a file failed, with
-  that file's class and code of R-CUR-011 (`proxy.Describe`: the body broke off, the size limit, the integrity check, the format's
+  that file's failure of R-CUR-011 with its step, side and sentence (`proxy.Describe`: the body broke off, the size limit, the integrity check, the format's
   inspection, the store, or the object store was unavailable and the body went to its client unstored, class `storage`, code
   `object_store_unavailable`) and its path (the failure's `file`); the failure is kept in the queue's form of
   [remote-curation.md](remote-curation.md) R-CUR-036 without what the upstream wrote
