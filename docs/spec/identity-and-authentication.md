@@ -2352,7 +2352,7 @@ Priority: **MVP** · Covers: TOK-002, TOK-004, TOK-006
 | Personal access token (PAT) | `qdr_pat_` | user | the user (UI, API, npm web login, device login) |
 | Service-account token (SAT) | `qdr_sat_` | service account; each SAT is a secret of one technical token (R-AUTH-045), which the UI and the API name a technical token | administrators, Owners of the account's project, owners (P1), `quader admin` |
 | CI token (CIT) | `qdr_cit_` | CI identity mapping | the CI exchange only ([ci-federation.md](ci-federation.md)) |
-| Bastion token (BST) | `qdr_bst_` | Bastion registration (principal kind `bastion`) | holders of `endpoints:write`, `quader admin bastion token create`; accepted only by the Bastion interface ([bastion.md](bastion.md) R-BAS-004, R-BAS-005; phase 5b) |
+| Bastion token (BST) | `qdr_bst_` | Bastion registration (principal kind `bastion`) | holders of `endpoints:write`, `quader admin bastion token create`; accepted only by the Bastion interface ([bastion.md](bastion.md) R-BAS-004, R-BAS-005) |
 | Link to a stored file (LNK) | `qdr_lnk_` | none: the link subject of one file | whoever may read the file and deploy to its path; read only from the path of `/files/-/<link>/<name>`, an unknown token in a header ([storage.md](storage.md) R-STOR-112, R-STOR-113); shown again from its sealed copy ([Q-STOR-535](storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)), the one exception to "exactly once" below |
 
 **Format.** The format is exact, so independent implementations and secret scanners agree:
@@ -2367,7 +2367,7 @@ token    = body + checksum                                         // always 57 
 - The alphabet is `0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz`, most
   significant digit first, left-padded with `0`. 43 base62 digits hold 256 bits; 6 digits hold
   32 bits.
-- The scanner pattern is `\bqdr_(?:pat|sat|cit|bst|lnk)_[0-9A-Za-z]{49}\b`; `bst` joins with the Bastion token (phase 5b),
+- The scanner pattern is `\bqdr_(?:pat|sat|cit|bst|lnk)_[0-9A-Za-z]{49}\b`; `bst` is the Bastion token's,
   whose row widens the `type` check of `api_token` in the same change; `lnk` with the links to a stored file, kept in `file_link`.
 - The test vector of a link, 32 zero bytes as `random`: `qdr_lnk_000000000000000000000000000000000000000000005aUGf`, CRC-32
   `04ec09b1`, SHA-256 `4a6d5eed980749a1ed6cc8df2079e6095f1d40b081bcd5b16387d3640516c0bf`.
@@ -2876,7 +2876,7 @@ used for monitoring and audit tokens:
 | `audit:read` | Read audit events ([operations-and-observability.md](operations-and-observability.md)) |
 | `repositories:read-config` | Read repository configurations ([repositories-and-proxy.md](repositories-and-proxy.md)) |
 | `content:metadata-read` | Read the metadata of every repository the repository part of the scope admits (package lists, versions, the format's documents, search, the package pages), never an artifact; held by `auditor` and `admin` ([authorization.md](authorization.md) R-AUTHZ-011, R-AUTHZ-013, Q-AUTHZ-172) |
-| `vulnerabilities:triage` | From M4b: change the status of vulnerability findings; the token also needs `read` on the finding's repository, so a scope with this item alone reads and changes no finding ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013, R-VULN-019) |
+| `vulnerabilities:triage` | Change the status of vulnerability findings; the token also needs `read` on the finding's repository, so a scope with this item alone reads and changes no finding ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013, R-VULN-019) |
 | `usage:read` | Read the usage overview, a subject's detail and its export ([usage-and-limits.md](usage-and-limits.md) R-LIM-034; [authorization.md](authorization.md) R-AUTHZ-040) |
 | `limits:read` | Read profiles, rules, ceilings, the mode, project maxima and blocks ([usage-and-limits.md](usage-and-limits.md) R-LIM-031 to R-LIM-035) |
 
@@ -5822,8 +5822,8 @@ tokens only with an algorithm outside the list, or if Quader needs JWE.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-R-AUTH-006 step 10 put user resolution, group sync and the session into one transaction. The seam between the login (WP1.1) and
-the identity packages (WP1.2) is `principal.Provisioner.SignIn(ctx, claims)`, which owns its tables and its `user.*` events and
+R-AUTH-006 step 10 put user resolution, group sync and the session into one transaction. The seam between the login and
+the identity packages is `principal.Provisioner.SignIn(ctx, claims)`, which owns its tables and its `user.*` events and
 runs its own transaction.
 
 | Option | What it means | For | Against |
@@ -6767,7 +6767,7 @@ Context: Q-AUTHZ-175 refuses a project service account as a group member (422 `p
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: Q-AUTHZ-177 bounds a token a project administrator issues by the installation's maximum for service-account tokens, and Q-AUTH-190 keeps the rotation from the delegate. The security audit of phase 5a found that the create still passed `selfRotatable`: the token service did not refuse it, and `POST /tokens/current/rotate` gives each successor the original lifetime (R-AUTH-030), so the partner holding the token renews it for as long as it keeps rotating, beyond any end the project administrator set and without the switch `managePolicies`.
+Context: Q-AUTHZ-177 bounds a token a project administrator issues by the installation's maximum for service-account tokens, and Q-AUTH-190 keeps the rotation from the delegate. A create that passes `selfRotatable` needs an answer of its own: `POST /tokens/current/rotate` gives each successor the original lifetime (R-AUTH-030), so a partner holding such a token would renew it for as long as it keeps rotating, beyond any end the project administrator set and without the switch `managePolicies`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7886,7 +7886,7 @@ Status: **Decided by the development agent** (W25 plan, 2026-12-06, and the buil
 
 ### Q-AUTH-640 · npm's login routes are identity routes of the format: the repository must exist, and no right on it is checked
 
-Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 npm sends its login start, its legacy login and its logout to the registry URL, so the routes lie below the format's prefix, where the
 dispatcher decides the route's action on the repository before any handler runs. A caller who logs in holds no right yet, and the
@@ -7906,7 +7906,7 @@ none up, and its approval does (Q-AUTH-8180).
 
 ### Q-AUTH-641 · npm's login mints the approver's rights and offers "only this registry"
 
-Status: **Decided by the development agent** (planner's P9, W-ID plan, 2026-12-06); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -7920,7 +7920,7 @@ approver names another.
 
 ### Q-AUTH-642 · The device page addresses a login by a public ID the typed user code issues
 
-Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 Only hashes of a login's public ID are stored, so the server cannot hand a device login's ID to the page that types its code.
 `POST /api/v1/auth/device/verify` therefore issues a new public ID for the pending login of the code and answers it with the record;
@@ -7932,7 +7932,7 @@ who looks at the terminal unless the code was passed on (H-15).
 
 ### Q-AUTH-643 · The approval checks the token's creation, and a failure at the poll ends the client's wait
 
-Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 The token is minted at the poll, in the transaction that consumes the approval. The approval runs every check of a token creation
 that needs no transaction (scope, lifetime, `auth.tokens.pat.allowed_groups`) and refuses the approval with that problem, so the page
@@ -7943,7 +7943,7 @@ gets a 4xx, which ends its wait, the device the problem of the failure (a 4xx or
 
 ### Q-AUTH-644 · The approval API takes a UI session only
 
-Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 The token an approval mints belongs to the person in the browser. A personal access token approving a login would mint a second
 token from the first without the derivation rule of R-AUTH-027 and without a recent sign-in. The record, the verification and both
@@ -7954,7 +7954,7 @@ the decisions also need a recent sign-in (R-API-007). The local administrator, w
 
 ### Q-AUTH-645 · A refused legacy password counts as a refused credential
 
-Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 npm's legacy login validates a token that arrives in a body, so it would otherwise be a way to try well-formed fake tokens against
 PostgreSQL that the failed-credential throttle does not see. The authentication stage decides the password as a presented credential, with
@@ -7965,7 +7965,7 @@ gets 429 for a password the caches do not know.
 
 ### Q-AUTH-646 · An unknown or collected device code answers invalid_grant
 
-Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 RFC 8628 §3.5 names `expired_token` for an expired device code and leaves an unknown one to RFC 6749's `invalid_grant`. A login row
 outlives its expiry until the cleanup deletes it (R-AUTH-043): while it exists the poll answers `expired_token`, afterwards, and for a
@@ -7975,7 +7975,7 @@ device code that never existed or whose token was collected, `invalid_grant`. Ev
 
 ### Q-AUTH-647 · The token's lifetime is capped by the personal token maximum at the offer and at the mint
 
-Status: **Decided by the development agent** (W-ID-A, 2026-12-06); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 `auth.cli_login.token_ttl` (30 days) is offered unless the effective personal token maximum (R-AUTH-026, R-AUTH-040) is shorter; the
 record says when it cut the offer (`ttlCapped`). The approver may choose at least 60 seconds and at most the offer. At the mint the
@@ -7985,7 +7985,7 @@ decided lifetime is capped again by the maximum then in force, so a maximum lowe
 
 ### Q-AUTH-660 · The SCIM connector is a marked service account without any role
 
-Status: **Decided by the development agent** (W-ID plan P2, 2026-12-06, and the build); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 R-AUTH-039 bound the connector account to "the administrator role or the narrower identity role" with the scope
 `identities:read`/`identities:write`. There is no identity role (R-AUTHZ-010), and a token of `identities:*` never holds `roles:write`,
@@ -8007,7 +8007,7 @@ membership, no policy entry and no technical token; otherwise the run stops and 
 
 ### Q-AUTH-661 · The connector's token is declared in the values or issued on the settings page
 
-Status: **Decided by the development agent** (W-ID plan P1, 2026-12-06, and the build); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8026,7 +8026,7 @@ service-account maximum, and a second issue revokes the first with reason `rotat
 
 ### Q-AUTH-662 · SCIM adopts an existing user at its first write, never a group
 
-Status: **Decided by the development agent** (W-ID plan P3, 2026-12-06, and the build); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8060,7 +8060,7 @@ holds the user as active, sends none. The enable passes when `disabledReason` is
 
 ### Q-AUTH-664 · The link rule defaults to the username
 
-Status: **Decided by the development agent** (W-ID plan P5, 2026-12-06, and the build); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|

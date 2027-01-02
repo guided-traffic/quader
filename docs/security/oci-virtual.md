@@ -1,6 +1,6 @@
 # OCI virtual repositories
 
-Status: built (T-16, WP9): the virtual class of the OCI format (R-OCI-027, R-OCI-028): a pull through an address that combines local and remote repositories, the
+Status: built: the virtual class of the OCI format (R-OCI-027, R-OCI-028): a pull through an address that combines local and remote repositories, the
 lists as unions, and a push that is executed on the deployment target. The routing of virtual repositories (patterns, claims, pin rules) is on
 [repository-model.md](repository-model.md), the decision point and the token scope on [permissions.md](permissions.md) and
 [tokens-and-credentials.md](tokens-and-credentials.md), the exposure rules on [endpoints-and-exposure.md](endpoints-and-exposure.md), what a remote member's

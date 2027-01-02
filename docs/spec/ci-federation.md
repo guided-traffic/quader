@@ -4726,7 +4726,7 @@ The rows `auth.ci_exchange_denied` and `identity_mapping.*` of the event table i
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the end-to-end tests of M4 run the issuer double (`test/oidcstub`) as a pod and need to mint tokens, rotate
+Context: the end-to-end tests run the issuer double (`test/oidcstub`) as a pod and need to mint tokens, rotate
 keys, switch faults and read counters from outside (R-CI-003 and R-CI-004 acceptance criteria). One of the faults is
 "the issuer is unreachable"; another counts requests and asserts that there were none.
 
@@ -6963,7 +6963,7 @@ Context: the stage TLS names the file of the trust store whose root verified the
 
 ### Q-CI-148 · A CI mapping's propagation is checked per change, its p99 in the nightly run
 
-Status: **Decided by the development agent on 2026-12-19** (CI-TAIL) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the owner objects.
 
 Context: `TestR_CI_009_ACachedMappingSetFollowsTheChangeAreaOnEveryReplica` failed in Test and Release 50533314769 (`integration
 (shard d)`) without Valkey: the p99 of 12 trials, which is the slowest of them, took 1.503 s against `cluster.epoch_poll_interval`

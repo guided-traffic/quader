@@ -1,7 +1,7 @@
 # Isolation and coordination
 
 Status: built: the role split of the replicas, the leases on the lease pool, the fence of singleton writes, the change log that
-every replica polls, the replica registry (M0), and the mirror's yield signal (phase 6b). What separates repositories, projects and
+every replica polls, the replica registry, and the mirror's yield signal. What separates repositories, projects and
 endpoints from each other is on [repository-model.md](repository-model.md), [permissions.md](permissions.md),
 [delegated-administration.md](delegated-administration.md) and [endpoints-and-exposure.md](endpoints-and-exposure.md).
 

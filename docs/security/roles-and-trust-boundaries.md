@@ -2,7 +2,7 @@
 
 Status: built. The roles `api` and `packages` are built in the binary (Q-ARCH-294, Q-ARCH-300 to Q-ARCH-303) and tested on the integration stack
 (`test/integration/roles`); the chart renders neither `web` nor `all`. The listeners,
-the client-address rule, the trace trust rule and the Valkey data path date from M0; how a principal is authenticated is on
+the client-address rule, the trace trust rule and the Valkey data path are built; how a principal is authenticated is on
 [login-and-sessions.md](login-and-sessions.md) and [tokens-and-credentials.md](tokens-and-credentials.md), what it may do on
 [permissions.md](permissions.md).
 

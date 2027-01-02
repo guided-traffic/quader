@@ -1,7 +1,7 @@
 # Endpoints and exposure
 
-Status: implemented in M1 for the credential rules of an endpoint, endpoint-bound tokens, exposure rules as the ceiling of
-the decision point, the rate-limit class of an endpoint and the operations that manage exposure rules. M2 adds the package
+Status: built for the credential rules of an endpoint, endpoint-bound tokens, exposure rules as the ceiling of
+the decision point, the rate-limit class of an endpoint and the operations that manage exposure rules, and for the package
 formats on an endpoint: the filter of npm's local documents, member names in the virtual engine and the cache-fill policy in
 the remote and virtual engines; npm's and NuGet's local, remote and virtual documents are filtered too. A restore replays the
 journaled exposure changes ([journal_replay_exposure.go](../../internal/authz/journal_replay_exposure.go)): a deleted rule is deleted

@@ -81,7 +81,7 @@ Decisions this page takes:
 | Who may publish a new name under a team's prefix? | Every holder of `deploy` on it, unless a reservation of the repository covers the name: a manual claim with owners. Then its owners or a holder of `manage`, and the name belongs to the reservation's owners (Q-AUTHZ-344). | R-AUTHZ-018, R-REPO-023 |
 | Whom does a writing CI inline grant make the owner? | The job's GitLab project (`bind_project`), unless the grant says `"ownership": "none"` (Q-AUTHZ-6). | R-AUTHZ-014 |
 | Which reads are audited by default? | Refused reads only; allowed reads with `authz.audit.reads: all` (Q-AUTHZ-5). | R-AUTHZ-029 |
-| Projects for delegated administration | MVP (beta phase 5a): every repository belongs to exactly one project and is addressed inside it; users and groups are members with the roles Reader, Developer, Maintainer and Owner; a project's policies, service accounts and CI mappings are named within it (Q-AUTHZ-206 to Q-AUTHZ-209, Q-REPO-212). Environments and sharing stay P2; CI delegations per issuer stay P1 (Q-AUTHZ-7). | R-AUTHZ-026 |
+| Projects for delegated administration | MVP: every repository belongs to exactly one project and is addressed inside it; users and groups are members with the roles Reader, Developer, Maintainer and Owner; a project's policies, service accounts and CI mappings are named within it (Q-AUTHZ-206 to Q-AUTHZ-209, Q-REPO-212). Environments and sharing stay P2; CI delegations per issuer stay P1 (Q-AUTHZ-7). | R-AUTHZ-026 |
 | How do n replicas learn of a permission change? | Through the `authz` change area of [architecture.md](architecture.md) R-ARCH-018: the change log in PostgreSQL carries correctness, a Valkey message only starts the rebuild sooner. Valkey never holds a grant or a decision (Q-AUTHZ-11). | R-AUTHZ-028 |
 | How long can a removed grant still work? | Typically 100 ms plus one index build; at most `cluster.epoch_poll_interval` plus 1 s on a replica whose change-log poll works, with or without Valkey; never longer than `authz.cache.max_staleness` (10 s) plus one build on any replica. A replica that cannot confirm its index waits like a request waits for the database, then answers 503 (Q-AUTHZ-13). | R-AUTHZ-028 |
 | Can a client see its own permission change on whichever replica answers next? | Yes, by sending `Quader-Authz-Min-Epoch` with the epoch its write returned (Q-AUTHZ-12). | R-AUTHZ-032 |
@@ -148,7 +148,7 @@ Principal kinds and their reference syntax in this page's API:
 | Group | `group:<name>` | [identity-and-authentication.md](identity-and-authentication.md) (R-AUTH-018) |
 | Service account | `sa:<name>` for an account of no project, `sa:<projectKey>/<name>` for a project's | [identity-and-authentication.md](identity-and-authentication.md) (R-AUTH-020); a name is unique within its project or among the accounts of no project (Q-AUTHZ-209) |
 | CI identity mapping | `ci:<issuer>/<mapping>` for the system tier, `ci:<issuer>/<projectKey>/<mapping>` for a project's tier | [ci-federation.md](ci-federation.md) (R-CI-009); mapping names are unique per CI issuer and tier only, hence the issuer and the project ([Q-AUTHZ-214](#q-authz-214--a-projects-ci-mappings-are-named-within-the-project-like-its-policies-and-service-accounts)) |
-| Bastion | `bastion:<name>` | [bastion.md](bastion.md) R-BAS-004 (phase 5b): owns Bastion tokens only; never holds a grant, a role, an owner record or a membership (`422 principal_not_allowed`) |
+| Bastion | `bastion:<name>` | [bastion.md](bastion.md) R-BAS-004: owns Bastion tokens only; never holds a grant, a role, an owner record or a membership (`422 principal_not_allowed`) |
 
 - `anonymous`, the subject of a request without a credential (R-AUTHZ-003), and `authenticated` are no principals a
   policy entry, a role binding, a project membership or an owner record can name: such a reference answers 422
@@ -357,7 +357,7 @@ Acceptance criteria:
 ### R-AUTHZ-033 · Visibility levels of the installation, a project and a repository
 Priority: **MVP** · Covers: IAM-062
 
-The owner's task T-18 (2026-11-11): private, internal and public as in his GitLab, a default per installation, a setting per
+The owner's task of 2026-11-11: private, internal and public as in his GitLab, a default per installation, a setting per
 project and per repository, and on a repository the wiki set apart from the artifacts. A level names who reads besides the
 members of the project and the principals a grant names:
 
@@ -468,7 +468,7 @@ This requirement is the one place that says what is wiki; a format page marks it
 |---|---|---|
 | npm | The README of a package ([formats/npm.md](formats/npm.md) R-NPM-010): `readme` and `readmeFilename` of the full package document | Those two members of the full package document, local, remote and virtual (the abbreviated document carries neither); the README operation and `hasReadme` of R-API-029 |
 | NuGet | The README file a package names ([formats/nuget.md](formats/nuget.md) R-NUGET-024, Q-NUGET-48) | The route `…/flatcontainer/{lower_id}/{lower_version}/readme` from P1; the README operation and `hasReadme` of R-API-029 |
-| Ansible Galaxy | The README and the documentation of a collection version | The README operation and `hasReadme` of R-API-029, and the documentation surfaces that [formats/ansible.md](formats/ansible.md) lists as wiki content (T-19) |
+| Ansible Galaxy | The README and the documentation of a collection version | The README operation and `hasReadme` of R-API-029, and the documentation surfaces that [formats/ansible.md](formats/ansible.md) lists as wiki content |
 | Hugging Face | The model card of a commit ([formats/huggingface.md](formats/huggingface.md) R-HF-018, Q-HF-122): the body of its `README.md` | The README operation and `hasReadme` of R-API-029, local, remote and virtual; the file `README.md` through `resolve` is a file of the commit, an artifact (H-880). The facts of R-HF-019 are no wiki content |
 | Terraform | What a module version documents ([formats/terraform.md](formats/terraform.md) R-TF-022: its README, its submodules and examples) and the documentation of a provider version (R-TF-023, Q-TF-81) | The README operation and `hasReadme` of R-API-029; `metadata.moduleDocs` and `metadata.providerDocs` of the version details, `getTerraformModuleView`, `getTerraformProviderDocs` and `getTerraformProviderDocPage`, local and virtual; a provider's resource and data source names in the package search (Q-TF-82) |
 | PyPI | The long description of a release, its core metadata's `Description` ([formats/pypi.md](formats/pypi.md) R-PYPI-021); its `Summary` is no wiki content | The README operation and `hasReadme` of R-API-029; the `Description` inside a file and its `.metadata` is part of the artifact |
@@ -519,9 +519,9 @@ check 15 holds the format's protocol answers to it.
   |---|---|
   | A protocol route that serves only wiki content | 404, byte-identical to a missing resource; 401 with the challenge for a request without a credential (R-AUTHZ-016). Through a virtual repository: the content of the next member whose wiki the caller may read, 404 without one, also without a credential |
   | A protocol document that embeds wiki members | The members are absent: not empty, not a placeholder; every other member is unchanged |
-  | The management API | The README and documentation operations answer the 404 of a missing README; `hasReadme` is `false`, and T-19's `metadata.docs` is absent |
+  | The management API | The README and documentation operations answer the 404 of a missing README; `hasReadme` is `false`, and `metadata.docs` is absent |
   | The UI | The README tab and the documentation tabs are not shown (R-UI-057) |
-  | A search over wiki text (T-19's documentation search, the package search's wiki match of [api-and-ui.md](api-and-ui.md) R-API-029 and [Q-API-568](api-and-ui.md#q-api-568--the-package-search-finds-a-version-by-its-wiki-text-for-a-reader-of-that-wiki-ranked-below-every-other-match)) | Hits only from packages whose wiki the caller may read; a search over names and descriptions is an artifacts read |
+  | A search over wiki text (the documentation search, the package search's wiki match of [api-and-ui.md](api-and-ui.md) R-API-029 and [Q-API-568](api-and-ui.md#q-api-568--the-package-search-finds-a-version-by-its-wiki-text-for-a-reader-of-that-wiki-ranked-below-every-other-match)) | Hits only from packages whose wiki the caller may read; a search over names and descriptions is an artifacts read |
 
 - **A Bastion's public catalogue is a wiki surface** ([bastion.md](bastion.md) R-BAS-124): the
   catalogue a Bastion's web interface shows holds a version's README and documentation only while the registration's switch `docs` is on
@@ -1561,15 +1561,14 @@ The `auditor` role is MVP (owner, [Q-AUTHZ-172](#q-authz-172--the-auditor-reads-
   - a token exercises `roles:write` only when its scope holds it (R-AUTHZ-013), so a token of an
     administrator scoped to `identities:write` is refused the same way.
 - `security-admin` also triages vulnerability findings (`vulnerabilities:triage`,
-  [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013, available from M4b and to this
-  role when it ships). Triage needs `read` on the finding's repository as well, which the role does
+  [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-013). Triage needs `read` on the finding's repository as well, which the role does
   not carry, so a security administrator triages only where a policy grants it `read`. A dismissal
   lifts a block, and a block set in triage refuses a version, for every consumer of the repository
   ([H-312](vulnerability-scanning.md#h-312--a-dismissal-lifts-a-block-for-every-consumer-of-the-repository)).
 - `auditor` reads everything that is not secret, instance-wide: configuration, policies, role bindings,
   identities, projects, CI mappings, token metadata (never token values), settings, the audit log and, through
   `content:metadata-read`, the metadata of every repository: package lists, versions, the format's documents (an npm
-  package document, a NuGet version list or registration), search and the package pages, and from M4b the
+  package document, a NuGet version list or registration), search and the package pages, and the
   vulnerability findings. It downloads no artifact (a tarball, a `.nupkg`, a raw file: `KindArtifact` is refused),
   uploads, publishes, deletes and changes nothing, with one exception: it triages vulnerability findings
   instance-wide (`vulnerabilities:triage`), the security metadata of R-VULN-013. Exposure ceilings of an endpoint apply
@@ -2324,7 +2323,7 @@ CREATE TABLE package_owner (
   principal_id  uuid NULL REFERENCES principal (id) ON DELETE CASCADE,  -- user, group, sa, ci_mapping
   ci_issuer_id  uuid NULL,                                            -- ci_repository only; the foreign key to
                                                                       -- ci_issuers (ON DELETE CASCADE) is added
-                                                                      -- NOT VALID and validated in M4 (Q-ARCH-191)
+                                                                      -- NOT VALID and validated later (Q-ARCH-191)
   ci_repository_id text NULL CHECK (octet_length(ci_repository_id) <= 1024),  -- ci_repository only: the repository of the
                                                                       -- normalised identity (ci-federation.md R-CI-031)
   display       text NOT NULL,            -- name, or the repository path of the latest publish
@@ -2438,7 +2437,7 @@ an encoded `/` in that segment.
   deleted) takes an owner only from `manage` or `content:bypass`; on an unclaimed name with
   versions this claims it with the reason `added`, without versions with `pre-assigned`.
 - The owner identities that can be added are those of R-AUTHZ-018's table: `user:`, `group:`,
-  `sa:` (with or without a project), `ci:<issuer>/<mapping>` and `ci:<issuer>/<projectKey>/<mapping>`, and from M4
+  `sa:` (with or without a project), `ci:<issuer>/<mapping>` and `ci:<issuer>/<projectKey>/<mapping>`, and
   `ci:<issuer>:repo:<id>` (R-CI-015); a service account of another project than the repository's is 422
   `outside_project` (R-AUTHZ-026) and one of another repository `outside_repository` (R-AUTHZ-039), each to a caller with
   `identities:read`; to every other caller both are `unknown`, as an account that does not exist
@@ -2916,8 +2915,7 @@ neighbours in [delegate_test.go](../../internal/authz/delegate_test.go), `TestR_
 Priority: **MVP** · Covers: IAM-051, IAM-052, IAM-057
 
 The owner wants projects in the beta (2026-11-02), with project service accounts
-([Q-AUTHZ-169](#q-authz-169--a-technical-account-for-a-project-belongs-to-the-project)); the beta plan places them in phase 5a,
-before GitLab CI OIDC. In his review of 2026-11-06 he decided the model this requirement states: every repository belongs to
+([Q-AUTHZ-169](#q-authz-169--a-technical-account-for-a-project-belongs-to-the-project)). In his review of 2026-11-06 he decided the model this requirement states: every repository belongs to
 exactly one project and none is shared ([Q-AUTHZ-206](#q-authz-206--every-repository-belongs-to-exactly-one-project)), it is
 addressed inside its project ([Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)),
 users and groups are members of a project with one of four roles
@@ -3484,8 +3482,8 @@ CREATE TABLE authz_project_policy_entry (
 );
 ```
 
-M1 creates these tables without `project_id` and without the `project` tables; the project work adds the
-column in its own migration (`00019_projects.sql`, Q-AUTHZ-14), together with `authz_project_policy_entry`. A policy
+The first migration creates these tables without `project_id` and without the `project` tables; the column comes
+in a migration of its own (`00019_projects.sql`, Q-AUTHZ-14), together with `authz_project_policy_entry`. A policy
 whose `project_id` is set keeps its entries in that table only, and a trigger refuses a row for it in
 `authz_policy_entry` (SQLSTATE `AI004`).
 
@@ -5087,7 +5085,7 @@ Status: **Decided by the development agent** — selected from the options below
 | Question | Choice |
 |---|---|
 | The code of 409 for a policy name that exists | `already_exists`, the code of every create (R-API-004) |
-| `project` in a policy and as a list filter | `null` and absent in M1; present since the projects of R-AUTHZ-026 (Q-AUTHZ-174 to Q-AUTHZ-185) |
+| `project` in a policy and as a list filter | Present, with the projects of R-AUTHZ-026 (Q-AUTHZ-174 to Q-AUTHZ-185) |
 | What `POST /authz/validate-policy` answers for a policy with problems | `200` with `valid: false`, `errors` (pointer, code, detail), `warnings` and `covers`; the editor shows the list. Malformed JSON is `400`. `create` answers `422` for the same problems |
 | The shape of `GET /roles` | The five fixed roles with their capabilities in the list envelope; `nextCursor` is always `null` and no `limit` or `cursor` is accepted |
 | The body of `PUT /role-bindings/{role}/{principalRef}` | None. The answer is the binding (`role`, `principal`, `grantedAt`, `grantedBy`); `201` new, `200` existing |
@@ -5324,8 +5322,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: the pseudo-code of R-AUTHZ-015 ran an ownership check inside `DecideOn`, which reads memory only, while R-AUTHZ-018
 reads the rows inside the write transaction. Rule 1 needs to know whether the name holds a stored version, rules 2 and 3 who
-claims; the formats contract wraps the check for a writer that holds the commit transaction and the package row lock (C-14 of
-the M2 plan).
+claims; the formats contract wraps the check for a writer that holds the commit transaction and the package row lock (C-14).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7386,7 +7383,7 @@ test `TestStanding` (the chain).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the owner's task T-18 (2026-11-11) asks for the levels private, internal and public as in his GitLab, with one
+Context: the owner's task of 2026-11-11 asks for the levels private, internal and public as in his GitLab, with one
 mechanism, not a second one beside the anonymous switch. Three mechanisms opened content then: the runtime switch
 `anonymousAccess` with its ceiling `auth.anonymous.allowed` together with policy entries for `anonymous` (R-AUTH-037,
 R-AUTHZ-003), the built-in principal `authenticated` in policy entries (R-AUTHZ-030, Q-AUTHZ-3), and the repository field
@@ -7563,17 +7560,17 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) What Quader serves or shows apart from the files (chosen) | npm's `readme` members, NuGet's README route, the README operation, T-19's documentation | Every surface is one Quader controls; a file the client downloads stays an artifact | A README inside a tarball reaches whoever downloads it (H-880) |
+| (a) What Quader serves or shows apart from the files (chosen) | npm's `readme` members, NuGet's README route, the README operation, a collection's documentation | Every surface is one Quader controls; a file the client downloads stays an artifact | A README inside a tarball reaches whoever downloads it (H-880) |
 | (b) Also the README file inside an artifact | Redact or refuse the file | The wiki would be really hidden | Changes the bytes of an artifact: every digest, signature and lockfile integrity check breaks |
 | (c) Every metadata member that is prose (description, release notes) | Hide them with the README | Wider | Descriptions are what a client shows in its list and search; hiding them breaks `npm search`, the NuGet gallery views and the repository list |
 
 **Choice:** (a), with the table of R-AUTHZ-034 per format: npm the `readme` and `readmeFilename` of the full package document
 and the README operation; NuGet the README route and the README operation; Ansible Galaxy the README operation and the
-documentation surfaces of T-19; OCI, Debian and generic none.
+documentation surfaces of Ansible Galaxy; OCI, Debian and generic none.
 
 **Rationale:** an artifact's bytes are fixed by its digest, so (b) is impossible without breaking every client that verifies.
 (c) hides what clients need to choose a package. The gap that remains is recorded honestly as H-880. The development agent would
-revisit this when a format adds documentation Quader generates (T-19 does), which joins the table.
+revisit this when a format adds documentation Quader generates, as Ansible Galaxy does, which joins the table.
 
 **Applied in the spec:** R-AUTHZ-034; [formats/npm.md](formats/npm.md) R-NPM-010, [formats/nuget.md](formats/nuget.md)
 R-NUGET-024, [formats/oci.md](formats/oci.md), [formats/debian.md](formats/debian.md).
@@ -7602,14 +7599,14 @@ missing often enough to show a hint.
 ### Q-AUTHZ-272 · The wiki check is one coordinate part, asked through a route flag, a host question and a document extension
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-This is the seam with T-19 (the documentation of Ansible Galaxy collections): its routes and members are wiki content and use
+This is the seam with the documentation of Ansible Galaxy collections: its routes and members are wiki content and use
 these forms; it defines no check of its own.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) `Coordinate.Part` in the decision point; `Route.Wiki`, `Host.WikiReadable`, `x-quader-part: wiki` and `ReadScope.MayReadWiki` as the only ways to ask (chosen) | One evaluation, three entry points by situation | The route flag decides before the handler and audits like every read; the question needs no audit for a member left out; the document extension names the management operations that serve wiki content, for their handlers and a test; the kit can check each | Five names to learn |
 | (b) A new action `wiki` | Grants name it | Fine-grained grants | Every policy, role and preset changes; the owner asked for levels, not for an action |
-| (c) Each format decides in its handlers | No contract change | Easy start | Nothing makes a new handler ask; the T-19 draft's own gate is one function per format |
+| (c) Each format decides in its handlers | No contract change | Easy start | Nothing makes a new handler ask; the draft of the collection documentation has a gate of its own that is one function per format |
 
 **Choice:** (a). The Go contracts are in [visibility.go](../../internal/authz/visibility.go).
 

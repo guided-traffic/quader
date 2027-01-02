@@ -1,6 +1,6 @@
 # SCIM provisioning
 
-Status: built: the server (W-ID-C), the section of the authentication settings and the user page (W-ID-D).
+Status: built: the server, the section of the authentication settings and the user page.
 
 This page describes what the identity provider can do to Quader's users and groups through SCIM 2.0
 ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-039), the credential it does it with and where that

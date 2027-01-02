@@ -1,6 +1,6 @@
 # Remote repositories
 
-Status: built (M2). The generic engine of the remote repositories ([internal/proxy](../../internal/proxy)) serves every format that has
+Status: built. The generic engine of the remote repositories ([internal/proxy](../../internal/proxy)) serves every format that has
 a remote adapter, every format but ClamAV; [internal/formathost](../../internal/formathost) (`remote.go`) adapts a format to it and computes
 the populate check per request.
 The global offline mode (R-REPO-031) is the configuration key `proxy.global_offline` or the runtime switch of

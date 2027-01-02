@@ -1,7 +1,7 @@
 # Permissions
 
-Status: implemented in M1 for the decision engine, the compiled grant index and its propagation, the token scope as a
-ceiling, system roles, the epochs of `Quader-Authz-Min-Epoch` and the decision audit. M2 adds the populate check and package
+Status: built for the decision engine, the compiled grant index and its propagation, the token scope as a
+ceiling, system roles, the epochs of `Quader-Authz-Min-Epoch` the decision audit, the populate check and package
 ownership in the decision point, and their callers: npm's writers ask the ownership question for a publish, a provenance
 bundle, a dist-tag write and an unpublish, the generic layer asks it for every delete of npm content through `/files/` and the
 items API (Q-AUTHZ-161), the remote engine asks the populate check before a fill, the virtual engine asks `MemberUsableOn` per

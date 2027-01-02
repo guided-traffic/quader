@@ -1,9 +1,9 @@
 # npm
 
-Status: built (M2): the publish, the unpublish and the dist-tags of a local npm repository with the immutability of a version number and
+Status: built: the publish, the unpublish and the dist-tags of a local npm repository with the immutability of a version number and
 its tombstones, the remote class with its document checks, takedown marks and tarball digests, the merge of a virtual repository, the
-audit forward of R-NPM-038, the search of R-NPM-037, the build tool's lookup of R-NPM-039, the reindex of R-NPM-035, the trusted-publishing exchange of R-NPM-022, the external dependency rewrite of R-NPM-034, and the journal entry a restore replays. The local audit (mode `local`, M4b) is on
-[vulnerability-scanning.md](vulnerability-scanning.md#client-audits), the mirror passes of a remote (phase 6b) on [mirror.md](mirror.md).
+audit forward of R-NPM-038, the search of R-NPM-037, the build tool's lookup of R-NPM-039, the reindex of R-NPM-035, the trusted-publishing exchange of R-NPM-022, the external dependency rewrite of R-NPM-034, and the journal entry a restore replays. The local audit (mode `local`) is on
+[vulnerability-scanning.md](vulnerability-scanning.md#client-audits), the mirror passes of a remote on [mirror.md](mirror.md).
 A deprecation is set by `npm deprecate` (R-NPM-018) or the management operation of
 R-API-085 ([below](#deprecation)). The registry signatures, the keys and the
 attestations of an npm repository are built ([below](#provenance-and-registry-signatures)).

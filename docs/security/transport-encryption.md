@@ -1,6 +1,6 @@
 # Transport encryption
 
-Status: implemented in M0 for every connection that Quader makes or accepts: the client and ops listeners, the endpoint
+Status: built for every connection that Quader makes or accepts: the client and ops listeners, the endpoint
 listeners, PostgreSQL, Valkey and the Sentinels, the object store, the outbound HTTP clients and the OTLP span export.
 Every one of them needs an explicit switch for plaintext, except the listeners, which serve plain HTTP until a certificate is
 configured; the chart turns TLS on for them by default and plain HTTP there is a chart choice (`tls.enabled: false`, [H-38](../spec/ha-and-helm.md#h-38--plain-http-between-the-edge-proxy-and-the-replicas)).

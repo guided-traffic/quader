@@ -1,7 +1,7 @@
 # Login and sessions
 
-Status: implemented in M1 (WP1.1) for the browser login through OpenID Connect, the server-side UI session, CSRF, logout and
-the local administrator (its security key since R-AUTH-048), in [internal/auth/oidc](../../internal/auth/oidc) (the flow), [internal/api/login](../../internal/api/login)
+Status: built for the browser login through OpenID Connect, the server-side UI session, CSRF, logout and
+the local administrator (with its security key, R-AUTH-048), in [internal/auth/oidc](../../internal/auth/oidc) (the flow), [internal/api/login](../../internal/api/login)
 (the routes under `/auth/`: cookies, redirects, the error page, the origin check) and [internal/auth/session](../../internal/auth/session).
 The authentication stage that reads the session cookie on every request belongs to the identity area and calls
 [`session.Validator`](../../internal/auth/session/session.go); the provisioner that creates users and synchronizes groups is the

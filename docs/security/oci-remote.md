@@ -1,6 +1,6 @@
 # OCI remote repositories
 
-Status: built (T-16, WP8): the remote class of the OCI format, a cache in front of another registry (R-OCI-021 to R-OCI-025). The handshake's I/O, the
+Status: built: the remote class of the OCI format, a cache in front of another registry (R-OCI-021 to R-OCI-025). The handshake's I/O, the
 credential hosts and the token cache are the engine's and are on [remote-repositories.md](remote-repositories.md#the-token-handshake-and-the-credential-hosts);
 this page is what the format adds: what a registry can make Quader store and show, in pull-through and in mirror mode ([the mirror](#the-mirror)). The virtual class is another page.
 

@@ -22,7 +22,7 @@ what the browser keeps.
     avatar, which every authenticated caller may read anyway; a service account its description and project. These three kinds are
     also the source of every field of the admin area that names a principal (R-UI-150, R-API-078): that field reads nothing its
     caller could not list through `GET /api/v1/users`, `/groups` and `/service-accounts`, and less of each (no e-mail address).
-- T-18's rules hold as on the lists: `internal` admits an internal subject, every authenticated caller but a user flagged external
+- The visibility levels hold as on the lists: `internal` admits an internal subject, every authenticated caller but a user flagged external
   (a person, a service account's technical token, a CI token, through a Bastion as at the main door; R-AUTHZ-030), so a user flagged
   external gets what grants, roles and `public` give it; a token's scope narrows grants and `internal`, not `public`; an endpoint's
   exposure rules narrow every caller on it.

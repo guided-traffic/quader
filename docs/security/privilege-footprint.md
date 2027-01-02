@@ -1,6 +1,6 @@
 # Privilege footprint
 
-Status: built for the PostgreSQL grants of the runtime role (since M0) and of the audit objects (M1), the pod security context,
+Status: built for the PostgreSQL grants of the runtime role and of the audit objects, the pod security context,
 the service account and the network ingress of every Deployment and Job of the chart. The Valkey user and the object-store permissions are configured outside Quader; this page says what
 Quader asks for and what the operator has to provide.
 

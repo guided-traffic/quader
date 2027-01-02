@@ -1,7 +1,7 @@
 # NuGet remote repositories
 
-Status: built (M3, phase 4): the remote class of NuGet, the proxy and cache of a NuGet v3 feed (R-NUGET-014, R-NUGET-015, R-NUGET-031). The virtual class
-of NuGet is built and merges a remote member's documents (R-NUGET-017). The forwarded search is built (R-NUGET-016, 2026-11-02): a remote sends a search to
+Status: built: the remote class of NuGet, the proxy and cache of a NuGet v3 feed (R-NUGET-014, R-NUGET-015, R-NUGET-031). The virtual class
+of NuGet is built and merges a remote member's documents (R-NUGET-017). The forwarded search is built (R-NUGET-016): a remote sends a search to
 its upstream unless a name of the query is protected, and a virtual repository merges a remote member's forwarded results (R-NUGET-018). Quader's own
 vulnerability documents are built on every class and come from Quader's advisory data, not from the upstream
 ([vuln_documents.go](../../internal/formats/nuget/vuln_documents.go), [vulnerability-scanning.md](vulnerability-scanning.md)) in mode `local`; in mode

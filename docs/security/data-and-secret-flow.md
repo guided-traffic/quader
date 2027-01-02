@@ -1,7 +1,7 @@
 # Data and secret flow
 
-Status: implemented in M0 for the credentials of every connection, the stored-secret key ring and its envelope, and the
-redaction of logs, spans and error texts, and in M2 for the upstream credentials of remote repositories: their sealed rows, the
+Status: built for the credentials of every connection, the stored-secret key ring and its envelope, and the
+redaction of logs, spans and error texts; for the upstream credentials of remote repositories: their sealed rows, the
 secret references and the clients that send them, and for the names an npm audit forwards to an advisory provider; the release
 pipeline's secrets as the workflows hold them. Package bytes are blobs in the object store; who can read them there besides Quader is
 [H-11](../spec/storage.md#h-11--object-store-principals-bypass-quaders-authorization-and-integrity-checks) on
@@ -351,7 +351,7 @@ Where an address of an upstream is held, and in which form:
 | The mirror's failure text (`mirror_state.last_error`) | a host for every address ([end.go](../../internal/mirror/end.go) `sanitize`, [H-530](#h-530--the-mirror-status-shows-the-engines-failure-text-as-stored)) |
 | A mirror's failed package (`mirror_pending.failure`, [fill.go](../../internal/mirror/fill.go) `failPackage`) | the download queue's form: addresses without the query, no request header, the upstream's words only to who may change the remote ([R-REPO-086](../spec/repositories-and-proxy.md#r-repo-086--a-mirrors-failed-packages-say-why)) |
 | A version a mirror left out (`mirror_skipped.detail`, [fill.go](../../internal/mirror/fill.go) `keptSkips`) | a host for every address, as the mirror's failure text |
-| A download's attempt details after DL-WHY (the exchanges, the bytes, the trace ID, the earlier attempts; [remote-curation.md](remote-curation.md#the-bounds-on-what-an-upstream-answers)) | addresses without the query, no request header, no cookie, no body but the upstream's excerpt with every URL's query cut |
+| A download's attempt details (the exchanges, the bytes, the trace ID, the earlier attempts; [remote-curation.md](remote-curation.md#the-bounds-on-what-an-upstream-answers)) | addresses without the query, no request header, no cookie, no body but the upstream's excerpt with every URL's query cut |
 | The download overview's rows (`upstream_download_finished`) and metrics labels | no address: a repository path, a class and a code; labels hold the purpose and the status |
 
 The scrubber runs before a field is cut to its length, so a secret is never split into a fragment that no pattern recognises

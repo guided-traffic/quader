@@ -137,7 +137,7 @@ who can make Quader download how much, and what is kept of content that no clien
   | Part of a failure | A holder of `manage` | The row's or bulk's starter | A reader of the configuration | Any other reader |
   |---|---|---|---|---|
   | class, step, code, file, status, Retry-After, the limit's times | yes | yes | yes | yes |
-  | the attempt's details of DL-WHY: side, retry decision, bound, bytes received and expected, the exchanges' method, status, content type, bytes and time, the trace and job IDs, the earlier attempts, the stages | yes | yes | yes | yes |
+  | the attempt's details: side, retry decision, bound, bytes received and expected, the exchanges' method, status, content type, bytes and time, the trace and job IDs, the earlier attempts, the stages | yes | yes | yes | yes |
   | the address asked and the exchanges' addresses; the limit's `upstream` of an upstream that is no preset | yes | yes | yes | no, `addressWithheld`; the preset's name (`upstreamName`) or "the upstream" in their place |
   | Quader's sentence | yes | yes | yes | where it names one of those hosts, composed again without them and without the engine's words |
   | the excerpt, the limit's headers, the address the upstream named (`target`) of a row or a bulk, the host a redirect ended at | yes | yes | no, `upstreamWithheld` | no, `upstreamWithheld` |
@@ -162,7 +162,7 @@ who can make Quader download how much, and what is kept of content that no clien
   [H-5042](#h-5042--a-receipt-issued-before-the-rule-keeps-the-address-it-names).
 - **The details of an attempt** (R-CUR-035, R-CUR-036; decided in
   [Q-CUR-314](../spec/remote-curation.md#q-cur-314--what-quader-knows-of-an-attempt-goes-to-every-reader-what-the-upstream-wrote-to-who-acts-on-it)).
-  Built: kept by DL-WHY-1 and DL-WHY-2, answered since DL-WHY-3 by one function for every answer that carries a failure, `failureView` of
+  Built: one function answers them for every answer that carries a failure, `failureView` of
   [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go), so a row, the list, a bulk, the limit and a preview draw the
   same line (`TestR_CUR_036_TheDetailsGoToTheirReaders`, `TestR_CUR_036_APreviewThatCouldNotReadTheVersionsSaysWhy`). The holder of
   `manage` of the table includes the system role `admin`; reading the configuration alone (`repositories:read-config`) lifts the line of
@@ -644,8 +644,8 @@ Component: `cleanExcerpt` of [failure.go](../../internal/proxy/failure.go) and `
 `manage`, an administrator and the row's starter. Live only where an upstream writes a credential into an answer's body in a shape the
 scrub does not know: a token without a known prefix, a signature written as text outside a URL (a URL's query is cut whole), or a
 header of its own it echoes back in a debug page. Quader sends its credential only in headers, which
-the scrub's `Bearer` and `Basic` patterns catch where an upstream echoes them. Since DL-WHY the excerpt is kept also of a success the
-format refused (a document of up to 512 bytes shown), where before only error answers were. What makes it real: an upstream whose error
+the scrub's `Bearer` and `Basic` patterns catch where an upstream echoes them. The excerpt is kept of an error
+answer and of a success the format refused (a document of up to 512 bytes shown). What makes it real: an upstream whose error
 or document body carries a live credential of its own.
 
 ### H-4859 · A reader of some names learns that others exist

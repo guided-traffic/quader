@@ -1,6 +1,6 @@
 # NuGet publishing
 
-Status: built (M3, phase 4): the push, the unlist, the relist and the delete of a NuGet package, the immutability of a version number
+Status: built: the push, the unlist, the relist and the delete of a NuGet package, the immutability of a version number
 with its tombstones, and the journal entries of R-NUGET-033. The reads of package content and documents, search, symbols and the
 remote and virtual classes of NuGet are built; the remote class has its own page, [nuget-remote.md](nuget-remote.md), the virtual
 class [nuget-virtual.md](nuget-virtual.md), and the

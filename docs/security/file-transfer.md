@@ -457,7 +457,7 @@ every other use of it, and an administrator by disabling the principal, removing
 ### H-155 · The first request for an unknown repository key costs a query that a known key does not
 
 Component: the lookup of R-ARCH-011 step 2 before the decision (Q-ARCH-40). Subject: the response time of a request for a key that this
-replica has never seen. Live with milestone M1. A key that the snapshot does not hold is looked up in PostgreSQL once per entry
+replica has never seen. Live. A key that the snapshot does not hold is looked up in PostgreSQL once per entry
 lifetime (`cache.unknown_repo_keys`, 60 s) and then answered from the negative cache; a key it holds costs a map lookup. A caller who
 measures the first answer for a fresh key can tell a key that exists but is hidden from it (a lookup that finds the row and polls the
 change log) from a key that does not exist (a lookup that finds nothing) only for that first request, and only by the extra poll. What

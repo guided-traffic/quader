@@ -1,7 +1,7 @@
 # Repository model, paths and replica state
 
-Status: the model, the path rules and the snapshot of milestone M1 are implemented, and the virtual repositories and their routing
-of M2. The authorization of a repository request (who may read or deploy) is the perspective of [permissions.md](permissions.md);
+Status: the model, the path rules and the snapshot are built, and so are the virtual repositories and their
+routing. The authorization of a repository request (who may read or deploy) is the perspective of [permissions.md](permissions.md);
 this page covers what the repository model itself decides and what a replica believes about it.
 
 This page describes three mechanisms of [internal/repository](../../internal/repository/) that have a security
@@ -402,7 +402,7 @@ walks `rq.Repo.Members()` and does none of the three skips R-AUTHZ-009 rule 2.
 ### H-274 · A stored claim that does not parse protects nothing
 
 Component: the claim index ([claims.go](../../internal/repository/claims.go) `buildClaimIndex`). Subject: the names of a claim row whose
-pattern is outside the two admitted forms. Live with milestone M2. The service validates every pattern before it writes, and the
+pattern is outside the two admitted forms. Live. The service validates every pattern before it writes, and the
 column only bounds the length, so such a row can come from a manual edit of the database or from a restore of a damaged dump. The
 index skips it and logs `a stored claim does not parse and protects nothing` at error level; the names it was meant to cover resolve
 as unclaimed (tier order, then the remote members) until the row is fixed. The pattern of a repository document that does not compile,
@@ -470,7 +470,7 @@ batch-gets of fresh invented keys; anonymous callers reach it only while a `publ
 ### H-132 · A replica enforces the previous repository settings until its snapshot is rebuilt
 
 Component: the repository snapshot (R-REPO-049). Subject: `disabled`, `hideExistence` and the
-include and exclude patterns of a repository whose settings were just changed. Live with milestone M1. The replica that
+include and exclude patterns of a repository whose settings were just changed. Live. The replica that
 handled the write applies the change at once; every other replica applies it when the change-log poll or the Valkey
 message reaches it, at most `cluster.epoch_poll_interval` plus one query and the rebuild without Valkey (2 s with the
 defaults, [architecture.md](../spec/architecture.md) R-ARCH-018). Within that window another replica still serves a
@@ -480,7 +480,7 @@ requesting through a replica that has not polled yet.
 
 ### H-133 · Paths are compared byte for byte, without Unicode normalisation
 
-Component: `CleanPath` and the items store. Subject: lookalike paths. Live with milestone M1. `Report.pdf`, `report.pdf`
+Component: `CleanPath` and the items store. Subject: lookalike paths. Live. `Report.pdf`, `report.pdf`
 and two spellings of `é` (one precomposed code point, one letter plus a combining accent) are four different paths, and a
 generic repository stores all of them. A person reading a listing, or a pattern written for one spelling, can mistake one
 for another. The rule is deliberate: Quader never rewrites what a client sent, and an include or exclude pattern

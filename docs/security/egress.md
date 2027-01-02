@@ -1,7 +1,7 @@
 # Egress
 
-Status: implemented in M0 for the outbound HTTP clients of the process: an address check at connect time for every purpose except
-the object store, a deny list and an allow list, and the refusal of zoned IPv6 addresses. In M2 the upstream clients of remote
+Status: built for the outbound HTTP clients of the process: an address check at connect time for every purpose except
+the object store, a deny list and an allow list, and the refusal of zoned IPv6 addresses. The upstream clients of remote
 repositories use it: the proxy engine ([internal/proxy](../../internal/proxy)) answers a refused fetch `502 egress_denied`, counts it in
 `quader_remote_egress_denied_total{repo}` and records the security event `proxy.egress_denied`, and the upstream test reports a
 refusal as `egress_denied`. Credentials of a remote repository travel over `https` only, unless its upstream itself is `http`.
