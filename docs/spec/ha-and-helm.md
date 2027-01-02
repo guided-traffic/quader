@@ -3909,7 +3909,8 @@ keyspace.
    - runs `quader admin storage verify` over every live blob (no `--since`, Q-HA-213) and prints the
      number of referenced blobs whose objects are missing; unless it found every copy, it switches the delivery by signed links off
      ([storage.md](storage.md#q-stor-9110--a-post-restore-switches-the-links-off-unless-it-found-every-copy) Q-STOR-9110);
-   - re-applies the revocation journal entries newer than *t* (R-HA-054) and prints one line per
+   - re-applies the revocation journal entries newer than *t*, or than the database's newest act from before the restore when that is
+     older, which it then says (R-HA-054, Q-HA-158), and prints one line per
      entry, including every object it suspended, and one per object it did not apply because it carries no signature of this
      installation. It needs the key ring for this and exits `2` before its first transaction without one; an entry signed with a key the ring
      lacks ends the run with exit `6`, and the same command continues once the key is back
@@ -10681,7 +10682,7 @@ Status: Decided by the development agent — selected from the options below; it
 | (b) Only scale the roles to zero and trust the operator | No code | One role forgotten, or a hook that runs after the Deployments are applied, serves the old access (audit finding H1) |
 | (c) Reuse the key `restore_in_progress` | One key | `quader migrate` refuses a half-restored database by that key and names a backup that does not exist |
 
-**Choice:** (a). The marker holds `{restoredTo, phase, startedAt}`; phase `cleaned` records that the clean-up (replica rows, pause, sessions, fix-ups, `restored_at`) committed, so a resumed run goes to the replay and does not add the revision offset or rotate the keyspace again. `post_restore_done` holds `{restoredTo, journal, at}`; a repeat for the same restore point is a no-op unless the first run skipped the journal and this one replays. A chart that keeps `postRestore.enabled` after the restore is therefore harmless to the data; it should still switch the value off, since the Job holds the owner credential.
+**Choice:** (a). The marker holds `{restoredTo, phase, startedAt, newestAuditEvent}`; phase `cleaned` records that the clean-up (replica rows, pause, sessions, fix-ups, `restored_at`) committed, so a resumed run goes to the replay and does not add the revision offset or rotate the keyspace again. `post_restore_done` holds `{restoredTo, journal, at, newestAuditEvent}`; a repeat for the same restore point is a no-op unless the first run skipped the journal and this one replays. A chart that keeps `postRestore.enabled` after the restore is therefore harmless to the data; it should still switch the value off, since the Job holds the owner credential.
 **Rationale:** The gate has to be in the database because the Deployments cannot be trusted to be at zero when the hook runs (a post-upgrade hook runs after them). Revisit when the chart renders the Job as a pre-upgrade hook.
 **Applied:** R-HA-025 steps 1 and 4; `internal/backup/postrestore`, `internal/meta/postgres/gate.go`, `cmd/quader/admin_postrestore.go`.
 
@@ -10696,6 +10697,14 @@ Status: Decided by the development agent — selected from the options below; it
 | (c) Refuse a restore that finds a duplicate | Loud | The holder of the runtime credential can block every restore |
 
 **Choice:** (a). The alert on the counter is the chart's (`deploy/` is not edited here).
+The newest audit event is the newest one from before the restore. The chart migrates before it replays, so the events of the actors
+`system:configuration`, `system:catalog` and `system:signatures` (the migration), `system:post-restore` (the clean-up) and `system:restore`
+(what a restore removes and replays itself) do not count. Leaving out an event that a running installation wrote only starts the replay
+earlier. The clean-up reads the newest event in its first transaction, before it writes anything, and keeps it in
+`post_restore_in_progress` and then in `post_restore_done`: a run that is resumed, and one that replays after a run without the journal,
+start from that value, whatever was written since (integration `TestR_HA_054_TheStartOfAReplayIsDecidedOncePerRestorePoint`). The output of
+`quader admin post-restore` names the start when it is the database's. Holding the migration back instead would not do: it runs before `post_restore_in_progress` exists, and the upgrade that resumes a failed post-restore
+needs it (`JournalNewestAuditEvent`, integration `TestR_HA_054_TheRestoreItselfDoesNotMoveTheStartOfTheReplay`).
 **Rationale:** Handlers are fail-closed: a removal only removes and an update is applied only when the comparator proves it narrows, so replaying more copies cannot grant. Since the entries are signed, only a signed copy is replayed ([Q-HA-589](#q-ha-589--the-replay-applies-signed-entries-alone-reports-every-other-object-and-stops-only-for-a-key)).
 **Applied:** R-HA-054 "Replay run"; `internal/journal/replay/reader.go`, `replayer.go`, `internal/blob/s3/journalstore.go` (`GetAll`), `internal/journal/ship`.
 

@@ -254,6 +254,11 @@ func ApplyUpdate[T any](cmp Narrower[T], current, before, after T, act UpdateAct
 
 // Summary is the outcome of a replay.
 type Summary struct {
+	// From is where the replay started, before its margin: the earlier of ReplayOptions.RestoredTo and the newest audit event of the
+	// restored database. FromDatabase says that it was the event, so that the restore point lies later than the database.
+	From         time.Time `json:"from"`
+	FromDatabase bool      `json:"fromDatabase,omitempty"`
+
 	Counts  map[Outcome]int `json:"counts"`
 	Results []Result        `json:"results"`
 	// Warnings lists the entries that exist in more than one signed copy that differ, every one of which was replayed, and the notes
@@ -285,6 +290,9 @@ type ReplayOptions struct {
 	RestoredTo time.Time
 	// Margin is backup.revocation_journal.replay_margin: entries with at > RestoredTo - Margin are replayed.
 	Margin time.Duration
+	// Newest is the time of the newest audit event of the restored database, read by a caller that writes events of its own before the
+	// replay or replays again after one that did not finish (Q-HA-158); a zero time says that it held none. Nil: the replayer reads it.
+	Newest *time.Time
 	// WithoutKeys are the key IDs of --without-journal-key: entries the key ring cannot authenticate because of one of these keys are
 	// reported and left out instead of stopping the replay (Q-HA-589).
 	WithoutKeys []string

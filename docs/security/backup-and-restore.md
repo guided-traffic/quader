@@ -281,9 +281,13 @@ one that is signed and does not say what the source did: only a holder of the ke
   `TestR_HA_054_AKeyTheRingLacksStopsTheReplayBeforeItsFirstEntry`). Every version and every connection is read on its own, so a forgery
   never hides the entry it replaced (`TestR_HA_054_TheSignedEntryUnderAForgedVersionIsReplayed`; on a versioned bucket with PostgreSQL,
   `TestR_HA_054_AForgedEntryIsNotAppliedAndTheEntryItReplacedIs`). Signed entries of one ID that differ are each replayed and flagged. A listing
-  that fails ends the replay. The replay starts at
-  the earlier of the operator's restore point and the newest audit event of the restored database, so a wrong `--restored-to`
-  cannot skip revocations (`TestR_HA_054_ReplayStartsAtTheEarlierOfTheRestorePointAndTheNewestAuditEvent`).
+  that fails ends the replay.
+- **The start of the replay.** It starts at the earlier of the operator's restore point and the newest audit event of the restored
+  database, so a `--restored-to` that lies too late skips no revocation
+  (`TestR_HA_054_ReplayStartsAtTheEarlierOfTheRestorePointAndTheNewestAuditEvent`). The events that the migration and the clean-up write
+  after the restore do not count as the newest (`TestR_HA_054_TheRestoreItselfDoesNotMoveTheStartOfTheReplay`), and a post-restore decides
+  the start once: a run that is resumed starts where its first run did (`TestR_HA_054_TheStartOfAReplayIsDecidedOncePerRestorePoint`).
+  Every other event counts, so the roles stay at zero until the replay has ended (R-HA-025 step 1).
 - **Unknown events and panics.** An event without a handler is reported `skipped`; a handler that panics is rolled back and reported
   `skipped` ([replayer.go](../../internal/journal/replay/replayer.go)).
 - **Comparators.** The policy, settings, role and anonymous-switch comparators answer true only when they can prove the after-state

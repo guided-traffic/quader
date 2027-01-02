@@ -18,7 +18,11 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/cache"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/repository"
+	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 )
 
 func (e *jenv) declaredServices() (*authz.Service, *principal.Manager) {
@@ -72,6 +76,61 @@ func TestR_HA_054_TheReplayStartsAtTheNewestAuditEventWhenTheRestorePointLiesLat
 	sum, out := e.replayAt(e.replayer(e.store, nil), time.Now().Add(time.Hour))
 	if sum.Counts[journal.Applied] != 1 || !strings.Contains(out, "replaying from it") || !e.revokedAt(id) {
 		t.Fatalf("replay = %v\n%s\nwant the revocation replayed from the newest audit event", sum.Counts, out)
+	}
+}
+
+// TestR_HA_054_TheRestoreItselfDoesNotMoveTheStartOfTheReplay: the upgrade that runs the replay migrates first, and the migration, the
+// clean-up and an interrupted replay write audit events of their own into the restored database. None of them counts as its newest event,
+// so a --restored-to that lies too late still skips no revocation. Integration: PostgreSQL and the stack's bucket, one token and one
+// journal entry a case, about 5 s with its environment.
+func TestR_HA_054_TheRestoreItselfDoesNotMoveTheStartOfTheReplay(t *testing.T) {
+	e := newJEnv(t)
+	ctx := context.Background()
+	record := func(a audit.Actor) func() error {
+		return func() error {
+			return e.db.InTx(ctx, func(tx meta.Tx) error {
+				return e.rec.RecordTx(ctx, tx, audit.Event{
+					Type: audit.EventRestored, Outcome: audit.Success, Actor: a,
+					Details: []byte(`{"source":"pitr","journal":"replayed","snapshotAt":"2026-10-28T12:00:00Z"}`),
+				})
+			})
+		}
+	}
+	for i, c := range []struct {
+		name  string
+		actor audit.Actor
+		write func() error
+	}{
+		{"the migration applies a declared role binding", authz.ConfigurationActor(), func() error {
+			return e.stack.Declare(config.AuthzRoleBinding{Role: "auditor", Group: "auditors"})
+		}},
+		{"the migration follows the catalog", repository.CatalogActor(), record(repository.CatalogActor())},
+		{"the migration brings the shipped anchors", sigstore.SystemActor(), record(sigstore.SystemActor())},
+		{"the clean-up switches the download links off", audit.Actor{Kind: "system", Name: "post-restore"}, record(audit.Actor{Kind: "system", Name: "post-restore"})},
+		{"an interrupted replay is resumed", audit.Actor{Kind: "system", Name: "restore"}, record(audit.Actor{Kind: "system", Name: "restore"})},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := e.at(t)
+			id := e.revoked(fmt.Sprintf("alice-%d", i))
+			if err := c.write(); err != nil {
+				t.Fatal(err)
+			}
+			// The writer's events lie ten seconds after the revocation and the margin is five: the entry is read only when they do not count.
+			// A revocation of its own keeps each case clear of what the stack's replica writes during the ones before it.
+			if n := e.stack.Text(`WITH moved AS (UPDATE audit_event SET occurred_at = occurred_at + interval '10 seconds'
+				WHERE actor_type = $1 AND actor_name = $2 RETURNING 1) SELECT count(*)::text FROM moved`, c.actor.Kind, c.actor.Name); n == "0" {
+				t.Fatalf("setup: no audit event of %s:%s", c.actor.Kind, c.actor.Name)
+			}
+			var out stringsBuilder
+			if _, err := e.replayer(e.store, nil).Replay(ctx, journal.ReplayOptions{RestoredTo: time.Now().Add(time.Hour), Margin: 5 * time.Second, Out: &out}); err != nil {
+				t.Fatal(err)
+			}
+			if !e.revokedAt(id) {
+				t.Errorf("the revocation was skipped:\n%s\nthe newest audit events: %s", out.String(), e.stack.Text(`SELECT string_agg(line, '; ') FROM (
+					SELECT occurred_at::text || ' ' || action || ' ' || actor_type || ':' || COALESCE(actor_name, '') AS line
+					  FROM audit_event ORDER BY occurred_at DESC LIMIT 8) newest`))
+			}
+		})
 	}
 }
 

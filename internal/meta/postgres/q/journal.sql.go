@@ -117,10 +117,15 @@ func (q *Queries) JournalLimitTokenExpiry(ctx context.Context, arg JournalLimitT
 
 const journalNewestAuditEvent = `-- name: JournalNewestAuditEvent :one
 SELECT COALESCE((extract(epoch FROM max(occurred_at)) * 1000000)::bigint, 0)::bigint AS newest_us FROM audit_event
+ WHERE actor_type <> 'system' OR actor_name IS NULL
+    OR actor_name NOT IN ('configuration', 'catalog', 'signatures', 'post-restore', 'restore')
 `
 
 // The time of the newest audit event of the restored database: what the database really holds, whatever the operator says
-// the restore point is (the replay starts at the earlier of the two).
+// the restore point is (the replay starts at the earlier of the two). What is written between the restore and the replay does not
+// count (Q-HA-158): the migration (system:configuration, system:catalog, system:signatures), the clean-up (system:post-restore) and what
+// a restore removes and replays itself (system:restore). A running installation writes some of these too; leaving them out only starts
+// the replay earlier. A post-restore reads it once per restore point, before it writes anything.
 func (q *Queries) JournalNewestAuditEvent(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, journalNewestAuditEvent)
 	var newest_us int64

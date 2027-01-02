@@ -105,12 +105,17 @@ type markerValue struct {
 	// Phase is "cleaned" once the database fix-ups of the first transaction committed.
 	Phase     string `json:"phase"`
 	StartedAt string `json:"startedAt,omitempty"`
+	// Newest is the time of the newest audit event the database held before the clean-up, zero for none: every replay for the restore
+	// point starts from it, whatever was written since (Q-HA-158).
+	Newest time.Time `json:"newestAuditEvent,omitzero"`
 }
 
 type doneValue struct {
 	RestoredTo string `json:"restoredTo"`
 	Journal    string `json:"journal"`
 	At         string `json:"at"`
+	// Newest is the marker's, for a run with the journal after one that skipped it.
+	Newest time.Time `json:"newestAuditEvent,omitzero"`
 }
 
 // PostRestore runs the steps of R-HA-025 step 4 and reports them one line each:
@@ -148,11 +153,15 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 	}
 	cleaned := (st.marker != nil && st.marker.Phase == "cleaned") || (st.done != nil && st.done.RestoredTo == t)
 
+	var newest time.Time
 	if cleaned {
 		step("resuming after the database clean-up of an earlier run; it is not repeated")
-		err = p.inTx(ctx, func(qs *q.Queries) error { return p.setMarker(ctx, qs, t) })
+		if newest = st.done.newest(); st.marker != nil {
+			newest = st.marker.Newest
+		}
+		err = p.inTx(ctx, func(qs *q.Queries) error { return p.setMarker(ctx, qs, t, newest) })
 	} else {
-		err = p.cleanUp(ctx, fx, opts.RestoredTo, step)
+		newest, err = p.cleanUp(ctx, fx, opts.RestoredTo, step)
 	}
 	if err != nil {
 		return nil, backup.Fail(backup.ExitFailed, backup.CodeInternal, err)
@@ -170,12 +179,16 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 	if opts.SkipJournal {
 		step("revocation journal skipped (--skip-revocation-journal): revocations newer than the restore point are undone, and NuGet version numbers published after it are not reserved (R-HA-054)")
 	} else {
-		sum, err := p.replay(ctx, opts)
+		sum, err := p.replay(ctx, opts, newest)
 		if err != nil {
 			return rep, err
 		}
 		journalState = "replayed"
 		rep.Replay = mustJSON(sum)
+		if sum.FromDatabase {
+			step(fmt.Sprintf("the database's newest act (%s) is older than --restored-to (%s): the journal was replayed from it; check the restore point",
+				sum.From.UTC().Format(time.RFC3339), t))
+		}
 		step(fmt.Sprintf("revocation journal replayed: %d applied, %d already in effect, %d subject unknown, %d skipped, %d suspended, %d unreadable or refused, %d warnings",
 			sum.Counts[journal.Applied], sum.Counts[journal.AlreadyInEffect], sum.Counts[journal.SubjectUnknown], sum.Counts[journal.Skipped],
 			sum.Counts[journal.Suspended], len(sum.Unreadable), len(sum.Warnings)))
@@ -207,7 +220,7 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 				return fmt.Errorf("writing system.restored: %w", err)
 			}
 		}
-		if err := qs.JournalSetState(ctx, q.JournalSetStateParams{Key: DoneKey, Value: string(mustJSON(doneValue{RestoredTo: t, Journal: journalState, At: p.o.Now().UTC().Format(time.RFC3339)}))}); err != nil {
+		if err := qs.JournalSetState(ctx, q.JournalSetStateParams{Key: DoneKey, Value: string(mustJSON(doneValue{RestoredTo: t, Journal: journalState, At: p.o.Now().UTC().Format(time.RFC3339), Newest: newest}))}); err != nil {
 			return err
 		}
 		_, err := qs.JournalDeleteState(ctx, MarkerKey)
@@ -228,6 +241,14 @@ func (p *PostRestorer) PostRestore(ctx context.Context, opts backup.PostRestoreO
 type priorState struct {
 	marker *markerValue
 	done   *doneValue
+}
+
+// newest is the newest audit event a run without the journal recorded.
+func (d *doneValue) newest() time.Time {
+	if d == nil {
+		return time.Time{}
+	}
+	return d.Newest
 }
 
 func (p *PostRestorer) readState(ctx context.Context) (priorState, error) {
@@ -259,21 +280,35 @@ func (p *PostRestorer) inTx(ctx context.Context, fn func(qs *q.Queries) error) e
 	})
 }
 
-func (p *PostRestorer) setMarker(ctx context.Context, qs *q.Queries, t string) error {
-	return qs.JournalSetPostRestoreMarker(ctx, string(mustJSON(markerValue{RestoredTo: t, Phase: "cleaned", StartedAt: p.o.Now().UTC().Format(time.RFC3339)})))
+func (p *PostRestorer) setMarker(ctx context.Context, qs *q.Queries, t string, newest time.Time) error {
+	return qs.JournalSetPostRestoreMarker(ctx, string(mustJSON(markerValue{RestoredTo: t, Phase: "cleaned", StartedAt: p.o.Now().UTC().Format(time.RFC3339), Newest: newest})))
 }
 
-// cleanUp is the first transaction: the marker first, then the clean-up of R-HA-025 step 4.
-func (p *PostRestorer) cleanUp(ctx context.Context, fx []fixup.Fixup, restoredTo time.Time, step func(string)) error {
+// newestAuditEvent is the time of the newest audit event from before the restore, zero for none.
+func newestAuditEvent(ctx context.Context, qs *q.Queries) (time.Time, error) {
+	us, err := qs.JournalNewestAuditEvent(ctx)
+	if err != nil || us <= 0 {
+		return time.Time{}, err
+	}
+	return time.UnixMicro(us).UTC(), nil
+}
+
+// cleanUp is the first transaction: the marker first, with the newest audit event as the database holds it before anything is written,
+// then the clean-up of R-HA-025 step 4.
+func (p *PostRestorer) cleanUp(ctx context.Context, fx []fixup.Fixup, restoredTo time.Time, step func(string)) (newest time.Time, err error) {
 	env := fixup.Env{Now: p.o.Now(), RestoredTo: restoredTo, NewKeyspaceID: newUUID(), NewIncarnation: newUUID()}
 	t := restoredTo.UTC().Format(time.RFC3339)
-	return p.o.DB.InTx(ctx, func(tx meta.Tx) error {
+	err = p.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		ptx, ok := postgres.Unwrap(tx)
 		if !ok {
 			return errors.New("the transaction is not a PostgreSQL transaction")
 		}
 		qs := q.New(ptx)
-		if err := p.setMarker(ctx, qs, t); err != nil {
+		var err error
+		if newest, err = newestAuditEvent(ctx, qs); err != nil {
+			return fmt.Errorf("reading the newest audit event: %w", err)
+		}
+		if err := p.setMarker(ctx, qs, t, newest); err != nil {
 			return fmt.Errorf("setting the post-restore marker: %w", err)
 		}
 		replicas, err := qs.JournalDeleteReplicaRows(ctx)
@@ -319,6 +354,7 @@ func (p *PostRestorer) cleanUp(ctx context.Context, fx []fixup.Fixup, restoredTo
 		step("restored_at set: single-use CI issuers refuse subject tokens issued before the restore")
 		return nil
 	})
+	return newest, err
 }
 
 // claimMarkers writes the incarnation the clean-up gave the database into the connections' markers (Q-BAK-133). A resumed run claims
@@ -408,12 +444,12 @@ func (p *PostRestorer) reportQuarantine(ctx context.Context, step func(string)) 
 	}
 }
 
-func (p *PostRestorer) replay(ctx context.Context, opts backup.PostRestoreOptions) (*journal.Summary, error) {
+func (p *PostRestorer) replay(ctx context.Context, opts backup.PostRestoreOptions, newest time.Time) (*journal.Summary, error) {
 	r, err := p.o.OpenReplayer(ctx, opts.CredentialsFile)
 	if err != nil {
 		return nil, backup.Fail(backup.ExitPrecondition, backup.CodeJournalUnavailable, fmt.Errorf("the revocation journal cannot be opened: %w", err))
 	}
-	sum, err := r.Replay(ctx, journal.ReplayOptions{RestoredTo: opts.RestoredTo, Margin: p.o.Margin, WithoutKeys: opts.WithoutJournalKeys})
+	sum, err := r.Replay(ctx, journal.ReplayOptions{RestoredTo: opts.RestoredTo, Margin: p.o.Margin, Newest: &newest, WithoutKeys: opts.WithoutJournalKeys})
 	var ke *journal.KeysError
 	if errors.As(err, &ke) {
 		return nil, backup.Fail(backup.ExitPrecondition, backup.CodeKeyRingMismatch, fmt.Errorf(

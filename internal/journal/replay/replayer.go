@@ -42,7 +42,7 @@ type Options struct {
 	// Newest returns the time of the newest audit event of the restored database; ok is false when there is none or the
 	// database cannot say. The replay starts at the earlier of that time and the restore point given by the operator, so a
 	// restore point that lies later than the database does not skip the revocations in between (audit finding L2). Nil
-	// reads audit_event.
+	// reads audit_event without what the migration, the clean-up and the restore itself wrote (Q-HA-158).
 	Newest func(ctx context.Context) (t time.Time, ok bool, err error)
 	Log    *slog.Logger
 	// Now is the clock; nil means time.Now.
@@ -81,11 +81,11 @@ func New(o Options) *Replayer {
 // It prints one line per entry to opts.Out, none for the entry of a handler that only records, and writes system.restore.journal_replayed with the
 // counts of the outcomes and of the warnings.
 func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*journal.Summary, error) {
-	from := opts.RestoredTo
-	if newest, ok, err := r.newest(ctx); err != nil {
+	from, database := opts.RestoredTo, false
+	if newest, ok, err := r.newest(ctx, opts); err != nil {
 		return nil, err
 	} else if ok && newest.Before(from) {
-		from = newest
+		from, database = newest, true
 		line(opts, fmt.Sprintf("the newest audit event of the database (%s) is older than the restore point (%s): replaying from it",
 			newest.UTC().Format(time.RFC3339), opts.RestoredTo.UTC().Format(time.RFC3339)))
 	}
@@ -94,7 +94,7 @@ func (r *Replayer) Replay(ctx context.Context, opts journal.ReplayOptions) (*jou
 		return nil, err
 	}
 	entries, _ = splitRecords(entries)
-	sum := &journal.Summary{Counts: map[journal.Outcome]int{}}
+	sum := &journal.Summary{From: from.UTC(), FromDatabase: database, Counts: map[journal.Outcome]int{}}
 	for _, u := range unreadable {
 		u.Key, u.Reason = observability.Scrub(u.Key), observability.Scrub(u.Reason)
 		sum.Unreadable = append(sum.Unreadable, u)
@@ -227,8 +227,11 @@ func scrubbed(r journal.Result) journal.Result {
 	return r
 }
 
-// newest returns the time of the newest audit event of the restored database.
-func (r *Replayer) newest(ctx context.Context) (time.Time, bool, error) {
+// newest returns the time of the newest audit event of the restored database: the caller's where it read it (ReplayOptions.Newest).
+func (r *Replayer) newest(ctx context.Context, opts journal.ReplayOptions) (time.Time, bool, error) {
+	if opts.Newest != nil {
+		return *opts.Newest, !opts.Newest.IsZero(), nil
+	}
 	if r.o.Newest != nil {
 		return r.o.Newest(ctx)
 	}
