@@ -3321,7 +3321,7 @@ read. What ends it: packages deleted, or a member taken out.
 
 Component: endpoint exposure (R-APK-025, Q-APK-74). Subject: a client of an endpoint with rules on a local or a virtual repository. The
 cut indexes are signed with the keys that sign the whole directory on an endpoint without rules, so either verifies for a client of the
-other; the signature binds the index to the repository, not to the endpoint. Live since APK-EP. What makes it real: an interception TLS
+other; the signature binds the index to the repository, not to the endpoint. Live. What makes it real: an interception TLS
 does not stop that hands a client the other endpoint's index; the client then lists packages the endpoint does not serve (their download
 answers `404`) or misses some it does. What would end it: a key per endpoint, named by that endpoint's setup, as for RPM (rpm.md H-4178).
 

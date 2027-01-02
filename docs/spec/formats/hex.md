@@ -252,7 +252,7 @@ checksums, its metadata and its README, [tarball](../../../internal/formats/hex/
   never rebuilt.
 - **`metadata.config`** is a file of Erlang terms read by the bounded reader of the leaf `internal/formats/hex/erlterm` (Q-HEX-14): at
   most 1 MiB, of it at most 128 KiB beside the list `files` (Q-HEX-600), at most 32 levels deep, `{<<"key">>, Value}.` forms of binaries (`/utf8` segments too), strings, atoms, integers,
-  lists, tuples and maps, read as hex_core's lexer and `erl_parse` read them (Q-HEX-40); a key twice, an integer outside int64 and a
+  lists, tuples and maps, read by the grammar of hex_core's lexer and `erl_parse` (Q-HEX-40); a key written twice, an integer outside int64 and a
   segment type other than `utf8` are refused, an atom is read as its text (Q-HEX-41, H-4522). Read: `name`,
   `version`, `app`, `description`, `licenses`, `links`, `build_tools`, `elixir`, `files`, `requirements` (both forms Hex has written: a
   list of property lists with `name`, and `{Name, PropertyList}` pairs), `extra`; `links` and a requirement's properties as a list of
@@ -1619,14 +1619,14 @@ it; Erlang's own `erl_scan` reads all of them otherwise.
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [erlterm.go](../../../internal/formats/hex/erlterm/erlterm.go), [parse.go](../../../internal/formats/hex/erlterm/parse.go).
 
-Context: hex_core takes the last value of a key written twice, in the file and in a map, reads integers of any size and every segment
-type `erl_parse` knows, and takes only atoms its runtime already has [V-run 2026-12-21, `testdata/hex_core.txt`]. Hex's writer writes
+Context: a file may hold what Hex's writer never writes: a key twice, in the file or in a map, an integer of any size, every segment type
+`erl_parse` knows, an atom the client's runtime does not have. Hex's writer writes
 binary keys once each, small integers, `/utf8` alone, and no atom but `true`, `false` and `undefined` [V-doc `hex_tarball.erl`].
 
 | Option | For | Against |
 |---|---|---|
-| (a) Refuse a key twice, a key that is no binary, an integer outside int64 and a type other than `utf8`; read an atom as its text (chosen) | No two readings of one file between Quader and a client; no number without bound; what Quader cannot know, the client's atom table, does not decide | A file with an atom the client lacks is taken and fails at the client (H-4522) |
-| (b) hex_core's readings | Exactly the client's verdict | The last of two keys decides what Quader shows and checks; integers without bound |
+| (a) Refuse a key twice, a key that is no binary, an integer outside int64 and a type other than `utf8`; read an atom as its text (chosen) | A file has one reading; no number without bound; what Quader cannot know, the client's atom table, does not decide | A file with an atom the client lacks is taken and fails at the client (H-4522) |
+| (b) Take them too | Takes every file the grammar allows | A file with two values for one key has no one reading; integers without bound |
 
 **Choice:** (a). **Applied in the spec:** R-HEX-005.
 

@@ -1,12 +1,10 @@
 # RubyGems repositories
 
-Status: specified on 2026-12-18 for block D's RubyGems row; the class `local` is built with its delete, restore,
+Status: specified on 2026-12-18; the class `local` is built with its delete, restore,
 copy and signatures, its view data, dependencies, advisories, runtime and exposure, the remote engine's refresh of a
 document by its tail, the class `remote`, the class `virtual` with the built index, the remote's connection
-test, search and mirror, the setup and the screens, the clients' cases and the e2e set `rubygems`. Every requirement names the package of
-[rubygems-plan.md](../../projektplan/plans/rubygems-plan.md) that builds it (`GEMS-<n>`); two packages change the platform (the
-bare token's method for every format that declares it; GEMS-2, a remote document refreshed by its appended tail), and the plan's table says
-why. Facts marked [V] were read in the code at `8433f3b44` (2026-12-18).
+test, search and mirror, the setup and the screens, the clients' cases and the e2e set `rubygems`. Facts marked [V] were read in the code at
+`8433f3b44` (2026-12-18).
 
 This page specifies how Quader serves Ruby gems: the format `rubygems` with the classes `local`, `remote` and `virtual`; the compact index
 Bundler and RubyGems read (`versions`, `info/<name>`, `names`); the classic index `gem install`, `gem search -r`, `gem outdated` and
@@ -99,8 +97,8 @@ Priority: **P2** · Covers: PKG-GEMS-001
 
 Status: **Built** (the format registered with the class `local`, `name`, display name, `protocolBasePath`,
 `patternSubject`, `packageNames`, `priorityMembers`, `pinsAndClaims`, `ownershipDefault`, `PropertyPrefix`, `VersionFetch`, the Bastion
-facts, the data port, `Yanker`, `RawDeployer` and `ScreenPublisher`, [format.go](../../../internal/formats/rubygems/format.go),
-GEMS-5: `ItemsRestorer`, `RemovalLocker`, `VersionCopier`, `ItemsCopier` and the signatures,
+facts, the data port, `Yanker`, `RawDeployer` and `ScreenPublisher`, [format.go](../../../internal/formats/rubygems/format.go), `ItemsRestorer`,
+`RemovalLocker`, `VersionCopier`, `ItemsCopier` and the signatures,
 [delete.go](../../../internal/formats/rubygems/delete.go), [copy.go](../../../internal/formats/rubygems/copy.go),
 [signatures.go](../../../internal/formats/rubygems/signatures.go),
 [store.go](../../../internal/formatdata/rubygems/store.go), kit `TestR_GEMS_001_Conformance`; the class `remote` with its facts
@@ -143,7 +141,7 @@ The format `rubygems` is registered in `internal/formats/all` ([all.go](../../..
   `RawDeployer`, `ScreenPublisher`,
   `VersionLiner`, `DependencyRanges`, `VulnerabilityAdapter` and `Exposure`; on its remote adapter `RefusalReader` (an upstream's `403` of
   a `.gem` or a `.rz` is an absence), `FillInspector`, `Catalogue`, `VersionProber`, `VersionLister`, `MirrorLister`, `ProbeHinter`,
-  `ProbeNamer` and GEMS-2's append-only documents.
+  `ProbeNamer` and the append-only documents.
   It implements no `Deprecator`: RubyGems knows no deprecation.
 - `internal/archtest` keeps the platform free of the format: no package outside `internal/formats/rubygems`, `internal/formatdata/rubygems`
   and the composition root names it ([imports.go](../../../internal/archtest/imports.go) [V]). The format's two changes of the platform are
@@ -402,7 +400,7 @@ Status: **Built** (the writer, [marshal.go](../../../internal/formats/rubygems/m
 `TestR_GEMS_006_*`; a local's files rendered from the rows and served, [specs.go](../../../internal/formats/rubygems/specs.go),
 [spec.go](../../../internal/formats/rubygems/spec.go), integration `rubygemslocal`; the remote's; the specs files of
 the build, [build.go](../../../internal/formats/rubygems/build.go), and a virtual's `.rz` from the member that serves the name; the e2e case
-of the acceptance criteria is GEMS-11's, not built).
+`gem` of `TestR_GEMS_022_RubyGemsCases`).
 
 `gem install` needs a version's `.rz`; `gem sources -a`, `gem search -r`, `gem fetch`, `gem outdated` and `gem update` need the specs files
 [V-doc, V-run]. Every class serves them (Q-GEMS-3); a local renders them from its rows with a Ruby Marshal 4.8 writer in Go, the leaf
@@ -580,7 +578,7 @@ Acceptance criteria:
 ### R-GEMS-012 · Yank
 Priority: **P2** · Covers: PKG-GEMS-008
 
-Status: **Built** (one platform: GAP-61): [yank.go](../../../internal/formats/rubygems/yank.go); unit
+Status: **Built**: [yank.go](../../../internal/formats/rubygems/yank.go); unit
 `TestR_GEMS_012_AYankTakesAVersionOrOnePlatform`, integration `rubygemslocal`.
 
 `DELETE <repo>/api/v1/gems/yank` with `gem_name`, `version` and optional `platform` yanks through the platform's `Yanker`
@@ -743,7 +741,7 @@ R-REPO-027), unit `TestR_GEMS_016_*` (`proxy`, `formathost`) and integration `pr
 `rubygemsremote`).
 
 - **`versions` is append-only** between the upstream's monthly recalculations [V-doc], 25 MB on rubygems.org without compression [V-live].
-  A refresh asks `Range: bytes=<size-1>-` with `If-None-Match` (Q-GEMS-18, GEMS-2's append-only document): `304` renews it; a `206` whose
+  A refresh asks `Range: bytes=<size-1>-` with `If-None-Match` (Q-GEMS-18, an append-only document): `304` renews it; a `206` whose
   first byte equals the stored last byte appends the rest, and the result must match the answer's `Repr-Digest` (or `Digest`); a `200`
   is the whole file; a mismatch, a `416` or a missing digest fetches the whole file. The stored document is served as stored, with `Range` and its own
   `Repr-Digest`, so a Bundler client fetches only its tail too; the range is read from the stored object, not from the document's start
@@ -1228,8 +1226,8 @@ Acceptance criteria:
 ### R-GEMS-025 · Advisories, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Built** (GEMS-8 for the class `local`; a remote's fill, 2026-12-19):
-[vulnerability.go](../../../internal/formats/rubygems/vulnerability.go), [dependencies.go](../../../internal/formats/rubygems/dependencies.go),
+Status: **Built**: [vulnerability.go](../../../internal/formats/rubygems/vulnerability.go),
+[dependencies.go](../../../internal/formats/rubygems/dependencies.go),
 [cleanup.go](../../../internal/formats/rubygems/cleanup.go), the facts of [facts.go](../../../internal/formatdata/rubygems/facts.go), written
 by a push and by a remote's fill (`commitFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go)), the product `ruby` of
 [runtimeeol.go](../../../internal/vuln/runtimeeol/runtimeeol.go); unit `TestR_GEMS_025_*`, `TestR_VULN_038_AGemVersionDeclaresTheRubyOfItsFiles`,
@@ -1292,7 +1290,7 @@ Status: **Built**: [signatures.go](../../../internal/formats/rubygems/signatures
 [gemx509.go](../../../internal/signatures/scheme/gemx509/gemx509.go), the scheme in
 [00315_signature_scheme_gem_x509.sql](../../../internal/meta/postgres/migrations/00315_signature_scheme_gem_x509.sql); unit
 `TestR_GEMS_027_*` of `gemx509`, the kit's signature and gate cases, integration `TestR_GEMS_027_ASignedGemIsJudgedByAnAnchorOfItsKey`.
-The Bastion's facts are GEMS-4's ([bastion.go](../../../internal/formats/rubygems/bastion.go)).
+The Bastion's facts: [bastion.go](../../../internal/formats/rubygems/bastion.go).
 
 - **The gem's own signatures** (R-SIG-002's row; Q-GEMS-27): a `.gem` with `.sig` entries is detected at its commit, with the scheme
   `gem-x509`, the role `publisher`, `embedded`. The read takes the chain from the specification's `cert_chain` (at most R-SIG-013's
@@ -1329,8 +1327,7 @@ Priority: **P2** · Covers: PKG-GEMS-001
 Status: **Built**: the set `rubygems` of [rubygems_test.go](../../../test/e2e/rubygems_test.go), the e2e test upstream
 [test/rubygemsstub/e2e.go](../../../test/rubygemsstub/e2e.go) as its own process ([cmd/rubygemsstub](../../../test/rubygemsstub/cmd/rubygemsstub/main.go),
 [rubygemsstub.yaml](../../../deploy/dev/rubygemsstub.yaml)), the leg `e2e (rubygems)` and the nightly's `format-rubygems`; go test 7.7 s,
-the step 49 s on a running cluster [V-run]; [test-cost.md](../../developer/test-cost.md#60-what-the-rubygems-formats-e2e-leg-adds-gems-11-2026-12-19)
-has the measurements. The leg's minutes in CI come with its first runs.
+the step 49 s on a running cluster [V-run].
 
 Each behaviour once, at the cheapest tier (Q-GEMS-33): the grammar, the `.gem` reader, the Marshal writer and the index lines in unit
 tests of the leaves; the routes, classes, merges, refusals and bounds in the integration areas `rubygemslocal`, `rubygemsremote` and
@@ -1355,7 +1352,7 @@ the clients themselves show.
 
 Acceptance criteria:
 
-- The leg passes in CI; [test-cost.md](../../developer/test-cost.md) gains the format's section with the measured seconds of each tier.
+- The leg passes in CI.
 
 ## Changes to other pages
 
@@ -1593,8 +1590,7 @@ for a client. The catalogue's PKG-GEMS-004 names a `GET api/v1/api_key.yaml`, wh
 ### Q-GEMS-14 · Yank through the platform's `Yanker`; the version leaves the index
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
-**Amended on 2026-12-27** by [Q-GEMS-12791](#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone): `--platform` yanks that
-platform's file alone.
+`--platform` yanks that platform's file alone ([Q-GEMS-12791](#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone)).
 
 Context: the platform's yank keeps a version found and installable for an exact pin ([yank.go](../../../internal/formats/yank.go) [V]);
 RubyGems' index has no flag, and rubygems.org removes a yanked version from `info` and its file [V-live]. `YankChange` names a package and
@@ -1741,8 +1737,8 @@ grew by appending, and the whole file twice when it changed in the middle [V-run
 | (b) A job that writes the whole file each run | Simpler | Every push anywhere makes every client fetch 25 MB twice |
 | (c) Per request | No job | 25 MB rendered per request |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-020. *Changed on 2026-12-29: the run after a member left the repository or was switched off
-writes `versions` anew too; each client fetches it whole once.*
+**Choice:** (a). **Applied in the spec:** R-GEMS-020. The run after a member left the repository or was switched off writes `versions` anew too;
+each client fetches it whole once.
 
 ### Q-GEMS-25 · A served `info` that differs from its member's announces an MD5 no file has
 
@@ -1785,8 +1781,7 @@ the stored digest (R-SIG-015 [V]).
 
 ### Q-GEMS-28 · A gem version declares the Ruby of its `required_ruby_version`
 
-Status: **Decided by the development agent** on 2026-12-18, revised on 2026-12-19 building GEMS-8, whose package asks for Ruby's end of
-life as `php` and `node` are read — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -1939,8 +1934,8 @@ Bastion's shape `text`, which answers the same clients, writes one line `<code>:
 ### Q-GEMS-39 · A copy carries the source's rows; a held version keeps its yank
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built. **Amended on 2026-12-27** by [Q-GEMS-12791](#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone): a file
-copied into a version the target holds yanked is yanked with it; any other keeps the yank it has in the source, so no copy lists a yanked
+Built. By [Q-GEMS-12791](#q-gems-12791--gem-yank---platform-yanks-that-platforms-file-alone) a file copied into a version the target holds
+yanked is yanked with it; any other keeps the yank it has in the source, so no copy lists a yanked
 file again.
 
 Context: a `.gem`'s rows (the specification's facts, the info line, the publish time) are read from the bytes at the push. A copy moves
@@ -1990,9 +1985,8 @@ candidate version before the `.gem`.
 ### Q-GEMS-42 · A `.gem` without its line is filled unchecked and marked; one Quader does not read is stored without a row
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-6; the property `gem.unread`: SRL-GEMNAMES-1, 2026-12-24. Narrowed on 2026-12-26 by
-[Q-GEMS-2010](#q-gems-2010--a-gem-a-remote-does-not-read-is-the-version-its-path-names):
-such a `.gem` has a version and a row since then; that it is stored, and marked, stands.
+Built. Narrowed by [Q-GEMS-2010](#q-gems-2010--a-gem-a-remote-does-not-read-is-the-version-its-path-names): a `.gem` Quader does not read has a
+version and a row; that it is stored, and marked, stands.
 
 Context: `BeforeArtifact` announces the checksum of the `.gem`'s info line. A gem server without a compact index has no info file, and an
 info line may name no checksum; a `.gem` the checksum held may lie outside the bounds or the grammar of the format's reader (R-GEMS-004).
@@ -2003,26 +1997,24 @@ info line may name no checksum; a `.gem` the checksum held may lie outside the b
 | (b) Refuse a `.gem` without a line | Every stored `.gem` checked | A remote of a static gem server serves nothing |
 | (c) Refuse a `.gem` the reader refuses | Every stored `.gem` has a row | A public gem, checked by its line, cannot be installed |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-017. Until 2026-12-24 an unread `.gem` carried no property, so nothing told it from a
-checked one.
+**Choice:** (a). **Applied in the spec:** R-GEMS-017. The property `gem.unread` tells an unread `.gem` from a checked one.
 
 ### Q-GEMS-43 · A caller who reads some names gets `versions` and `names` filtered while sent, and no specs file
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built: GEMS-6; since GEMS-9 a remote with rules serves its build, filtered the same way (Q-GEMS-52).
+Built; a remote with rules serves its build, filtered the same way (Q-GEMS-52).
 
 Context: a remote's delivery rules and a policy's name patterns hide gems from a caller. `versions` and `names` are one line per name; the
-specs files are Ruby Marshal, which the format writes but never reads (Q-GEMS-4). The built index of R-GEMS-020, which a remote with rules
-serves, is package GEMS-9's.
+specs files are Ruby Marshal, which the format writes but never reads (Q-GEMS-4). A remote with rules serves the built index of R-GEMS-020.
 
 | Option | For | Against |
 |---|---|---|
-| (a) `versions` and `names` without the hidden names' lines, filtered while sent without `ETag` or `Range`; the specs files `404` to that caller (chosen) | No name the caller may not read; no Marshal read; replaced by GEMS-9's built index | A filtered caller fetches `versions` whole on every run (H-4238); `gem search` and `gem sources -a` fail for that caller |
+| (a) `versions` and `names` without the hidden names' lines, filtered while sent without `ETag` or `Range`; the specs files `404` to that caller (chosen) | No name the caller may not read; no Marshal read | A filtered caller fetches `versions` whole on every run (H-4238); `gem search` and `gem sources -a` fail for that caller |
 | (b) Serve the stored files to every caller | Cheap | The hidden names are listed |
-| (c) Wait for GEMS-9 and refuse the class `remote` with rules | No interim | A remote with rules unusable until then |
+| (c) Refuse the class `remote` with rules | Nothing to filter | A remote with rules is unusable |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-015. *Changed on 2026-12-29 by package GAP-54: the filtered file is kept for the callers of
-one read set, with an `ETag` and a range (Q-GEMS-28260); (a) holds as written for a caller without one.*
+**Choice:** (a). **Applied in the spec:** R-GEMS-015. The filtered file is kept for the callers of one read set, with an `ETag` and a range
+(Q-GEMS-28260); (a) holds as written for a caller without one.
 
 ### Q-GEMS-44 · The stored `versions` is served by a ranged read of the stored object
 
@@ -2044,8 +2036,8 @@ served a stored document by `Open`, from its first byte ([types.go](../../../int
 ### Q-GEMS-49 · The connection test reads `versions` on the source once
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built. **Amended on 2026-12-27** by
-[Q-GEMS-12790](#q-gems-12790--the-connection-test-asks-the-index-host-in-a-stage-of-its-own): a stage `index` asks the index host, and the
+Built. By [Q-GEMS-12790](#q-gems-12790--the-connection-test-asks-the-index-host-in-a-stage-of-its-own) a stage `index` asks the index host, and
+the
 facts `indexUrl` and `created` are that stage's.
 
 Context: the test's stage Format asks `<url><probePath>` on the upstream's host and hands the format the first 64 KiB of the one answer
@@ -2109,15 +2101,14 @@ The build keeps each name's served lines (R-GEMS-020's `state`).
 | (b) A build per endpoint that exposes a part | `Range` and validators for an endpoint's clients | A build and a job per endpoint and repository; the job would read every endpoint's exposure |
 | (c) Refuse an exposure on a virtual repository | Nothing to build | The exposure of R-EP-012 does not hold for the format |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-015, R-GEMS-020, R-GEMS-026. *Changed on 2026-12-29 by package GAP-54: the filtered file is
-kept for the callers with the same reads of the members and has an `ETag` (Q-GEMS-28260); the one build and the `404` of the specs files
-stay.*
+**Choice:** (a). **Applied in the spec:** R-GEMS-015, R-GEMS-020, R-GEMS-026. The filtered file is kept for the callers with the same reads of
+the members and has an `ETag` (Q-GEMS-28260); the build is one and the specs files answer `404`.
 
 ### Q-GEMS-53 · A read asks for the build where the members' state changed
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built. **Amended on 2026-12-27** by
-[Q-GEMS-19940](#q-gems-19940--a-change-builds-the-virtuals-index-at-once-and-a-read-keeps-the-interval): a change Quader makes itself asks
+Built. By [Q-GEMS-19940](#q-gems-19940--a-change-builds-the-virtuals-index-at-once-and-a-read-keeps-the-interval) a change Quader makes itself
+asks
 for the build too; the read stays the way for what no write of Quader's shows.
 
 Context: R-GEMS-020's job "runs when a member's index changes". A member's served state changes by a push, a yank, a delete, a restore,
@@ -2130,14 +2121,14 @@ members changed (R-CONDA-018).
 | (b) Every write path asks for the build of each virtual over its repository | The build starts at the change | Every writer of every member must find the virtuals over it; a missed path leaves a build stale for good |
 | (c) A schedule builds every virtual each interval | No trigger to miss | A job per virtual and interval whether anything changed or anyone reads |
 
-**Choice:** (a). **Applied in the spec:** R-GEMS-020. *Changed on 2026-12-29: a build made with a member that has left the repository or is
-switched off is served without that member's gems until the next one (R-GEMS-020).*
+**Choice:** (a). **Applied in the spec:** R-GEMS-020. A build made with a member that has left the repository or is switched off is served
+without that member's gems until the next one (R-GEMS-020).
 
 ### Q-GEMS-54 · A virtual's `info`, `.rz` and `.gem` come from the first member whose `info` answers the caller
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
-Built. **Amended on 2026-12-27** by
-[Q-GEMS-19941](#q-gems-19941--a-virtuals-info-rz-and-gem-come-from-the-member-the-build-chose): the member the build chose serves the name;
+Built. By [Q-GEMS-19941](#q-gems-19941--a-virtuals-info-rz-and-gem-come-from-the-member-the-build-chose) the member the build chose serves the
+name;
 this rule stays for a name the build does not list.
 
 Context: R-GEMS-019 serves a name from one member. The build decides it for `versions` at its last run; `info/<name>` is a few kilobytes
@@ -2634,13 +2625,14 @@ already ends in one call of the data port (`SetInfoMD5`), so no write path has t
 | Option | For | Against |
 |---|---|---|
 | (a) A change of a local member's list, of a repository's settings, rules or claims and a creation enqueue the builds in their transaction, without delay; a read asks as before, after the interval; the job itself holds no interval (chosen) | A pushed gem is in the virtual's index as soon as its build ran; what no write shows is still found | A push below a virtual over rubygems.org starts a run that reads and writes its whole state (its memory: H-4841) |
-| (b) (a), with the interval for a push as well | One run a minute whatever is pushed | A pipeline that pushes and installs waits up to a minute, the gap this closes |
+| (b) (a), with the interval for a push as well | One run a minute whatever is pushed | A pipeline that pushes and installs waits up to a minute |
 | (c) The read that finds a change waits for the build | No enqueue at a write | Every read of a busy virtual waits, and a new repository still has no build |
 
 **Choice:** (a). The job is coalesced: however many pushes come while a build runs, one more runs after it. The enqueue is taken in the
 transaction's last stage, so a push holds the waiting job's row for its commit only. A remote's upstream has no write in Quader, so a new
 version there stays a read's to find, and the interval keeps a busy upstream from a run per read; a read that comes while a build runs
-asks for the next one after a whole interval. Amended: the pause of the length of the last build (Q-GEMS-38890).
+asks for the next one after a whole interval. A run
+a changed gem asked for waits as long as the last build took (Q-GEMS-38890).
 The first run of a new repository reads the `versions` of a remote that stored none through
 the remote's own engine, as a background request; where the upstream does not answer, the build goes on without its gems, and the first
 read that has the file stored waits for a build with it. Which change of the settings counts: Q-REPO-45790. **Applied in the spec:** R-GEMS-020.
@@ -3065,7 +3057,7 @@ that lists several million versions, by growth or on purpose; its build then rea
 
 ### H-4973 · A gem whose name ends in a version and a platform is neither stored nor proxied
 
-Component: the name rule (R-GEMS-003, Q-GEMS-60, Q-GEMS-63). Subject: a gem whose file name reads as another gem's. Live; the second and the third form since SRF-GEMPLATFORM-1:
+Component: the name rule (R-GEMS-003, Q-GEMS-60, Q-GEMS-63). Subject: a gem whose file name reads as another gem's. Live:
 
 - `foo-1.0-universal-darwin` in version `20`, which reads as `foo` 1.0 on `universal-darwin-20`;
 - `foo-1.0` in a version of eight or more digits, such as `20261224`, which reads as `foo` 1.0 at a content address;
@@ -3077,7 +3069,7 @@ listed on 2026-12-24 is one. What makes it real: an internal gem named so; it ne
 ### H-4974 · A few files of rubygems.org have no path in a remote
 
 Component: the remote (R-GEMS-002, R-GEMS-003, Q-GEMS-63). Subject: 64 of the 1,893,353 files rubygems.org listed on 2026-12-24, of ten
-gems, `libnotify` and the gems of Rubinius most of them. Live since GEMS-6, for these files alone since SRF-GEMPLATFORM-1. Their last part
+gems, `libnotify` and the gems of Rubinius most of them. Live. Their last part
 holds a part that begins with a digit and is no platform of today: `universal-rubinius-1.2`, `universal-ruby-1.8.7`, `java-17`, `1.1.1`,
 `universal-.net-2.0`. 62 names read as another gem's, 2 as none.
 
@@ -3106,8 +3098,7 @@ files are served throughout (Q-GEMS-54).
 Component: the remote (R-GEMS-017, Q-GEMS-2010). Subject: a `.gem` outside the bounds or the grammar of R-GEMS-004, stored with `gem.unread`.
 Live; of 877 gems read on 2026-12-24 none is one. Its version is the one its path names, and a block holds for it. What Quader
 does not know of it stays unknown: its licence, its dependencies and its Ruby, so its page has none of them, it stands in no gem's **Used
-by**, and its runtime is not graded. `info` does not keep its line once the upstream drops it, and no copy takes it. One case has no
-version: a `.gem` stored before 2026-12-26 that the reader still refuses, until its cached file is deleted and fetched again. The task
+by**, and its runtime is not graded. `info` does not keep its line once the upstream drops it, and no copy takes it. The task
 `describe` reads an unread gem again once per release and after a change of the
 limits ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)),
 so one the reader takes by then gets all of it. What makes it real: an upstream whose gems the reader refuses. The property `gem.unread` finds them.

@@ -2450,7 +2450,7 @@ builds on a private repository, every resolve that misses Coursier's cache.
 ### H-5109 · An archetype stored before the mark, or one its upstream no longer lists, is missing from the catalogue
 
 Component: the archetype catalogue (R-MVN-4900). Subject: a JAR stored before Quader read the mark, a JAR past the bounds of the JAR's reads
-(R-MVN-010), and a version a remote holds that its upstream's catalogue no longer lists. Live since the first release with the catalogue. The
+(R-MVN-010), and a version a remote holds that its upstream's catalogue no longer lists. Live. The
 files are served as before; only the list lacks them. What makes it real: a team whose archetype is not offered although the repository
 serves it. `-DarchetypeGroupId`, `-DarchetypeArtifactId` and `-DarchetypeVersion` never need the catalogue. A new version is marked, and so is
 a JAR removed and stored again; the same bytes deployed over a stored JAR are answered `200` without being read (R-MVN-006), so they mark nothing.

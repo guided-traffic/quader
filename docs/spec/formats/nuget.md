@@ -9445,4 +9445,4 @@ literally, it would bar Microsoft's packages on nuget.org (Microsoft.Extensions.
 package's licence. Not settled: whether the sentence reaches a repository that stores those packages and serves them to an organisation's
 builds, or anonymously through a Bastion. Exposure by case [I]: the Bastion, which serves them to anyone, most; a mirror less; an
 organisation's own builds through the remote least. Only Microsoft's NuGet team (support@nuget.org, the address the terms name) or a
-lawyer can settle it. Live since the nuget.org preset; real only if Microsoft reads the sentence that way.
+lawyer can settle it. Live; real only if Microsoft reads the sentence that way.

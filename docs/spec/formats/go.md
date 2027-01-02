@@ -1891,14 +1891,14 @@ owner objects.
 [limits.go](../../../internal/formats/untrusted/limits.go), `openZip` of [zip.go](../../../internal/formats/untrusted/zip.go); unit
 `TestR_GO_005_TheNamesOfAModuleHaveABoundOfTheirOwn`, `TestR_ARCH_028_ZipDeclaredLimits`.
 
-Context: hashicorp/go-azure-sdk/resource-manager v0.20261120.1084759 has 22,983,285 bytes of names in 166,461 entries and was refused by
-the 16 MiB every zip reader holds the names to. The reader kept each name three times while it opened a zip, and the comments twice for as
-long as it was read. It now keeps a name twice at most, once after the zip is open, and drops the comments and extra fields then.
+Context: hashicorp/go-azure-sdk/resource-manager v0.20261120.1084759 has 22,983,285 bytes of names in 166,461 entries, more than
+the 16 MiB every zip reader holds the names to. The reader keeps a name twice at most, once after the zip is open, and drops the comments and
+extra fields then.
 
 | Option | For | Against |
 |---|---|---|
 | (a) Keep 16 MiB | Nothing to build | The module cannot be fetched or published |
-| (b) 32 MiB for Go alone (chosen) | 1.46 times the most seen; the memory below | A read of the worst zip keeps 20 MiB more than before |
+| (b) 32 MiB for Go alone (chosen) | 1.46 times the most seen; the memory below | A read of the worst zip keeps 20 MiB more than with 16 MiB |
 | (c) 24 MiB | Less memory | 1.09 times the most seen: the module grows with every service of the cloud |
 
 **Choice:** (b). Every other format but Maven ([Q-MVN-27750](maven.md#q-mvn-27750--a-jars-facts-are-read-up-to-200000-entries)) keeps 16 MiB. The largest heap a read held, measured once on a development machine; the comments and

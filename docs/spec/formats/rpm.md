@@ -5602,7 +5602,7 @@ with the SHA-1 of one the upstream published (a second preimage), for which no a
 
 Component: endpoint exposure (R-RPM-029, Q-RPM-93). Subject: a client of an endpoint with rules on a local or a virtual repository. The
 cut's `repomd.xml` is signed with the key that signs the whole tree on an endpoint without rules, so either verifies for a client of the
-other; the signature binds the metadata to the repository, not to the endpoint. Live since RPM-EP. What makes it real: an interception
+other; the signature binds the metadata to the repository, not to the endpoint. Live. What makes it real: an interception
 TLS does not stop that hands a client the other endpoint's metadata; a client then lists packages the endpoint does not serve (their
 download answers `404`) or misses some it does. What would end it: a key per endpoint, named by that endpoint's setup.
 

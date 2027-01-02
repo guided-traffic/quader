@@ -7237,7 +7237,7 @@ below about 74 MiB a name at the bound is walked again on every request.
 ### H-3342 · wkg's requests are a recording, not a client run in CI
 
 The WebAssembly client `wkg` is proven by a recording of its push and pull taken once (R-OCI-054, Q-OCI-313), not by the client in a CI run:
-a later `wkg` release that changes its requests is not noticed until a user reports it. Live since R-OCI-054 is built (the recording of
+a later `wkg` release that changes its requests is not noticed until a user reports it. Live (the recording of
 v0.16.3); real at the first `wkg` release that changes its upload or its sign-in.
 
 ### Q-OCI-100 · Everything below `/v2/` is one handler and one match, on the patterns `/v2` and `/v2/{rest...}`
@@ -7720,7 +7720,7 @@ of repository and lets them depend on each other; what would end it is a depende
 
 The README of a Helm chart is wiki content (R-AUTHZ-034), decided by the wiki's read and not by the checks of a download of the chart's
 package, which the configuration and the values are held by. A chart whose package the malware gate, a vulnerability block, the delivery
-rules or the signature gate refuses still shows its README to a caller who may read the wiki. Live since R-OCI-042; real for a chart
+rules or the signature gate refuses still shows its README to a caller who may read the wiki. Live; real for a chart
 blocked by a remote's rules or by a finding, whose README text a reader of the repository sees while Helm's pull is refused. The text is
 rendered and sanitized as every README is, so what it shows is the author's text, not executable content.
 

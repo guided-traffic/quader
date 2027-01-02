@@ -6969,8 +6969,8 @@ The npm exchange routes (R-NPM-022) let every GitLab job whose identity mapping 
 a package publish it without a stored token. The token is package-bound and short-lived, but the
 decision rests entirely on the identity mappings of [ci-federation.md](../ci-federation.md); a
 mapping that matches too many projects or unprotected refs lets those jobs publish. Quader does
-not add a second check (such as protected-ref-only publishing) on top of the mapping. Live since
-2026-12-14, on by default (`npm.trusted_publishing.enabled`)
+not add a second check (such as protected-ref-only publishing) on top of the mapping. Live,
+on by default (`npm.trusted_publishing.enabled`)
 ([security/npm.md](../../security/npm.md#trusted-publishing)).
 
 ### H-32 · Locally published npm packages carry no registry signature

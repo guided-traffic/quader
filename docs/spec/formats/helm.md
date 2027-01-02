@@ -989,7 +989,7 @@ Acceptance criteria:
 - Unit (`oci`): how a reference is read and in which remote it is found (`TestR_OCI_060_AReference*`). Unit (`packages/view`): where a
   reference is looked for (`TestR_HELM_022_AReferenceIsLookedForAtItsRegistryAlone`). Integration (`ociremote`,
   `TestR_HELM_022_AChartsImagesLeadToTheVersionsHeldHere`): the read over a local, a virtual and two remote repositories, a digest whose tag
-  moved, and an image the caller may not read; one chart and four images of a few hundred bytes, about 4 s. Web unit
+  moved, and an image the caller may not read; one chart and four images of a few hundred bytes. Web unit
   (`chart-images.spec.ts`): the list, the table, the digest as a detail.
 - Integration (`helmlocal`, `TestR_HELM_022_AVersionsFactsReachThePlatform`): the store's SQL the twin stands in for, the runtime's and the
   dependencies' rows, the version's page, the search and the deprecation; two archives of 900 and 300 bytes, about 3 s.
