@@ -1,6 +1,6 @@
 # Terraform provider
 
-Status: specified 2026-12-10 and built by 2026-12-11: the provider's core (R-TFP-001, R-TFP-003 to R-TFP-006, the version
+Status: specified on 2026-12-10. Built: the provider's core (R-TFP-001, R-TFP-003 to R-TFP-006, the version
 warning of R-TFP-002), the repositories (R-TFP-007, R-TFP-008), the policies and CI mappings (R-TFP-009), the release and
 the documentation (R-TFP-002), the module and the provisioning snippet (R-TFP-011, R-TFP-012), the marker of what a
 pipeline writes (R-TFP-013) and the data sources of R-TFP-010. The release publishes into the owner's installation once its
@@ -9,7 +9,7 @@ Q-TFP-17, Q-TFP-21 to Q-TFP-27, Q-TFP-29 to Q-TFP-31, Q-TFP-35 to Q-TFP-38 and Q
 Q-TFP-10 to Q-TFP-12 the owner's. The code's guide is
 [docs/developer/terraform-provider.md](../developer/terraform-provider.md). The
 pipeline that provisions with its CI token is [ci-federation.md](ci-federation.md) R-CI-040, its rights
-[authorization.md](authorization.md) Q-AUTHZ-445 to Q-AUTHZ-450, built in its server and API on 2026-12-10.
+[authorization.md](authorization.md) Q-AUTHZ-445 to Q-AUTHZ-450.
 
 The owner, 2026-12-10: "Ich habe festgestellt, dass wir für unseren Quader noch ein Terraform Module/Provider brauchen um damit die
 provisionierung über die Pipeline laufen kann." And the same day: "Bedenke bitte dass wir für die Provisionierung von Quader zwar Token
@@ -212,9 +212,9 @@ rules of [rules.go](../../internal/tfprovider/rules.go) and [diag.go](../../inte
 `quader_project_member`; unit tests `TestR_TFP_004_…` against `httptest`, the acceptance criteria in the area `tfprovider`
 (`TestR_TFP_004_ALostAnswerIsNoSecondWrite` with a project's create and its replace, `TestR_TFP_004_AChangeAfterTheRefreshFailsTheApply`);
 the resources through the provider's protocol against a stub of the API, `TestR_TFP_004_AnUpdateWhoseAnswerWasLostSucceeds`
-([drift_test.go](../../internal/tfprovider/drift_test.go)). TFP-4 added the `timeouts` block of `quader_repository`, whose destroy is
-the one write that answers 202 (`timeouts { delete = "30m" }`),
-and the refusal at plan of another class's or format's block (`validateBlocks` in
+([drift_test.go](../../internal/tfprovider/drift_test.go)). `quader_repository` has a `timeouts` block, because its destroy is
+the one write that answers 202 (`timeouts { delete = "30m" }`);
+the refusal at plan of another class's or format's block (`validateBlocks` in
 [repository.go](../../internal/tfprovider/repository.go)).
 
 ```mermaid
@@ -789,7 +789,7 @@ Instanz. Solange wir hier noch mit v0 aufbauen, kümmern wir uns noch nicht um T
 
 | Option | What it takes | For | Against |
 |---|---|---|---|
-| (a) Only the installation's own Terraform repository (chosen) | The release step of TFP-6 uploads into it, signed in as the release's pipeline | Nothing public, no public repository or key to keep | A fresh installation gets the provider by that upload, not from a public registry |
+| (a) Only the installation's own Terraform repository (chosen) | The release's step uploads into it, signed in as the release's pipeline | Nothing public, no public repository or key to keep | A fresh installation gets the provider by that upload, not from a public registry |
 | (b) Also both public registries | A public mirror repository written by the release, an RSA key as a release secret, the owner's sign-in at the registries | `terraform init` from anywhere | A public promise while the API still breaks on every release |
 | (c) Only the public registries | As (b) | | The installation cannot serve its own pipelines |
 
@@ -959,7 +959,7 @@ Status: **Decided by the development agent on 2026-12-10** — selected from the
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Every member optional and computed; the plan keeps the state's value, the patch sends only what the plan changed (chosen) | | a team manages part of a repository in code and the screen keeps the rest (Q-TFP-6); defaults that depend on the format or a preset stay the server's | a member whose `null` means something cannot be set back to null from the code; since 2026-12-28 one whose default is `null` is an exception (Q-TFP-7790) |
+| (a) Every member optional and computed; the plan keeps the state's value, the patch sends only what the plan changed (chosen) | | a team manages part of a repository in code and the screen keeps the rest (Q-TFP-6); defaults that depend on the format or a preset stay the server's | a member whose `null` means something cannot be set back to null from the code, but for one whose default is `null` (Q-TFP-7790) |
 | (b) An empty string sends null | | clears a nullable string | not generic: an empty string is a value of some members; no form for a number |
 | (c) Not computed, with the schema's defaults | | what the code says is what is stored | the provider would have to know the defaults of every format and preset; a member the code does not name is reset by every apply |
 
@@ -1210,8 +1210,8 @@ through the mapping, nothing by principal; its members are the case.
 
 Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
 
-Context: a CI mapping's `enabled` is optional and kept from the server when the code leaves it out (Q-TFP-25). The builder of TFP-5
-left open whether it should default to `true`.
+Context: a CI mapping's `enabled` is optional and kept from the server when the code leaves it out (Q-TFP-25). Open was
+whether it should default to `true`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1402,8 +1402,8 @@ whatever was published. Live for every pipeline that takes the provider from Qua
 
 Component: the marker of R-TFP-013 and the pipeline's apply. Subject: an object the pipeline's code declares (a member, a role, the
 visibility, a policy, a CI mapping) whose access an Owner removed or lowered in the screen. The next apply writes the code's value
-again; nothing refuses it, and the pipeline's log shows it as an ordinary change. Live for members and a project's visibility since the
-provider's first resources (R-TFP-005, R-TFP-006); the notice of Q-TFP-12 is built (R-TFP-013). What makes it real is a restriction in the screen without the matching change of the code, for example after a member's account was compromised.
+again; nothing refuses it, and the pipeline's log shows it as an ordinary change. Live for members and a project's visibility
+(R-TFP-005, R-TFP-006); the notice of Q-TFP-12 is built (R-TFP-013). What makes it real is a restriction in the screen without the matching change of the code, for example after a member's account was compromised.
 What protects: the restricting act's notice (Q-TFP-12), the drift in the plan of the pipeline's log, and the audit event of the
 re-grant, whose actor is the job (Q-AUTHZ-447).
 
@@ -1421,7 +1421,7 @@ Component: the provider's references by name: a policy's `entries[].principal` a
 `grants.service_accounts` (R-TFP-009), a member's `principal` (R-TFP-006). Subject: a group, a service account or a user that is deleted
 and created again under the same name. The server binds by principal ID, so the new principal inherits nothing (R-AUTHZ-002, Q-CI-101):
 the entry, the member or the grant drops out of the read. The code names it by name, so the next plan shows it missing and the apply
-writes it again for the new principal. Live since `quader_project_member`, for policies and mappings since TFP-5; what makes it
+writes it again for the new principal. Live for members, policies and mappings; what makes it
 real is whoever may create a group or a service account of a deleted one's name (an administrator; a login provider's claims and SCIM
 create groups) before the pipeline's next run. What shows it: the re-grant as an add in the plan of the pipeline's log, and its audit event,
 whose actor is the job (Q-AUTHZ-447). The module `quader-project` writes its members the same way (R-TFP-011,

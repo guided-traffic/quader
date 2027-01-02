@@ -19,7 +19,7 @@ Simple by default, every detail when you need it. Pre-alpha: built and tested, n
 ## ✨ Features
 
 - 🔁 **One address per format:** your own packages and the public ones, merged.
-- 📦 **Twenty-four formats:** from npm and container images to Hugging Face models, [listed below](#-registries).
+- 📦 **Twenty-five formats:** from npm and container images to Hugging Face models, [listed below](#-registries).
 - 🪞 **Upstream gone, builds go on:** a remote serves its cache, a mirror fetches ahead.
 - 🪪 **CI without secrets:** a job trades its ID token for a Quader token that lives minutes.
 - 🛡️ **Every artifact checked:** vulnerabilities, malware and signatures; you decide what is blocked.
@@ -66,7 +66,7 @@ works with which format: [the manual's table](docs/manual/reference/formats.md).
 | RubyGems | `gem`, Bundler | ✅ local · remote · virtual |
 | Dart and Flutter (pub) | `dart pub`, `flutter pub` | ✅ local · remote · virtual |
 | Conan | `conan` | ✅ local · remote · virtual |
-| CRAN | R | ✅ local · remote · virtual |
+| CRAN | R, renv, pak | ✅ local · remote · virtual |
 | VS Code compatible extension galleries | VSCodium, code-server, Kiro, Theia, Devin Desktop (formerly Windsurf), `ovsx` | ✅ local · remote · virtual |
 | Hex | `mix`, `rebar3` | ✅ local · remote · virtual |
 | Ivy layouts | Gradle (`ivy { }`), Ivy | 🗓️ later |

@@ -1045,10 +1045,8 @@ mit allem was dazu gehört. Einen Download in vielen kleinen Dateien anzuzeigen,
 das." Record: [ADR-295](../decisions.md#adr-295--a-download-is-the-unit-a-person-asked-for-not-one-of-its-files).
 
 The security view is [security/upstream-downloads.md](../security/upstream-downloads.md); the code is described in
-[developer/upstream-downloads.md](../developer/upstream-downloads.md). Status: specified on 2026-11-24; the tracker, the publication,
-the tables and the API are built (T-26 package A); the top bar's button and its panel are built (T-26 package B), with their
-requirements in [api-and-ui.md](api-and-ui.md) R-UI-210 to R-UI-212; since 2026-11-26 every list and count of this section is one of
-units.
+[developer/upstream-downloads.md](../developer/upstream-downloads.md). The requirements of the top bar's button and its panel
+are [api-and-ui.md](api-and-ui.md) R-UI-210 to R-UI-212. Every list and count of this section is one of units.
 
 ### R-OPS-049 · What a download from an upstream is
 Priority: **P1** · Covers: quader-only
@@ -2424,7 +2422,8 @@ adds the npm events, among them `npm.unpublish` and the dist-tag changes with th
 producer of an event keeps to it. Templated webhooks rely on that bound (R-OPS-041). A change whose lists the data bounds higher is cut
 into several events, each complete in itself ([Q-REPO-5220](repositories-and-proxy.md#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs)).
 
-**Journal flag** (Q-HA-9 on [ha-and-helm.md](ha-and-helm.md)). MVP since 2026-10-28: the
+**Journal flag** (Q-HA-9 on [ha-and-helm.md](ha-and-helm.md)). MVP: the
+
 revocation journal of [ha-and-helm.md](ha-and-helm.md) R-HA-054 is MVP, because every restore of a
 Quader backup replays it ([backup-and-restore.md](backup-and-restore.md) R-BAK-024, INV-19), and
 NuGet relies on it for version numbers from the MVP on ([formats/nuget.md](formats/nuget.md)
@@ -3156,7 +3155,7 @@ event and one line per file, per version and per decision.
   | `push`, `publish`, `upload` | `artifact.deployed`, `package.published`, `npm.publish` | Pushed (the version published by a format whose clients push: OCI, NuGet), Published (npm, Ansible Galaxy, Debian), Uploaded (files that published no version) |
   | `delete` | `artifact.deleted`, `oci.manifest.deleted`, `deb.package.deleted`, `npm.unpublish`, `package.deleted`, `ansible.version.deleted`, `ollama.manifest.deleted` | Deleted |
   | `writes` | `authz.write.allowed` (a row beside the act it decided, [Q-OPS-448](#q-ops-448--the-allowed-writes-of-an-act-are-a-row-of-their-own-beside-it)) | Writes allowed |
-  | `reads` | `authz.read.allowed`, recorded with `authz.audit.reads: all` (a row beside the download it decided, as the writes are; since 2026-12-04) | Reads allowed |
+  | `reads` | `authz.read.allowed`, recorded with `authz.audit.reads: all` (a row beside the download it decided, as the writes are) | Reads allowed |
 
   A row's facts are R-OPS-055's: its first event, its unit, package and first version, `versions` (the distinct versions its items name),
   its items (at most 1,000, `more` beyond), `size` (the sum of its files' sizes: the events of a version, a manifest or a decision carry
@@ -3171,11 +3170,11 @@ event and one line per file, per version and per decision.
     delete of a package of several versions is one row naming them ("3 versions");
   - a file of a format whose unit is a file (generic): its folder, `<folder>/` (`/` for the root): the folder an upload wrote it into, the
     folder a delete named ([Q-OPS-450](#q-ops-450--a-change-of-a-format-whose-unit-is-a-file-names-its-folder));
-  - an allowed write and, since 2026-12-04, an allowed read: its package, else the folder of its path.
+  - an allowed write or read: its package, else the folder of its path.
   A file of no package in a package format names none and stays a row of its own. As for a download (R-OPS-055), two changes of one unit by
   one caller less than a minute apart are one row: deletes of two versions of one package, pushes of two tags of one image, the allowed
   writes of a push and a delete on one package. A tree of files a client uploads is a row per folder it writes into.
-- **A run of the system is one row** (since 2026-12-04, migration 00196). The job worker names the job in its handler's context
+- **A run of the system is one row** (migration 00196). The job worker names the job in its handler's context
   (`audit.WithJob`), and the writer adds `details.job` to every event of a delete that a system actor writes there; the key takes the job in
   place of the unit, so a retention run, the cleanup of a remote's examined versions or the sweep of a registry that removes 500 packages
   is one row naming the first and "and 499 more"; a run that removes nothing for more than a minute goes on in a row of its own, and a system
@@ -3187,10 +3186,9 @@ event and one line per file, per version and per decision.
   repository and the actor are parts of the key), so that a filter by `package.published` shows a push's version as a row of one item and a
   filter by `category=authz` shows the writes. The key holds the caller's name besides its principal, so that two system actors without a
   principal (a retention run and the purge of the trash) are two callers. The events of one row are read by
-  `GET /api/v1/audit/rows/{id}/events` (R-OPS-055's read, renamed from `…/downloads/{id}/events`), whole and without a filter.
-- **What stays single**: a refusal (Q-OPS-442), an allowed read written before 2026-12-04, the claim of a namespace by a
-  first version (`repository.claims_changed`), every other change (a dist-tag, a deprecation, an unlist), and an event written before
-  2026-11-26.
+  `GET /api/v1/audit/rows/{id}/events` (R-OPS-055's read), whole and without a filter.
+- **What stays single**: a refusal (Q-OPS-442), the claim of a namespace by a
+  first version (`repository.claims_changed`), every other change (a dist-tag, a deprecation, an unlist).
 - **What one act writes, per format**, measured by doing it (integration area `audit`,
   `TestR_OPS_056_APushAndADeleteAreOneRowInEveryFormat`, two replicas, the protocol's own requests with payloads of a few hundred bytes):
 
@@ -3210,7 +3208,7 @@ event and one line per file, per version and per decision.
   | generic, three files uploaded into one folder one after another | `artifact.deployed` 3, `authz.write.allowed` 3 | Uploaded (3, the folder), Writes allowed (3) |
   | generic, the delete of a folder | `artifact.deleted` 3, `authz.write.allowed` 1 | Deleted (3, the folder) |
 
-  W33's "about one `artifact.deployed` per blob and manifest" for a `docker push` is *n* + 3 for an image of *n* layers: the config and
+  The estimate "about one `artifact.deployed` per blob and manifest" for a `docker push` is *n* + 3 for an image of *n* layers: the config and
   the tag's item are files too. A NuGet symbols package is pushed to the symbols endpoint and classified by no package: its file is a row
   of its own. A Debian source package is not uploaded to a local repository; its files reach the log only as downloads from a remote.
 
@@ -3938,7 +3936,7 @@ Priority: **P1** · Covers: ADMAPI-078, OPS-009
 `GET /api/v1/system/locks?category=` (requires `settings:read`) shows the PostgreSQL
 [advisory locks](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS) held
 or awaited by Quader, so stuck leases, a waiting migration or a contended configuration apply can be
-diagnosed without database access. Since 2026-10-28 these are mutual exclusions whose failure
+diagnosed without database access. These are mutual exclusions whose failure
 would corrupt data (INV-3); the cross-replica fetch lock lives in Valkey and is not part of this
 view (Q-OPS-17).
 
@@ -5859,7 +5857,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** The realistic attacker is a compromised replica or a SQL injection, both acting as the runtime role. (c) is the cheapest option that stops that attacker from rewriting history. It also repairs a real defect: under the two-role setup of [ha-and-helm.md](ha-and-helm.md) R-HA-014, the runtime role has no DDL rights, so the drafted retention task could neither create nor drop partitions. After two months every transactional write would have failed for want of a partition. (b) costs write throughput and still trusts the writer. (d) adds a verification system whose value depends on the same external log shipping that (c) already relies on. Deduplication now writes a first event and one summary event, so no row is ever updated. Moving partition DDL into a function that every replica calls creates one hazard of its own, which the spec closes: `CREATE TABLE … PARTITION OF` and `DROP TABLE` take `ACCESS EXCLUSIVE` on the parent, so a call that waits for a long reader of `audit_event` to finish, such as a backup's snapshot transaction (exports read in short batches, R-OPS-017), would make every transactional write queue up behind it. The function therefore attaches new partitions (`SHARE UPDATE EXCLUSIVE`, which inserts do not wait for), runs under a 2-second `lock_timeout`, and leaves a drop it cannot lock to the next call. The development agent would revisit (d) when an installation needs verifiable completeness of the database copy itself, for example for an external audit.
 
-**Applied in the spec:** R-OPS-015: new section "Append-only rows and partition maintenance" with privileges, `audit_maintain_partitions()` (serialised by a row lock on `audit_policy`, short locks through `ATTACH PARTITION` and `lock_timeout`), the owner-written `audit_policy`, calls from `quader migrate`, at startup and daily, and single-role behavior. Deduplication rewritten without updates (`repeat_of`). New acceptance criteria for `42501` on update and delete, for the partitions present after startup, for the denial summary, and for a maintenance call that does not block writes behind an open reader of `audit_event` (since 2026-10-28 a backup's snapshot transaction; exports hold no transaction between batches, R-OPS-017). R-OPS-016: `repeat_of` added to `authz.denied` and `auth.token_rejected`. R-OPS-017: retention runs through the function and changes take effect with `quader migrate`. R-OPS-001: the `startup` check requires partitions for the current and the next month. R-OPS-019: `audit-retention` row. Security notes and H-39 narrowed to the owner, superusers and single-role mode.
+**Applied in the spec:** R-OPS-015: new section "Append-only rows and partition maintenance" with privileges, `audit_maintain_partitions()` (serialised by a row lock on `audit_policy`, short locks through `ATTACH PARTITION` and `lock_timeout`), the owner-written `audit_policy`, calls from `quader migrate`, at startup and daily, and single-role behavior. Deduplication rewritten without updates (`repeat_of`). New acceptance criteria for `42501` on update and delete, for the partitions present after startup, for the denial summary, and for a maintenance call that does not block writes behind an open reader of `audit_event` (a backup's snapshot transaction; exports hold no transaction between batches, R-OPS-017). R-OPS-016: `repeat_of` added to `authz.denied` and `auth.token_rejected`. R-OPS-017: retention runs through the function and changes take effect with `quader migrate`. R-OPS-001: the `startup` check requires partitions for the current and the next month. R-OPS-019: `audit-retention` row. Security notes and H-39 narrowed to the owner, superusers and single-role mode.
 
 ### Q-OPS-5 · CloudEvents `type` prefix
 
@@ -5898,7 +5896,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice now states its scope. Every schedule that Quader's scheduler evaluates stays a five-field UTC expression (a). The backup job is a Kubernetes CronJob ([ha-and-helm.md](ha-and-helm.md) R-HA-060), whose schedule Kubernetes evaluates in the CronJob's `timeZone`; option (e) was added for it and chosen: the chart validates the backup schedule against the same rejected forms, and `backup.timeZone` defaults to `Etc/UTC`.
+Every schedule that Quader's scheduler evaluates stays a five-field UTC expression (a). The backup job is a Kubernetes CronJob ([ha-and-helm.md](ha-and-helm.md) R-HA-060), whose schedule Kubernetes evaluates in the CronJob's `timeZone`; option (e) is for it: the chart validates the backup schedule against the same rejected forms, and `backup.timeZone` defaults to `Etc/UTC`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5953,7 +5951,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the cap stays 500, but which keys keep their label is now decided from the repository snapshot, the same on every replica (include patterns first, then creation order), instead of by first observation per replica. With requests spread at random over n replicas, per-replica selection gave every replica a different set beyond the cap and made `sum by (repo)` across replicas wrong. Option (d) was added and is part of the choice.
+Which keys keep their label is decided from the repository snapshot, the same on every replica (include patterns first, then creation order): a selection by first observation per replica would give every replica a different set beyond the cap and make `sum by (repo)` across replicas wrong. Option (d) is part of the choice.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6239,14 +6237,14 @@ R-OPS-044: `webhook_delivery.job_id`, the index on `in_flight` deliveries. Cross
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Without `recordSuccessfulDeliveries`, R-OPS-044 used to delete a delivery's row when it
-succeeded. The follow stream of [api-and-ui.md](api-and-ui.md) R-API-051 reads delivery records
+Without `recordSuccessfulDeliveries`, a delivery's row could be deleted when it
+succeeds. The follow stream of [api-and-ui.md](api-and-ui.md) R-API-051 reads delivery records
 from PostgreSQL only, so a deleted row produces no event: a client that follows the stream sees the
 delivery `in_flight` and never learns that it ended.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) No final event | The row is deleted at success, as before | No extra write | Every unrecorded success stays `in_flight` in every follower's view; the webhook screen cannot show a delivery finishing; the stream misses a change, which R-API-051 counts as an event |
+| (a) No final event | The row is deleted at success | No extra write | Every unrecorded success stays `in_flight` in every follower's view; the webhook screen cannot show a delivery finishing; the stream misses a change, which R-API-051 counts as an event |
 | (b) A short-lived tombstone | At success the row becomes a stripped `succeeded` version (`recorded = false`, no request, response or attempt list) with a new `change_seq`; `webhook-retention` deletes it after `tombstone_retention` | The final event comes from PostgreSQL through the same query and the same position as every other event, so it survives a reconnect to another replica and a Valkey outage; nothing of the delivery's content is kept, so "not recorded" still holds | An update instead of a delete, and a batched delete later; a row per success lives for up to 30 minutes; the list, detail and status endpoints have to filter tombstones |
 | (c) A separate tombstone table | The deleting transaction inserts `(id, subscription, change_seq)` into a second table that the stream reads as well | The delivery table holds recorded rows only | A second source for one ordered stream, with the same sequence and the same re-read window to keep in step |
 | (d) The final state in the signal | The `deliveries` signal carries the final state, and the stream forwards it | No database write | Signals are delivered at most once and are absent while Valkey is unavailable; R-API-051 forbids a stream that depends on them, and a reconnect loses the event |
@@ -6664,7 +6662,7 @@ partition for its month.
 | (b) The migration seeds the row and creates the first partitions (chosen) | `00006_audit.sql` inserts `audit_policy` with the default of `audit.retention_days` (365) and calls `audit_maintain_partitions()` | The table is usable from the first migration on, with or without the runner step; the runner step becomes an update of one row | The default is stated in two places (the migration and the configuration default) |
 
 **Choice:** (b). The runner's per-run write of the configured value and its call of the function stay
-with the audit work (WP1.7); the audit-retention task and every replica's start-up call the function
+with the audit work; the audit-retention task and every replica's start-up call the function
 as R-OPS-015 specifies. The function body needs a fixed `search_path` that names the configured
 schema, which a `CREATE FUNCTION` cannot take from a variable, so the migration sets it with
 `ALTER FUNCTION ... SET search_path` in a block. A third function, `audit_attach_partition(instant)`,
@@ -6919,7 +6917,7 @@ Status: **Decided by the development agent** — selected from the options below
 An update that narrows a repository records `repository.updated` and `repository.narrowed` in one transaction. Both take the
 transaction's `now()` as `occurred_at`, and the listing and the export order by `(occurred_at, id)`. The ID was a UUIDv7 with 12
 random bits after the millisecond, so two events built in the same millisecond sorted in either order: an operator's listing
-showed the pair reversed about once in two, and an integration test that expects `updated` before `narrowed` failed on CI (F-103).
+showed the pair reversed about once in two, and an integration test that expects `updated` before `narrowed` failed on CI.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7050,7 +7048,7 @@ description says so; the screen renders the row only when the value is not `norm
 limitations.
 
 **Rationale:** the field is a contract the spec has fixed, and the screen should not display a state for a feature that is not there.
-The development agent would revisit this when R-OPS-024 is built: the handler then reads the mode, and the row appears with it. Revisited by [Q-OPS-209](#q-ops-209--the-settings-answer-422-with-the-member-that-is-wrong-take-no-if-match-and-report-maintenancemode-from-the-store): the handler reads the store.
+The development agent would revisit this when R-OPS-024 is built: the handler then reads the mode, and the row appears with it. By [Q-OPS-209](#q-ops-209--the-settings-answer-422-with-the-member-that-is-wrong-take-no-if-match-and-report-maintenancemode-from-the-store): the handler reads the store.
 
 **Applied in the spec:** R-OPS-004 (note on the member). Code: `internal/api/v1/handlers.go` (`SystemInfo`),
 `web/src/app/features/system/system-status.html`.
@@ -7519,7 +7517,7 @@ histogram family exists while the flag is off, and what a threshold of `0` means
 **Choice:** (a).
 
 - The label is the first word after `-- name:` in the statement, never the text. pgx's own `begin`, `commit` and `rollback` carry no name and
-  are labelled by their verb: the `commit` of a cache fill is where a stalled replication shows (F-63). Any other statement without the header
+  are labelled by their verb: the `commit` of a cache fill is where a stalled replication shows. Any other statement without the header
   is `unnamed`. The backup's referenced-blob cursor, which stays open for the whole stream, is named `BackupReferencedBlobs`.
 - A statement is timed from the tracer's start to its end, which for a query is the close of its result: a streamed cursor counts for as long
   as it is read. `CopyFrom` and `COPY` bypass the tracer and are not recorded.
@@ -7728,7 +7726,7 @@ know, whether scans are put off for want of scanners, the worker already records
 screen is to show every pod of the release, which would then read the Kubernetes API from outside the scanner.
 
 **Applied in the spec:** R-OPS-003; [architecture.md](architecture.md) R-ARCH-001, R-ARCH-036; [ha-and-helm.md](ha-and-helm.md) R-HA-065;
-[vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-024; H-1042.
+[vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-024.
 
 ### Q-OPS-221 · A scanner unit's readiness check is its name in camel case, the same in the process that calls it
 
@@ -8258,8 +8256,8 @@ R-UI-212). The development agent would revisit it if the owner wants a run that 
 Status: **Decided by the owner on 2026-11-26**, about 10:33: "Option A, klarer Fall", on the options and the recommendation the
 development agent put to him.
 
-Context: the owner's rule of the morning (R-OPS-049) makes every download in Quader the unit a person asked for. W31 left the audit
-log to him: with `audit.record_downloads: true`, `artifact.downloaded` is written once per item served, so a pull of an image of ten layers
+Context: the owner's rule of the morning (R-OPS-049) makes every download in Quader the unit a person asked for. The audit
+log was his to decide: with `audit.record_downloads: true`, `artifact.downloaded` is written once per item served, so a pull of an image of ten layers
 is twelve events and twelve rows of the screen.
 
 | Option | What it means | For | Against |
@@ -8300,14 +8298,14 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 
 Context: an event carries the repository, the actor (kind, principal, token), the client's address, the path and, from R-OPS-054 on, the
 unit; it carries no ID of the pull, and a blob names no tag. An event is written when its item's body was sent, so two items of one pull
-are as far apart as one transfer took while nothing else ended. W31's drawer joins a pull's files with a linger of 5 s and merges replicas'
+are as far apart as one transfer took while nothing else ended. The drawer joins a pull's files with a linger of 5 s and merges replicas'
 records 10 s apart: that is a live view, read within seconds. The audit log is read hours or months later and must show the same rows
 every time.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The key is action, repository, unit and caller (kind, principal, token, address); a row's items each follow the one before by at most 60 s (chosen) | A chain whose every link is checked against the event before it | Stable: a function of the stored events; a link is one index probe; two callers, two tokens or two addresses are two rows | Two pulls of one image by one caller within a minute are one row; a pull that pauses longer is two |
-| (b) The same key with W31's 10 s | Fewer pulls joined | — | A layer of a few hundred megabytes that alone takes longer than 10 s splits its pull; the events are written at the end of each transfer |
+| (b) The same key with the drawer's 10 s | Fewer pulls joined | — | A layer of a few hundred megabytes that alone takes longer than 10 s splits its pull; the events are written at the end of each transfer |
 | (c) The same key with 5 minutes | Fewer splits | Slow pulls stay whole | Repeated pulls of a CI runner or a node join |
 | (d) Fixed buckets of time (one row per key and quarter of an hour) | No chain | Trivially stable and bounded | A pull across a bucket's border is two rows, whatever its pauses |
 | (e) The token of the pull as its ID | Docker and containerd ask a registry token per pull | Exact for a pull with a registry token | Quader's registry token binds the caller's long-lived token (its `token_id`), not the pull; a basic credential is the same for every pull |
@@ -8333,7 +8331,7 @@ remote image's tag.
 |---|---|---|---|
 | (a) The host writes `size`, `package`, `version` and `unit` into the event from the format's classification and declaration, and the version the request was allowed to read where the path names none (chosen) | Four members more, set for every format in one place | Format-neutral; costs nothing on the path (the format's code, the request's state); the tag of a remote's pull is named | Events written before stay single rows |
 | (b) The read derives the unit from the path | Nothing new stored | Old events would group | The read would need every format's path rules; the tag of a pull is in no path |
-| (c) The read resolves a pull's tag through the OCI data port, as W31's drawer does | Names a pull of a client that resolved the tag with HEAD | A tag for containerd's pulls | A tag moves; a row a year later would name a tag that then pointed elsewhere |
+| (c) The read resolves a pull's tag through the OCI data port, as the drawer does | Names a pull of a client that resolved the tag with HEAD | A tag for containerd's pulls | A tag moves; a row a year later would name a tag that then pointed elsewhere |
 
 **Choice:** (a). **Rationale:** what a row names must be what was true when the item left; the host knows the format and the request.
 What is stored gains facts and loses none. An image pulled by a client that resolves the tag with `HEAD` (containerd, Docker with the
@@ -8377,11 +8375,11 @@ Context: the sweep of every event that is written per part of an act a person se
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Join only the successful transfers of the items of one unit: downloads and the data keys handed for them; every refusal and every other event stays a row (chosen) | What is the same kind as the download | A refusal is about one request, with its own reason and path (W31's builder judged it so, and it holds: a pull stops at the first refused layer); a deploy, a delete and a decision are evidence of a change, one per change | A `docker push` and a folder's delete still show their parts (H-2269) |
+| (a) Join only the successful transfers of the items of one unit: downloads and the data keys handed for them; every refusal and every other event stays a row (chosen) | What is the same kind as the download | A refusal is about one request, with its own reason and path (a pull stops at the first refused layer); a deploy, a delete and a decision are evidence of a change, one per change | A `docker push` and a folder's delete are Q-OPS-446's |
 | (b) Join every per-item event of an act | One rule | Fewer rows | Joins changes of state, whose single events the owner has not been asked about, and refusals whose reasons differ |
 
 **Choice:** (a). **Rationale:** the owner decided the downloads; joining uploads and deletes changes what a person reads about changes of
-state, which is his to decide. What it would take is recorded in H-2269.
+state, which is Q-OPS-446's.
 
 **Applied in the spec:** R-OPS-055.
 
@@ -8436,14 +8434,14 @@ Context: a pull through a Bastion with a handover per blob of an encrypted copy 
 Status: **Decided by the development agent on 2026-11-26** (at the lead's direction, by the owner's rule of the morning and his
 choice for the downloads) — selected from the options below; it stands until the owner objects.
 
-Context: W33 joined the downloads and left the changes to a decision (Q-OPS-442, H-2269): a `docker push` of an image of ten layers
-showed 13 `artifact.deployed`, 13 `authz.write.allowed` and one `package.published` as 27 rows, a NuGet push three, the delete of an npm
+Context: Q-OPS-442 joins the downloads. A `docker push` of an image of ten layers
+writes 13 `artifact.deployed`, 13 `authz.write.allowed` and one `package.published`, a NuGet push three events, the delete of an npm
 package of three versions six. The owner's rule (R-OPS-049) is that a person reads the unit, not its files; his choice for the downloads
 (Q-OPS-437) is that the evidence stays as fine as the act was.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Store per file and per version as before; the screen shows one act on one unit as one row, by W33's mechanism (chosen) | The events gain their unit, the read groups them | The owner's rule and his choice for the downloads, applied alike; every event stays provable on its own; nothing new to keep consistent | A change's row is a reading of the server, as a download's is |
+| (a) Store per file and per version as before; the screen shows one act on one unit as one row, as a download's (chosen) | The events gain their unit, the read groups them | The owner's rule and his choice for the downloads, applied alike; every event stays provable on its own; nothing new to keep consistent | A change's row is a reading of the server, as a download's is |
 | (b) One event per push or delete | Fewer events | A smaller trail | A push spans many requests with no end the server sees; what each file was is no longer an event; the journal and the webhooks are per file and per version |
 | (c) Leave the changes one row per event | — | Nothing to build | A push stays 27 rows, against the rule |
 
@@ -8555,7 +8553,7 @@ must reach the chain. The events of one row (`GET /api/v1/audit/rows/{id}/events
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: the filter `actor` was `actor_id = <the value as a UUID> OR actor_name = <the value>`, no index condition of the events list, the
-rows or the export: each read scanned the range until its page was full. W33 measured the rows with `actor=` at 1.2 s against the events
+rows or the export: each read scanned the range until its page was full. Measured, the rows with `actor=` took 1.2 s against the events
 list's 95 ms; with the acts of R-OPS-056 grouped a page of rows scans more. Measured at 3 million events (the screen's filter sends the
 actor's name): the rows of a name 2,134 ms and of a name with no event 3,946 ms without an index, 20 ms and 6 ms with one; the events list
 177 ms against 2.6 ms ([developer/audit.md](../developer/audit.md#the-rows-of-the-screen)).
@@ -8577,8 +8575,8 @@ name that is a UUID is no name any principal can have.
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
 purpose or a rule he already gave is decided, not presented): an enterprise audit asks who looked at the trail.
 
-Context: only the export wrote an event (`audit.exported`); the list, one event and the screen's rows left none, so a holder of
-`audit:read` could read the trail without a trace (H-144, closed by this decision). The screen reads its rows again every 30 seconds
+Context: who reads the list, one event or the screen's rows is a question of the trail, as an export (`audit.exported`) is. The
+screen reads its rows again every 30 seconds
 (R-UI-213, `LIVE_SLOW_MS`), so an event per request would be 120 per open hour.
 
 | Option | What it means | For | Against |
@@ -8614,7 +8612,7 @@ Code: [reads.go](../../internal/audit/reads.go), [events_audit.go](../../interna
 
 ### Q-OPS-473 · The recheck of a blob is an event of the registry
 
-Status: **Decided by the development agent** while building W-37's package P1 ([storage.md](storage.md) R-STOR-027); the owner reviews
+Status: **Decided by the development agent** with [storage.md](storage.md) R-STOR-027; the owner reviews
 it.
 
 Context: the recheck was the one act of the storage operations without an event; the storage page offers it as **Check again**.
@@ -8629,7 +8627,7 @@ spec:** R-OPS-014's table; code: [events_storage.go](../../internal/audit/events
 
 ### Q-OPS-472 · The acknowledgement of a finding is an event of the registry
 
-Status: **Decided by the development agent** while building W-37's package P4 ([storage.md](storage.md) R-STOR-111); the owner reviews it.
+Status: **Decided by the development agent** with [storage.md](storage.md) R-STOR-111; the owner reviews it.
 
 `storage.finding.acknowledged` in R-OPS-014's registry, category `system`, transactional with the acknowledgement (an acknowledgement the
 audit log does not hold is not made), no hook, not journaled: it resolves, writes and grants nothing, so a restore has nothing to withdraw.
@@ -8885,8 +8883,8 @@ No metric counts them but the refused client certificates (`quader_tls_client_ce
 | (b) The same for every listener of every role, in `httpserver` | One rule | The main installation's mTLS listener of the ClamAV definitions logs a refused client certificate only there ([clamav.md](formats/clamav.md)) |
 | (c) A counter instead of the line | Visible at any level | A metric nobody asked for; the line stays at `DEBUG` for a diagnosis |
 
-**Choice:** (a). A client certificate that was presented and refused is no noise, and which one it was stands in the line alone: it stays `WARN`
-(SRF-BASTIONCERTLOG-1). A handshake without a certificate is `DEBUG`. **Applied in the spec:** [bastion.md](bastion.md) R-BAS-042. Code: `connLines` of
+**Choice:** (a). A client certificate that was presented and refused is no noise, and which one it was stands in the line alone: it stays `WARN`.
+A handshake without a certificate is `DEBUG`. **Applied in the spec:** [bastion.md](bastion.md) R-BAS-042. Code: `connLines` of
 [connlog.go](../../internal/bastion/server/connlog.go), `httpserver.RefusedClientCertificate`, `httpserver.ServerConfig.ErrorLog`.
 
 ### Q-OPS-494 · A bundle drops every profiling label at the writer
@@ -9369,10 +9367,11 @@ also reads verbose readiness: dependency latency, schema version, whether Valkey
 ingress NetworkPolicy, enabled by default, that admits port 8081 only from the monitoring namespace and the probe
 CIDRs (R-HA-042). Its enforcement is verified on the kind profile's CNI (kindnet) in the end-to-end suite and on no other
 CNI. Clusters whose CNI does not enforce NetworkPolicy, or installations that switch it off, expose this data cluster-wide
-unless `metrics.auth: static` is set. Until 2026-11-04 this gap also held the unrestricted egress of the replicas, then
-planned as an optional egress policy; by the owner's rule
+unless `metrics.auth: static` is set. By the owner's rule
+
 ([ADR-154](../decisions.md#adr-154--network-policies-are-ingress-rules-between-the-charts-pods-each-with-its-port)) the chart
-renders ingress rules only, and the egress gap is
+renders ingress rules only; the egress of the pods is
+
 [H-516](../security/egress.md#h-516--the-chart-restricts-no-egress-of-its-pods). The security
 perspective is in [security/privilege-footprint.md](../security/privilege-footprint.md) and
 [security/egress.md](../security/egress.md).

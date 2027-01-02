@@ -1,12 +1,11 @@
 # The agent: a chat that prepares, and the manual's search
 
-Status: specified on 2026-12-16. Built: the manual's index and search (R-AGENT-016 to R-AGENT-018), the docs-search pod (R-AGENT-019), the public endpoint with its limits (R-AGENT-021 to R-AGENT-023), the server half of the chat (R-AGENT-001
-to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020), the tool registry (R-AGENT-004, R-AGENT-005, R-AGENT-010
+Status: specified on 2026-12-16. Built: the manual's index and search (R-AGENT-016 to R-AGENT-018), the docs-search pod (R-AGENT-019),
+the public endpoint with its limits (R-AGENT-021 to R-AGENT-023), the server half of the chat (R-AGENT-001 to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020), the tool registry (R-AGENT-004, R-AGENT-005, R-AGENT-010
 to R-AGENT-012), the panel (R-AGENT-008, R-AGENT-013, R-AGENT-015), who may use it and what each user used (R-AGENT-001,
 R-AGENT-002, R-AGENT-009), the view each turn answers in with the panel for visitors (R-AGENT-002, R-AGENT-013) and every
-form's fill (R-AGENT-011, R-AGENT-014); the plan
-([agent-plan.md](../projektplan/plans/agent-plan.md)) is built whole, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
-are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to
+form's fill (R-AGENT-011, R-AGENT-014). Q-AGENT-1 to Q-AGENT-13
+are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by a measurement, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to
 Q-AGENT-43, Q-AGENT-45, Q-AGENT-47 to Q-AGENT-50, Q-AGENT-53 to Q-AGENT-56, Q-AGENT-58 to Q-AGENT-61 and Q-AGENT-65 are the development agent's.
 The trust boundaries are [security/agent.md](../security/agent.md).
 
@@ -526,13 +525,13 @@ vulnerabilities, the command-line sign-in and the signature dialogs
 ([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)). Tests: `TestR_AGENT_011_*` of
 `internal/agent/tools` and of `internal/agent`; the subtest `R-AGENT-011` of the integration area `agent`; the `R-AGENT-011` tests of
 [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts) and
-[repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts); for AG-12a
+[repository-create.agent.spec.ts](../../web/src/app/features/repositories/repository-create.agent.spec.ts);
 `TestR_AGENT_011_EveryFormTakesAFillOrIsListed` and `TestR_AGENT_005_EveryFillMapNamesInputMembersAndNoSecret` of
 `internal/agent/tools/hooks_test.go`, [agent-fill-map.spec.ts](../../web/src/app/shared/agent-fill-map.spec.ts),
 [repository-detail.agent.spec.ts](../../web/src/app/features/repositories/repository-detail.agent.spec.ts) and
-[properties-dialog.agent.spec.ts](../../web/src/app/features/properties/properties-dialog.agent.spec.ts); for AG-12b the
+[properties-dialog.agent.spec.ts](../../web/src/app/features/properties/properties-dialog.agent.spec.ts); the
 `*.agent.spec.ts` of `features/settings`, `limits`, `bastions`, `upstream`, `users`, `cleanup` and `endpoints`, such as
-[settings.agent.spec.ts](../../web/src/app/features/settings/settings.agent.spec.ts); for AG-12c
+[settings.agent.spec.ts](../../web/src/app/features/settings/settings.agent.spec.ts);
 [ci-forms.agent.spec.ts](../../web/src/app/features/ci/ci-forms.agent.spec.ts),
 [policy-editor.agent.spec.ts](../../web/src/app/features/permissions/policy-editor.agent.spec.ts),
 [explain-page.agent.spec.ts](../../web/src/app/features/permissions/explain-page.agent.spec.ts) and
@@ -548,7 +547,7 @@ vulnerabilities, the command-line sign-in and the signature dialogs
 - An action's result, sent back by the browser, says what was done or why not (a route the user may not open, a form that is not on
   the view, a field the form refused).
 - Every form of the registry takes a fill, through a hook of its own, which sets its model's fields by the form's input, never the
-  page's elements. A form without a hook (none since package AG-12) would answer `form_fill` with the reason, so the model tells the
+  page's elements. A form without a hook (there is none) would answer `form_fill` with the reason, so the model tells the
   user the values to enter
   ([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)).
 - The browser carries out at most 8 rounds of actions for one question, then stops and says so; the user's next question goes on
@@ -637,7 +636,7 @@ accounts, permissions, vulnerabilities, the command-line sign-in and the signatu
 [project-dialog.spec.ts](../../web/src/app/features/projects/project-dialog.spec.ts), and of
 [agent-fill-map.spec.ts](../../web/src/app/shared/agent-fill-map.spec.ts),
 [repository-detail.agent.spec.ts](../../web/src/app/features/repositories/repository-detail.agent.spec.ts) and
-[properties-dialog.agent.spec.ts](../../web/src/app/features/properties/properties-dialog.agent.spec.ts); for AG-12c [ci-forms.agent.spec.ts](../../web/src/app/features/ci/ci-forms.agent.spec.ts),
+[properties-dialog.agent.spec.ts](../../web/src/app/features/properties/properties-dialog.agent.spec.ts), [ci-forms.agent.spec.ts](../../web/src/app/features/ci/ci-forms.agent.spec.ts),
 [policy-editor.agent.spec.ts](../../web/src/app/features/permissions/policy-editor.agent.spec.ts) and
 [service-account-detail.agent.spec.ts](../../web/src/app/features/service-accounts/service-account-detail.agent.spec.ts).
 
@@ -694,7 +693,7 @@ check of the index build on amd64, the job `docs-search-index` of [performance.y
 - The index build runs every night on amd64 with the real model, in the stages the release runs, so the release is never the first
   amd64 run of the model ([Q-AGENT-26](#q-agent-26--the-releases-index-build-runs-every-night-on-amd64-with-the-real-model)): the
   nightly's job `docs-search-index` builds the index of the commit's manual, checks the model's card, ranks the measurement's 54
-  questions with the product's ranking and fails when a set's hit@5 falls below its floor (AG-1's 30 questions 0.93, each set of 12
+  questions with the product's ranking and fails when a set's hit@5 falls below its floor (the 30 questions of Q-AGENT-14 0.93, each set of 12
   exact names 0.91). The indexer writes nothing to standard output; the stage `docs-search-index` fails when it does.
 - `make docs-search-index` builds the database image locally as the release does. The stages build from the stage
   `docs-search-source`, which copies the module files, the manual and the packages the three programs import and nothing else, and
@@ -735,7 +734,8 @@ revision and licence in the manual ([operate/docs-search.md](../manual/operate/d
 - The model is `ibm-granite/granite-embedding-97m-multilingual-r2` (Apache-2.0, 384 dimensions), pinned by its Hub revision and the
   SHA-256 of each of its files in `model.sums`: the graph `onnx/model.onnx` (one file, no external data), the tokenizer's three files,
   `config.json` and the licence. It runs on hugot's pure Go backend built with `GOEXPERIMENT=simd`; a text's vector is its first token's
-  state (the model's card pools by CLS, which hugot's pipeline does not), L2-normalised, as the measurement AG-1 chose
+  state (the model's card pools by CLS, which hugot's pipeline does not), L2-normalised, as the measurement chose
+
   ([Q-AGENT-14](#q-agent-14--the-embedding-model-and-its-runtime)). A text is cut at 512 tokens.
 - The image build downloads each file at the pinned revision and checks its SHA-256; the binary checks every file again before it
   reads any, and before it indexes or serves it embeds the model card's similarity example and refuses to go on when a similarity lies
@@ -791,8 +791,8 @@ endpoint that offers the two tools is R-AGENT-021.
   `managed_by_config`) or an `X-` header, at most 8; each is searched as `phraseto_tsquery('english', name)` against the `tsvector`,
   the phrases joined by OR and ranked by `ts_rank_cd` (the top 50). A query without a name is ranked by its vector alone.
 - The two lists are fused by weighted reciprocal rank, `w / (60 + rank)` summed per chunk, with the **vector ranking at weight 1 and
-  the name ranking at weight 2**; a tie goes to the lower chunk. On the 30 questions of AG-1 and 12 that ask for an exact name this
-  gave MRR 0.835 (hit@1 0.74, hit@5 1.00), against 0.740 for the vectors alone and 0.744 for AG-1's even fusion with
+  the name ranking at weight 2**; a tie goes to the lower chunk. On the 30 questions of Q-AGENT-14 and 12 that ask for an exact name this
+  gave MRR 0.835 (hit@1 0.74, hit@5 1.00), against 0.740 for the vectors alone and 0.744 for an even fusion with
   `websearch_to_tsquery`; the 30 keep the vectors' 0.786, the 12 rise from 0.626 to 0.958. On 12 more exact names written after the
   rule and committed before their first run (the held-out set), the fusion ranked every expected page first (MRR 1.000, the vectors alone
   0.564); the rule took 11 of the 12 names, not `Proxy-Authorization`, which the vectors found first.
@@ -869,7 +869,7 @@ Built: `MCPDocs` of [docs.go](../../internal/agent/docs.go), behind the interfac
 client; the configuration keys `agent.docs_search_url` and `agent.docs_search_ca_file` in
 [agent.go](../../internal/config/agent.go), the clients in `agentClients` of [wire_agent.go](../../internal/app/wire_agent.go). Tests:
 `TestR_AGENT_020_*` of `internal/agent` and the subtest `R-AGENT-020` of the integration area `agent`, against an MCP server of the test
-that stands in for `docs-search` (AG-3 builds the real one; a test against it waits for AG-4's pod); the trust of the configured
+that stands in for `docs-search`; the trust of the configured
 address `TestR_AGENT_020_TheDocsSearchCA*` of `internal/app` and `internal/config`.
 
 - The agent is an MCP client of `docs-search` and offers the model its two tools, `search_docs` and `read_page`
@@ -905,7 +905,7 @@ Priority: **P1** · Covers: quader-only
 **Built**: `NewEndpoint` of [endpoint.go](../../internal/docssearch/endpoint.go), served by `serve` of
 [cmd/quader-docs-search](../../cmd/quader-docs-search/serve.go) on its search listener; the Ingress
 [ingress-mcp.yaml](../../deploy/helm/quader-docs/templates/ingress-mcp.yaml) and the rule of
-[httproute.yaml](../../deploy/helm/quader-docs/templates/httproute.yaml) of the chart `quader-docs`. The central deployment is AG-6.
+[httproute.yaml](../../deploy/helm/quader-docs/templates/httproute.yaml) of the chart `quader-docs`.
 
 - `docs-search` serves MCP over streamable HTTP at `/mcp` in the stateless mode of `modelcontextprotocol/go-sdk` (v1.9.1), with the
   tools `search_docs` and `read_page` and nothing else, both marked read-only
@@ -996,7 +996,7 @@ runs against the stub.
 | Tier | What | Run time, data |
 |---|---|---|
 | Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt`; the view in words before the last question, names and never ids or hashes, every parameter of the registry a name or left out, the cut at 4 KiB | milliseconds, bytes (the view's six tests about 0.02 s, 6 KiB for the cut); the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
-| Web unit | the panel, the stream's reader, the history and its sign-out, the marks, the view without secrets, the Markdown; the fill of the form of a new repository and of the dialog of a new project; the trail, the button by allowed and the deny list, the visitor's panel that stores nothing, the keys' hint on the line of **Send** | about 0.5 s, bytes (19 tests; AG-11 adds 6) |
+| Web unit | the panel, the stream's reader, the history and its sign-out, the marks, the view without secrets, the Markdown; the fill of the form of a new repository and of the dialog of a new project; the trail, the button by allowed and the deny list, the visitor's panel that stores nothing, the keys' hint on the line of **Send** | about 0.5 s, bytes |
 | Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool, who may use it, a visitor's turn, the usage read; the view the stub sees, the same for a repository the user may not read as for one that does not exist; a status that names nothing of the endpoint | about 8 s, kilobytes (built: four tests, one replica of `web`, one of `api` for the usage read, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Unit | the model's SPDX document from `model.sums`, and the release job's `model-refs.sh` against it | tens of milliseconds, bytes |
 | Unit (`ciworkflows`) | the stage `docs-search-source` copies every package of the three programs' closure for linux/amd64 and linux/arm64; the indexer is built without the commit and the date | 0.8 s (two `go list -deps`), no data |
@@ -1018,9 +1018,8 @@ development machine's Docker (R-AGENT-016); the runner's time is first measured 
 ## Decisions
 
 The owner decided Q-AGENT-1 to Q-AGENT-13 in the interview of 2026-12-14; each question from Q-AGENT-15 on was decided by the
-development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-27 to Q-AGENT-33 and Q-AGENT-45 were
-decided while AG-7 was built, Q-AGENT-34 to Q-AGENT-36 while AG-8 was built, Q-AGENT-47 to Q-AGENT-50 while AG-9 was built,
-Q-AGENT-53 to Q-AGENT-56 while AG-10 was built, Q-AGENT-58 to Q-AGENT-61 while AG-11 was built, Q-AGENT-65 while AG-12a was built, on the owner's words of 2026-12-16: "ein Admin muss die Usage pro User (token in / out)
+development agent from the listed options, and the choices stand until the owner objects. Q-AGENT-53 to
+Q-AGENT-61 rest on the owner's words of 2026-12-16: "ein Admin muss die Usage pro User (token in / out)
 nachvollziehen können", "es muss möglich sein den Agent Chat für alle User freizugeben oder zu sperren und mit white/black-lists für
 spezifische User zu konkretisieren", "es müssen auch anonyme user freigegeben oder gesperrt werden können, damit sie sich beim
 einrichten von public repos unterstützen lassen können", "der Agent muss wissen wohin der Nutzer gerade Navigiert hat und muss
@@ -1099,7 +1098,7 @@ never reach the model.
 Status: **Decided by the owner on 2026-12-14**: "Option a".
 
 **Choice:** the agent feature names its model API and the embedding model it ships, with its licence, as any dependency
-([rules.md](../projektplan/rules.md#2--hard-rules) rule 1 says so since 2026-12-14).
+([rules.md](../projektplan/rules.md#2--hard-rules) rule 1).
 
 **Applied in the spec:** R-AGENT-017.
 
@@ -1133,7 +1132,7 @@ Status: **Decided by the owner on 2026-12-14**: "openai-go v4 direkt, Schleife s
 Status: **Decided by the owner on 2026-12-14**: "Eigenes Go-Binary mit hugot, Messung als erster Schritt".
 
 **Choice:** the binary `docs-search` with hugot's pure Go backend embeds the queries, serves the search and the public endpoint, and
-embeds the manual at release time: one code and one model for index and query. The measurement AG-1 comes first; if hugot fails, the
+embeds the manual at release time: one code and one model for index and query. A measurement comes first; if hugot fails, the
 TEI CPU image (`docs-embedder-tei`) and a Go API container take its place, three containers in the pod.
 
 **Applied in the spec:** R-AGENT-016, R-AGENT-017, Q-AGENT-14.
@@ -1161,14 +1160,14 @@ serves an installation and the central deployment.
 
 ### Q-AGENT-14 · The embedding model and its runtime
 
-Status: **Decided by the measurement AG-1 on 2026-12-16** — the owner's Q-AGENT-11 lets a measurement choose; its method, questions
+Status: **Decided by a measurement on 2026-12-16** — the owner's Q-AGENT-11 lets a measurement choose; its method, questions
 and raw numbers are in [hack/docs-search-measure/README.md](../../hack/docs-search-measure/README.md).
 
 Measured on an Apple M1 Ultra (darwin/arm64, Go 1.27.5, `CGO_ENABLED=0`, hugot v0.9.1) under a load of 21 to 58; one query's cost is CPU
 time with `GOMAXPROCS=1`; hits ranked by page on 30 questions, 15 German and 15 English. Lexical search alone found an expected page in the
 top five for 0.17 of them (`websearch_to_tsquery`) or 0.63 (its terms joined with OR).
 
-| Option | What it is | Measured by AG-1 |
+| Option | What it is | Measured |
 |---|---|---|
 | (a) `ibm-granite/granite-embedding-97m-multilingual-r2` on hugot's pure Go backend | Apache-2.0, ModernBERT, 384 dimensions, 32,768 tokens, German among its 52 enhanced languages, ONNX files shipped | runs, the model card's similarities to 4 decimals; one query 33 ms (217 ms without `GOEXPERIMENT=simd`); 1.3 GiB with the model loaded; the manual's 1,174 chunks in 373 s of CPU (about 1.5 min on 4 cores, derived); hit@5 1.00, MRR 0.79 (German 0.73, English 0.84) |
 | (b) `Qwen/Qwen3-Embedding-0.6B` on hugot's pure Go backend | Apache-2.0, 0.6B parameters, 32 to 1,024 dimensions, 32k tokens; a query needs an instruction prefix | runs from an export without a key-value cache (the onnx-community export is refused); one query 489 ms (3.5 s without simd); 4.7 GiB; the manual in 3,552 s of CPU (about 13.5 min on 4 cores, derived); hit@5 1.00, MRR 0.81 (German 0.84, English 0.79) |
@@ -1179,11 +1178,11 @@ for every question, German included, and Qwen3's lead of one question at hit@1 i
 fifteenth of the CPU per query, a tenth to index the manual and a quarter of the memory, so the docs-search pod stays small and the
 release's index build short. The TEI fallback and its third container are not built.
 
-Not measured, and carried to AG-3: linux/amd64 and the runner's CPU (the 4-core figures derive from CPU time here); pgvector's
+Not measured here: linux/amd64 and the runner's CPU (the 4-core figures derive from CPU time here); pgvector's
 `halfvec` rounding; quantised graphs; questions with exact names. An even reciprocal rank fusion with the lexical ranking lowered
-granite's MRR to 0.72, mostly in German: R-AGENT-018's weights are set by AG-3.
+granite's MRR to 0.72, mostly in German: R-AGENT-018 sets weights of its own.
 
-**Applied in the spec:** R-AGENT-017 names granite, its runtime and its pooling; R-AGENT-018 leaves the fusion's weights to AG-3.
+**Applied in the spec:** R-AGENT-017 names granite, its runtime and its pooling; R-AGENT-018 sets the fusion's weights.
 
 ### Q-AGENT-15 · A turn is taken only in a UI session and streams server-sent events
 
@@ -1247,7 +1246,7 @@ Status: **Decided by the development agent on 2026-12-16** — it stands until t
 **Choice:** (a).
 
 **Rationale:** the owner's default that an installation may use the central endpoint by URL needs the public protocol. The development
-agent would revisit this if MCP's cost per call shows in AG-1's latency.
+agent would revisit this if MCP's cost per call shows in the latency.
 
 **Applied in the spec:** R-AGENT-020.
 
@@ -1264,7 +1263,7 @@ owner objects.
 
 **Choice:** (a).
 
-**Rationale:** the cap of 16 at once bounds the embedding's CPU per pod; AG-1's latency per query sets it if one CPU serves fewer. The
+**Rationale:** the cap of 16 at once bounds the embedding's CPU per pod; the latency per query sets it if one CPU serves fewer. The
 development agent would revisit the numbers after the central endpoint's first month.
 
 **Applied in the spec:** R-AGENT-022.
@@ -1306,7 +1305,7 @@ development agent would revisit this if answers need pictures from the installat
 
 Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
 
-Measured by [hack/docs-search-eval](../../hack/docs-search-eval/README.md) on the 30 questions of AG-1 and 12 that ask for an exact name
+Measured by [hack/docs-search-eval](../../hack/docs-search-eval/README.md) on the 30 questions of Q-AGENT-14 and 12 that ask for an exact name
 (MRR by page).
 
 | Option | For | Against |
@@ -1401,7 +1400,7 @@ on arm64 only (natively and in Docker's VM). GoMLX's amd64 kernels (AVX2, AVX-51
 | (c) In the release before the images are pushed | the release's own run | the release would still be the first amd64 run, and a failure is found while publishing |
 | (d) The nightly, one job on the large class at the end of lane 3 (chosen) | the release's stages on the release's runner class every night, within a day of any change; lane 3 ends at about 178 of lane 1's 260 minutes, so the night is no longer | a change released on the day it lands is checked the night after |
 
-**Choice:** (d), with the floors of hit@5 for the product's ranking: AG-1's 30 questions 0.93 (28 of 30), each of the two sets of 12
+**Choice:** (d), with the floors of hit@5 for the product's ranking: the 30 questions of Q-AGENT-14 0.93 (28 of 30), each of the two sets of 12
 exact names 0.91 (11 of 12). Measured on arm64: 1.00 for each. Two of the 30 rank their page fifth (de01, de13), so a vector that moves
 within the card's tolerance of 0.002 can push them out of the top 5; a third miss is no longer such an edge. The exact names rank on their
 phrases, which do not depend on the platform; one miss of 12 is allowed for a vector that changes a tie.
@@ -1435,8 +1434,7 @@ The development agent would revisit this if answers suffer from the missing earl
 
 ### Q-AGENT-28 · The key goes to the endpoint's origin only, and follows no redirect
 
-Status: **Decided by the development agent on 2026-12-16**, amended 2026-12-24 (SR-297: a kept key is bound to
-the scheme and the port too) — it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -1457,13 +1455,12 @@ Status: **Decided by the development agent on 2026-12-16** — it stands until t
 
 | Option | For | Against |
 |---|---|---|
-| (a) `docsSearchUrl` and `agent.docs_search_url` are `https`, or `http` to loopback (chosen) | The questions the model searches for are the users' words; the same rule as the endpoint's | AG-4's pod in the cluster needs TLS, as Quader's other in-cluster services have |
+| (a) `docsSearchUrl` and `agent.docs_search_url` are `https`, or `http` to loopback (chosen) | The questions the model searches for are the users' words; the same rule as the endpoint's | The pod in the cluster needs TLS, as Quader's other in-cluster services have |
 | (b) Plain `http` allowed for the docs search | A pod without a certificate works | Questions in plain text on the network |
 
 **Choice:** (a).
 
-**Rationale:** a search query says what a user works on. The development agent would revisit this if AG-4 finds TLS for the pod
-costlier than its worth.
+**Rationale:** a search query says what a user works on. The pod has TLS (Q-AGENT-40).
 
 **Applied in the spec:** R-AGENT-020.
 
@@ -1735,7 +1732,7 @@ CI providers, the model endpoint (R-REPO-035, R-HA-043). Whoever can have that i
 | (a) `agent.docs_search_ca_file`, a PEM bundle that verifies `agent.docs_search_url` instead of the system roots and `proxy.outbound.tls.ca_files` (chosen) | A private in-cluster address needs only its own CA; neither a public CA nor a CA of `trustedCA` can stand in for the pod; no other client gains a CA | A pod behind a public certificate needs no key, so an operator who sets one for such an address must name that CA too |
 | (b) The same key, beside the system roots and `proxy.outbound.tls.ca_files` | A wrongly set bundle still connects to a publicly certified address | Every public CA and `trustedCA` can stand in for the pod, which only sees the users' questions; the bundle adds trust and takes none |
 | (c) The same key, beside the system roots only | The issuer's CA stays out of `trustedCA` | A public CA can still stand in for an in-cluster name it should never certify |
-| (d) The issuer's CA in `trustedCA` (as it was) | No key | Every outbound connection trusts a cluster's issuer (AG-4's gap H-3940, which this key and Q-AGENT-40 closed) |
+| (d) The issuer's CA in `trustedCA` | No key | Every outbound connection trusts a cluster's issuer |
 | (e) The key also for the administrator's `docsSearchUrl` | One trust for both addresses | The key is the operator's configuration, the setting the administrator's: the setting would gain a CA the operator chose for another address |
 
 **Choice:** (a). The bundle is loaded where the client is built: unreadable, or without a PEM certificate, it refuses the start, as
@@ -1779,17 +1776,16 @@ set by the development agent on 2026-12-16. It decides nothing of the scope: eve
 
 Q-AGENT-7 makes every form a tool. The browser sets a form's fields through a hook of that form, which sets its model as the form's
 own controls do (a class chosen first, a disclosure opened for a field in it, a secret never set), never through the page's
-elements. The registry names 220 forms (`internal/agent/tools/ui.json`, 2026-12-16), each with a model of its own, so the hooks come
-in two stages:
+elements. The registry names 220 forms (`internal/agent/tools/ui.json`, 2026-12-16), each with a model of its own, so each has a hook:
 
-| Stage | Forms | State |
-|---|---|---|
-| AG-9 | the form of a new repository (`createProjectRepository`) and the dialog of a new project (`createProject`) | built |
-| AG-12a | the 63 other forms whose first source lies under `features/repositories/`, `projects/`, `packages/`, `tokens/`, `profile/`, `file-links/`, `properties/`, `property-sets/` or `shared/access/`: 30 by the map of their fields, 2 by hand, 31 confirmations and forms with a note alone; the steps in [developer/agent.md](../developer/agent.md#letting-a-form-take-a-fill) | built |
-| AG-12b | the 95 forms whose first source lies under `features/settings/`, `limits/`, `users/`, `groups/`, `roles/`, `bastions/`, `upstream/`, `usage/`, `cleanup/` or `endpoints/`: 41 by the map of their fields, 11 by hand, 43 confirmations, dialogs a row's button opens and forms with a note alone | built |
-| AG-12c | the 60 forms whose first source lies under `features/ci/`, `service-accounts/`, `permissions/`, `vulnerabilities/`, `cli-login/` or `shared/signatures/`: 36 by the map of their fields, 15 of them with a form known only once the view's inputs or first read tell it, and 24 confirmations | built |
+| Forms | How they take a fill |
+|---|---|
+| the form of a new repository (`createProjectRepository`) and the dialog of a new project (`createProject`) | hooks of their own ([repository-create.ts](../../web/src/app/features/repositories/repository-create.ts), [project-dialog.ts](../../web/src/app/features/projects/project-dialog.ts)) |
+| the 63 other forms whose first source lies under `features/repositories/`, `projects/`, `packages/`, `tokens/`, `profile/`, `file-links/`, `properties/`, `property-sets/` or `shared/access/` | 30 by the map of their fields, 2 by hand, 31 confirmations and forms with a note alone; the steps in [developer/agent.md](../developer/agent.md#letting-a-form-take-a-fill) |
+| the 95 forms whose first source lies under `features/settings/`, `limits/`, `users/`, `groups/`, `roles/`, `bastions/`, `upstream/`, `usage/`, `cleanup/` or `endpoints/` | 41 by the map of their fields, 11 by hand, 43 confirmations, dialogs a row's button opens and forms with a note alone |
+| the 60 forms whose first source lies under `features/ci/`, `service-accounts/`, `permissions/`, `vulnerabilities/`, `cli-login/` or `shared/signatures/` | 36 by the map of their fields, 15 of them with a form known only once the view's inputs or first read tell it, and 24 confirmations |
 
-Until a form has its hook, `form_fill` on it answers the reason, and the model tells the user the values to enter:
+For a form without a hook `form_fill` answers the reason, and the model tells the user the values to enter:
 
 ```mermaid
 flowchart LR
@@ -1963,7 +1959,7 @@ development agent would revisit this if visitors' turns spent their budget on re
 Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
 
 The owner, 2026-12-16: "der Agent muss wissen wohin der Nutzer gerade Navigiert hat und muss daduech in der Lage seine eine Nutzerfrage
-im aktuellen Kontext zu beantworten". Until AG-11 the model saw the view only when it called `ui_state`, which it rarely did for "what
+im aktuellen Kontext zu beantworten". A model that learns the view only from a call of `ui_state` rarely makes that call for "what
 is this?".
 
 | Option | For | Against |
@@ -2008,10 +2004,8 @@ under the size of one tool result. The development agent would revisit this if u
 Status: **Reversed by the owner on 2026-12-17**, on his installation, where the panel named an internal host: "Hier wird mit:
 "[…]" ein interner Endpunkt an User exposed. Entferne den Abschnitt: […] vollständig." What holds now: the panel names no service; the setting's `serviceName` (migration `00295_agent_no_service_name` drops its column) and the
 status's `service` are removed. Where the questions go is the installation's to say in its privacy notice (R-UI-226, H-3900). The
-decision as it stood:
+options and the choice below are the reversed decision's.
 
-Until AG-11 the empty panel said that the questions go to "the language model service your administrator has set up", not to which
-one (H-3900).
 
 | Option | For | Against |
 |---|---|---|
@@ -2032,7 +2026,7 @@ Status: **Decided by the owner on 2026-12-17**: "Bringe den Text: "Enter sends, 
 die gleiche Zeile wie Send um Platz zu sparen." Built: [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts) and its
 styles. Test: the first `R-AGENT-013` test of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts).
 
-Until AG-13 the hint stood on a line of its own between the field and the buttons.
+
 
 **Choice:** the hint at the start of the buttons' line, **Stop** and **Send** at its end. The hint wraps in the room the buttons leave;
 a button never wraps or shrinks. The field still names the hint as its description (`aria-describedby`), so a screen reader reads it
