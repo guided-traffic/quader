@@ -246,6 +246,7 @@ API:
 | Method and path | Response | Permission |
 |---|---|---|
 | `GET /api/v1/formats` | 200, list of format descriptors, each with `wiki` (whether the format has wiki content, [authorization.md](authorization.md) R-AUTHZ-034) | any caller; anonymous while `publicContent` is true ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-037) |
+| `GET /api/v1/formats/{format}/upstream-presets/{preset}/settings` | 200, the settings one upstream preset carries (R-REPO-062), `{}` for none | as `GET /api/v1/formats` |
 
 ```json
 {
@@ -3528,8 +3529,11 @@ Priority: **MVP** · Covers: RMT-004
   reconcile sets them again (R-REPO-069). Registration refuses a pattern the matcher refuses, one that starts with a wildcard or is there
   twice, more than a repository holds (R-CUR-006), and a preset whose probe none of them delivers. One preset carries them: `flutter-sdk`
   ([formats/generic.md](formats/generic.md) R-GENERIC-026).
-- `GET /api/v1/formats` serves them as `upstreamPresets`, in the format's order, each with its `settings` where it carries any, which the
-  creation form shows as the values of their fields while the preset's URL stands (R-UI-084; Go's `checksumDatabase`,
+- `GET /api/v1/formats` serves them as `upstreamPresets`, in the format's order, each with the names of the settings it carries
+  (`settingNames`). `GET /api/v1/formats/{format}/upstream-presets/{preset}/settings` serves the settings themselves, to every caller
+  the list answers; the creation form reads them when the preset's address stands in its field: a distribution's keyring is tens of
+  kilobytes, and no other screen needs it ([Q-REPO-249730](#q-repo-249730--the-list-of-formats-names-a-presets-settings-and-one-read-gives-them)).
+  The form shows them as the values of their fields while the preset's URL stands (R-UI-084; Go's `checksumDatabase`,
   [formats/go.md](formats/go.md) R-GO-019); the members `defaultUpstreamUrl`, `defaultExtraHosts` and `defaultCredentialHosts` are gone
   (Q-REPO-327).
 - **Extra hosts.** A create, or a replace, whose `url` equals a preset's (normalized) and that omits `extraHosts` stores that
@@ -3693,6 +3697,9 @@ the new presets, and any of it in CI, which is not assumed to reach these hosts.
 Acceptance criteria:
 
 - `GET /api/v1/formats` lists `oci` with the four presets above, `docker-hub` the default, and `generic` with `github`, the default, and `flutter-sdk`.
+- `GET /api/v1/formats` holds no value of a preset's settings: `debian` has `settingNames: ["upstreamKeys"]`, and
+  `GET /api/v1/formats/deb/upstream-presets/debian/settings` answers the keys. A preset without any answers `{}`, an unknown one `404`, and an
+  anonymous caller `401` while nothing is public.
 - A remote OCI repository created with `url: "https://registry.gitlab.com/"` and no `extraHosts` reads back
   `extraHosts: [{pattern: "gitlab.com", sendCredentials: true}]`; with `https://registry.example.com/` it reads back `[]`.
 - A mirror of `https://quay.io/` without include patterns and without `maxBytes` answers 422 `mirror_unbounded`.
@@ -12746,7 +12753,8 @@ archives' key changes. The five Debian and Ubuntu well-known repositories are no
 
 **Choice:** (a), the owner's: "ja, Schlüssel mitbringen". The keys are the archive signing keys of `debian-archive-keyring` (for `debian` and `debian-security`) and of
 `ubuntu-keyring` (for the three Ubuntu repositories), as armored blocks in the format's source with their fingerprints in its test.
-A project's own Debian remote created from a preset's URL takes them as well, as it takes the preset's hosts.
+A project's own Debian remote created from a preset's URL takes them as well, as it takes the preset's hosts; its creation form reads them
+on their own ([Q-REPO-249730](#q-repo-249730--the-list-of-formats-names-a-presets-settings-and-one-read-gives-them)).
 
 **Rationale** (the reason the owner was given): the owner's decision moved the maintenance of these repositories to the product,
 which reverses the premise of Q-DEB-14 (d). The development agent would revisit this if the archives rotate keys faster than Quader releases, which they have not.
@@ -19874,6 +19882,31 @@ Each hook has its format's data port over the migration's session and writes row
 upstream is contacted and no file is written. A hook that fails fails the reconcile, and `quader migrate` with it, as every write of it does.
 
 **Choice:** (a). **Applied in the spec:** R-REPO-067.
+
+### Q-REPO-249730 · The list of formats names a preset's settings, and one read gives them
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-FORMATSKEYS-1) — it stands until the owner objects. R-REPO-062,
+[Q-REPO-379](#q-repo-379--the-debian-and-ubuntu-well-known-repositories-carry-their-archive-keys). Built: `presetsOf` and
+`GetUpstreamPresetSettings` of [repositories_api.go](../../internal/api/v1/repositories_api.go), `RepositoriesApi.presetSettings` and
+`presetRead` of [repository-create.ts](../../web/src/app/features/repositories/repository-create.ts). Tests:
+`TestR_REPO_062_TheFormatListCarriesNoValueOfAPresetsSettings`, `TestR_REPO_062_APresetsSettingsAreReadOnTheirOwn` (`internal/api/v1`),
+`repository-create.spec.ts`, `access-http.spec.ts`.
+
+Context: most screens read `GET /api/v1/formats`. The presets of the Debian format carry keyrings of about 260 KB together, and one form
+shows one preset's. Without the presets' settings a format adds 1 to 7.4 KB.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The list names the settings, one read gives a preset's (chosen)** | Every screen gets the small answer from its first opening; the form reads one keyring | One operation more |
+| (b) An `ETag` on the list | No new operation | The first answer is as large, and the browser parses it at every screen |
+| (c) Each key once, with references | One answer holds all | Two thirds of the weight stay |
+| (d) `?include=presetSettings`, asked by the form | No new operation | The form loads the keys of every preset for one |
+
+The read has the list's access: the settings are the catalog of the binary, public keys and public addresses, and nothing an installation
+entered. The form can be sent while the read runs and after it failed: a create and a connection test with the preset's address take the
+settings they omit from the catalog. The form of a repository set shows none of the format's settings and reads none.
+
+**Choice:** (a). **Applied in the spec:** R-REPO-003, R-REPO-062, R-UI-084, R-API-022.
 
 ## What this does not cover
 

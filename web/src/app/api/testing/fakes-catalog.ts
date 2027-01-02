@@ -161,7 +161,7 @@ export const DEB_PRESETS: readonly UpstreamPreset[] = [
     url: 'https://archive.debian.org/debian/',
     extraHosts: [],
     default: false,
-    settings: { acceptExpiredKeys: true, acceptExpiredReleases: true },
+    settingNames: ['acceptExpiredKeys', 'acceptExpiredReleases'],
     oldReleases: true,
   },
   { id: 'ubuntu-old-releases', displayName: 'Ubuntu old releases', url: 'https://old-releases.ubuntu.com/ubuntu/', extraHosts: [], default: false, oldReleases: true },
@@ -910,7 +910,7 @@ export const GO_PRESETS: readonly UpstreamPreset[] = [
     url: 'https://proxy.golang.org/',
     extraHosts: [{ pattern: 'sum.golang.org', sendCredentials: false }],
     default: true,
-    settings: { checksumDatabase: 'sum.golang.org' },
+    settingNames: ['checksumDatabase'],
   },
 ];
 
@@ -994,6 +994,14 @@ const FILES_TEMPLATE = '/files/{project}/{key}/';
 
 @Injectable()
 export class FakeRepositoriesApi extends RepositoriesApi {
+  /** What each preset carries, by its format and its id, as the presets' `settingNames` name it; a preset not named carries nothing. */
+  presetSettingsResult: Record<string, JsonObject> = {
+    'deb/debian-archive': { acceptExpiredKeys: true, acceptExpiredReleases: true },
+    'go/golang': { checksumDatabase: 'sum.golang.org' },
+  };
+  presetSettingsError: ApiError | null = null;
+  /** Each preset whose settings were asked, in order. */
+  readonly presetSettingsAsked: string[] = [];
   formatsResult: readonly FormatDescriptor[] = [GENERIC_FORMAT, CLAMAV_DEFINITIONS_FORMAT];
   formatsError: ApiError | null = null;
   /** The `baseUrl` of the formats answer. */
@@ -1051,6 +1059,12 @@ export class FakeRepositoriesApi extends RepositoriesApi {
   override async formats(): Promise<readonly FormatDescriptor[]> {
     if (this.formatsError) throw this.formatsError;
     return this.formatsResult.map((f) => ({ ...f, clientsBaseUrl: this.clientsUrlResult }));
+  }
+
+  override async presetSettings(format: string, preset: string): Promise<JsonObject> {
+    this.presetSettingsAsked.push(`${format}/${preset}`);
+    if (this.presetSettingsError) throw this.presetSettingsError;
+    return this.presetSettingsResult[`${format}/${preset}`] ?? {};
   }
 
   /** The client addresses of a repository, as the server names them: the format's protocol first, then the raw files. */

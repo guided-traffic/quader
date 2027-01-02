@@ -38347,7 +38347,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:67</note>
         <note category="location">src/app/features/repositories/repository-create.html:101,103</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:756</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:779</note>
         <note category="location">src/app/features/repositories/repository-detail.html:246,248</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1200</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1230</note>
@@ -38360,7 +38360,7 @@
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:69</note>
         <note category="location">src/app/features/repositories/repository-create.html:223,224</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:758</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:781</note>
         <note category="location">src/app/features/repositories/repository-detail.html:729,730</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1210</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1232</note>
@@ -38372,7 +38372,7 @@
     <unit id="repo.field.include">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:71</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:760</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:783</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1234</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:48,50</note>
       </notes>
@@ -38383,7 +38383,7 @@
     <unit id="repo.field.exclude">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:73</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:762</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:785</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1236</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:66,68</note>
       </notes>
@@ -38394,7 +38394,7 @@
     <unit id="repo.field.hide">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:75</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:764</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:787</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1238</note>
         <note category="location">src/app/features/repositories/repository-fields.ts:109,111</note>
       </notes>
@@ -38445,9 +38445,9 @@
     <unit id="upstream.url">
       <notes>
         <note category="location">src/app/features/repositories/conflict-fields.ts:88</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:490</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:512</note>
         <note category="location">src/app/features/repositories/repository-detail.html:348,349</note>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:268</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:270</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:151</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:294,296</note>
         <note category="location">src/app/features/upstream/registry-preset-dialog.ts:69,70</note>
@@ -51197,8 +51197,8 @@
     <unit id="repo.field.key">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:72,74</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:487</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:754</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:509</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:777</note>
         <note category="location">src/app/features/repositories/repository-detail.html:241,242</note>
       </notes>
       <segment>
@@ -51241,7 +51241,7 @@
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:123,125</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:71,73</note>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:467</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:469</note>
       </notes>
       <segment>
         <source>Visibility</source>
@@ -51258,7 +51258,7 @@
     <unit id="repo.create.members">
       <notes>
         <note category="location">src/app/features/repositories/repository-create.html:159,160</note>
-        <note category="location">src/app/features/repositories/repository-create.ts:766</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:789</note>
         <note category="location">src/app/features/repositories/repository-detail.html:406,407</note>
       </notes>
       <segment>
@@ -51333,9 +51333,34 @@
         <source>Delivery</source>
       </segment>
     </unit>
+    <unit id="repo.create.preset-settings-failed">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-create.html:271,273</note>
+      </notes>
+      <segment>
+        <source> The settings that come with this address could not be loaded. Left empty, the repository gets them when it is created. </source>
+      </segment>
+    </unit>
+    <unit id="error.retry">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-create.html:273,274</note>
+        <note category="location">src/app/shared/error-notice.ts:225,227</note>
+      </notes>
+      <segment>
+        <source>Retry</source>
+      </segment>
+    </unit>
+    <unit id="repo.create.preset-settings-loading">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-create.html:276,278</note>
+      </notes>
+      <segment>
+        <source>Loading the settings of this address …</source>
+      </segment>
+    </unit>
     <unit id="repo.review.api">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:283,284</note>
+        <note category="location">src/app/features/repositories/repository-create.html:295,296</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:115,116</note>
       </notes>
       <segment>
@@ -51344,7 +51369,7 @@
     </unit>
     <unit id="repo.review.api.json">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:284,285</note>
+        <note category="location">src/app/features/repositories/repository-create.html:296,297</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:116,117</note>
       </notes>
       <segment>
@@ -51353,7 +51378,7 @@
     </unit>
     <unit id="repo.review.api.curl">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:286,287</note>
+        <note category="location">src/app/features/repositories/repository-create.html:298,299</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:118,119</note>
       </notes>
       <segment>
@@ -51362,7 +51387,7 @@
     </unit>
     <unit id="repo.api.function-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:289,292</note>
+        <note category="location">src/app/features/repositories/repository-create.html:301,304</note>
         <note category="location">src/app/features/repositories/repository-detail.html:839,841</note>
       </notes>
       <segment>
@@ -51371,7 +51396,7 @@
     </unit>
     <unit id="repo.wizard.create">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:295,296</note>
+        <note category="location">src/app/features/repositories/repository-create.html:307,308</note>
       </notes>
       <segment>
         <source>Create repository</source>
@@ -51379,7 +51404,7 @@
     </unit>
     <unit id="repo.wizard.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:296,299</note>
+        <note category="location">src/app/features/repositories/repository-create.html:308,311</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:126,129</note>
       </notes>
       <segment>
@@ -51388,7 +51413,7 @@
     </unit>
     <unit id="repo.create.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.html:300,302</note>
+        <note category="location">src/app/features/repositories/repository-create.html:312,314</note>
         <note category="location">src/app/features/repositories/repository-set-create.html:130,132</note>
       </notes>
       <segment>
@@ -51447,7 +51472,7 @@
     </unit>
     <unit id="repo.key.taken">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:473</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:495</note>
       </notes>
       <segment>
         <source>A repository with this key already exists in the project.</source>
@@ -51455,8 +51480,8 @@
     </unit>
     <unit id="repo.review.api.copy-body">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:529</note>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:334</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:551</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:336</note>
       </notes>
       <segment>
         <source>Copy the request body</source>
@@ -51464,9 +51489,9 @@
     </unit>
     <unit id="repo.detail.api.copy-request">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:530</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:552</note>
         <note category="location">src/app/features/repositories/repository-detail.ts:1109</note>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:335</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:337</note>
       </notes>
       <segment>
         <source>Copy the request</source>
@@ -51474,7 +51499,7 @@
     </unit>
     <unit id="repo.class.unsupported">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:614</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:637</note>
       </notes>
       <segment>
         <source>The format <ph id="0" equiv="format" disp="this.formatLabel()"/> does not implement the class <ph id="1" equiv="class" disp="classLabel(cls)"/>.</source>
@@ -51482,7 +51507,7 @@
     </unit>
     <unit id="repo.wizard.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:724</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:747</note>
       </notes>
       <segment>
         <source>Repository <ph id="0" equiv="key" disp="created.value.key"/> created.</source>
@@ -51490,8 +51515,8 @@
     </unit>
     <unit id="upstream.url.required">
       <notes>
-        <note category="location">src/app/features/repositories/repository-create.ts:966</note>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:269</note>
+        <note category="location">src/app/features/repositories/repository-create.ts:989</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:271</note>
         <note category="location">src/app/features/repositories/upstream-settings.ts:323,325</note>
       </notes>
       <segment>
@@ -54062,7 +54087,7 @@
     </unit>
     <unit id="repo.set.created">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:447</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:449</note>
       </notes>
       <segment>
         <source>Repositories <ph id="0" equiv="local" disp="set.local.key"/>, <ph id="1" equiv="remote" disp="set.remote.key"/> and <ph id="2" equiv="virtual" disp="set.virtual.key"/> created.</source>
@@ -54070,7 +54095,7 @@
     </unit>
     <unit id="repo.set.format">
       <notes>
-        <note category="location">src/app/features/repositories/repository-set-create.ts:465</note>
+        <note category="location">src/app/features/repositories/repository-set-create.ts:467</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -92651,14 +92676,6 @@
       </notes>
       <segment>
         <source>See your usage</source>
-      </segment>
-    </unit>
-    <unit id="error.retry">
-      <notes>
-        <note category="location">src/app/shared/error-notice.ts:225,227</note>
-      </notes>
-      <segment>
-        <source>Retry</source>
       </segment>
     </unit>
     <unit id="error.copy-request-id">

@@ -247,6 +247,20 @@ describe('project resources over HTTP (R-AUTHZ-026)', () => {
     await remove;
   });
 
+  it('R-REPO-062 the settings of a preset are asked once per page load, and again after a failure', async () => {
+    const { http } = setup();
+    const api = TestBed.inject(HttpRepositoriesApi);
+    const path = '/api/v1/formats/deb/upstream-presets/debian/settings';
+    const refused = api.presetSettings('deb', 'debian');
+    http.expectOne(path).flush({ code: 'not_found' }, { status: 404, statusText: 'Not Found' });
+    await expect(refused).rejects.toThrow();
+    const both = [api.presetSettings('deb', 'debian'), api.presetSettings('deb', 'debian')];
+    http.expectOne(path).flush({ upstreamKeys: 'keys' });
+    expect(await Promise.all(both)).toEqual([{ upstreamKeys: 'keys' }, { upstreamKeys: 'keys' }]);
+    expect(await api.presetSettings('deb', 'debian')).toEqual({ upstreamKeys: 'keys' });
+    http.expectNone(path);
+  });
+
   it('R-REPO-002 R-REPO-060 a repository is addressed inside its project and a move names the target', async () => {
     const { http } = setup();
     const api = TestBed.inject(HttpRepositoriesApi);

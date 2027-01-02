@@ -23937,10 +23937,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-472 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+473 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 472 questions</summary>
+<summary>Q-REPO: 473 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24416,6 +24416,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-249560](spec/repositories-and-proxy.md#q-repo-249560--a-preset-gets-its-first-key-from-the-act-that-switches-it-on) | A preset gets its first key from the act that switches it on | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-REPO-249700](spec/repositories-and-proxy.md#q-repo-249700--the-reconcile-queues-the-builds-over-a-changed-preset-for-every-format-that-builds-an-index) | The reconcile queues the builds over a changed preset for every format that builds an index | Decided by the development agent on 2027-01-02 | (a). | — |
 | [Q-REPO-249710](spec/repositories-and-proxy.md#q-repo-249710--a-member-switched-to-priority-is-asked-about-the-names-it-newly-hides) | A member switched to priority is asked about the names it newly hides | Decided by the development agent on 2027-01-02 | (a). | — |
+| [Q-REPO-249730](spec/repositories-and-proxy.md#q-repo-249730--the-list-of-formats-names-a-presets-settings-and-one-read-gives-them) | The list of formats names a preset's settings, and one read gives them | Decided by the development agent on 2027-01-02 | (a). | — |
 
 </details>
 

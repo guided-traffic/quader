@@ -450,6 +450,92 @@ describe('The creation form of a repository', () => {
     await expectAccessible(r.root);
   });
 
+  describe('the settings a well-known upstream carries (R-REPO-062)', () => {
+    const KEYS = { debian: 'keys of Debian', ubuntu: 'keys of Ubuntu' };
+    const WITH_KEYS: FormatDescriptor = {
+      ...DEB_FORMAT,
+      upstreamPresets: DEB_FORMAT.upstreamPresets.map((p) => (p.id in KEYS ? { ...p, settingNames: ['upstreamKeys'] } : p)),
+    };
+    const open = async (setup: (fake: FakeRepositoriesApi) => void = () => undefined) => {
+      const r = await openForm('deb', {
+        formats: [WITH_KEYS],
+        setup: (fake) => {
+          for (const [id, upstreamKeys] of Object.entries(KEYS)) fake.presetSettingsResult[`deb/${id}`] = { upstreamKeys };
+          setup(fake);
+        },
+      });
+      stayOnPage();
+      await chooseClass(r, 'remote');
+      await openAdvanced(r);
+      return r;
+    };
+    const keys = (r: Form) => $<HTMLTextAreaElement>(r, '#f-deb-upstreamKeys').value;
+    const failed = (r: Form) => r.root.querySelector<HTMLElement>('[data-testid="preset-settings-failed"]');
+
+    it('R-UI-084 are read for the chosen one alone and stand in their fields while its address does', async () => {
+      const r = await open();
+      expect(keys(r)).toBe(KEYS.debian);
+      expect(r.fake.presetSettingsAsked).toEqual(['deb/debian']);
+      type($(r, '#f-remote-url'), 'https://apt.example.com/debian/');
+      await settle(r.fixture);
+      expect(keys(r)).toBe('');
+      button(r.root, 'Ubuntu').click();
+      await settle(r.fixture);
+      expect(keys(r)).toBe(KEYS.ubuntu);
+      // Another field asks for nothing again.
+      type($(r, '#f-key'), 'ubuntu');
+      await settle(r.fixture);
+      expect(r.fake.presetSettingsAsked).toEqual(['deb/debian', 'deb/ubuntu']);
+      await create(r);
+      expect(created(r.fake, 'ubuntu').deb).toBeUndefined();
+    });
+
+    it('R-UI-217 show the spinner at their fields while they are read, and the form can be sent', async () => {
+      let answer: (settings: { upstreamKeys: string }) => void = () => undefined;
+      const r = await open();
+      const loading = () => [...r.root.querySelectorAll('.advanced-settings quader-loading')].map(text);
+      expect(loading()).toEqual([]);
+      vi.spyOn(r.fake, 'presetSettings').mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      button(r.root, 'Ubuntu').click();
+      // The read stays open, so the page is looked at without waiting for it to rest.
+      r.fixture.detectChanges();
+      expect(loading()).toEqual(['Loading the settings of this address …']);
+      expect(keys(r)).toBe('');
+      expect(button(r.root, 'Create repository').disabled).toBe(false);
+      // Q-UI-702: a field the person is in does not change under their hands.
+      $(r, '#f-deb-upstreamKeys').focus();
+      answer({ upstreamKeys: KEYS.ubuntu });
+      await settle(r.fixture);
+      expect(loading()).toEqual([]);
+      expect(keys(r)).toBe('');
+      $(r, '#f-deb-upstreamKeys').blur();
+      await settle(r.fixture);
+      expect(keys(r)).toBe(KEYS.ubuntu);
+    });
+
+    it('a failed read says that the repository gets them when it is created, and Retry reads them again', async () => {
+      const r = await open((fake) => (fake.presetSettingsError = new ApiError(503, { code: 'unavailable', detail: 'no' }, null)));
+      expect(text(failed(r)!.querySelector('p')!)).toBe(
+        'The settings that come with this address could not be loaded. Left empty, the repository gets them when it is created.',
+      );
+      expect(keys(r)).toBe('');
+      await expectAccessible(r.root);
+      r.fake.presetSettingsError = null;
+      button(failed(r)!, 'Retry').click();
+      await settle(r.fixture);
+      expect(failed(r)).toBeNull();
+      expect(keys(r)).toBe(KEYS.debian);
+    });
+
+    it('a create after a failed read leaves the member to the server', async () => {
+      const r = await open((fake) => (fake.presetSettingsError = new ApiError(503, { code: 'unavailable', detail: 'no' }, null)));
+      type($(r, '#f-key'), 'debian-mirror');
+      await settle(r.fixture);
+      await create(r);
+      expect(created(r.fake, 'debian-mirror').deb).toBeUndefined();
+    });
+  });
+
   it('R-GO-019 a Go virtual asks its members and deploy target alone, and the remote\'s checksum database leaves with the class', async () => {
     const r = await openForm('go', {
       formats: [GENERIC_FORMAT, GO_FORMAT],

@@ -1,5 +1,6 @@
 import { Page, expect } from '@playwright/test';
 import { ui } from '../texts';
+import { problem } from './answer';
 import { changeReal } from './deb-member-dates';
 import { locale } from './paths';
 import { otherProject } from './seed';
@@ -36,7 +37,8 @@ function expiredTest(accepted: boolean): TestResult {
 
 /**
  * A new Debian remote with Debian's archive of old releases chosen (R-REPO-062): the sentence under the buttons, then Advanced settings
- * with both settings of an archive that no longer changes on, as the preset fills them in. After it, debExpiredReleaseTest.
+ * with both settings of an archive that no longer changes on, as the preset fills them in. After it, debSettingsUnread and
+ * debExpiredReleaseTest.
  */
 export async function* debArchiveChosen(page: Page): AsyncGenerator<string> {
   await page.locator('main input[name="class"][value="remote"]').check();
@@ -52,9 +54,41 @@ export async function* debArchiveChosen(page: Page): AsyncGenerator<string> {
   await expect(page.locator('#f-deb-acceptExpiredKeys')).toBeChecked();
   await accepts.scrollIntoViewIfNeeded();
   yield 'archive-advanced';
+  yield* debSettingsUnread(page);
   await page.reload();
   yield* debExpiredReleaseTest(page);
 }
+
+const presetSettings = '**/upstream-presets/*/settings';
+
+/**
+ * The same archive chosen while the read of its settings fails (R-REPO-062, Q-REPO-249730): the note with Retry above the format's
+ * settings, which stay empty. Nothing is created.
+ */
+async function* debSettingsUnread(page: Page): AsyncGenerator<string> {
+  await page.route(presetSettings, (route) =>
+    problem(route, { type: 'about:blank', title: 'Service Unavailable', status: 503, code: 'unavailable', detail: 'The service is unavailable.' }),
+  );
+  await page.reload();
+  await page.locator('main input[name="class"][value="remote"]').check();
+  const archive = ui('wellknown.repository.debian-archive', locale);
+  await page.locator('quader-upstream-settings').getByRole('button', { name: archive, exact: true }).click();
+  const accepts = page.locator('#f-deb-acceptExpiredReleases');
+  await page.locator('main quader-disclosure').filter({ has: accepts }).locator('button').first().click();
+  await settleAct(page);
+  const note = page.getByTestId('preset-settings-failed');
+  await expect(note).toBeVisible();
+  await expect(accepts).not.toBeChecked();
+  await note.scrollIntoViewIfNeeded();
+  await settled(page);
+  yield 'settings-unread';
+  await page.unroute(presetSettings);
+}
+
+/** The answer debSettingsUnread gives in the browser. */
+export const debSettingsExpected = [
+  { match: /^GET \/api\/v1\/formats\/deb\/upstream-presets\/[^/]+\/settings answered 503$/, why: 'the walk fails the read of a preset\'s settings to render its note' },
+];
 
 /**
  * The connection test of a new Debian remote whose release is past its Valid-Until (R-DEB-020, R-UI-288), answered in the browser: the

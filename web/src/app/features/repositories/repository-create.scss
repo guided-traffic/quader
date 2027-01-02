@@ -21,6 +21,19 @@
   }
 }
 
+// The preset's settings that could not be read, above the fields they belong in: a sentence and its Retry.
+.preset-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--quader-space-2);
+  margin-block-end: var(--quader-space-4);
+
+  p {
+    margin: 0;
+  }
+}
+
 .choices {
   min-inline-size: 0;
   margin: 0 0 var(--quader-space-4);

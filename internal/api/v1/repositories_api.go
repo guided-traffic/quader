@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
@@ -697,7 +698,7 @@ func signatureKindsOf(f formats.Format) []gen.FormatSignatureKind {
 }
 
 // presetsOf renders a format's upstream presets as the API serves them (R-REPO-062): every member present, an empty list
-// for a preset without hosts, and the settings the preset carries, which the creation form shows in their fields (R-UI-084).
+// for a preset without hosts, and the names of the settings the preset carries, whose values [Server.GetUpstreamPresetSettings] answers.
 func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 	out := make([]gen.UpstreamPreset, 0, len(in))
 	for _, p := range in {
@@ -709,15 +710,11 @@ func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 			Id: p.ID, DisplayName: p.DisplayName, Url: p.URL, ExtraHosts: hosts, Default: p.Default, Terms: genTerms(p.Terms),
 			MaxUpstreamRequestsPerMinute: genPace(p.UpstreamRequestsPerMinute), OldReleases: oldReleasesRep(wellknown.OldReleases(p.ID)),
 		}
-		// Register validated both against the format's schema, so they are objects (catalog.checkPresetSettings).
-		for _, m := range []struct {
-			raw json.RawMessage
-			to  **map[string]any
-		}{{p.Settings, &preset.Settings}, {p.SettingDefaults, &preset.SettingDefaults}} {
-			var settings map[string]any
-			if len(m.raw) > 0 && json.Unmarshal(m.raw, &settings) == nil && len(settings) > 0 {
-				*m.to = &settings
-			}
+		if names := slices.Sorted(maps.Keys(presetMembers(p.Settings))); len(names) > 0 {
+			preset.SettingNames = &names
+		}
+		if defaults := presetMembers(p.SettingDefaults); len(defaults) > 0 {
+			preset.SettingDefaults = &defaults
 		}
 		if len(p.DeliverOnly) > 0 {
 			sections := slices.Clone(p.DeliverOnly)
@@ -726,6 +723,37 @@ func presetsOf(in []catalog.UpstreamPreset) []gen.UpstreamPreset {
 		out = append(out, preset)
 	}
 	return out
+}
+
+// presetMembers are the members of a preset's Settings or SettingDefaults, empty for none. Register validated both against the format's
+// schema, so they are objects (catalog.checkPresetSettings).
+func presetMembers(raw json.RawMessage) map[string]any {
+	out := map[string]any{}
+	if len(raw) > 0 && json.Unmarshal(raw, &out) != nil {
+		return map[string]any{}
+	}
+	return out
+}
+
+// GetUpstreamPresetSettings implements GET /api/v1/formats/{format}/upstream-presets/{preset}/settings (R-REPO-062): the settings the
+// preset carries, which the creation form shows in their fields (R-UI-084). Whoever may read the list of formats reads them: they are of
+// the catalog in the binary, and nothing an installation entered.
+func (s *Server) GetUpstreamPresetSettings(w http.ResponseWriter, r *http.Request, format, preset string) {
+	if err := s.anonymousGate(r.Context()); err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	e, ok := catalog.Default().Lookup(format)
+	if !ok {
+		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No format has this name; GET /api/v1/formats lists the formats."))
+		return
+	}
+	i := slices.IndexFunc(e.UpstreamPresets, func(p catalog.UpstreamPreset) bool { return p.ID == preset })
+	if i < 0 {
+		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No upstream preset of the format has this id; GET /api/v1/formats lists them."))
+		return
+	}
+	writeJSON(w, r, http.StatusOK, presetMembers(e.UpstreamPresets[i].Settings))
 }
 
 // oldReleasesRep is the member oldReleases: true, or absent.

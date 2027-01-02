@@ -4072,6 +4072,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/formats/{format}/upstream-presets/{preset}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A format of `GET /api/v1/formats`. */
+                format: string;
+                /** @description The `id` of one of the format's `upstreamPresets`. */
+                preset: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the settings an upstream preset carries
+         * @description The members of the format's settings member a repository of this preset's upstream needs (R-REPO-062, Q-REPO-379), stored with a
+         *     create whose `url` is the preset's and that omits them: Go's module mirror carries `checksumDatabase`, the Debian and Ubuntu
+         *     presets `upstreamKeys`. The creation form shows them as the values in their fields; `settingNames` of `GET /api/v1/formats` names
+         *     them. `{}` for a preset that carries none. They are the product's own, public keys and public addresses, and the answer is the same
+         *     for every caller: any caller; an anonymous caller only while some repository's artifacts are `public` (`publicContent`,
+         *     R-AUTH-037), else `401`. An unknown format or preset answers `404`.
+         */
+        get: operations["getUpstreamPresetSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -20716,14 +20746,12 @@ export interface components {
             /** @description The format's default upstream; exactly one preset of a format has it. */
             default: boolean;
             /**
-             * @description The members of the format's settings member a repository of this upstream needs, stored with a create whose `url` is
-             *     this preset's and that omits them (R-REPO-062, Q-REPO-379): Go's module mirror carries `checksumDatabase`, the Debian and
-             *     Ubuntu presets `upstreamKeys`. The creation form shows them as the values in their fields. Absent for a preset that
-             *     carries none.
+             * @description The names of the format's settings a repository of this upstream needs, sorted: `checksumDatabase` of Go's module mirror,
+             *     `upstreamKeys` of the Debian and Ubuntu presets. A create whose `url` is this preset's and that omits them stores the preset's
+             *     values (R-REPO-062, Q-REPO-379), which `GET /api/v1/formats/{format}/upstream-presets/{preset}/settings` answers. Absent for a
+             *     preset that carries none.
              */
-            settings?: {
-                [key: string]: unknown;
-            };
+            settingNames?: string[];
             /**
              * @description The members of the format's settings member in effect for a remote of this upstream while it sets none of its own, in place of the
              *     defaults of the format's `settingsSchema`; nothing stores them: OpenWrt's `directories` (formats/alpine.md Q-APK-108070). Absent
@@ -20749,6 +20777,10 @@ export interface components {
              *     creation form shows them as the values in its fields. Absent for a preset whose remote delivers everything.
              */
             deliverOnly?: string[];
+        };
+        /** @description The members of the format's settings member a preset carries, by their names (`getUpstreamPresetSettings`). */
+        UpstreamPresetSettings: {
+            [key: string]: unknown;
         };
         /**
          * @description The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
@@ -42759,6 +42791,42 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getUpstreamPresetSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A format of `GET /api/v1/formats`. */
+                format: string;
+                /** @description The `id` of one of the format's `upstreamPresets`. */
+                preset: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings of the preset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "checksumDatabase": "sum.golang.org"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["UpstreamPresetSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

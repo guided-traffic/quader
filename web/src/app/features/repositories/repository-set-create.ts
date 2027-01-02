@@ -52,7 +52,7 @@ import {
 } from './repository-model';
 import { SET_PARTS, SetPart, errorsOfPart, formsSet, keyFieldId, keyLabel, newSetHeading, partOf } from './repository-set-model';
 import { SettingSchema, errorTarget, settingLabel, settingNodes, withPresetDefaults } from './settings-schema';
-import { effectiveUrl, initialUpstream, presetDefaultsOf, presetSettingsOf, upstreamDefaultsOf } from './upstream-model';
+import { effectiveUrl, initialUpstream, presetDefaultsOf, upstreamDefaultsOf } from './upstream-model';
 import { UPSTREAM_SECTION_ID, UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 
 type Keys = Readonly<Record<SetPart, string>>;
@@ -202,14 +202,16 @@ export class RepositorySetCreate implements HasUnsavedChanges {
   protected readonly keyText = keyLabel;
   protected readonly sectionId = UPSTREAM_SECTION_ID;
 
-  /** The remote's format member, as the remote form writes it: a well-known upstream's settings while its URL stands (R-REPO-062). */
+  /**
+   * The remote's format member, as the remote form writes it. This form shows none of the format's settings: those a well-known upstream
+   * carries are left to the server, which stores them with its URL (R-REPO-062).
+   */
   private readonly remoteMember = computed<FormatMemberOf | null>(() => {
     const f = this.setFormat();
     if (!f) return null;
     const upstream = upstreamDefaultsOf(f, this.remoteDefaults(), this.ownPresets());
     const url = effectiveUrl(this.form().upstream, upstream);
-    const preset = { ...presetDefaultsOf(upstream, url), ...presetSettingsOf(upstream, url) };
-    return { name: f.name, schema: withPresetDefaults(f.settingsSchema as never, preset), remote: 'sparse', mirror: false, upstream };
+    return { name: f.name, schema: withPresetDefaults(f.settingsSchema as never, presetDefaultsOf(upstream, url)), remote: 'sparse', mirror: false, upstream };
   });
 
   // ---- What the virtual repository serves of the remote one (Q-UI-128540) ----

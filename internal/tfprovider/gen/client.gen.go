@@ -4542,11 +4542,11 @@ type UpstreamPreset struct {
 	// for a preset without any.
 	SettingDefaults *map[string]interface{} `json:"settingDefaults,omitempty"`
 
-	// Settings The members of the format's settings member a repository of this upstream needs, stored with a create whose `url` is
-	// this preset's and that omits them (R-REPO-062, Q-REPO-379): Go's module mirror carries `checksumDatabase`, the Debian and
-	// Ubuntu presets `upstreamKeys`. The creation form shows them as the values in their fields. Absent for a preset that
-	// carries none.
-	Settings *map[string]interface{} `json:"settings,omitempty"`
+	// SettingNames The names of the format's settings a repository of this upstream needs, sorted: `checksumDatabase` of Go's module mirror,
+	// `upstreamKeys` of the Debian and Ubuntu presets. A create whose `url` is this preset's and that omits them stores the preset's
+	// values (R-REPO-062, Q-REPO-379), which `GET /api/v1/formats/{format}/upstream-presets/{preset}/settings` answers. Absent for a
+	// preset that carries none.
+	SettingNames *[]string `json:"settingNames,omitempty"`
 
 	// Terms The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
 	// Every preset on one host carries the same terms, and a URL typed on that host is bound by them as well. A write that lets a

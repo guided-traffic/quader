@@ -309,7 +309,9 @@ some formats have (`PackageNames`, `PriorityMembers`, `PinsAndClaims`) against t
 reads `VersionsFixed` ([virtual.md](virtual.md#the-shadowing-check)). The decision point reads
 the same entry for the package-name rule and the exposure facts (`catalog.Names`, `catalog.Exposure`). A remote format's upstream
 presets (`catalog.Facts.UpstreamPresets`, R-REPO-062) are read through `DefaultPreset()` (the URL an omitted `url` takes) and
-`PresetFor(url)` (the preset of a stored URL); `GET /api/v1/formats` serves them as `upstreamPresets`. The generic format sets none
+`PresetFor(url)` (the preset of a stored URL); `GET /api/v1/formats` serves them as `upstreamPresets`, each
+with the names of the settings it carries (`settingNames`), whose values `GetUpstreamPresetSettings` answers from the same entry
+(Q-REPO-249730). A create, a replace and the test of an unsaved remote fill in what the document omits (`applyPresetSettings`). The generic format sets none
 of them, so `priorityMember`, `local.packageOwnership`, `ownershipDomain` and `autoClaim` answer
 `not_applicable` (R-GENERIC-008). `OwnershipDefault` is the `packageOwnership` of a format's local repositories while their
 document sets none (npm and NuGet: `enforce`): `applyOwnershipDefault` in [validate.go](../../internal/repository/validate.go)

@@ -200,7 +200,7 @@ import { downloadsRenamedWalk, modelRenamed } from './downloads-renamed';
 import { downloadsRunningWalk } from './downloads-running';
 import { downloadPreviewFailedExpected, downloadPreviewFailedWalk, mirrorFailureItems, upstreamUnknownHostWalk, upstreamVersionFailedWalk } from './downloads-why';
 import { cachedDeb, cachedNpm, goneNpm } from './cached';
-import { debArchiveChosen, debExpiredKeysAccepted, debExpiredReleasesAccepted, debKeysRefused } from './deb-expired-releases';
+import { debArchiveChosen, debExpiredKeysAccepted, debExpiredReleasesAccepted, debKeysRefused, debSettingsExpected } from './deb-expired-releases';
 import { debSuiteTest } from './deb-suite-test';
 import { upstreamOldReleases } from './upstream-old-releases';
 import { upstreamKeysEnding } from './upstream-keys-end';
@@ -3971,7 +3971,7 @@ const createStates: Screen[] = [
   { id: 'new-npm-set', path: `/ui/projects/${mainProject}/repositories/new/npm/set`, kinds: ['power'], walk: setForm, de: true },
   { id: 'new-oci-set', path: `/ui/projects/${mainProject}/repositories/new/oci/set`, kinds: ['power'], walk: setForm },
   { id: 'new-deb-class-hints', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debClassHints, de: true },
-  { id: 'new-deb-remote-test', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debArchiveChosen, de: true },
+  { id: 'new-deb-remote-test', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debArchiveChosen, de: true, expected: debSettingsExpected },
   { id: 'new-deb-remote-suite', path: `/ui/projects/${mainProject}/repositories/new/deb`, kinds: ['power'], walk: debSuiteTest, de: true },
   { id: 'new-npm-errors', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: createErrors, expected: refused },
   { id: 'new-npm-eight-members', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], de: true, walk: eightMembers },

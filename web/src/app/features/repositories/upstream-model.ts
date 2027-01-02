@@ -339,12 +339,13 @@ export function presetOf<P extends PresetAddress>(presets: readonly P[], url: st
 }
 
 /**
- * The members of the format's settings member that the well-known preset of url carries, which the server stores with a create that
- * omits them (R-REPO-062, Q-REPO-379): Go's module mirror its checksum database. Null for any other URL; an installation's preset
- * carries none.
+ * The well-known preset of url that carries members of the format's settings member, which the server stores with a create that omits
+ * them (R-REPO-062, Q-REPO-379): Go's module mirror its checksum database. Their values are read on their own
+ * (`RepositoriesApi.presetSettings`). Null for any other URL and for a preset without any; an installation's preset carries none.
  */
-export function presetSettingsOf(defaults: UpstreamDefaults, url: string | null): JsonObject | null {
-  return (presetOf(defaults.presets, url)?.settings as JsonObject | undefined) ?? null;
+export function presetWithSettings(defaults: UpstreamDefaults, url: string | null): string | null {
+  const preset = presetOf(defaults.presets, url);
+  return preset?.settingNames?.length ? preset.id : null;
 }
 
 /**

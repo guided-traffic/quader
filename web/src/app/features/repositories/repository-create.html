@@ -265,9 +265,21 @@
 
       @if (formatNodes().length > 0) {
         <h3>{{ formatSettingsHeading() }}</h3>
+        @if (presetFailure()) {
+          <div class="preset-note" data-testid="preset-settings-failed">
+            <p role="status" i18n="@@repo.create.preset-settings-failed">
+              The settings that come with this address could not be loaded. Left empty, the repository gets them when it is created.
+            </p>
+            <button class="btn btn-default" type="button" [disabled]="presetLoading()" [quaderBusy]="presetLoading()" (click)="presetFailure.retry()" i18n="@@error.retry">Retry</button>
+          </div>
+        } @else if (presetLoading()) {
+          <quader-loading i18n="@@repo.create.preset-settings-loading">Loading the settings of this address …</quader-loading>
+        }
         <quader-format-settings
           [headingLevel]="4"
           [nodes]="nodes()"
+          (focusin)="settingsFocused.set(true)"
+          (focusout)="settingsFocused.set(false)"
           [omit]="memberSettings()"
           [locked]="lockedSettings()"
           [pointer]="memberPointer()"

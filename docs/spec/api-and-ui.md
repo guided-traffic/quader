@@ -1575,6 +1575,7 @@ Semantics, payloads and status codes: [repositories-and-proxy.md](repositories-a
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
 | GET | `/api/v1/formats` | Format descriptors with classes (generated from `Descriptor().Classes`), clients (`clients`: `{id, displayName}` from `Descriptor().Clients`, empty for generic; Q-API-177), settings schema (`settingsSchema`, a JSON Schema 2020-12 or `null`; R-ARCH-008, R-ARCH-010, Q-ARCH-229) and `mirror` (the format's remote can be a mirror, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-050), `screenUpload` (whether this endpoint takes the format's upload from the screen, and which hosts do where it does not; [endpoints.md](endpoints.md) Q-EP-25990), `clientsBaseUrl` (the base URL the format's clients use, or `null`; [endpoints.md](endpoints.md) Q-EP-65420), and `baseUrl`: the configured base URL of the endpoint the request arrived on, or `null` (Q-UI-75) | authenticated; anonymous while `publicContent` is true (R-AUTH-037) |
+| GET | `/api/v1/formats/{format}/upstream-presets/{preset}/settings` | The members of the format's settings one upstream preset carries, which `settingNames` of the list names ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-062, Q-REPO-249730); `{}` for none, `404` for an unknown format or preset | as `GET /api/v1/formats` |
 | GET | `/api/v1/repositories` | Instance-wide list over every project; each item carries `project` and `visibility`; filters `class`, `format`, `q`, `state`, `project`, `visibility` (R-API-057); `view`; the cursor orders by project and key | readable repositories, by a grant, a role or a level; configuration fields only with `repositories:read-config`, or as an Owner of the repository's project |
 | GET | `/api/v1/projects/{projectKey}/repositories` | The repositories of one project; the same filters but `project` | as the instance-wide list, within the project |
 | POST | `/api/v1/projects/{projectKey}/repositories` | Create in the project; the key is unique within the project | `admin` or `repository-admin` role (`repositories:write-config`), or Owner of the project (R-AUTHZ-026) |
@@ -9089,6 +9090,10 @@ Priority: **MVP** · Covers: UI-031
   `remote.mirror`, the deployment target (the first local member) and every member of the format's schema with a `default`,
   text and number fields included. The values come from `getRepositoryDefaults` (R-REPO-063) for the document's members and from
   `settingsSchema` for the format's member ([Q-UI-348](#q-ui-348--a-default-is-the-value-of-its-field)).
+- The settings a well-known registry carries (Debian's `upstreamKeys`, Go's `checksumDatabase`;
+  [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-062) are the values of their fields while its address stands. The form
+  reads them when the address is chosen: the spinner stands at the format's settings meanwhile, and a read that failed says there that the
+  repository gets them when it is created, with **Retry**. The form can be sent in both states.
 - A value equal to its default is not written (Q-UI-80). A field the user empties shows its default again when it is left.
 - A field the person is in never changes under their hands
   ([Q-UI-702](#q-ui-702--a-default-that-arrives-while-its-field-has-the-focus-waits-until-the-field-is-left)): a default that

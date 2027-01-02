@@ -1519,7 +1519,9 @@ order:
   `maskSecrets` replaces `password.value` in the request shown on the review and on the **API** tab; both screens blank the password in what they hand to `DraftStore.keep`
   (R-UI-043). `FakeRepositoriesApi` seals a given value into `{set: true}` the way the server does.
 - *Presets and defaults.* A format's well-known registries are `upstreamPresets` of its descriptor (R-REPO-062); `defaultPreset(format)` is the one an
-  empty URL means. `RepositoriesApi.defaults(project, format, cls)` reads `getRepositoryDefaults` (R-REPO-063), the document a bare create would
+  empty URL means. The settings a registry carries are named by its `settingNames` and read on their own: `RepositoriesApi.presetSettings`
+  asks once per page load, the creation form's `presetRead` while the registry's address stands (`presetWithSettings`), as the defaults of
+  their fields (`withPresetDefaults`), held while one of them has the focus. `RepositoriesApi.defaults(project, format, cls)` reads `getRepositoryDefaults` (R-REPO-063), the document a bare create would
   store and a free key, for the values of a creation form. The fake formats of [fakes-catalog.ts](../../web/src/app/api/testing/fakes-catalog.ts)
   carry the presets of their real formats (`NPM_PRESETS`, `OCI_PRESETS`, `DEB_PRESETS`, ...), and `FakeRepositoriesApi.defaults` answers
   `sampleRepositoryDefaults(format, cls, takenKeys)` unless a test sets `defaultsFor`.

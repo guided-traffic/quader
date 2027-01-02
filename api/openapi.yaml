@@ -10952,6 +10952,58 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/formats/{format}/upstream-presets/{preset}/settings:
+    parameters:
+      - name: format
+        in: path
+        required: true
+        description: A format of `GET /api/v1/formats`.
+        schema:
+          type: string
+          pattern: "^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$"
+          minLength: 2
+          maxLength: 32
+      - name: preset
+        in: path
+        required: true
+        description: The `id` of one of the format's `upstreamPresets`.
+        schema:
+          type: string
+          pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          maxLength: 64
+    get:
+      operationId: getUpstreamPresetSettings
+      tags: [repositories]
+      summary: Read the settings an upstream preset carries
+      description: |
+        The members of the format's settings member a repository of this preset's upstream needs (R-REPO-062, Q-REPO-379), stored with a
+        create whose `url` is the preset's and that omits them: Go's module mirror carries `checksumDatabase`, the Debian and Ubuntu
+        presets `upstreamKeys`. The creation form shows them as the values in their fields; `settingNames` of `GET /api/v1/formats` names
+        them. `{}` for a preset that carries none. They are the product's own, public keys and public addresses, and the answer is the same
+        for every caller: any caller; an anonymous caller only while some repository's artifacts are `public` (`publicContent`,
+        R-AUTH-037), else `401`. An unknown format or preset answers `404`.
+      x-quader-permission:
+        public: true
+      responses:
+        "200":
+          description: The settings of the preset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpstreamPresetSettings"
+              example: {checksumDatabase: sum.golang.org}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   # >>> M5a projects
   /api/v1/projects:
     get:
@@ -45435,14 +45487,15 @@ components:
         default:
           type: boolean
           description: The format's default upstream; exactly one preset of a format has it.
-        settings:
-          type: object
-          additionalProperties: true
+        settingNames:
+          type: array
+          items:
+            type: string
           description: |
-            The members of the format's settings member a repository of this upstream needs, stored with a create whose `url` is
-            this preset's and that omits them (R-REPO-062, Q-REPO-379): Go's module mirror carries `checksumDatabase`, the Debian and
-            Ubuntu presets `upstreamKeys`. The creation form shows them as the values in their fields. Absent for a preset that
-            carries none.
+            The names of the format's settings a repository of this upstream needs, sorted: `checksumDatabase` of Go's module mirror,
+            `upstreamKeys` of the Debian and Ubuntu presets. A create whose `url` is this preset's and that omits them stores the preset's
+            values (R-REPO-062, Q-REPO-379), which `GET /api/v1/formats/{format}/upstream-presets/{preset}/settings` answers. Absent for a
+            preset that carries none.
         settingDefaults:
           type: object
           additionalProperties: true
@@ -45470,6 +45523,10 @@ components:
             The sections a remote of this upstream delivers (R-REPO-062). A create whose `url` is this preset's and that names neither
             `remote.delivery.mode` nor `remote.delivery.allowSections` stores the mode `onlyAllowed` and a rule that allows each; the
             creation form shows them as the values in its fields. Absent for a preset whose remote delivers everything.
+    UpstreamPresetSettings:
+      type: object
+      additionalProperties: true
+      description: The members of the format's settings member a preset carries, by their names (`getUpstreamPresetSettings`).
     UpstreamPresetTerms:
       type: object
       required: [url, note, version]

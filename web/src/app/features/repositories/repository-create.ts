@@ -24,7 +24,7 @@ import { SelectOption } from '../../shared/access/fields';
 import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
 import { ErrorSummary, SummaryItem, fieldMessage, problemsAt } from '../../shared/field-errors';
-import { asApiError, failureOf, valueOf } from '../../shared/paged-resource';
+import { asApiError, failureOf, readAgainWhileFailed, valueOf } from '../../shared/paged-resource';
 import { heldWhileFocused } from '../../shared/held-while-focused';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
 import { GrowArea } from '../../shared/ui/grow-area';
@@ -66,7 +66,7 @@ import {
   refusedKeyText,
 } from './repository-model';
 import { SettingSchema, errorTarget, lockedSettings, settingLabel, settingNodes, withHostDefaults, withPresetDefaults } from './settings-schema';
-import { UpstreamDefaults, effectiveUrl, initialUpstream, presetDefaultsOf, presetSettingsOf, upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
+import { UpstreamDefaults, effectiveUrl, initialUpstream, presetDefaultsOf, presetWithSettings, upstreamDefaultsOf, withoutPackageNames } from './upstream-model';
 import { UpstreamSettings, upstreamPointerLabel, upstreamTarget } from './upstream-settings';
 import { Loading } from '../../shared/ui/loading';
 import { Tooltip } from '../../shared/ui/tooltip';
@@ -385,6 +385,28 @@ export class RepositoryCreate implements HasUnsavedChanges {
   protected readonly upstreamDefaults = computed<UpstreamDefaults>(() =>
     upstreamDefaultsOf(this.descriptor(), this.remoteDefaults(), this.ownPresets()),
   );
+  /** The address the remote would use, an emptied field the default preset's. */
+  private readonly upstreamUrl = computed(() => effectiveUrl(this.form().upstream, this.upstreamDefaults()));
+  /**
+   * The settings the well-known upstream of the address carries (R-REPO-062), read while its address stands. The form works without them:
+   * the server stores them with a create that omits them.
+   */
+  private readonly presetRead = resource({
+    params: computed(
+      () => {
+        const format = this.cls() === 'remote' ? this.descriptor()?.name : undefined;
+        const preset = format === undefined ? null : presetWithSettings(this.upstreamDefaults(), this.upstreamUrl());
+        return format !== undefined && preset !== null ? { format, preset } : undefined;
+      },
+      { equal: (a, b) => a?.format === b?.format && a?.preset === b?.preset },
+    ),
+    loader: ({ params: p }) => this.api.presetSettings(p.format, p.preset),
+  });
+  protected readonly presetLoading = computed(() => this.presetRead.isLoading());
+  protected readonly presetFailure = failureOf(this.presetRead);
+  /** The focus is in one of the format's settings: what the preset carries waits until it is left (R-UI-084, Q-UI-702). */
+  protected readonly settingsFocused = signal(false);
+  private readonly presetSettings = heldWhileFocused(() => valueOf(this.presetRead), this.settingsFocused);
   private readonly member = computed<FormatMemberOf | null>(() => {
     const f = this.descriptor();
     if (!f) return null;
@@ -392,10 +414,10 @@ export class RepositoryCreate implements HasUnsavedChanges {
     if (this.cls() !== 'remote') return { name: f.name, schema };
     const upstream = this.upstreamDefaults();
     // A well-known upstream's settings are the values in their fields while its URL stands (R-UI-084, R-REPO-062): Go's checksum database.
-    const url = effectiveUrl(this.form().upstream, upstream);
+    const url = this.upstreamUrl();
     return {
       name: f.name,
-      schema: withHostDefaults(withPresetDefaults(schema, { ...presetDefaultsOf(upstream, url), ...presetSettingsOf(upstream, url) }), url),
+      schema: withHostDefaults(withPresetDefaults(schema, { ...presetDefaultsOf(upstream, url), ...this.presetSettings() }), url),
       remote: 'sparse' as const,
       mirror: this.mirrorGroup(),
       mirrorDefaults: this.mirrorDefaults(),
@@ -530,6 +552,7 @@ export class RepositoryCreate implements HasUnsavedChanges {
   protected readonly copyRequest = $localize`:@@repo.detail.api.copy-request:Copy the request`;
 
   constructor() {
+    readAgainWhileFailed(this.presetRead);
     this.destroyed.onDestroy(() => clearTimeout(this.keyTimer));
     // The assistant fills this form through its model and never submits it (R-AGENT-011, R-AGENT-004).
     inject(AgentForms).register(

@@ -16383,3 +16383,17 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Unit, `internal/app` | the reconcile's hooks beside a replica's | under 0.01 s | none | none measurable |
 
 With 25 formats: a format whose virtual repository serves a built index adds one line to the table of the subtests.
+
+## 1114. What the checks of the small list of formats add (SRF-FORMATSKEYS-1, 2027-01-02)
+
+Measured on the development machines beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/v1` | the size of each format's part of the list and that it holds no value of a preset's settings; each preset's settings on their own | 0.2 s | the registered formats | none measurable |
+| Web unit, `repository-create.spec.ts`, `access-http.spec.ts` | the settings of a chosen registry: read, late, failed, left to the server; asked once per page load | 0.3 s | literals | under 1 s in the job `web` |
+| Render, `new-deb-remote-test` | one state more, the failed read | 3 s a pass in both schemes and three widths | none | the leg that renders the screen 3 s |
+
+The list of the 25 formats is 361 KB with the values of the presets' settings and 66 KB with their names, before compression; the
+largest format's part is 7 KB. A format more adds its own part, which the bound of 16 KB holds, and one read per preset to the second
+unit test, well under a millisecond each.

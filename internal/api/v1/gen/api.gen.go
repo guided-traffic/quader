@@ -34752,11 +34752,11 @@ type UpstreamPreset struct {
 	// for a preset without any.
 	SettingDefaults *map[string]interface{} `json:"settingDefaults,omitempty"`
 
-	// Settings The members of the format's settings member a repository of this upstream needs, stored with a create whose `url` is
-	// this preset's and that omits them (R-REPO-062, Q-REPO-379): Go's module mirror carries `checksumDatabase`, the Debian and
-	// Ubuntu presets `upstreamKeys`. The creation form shows them as the values in their fields. Absent for a preset that
-	// carries none.
-	Settings *map[string]interface{} `json:"settings,omitempty"`
+	// SettingNames The names of the format's settings a repository of this upstream needs, sorted: `checksumDatabase` of Go's module mirror,
+	// `upstreamKeys` of the Debian and Ubuntu presets. A create whose `url` is this preset's and that omits them stores the preset's
+	// values (R-REPO-062, Q-REPO-379), which `GET /api/v1/formats/{format}/upstream-presets/{preset}/settings` answers. Absent for a
+	// preset that carries none.
+	SettingNames *[]string `json:"settingNames,omitempty"`
 
 	// Terms The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
 	// Every preset on one host carries the same terms, and a URL typed on that host is bound by them as well. A write that lets a
@@ -34773,6 +34773,9 @@ type UpstreamPresetHost struct {
 	Pattern         string `json:"pattern"`
 	SendCredentials bool   `json:"sendCredentials"`
 }
+
+// UpstreamPresetSettings The members of the format's settings member a preset carries, by their names (`getUpstreamPresetSettings`).
+type UpstreamPresetSettings map[string]interface{}
 
 // UpstreamPresetTerms The terms the upstream's provider attaches to its use through a proxy (R-REPO-062, Q-REPO-651); absent for a preset without.
 // Every preset on one host carries the same terms, and a URL typed on that host is bound by them as well. A write that lets a
@@ -43451,6 +43454,9 @@ type ServerInterface interface {
 	// GetFormatGuide The guide of a format for one class and client
 	// (GET /api/v1/formats/{format}/guide)
 	GetFormatGuide(w http.ResponseWriter, r *http.Request, format string, params GetFormatGuideParams)
+	// GetUpstreamPresetSettings Read the settings an upstream preset carries
+	// (GET /api/v1/formats/{format}/upstream-presets/{preset}/settings)
+	GetUpstreamPresetSettings(w http.ResponseWriter, r *http.Request, format string, preset string)
 	// ListFormatUpstreamRepositories List the well-known repositories a virtual repository of a format can list
 	// (GET /api/v1/formats/{format}/upstream-repositories)
 	ListFormatUpstreamRepositories(w http.ResponseWriter, r *http.Request, format string)
@@ -50655,6 +50661,41 @@ func (siw *ServerInterfaceWrapper) GetFormatGuide(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFormatGuide(w, r, format, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUpstreamPresetSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetUpstreamPresetSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "format" -------------
+	var format string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "format", r.PathValue("format"), &format, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "preset" -------------
+	var preset string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "preset", r.PathValue("preset"), &preset, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "preset", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpstreamPresetSettings(w, r, format, preset)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -76577,6 +76618,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/authz/effective", wrapper.GetAuthzEffective)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/authz/explain", wrapper.ExplainPermissions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/formats", wrapper.ListFormats)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/formats/{format}/upstream-presets/{preset}/settings", wrapper.GetUpstreamPresetSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects", wrapper.ListProjects)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects", wrapper.CreateProject)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}", wrapper.DeleteProject)

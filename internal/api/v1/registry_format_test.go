@@ -1,13 +1,19 @@
 package v1
 
 import (
+	"context"
 	"encoding/json"
+	"maps"
+	"net/http"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The descriptor of GET /api/v1/formats carries the base path of the registry root for the OCI format, and the setup address of
@@ -38,7 +44,7 @@ type listedPreset struct {
 	URL         string                   `json:"url"`
 	ExtraHosts  []gen.UpstreamPresetHost `json:"extraHosts"`
 	Default     bool                     `json:"default"`
-	Settings    map[string]any           `json:"settings"`
+	Settings    []string                 `json:"settingNames"`
 	Defaults    map[string]any           `json:"settingDefaults"`
 	Terms       *gen.UpstreamPresetTerms `json:"terms"`
 	Pace        int                      `json:"maxUpstreamRequestsPerMinute"`
@@ -72,8 +78,8 @@ func listedFormats(t *testing.T) []listedFormat {
 }
 
 // TestR_REPO_062_TheFormatListServesThePresets: GET /api/v1/formats lists oci with its four presets in their order, docker-hub
-// the default with auth.docker.io receiving the credential, and generic with none; every format serves a list; a preset's settings
-// stand beside it, Go's checksum database, and a preset without any has no member. What is in effect and not stored has a member of its
+// the default with auth.docker.io receiving the credential, and generic with none; every format serves a list; a preset names the
+// settings it carries, Go's checksum database, and one without any has no member. What is in effect and not stored has a member of its
 // own: the directories of OpenWrt's feeds.
 func TestR_REPO_062_TheFormatListServesThePresets(t *testing.T) {
 	byName := map[string]listedFormat{}
@@ -105,13 +111,101 @@ func TestR_REPO_062_TheFormatListServesThePresets(t *testing.T) {
 	if got, ok := byName["generic"]; !ok || !reflect.DeepEqual(got.UpstreamPresets, wantGeneric) {
 		t.Errorf("generic = %+v, %v", got, ok)
 	}
-	if got := byName["go"].UpstreamPresets; len(got) != 1 || !reflect.DeepEqual(got[0].Settings, map[string]any{"checksumDatabase": "sum.golang.org"}) {
+	if got := byName["go"].UpstreamPresets; len(got) != 1 || !reflect.DeepEqual(got[0].Settings, []string{"checksumDatabase"}) {
 		t.Errorf("go presets = %+v", got)
 	}
 	for _, p := range byName["apk"].UpstreamPresets {
 		dirs, _ := p.Defaults["directories"].([]any)
 		if p.ID == "openwrt" && len(dirs) != 7 || p.ID != "openwrt" && p.Defaults != nil {
 			t.Errorf("apk preset %s: setting defaults %v, want OpenWrt's seven feeds and no others", p.ID, p.Defaults)
+		}
+	}
+}
+
+// maxListedFormat bounds what one format may add to GET /api/v1/formats, which most screens read: twice the largest of 2027-01-02,
+// Debian's 7.4 KB, nearly all of it the schema of its settings.
+const maxListedFormat = 16 << 10
+
+// TestR_REPO_062_TheFormatListCarriesNoValueOfAPresetsSettings: a distribution's keyring is tens of kilobytes, which the one form that
+// shows it reads on its own. No format's part of the answer holds a value of what its presets carry, and each stays small.
+func TestR_REPO_062_TheFormatListCarriesNoValueOfAPresetsSettings(t *testing.T) {
+	s := newSetup(t, func(o *Options) { o.Access = allowAll{} }, authed)
+	var body struct {
+		Formats []json.RawMessage `json:"formats"`
+	}
+	if err := json.Unmarshal(s.get("/api/v1/formats").Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	carried := 0
+	for _, raw := range body.Formats {
+		var f struct {
+			Name            string           `json:"name"`
+			UpstreamPresets []map[string]any `json:"upstreamPresets"`
+		}
+		if err := json.Unmarshal(raw, &f); err != nil {
+			t.Fatal(err)
+		}
+		if len(raw) > maxListedFormat {
+			t.Errorf("%s adds %d bytes to the list, want %d at most", f.Name, len(raw), maxListedFormat)
+		}
+		e, _ := catalog.Default().Lookup(f.Name)
+		for i, p := range e.UpstreamPresets {
+			if len(p.Settings) > 0 {
+				carried++
+			}
+			if got, ok := f.UpstreamPresets[i]["settings"]; ok {
+				t.Errorf("%s %s: the list carries settings with their values: %.80v", f.Name, p.ID, got)
+			}
+		}
+	}
+	if carried == 0 {
+		t.Error("no preset carries a setting: the test sees nothing")
+	}
+}
+
+// TestR_REPO_062_APresetsSettingsAreReadOnTheirOwn: GET /api/v1/formats/{format}/upstream-presets/{preset}/settings answers exactly what
+// the preset carries, Debian's archive keys, an empty object for a preset without any, 404 for a name the catalog does not have, and an
+// anonymous caller what the list answers them: 401 without public content.
+func TestR_REPO_062_APresetsSettingsAreReadOnTheirOwn(t *testing.T) {
+	val := newValidator(t)
+	s := newSetup(t, func(o *Options) { o.Access = allowAll{} }, authed)
+	s.handler = val.Handler(t, s.handler)
+	path := func(format, preset string) string {
+		return "/api/v1/formats/" + format + "/upstream-presets/" + preset + "/settings"
+	}
+	for _, f := range listedFormats(t) {
+		e, _ := catalog.Default().Lookup(f.Name)
+		for i, p := range e.UpstreamPresets {
+			want := map[string]any{}
+			if len(p.Settings) > 0 {
+				if err := json.Unmarshal(p.Settings, &want); err != nil {
+					t.Fatal(err)
+				}
+			}
+			w, got := s.get(path(f.Name, p.ID)), map[string]any{}
+			if err := json.Unmarshal(w.Body.Bytes(), &got); w.Code != http.StatusOK || err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("%s %s: %d with %d settings (%v), want the preset's %d", f.Name, p.ID, w.Code, len(got), err, len(want))
+			}
+			if names := slices.Sorted(maps.Keys(want)); !slices.Equal(names, f.UpstreamPresets[i].Settings) {
+				t.Errorf("%s %s: the list names %v, the preset carries %v", f.Name, p.ID, f.UpstreamPresets[i].Settings, names)
+			}
+		}
+	}
+	if w := s.get(path("deb", "debian")); !strings.Contains(w.Body.String(), `"upstreamKeys":"-----BEGIN PGP PUBLIC KEY BLOCK-----`) {
+		t.Errorf("the settings of Debian's preset carry no keys: %.80s", w.Body)
+	}
+	for _, unknown := range []string{path("deb", "no-such"), path("nosuch", "debian")} {
+		if w := s.get(unknown); w.Code != http.StatusNotFound {
+			t.Errorf("%s: %d, want 404", unknown, w.Code)
+		}
+	}
+	for public, want := range map[bool]int{false: http.StatusUnauthorized, true: http.StatusOK} {
+		anonymous := newSetup(t, func(o *Options) { o.Repositories.PublicContent = func(context.Context) bool { return public } },
+			func(*http.Request) (httpcaller.Principal, error) { return httpcaller.Principal{Anonymous: true}, nil })
+		for _, p := range []string{"/api/v1/formats", path("deb", "debian")} {
+			if w := anonymous.get(p); w.Code != want {
+				t.Errorf("%s: an anonymous caller gets %d while public content is %v, want %d", p, w.Code, public, want)
+			}
 		}
 	}
 }

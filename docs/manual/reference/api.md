@@ -616,11 +616,12 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 Repository configuration (create, read, update, list, delete) and the format catalog.
 
 <details>
-<summary>47 operations</summary>
+<summary>48 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
 | List the package formats | `GET` `/api/v1/formats` | Anyone |
+| Read the settings an upstream preset carries | `GET` `/api/v1/formats/{format}/upstream-presets/{preset}/settings` | Anyone |
 | List repositories | `GET` `/api/v1/repositories` | Anyone |
 | Read the defaults of a new repository | `GET` `/api/v1/projects/{projectKey}/repository-defaults` | `repositories:write-config`, or Owner of the project |
 | List the repositories of a project | `GET` `/api/v1/projects/{projectKey}/repositories` | Anyone |

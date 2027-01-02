@@ -6,6 +6,7 @@ import { ConnectionTestResult, ConnectionTestRun, runConnectionTest } from './co
 import { PageFetcher, collectAll } from './pagination';
 import { Schema } from './types';
 import { withFormatWords } from '../core/format-names';
+import { JsonObject } from '../shared/merge-patch';
 import { confirmations, seg } from './query';
 
 export type Repository = Schema<'Repository'>;
@@ -132,6 +133,11 @@ export abstract class RepositoriesApi {
   /** `GET /api/v1/formats`; the only source of the classes a format offers (R-UI-021). */
   abstract formats(): Promise<readonly FormatDescriptor[]>;
   /**
+   * `GET /api/v1/formats/{format}/upstream-presets/{preset}/settings`: the values of the settings a preset names (`settingNames`,
+   * R-REPO-062). Read once per page load: they are the binary's, and a distribution's keyring is tens of kilobytes.
+   */
+  abstract presetSettings(format: string, preset: string): Promise<JsonObject>;
+  /**
    * The `baseUrl` member of the same answer: the configured base URL of the endpoint the page was
    * served from, or `null` when none is configured (Q-UI-75). Every caller that may list the formats
    * may read it.
@@ -232,6 +238,22 @@ export class HttpRepositoriesApi extends RepositoriesApi {
   /** The formats with the names the UI shows (R-UI-272): `generic` and `clamav` in the reader's language. */
   async formats(): Promise<readonly FormatDescriptor[]> {
     return withFormatWords((await this.client.get('/api/v1/formats')).body.formats);
+  }
+
+  private readonly presetsRead = new Map<string, Promise<JsonObject>>();
+
+  presetSettings(format: string, preset: string): Promise<JsonObject> {
+    const key = `${format}/${preset}`;
+    let read = this.presetsRead.get(key);
+    if (!read) {
+      read = this.client
+        .getJson<Schema<'UpstreamPresetSettings'>>(`/api/v1/formats/${seg(format)}/upstream-presets/${seg(preset)}/settings`)
+        .then((answer) => answer.body);
+      this.presetsRead.set(key, read);
+      // A failure is not kept: the next question asks again.
+      read.catch(() => this.presetsRead.delete(key));
+    }
+    return read;
   }
 
   async baseUrl(): Promise<string | null> {
