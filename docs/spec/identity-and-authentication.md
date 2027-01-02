@@ -560,9 +560,11 @@ login with an error page (HTTP 400, or 502 for IdP errors) and the audit event
 | `idp_error_code` | The error code of the answer's body, or of its Bearer challenge, where it is one by [RFC 6749](https://www.rfc-editor.org/rfc/rfc6749) §5.2 and at most 64 characters long |
 | `idp_failure` | Why there was no answer to use: a reason of a connection test ([api-and-ui.md](api-and-ui.md) R-UI-288), such as `timeout`, `connection_refused` or `certificate_unknown_authority`; `no_id_token`, `not_json`, `answer_unreadable`; or, when nothing was sent, `client_secret_unreadable`, `endpoint_invalid` |
 
-No other byte of the answer (its `error_description` included) and nothing of the request is in the event. The error page says in the
-visitor's language whether the provider refused Quader, gave no usable answer or was not asked, and shows the request ID, the event's
-trace ID; it names no status, no error code and nothing of the configuration.
+No other byte of a token or userinfo answer (its `error_description` included) and nothing of the request is in the event. The error of
+step 5 comes with the callback's query, which the visitor's browser sends: its code is recorded by the same form and length, its
+`error_description` as `idp_error`, and neither decides anything. The error page says in the visitor's language whether the provider
+refused Quader, gave no usable answer or was not asked, and shows the request ID, the event's trace ID; it names no status, no error code
+and nothing of the configuration.
 
 **Validating the ID token (step 7).** This follows
 [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) §3.1.3.7:
@@ -9139,8 +9141,8 @@ Context: R-AUTH-006 steps 6 and 8. Who looks after the provider's client reads t
 | (b) The `error_description` too | The provider's own words | Free text of another server, which may repeat what was sent, in a log that is exported |
 | (c) The status and the code on the error page as well | No look into the log | It tells a person who is not signed in about the configuration, and they cannot act on it |
 
-**Choice:** (a). `invalid_client` has a sentence of its own in the audit log, since it always means the same: the client ID or the client
-secret in Quader does not match the provider's.
+**Choice:** (a). `invalid_client` of the token endpoint has a sentence of its own in the audit log, since it always means the same: the
+client ID or the client secret in Quader does not match the provider's.
 
 **Applied in the spec:** R-AUTH-006, R-AUTH-041; [api-and-ui.md](api-and-ui.md) R-UI-037;
 [operations-and-observability.md](operations-and-observability.md) R-OPS-016.

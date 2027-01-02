@@ -44,7 +44,8 @@ export function providerFacts(details: Readonly<Record<string, unknown>>): reado
     out.push({ name: 'answer', label: $localize`:@@audit.idp.answer:Provider's answer`, text: exchangeStatus(status), code: false, note: null });
   }
   if (code !== '') {
-    const note = code === 'invalid_client' ? INVALID_CLIENT : null;
+    // Only the token endpoint answers Quader's client; the code of the authorization endpoint comes with the browser's callback.
+    const note = endpoint === 'token' && code === 'invalid_client' ? INVALID_CLIENT : null;
     out.push({ name: 'code', label: $localize`:@@audit.idp.code:Provider's error code`, text: code, code: true, note });
   }
   if (failure !== '') {

@@ -16713,7 +16713,7 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 |---|---|---|---|---|
 | Unit, `internal/auth/oidc` | `TestR_AUTH_006_TheEventSaysWhatTheProviderAnswered` (nine answers) and `TestR_AUTH_006_ATimeLimitAndTheProvidersRedirectAreToldApart` | below 0.1 s, 20 ms of it a time limit | 10 KB in the largest answer, loopback listeners | none measurable |
 | Unit, `internal/api/login` | `TestR_AUTH_006_AFailedRequestToTheProviderSaysWhoseTheFaultIs`: two reasons, three failures, two languages | milliseconds | pages of 1 KB | none measurable |
-| Web unit | one case of `audit-log.spec.ts` with four events | 0.2 s | fixtures of the fake API | none measurable |
+| Web unit | one case of `audit-log.spec.ts` with five events | 0.2 s | fixtures of the fake API | none measurable |
 
 With 25 formats the same: no format is part of a sign-in.
 

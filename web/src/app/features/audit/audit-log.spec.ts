@@ -104,6 +104,11 @@ describe('Audit log', () => {
       ["Provider's answer", '401 Unauthorized'],
       ["Provider's error code", "invalid_client The client ID or the client secret in Quader does not match the provider's."],
     ]);
+    // The callback carries the error of the authorization endpoint: its code is shown, and Quader's client says nothing about it.
+    expect(await shown({ idp_endpoint: 'authorization', idp_error_code: 'invalid_client' })).toEqual([
+      ["Provider's endpoint", 'Authorization endpoint'],
+      ["Provider's error code", 'invalid_client'],
+    ]);
     expect(await shown({ idp_endpoint: 'userinfo', idp_failure: 'certificate_unknown_authority' })).toEqual([
       ["Provider's endpoint", 'Userinfo endpoint'],
       ["Provider's answer", 'No answer'],

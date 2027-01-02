@@ -7576,7 +7576,7 @@ darstellt."
   is always newest first and has no sort control. The action filter suggests every prefix of the registry's event types at every level
   (`ci.*`, `ci.issuer.*`) and every type with its name, from the registry.
 - Detail panel with the full event and links to actor and target. A failed sign-in shows what the identity provider answered as facts of
-  its own: the endpoint, the status, the error code (with what helps for `invalid_client`) or the cause
+  its own: the endpoint, the status, the error code (with what helps for `invalid_client` of the token endpoint) or the cause
   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-006). It stands beside the log from 68 rem of content (1,440 px) and above
   it, at the log's width, where it is narrower; an event opened from the list takes the focus, so the page brings it into view (Q-UI-997).
   Beside the log it sticks while it fits in the panel's view and never scrolls by itself; **Close** gives the focus back to the row's
