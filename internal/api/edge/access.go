@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync/atomic"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -316,8 +317,8 @@ func (a *Access) Check(items []authz.CheckItem) ([]bool, error) {
 	return a.D.CheckOn(a.Index(), a.Subject, items)
 }
 
-// RecordRefused records a change that its service refused with 403 ([authz.Decider.RecordRefused]).
-func (a *Access) RecordRefused(ctx context.Context, c authz.RefusedChange) {
+// RecordRefused records a change that its service or its handler refused with 403 ([authz.Decider.RecordRefused]).
+func (a *Access) RecordRefused(ctx context.Context, c audit.RefusedChange) {
 	a.D.RecordRefused(ctx, a.Index(), a.Subject, c)
 }
 

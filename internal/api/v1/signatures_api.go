@@ -450,10 +450,11 @@ func (s *Server) ListSignatureAnchors(w http.ResponseWriter, r *http.Request, pa
 
 // CreateSignatureAnchor implements POST /api/v1/signatures/anchors: an anchor of the scope installation.
 func (s *Server) CreateSignatureAnchor(w http.ResponseWriter, r *http.Request) {
-	s.createAnchor(w, r, "installation", "")
+	s.createAnchor(w, r, "installation", "", "")
 }
 
-func (s *Server) createAnchor(w http.ResponseWriter, r *http.Request, scope, projectID string) {
+// createAnchor creates an anchor of the scope; projectID and projectKey are of the project whose anchor it is, empty for the installation.
+func (s *Server) createAnchor(w http.ResponseWriter, r *http.Request, scope, projectID, projectKey string) {
 	sv, err := s.signatureServices()
 	var body newAnchorBody
 	if err == nil {
@@ -468,6 +469,7 @@ func (s *Server) createAnchor(w http.ResponseWriter, r *http.Request, scope, pro
 		a, err = sv.Store.CreateAnchor(r.Context(), signatureActor(r), in)
 	}
 	if err != nil {
+		s.anchorRefused(r.Context(), err, projectKey)
 		httpserver.Problem(w, r, err)
 		return
 	}
@@ -495,12 +497,12 @@ func (s *Server) GetSignatureAnchor(w http.ResponseWriter, r *http.Request, idTe
 // UpdateSignatureAnchor implements PATCH /api/v1/signatures/anchors/{id}: the store refuses what the anchor's scope does not allow
 // (409 anchor_managed for a shipped anchor's other members and for an anchor of the Helm values, 403 project_anchors_disabled).
 func (s *Server) UpdateSignatureAnchor(w http.ResponseWriter, r *http.Request, id gen.SignatureAnchorId, _ gen.UpdateSignatureAnchorParams) {
-	s.updateAnchor(w, r, id, nil)
+	s.updateAnchor(w, r, id, "", nil)
 }
 
 // updateAnchor applies a merge patch to the anchor id; within, when set, refuses an anchor it does not admit with 404 (a project's
-// route reaches only that project's anchors).
-func (s *Server) updateAnchor(w http.ResponseWriter, r *http.Request, idText string, within func(signatures.AnchorRecord) error) {
+// route reaches only that project's anchors, projectKey is its key).
+func (s *Server) updateAnchor(w http.ResponseWriter, r *http.Request, idText, projectKey string, within func(signatures.AnchorRecord) error) {
 	ctx := r.Context()
 	sv, err := s.signatureServices()
 	var pre Precondition
@@ -534,6 +536,7 @@ func (s *Server) updateAnchor(w http.ResponseWriter, r *http.Request, idText str
 		a, err = sv.Store.UpdateAnchor(ctx, signatureActor(r), id, p, anchorVersion(pre))
 	}
 	if err != nil {
+		s.anchorRefused(r.Context(), err, projectKey)
 		httpserver.Problem(w, r, err)
 		return
 	}
@@ -637,7 +640,7 @@ func (s *Server) CreateProjectSignatureAnchor(w http.ResponseWriter, r *http.Req
 		httpserver.Problem(w, r, err)
 		return
 	}
-	s.createAnchor(w, r, "project", projectID)
+	s.createAnchor(w, r, "project", projectID, projectKey)
 }
 
 // UpdateProjectSignatureAnchor implements PATCH /api/v1/projects/{projectKey}/signatures/anchors/{id}.
@@ -647,7 +650,7 @@ func (s *Server) UpdateProjectSignatureAnchor(w http.ResponseWriter, r *http.Req
 		httpserver.Problem(w, r, err)
 		return
 	}
-	s.updateAnchor(w, r, id, ofProject(projectID))
+	s.updateAnchor(w, r, id, projectKey, ofProject(projectID))
 }
 
 // DeleteProjectSignatureAnchor implements DELETE /api/v1/projects/{projectKey}/signatures/anchors/{id}. The store removes a project
@@ -679,6 +682,7 @@ func (s *Server) DeleteProjectSignatureAnchor(w http.ResponseWriter, r *http.Req
 		err = sv.Store.DeleteAnchor(ctx, signatureActor(r), id)
 	}
 	if err != nil {
+		s.anchorRefused(r.Context(), err, projectKey)
 		httpserver.Problem(w, r, err)
 		return
 	}
@@ -700,6 +704,18 @@ func (s *Server) ownerWhileSwitchOn(ctx context.Context, sv SignatureServices) e
 		return errs.E(errs.Forbidden, errs.CodeProjectAnchorsDisabled, "An administrator has not allowed project owners to maintain trust anchors for their project.")
 	}
 	return nil
+}
+
+// anchorRefused records the refusal of a write of a project's anchor while the switch is off. A holder of security-settings:write lacks no
+// right: the same answer tells them the state of the switch they may set, and is not recorded.
+func (s *Server) anchorRefused(ctx context.Context, err error, projectKey string) {
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeProjectAnchorsDisabled {
+		return
+	}
+	if admin, herr := s.holds(ctx, string(authz.SecuritySettingsWrite)); herr != nil || admin {
+		return
+	}
+	s.recordRefused(ctx, lacks(err, string(authz.SecuritySettingsWrite), audit.OfProject(projectKey)))
 }
 
 // ---- blocks (R-SIG-020)

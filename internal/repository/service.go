@@ -292,9 +292,9 @@ type Caller struct {
 	// Learn is set with Told: it brings what Told decides from up to these repositories, outside every transaction (WithShadowing). One it
 	// cannot learn stays not told.
 	Learn func(ctx context.Context, locals []qname.Repo)
-	// Refused is set by the API layer: it records a change that ended with a RefusedChange, once for the answer of the request and after
+	// Refused is set by the API layer: it records a change that ended with an audit.RefusedChange, once for the answer of the request and after
 	// its transaction rolled back (WithShadowing, RecordRefused). Nil records nothing.
-	Refused func(ctx context.Context, change RefusedChange)
+	Refused func(ctx context.Context, change audit.RefusedChange)
 	// TermsAccepted is the request's confirmation of the terms a preset's provider attaches to the upstream the write lets a remote use
 	// (termsAccepted, R-REPO-062, Q-REPO-652): their version, as the refusal upstream_terms_required names it.
 	TermsAccepted string

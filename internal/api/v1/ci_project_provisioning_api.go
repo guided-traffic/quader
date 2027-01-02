@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -88,7 +90,7 @@ func (s *Server) PutProjectCiProvisioning(w http.ResponseWriter, r *http.Request
 		in, err = s.decodeMapping(w, r)
 	}
 	if err == nil {
-		err = s.requireOwner(r, projectKey)
+		err = lacks(s.requireOwner(r, projectKey), missingOwner, audit.OfProject(projectKey))
 	}
 	if err == nil {
 		err = s.refuseInlinePaths(r.Context(), caller(r), in, projectKey)
@@ -99,6 +101,7 @@ func (s *Server) PutProjectCiProvisioning(w http.ResponseWriter, r *http.Request
 		res, created, err = svc.PutProvisioningIn(r.Context(), caller(r), projectKey, issuer, name, pre.Present, expectedRevision(pre), in)
 	}
 	if err != nil {
+		s.recordRefused(r.Context(), err)
 		httpserver.Problem(w, r, err)
 		return
 	}
@@ -127,6 +130,9 @@ func (s *Server) DeleteProjectCiProvisioning(w http.ResponseWriter, r *http.Requ
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// missingOwner is what a caller who is no Owner lacks, as the audit names a role.
+var missingOwner = authz.RolePermission("owner")
 
 // requireOwner is the PUT's second condition (Q-CI-141): the caller is an Owner of the project through a session or a token with
 // admin: true. The declaration also admits a holder of ci:write, who chooses no pipeline for a project it does not own.

@@ -2,10 +2,10 @@ package repository
 
 import (
 	"cmp"
-	"errors"
 	"slices"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/vuln"
 )
@@ -108,9 +108,8 @@ func TestR_RPM_027_AnOwnerDoesNotTakeARepositoryOutOfItsDistributionsAdvisories(
 	}
 }
 
-// lackedPermission is the permission that the cause of a refusal names, empty for an error without one (RefusedChange).
+// lackedPermission is the permission that the cause of a refusal names, empty for an error without one.
 func lackedPermission(err error) string {
-	var refused RefusedChange
-	_ = errors.As(err, &refused)
+	refused, _ := audit.RefusedBy(err)
 	return refused.Permission
 }

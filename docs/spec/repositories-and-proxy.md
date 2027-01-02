@@ -20079,7 +20079,7 @@ these repositories: `manage` on one member is enough to remove its claim, and a 
 | A name that two repositories hold | Each holder is asked about for itself. Where one is withheld the change is refused; the lists say what the others hold |
 | Decided on what | The index of grants the request holds, from memory, inside the change's transaction. Where a name would be withheld, the index is first brought up to the repositories that hold such names, outside the transaction, and the change is tried once more: a repository created a moment ago is decided as it is |
 | A question that fails | The name is withheld |
-| Audit | The questions record nothing. A refused change is one `authz.denied` with the repository it is of and without a name ([Q-AUTHZ-15550](authorization.md#q-authz-15550--a-change-its-service-refuses-is-recorded-once-with-the-repository-it-is-of)). A confirmed change records each name, as every one was told |
+| Audit | The questions record nothing. A refused change is one `authz.denied` with the repository it is of and without a name ([Q-AUTHZ-15550](authorization.md#q-authz-15550--a-change-refused-after-its-decision-is-recorded-once-with-what-it-is-of)). A confirmed change records each name, as every one was told |
 | Terraform | The error lists the names that are told and who can make the change; `confirm_shadowing` does not help and is not named |
 
 **Applied in the spec:** R-REPO-014, R-REPO-048; [terraform-provider.md](terraform-provider.md) R-TFP-007.

@@ -5,6 +5,7 @@ package authz
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -74,6 +75,12 @@ func TestR_AUTHZ_025_ADelegateWritesThroughTheAPI(t *testing.T) {
 			wantStatus(t, f.cl.Do(lead.Name, "PUT", policy, tc.body, "If-Match", g.Header.Get("ETag")), 403, tc.code)
 		})
 	}
+	t.Run("R-AUTHZ-029 a refusal is in the audit with the policy and the capability, and names nobody the change was for", func(t *testing.T) {
+		f := f.at(t)
+		if ev := f.e.RefusedChange(lead, "permission_policy", "web/team-web-publish", "policies:write"); strings.Contains(ev, "carol") || strings.Contains(ev, "dave") {
+			t.Errorf("the event names a principal of the change: %s", ev)
+		}
+	})
 	t.Run("R-AUTHZ-025 anonymous stays a level, never an entry", func(t *testing.T) {
 		f := f.at(t)
 		r := f.cl.Do(lead.Name, "PUT", policy, body(append(slices.Clone(own), entry("user:dave", "deploy", "read"), entry("anonymous", "read"))...), "If-Match", g.Header.Get("ETag"))

@@ -333,8 +333,8 @@ bound above.
 ## Audit
 
 Refusals are recorded as `authz.denied` with the outcome `denied`: asynchronous, sent by the engine without any collapsing and
-deduplicated by the audit writer per replica, principal, required action, repository and path, and for an anonymous caller per
-client address (R-OPS-015, Q-AUTHZ-24); the address and the trace ID are added to the event by the recorder wrapper of the
+deduplicated by the audit writer per replica, principal, required action, repository, path and name of the resource, and for an
+anonymous caller per client address (R-OPS-015, Q-AUTHZ-24); the address and the trace ID are added to the event by the recorder wrapper of the
 composition root from the request context. Policy and role changes are recorded in the transaction of the change, so no change
 exists without its audit record, and the events that remove access (`authz.policy.updated`, `authz.policy.deleted`,
 `authz.role.unbound`, and `authz.settings.changed` when a repository update tightens or loosens an authorization setting) carry
@@ -346,11 +346,19 @@ principal ID). A refused populate that is answered 403 and a refused ownership c
 (`deny.populate`, `deny.ownership`) like refused writes, also with `authz.audit.reads: none`; a populate refusal that is
 answered from the cache is not a refusal and records nothing.
 
-A change of a repository that its service refuses with 403 after the decision point admitted it is recorded the same way, once the
+A change that its handler or its service refuses with 403 after the decision point admitted it is recorded the same way, once the
 transaction rolled back. With `deny.shadowing_withheld`: a shadowing check that withholds a name. With `deny.capability` and the missing
-capability: a write of a claim of scope `global` and the delete of a repository that holds one, a weaker gate of vulnerabilities, malware
-or signatures, and a restricted visibility level. The event names the repository the change is of, and neither a package nor a repository
-that holds one ([Q-AUTHZ-15550](../spec/authorization.md#q-authz-15550--a-change-its-service-refuses-is-recorded-once-with-the-repository-it-is-of)).
+capability or role:
+
+- of a repository: a write of a claim of scope `global` and the delete of a repository that holds one, a weaker gate of vulnerabilities,
+  malware or signatures, a restricted visibility level, a move into a project the caller does not own or outside a provisioning choice;
+- of a file: a link to it while the level `public` is restricted;
+- of a project: a restricted visibility level, a trust anchor while projects may have none, the choice of a pipeline by who is no Owner,
+  and, without the project's name, a create outside a provisioning choice;
+- of a permission policy: what the rules of a delegated manager refuse.
+
+The event names what the change is of and nothing else it reaches: no package, no repository that holds one, no target of a move, no link
+and no principal ([Q-AUTHZ-15550](../spec/authorization.md#q-authz-15550--a-change-refused-after-its-decision-is-recorded-once-with-what-it-is-of)).
 
 ## The policy and role operations
 

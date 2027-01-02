@@ -2,12 +2,12 @@ package repository
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -462,8 +462,7 @@ func (f *batchFailure) err() error {
 	if first.Status() == 400 {
 		opts = append(opts, errs.WithBadRequest())
 	}
-	var refused RefusedChange
-	if errors.As(first, &refused) { // what the audit records of the answer, and no other cause
+	if refused, ok := audit.RefusedBy(first); ok { // what the audit records of the answer, and no other cause
 		opts = append(opts, errs.WithCause(refused))
 	}
 	return errs.E(first.Kind, first.Code, detail, opts...)

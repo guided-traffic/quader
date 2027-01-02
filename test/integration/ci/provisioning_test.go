@@ -150,8 +150,24 @@ func TestR_CI_040_AChosenPipelineProvisionsAndMeetsTheGuard(t *testing.T) {
 		wantStatus(t, e.as(m, teams, "POST", "/api/v1/projects", map[string]any{"key": "team-a", "displayName": "team-a"}), 201, "")
 		wantStatus(t, e.as(m, teams, "GET", "/api/v1/projects/team-a/service-accounts", nil), 200, "")
 		wantStatus(t, e.as(m, teams, "POST", "/api/v1/projects", map[string]any{"key": "shop", "displayName": "shop"}), 403, "ci_token_restricted")
+		// The event is of the permission: the project outside the choice is not named (Q-AUTHZ-15550).
+		if ev := e.stack.RefusedChange(xIssuer+"/provisioning:teams", "permission", "projects:write", "projects:write"); strings.Contains(ev, "shop") {
+			t.Errorf("the event of the refused create names its project: %s", ev)
+		}
 		wantStatus(t, e.as(m, teams, "GET", "/api/v1/projects/infra-made/service-accounts", nil), 403, "ci_token_restricted")
 		wantStatus(t, e.as(m, teams, "POST", mappingsOf(xIssuer), readOnlyMapping("by-teams", 60, eq("project_id", "4243"), "it/npm-internal")), 403, "ci_token_restricted")
+	})
+	t.Run("a pipeline names no restricted level for a project, and the refusal is in the audit with the project", func(t *testing.T) {
+		e := e.at(t)
+		e.exec("UPDATE visibility_settings SET restricted_levels = '{public}'")
+		defer e.exec("UPDATE visibility_settings SET restricted_levels = '{}'")
+		wantStatus(t, e.as(m, tok, "POST", "/api/v1/projects", map[string]any{"key": "open-made", "displayName": "open", "visibility": "public"}),
+			403, "visibility_level_restricted")
+		wantStatus(t, e.as(m, tok, "PUT", "/api/v1/projects/infra-made/visibility", map[string]any{"level": "public"}, "If-Match", "*"),
+			403, "visibility_level_restricted")
+		for _, key := range []string{"open-made", "infra-made"} {
+			e.stack.RefusedChange(xIssuer+"/provisioning:infra", "project", key, "security-settings:write")
+		}
 	})
 	t.Run("a claim of scope global is ended by a choice of every project alone", func(t *testing.T) {
 		e := e.at(t)

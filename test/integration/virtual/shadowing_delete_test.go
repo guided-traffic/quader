@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -115,9 +116,8 @@ func TestR_REPO_048_DeletingARepositoryWhoseClaimsDecidedNamesAsksFirst(t *testi
 		}); !errors.Is(err, undo) {
 			t.Fatal(err)
 		}
-		var change repository.RefusedChange
-		if out[0].Err == nil || out[0].Err.Code != errs.CodeShadowingWithheld || !errors.As(out[0].Err, &change) ||
-			!slices.Equal(change.Repositories, []qname.Repo{qr("owner")}) || out[1].Err != nil {
+		change, _ := audit.RefusedBy(out[0].Err)
+		if out[0].Err == nil || out[0].Err.Code != errs.CodeShadowingWithheld || !slices.Equal(change.Of, []audit.Changed{audit.OfRepository(qr("owner"))}) || out[1].Err != nil {
 			t.Fatalf("in a batch: %+v, the change %v", out, change)
 		}
 		if err := a.deleteRepo("owner", errToken(t, err)); err != nil {
@@ -336,11 +336,11 @@ func TestR_REPO_013_AGlobalClaimIsDeletedWithTheRightThatRemovesIt(t *testing.T)
 }
 
 // toldNothing is a caller who is told no name, and the changes its refusals hand over to be recorded (repository.Caller.Refused).
-func toldNothing() (repository.Caller, *[]repository.RefusedChange) {
-	c, got := caller, &[]repository.RefusedChange{}
+func toldNothing() (repository.Caller, *[]audit.RefusedChange) {
+	c, got := caller, &[]audit.RefusedChange{}
 	c.Told = func(context.Context, qname.Repo, string) bool { return false }
 	c.Learn = func(context.Context, []qname.Repo) {}
-	c.Refused = func(_ context.Context, change repository.RefusedChange) { *got = append(*got, change) }
+	c.Refused = func(_ context.Context, change audit.RefusedChange) { *got = append(*got, change) }
 	return c, got
 }
 
@@ -352,7 +352,7 @@ func refusedOnce(t *testing.T, a *replica, key string) {
 	if e, ok := errs.As(err); !ok || e.Code != errs.CodeShadowingWithheld {
 		t.Fatalf("err = %v, want shadowing_withheld", err)
 	}
-	if len(*got) != 1 || !slices.Equal((*got)[0].Repositories, []qname.Repo{qr(key)}) || (*got)[0].Permission != "" {
+	if len(*got) != 1 || !slices.Equal((*got)[0].Of, []audit.Changed{audit.OfRepository(qr(key))}) || (*got)[0].Permission != "" {
 		t.Fatalf("recorded %+v, want %s once", *got, key)
 	}
 }

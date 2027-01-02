@@ -675,9 +675,13 @@ func (c Caller) withhold(told []*shadowFinding, withheld, changed []qname.Repo) 
 // shadowingWithheld is the refusal of a change that shadows a name the caller is not told: the names it is told, and neither a number of
 // the others nor a confirmation, which would be made from them (confirmShadowing). Its cause is the change for the audit.
 func shadowingWithheld(changed []qname.Repo, shadowed, unchecked []string) *errs.Error {
+	of := make([]audit.Changed, len(changed))
+	for i, name := range changed {
+		of[i] = audit.OfRepository(name)
+	}
 	return errs.E(errs.Forbidden, errs.CodeShadowingWithheld, "The change would let other members answer for names that repositories you are "+
 		"not shown hold, so you cannot confirm it. An Owner of their project or an administrator can make it. Nothing was stored.",
-		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked), errs.WithCause(RefusedChange{Repositories: changed}))
+		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked), errs.WithCause(audit.RefusedChange{Of: of}))
 }
 
 // unanswered are the candidates with a question the answers lack.

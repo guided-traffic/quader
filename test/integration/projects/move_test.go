@@ -4,6 +4,7 @@ package projects
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -58,6 +59,7 @@ func TestR_REPO_060_MoveARepository(t *testing.T) {
 	})
 	f.e.Exec("DELETE FROM virtual_members")
 	t.Run("R-REPO-060 an Owner of the source with a lower role in the target is refused 403, one that is no member there 404", func(t *testing.T) {
+		f := f.at(t)
 		if status, _, _ := move(dave.Name, "web/repositories/npm-libs", "mobile"); status != 403 {
 			t.Errorf("developer in the target: %d", status)
 		}
@@ -66,6 +68,10 @@ func TestR_REPO_060_MoveARepository(t *testing.T) {
 		}
 		if status, _, _ := move(f.alice.Name, "web/repositories/npm-libs", "nothing"); status != 404 {
 			t.Errorf("an unknown target: %d", status)
+		}
+		// The event is of the repository moved and holds nothing of the target (Q-AUTHZ-15550).
+		if ev := f.e.RefusedChange(dave, "repository", "web/npm-libs", "repositories:write-config"); strings.Contains(ev, "mobile") {
+			t.Errorf("the event of the refused move names its target: %s", ev)
 		}
 	})
 	t.Run("R-REPO-060 a target that holds the key is 409 already_exists, also by a repository being deleted", func(t *testing.T) {

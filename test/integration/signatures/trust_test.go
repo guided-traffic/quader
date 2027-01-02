@@ -411,6 +411,7 @@ func TestR_SIG_019_ProjectAnchorsApplyInTheirProjectOnly(t *testing.T) {
 	projectAnchor := map[string]any{"key": "release-key", "title": "Release key", "kind": "openpgp", "openpgp": map[string]string{"keys": string(k.public)}}
 
 	e.call("POST", "/api/v1/projects/web/signatures/anchors", e.tokOwen, projectAnchor, http.StatusForbidden)
+	e.st.RefusedChange("owen", "project", "web", "security-settings:write")
 	settings := e.call("GET", "/api/v1/signatures/settings", e.tokOlga, nil, http.StatusOK)
 	etag := settings.Header.Get("ETag")
 	e.call("PATCH", "/api/v1/signatures/settings", e.tokOlga, map[string]bool{"projectAnchors": true}, http.StatusForbidden, "If-Match", etag)

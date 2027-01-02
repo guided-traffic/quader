@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -151,8 +152,11 @@ func (s *Server) SetProjectVisibility(w http.ResponseWriter, r *http.Request, pr
 	var epoch int64
 	if err == nil {
 		p, lowered, epoch, err = svc.SetVisibility(r.Context(), caller(r), projectKey, expectedRevision(pre), string(in.Level), admin)
+		// A restricted level is the service's only 403.
+		err = lacks(err, string(authz.SecuritySettingsWrite), audit.OfProject(projectKey))
 	}
 	if err != nil {
+		s.recordRefused(r.Context(), err)
 		httpserver.Problem(w, r, err)
 		return
 	}

@@ -3678,7 +3678,7 @@ Fields of `authz.decision`:
 | `deny.ownership` | Action allowed, ownership refused |
 | `deny.shadowing` | Action allowed; the first version would shadow a package a remote member serves (R-AUTHZ-007, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048) |
 | `deny.shadowing_withheld` | Action allowed; the change of a repository moves names that its caller is not told, so it cannot be confirmed: `403 shadowing_withheld` ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048, Q-AUTHZ-15550) |
-| `deny.capability` | Management operation without the required capability, also one its service finds out about: a claim of scope `global`, a weaker gate or a restricted level of a repository (Q-AUTHZ-15550) |
+| `deny.capability` | Management operation without the required capability, also one that its handler or its service finds out about after the decision: the changes of the table in Q-AUTHZ-15550 |
 | `deny.stale` | Grant index not confirmed current within the wait of R-AUTHZ-028 |
 | `deny.repository-disabled` | A system subject's fixed rule refused only because the repository is disabled in the replica's index; its `404` names `repository_disabled` ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-226) |
 
@@ -3687,10 +3687,10 @@ Fields of `authz.decision`:
   writes, whatever `authz.audit.reads` says: both refuse a change. A populate refusal that is
   answered from the cache, and a member that virtual resolution skips, are not refusals and record
   nothing (R-AUTHZ-008, R-AUTHZ-009 rule 2).
-- **A change its service refuses.** A change of a repository that was admitted and that its service answers 403 (`deny.shadowing_withheld`,
-  `deny.capability`) is recorded like a refused write, with the repository the change is of. The event names no package and no other
-  repository. A batch delete records one per refused key
-  ([Q-AUTHZ-15550](#q-authz-15550--a-change-its-service-refuses-is-recorded-once-with-the-repository-it-is-of)).
+- **A change refused after its decision.** A change that was admitted and that its handler or its service answers 403
+  (`deny.shadowing_withheld`, `deny.capability`) is recorded like a refused write, with what the change is of: a repository, a file of
+  one, a project or a permission policy. The event names nothing else the change reaches. A batch delete records one per refused key
+  ([Q-AUTHZ-15550](#q-authz-15550--a-change-refused-after-its-decision-is-recorded-once-with-what-it-is-of)).
 - **A question refuses nothing.** A read that asks for `manage` only to choose what it shows asks a question: it records no refusal and
   counts no decision. An act refused for a right records the refusal of that right once (Q-AUTHZ-52950).
 - **Ownership events.** `authz.ownership.claimed` names the owners the claim recorded and the claim
@@ -9875,29 +9875,37 @@ The delete of its repository ends it too, and the role Owner may delete the repo
 
 **Applied in the spec:** R-AUTHZ-026; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-013, R-REPO-014, R-REPO-023.
 
-### Q-AUTHZ-15550 · A change its service refuses is recorded once, with the repository it is of
+### Q-AUTHZ-15550 · A change refused after its decision is recorded once, with what it is of
 
-Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until
-the owner objects. **Built:** `RecordRefused` of [audit.go](../../internal/authz/audit.go), `RefusedChange` of
-[refused_change.go](../../internal/repository/refused_change.go), `WithShadowing` of
+Status: **Decided by the development agent** on 2027-01-02 — selected from the
+options below; it stands until the owner objects. **Built:** `RefusedChange` of [refused.go](../../internal/audit/refused.go),
+`RecordRefused` of [audit.go](../../internal/authz/audit.go), `lacks` and `recordRefused` of
+[refused_change.go](../../internal/api/v1/refused_change.go) for what a handler answers, and for the writes of a repository
+`WithShadowing` of
 [shadowing.go](../../internal/repository/shadowing.go), `globalClaimGuard` of [claims_api.go](../../internal/api/v1/claims_api.go),
 `restrictedVulnerabilities` of [delegated.go](../../internal/repository/delegated.go), `resolveLevels` of
 [visibility.go](../../internal/repository/visibility.go), `shadowNames.refused` of
 [shadow_names.go](../../internal/api/v1/shadow_names.go). Tests, unit: `TestR_AUTHZ_029_DecisionAudit`, `TestR_REPO_014_BatchRules`,
+`TestR_AUTHZ_029_AHandlersRefusalIsHandedToTheDecisionPoint`, `TestR_OPS_015_ARefusedChangeOfAProjectFoldsWithItsRepeatsAlone`,
 `TestR_REPO_048_TheGrantsAreLearntOutsideTheWrite`, and the cause of each weaker gate in the tests of `restrictedVulnerabilities`;
 integration: [shadowing_names_test.go](../../test/integration/api/shadowing_names_test.go),
 [repository_delete_shadowing_test.go](../../test/integration/api/repository_delete_shadowing_test.go),
 [shadowing_delete_test.go](../../test/integration/virtual/shadowing_delete_test.go),
 [owner_repositories_test.go](../../test/integration/projects/owner_repositories_test.go),
 [visibility_test.go](../../test/integration/projects/visibility_test.go),
-[clamav_test.go](../../test/integration/upstream/clamav_test.go).
+[clamav_test.go](../../test/integration/upstream/clamav_test.go),
+[move_test.go](../../test/integration/projects/move_test.go), [filelinks_test.go](../../test/integration/files/filelinks_test.go),
+[provisioning_test.go](../../test/integration/ci/provisioning_test.go),
+[project_provisioning_test.go](../../test/integration/ci/project_provisioning_test.go),
+[delegate_test.go](../../test/integration/authz/delegate_test.go), [trust_test.go](../../test/integration/signatures/trust_test.go),
+[gate_test.go](../../test/integration/signatures/gate_test.go), [api_test.go](../../test/integration/malware/api_test.go).
 
-Context: some refusals are found by the service, inside the transaction of a change that the decision point admitted, because only the
-stored rows or the document of the request show them. The transaction rolls back.
+Context: some refusals are found after the decision point admitted a change, because only the stored rows or the body of the request show
+them: by the service, inside the transaction, which rolls back, or by the handler.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) `authz.denied` with the repository of the change, after the rollback (chosen)** | One event type, filter and deduplication for every refusal; the answer does not wait | The event is asynchronous, as every refusal's |
+| **(a) `authz.denied` with what the change is of, after the rollback (chosen)** | One event type, filter and deduplication for every refusal; the answer does not wait | The event is asynchronous, as every refusal's |
 | (b) An event type of its own | A filter of its own | Who looks for refusals searches two types |
 | (c) The names and the repositories that hold them in the event | An auditor sees what was withheld | A package that several repositories hold stands under the repository of the change, in an event its caller caused |
 
@@ -9905,13 +9913,15 @@ stored rows or the document of the request show them. The transaction rolls back
 
 | Question | Answer |
 |---|---|
-| What it holds | The caller with its credential, the repository the change is of, its project, the reason and the status. No package, no number, no repository that holds a name. An administrator who makes the same request is told the names |
+| What it holds | The caller with its credential, what the change is of, its project, the reason and the status. No package, no number, no repository that holds a name. An administrator who makes the same request is told the names |
+| What the change is of | The repository, the file with its path, the project or the permission policy. What the caller may not be told of is left out: the target of a move, the link of a file, a principal a policy names. The create of a project outside a provisioning choice has no object, and its event is of the permission |
 | Which refusals | The table below. The reason is `deny.capability` where a capability is missing, and the capability stands as `required_action` and as `permission` |
 | How many | One for each answer. A batch delete: one per refused key. A batch that is stored whole or not at all, and a quick setup: one, for the first refused entry, whose code the answer has. Several registries switched on together: one for each of them. The level of all registries: one, for the registry the change stops at |
 | A create | The repository is the one the request names. A document with field errors is answered 422 first and records nothing |
 | Runs of a write that asks first | None is recorded before the last one |
 | A request repeated under its `Idempotency-Key` | The stored answer is given and the change does not run: no second event |
-| The same refusal again without a key | An event again, which the audit writer folds into the window's summary with the number of repeats (R-OPS-015) |
+| The same refusal again without a key | An event again, which the audit writer folds into the window's summary with the number of repeats (R-OPS-015). The window is one caller's for one capability and one object, so the changes of two projects or two policies have an event each |
+| What is no refusal of this kind | An answer about a state that the caller lacks no right for: a manager who asks for a delivery they could allow themselves, a holder of `security-settings:write` who writes a project's trust anchor while the switch is off. A target answered 404 |
 
 | The change | The answer | Reason | `required_action` |
 |---|---|---|---|
@@ -9921,9 +9931,17 @@ stored rows or the document of the request show them. The transaction rolls back
 | `vulnerabilities` or `rpm.distribution` made weaker, on a create against the defaults (Q-VULN-69, Q-RPM-85340) | `403 vulnerability_weakening_refused` | `deny.capability` | `repositories:write-config`; `vulnerabilities:triage` allows it too |
 | `malware.onlyChecked` switched off (Q-MAL-31) | `403 malware_weakening_refused` | `deny.capability` | the same |
 | The gate of signatures made weaker (R-SIG-061) | `403 signature_weakening_refused` | `deny.capability` | the same |
-| A restricted level of a repository or a registry (R-AUTHZ-037) | `403 visibility_level_restricted` | `deny.capability` | `security-settings:write` |
+| A restricted level of a repository, a registry or a project (R-AUTHZ-037) | `403 visibility_level_restricted` | `deny.capability` | `security-settings:write` |
+| A link to a file is made, or shown again, while the level `public` is restricted (Q-STOR-646) | `403 visibility_level_restricted` | `deny.capability` | `security-settings:write` |
+| A project's trust anchor is written while the switch for them is off (R-SIG-019) | `403 project_anchors_disabled` | `deny.capability` | `security-settings:write` |
+| A repository is moved into a project where the caller is a member below Owner (R-REPO-060) | `403 forbidden` | `deny.capability` | `repositories:write-config` |
+| A provisioning choice narrowed to projects moves a repository into another project (Q-AUTHZ-445) | `403 ci_token_restricted` | `deny.capability` | `repositories:write-config` |
+| Such a choice creates a project it does not name (Q-AUTHZ-445) | `403 ci_token_restricted` | `deny.capability` | `projects:write` |
+| A pipeline is chosen to administer a project by who is no Owner of it (Q-CI-141) | `403 forbidden` | `deny.capability` | `role:owner`, the role in the project |
+| A delegated manager changes a policy beyond the rules of R-AUTHZ-025 | `403 delegate_policy_fixed`, `delegate_own_entry`, `delegate_action_not_held` or `forbidden` | `deny.capability` | `policies:write` |
 
-**Applied in the spec:** R-AUTHZ-029; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-013, R-REPO-048.
+**Applied in the spec:** R-AUTHZ-029; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-013, R-REPO-048;
+[operations-and-observability.md](operations-and-observability.md) R-OPS-015.
 
 ## What this does not cover
 

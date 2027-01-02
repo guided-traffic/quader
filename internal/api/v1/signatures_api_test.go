@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/api/edge/edgetest"
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -154,8 +156,8 @@ func TestR_SIG_021_Permissions(t *testing.T) {
 		}
 	}
 	t.Run("R-SIG-019 with the switch off the Owner's writes answer 403 project_anchors_disabled and the reads stay", func(t *testing.T) {
-		st := withAnchors(newFakeSigStore())
-		s := env.setup(t, st, sigCallers()["owner"])
+		st, d := withAnchors(newFakeSigStore()), &refusals{}
+		s := env.setup(t, st, sigCallers()["owner"], func(o *Options) { o.Repositories.Authz = d })
 		problem(t, s.do("POST", "/api/v1/projects/web/signatures/anchors", sigNewAnchor, nil), 403, errs.CodeProjectAnchorsDisabled)
 		problem(t, s.do("PATCH", "/api/v1/projects/web/signatures/anchors/4", `{"title":"x"}`, map[string]string{"If-Match": `"2"`, "Content-Type": MediaMergePatch}), 403, errs.CodeProjectAnchorsDisabled)
 		problem(t, s.do("DELETE", "/api/v1/projects/web/signatures/anchors/4", "", nil), 403, errs.CodeProjectAnchorsDisabled)
@@ -164,6 +166,19 @@ func TestR_SIG_021_Permissions(t *testing.T) {
 		}
 		if len(st.deleted) != 0 {
 			t.Fatalf("deleted %v", st.deleted)
+		}
+		// Each of the three writes is handed over to be recorded, with the project and the capability that passes the switch (Q-AUTHZ-15550).
+		one := audit.RefusedChange{Of: []audit.Changed{audit.OfProject("web")}, Permission: "security-settings:write"}
+		if want := []audit.RefusedChange{one, one, one}; !reflect.DeepEqual(d.got, want) {
+			t.Errorf("recorded %+v, want %+v", d.got, want)
+		}
+	})
+	t.Run("R-AUTHZ-029 with the switch off a holder of security-settings:write lacks nothing: its write is refused and not recorded", func(t *testing.T) {
+		d := &refusals{}
+		s := env.setup(t, withAnchors(newFakeSigStore()), sigCallers()["security-admin"], func(o *Options) { o.Repositories.Authz = d })
+		problem(t, s.do("POST", "/api/v1/projects/web/signatures/anchors", sigNewAnchor, nil), 403, errs.CodeProjectAnchorsDisabled)
+		if len(d.got) != 0 {
+			t.Errorf("recorded %+v, want nothing", d.got)
 		}
 	})
 	t.Run("R-SIG-019 with the switch off an administrator removes a project anchor through the project's route", func(t *testing.T) {

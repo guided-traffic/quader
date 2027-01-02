@@ -10,7 +10,6 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
-	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The event names of authz (internal/audit/events_authz.go).
@@ -207,43 +206,47 @@ func (e *Engine) auditCapability(ctx context.Context, sub Subject, permission st
 	})
 }
 
-// RefusedChange is a change of a repository that the decision point admitted and its service refused with 403, because of what the change
-// reaches beyond the repository (Q-AUTHZ-15550).
-type RefusedChange struct {
-	// Repository is the repository the change is of. What else the change reaches is not part of the event.
-	Repository qname.Repo
-	// Reason is ReasonShadowingWithheld, or ReasonCapability where the change needs a capability the caller lacks for it.
-	Reason string
-	// Required is the capability the caller lacks, or RequiredConfirmShadowing.
-	Required string
-}
-
 // RequiredConfirmShadowing is the required action of a change refused with ReasonShadowingWithheld: the confirmation its request carries
 // in confirmShadowing, which the caller cannot give.
 const RequiredConfirmShadowing = "confirmShadowing"
 
-// RecordRefused implements [Decider]: a refused change is counted and recorded as a refused write, with the repository as its subject.
-func (e *Engine) RecordRefused(ctx context.Context, idx *Index, sub Subject, c RefusedChange) {
-	d := Decision{Outcome: DenyVisible, Reason: c.Reason, Epoch: idx.Epoch()}
-	e.m.decisions.WithLabelValues("deny", d.Reason, c.Required).Inc()
+// RecordRefused implements [Decider]: a refused change is counted and recorded as a refused write, one event for each object it is of. A
+// change that names none is of the permission, as the decision point's own refusal of a capability is.
+func (e *Engine) RecordRefused(ctx context.Context, idx *Index, sub Subject, c audit.RefusedChange) {
+	d := Decision{Outcome: DenyVisible, Reason: ReasonCapability, Epoch: idx.Epoch()}
+	required := c.Permission
+	if required == "" {
+		d.Reason, required = ReasonShadowingWithheld, RequiredConfirmShadowing
+	}
+	of := c.Of
+	if len(of) == 0 {
+		of = []audit.Changed{{Subject: audit.Subject{Kind: "permission", Name: required}}}
+	}
+	for _, o := range of {
+		e.recordRefused(ctx, sub, o, d, required)
+	}
+}
+
+func (e *Engine) recordRefused(ctx context.Context, sub Subject, o audit.Changed, d Decision, required string) {
+	e.m.decisions.WithLabelValues("deny", d.Reason, required).Inc()
 	if sub.Anonymous && !e.o.Audit.RecordAnonymousDenials {
 		return
 	}
 	details := map[string]any{
-		"reason": d.Reason, "status": d.Status(), "repository": c.Repository, "project": c.Repository.Project,
-		"required_action": c.Required, "credential": credentialKind(sub), "replica": e.o.Replica, "epoch": d.Epoch,
+		"reason": d.Reason, "status": d.Status(), "required_action": required, "credential": credentialKind(sub), "replica": e.o.Replica, "epoch": d.Epoch,
 	}
-	if c.Reason == ReasonCapability {
-		details["permission"] = c.Required
+	if d.Reason == ReasonCapability {
+		details["permission"] = required
 	}
-	if sub.Endpoint != "" {
-		details["endpoint"] = sub.Endpoint
+	for name, v := range map[string]string{"repository": o.Repository, "project": o.Project, "path": o.Path, "endpoint": sub.Endpoint} {
+		if v != "" {
+			details[name] = v
+		}
 	}
 	raw, _ := json.Marshal(details)
 	e.rec.Record(ctx, audit.Event{
 		Type: EventDenied, Actor: actorOf(sub), Outcome: audit.Denied, Reason: d.Reason,
-		Subject:    audit.Subject{Kind: "repository", Name: c.Repository.String()},
-		Repository: c.Repository.String(), Endpoint: sub.Endpoint, Details: raw,
+		Subject: o.Subject, Repository: o.Repository, Project: o.Project, Path: o.Path, Endpoint: sub.Endpoint, Details: raw,
 	})
 }
 

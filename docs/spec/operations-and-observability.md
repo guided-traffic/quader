@@ -2509,8 +2509,9 @@ Audit events are stored in PostgreSQL and copied to the log stream (INV-16).
   numbers as the producer wrote them. A member of that form in a long event is a replacement or the member itself; the table says which
   ([Q-OPS-34470](#q-ops-34470--a-long-audit-event-is-several-whole-lines-of-the-log)).
 - **Deduplication without updates.** Audit rows are never updated (Q-OPS-4). `authz.denied` is
-  deduplicated per replica, principal, action, repository and path within
-  `audit.denial_dedup_window`. `token.rejected` is deduplicated per replica and token ID within
+  deduplicated per replica, principal, action, repository, path and name of the
+  resource within `audit.denial_dedup_window`; the name tells the changes of two projects or two
+  policies apart (Q-AUTHZ-15550). `token.rejected` is deduplicated per replica and token ID within
   `audit.token_rejection_dedup_window`, and `auth.registry_token.denied` per replica, client
   address, endpoint, reason and form of the credential within the same window
   ([formats/oci.md](formats/oci.md) R-OCI-034, Q-OCI-53).

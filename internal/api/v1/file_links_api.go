@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -89,9 +90,11 @@ func (s *Server) CreateFileLink(w http.ResponseWriter, r *http.Request, projectK
 		if err == nil {
 			created, err = links.Create(ctx, filelinks.Caller{Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint, Admin: admin},
 				filelinks.Target{RepoID: repo.NumericID(), Repo: repo.Name, ItemID: it.ID, Path: it.Path})
+			err = lacks(err, string(authz.SecuritySettingsWrite), audit.OfFile(repoKey, it.Path))
 		}
 	}
 	if err != nil {
+		s.recordRefused(ctx, err)
 		httpserver.Problem(w, r, err)
 		return
 	}
@@ -391,12 +394,14 @@ func (s *Server) RevealFileLink(w http.ResponseWriter, r *http.Request, projectK
 		var admin, found bool
 		if admin, err = s.holds(ctx, string(authz.SecuritySettingsWrite)); err == nil {
 			secret, found, err = links.Reveal(ctx, filelinks.Caller{Admin: admin}, repo.NumericID(), l.ID)
+			err = lacks(err, string(authz.SecuritySettingsWrite), audit.OfFile(repoKey, l.Path))
 		}
 		if err == nil && !found {
 			err = authz.NotFound() // revoked since it was read
 		}
 	}
 	if err != nil {
+		s.recordRefused(ctx, err)
 		httpserver.Problem(w, r, err)
 		return
 	}

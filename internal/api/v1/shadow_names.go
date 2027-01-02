@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
-	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -71,17 +71,9 @@ func (n *shadowNames) learn(ctx context.Context, locals []qname.Repo) {
 	}
 }
 
-// refused implements repository.Caller.Refused: the refusal is recorded as the decision point records its own (authz.denied), with the
-// caller of the request and the repository of the change, one event for each (Q-AUTHZ-15550).
-func (n *shadowNames) refused(ctx context.Context, change repository.RefusedChange) {
-	if n.acc == nil {
-		return
-	}
-	reason, required := authz.ReasonShadowingWithheld, authz.RequiredConfirmShadowing
-	if change.Permission != "" {
-		reason, required = authz.ReasonCapability, change.Permission
-	}
-	for _, name := range change.Repositories {
-		n.acc.RecordRefused(ctx, authz.RefusedChange{Repository: name, Reason: reason, Required: required})
+// refused implements repository.Caller.Refused (recordRefused).
+func (n *shadowNames) refused(ctx context.Context, change audit.RefusedChange) {
+	if n.acc != nil {
+		n.acc.RecordRefused(ctx, change)
 	}
 }

@@ -238,7 +238,7 @@ func globalClaimDelete(name qname.Repo, patterns []string) error {
 		"). They keep those names to it in every virtual repository of the format and at every remote repository. Deleting it ends them, "+
 		"which needs the permission repositories:write-config for every project; the role Owner and a pipeline limited to some projects do "+
 		"not give it. An administrator can delete the repository, or narrow the claims to members; then you can delete it.",
-		errs.WithCause(RefusedChange{Repositories: []qname.Repo{name}, Permission: permissionWriteConfig}))
+		errs.WithCause(audit.RefusedChange{Of: []audit.Changed{audit.OfRepository(name)}, Permission: permissionWriteConfig}))
 }
 
 // deleteBaseline is the routing before the delete of a local repository with claims, existing: the delete takes them out of every virtual

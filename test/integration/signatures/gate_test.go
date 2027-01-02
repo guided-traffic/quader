@@ -135,6 +135,7 @@ func TestR_SIG_061_TheGateIsARepositorySettingAnOwnerMayNarrow(t *testing.T) {
 	wantStatus(t, e.patchRepo(e.tokOwen, "files-internal", `{"signatures":{"onlyVerified":true,"anchors":["`+ref+`","installation/second-key"]}}`),
 		403, "signature_weakening_refused")
 	wantStatus(t, e.patchRepo(e.tokOwen, "files-internal", `{"signatures":{"onlyVerified":false}}`), 403, "signature_weakening_refused")
+	e.st.RefusedChange("owen", "repository", "web/files-internal", "repositories:write-config")
 	wantStatus(t, e.patchRepo(e.tokRita, "files-internal", `{"signatures":{"onlyVerified":true,"anchors":["`+ref+`","installation/second-key"]}}`),
 		200, "second-key")
 	if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'repository.updated' AND details->>'block' = 'lifted' AND details->'weakened' ? 'signatures'`); n != 1 {

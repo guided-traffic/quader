@@ -294,14 +294,10 @@ func (e *Env) Member(project string, p Person, role string) {
 	        ON CONFLICT (project_id, principal_id) DO UPDATE SET role = EXCLUDED.role`, project, p.ID, role)
 }
 
-// RefusedChange waits until the audit holds a refused change of the repository by the person for want of the permission (authz.denied
-// with deny.capability, Q-AUTHZ-15550). A replica stores the event up to a second after its answer and folds repeats, so one is enough.
-func (e *Env) RefusedChange(p Person, repository, permission string) {
+// RefusedChange is [testenv.RefusedChange] on the test's database.
+func (e *Env) RefusedChange(p Person, kind, name, permission string) string {
 	e.T.Helper()
-	testenv.WaitFor(e.T, "the refused change of "+repository+" in the audit", 5*time.Second, func() bool {
-		return e.Number(`SELECT count(*) FROM audit_event WHERE action = 'authz.denied' AND reason = 'deny.capability' AND actor_id = $1::uuid
-		                 AND repository = $2 AND details->>'permission' = $3`, p.ID, repository, permission) > 0
-	})
+	return testenv.RefusedChange(e.T, e.Text, p.Name, kind, name, permission)
 }
 
 // AuthzEpoch is the authorization epoch in the database.

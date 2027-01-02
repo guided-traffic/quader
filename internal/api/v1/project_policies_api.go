@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -345,6 +346,7 @@ func (s *Server) ReplaceProjectPermissionPolicy(w http.ResponseWriter, r *http.R
 	stored := storedPolicy(in, projectKey)
 	p, epoch, err := svc.Update(r.Context(), caller(r), stored.Name, expectedRevision(pre), stored.PolicyInput, opts...)
 	if err != nil {
+		s.policyRefused(r.Context(), err, projectKey, stored.Name)
 		httpserver.Problem(w, r, err)
 		return
 	}
@@ -391,11 +393,18 @@ func (s *Server) PatchProjectPermissionPolicy(w http.ResponseWriter, r *http.Req
 	stored := storedPolicy(next, projectKey)
 	p, epoch, err := svc.Update(r.Context(), caller(r), stored.Name, cur.Version, stored.PolicyInput, opts...)
 	if err != nil {
+		s.policyRefused(r.Context(), err, projectKey, stored.Name)
 		httpserver.Problem(w, r, err)
 		return
 	}
 	p.ManagedBy = s.policyMarkerAfterWrite(r, p.ID)
 	writePolicyWrite(w, r, viewPolicy(p), epoch)
+}
+
+// policyRefused records the 403 of an update, which is what the rules of a delegated manager refuse (R-AUTHZ-025): an Owner and a holder of
+// policies:write have none. The manager reads the policy it names.
+func (s *Server) policyRefused(ctx context.Context, err error, projectKey, stored string) {
+	s.recordRefused(ctx, lacks(err, capPoliciesWrite, audit.OfPolicy(projectKey, stored)))
 }
 
 // DeleteProjectPermissionPolicy implements DELETE /api/v1/projects/{projectKey}/policies/{name}; If-Match is

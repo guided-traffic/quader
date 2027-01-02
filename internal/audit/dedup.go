@@ -131,8 +131,10 @@ func summary(w *openWindow, now time.Time) (row, bool) {
 // rule returns the window and the key of an event, or a zero window for a type
 // that is not deduplicated.
 //
-// authz.denied: per principal, action, repository and path; an anonymous caller
-// per client address (one scanner probing many paths collapses into one key).
+// authz.denied: per principal, action, repository, path and the name of the
+// subject, which tells the changes of two projects or two policies apart; that of
+// any other event is its repository or its action. An anonymous caller per
+// client address (one scanner probing many paths collapses into one key).
 // token.rejected: per token ID, or per client address when the token is unknown.
 // auth.registry_token.denied: per client address, endpoint, reason and form of the
 // credential, with the window of token.rejected, so a summary never folds a
@@ -145,7 +147,7 @@ func (d *deduper) rule(ev Event) (time.Duration, string) {
 			return d.denial, "d\x00anon\x00" + ev.Source.ClientAddr
 		}
 		return d.denial, "d\x00" + firstNonEmpty(ev.Actor.ID, ev.Actor.Name) + "\x00" + detailString(ev.Details, "required_action") +
-			"\x00" + ev.Repository + "\x00" + ev.Path
+			"\x00" + ev.Repository + "\x00" + ev.Path + "\x00" + ev.Subject.Name
 	case typeRejected:
 		id := firstNonEmpty(ev.Subject.ID, detailString(ev.Details, "token_id"))
 		if id == "" {

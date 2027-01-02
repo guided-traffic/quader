@@ -44,6 +44,8 @@ func TestR_CI_041_AnOwnersChoiceAdministersTheProjectWhileTheOwnerIsOne(t *testi
 
 	wantStatus(t, x.as(m, bobPAT, "PUT", projectChoiceOf("web", "provision"), body, minEpoch...), 403, "forbidden")
 	wantStatus(t, x.do(m, "PUT", projectChoiceOf("web", "provision"), body), 403, "forbidden")
+	// The Maintainer lacks ci:write; the administrator holds it and is no Owner, which is in the audit with the project (Q-AUTHZ-15550).
+	x.stack.RefusedChange("ops", "project", "web", "role:owner")
 	created := x.as(m, carolPAT, "PUT", projectChoiceOf("web", "provision"), body, minEpoch...)
 	wantStatus(t, created, 201, "")
 	if got := created.JSON(t)["tier"]; got != "project:web" {

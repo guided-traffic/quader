@@ -547,14 +547,20 @@ func TestR_AUTHZ_029_DecisionAudit(t *testing.T) {
 			t.Fatal("the producer must not set details.count; the writer does")
 		}
 	})
-	t.Run("R-AUTHZ-029 a change its service refuses is recorded with the repository and what it lacks", func(t *testing.T) {
+	t.Run("R-AUTHZ-029 a change its service refuses is recorded with what it is of and what it lacks", func(t *testing.T) {
 		repo := qname.Repo{Project: "it", Key: "npm-internal"}
+		write, settings := string(RepositoriesWrite), string(SecuritySettingsWrite)
 		for _, c := range []struct {
-			change     RefusedChange
-			permission any
+			change                     audit.RefusedChange
+			reason, required           string
+			kind, name, project, place string // place is the repository and the path
 		}{
-			{RefusedChange{repo, ReasonShadowingWithheld, RequiredConfirmShadowing}, nil},
-			{RefusedChange{repo, ReasonCapability, string(RepositoriesWrite)}, string(RepositoriesWrite)},
+			{audit.RefusedChange{Of: []audit.Changed{audit.OfRepository(repo)}}, ReasonShadowingWithheld, RequiredConfirmShadowing, "repository", "it/npm-internal", "it", "it/npm-internal "},
+			{audit.RefusedChange{Of: []audit.Changed{audit.OfRepository(repo)}, Permission: write}, ReasonCapability, write, "repository", "it/npm-internal", "it", "it/npm-internal "},
+			{audit.RefusedChange{Of: []audit.Changed{audit.OfFile(repo, "a/b.zip")}, Permission: settings}, ReasonCapability, settings, "repository", "it/npm-internal", "it", "it/npm-internal a/b.zip"},
+			{audit.RefusedChange{Of: []audit.Changed{audit.OfProject("web")}, Permission: settings}, ReasonCapability, settings, "project", "web", "web", " "},
+			{audit.RefusedChange{Of: []audit.Changed{audit.OfPolicy("web", "web/team")}, Permission: write}, ReasonCapability, write, "permission_policy", "web/team", "web", " "},
+			{audit.RefusedChange{Permission: write}, ReasonCapability, write, "permission", write, "", " "},
 		} {
 			e, rec := engine(nil)
 			idx, err := e.Begin(t.Context(), bobSub)
@@ -569,10 +575,13 @@ func TestR_AUTHZ_029_DecisionAudit(t *testing.T) {
 			}
 			ev, d := evs[0], map[string]any{}
 			_ = json.Unmarshal(ev.Details, &d)
-			if ev.Type != EventDenied || ev.Outcome != audit.Denied || ev.Reason != c.change.Reason || ev.Actor.ID != idBob || ev.Repository != repo.String() || ev.Path != "" {
+			if ev.Type != EventDenied || ev.Outcome != audit.Denied || ev.Reason != c.reason || ev.Actor.ID != idBob ||
+				ev.Subject != (audit.Subject{Kind: c.kind, Name: c.name}) || ev.Project != c.project || ev.Repository+" "+ev.Path != c.place {
 				t.Errorf("%+v", ev)
 			}
-			if d["required_action"] != c.change.Required || d["permission"] != c.permission || d["status"] != 403.0 || d["project"] != "it" {
+			permission, _ := d["permission"].(string)
+			project, _ := d["project"].(string)
+			if d["required_action"] != c.required || permission != c.change.Permission || d["status"] != 403.0 || project != c.project {
 				t.Errorf("details %v", d)
 			}
 		}

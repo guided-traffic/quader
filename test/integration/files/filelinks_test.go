@@ -5,6 +5,7 @@ package files
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"os"
@@ -142,6 +143,33 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 	}
 	if read := a.get("maint", links+"/"+id); read.status != http.StatusOK || strings.Contains(read.text(), secret) {
 		t.Fatalf("a read of the link: %d %s", read.status, read.body)
+	}
+
+	// While the level public is restricted, who lacks security-settings:write makes no link and is shown none; each refusal is in the audit
+	// with the file, and neither the link nor its secret (Q-AUTHZ-15550).
+	e.exec("UPDATE visibility_settings SET restricted_levels = '{public}'")
+	for _, call := range []string{links + "?path=tools/x.bin", links + "/" + id + "/reveal"} {
+		if res := a.do("maint", http.MethodPost, call, nil, maint...); res.status != http.StatusForbidden || !strings.Contains(res.text(), `"visibility_level_restricted"`) {
+			t.Fatalf("POST %s while public is restricted: %d %s", call, res.status, res.body)
+		}
+	}
+	e.exec("UPDATE visibility_settings SET restricted_levels = '{}'")
+	refusedLinks := 0
+	for _, ev := range a.rec.ofType("authz.denied") {
+		if ev.Reason != "deny.capability" || ev.Repository != "it/generic-local" {
+			continue
+		}
+		refusedLinks++
+		raw, err := json.Marshal(ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ev.Path != "tools/x.bin" || !strings.Contains(string(ev.Details), `"security-settings:write"`) || strings.Contains(string(raw), id) || strings.Contains(string(raw), secret) {
+			t.Errorf("the event of a refused link: %s", raw)
+		}
+	}
+	if refusedLinks != 2 {
+		t.Errorf("%d events of refused links, want 2", refusedLinks)
 	}
 
 	unknown, _ := token.Generate(token.TypeLNK)

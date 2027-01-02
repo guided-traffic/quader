@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -946,7 +947,7 @@ func TestR_REPO_048_TheGrantsAreLearntOutsideTheWrite(t *testing.T) {
 			t.Run(fmt.Sprintf("the index learns it %v, a batch %v", learns, batch), func(t *testing.T) {
 				known, inRun, runs := false, false, 0
 				var learnt [][]qname.Repo
-				var recorded []qname.Repo
+				var recorded []audit.Changed
 				c := Caller{
 					Told: func(context.Context, qname.Repo, string) bool { return known },
 					Learn: func(_ context.Context, locals []qname.Repo) {
@@ -955,11 +956,11 @@ func TestR_REPO_048_TheGrantsAreLearntOutsideTheWrite(t *testing.T) {
 						}
 						learnt, known = append(learnt, locals), learns
 					},
-					Refused: func(_ context.Context, change RefusedChange) {
+					Refused: func(_ context.Context, change audit.RefusedChange) {
 						if inRun {
 							t.Error("the refusal is recorded inside the run of the write")
 						}
-						recorded = append(recorded, change.Repositories...)
+						recorded = append(recorded, change.Of...)
 					},
 				}
 				err := s.WithShadowing(t.Context(), c, func(c Caller) error {
@@ -977,7 +978,7 @@ func TestR_REPO_048_TheGrantsAreLearntOutsideTheWrite(t *testing.T) {
 					return f.end()
 				})
 				// The refusal for a name that is not told is recorded once, with the repository of the change (Q-AUTHZ-15550).
-				want, wantRecorded := errs.CodeShadowingWithheld, []qname.Repo{claims}
+				want, wantRecorded := errs.CodeShadowingWithheld, []audit.Changed{audit.OfRepository(claims)}
 				if learns {
 					want, wantRecorded = errs.CodeShadowingUnconfirmed, nil
 				}

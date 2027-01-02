@@ -122,7 +122,7 @@ producer passes an entry. The shape of the entry belongs to the owning page; the
 
 | Type | Key | Window |
 |---|---|---|
-| `authz.denied` | actor ID (else name), `details.required_action`, repository, path | `audit.denial_dedup_window` |
+| `authz.denied` | actor ID (else name), `details.required_action`, repository, path, `Subject.Name` | `audit.denial_dedup_window` |
 | `authz.denied`, anonymous | client address | the same; recorded only with `audit.record_anonymous_denials` |
 | `token.rejected` | `Subject.ID` (else `details.token_id`; else the client address) | `audit.token_rejection_dedup_window` |
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -527,9 +528,11 @@ func (s *Server) CreateProject(w http.ResponseWriter, r *http.Request, _ gen.Cre
 	}
 	if err == nil {
 		// A provisioning token whose choice is narrowed to projects creates only one of them (Q-AUTHZ-445).
-		err = provisioningCovers(r, *in.Key)
+		// Its refusal names no project: the key may be that of one the caller is not told of.
+		err = lacks(provisioningCovers(r, *in.Key), string(authz.ProjectsWrite))
 	}
 	if err != nil {
+		s.recordRefused(r.Context(), err)
 		httpserver.Problem(w, r, err)
 		return
 	}
@@ -552,7 +555,8 @@ func (s *Server) CreateProject(w http.ResponseWriter, r *http.Request, _ gen.Cre
 	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 		p, err := svc.CreateIn(ctx, tx, actor, input, &epoch)
 		if err != nil {
-			return Outcome{}, err
+			// A restricted level is the service's only 403.
+			return Outcome{}, lacks(err, string(authz.SecuritySettingsWrite), audit.OfProject(input.Key))
 		}
 		answer, marker := s.projectFigures(r, p)
 		if marker {
@@ -568,6 +572,7 @@ func (s *Server) CreateProject(w http.ResponseWriter, r *http.Request, _ gen.Cre
 		}, nil
 	}})
 	if err != nil {
+		s.recordRefused(r.Context(), err)
 		httpserver.Problem(w, r, err)
 	}
 }

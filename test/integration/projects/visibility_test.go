@@ -438,7 +438,7 @@ func TestR_AUTHZ_037_RestrictedLevels(t *testing.T) {
 		wantProblem(t, repoPatch(f.alice, "npm-owner", map[string]any{"artifacts": "public"}), 403, "visibility_level_restricted")
 		wantStatus(t, create(f.admin, "npm-admin", "public"), 201, "")
 		wantStatus(t, repoPatch(f.admin, "npm-owner", map[string]any{"artifacts": "public"}), 200, "")
-		f.e.RefusedChange(f.alice, "web/npm-owner", "security-settings:write")
+		f.e.RefusedChange(f.alice, "repository", "web/npm-owner", "security-settings:write")
 	})
 	t.Run("an existing object keeps a restricted level and is lowered, but not raised to it again", func(t *testing.T) {
 		f := f.at(t)

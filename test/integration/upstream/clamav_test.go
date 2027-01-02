@@ -5,10 +5,12 @@ package upstream
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/test/integration/stack"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // TestR_REPO_075_TheSwitchOfClamAVDefinitionUpdates: upstream/clamav starts with its clients off and its level private and fixed;
@@ -46,11 +48,18 @@ func TestR_REPO_075_TheSwitchOfClamAVDefinitionUpdates(t *testing.T) {
 	t.Run("R-AUTHZ-037 a repository-admin is refused a restricted level, of a registry and with the switch", func(t *testing.T) {
 		f := f.at(t)
 		f.e.Exec("UPDATE visibility_settings SET restricted_levels = '{public}'")
+		wantStatus(t, f.do(keeper, "POST", "/api/v1/upstream-repositories/set-visibility", map[string]any{"level": "public"}, "Idempotency-Key", "restricted"),
+			403, "visibility_level_restricted")
+		// The level of all registries: one event, for the registry the change stops at (Q-AUTHZ-15550).
+		testenv.WaitFor(t, "the refused level of all registries in the audit", 5*time.Second, func() bool {
+			return f.e.Number(`SELECT count(*) FROM audit_event WHERE action = 'authz.denied' AND reason = 'deny.capability' AND actor_id = $1::uuid
+			                   AND repository LIKE 'upstream/%' AND details->>'permission' = 'security-settings:write'`, keeper.ID) == 1
+		})
 		wantStatus(t, f.do(keeper, "PUT", items+"/npmjs/visibility", map[string]any{"level": "public"}), 403, "visibility_level_restricted")
 		wantStatus(t, f.do(keeper, "PUT", items+"/clamav/clients", map[string]any{"enabled": true}), 403, "visibility_level_restricted")
 		f.e.Exec("UPDATE visibility_settings SET restricted_levels = '{}'")
-		f.e.RefusedChange(keeper, "upstream/npmjs", "security-settings:write")
-		f.e.RefusedChange(keeper, "upstream/clamav", "security-settings:write")
+		f.e.RefusedChange(keeper, "repository", "upstream/npmjs", "security-settings:write")
+		f.e.RefusedChange(keeper, "repository", "upstream/clamav", "security-settings:write")
 	})
 	t.Run("R-REPO-075 switching on opens the repository at public, and the level is then the administrator's", func(t *testing.T) {
 		f := f.at(t)

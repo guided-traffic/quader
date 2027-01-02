@@ -190,7 +190,7 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 		for _, member := range []map[string]any{{"enabled": false}, {"blockMalicious": false}, {"matchPublicAdvisories": "never"}, {"onMissingData": "allow"}} {
 			wantStatus(t, patch(f.alice, "owner-value", map[string]any{"vulnerabilities": member}), 403, "vulnerability_weakening_refused")
 		}
-		f.e.RefusedChange(f.alice, "web/owner-value", "repositories:write-config")
+		f.e.RefusedChange(f.alice, "repository", "web/owner-value", "repositories:write-config")
 		wantStatus(t, patch(f.admin, "owner-value", map[string]any{"vulnerabilities": map[string]any{"blockMalicious": false}}), 200, "")
 	})
 	t.Run("R-VULN-002 an Owner creates no repository whose member vulnerabilities is weaker than the defaults", func(t *testing.T) {
@@ -208,7 +208,21 @@ func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T)
 		if n := f.e.Number("SELECT count(*) FROM repositories WHERE key LIKE 'owner-weak-%'"); n != 0 {
 			t.Fatalf("%d repositories", n)
 		}
-		f.e.RefusedChange(f.alice, "web/owner-weak-a", "repositories:write-config")
+		f.e.RefusedChange(f.alice, "repository", "web/owner-weak-a", "repositories:write-config")
+		// A batch and a quick setup refuse and record the repository they would make or change as its own operation does (Q-AUTHZ-15550).
+		weak := map[string]any{"enabled": false}
+		wantStatus(t, f.do(f.alice, "POST", repos+"/batch-create", map[string]any{"repositories": []any{
+			map[string]any{"key": "owner-weak-batch", "class": "local", "format": "npm", "vulnerabilities": weak},
+		}}), 403, "vulnerability_weakening_refused")
+		f.e.RefusedChange(f.alice, "repository", "web/owner-weak-batch", "repositories:write-config")
+		wantStatus(t, f.do(f.alice, "POST", repos+"/batch-update", map[string]any{"updates": []any{
+			map[string]any{"key": "admin-ref", "ifMatch": "*", "patch": map[string]any{"vulnerabilities": weak}},
+		}}), 403, "vulnerability_weakening_refused")
+		f.e.RefusedChange(f.alice, "repository", "web/admin-ref", "repositories:write-config")
+		wantStatus(t, f.do(f.alice, "POST", repos+"/quick-setup", map[string]any{
+			"format": "npm", "local": map[string]any{"key": "owner-weak-set", "vulnerabilities": weak}, "remote": map[string]any{"remote": section},
+		}), 403, "vulnerability_weakening_refused")
+		f.e.RefusedChange(f.alice, "repository", "web/owner-weak-set", "repositories:write-config")
 		strict := map[string]any{"onMissingData": "block", "matchPublicAdvisories": "always"}
 		wantStatus(t, f.do(f.alice, "POST", repos, remote("owner-strict", section, map[string]any{"vulnerabilities": strict})), 201, "")
 		wantStatus(t, f.do(f.admin, "POST", repos, remote("admin-weak", section,

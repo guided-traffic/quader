@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -303,6 +304,30 @@ func TestR_OPS_015_DeduplicationWritesTheFirstAtOnceAndOneSummaryOfTheRepeats(t 
 	}
 	if rows[2].ID == rows[0].ID {
 		t.Error("the summary reuses the first event's ID")
+	}
+}
+
+// TestR_OPS_015_ARefusedChangeOfAProjectFoldsWithItsRepeatsAlone: a refused change that is of no repository folds by its subject: the repeats
+// of a project's are counted in one summary, and another project's has an event of its own.
+func TestR_OPS_015_ARefusedChangeOfAProjectFoldsWithItsRepeatsAlone(t *testing.T) {
+	s := &fakeSink{}
+	w, _, _ := newTestWriter(t, s, baseCfg(), &clock{t: time.Unix(1_700_000_000, 0)})
+	w.Start()
+	for _, key := range []string{"web", "web", "shop", "web", "web"} {
+		ev := denied("11111111-1111-4111-8111-111111111111", "security-settings:write", "", "")
+		ev.Subject, ev.Project = OfProject(key).Subject, key
+		w.Record(context.Background(), ev)
+	}
+	flush(t, w)
+	got := map[string][]float64{}
+	for _, r := range s.stored() {
+		var d map[string]any
+		_ = json.Unmarshal(r.Details, &d)
+		n, _ := d["count"].(float64)
+		got[r.ResourceName] = append(got[r.ResourceName], n)
+	}
+	if want := map[string][]float64{"web": {1, 3}, "shop": {1}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("counts by project %v, want %v", got, want)
 	}
 }
 

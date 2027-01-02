@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -66,9 +67,9 @@ func TestR_REPO_014_BatchRules(t *testing.T) {
 		for _, c := range []struct {
 			name    string
 			entries []error
-			want    []qname.Repo
+			want    []audit.Changed
 		}{
-			{"the first of two", []error{nil, weak("b"), weak("c")}, []qname.Repo{{Project: "web", Key: "b"}}},
+			{"the first of two", []error{nil, weak("b"), weak("c")}, []audit.Changed{audit.OfRepository(qname.Repo{Project: "web", Key: "b"})}},
 			{"none behind another refusal", []error{taken, weak("b")}, nil},
 		} {
 			f := batchFailure{member: "updates", total: len(c.entries), verb: "changed"}
@@ -77,8 +78,8 @@ func TestR_REPO_014_BatchRules(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			var got []qname.Repo
-			caller := Caller{Refused: func(_ context.Context, change RefusedChange) { got = append(got, change.Repositories...) }}
+			var got []audit.Changed
+			caller := Caller{Refused: func(_ context.Context, change audit.RefusedChange) { got = append(got, change.Of...) }}
 			if caller.RecordRefused(t.Context(), f.err()); !slices.Equal(got, c.want) {
 				t.Errorf("%s: recorded for %v, want %v", c.name, got, c.want)
 			}

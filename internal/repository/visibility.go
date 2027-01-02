@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/visibility"
@@ -182,10 +183,8 @@ func (s *Service) resolveLevels(ctx context.Context, qs *q.Queries, v *validatio
 		return o.out, nil
 	}
 	if err != nil {
-		if e, ok := errs.As(err); ok && e.Kind == errs.Forbidden { // a restricted level; public_not_allowed lacks no permission
-			d.refusedFor(permissionSecuritySettings)(e)
-		}
-		return Visibility{}, err
+		// A restricted level is the only 403: public_not_allowed lacks no permission.
+		return Visibility{}, audit.Refuse(err, d.refused(permissionSecuritySettings))
 	}
 	if len(o.fields) > 0 {
 		v.fields = append(v.fields, o.fields...)

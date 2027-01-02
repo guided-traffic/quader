@@ -10,7 +10,7 @@ const EventSettingsVisibilityChanged = "settings.visibility.changed"
 func init() {
 	// A refused decision: read, write or management operation. Asynchronous and
 	// deduplicated by the audit writer per replica, principal, required_action,
-	// repository and path (R-OPS-015, Q-AUTHZ-24): the producer sends every
+	// repository, path and subject (R-OPS-015, Q-AUTHZ-24): the producer sends every
 	// refusal. Reads are written only with authz.audit.reads denied or all.
 	Register(EventType{
 		Name: "authz.denied", Category: CategoryAuthz, Mode: Async,

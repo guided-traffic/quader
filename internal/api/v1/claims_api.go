@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -275,7 +276,7 @@ func (s *Server) globalClaimGuard(name qname.Repo) repository.GlobalGuard {
 		if !ok {
 			return errs.E(errs.Forbidden, errs.CodeForbidden,
 				"A claim of scope global needs the permission "+string(authz.RepositoriesWrite)+" besides manage on the repository.",
-				errs.WithCause(repository.RefusedChange{Repositories: []qname.Repo{name}, Permission: string(authz.RepositoriesWrite)}))
+				errs.WithCause(audit.RefusedChange{Of: []audit.Changed{audit.OfRepository(name)}, Permission: string(authz.RepositoriesWrite)}))
 		}
 		return nil
 	}

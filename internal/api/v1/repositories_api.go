@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
@@ -1530,6 +1531,8 @@ func (s *Server) MoveRepository(w http.ResponseWriter, r *http.Request, projectK
 	if err == nil {
 		restricted, err = s.checkMoveTarget(r, in.Project)
 	}
+	// The refusal is of the repository that stays: what the caller is told of the target is the answer's alone (Q-AUTHZ-15550).
+	err = lacks(err, capabilityWriteConfig, audit.OfRepository(qname.Repo{Project: projectKey, Key: repoKey}))
 	var to qname.Repo
 	var epoch int64
 	if err == nil {
@@ -1540,6 +1543,7 @@ func (s *Server) MoveRepository(w http.ResponseWriter, r *http.Request, projectK
 		st, err = rs.Get(r.Context(), to)
 	}
 	if err != nil {
+		s.recordRefused(r.Context(), err)
 		httpserver.Problem(w, r, err)
 		return
 	}
