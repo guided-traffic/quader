@@ -4,7 +4,9 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -148,6 +150,48 @@ func TestR_COMPOSER_010_TheArchiveIsBoundedAndUntrusted(t *testing.T) {
 	data := build(t, "", "composer.json")
 	if _, _, err := ComposerJSON(ctx, bytes.NewReader(data), int64(len(data)), untrusted.Limits{}); !errors.Is(err, context.Canceled) {
 		t.Errorf("an ended context: %v", err)
+	}
+}
+
+// R-COMPOSER-010, R-COMPOSER-025: an archive of more files than R-ARCH-028's 10,000 has its composer.json and its README read within the
+// format's own bounds (Q-COMPOSER-15600). Unit, one zip of 10,001 entries built here, about 1 MB.
+func TestR_COMPOSER_010_AnArchiveOfManyFilesIsRead(t *testing.T) {
+	names := make([]string, 0, 10_001)
+	for i := range 9_999 {
+		names = append(names, fmt.Sprintf("pkg/d%d/", i))
+	}
+	data := build(t, "", append(names, "pkg/composer.json", "pkg/README.md")...)
+	t.Logf("the archive is %d bytes", len(data))
+	if got, name, err := read(data); err != nil || name != "pkg/composer.json" || string(got) != doc {
+		t.Errorf("composer.json: %q of %q, %v", got, name, err)
+	}
+	r, found, err := ReadReadme(t.Context(), bytes.NewReader(data), int64(len(data)), untrusted.Limits{}, "")
+	if err != nil || !found || r.File != "README.md" {
+		t.Errorf("the README: %+v, %v, %v", r, found, err)
+	}
+}
+
+// R-COMPOSER-010: an archive's directory has the format's own bounds of entries and names, which a caller does not raise; the other bounds
+// are the caller's or the defaults. Unit: an end record alone, 98 bytes, that declares the entries; the reader refuses it before it reads any.
+func TestR_COMPOSER_010_TheDirectoryHasTheFormatsOwnBounds(t *testing.T) {
+	for entries, want := range map[uint64]string{
+		200_000: "the central directory is smaller than its entries",
+		200_001: "the archive holds more than 200000 entries",
+	} {
+		le := binary.LittleEndian
+		end := append(le.AppendUint64([]byte("PK\x06\x06"), 44), make([]byte, 12)...)              // the zip64 record; its versions and its part
+		end = append(le.AppendUint64(le.AppendUint64(end, entries), entries), make([]byte, 16)...) // no directory, at offset 0
+		end = le.AppendUint32(append(append(end, "PK\x06\x07"...), make([]byte, 12)...), 1)        // its locator
+		end = append(append(end, "PK\x05\x06\x00\x00\x00\x00"...), bytes.Repeat([]byte{0xff}, 12)...)
+		end = append(end, 0, 0)
+		_, _, err := ComposerJSON(t.Context(), bytes.NewReader(end), int64(len(end)), untrusted.Limits{Entries: 1_000_000})
+		if code, d := detail(err); code != errs.CodeComposerInvalidArchive || !strings.Contains(d, want) {
+			t.Errorf("%d entries: %v, want %q", entries, err, want)
+		}
+	}
+	l, d := Limits(untrusted.Limits{NameBytes: 3, UncompressedBytes: 512 << 10}), untrusted.DefaultLimits()
+	if l.Entries != 200_000 || l.NameBytes != 32<<20 || l.UncompressedBytes != 512<<10 || l.StreamBytes != d.StreamBytes || l.Ratio != d.Ratio {
+		t.Errorf("the bounds of an archive are %+v; want its own of entries and names, and the caller's or the defaults of the rest", l)
 	}
 }
 

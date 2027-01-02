@@ -8445,8 +8445,9 @@ Priority: **MVP** · Covers: quader-only
     bounds of its own ([malware-scanning.md](malware-scanning.md));
   - 1 MiB per manifest entry; 4 MiB for the `package.json` of a VS Code extension ([formats/vsx.md](formats/vsx.md) Q-VSX-4430);
   - 16 MiB for the entry names of a tar together, what the reader keeps of its links' names included, and as much for the targets of
-    its links ([formats/conan.md](formats/conan.md) Q-CONAN-80); for a zip 16 MiB for the names and as much for the extra fields and the
-    comments of its central directory ([formats/pypi.md](formats/pypi.md) Q-PYPI-380; Go's module zips declare 32 MiB of names, below);
+    its links ([formats/conan.md](formats/conan.md) Q-CONAN-80); for a zip 16 MiB for the names as the archive holds them and as
+    much for the extra fields and the comments of its central directory ([formats/pypi.md](formats/pypi.md) Q-PYPI-380; Go's module zips, Maven's JARs and Composer's
+    archives declare 32 MiB of names, below);
   - a 30 s context deadline, looked at whenever decompressed bytes of a tar are read, whatever its compression
     ([Q-ARCH-41240](#q-arch-41240--the-shared-tar-reader-asks-its-context-before-every-read-of-decompressed-bytes)). A read that its own
     time ends is refused like any other bound, with the format's code and the seconds; the end of the request is `503` as before; a body
@@ -8530,9 +8531,11 @@ Priority: **MVP** · Covers: quader-only
   R-NUGET-005), and runs within the same deadline. A pass that digests each entry as it streams sets its entries and inflated bytes on
   the tar reader with `PassBounds` (what it reads into memory stays bounded as above, [formats/conan.md](formats/conan.md) Q-CONAN-39;
   conda sets the entries alone, for a walk that keeps three files of `info/`, [formats/conda.md](formats/conda.md) Q-CONDA-86, and so do
-  PyPI, which keeps the one metadata file, [formats/pypi.md](formats/pypi.md) Q-PYPI-380, and pub, [formats/pub.md](formats/pub.md)
-  Q-PUB-18940), and on a zip with `NewZipDeclared` ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380,
-  [formats/go.md](formats/go.md) Q-GO-24, Q-GO-350 and Q-GO-781, [formats/maven.md](formats/maven.md) Q-MVN-27750).
+  PyPI, which keeps the one metadata file, [formats/pypi.md](formats/pypi.md) Q-PYPI-380, pub, [formats/pub.md](formats/pub.md)
+  Q-PUB-18940, and Cargo, [formats/cargo.md](formats/cargo.md) Q-CARGO-15590), and on a zip with `NewZipDeclared`
+  ([formats/cran.md](formats/cran.md) Q-CRAN-46, Q-PYPI-380,
+  [formats/go.md](formats/go.md) Q-GO-24, Q-GO-350 and Q-GO-781, [formats/maven.md](formats/maven.md) Q-MVN-27750,
+  [formats/composer.md](formats/composer.md) Q-COMPOSER-15600).
 - Archive entries that two readers could resolve differently (duplicate names, link entries in
   place of a manifest, a ZIP member whose headers disagree) are rejected by
   the format's `Inspect`; the format pages define the rule per archive type. A file held twice with equal content has one reading: a

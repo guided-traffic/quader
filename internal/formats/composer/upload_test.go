@@ -1,9 +1,15 @@
 package composer
 
 import (
+	"bytes"
+	"net/http"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/composer/composertest"
 	"github.com/guided-traffic/quader/internal/formats/composer/minify"
+	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 )
 
@@ -24,6 +30,26 @@ func TestR_COMPOSER_005_AStoredEntryKeepsTimeInUTC(t *testing.T) {
 		got, err := keptMembers(ms)
 		if err != nil || string(got) != c.want {
 			t.Errorf("%s: %s %v, want %s", c.in, got, err, c.want)
+		}
+	}
+}
+
+// TestR_COMPOSER_009_ADeployAtAnotherPathThatHasNoRoomIsNoRefusal: a deploy through /files/ to a path that is no archive's is answered by the
+// memory guard's 503 where the replica has no room to read the archive, and with the archive's own path where it has (Q-ARCH-169330). Unit,
+// an archive of a few hundred bytes.
+func TestR_COMPOSER_009_ADeployAtAnotherPathThatHasNoRoomIsNoRefusal(t *testing.T) {
+	b := composertest.Archive(composertest.Spec{Name: kitPackage, Version: "1.0.0"})
+	for refuse, want := range map[bool]string{true: errs.CodeServerBusy, false: errs.CodeContentRefused} {
+		h := formattest.NewHost(New(), hostOptions())
+		ctx := (&formattest.WorkLedger{Refuse: refuse}).In(t.Context())
+		rq, err := h.NewRequest(ctx, http.MethodPut, composertest.Path(kitPackage, "1.0.0"), bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rq.Path, rq.ContentLength = formats.Path{Path: "package.zip"}, int64(len(b))
+		_, err = New().RawDeploy(ctx, rq, formats.Digests{})
+		if e, ok := errs.As(err); !ok || e.Code != want {
+			t.Errorf("the deploy, without room %v: %v, want %s", refuse, err, want)
 		}
 	}
 }

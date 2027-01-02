@@ -118,6 +118,9 @@ func (f *Format) misplaced(ctx context.Context, rq *formats.Request, declared fo
 		return err
 	}
 	data, _, err := archive.ComposerJSON(ctx, ra, sp.Size(), lim)
+	if untrusted.NoRoom(err) {
+		return err // it says nothing of the archive
+	}
 	if err != nil {
 		return errs.E(errs.Unprocessable, errs.CodeContentRefused, form)
 	}

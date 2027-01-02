@@ -210,15 +210,11 @@ func TestR_CARGO_007_ACrateIsReadWithinItsBounds(t *testing.T) {
 			t.Errorf("another version: %v", err)
 		}
 	})
-	t.Run("R-CARGO-007 10,001 entries declared", func(t *testing.T) {
-		entries := []entry{{name: "a-1.0.0/Cargo.toml", body: "[package]\nname = \"a\"\nversion = \"1.0.0\"\n"}}
-		for i := range MaxEntries {
-			entries = append(entries, entry{name: fmt.Sprintf("a-1.0.0/%d", i)})
-		}
+	t.Run("R-CARGO-007 50,001 entries", func(t *testing.T) {
 		lim := untrusted.DefaultLimits()
 		lim.Entries = 1_000_000 // a caller's looser bound does not raise the .crate's
-		_, err := Read(context.Background(), bytes.NewReader(pack(t, entries...)), lim, Want{Name: "a", Version: "1.0.0"})
-		if code(err) != errs.CodeCargoInvalidCrate || !strings.Contains(err.Error(), "more than 10000 entries") {
+		_, err := Read(context.Background(), bytes.NewReader(crateOf(t, 50_001)), lim, Want{Name: "a", Version: "1.0.0"})
+		if code(err) != errs.CodeCargoInvalidCrate || !strings.Contains(err.Error(), "more than 50000 entries") {
 			t.Errorf("err = %v", err)
 		}
 	})
@@ -229,6 +225,31 @@ func TestR_CARGO_007_ACrateIsReadWithinItsBounds(t *testing.T) {
 			t.Errorf("err = %v", err)
 		}
 	})
+}
+
+// crateOf is the .crate a 1.0.0 of n entries, empty but for its Cargo.toml, the first, and its README.md, the last.
+func crateOf(t *testing.T, n int) []byte {
+	entries := []entry{{name: "a-1.0.0/Cargo.toml", body: "[package]\nname = \"a\"\nversion = \"1.0.0\"\n"}}
+	for i := range n - 2 {
+		entries = append(entries, entry{name: fmt.Sprintf("a-1.0.0/%d", i)})
+	}
+	return pack(t, append(entries, entry{name: "a-1.0.0/README.md", body: "# a"})...)
+}
+
+// R-CARGO-007, R-CARGO-015: a .crate of more files than R-ARCH-028's 10,000 is read, and its README after them, within the format's own bound
+// (Q-CARGO-15590). Unit, one .crate of 10,001 entries built here, about 60 KB.
+func TestR_CARGO_007_ACrateOfManyFilesIsRead(t *testing.T) {
+	data := crateOf(t, 10_001)
+	t.Logf("the .crate is %d bytes", len(data))
+	w := Want{Name: "a", Version: "1.0.0"}
+	c, err := Read(t.Context(), bytes.NewReader(data), untrusted.DefaultLimits(), w)
+	if err != nil || c.Entries != 10_001 {
+		t.Errorf("the crate: %d entries, %v; want 10,001", c.Entries, err)
+	}
+	r, found, err := ReadReadme(t.Context(), bytes.NewReader(data), untrusted.DefaultLimits(), w, []string{"README.md"}, 64)
+	if err != nil || !found || r.Text != "# a" {
+		t.Errorf("its README: %+v, %v, %v", r, found, err)
+	}
 }
 
 // R-CARGO-007, Q-CARGO-8430: what of a crate runs at the build of a project that depends on it: the build script package.build names, or

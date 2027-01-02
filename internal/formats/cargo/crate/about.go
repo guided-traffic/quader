@@ -76,10 +76,10 @@ func ReadReadme(ctx context.Context, r io.Reader, l untrusted.Limits, want Want,
 	if len(at) == 0 {
 		return Readme{}, false, nil
 	}
-	l = l.Tighten(untrusted.Limits{Entries: MaxEntries, ManifestEntryBytes: MaxManifestBytes})
+	l = l.Tighten(untrusted.Limits{ManifestEntryBytes: MaxManifestBytes})
 	rctx, cancel := l.Context(ctx)
 	defer cancel()
-	tr := untrusted.NewTarGz(rctx, r, l)
+	tr := untrusted.NewTarGz(rctx, r, l, untrusted.PassBounds(MaxEntries, 0))
 	defer tr.Close()
 	rank := len(at)
 	for rank > 0 {

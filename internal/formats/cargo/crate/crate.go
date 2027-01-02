@@ -23,8 +23,9 @@ import (
 
 // The bounds of a .crate (R-CARGO-007).
 const (
-	// MaxEntries bounds the entries of the tar, R-ARCH-028's default.
-	MaxEntries = 10_000
+	// MaxEntries bounds the entries of the tar in place of R-ARCH-028's default (Q-CARGO-15590): crates that carry a C or C++ library's
+	// sources hold more. The walk keeps the names alone, which have a bound of their own and are charged to the request's work memory.
+	MaxEntries = 50_000
 	// MaxManifestBytes bounds Cargo.toml.
 	MaxManifestBytes = 1 << 20
 )
@@ -52,18 +53,18 @@ type Crate struct {
 // Cksum is the index line's cksum: the SHA-256 in lower-case hexadecimal.
 func (c Crate) Cksum() string { return hex.EncodeToString(c.SHA256[:]) }
 
-// Read reads the .crate in r to its end within l tightened to the bounds of R-CARGO-007, and checks it against want: every entry below
+// Read reads the .crate in r to its end within l and the bounds of R-CARGO-007, and checks it against want: every entry below
 // <name>-<version>/, no link, Cargo.toml there once and in one spelling, its [package] naming want (R-CARGO-007). A .crate it does not
 // read is 400 cargo_invalid_crate naming the entry and the rule, a manifest that names something else 400 cargo_manifest_mismatch; the
 // end of ctx and a failure of r pass through.
 func Read(ctx context.Context, r io.Reader, l untrusted.Limits, want Want) (Crate, error) {
-	l = l.Tighten(untrusted.Limits{Entries: MaxEntries, ManifestEntryBytes: MaxManifestBytes})
+	l = l.Tighten(untrusted.Limits{ManifestEntryBytes: MaxManifestBytes})
 	ctx, cancel := l.Context(ctx)
 	defer cancel()
 	h := sha256.New()
 	counted := &counter{r: io.TeeReader(r, h)}
 	reserved := untrusted.ReservedNames(untrusted.ReserveName(manifestPath(want)))
-	tr := untrusted.NewTarGz(ctx, counted, l, reserved)
+	tr := untrusted.NewTarGz(ctx, counted, l, reserved, untrusted.PassBounds(MaxEntries, 0))
 	defer tr.Close()
 	c, manifest, script, err := walk(ctx, tr, want)
 	if err != nil {

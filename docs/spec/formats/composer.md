@@ -396,7 +396,9 @@ Composer has no publish command (the catalogue). A version gets into a local rep
   `<version>` name the version. Answers: `201` with `{"name": …, "version": …, "dist": {…}}`, the entry's `dist` (R-COMPOSER-006); the same
   bytes again `200` (R-COMPOSER-011).
 - **The raw deploy** `PUT /files/<p>/<r>/<name>/<version>.zip` is the same upload (`RawDeployer` [V]), as Go's module zips
-  ([go.md](go.md) R-GO-006); any other raw path in a Composer repository is refused `422` naming the path the archive goes to.
+  ([go.md](go.md) R-GO-006); any other raw path in a Composer repository is refused `422` naming the path the archive goes
+  to, and answers the memory guard's `503 server_busy` where the replica has no room to read the archive
+  (`TestR_COMPOSER_009_ADeployAtAnotherPathThatHasNoRoomIsNoRefusal`).
 - **The screen's upload** (`ScreenPublisher` [V]) takes the archive alone: the name from its `composer.json`, the version from its
   `version` member or, where it has none, from the field the screen asks for with the dialog's other fields (R-COMPOSER-025).
 - **The version**: the path's, normalized by R-COMPOSER-004; a `composer.json` that names a `version` must name the same normalized
@@ -421,9 +423,10 @@ Status: **Built** (the read, [archive.go](../../../internal/formats/composer/arc
 [phpext.go](../../../internal/formats/composer/entry/phpext.go), `422 composer_invalid_archive`, unit `TestR_COMPOSER_010_*`;
 the upload that reads it, [upload.go](../../../internal/formats/composer/upload.go), integration `composerlocal`).
 
-- **A zip only** (Q-COMPOSER-12), read with the untrusted reader (`NewZip` of [zip.go](../../../internal/formats/untrusted/zip.go) [V],
-  R-ARCH-028): no two spellings of one name, no links, no encryption, store and deflate only, the entry count and sizes within its bounds.
-  Nothing is extracted.
+- **A zip only** (Q-COMPOSER-12), read with the untrusted reader (`NewZipDeclared` of [zip.go](../../../internal/formats/untrusted/zip.go),
+  R-ARCH-028): no two spellings of one name, no links, no encryption, store and deflate only, at most 200,000 entries, folders included, and
+  32 MiB of their names ([Q-COMPOSER-15600](#q-composer-15600--an-archive-holds-at-most-200000-entries)), the sizes within its bounds. Nothing
+  is extracted.
 - **`composer.json`** is found as Composer finds it [V-doc]: at the archive's root, else in its only top-level directory, entries such as
   `__MACOSX/` and `.DS_Store` ignored; none, or more than one top-level entry without a root file, is refused `422` with Composer's
   sentence. A second spelling of the one found (`Composer.json` beside it) refuses the archive; one in another folder does not
@@ -449,7 +452,8 @@ the upload that reads it, [upload.go](../../../internal/formats/composer/upload.
 Acceptance criteria:
 
 - Unit (`composer/archive`, `composer/entry`): a root `composer.json`; one in the only top-level directory beside `__MACOSX/`; two
-  top-level entries without a root file refused; `Composer.json` beside `composer.json` refused, `Tests/Composer.json` not; a `composer.json` of 1 MiB + 1 byte refused (Composer 2.11.4's `ZipTest` cases rebuilt
+  top-level entries without a root file refused; `Composer.json` beside `composer.json` refused, `Tests/Composer.json` not; a `composer.json` of 1 MiB + 1 byte refused; an
+  archive of 10,001 entries read, one that declares 200,001 refused (Composer 2.11.4's `ZipTest` cases rebuilt
   in the test); each kind of bad member named (its `ValidatingArrayLoaderTest` providers as tables). Archives built in the test, under
   1 KB each.
 - Unit (`composer`), the bound of an entry lowered: a longer entry refused and nothing stored
@@ -2230,6 +2234,33 @@ per content, is [alpine.md](alpine.md) Q-APK-45390. Open here: whether callers w
 
 **Choice:** (a), as a remote's documents had it. Callers seldom read different parts of one package. The endpoint's rules are no part of the key either. **Applied in the spec:** R-COMPOSER-005, R-COMPOSER-023.
 
+### Q-COMPOSER-15600 · An archive holds at most 200,000 entries
+
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands until
+the owner objects. **Built:** `MaxEntries`, `MaxNameBytes`, `Limits` and `locate` of
+[archive.go](../../../internal/formats/composer/archive/archive.go); unit `TestR_COMPOSER_010_AnArchiveOfManyFilesIsRead`,
+`TestR_COMPOSER_010_TheDirectoryHasTheFormatsOwnBounds`.
+
+Context: generated clients of cloud services pass the 10,000 entries of R-ARCH-028. Their upload was refused, and a remote served them
+without their README. Of 29 archives of Packagist's packages chosen for their many files, the largest is `microsoft/microsoft-graph-beta`
+v3.12.0 with 88,749 entries and 13,758,351 bytes of names; 14 pass 10,000 [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) 10,000 entries and 16 MiB of names | The shared default | Packages in use cannot be uploaded |
+| (b) 200,000 entries and 32 MiB of names (chosen) | More than twice the most seen of both; the bounds of a Go module zip and a JAR, read by the same reader ([Q-GO-350](go.md#q-go-350--a-module-zip-holds-at-most-200000-entries), [Q-GO-781](go.md#q-go-781--the-names-of-a-module-zips-entries-may-take-32-mib), [Q-MVN-27750](maven.md#q-mvn-27750--a-jars-facts-are-read-up-to-200000-entries)) | More memory for a read, bounded by both figures |
+
+**Choice:** (b). Every other bound stays: 2 GiB declared in all, a ratio of 100:1, 1 MiB of `composer.json`, the read's 30 seconds. The
+32 MiB count the names as the archive holds them. What the reader keeps of the entries is charged to the request's work memory
+([Q-ARCH-169330](../architecture.md#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads)); the search for
+`composer.json` keeps nothing per entry. Measured once on a development machine, 200,000 entries hold 67 MiB of heap with short names and
+133 MiB with 32 MiB of them; 103 and 164 MiB are charged, the time `archive/zip` reads of an entry included.
+
+A remote's archive stored before under the lower bounds carries `composer.unread`. The next release reads it once more from the store, and its
+README appears then ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
+**Applied in the spec:** R-COMPOSER-009, R-COMPOSER-010, H-4284,
+[R-ARCH-028](../architecture.md#r-arch-028--resource-limits-for-untrusted-package-content).
+
 ### Q-COMPOSER-28910 · What is written while rows are read is charged without a wait
 
 Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
@@ -2300,7 +2331,8 @@ the first upload of a name a remote serves is a `manage` holder's decision (R-RE
 
 ### H-4284 · An archive the screen cannot read and whose `composer.json` names no version cannot be uploaded on the screen
 
-Component: the upload dialog (R-COMPOSER-025, Q-COMPOSER-52). Subject: a zip the browser's reader does not read (ZIP64, an entry
-compressed otherwise than stored or deflate) whose `composer.json` names no version. **Dormant**: `composer archive` writes neither. The
-dialog asks no version for an archive it cannot read, and the server refuses an upload whose version it cannot tell; `curl` with the
-version in the address uploads it.
+Component: the upload dialog (R-COMPOSER-025, Q-COMPOSER-52). Subject: a zip whose `composer.json` names no version and the browser's reader
+does not find: an entry compressed otherwise than stored or deflate, a zip beyond 4 GiB, or one of more than 65,535 entries
+(Q-COMPOSER-15600) whose `composer.json` is none of the first 65,535. **Dormant**: `composer archive` deflates, and only packages of that
+many files meet the last. The dialog asks no version for an archive it cannot read, and the server refuses an upload whose version it cannot
+tell; `curl` with the version in the address uploads it.

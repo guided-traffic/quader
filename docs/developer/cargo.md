@@ -197,7 +197,7 @@ flowchart LR
 | [names](../../internal/formats/cargo/names) | crates.io's names, the canonical name, the index directory and path, the storage path of a `.crate` (R-CARGO-004) |
 | [semver](../../internal/formats/cargo/semver) | SemVer 2.0 versions, their canonical form and sort key, Cargo's requirements (R-CARGO-005) |
 | [index](../../internal/formats/cargo/index) | The publish frame and its JSON's checks, the index line (R-CARGO-006, R-CARGO-010) |
-| [crate](../../internal/formats/cargo/crate) | The bounded `.crate` reader; its `Cargo.toml` by exact key names with the check of its identity, the dependency tables and the features (R-CARGO-007); Cargo's grammar of a target and a feature ([grammar.go](../../internal/formats/cargo/crate/grammar.go), Q-CARGO-5752) |
+| [crate](../../internal/formats/cargo/crate) | The bounded `.crate` reader, at most 50,000 entries (`MaxEntries`, Q-CARGO-15590); its `Cargo.toml` by exact key names with the check of its identity, the dependency tables and the features (R-CARGO-007); Cargo's grammar of a target and a feature ([grammar.go](../../internal/formats/cargo/crate/grammar.go), Q-CARGO-5752) |
 
 ## Tests
 

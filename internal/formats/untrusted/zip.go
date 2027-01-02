@@ -16,6 +16,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/workmem"
@@ -93,10 +94,12 @@ func (z *ZipReader) Close() {
 }
 
 // What the entry of a zip is charged beside its names, its extra fields and its comment: zipScanBytes while the archive opens, for its
-// place in the map of the names and its cdRecord, and zipEntryBytes until the reader is closed, for the standard library's entry and the
-// ZipEntry. Measured once as the heap in use after 58,000 to 115,000 names of six bytes: 148 and 272 bytes.
+// place in the map of the names, its cdRecord and the time archive/zip reads of it, and zipEntryBytes until the reader is closed, for the
+// standard library's entry and the ZipEntry. Measured once: an open archive of 58,000 to 115,000 names of six bytes holds 272 bytes an
+// entry; the peak of an opening holds at most 224 more than zipEntryBytes, the time archive/zip reads of an entry included, over 10,000 to
+// 200,000 entries, with short names, with 32 MiB of them and with 16 MiB of extra fields and comments besides.
 const (
-	zipScanBytes  = 160
+	zipScanBytes  = 240
 	zipEntryBytes = 288
 )
 
@@ -201,7 +204,9 @@ func openZip(ctx context.Context, src *sourceAt, size int64, l Limits, names *na
 	z := &ZipReader{ctx: ctx, l: l, zr: zr, src: src, work: names.kept, entries: make([]ZipEntry, 0, len(zr.File))}
 	var declared int64
 	for i, f := range zr.File {
-		f.Extra, f.Comment = nil, "" // Extra holds the bytes of the whole record behind its fixed part
+		// Nothing reads these, and the charge of an open archive leaves them out: Extra holds the bytes of the whole record behind its
+		// fixed part, the time may hold a zone of its own.
+		f.Extra, f.Comment, f.Modified = nil, "", time.Time{}
 		switch {
 		case f.Method != methodStore && f.Method != methodFlate:
 			return nil, Refused(fmt.Sprintf("entry %q uses a compression method other than store and deflate", shorten(f.Name)))
@@ -679,6 +684,9 @@ func (c *centralReader) next() (cdRecord, error) {
 	if nameLen == 0 || nameLen > MaxNameBytes {
 		return cdRecord{}, Refused("an entry name is empty or longer than " + fmt.Sprint(MaxNameBytes) + " bytes")
 	}
+	if err := c.budget.add(nameLen); err != nil { // as the archive holds it, which is how the name is kept
+		return cdRecord{}, err
+	}
 	if err := c.budget.addExtras(extraLen + commentLen); err != nil {
 		return cdRecord{}, err
 	}
@@ -709,9 +717,6 @@ func (c *centralReader) next() (cdRecord, error) {
 	key := path.Clean(strings.TrimSuffix(name, "/")) // of a clean name a part of it, no copy
 	if _, dup := c.names[key]; dup {
 		return cdRecord{}, Refused(fmt.Sprintf("the name %q is used by two entries", shorten(name)))
-	}
-	if err := c.budget.add(len(key)); err != nil {
-		return cdRecord{}, err
 	}
 	c.names[key] = struct{}{}
 	rec := cdRecord{name: name, sum: nameSum(name), flags: le.Uint16(h[8:]), method: le.Uint16(h[10:]), crc: le.Uint32(h[16:]), usize: usize, csize: csize, local: local}

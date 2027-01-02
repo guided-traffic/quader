@@ -50,3 +50,20 @@ func TestR_ARCH_028_ZipDeclaredLimits(t *testing.T) {
 		t.Fatalf("a pass within the defaults takes %d bytes of names, want 16 MiB", got)
 	}
 }
+
+// R-ARCH-028: a zip's names are counted as the archive holds them, every byte of them, since the reader keeps them so: "./" before a name
+// and the slash a folder ends in count too. Unit, a zip of three empty entries.
+func TestR_ARCH_028_AZipsNamesAreCountedAsTheArchiveHoldsThem(t *testing.T) {
+	data := buildZip(t, "././././x", "d/", "y") // 9, 2 and 1 bytes
+	l := untrusted.DefaultLimits()
+	for bound, fits := range map[int64]bool{12: true, 11: false} {
+		l.NameBytes = bound
+		z, err := untrusted.NewZipDeclared(t.Context(), bytes.NewReader(data), int64(len(data)), l)
+		if fits != (err == nil) || !fits && !untrusted.IsTooLarge(err) {
+			t.Errorf("12 bytes of names within %d: %v", bound, err)
+		}
+		if err == nil {
+			z.Close()
+		}
+	}
+}

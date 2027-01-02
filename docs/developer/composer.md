@@ -180,7 +180,7 @@ flowchart LR
 |---|---|
 | [view.go](../../internal/formats/composer/view.go) | `Describe`: description and keywords; the licences and the metadata `composer-package` (the package's facts, require and require-dev with the platform packages marked, provide, replace, conflict, suggest, reference and shasum); `HasReadme` and the README; `Find` over the attributes |
 | [entry/facts.go](../../internal/formats/composer/entry/facts.go) | `ReadFacts`: what the screens and the extractors read of an entry, tolerant of a member of the wrong type; `IsPlatform` |
-| [archive.go](../../internal/formats/composer/archive/archive.go) | `ReadReadme`: the file `readme` names beside `composer.json`, else `README.md` in any case, through the untrusted zip reader |
+| [archive.go](../../internal/formats/composer/archive/archive.go) | `ReadReadme`: the file `readme` names beside `composer.json`, else `README.md` in any case, through the untrusted zip reader within `Limits`: 200,000 entries and 32 MiB of names (Q-COMPOSER-15600) |
 | [dependencies.go](../../internal/formats/composer/dependencies.go), [cleanup.go](../../internal/formats/composer/cleanup.go) | `RangeHolds` by composer/semver's constraints; `VersionLine`: one line of the normalized numbers, a dev branch its own (Q-COMPOSER-46) |
 | [exposure.go](../../internal/formats/composer/exposure.go) | `Exposure()`: names and versions; a range is a constraint of at most 256 bytes |
 | [formatdata/composer/facts.go](../../internal/formatdata/composer/facts.go) | The extractors `Dependencies` and `Runtimes`, the sources of the task `describe`, `PutVersionFacts` and the view's statements |

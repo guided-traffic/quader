@@ -48,7 +48,8 @@ type Limits struct {
 	// StreamBytes is what a pass that keeps nothing may inflate: the bytes of an
 	// archive that are skipped or counted, not read into memory (Q-ARCH-217).
 	StreamBytes int64
-	// NameBytes bounds the names of a zip's entries together, which its reader keeps twice; a tar's names are held to the default.
+	// NameBytes bounds the names of a zip's entries together, as the archive holds them, which its reader keeps twice; a tar's names are
+	// held to the default.
 	NameBytes int64
 	// DocumentBytes bounds a document held in memory: the smaller of the format's
 	// MaxDocumentBytes and the proxy's metadata size limit. The core sets it.

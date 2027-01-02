@@ -20,6 +20,22 @@ import (
 // MaxComposerJSON bounds the composer.json read (R-COMPOSER-010).
 const MaxComposerJSON = 1 << 20
 
+// The format's own declared bounds of an archive's directory (Q-COMPOSER-15600), those of a Go module zip (formats/go.md Q-GO-350, Q-GO-781):
+// a folder's entry counts, and generated clients of cloud services hold tens of thousands. What the reader keeps of the entries is charged
+// to the request's work memory.
+const (
+	MaxEntries   = 200_000
+	MaxNameBytes = 32 << 20
+)
+
+// Limits are the bounds an archive is read within: MaxEntries and MaxNameBytes over l, whose other bounds stay, the defaults of R-ARCH-028
+// where l leaves one unset.
+func Limits(l untrusted.Limits) untrusted.Limits {
+	d := untrusted.DefaultLimits().Tighten(l)
+	d.Entries, d.NameBytes = MaxEntries, MaxNameBytes
+	return d
+}
+
 // The file Composer looks for.
 const fileName = "composer.json"
 
@@ -28,14 +44,14 @@ const fileName = "composer.json"
 var reMetadata = regexp.MustCompile(`^(?:\._.*|\.DS_Store|__MACOSX|\.AppleDouble|\.fseventsd|\.Spotlight-V100|\.Trashes|` +
 	`[Tt][Hh][Uu][Mm][Bb][Ss]\.[Dd][Bb]|[Dd][Ee][Ss][Kk][Tt][Oo][Pp]\.[Ii][Nn][Ii])\n?$`)
 
-// ComposerJSON opens the zip in ra, size bytes long, within l, and returns its composer.json and the entry's name: the entry named
+// ComposerJSON opens the zip in ra, size bytes long, within Limits(l), and returns its composer.json and the entry's name: the entry named
 // composer.json at the root, else the one in the archive's only top-level directory. The bytes are at most MaxComposerJSON long and
 // are not parsed. An archive the untrusted reader refuses or that crosses a bound, one that spells that entry a second way, one without
 // a composer.json where Composer looks, and one with more than one top-level entry and no composer.json at the root are 422
 // composer_invalid_archive, the last two with Composer's sentence and over [ErrNoComposerJSON]; the end of ctx and a failure of the source pass
 // through.
 func ComposerJSON(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) ([]byte, string, error) {
-	z, err := untrusted.NewZip(ctx, ra, size, l)
+	z, err := untrusted.NewZipDeclared(ctx, ra, size, Limits(l))
 	if err != nil {
 		return nil, "", refusal(ctx, err)
 	}
@@ -55,13 +71,10 @@ func ComposerJSON(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.L
 	return data, e.Name, nil
 }
 
-// locate is Zip::locateFile for composer.json over the entries in the order of the central directory.
+// locate is Zip::locateFile for composer.json over the entries in the order of the central directory. It keeps nothing per entry: the
+// request is charged for the reader's entries alone.
 func locate(entries []untrusted.ZipEntry) (untrusted.ZipEntry, error) {
-	byName := make(map[string]untrusted.ZipEntry, len(entries))
-	for _, e := range entries {
-		byName[e.Name] = e
-	}
-	if e, ok := byName[fileName]; ok && !e.Dir {
+	if e, ok := file(entries, fileName); ok {
 		return e, nil
 	}
 	var top []string
@@ -94,11 +107,21 @@ func locate(entries []untrusted.ZipEntry) (untrusted.ZipEntry, error) {
 		}
 	}
 	if len(top) == 1 {
-		if e, ok := byName[top[0]+fileName]; ok && !e.Dir {
+		if e, ok := file(entries, top[0]+fileName); ok {
 			return e, nil
 		}
 	}
 	return untrusted.ZipEntry{}, without("No composer.json found either at the top level or within the topmost directory")
+}
+
+// file is the entry of the name, which an archive the reader opens holds once.
+func file(entries []untrusted.ZipEntry, name string) (untrusted.ZipEntry, bool) {
+	for i := range entries {
+		if entries[i].Name == name && !entries[i].Dir {
+			return entries[i], true
+		}
+	}
+	return untrusted.ZipEntry{}, false
 }
 
 // isMetadataPath is Platform::isMetadataPath: the entry's first segment, with "\" read as "/" and leading slashes dropped, is one an
@@ -177,12 +200,12 @@ type Readme struct {
 	Cut bool
 }
 
-// ReadReadme reads the README of the zip in ra, size bytes long, within l (formats/composer.md R-COMPOSER-025): the file composer.json's
+// ReadReadme reads the README of the zip in ra, size bytes long, within Limits(l) (formats/composer.md R-COMPOSER-025): the file composer.json's
 // readme names, relative to the directory composer.json is in, else README.md there in any case, at most MaxReadme bytes of it. found is
 // false for an archive that holds neither, a readme that leaves the package's directory, and an archive or a file the untrusted reader
 // refuses; the end of ctx and a failure of the source pass through.
 func ReadReadme(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits, named string) (r Readme, found bool, err error) {
-	z, err := untrusted.NewZip(ctx, ra, size, l)
+	z, err := untrusted.NewZipDeclared(ctx, ra, size, Limits(l))
 	if err != nil {
 		return Readme{}, false, passThrough(ctx, err)
 	}

@@ -134,3 +134,25 @@ func TestR_ARCH_028_TheExtraFieldsAndCommentsOfAZipAreBounded(t *testing.T) {
 		t.Fatalf("one byte more than the bound: %v", err)
 	}
 }
+
+// TestR_ARCH_028_AZipKeepsNoTimeOfAnEntry: the time archive/zip reads of an entry may carry a zone of its own, which the charge of an
+// open archive leaves out; the reader drops it with the extra field and the comment. Unit, a zip of one empty entry.
+func TestR_ARCH_028_AZipKeepsNoTimeOfAnEntry(t *testing.T) {
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	at := time.Date(2027, 1, 2, 3, 4, 6, 0, time.FixedZone("", 5*3600+1800))
+	if _, err := w.CreateHeader(&zip.FileHeader{Name: "a", Comment: "b", Modified: at}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	z, err := NewZip(t.Context(), bytes.NewReader(buf.Bytes()), int64(buf.Len()), Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	if f := z.zr.File[0]; f.Modified != (time.Time{}) || f.Extra != nil || f.Comment != "" {
+		t.Errorf("the reader keeps the time %v, the extra field %q and the comment %q of an entry", f.Modified, f.Extra, f.Comment)
+	}
+}

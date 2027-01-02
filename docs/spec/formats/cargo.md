@@ -321,7 +321,8 @@ Status: **Built** (the reader, its bounds, `Cargo.toml` and its check,
 
 - **The `.crate`** is a gzipped tar, read through `internal/formats/untrusted`'s tar reader (`NewTarGz`,
   [tar.go](../../../internal/formats/untrusted/tar.go) [V]) within R-ARCH-028's bounds: every entry below `<name>-<version>/` of the
-  publish's name and version as sent, no link, at most 10,000 entries, at most 100:1 as a whole beyond 64 MiB
+  publish's name and version as sent, no link, at most 50,000 entries
+  ([Q-CARGO-15590](#q-cargo-15590--a-crate-holds-at-most-50000-entries)), at most 100:1 as a whole beyond 64 MiB
   ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)),
   `Cargo.toml` at that folder's root of at most 1 MiB (Q-CARGO-32),
   spelled once: `cargo.toml` beside it is refused (Q-ARCH-1586), and
@@ -350,7 +351,7 @@ Status: **Built** (the reader, its bounds, `Cargo.toml` and its check,
 Acceptance criteria:
 
 - Unit (`cargo/crate`, `.crate` files of a few hundred bytes built in the test): a valid crate; an entry outside the folder; a link; a
-  `cargo.toml` beside `Cargo.toml`; a `Cargo.toml` naming another version; a missing `Cargo.toml`; 10,001 entries declared; a `Cargo.toml` past each bound of the scan, and
+  `cargo.toml` beside `Cargo.toml`; a `Cargo.toml` naming another version; a missing `Cargo.toml`; 10,001 entries read and 50,001 refused; a `Cargo.toml` past each bound of the scan, and
   strings, comments and quoted keys that hold what the scan counts; each form of `build`, with and without a `build.rs` at the root and
   in a folder, and of a procedural macro; the dependencies of every table and their forms, a wrong type, targets and
   features in and outside the grammar. Fuzz targets of the reader and of the manifest.
@@ -2318,6 +2319,31 @@ record says which in `database_specific.license` (Q-CARGO-63). The page of an ad
 **Applied in the spec:** R-CARGO-023, [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-003, R-VULN-006. Code:
 `RecordLicense` and `SourceOfRecord` of [source.go](../../../internal/vuln/advisory/source.go), migration 00381. Tested by
 `TestR_VULN_003_ARustSecRecordNamesItsOwnLicense`, `TestR_VULN_006_TheLicenseOfARustSecRecordIsKept` and integration `vulnapi`.
+
+### Q-CARGO-15590 · A `.crate` holds at most 50,000 entries
+
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands until
+the owner objects. **Built:** `MaxEntries` of [crate.go](../../../internal/formats/cargo/crate/crate.go), handed to both walks of a `.crate`
+as `untrusted.PassBounds` ([about.go](../../../internal/formats/cargo/crate/about.go) reads the README); unit
+`TestR_CARGO_007_ACrateOfManyFilesIsRead`, `TestR_CARGO_007_ACrateIsReadWithinItsBounds`.
+
+Context: a crate that carries a C or C++ library's sources passes the 10,000 entries of R-ARCH-028. Its publish was refused, and a remote
+served it without its README and its `Cargo.toml`'s facts. Of 40 crates of crates.io chosen for their many files, the largest is `v8` 158.1.0
+with 16,316 entries; two pass 10,000 [V-live].
+
+| Option | For | Against |
+|---|---|---|
+| (a) 10,000 entries | The shared default | Real crates cannot be published |
+| (b) 50,000 entries (chosen) | Three times the most seen | An entry costs memory beside its name: the figures below |
+
+**Choice:** (b). Every other bound stays: 16 MiB of names, 2 GiB unpacked, the ratio, 1 MiB of `Cargo.toml`, the read's 30 seconds. A walk keeps
+the names alone and charges them to the request's work memory
+([Q-ARCH-169330](../architecture.md#q-arch-169330--what-an-archive-reader-keeps-of-the-entries-is-charged-while-it-reads)). Measured once on a
+development machine, a `.crate` of 50,000 entries holds 4 MiB of heap with short names and 20 MiB with 16 MiB of them; 8 and 23 MiB are charged.
+
+A remote's `.crate` stored before under the lower bound carries `cargo.unread`. The next release reads it once more from the store, and its
+README and facts appear then ([Q-STOR-8750](../storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed)).
+**Applied in the spec:** R-CARGO-007, [R-ARCH-028](../architecture.md#r-arch-028--resource-limits-for-untrusted-package-content).
 
 ### Q-CARGO-20420 · A remote's crate is described by its own `Cargo.toml` and README, read once at the fill
 

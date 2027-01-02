@@ -20360,10 +20360,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CARGO
 
-79 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
+80 questions on [spec/formats/cargo.md](spec/formats/cargo.md).
 
 <details>
-<summary>Q-CARGO: 79 questions</summary>
+<summary>Q-CARGO: 80 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20444,6 +20444,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CARGO-8430](spec/formats/cargo.md#q-cargo-8430--a-crates-build-script-is-the-manifests-key-else-the-file-at-its-root) | A crate's build script is the manifest's key, else the file at its root | Decided by the development agent on 2026-12-29 | (a). | — |
 | [Q-CARGO-13020](spec/formats/cargo.md#q-cargo-13020--a-rule-names-a-version-with-its-build-metadata) | A rule names a version with its build metadata | Decided by the development agent on 2026-12-27 | (a). | [ADR-932](#adr-932--a-format-says-in-which-form-its-exposure-rules-name-a-version) |
 | [Q-CARGO-13021](spec/formats/cargo.md#q-cargo-13021--a-rustsec--record-names-the-licence-it-states) | A RUSTSEC- record names the licence it states | Decided by the development agent on 2026-12-27 | (a). | — |
+| [Q-CARGO-15590](spec/formats/cargo.md#q-cargo-15590--a-crate-holds-at-most-50000-entries) | A `.crate` holds at most 50,000 entries | Decided by the development agent on 2027-01-02 | (b) 50,000 entries | — |
 | [Q-CARGO-20420](spec/formats/cargo.md#q-cargo-20420--a-remotes-crate-is-described-by-its-own-cargotoml-and-readme-read-once-at-the-fill) | A remote's crate is described by its own `Cargo.toml` and README, read once at the fill | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-CARGO-28420](spec/formats/cargo.md#q-cargo-28420--a-crate-of-mixed-spellings-is-asked-of-the-upstreams-api) | A crate of mixed spellings is asked of the upstream's API | Decided by the development agent on 2026-12-28 | (a) The API's lookup as the last path of a name with two or more `_`, the crate's name in the answer compared by its canonical form | — |
 
@@ -20626,10 +20627,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-COMPOSER
 
-60 questions on [spec/formats/composer.md](spec/formats/composer.md).
+61 questions on [spec/formats/composer.md](spec/formats/composer.md).
 
 <details>
-<summary>Q-COMPOSER: 60 questions</summary>
+<summary>Q-COMPOSER: 61 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20692,6 +20693,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-COMPOSER-7450](spec/formats/composer.md#q-composer-7450--a-versions-readme-is-read-once-and-kept-in-its-row) | A version's README is read once and kept in its row | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-COMPOSER-7451](spec/formats/composer.md#q-composer-7451--a-remote-marks-an-archive-quaders-reader-refuses-not-one-whose-composerjson-says-something-else) | A remote marks an archive Quader's reader refuses, not one whose `composer.json` says something else | Decided by the development agent on 2026-12-27 | (a). | — |
 | [Q-COMPOSER-15390](spec/formats/composer.md#q-composer-15390--one-table-dates-the-documents-for-every-replica) | One table dates the documents for every replica | Decided by the development agent on 2026-12-28 | (a), as a remote's documents had it. | — |
+| [Q-COMPOSER-15600](spec/formats/composer.md#q-composer-15600--an-archive-holds-at-most-200000-entries) | An archive holds at most 200,000 entries | Decided by the development agent on 2027-01-02 | (b) 200,000 entries and 32 MiB of names | — |
 | [Q-COMPOSER-28910](spec/formats/composer.md#q-composer-28910--what-is-written-while-rows-are-read-is-charged-without-a-wait) | What is written while rows are read is charged without a wait | Decided by the development agent on 2027-01-01 | (a). | — |
 
 </details>
