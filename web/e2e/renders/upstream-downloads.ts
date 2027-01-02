@@ -497,6 +497,20 @@ export async function* downloadsPanelWalk(page: Page): AsyncGenerator<string> {
   await page.unroute(summaryUrl);
 }
 
+/** The panel for a caller who manages no repository (R-OPS-052): the rows stay, without the person who caused each. */
+export async function* downloadsPanelUnnamedWalk(page: Page): AsyncGenerator<string> {
+  const unnamed = <T extends { by: unknown }>(rows: readonly T[]): T[] => rows.map((d) => ({ ...d, by: null }));
+  await answer(page, { running: unnamed(sixRunning()), runningCount: 146, finished: unnamed(hundredFinished()), listStatus: 200 });
+  await reload(page);
+  await openPanel(page);
+  await expect(drawer(page).locator('[data-testid="upstream-downloads-finished"] li.dl-row')).toHaveCount(100);
+  await expect(drawer(page)).not.toContainText('· sam');
+  yield 'panel';
+  await closePanel(page);
+  await page.unroute(listUrl);
+  await page.unroute(summaryUrl);
+}
+
 /**
  * A failure as the panel's list answers it (R-CUR-036, Q-CUR-331): the queue's reader line of an administrator, the facts the tab
  * Downloads' sentence is made of, so the panel says what the tab says; the address is the format's preset upstream's.

@@ -16432,13 +16432,14 @@ With 25 formats: each format runs its one check.
 The fetch of a request outside any flight (SRF-DIRECTLEAVE-1): `TestR_REPO_026_ARequestLeavesItsFetchOutsideAnyFlight` in
 `internal/proxy`, unit tier, 0.3 s, bodies of bytes from a loopback upstream; the same for any number of formats.
 
-## 1118. What the audience of a job's starter adds (SRF-JOBTRIGGER-1, 2027-01-02)
+## 1118. What the audience of a job's starter and of a download's adds (SRF-JOBTRIGGER-1, SRF-NAMESREST-1, 2027-01-02)
 
 Measured on the development machine beside other runs (`darwin/arm64`) [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Unit, `internal/api/v1` | `TestR_API_015_R_OPS_019_WhoStartedAJobIsToldToInternalCallersAndToThemselves`: one row for four callers, their own, another's and the system's | under 0.01 s | literals | none measurable |
-| Unit, `internal/api/v1` | Four cases more in `…ASettingNamesWhoKeepsItToInternalCallersOnly`: a support bundle in the list and alone, an instance-wide and a repository's cleanup rule | 0.02 s with the 56 cases before | literals | none measurable |
+| Unit, `internal/api/v1` | `TestR_OPS_052_R_CUR_012_TheTopBarNamesWhomTheQueueNames`: four downloads for five callers, each compared with the queue's answer | under 0.01 s | literals | none measurable |
+| Unit, `internal/api/v1` | Six cases more in `…ASettingNamesWhoKeepsItToInternalCallersOnly`: a support bundle in the list and alone, an instance-wide and a repository's cleanup rule and a version kept against each | 0.02 s with the 56 cases before | literals | none measurable |
 
-With 25 formats the same: neither a job, a bundle nor a cleanup rule has a case per format here.
+With 25 formats the same: neither a job, a download of the top bar, a bundle nor a cleanup rule has a case per format here.

@@ -42,7 +42,7 @@ func (s *Server) GetUpstreamDownloadSummary(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	list := upstreamDownloadList(v, s.o.UpstreamDownloadInterval, func(fills.RepoName, string, bool) failureReader { return failureReader{} }, nil)
+	list := upstreamDownloadList(v, s.o.UpstreamDownloadInterval, func(fills.RepoName, string, bool) panelRead { return panelRead{} }, nil)
 	writeJSON(w, r, http.StatusOK, gen.UpstreamDownloadSummary{Running: list.RunningCount, PollSeconds: list.PollSeconds})
 }
 
@@ -59,17 +59,24 @@ func (s *Server) readUpstreamDownloads(w http.ResponseWriter, r *http.Request) (
 	return v, true
 }
 
+// panelRead is what the caller reads of one download in the list: its failure, and with person who caused it.
+type panelRead struct {
+	failureReader
+	person bool
+}
+
 // panelReader is what the caller reads of a repository's failures and of its upstream's name in the list (remote-curation.md R-CUR-036):
 // started says the unit is a queue row's run that the person by started, who reads what the upstream wrote as the row's starter does.
-type panelReader func(repo fills.RepoName, by string, started bool) failureReader
+type panelReader func(repo fills.RepoName, by string, started bool) panelRead
 
 // panelReaders draws the queue's line per repository for the caller (Q-CUR-268, Q-CUR-325): what the upstream wrote to a holder of manage
 // on it or of the system role admin and to the row's starter; the addresses asked to those and to whom may read its configuration. A
-// repository's decisions are read once per answer; one that cannot be decided withholds both.
+// repository's decisions are read once per answer; one that cannot be decided withholds both. Who caused a download is told as the queue
+// tells who started a row ([Server.starter]): to a holder of manage and to that person.
 func (s *Server) panelReaders(ctx context.Context) panelReader {
 	type decided struct{ manager, config bool }
 	seen := map[qname.Repo]decided{}
-	return func(repo fills.RepoName, by string, started bool) failureReader {
+	return func(repo fills.RepoName, by string, started bool) panelRead {
 		key := qname.Repo{Project: repo.Project, Key: repo.Key}
 		d, ok := seen[key]
 		if !ok {
@@ -79,8 +86,12 @@ func (s *Server) panelReaders(ctx context.Context) panelReader {
 			d.config = d.manager || s.readsAddresses(ctx, repo.Project)
 			seen[key] = d
 		}
-		upstream := d.manager || (started && by != "" && by == callerID(ctx))
-		return failureReader{upstream: upstream, addresses: upstream || d.config, name: presetName(repo.Format, repo.URL), remote: repo.URL}
+		person := d.manager || (by != "" && by == callerID(ctx))
+		upstream := d.manager || (started && person)
+		return panelRead{
+			failureReader: failureReader{upstream: upstream, addresses: upstream || d.config, name: presetName(repo.Format, repo.URL), remote: repo.URL},
+			person:        person,
+		}
 	}
 }
 
@@ -126,7 +137,7 @@ func upstreamDownloadList(v fills.View, interval time.Duration, rd panelReader, 
 		if !ok {
 			continue
 		}
-		d := runningDownload(u, repo, v.Principals)
+		d := runningDownload(u, repo, v.Principals, rd)
 		d.Refs, d.CommittedAt = namedBy(names[u.RepoID][formats.NameVersion{Name: u.Name, Version: u.Version}])
 		out.Running = append(out.Running, d)
 	}
@@ -189,13 +200,16 @@ func namedBy(n formats.VersionName) (*[]gen.PackageVersionRef, *time.Time) {
 	return versionRefs(n), &at
 }
 
-func runningDownload(u fills.RunningUnit, repo fills.RepoName, names map[string]string) gen.UpstreamDownloadRunning {
+func runningDownload(u fills.RunningUnit, repo fills.RepoName, names map[string]string, rd panelReader) gen.UpstreamDownloadRunning {
 	d := gen.UpstreamDownloadRunning{
 		Id: uuidOf(u.ID), Repository: gen.UpstreamDownloadRepository{Project: repo.Project, Key: repo.Key, Format: repo.Format},
 		Name: u.Name, Version: u.Version, Path: u.Path, Parts: u.Parts, Bytes: u.Bytes + u.Resumed, ResumedBytes: u.Resumed,
 		Restarted: restartOf(u.Restarted), WaitsForTurnUntil: u.WaitsUntil, Total: u.Total, BytesPerSecond: u.Speed,
 		StartedAt: u.StartedAt.UTC(), ElapsedSeconds: u.Elapsed.Seconds(),
-		Origin: gen.UpstreamDownloadOrigin(u.Origin), QueueRow: uuidPtr(u.QueueRow), By: principalOf(u.By, names), Replica: u.Replica,
+		Origin: gen.UpstreamDownloadOrigin(u.Origin), QueueRow: uuidPtr(u.QueueRow), Replica: u.Replica,
+	}
+	if rd(repo, u.By, u.QueueOrigin != "").person {
+		d.By = principalOf(u.By, names)
 	}
 	if u.QueueOrigin != "" {
 		qo := gen.UpstreamDownloadQueueOrigin(u.QueueOrigin)
@@ -224,12 +238,13 @@ func finishedDownload(f fills.Finished, repo fills.RepoName, names map[string]st
 		avg := f.Bytes * 1000 / f.DurationMs
 		d.BytesPerSecond = &avg
 	}
+	by := strOf(f.By)
+	read := rd(repo, by, f.QueueRow != nil && f.QueueOrigin != "")
+	if read.person {
+		d.By = principalOf(by, names)
+	}
 	if f.Outcome == fills.OutcomeFailed && f.Failure != nil {
-		by := ""
-		if f.By != nil {
-			by = *f.By
-		}
-		d.Failure = finishedFailure(*f.Failure, f.FinishedAt, rd(repo, by, f.QueueRow != nil && f.QueueOrigin != ""))
+		d.Failure = finishedFailure(*f.Failure, f.FinishedAt, read.failureReader)
 	}
 	if f.QueueOrigin != "" {
 		qo := gen.UpstreamDownloadQueueOrigin(f.QueueOrigin)
@@ -237,9 +252,6 @@ func finishedDownload(f fills.Finished, repo fills.RepoName, names map[string]st
 	}
 	if f.QueueRow != nil {
 		d.QueueRow = uuidPtr(*f.QueueRow)
-	}
-	if f.By != nil {
-		d.By = principalOf(*f.By, names)
 	}
 	return d
 }

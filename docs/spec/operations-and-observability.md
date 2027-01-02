@@ -1177,7 +1177,7 @@ once.
 | `finishedAt`, duration | its last file's end; the time from the first file's begin |
 | `origin` | `client`, `queue`, `mirror`, `scanner_database` |
 | `queueOrigin`, `queueRow` | for `queue`: the row's origin (`person`, `request`, `allow`, `bulk`, `sync`, `probe`) and its id |
-| `by` | the principal who caused it: a client's caller; the person who started the queue row, its bulk or its request; none for system work. An anonymous caller and a removed principal read as none |
+| `by` | the principal who caused it: a client's caller; the person who started the queue row, its bulk or its request; none for system work. An anonymous caller and a removed principal read as none. Who reads it is R-OPS-052's |
 | `replica` | the pod name of the replica that reads its files; of the one whose record began first among those that run, and of the one that ended last for a finished download |
 
 - **The outcome of a finished download** ([Q-OPS-432](#q-ops-432--the-outcome-of-a-download-is-its-files-the-runs-failure-decides-before-them-and-cached-files-are-no-files)),
@@ -1423,6 +1423,9 @@ Priority: **P1** · Covers: quader-only
   and no filter on the server.
 - **Resolved at the read.** The repository's current project, key and format are resolved by its id at the read, and an entry whose
   repository no longer exists is left out. `by.name` is the principal's current name.
+- **Who caused a download** is told as the queue tells who started a row ([remote-curation.md](remote-curation.md) R-CUR-012): `by` is
+  named to a holder of `manage` on the repository, the administrator among them, and to the person themselves; to any other reader it is
+  `null` ([Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)).
 - **Any replica answers alike.** Every replica of `api`, `web` and `all` reads PostgreSQL only. `elapsedSeconds` is the elapsed time at
   the write plus the age of the write, on PostgreSQL's clock; of a download merged from several records, at least the time since its
   first record's begin.
@@ -8008,7 +8011,8 @@ Context: the owner said "als Admin". The list names packages of every remote rep
 | (c) `settings:read` | As the jobs list | System status | Gives a `security-admin`, who holds no content right, the names of every repository |
 | (d) As (a), and a project's Owners and Maintainers for their repositories | A filtered list | Teams watch their remotes | A second view with a filter per caller; a team has its repository's tab Downloads for queued work |
 
-**Choice:** (a). (d) is deferred: the panel stays the installation's.
+**Choice:** (a). (d) is deferred: the panel stays the installation's. Who caused a download is told to who manages its repository and to
+that person (R-OPS-052).
 
 **Applied in the spec:** R-OPS-052; [api-and-ui.md](api-and-ui.md) R-UI-210 (the top bar's button shows itself to the same holders).
 

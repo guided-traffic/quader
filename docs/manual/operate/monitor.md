@@ -151,12 +151,12 @@ The panel lists what remote repositories fetch now, counted on the button, and t
 
 | Counts as one download | Does not count |
 |---|---|
-| What a person asked for: an image with its parts, a version's package, a queue row of a repository, a mirror pass's version, the scanning's database | Listings and indexes, files answered from the cache, `HEAD`, an upstream's error, an upstream search, what a Bastion or the ClamAV updater fetches, the advisory sync |
+| What a person asked for: an image with its parts, a version's package, a queue row, a mirror pass's version, the scanning's database | Listings and indexes, files answered from the cache, `HEAD`, an upstream's error, an upstream search, what a Bastion or the ClamAV updater fetches, the advisory sync |
 
 | List | Shows |
 |---|---|
 | **Waiting for an upstream** | Repositories whose queue an upstream's rate limit holds, how many wait, until when; **Show in queue** |
-| **Running** | Package and version (a model's branch, tag or date), progress, repository and cause (**Client** and who, a queue row, **Mirror pass**, **Vulnerability database**) |
+| **Running** | Package and version (a model's branch, tag or date), progress, repository and cause (**Client**, a queue row, **Mirror pass**, **Vulnerability database**; who, for managers and yourself) |
 | **Finished** | Size, duration, average speed, **Failed** with its class, **Cancelled** or **Interrupted** |
 
 **Continues at** marks a resumed download. **Hide all** hides finished rows on this device.

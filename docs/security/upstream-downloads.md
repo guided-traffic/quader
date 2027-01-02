@@ -8,12 +8,14 @@ a version's package, a queue row's run), not one of its files (W31). The perspec
 
 ## What it shows and to whom
 
-- The names, versions and paths of what every remote repository fills, and who caused each fill (a client's principal, the person who
-  started a queue row, its bulk or its request, who asked for a copy, also one that runs as a job), to the holders of `content:metadata-read` only: the administrator and the auditor
-  (`GET /api/v1/system/upstream-downloads` and `…/summary`, declared with `x-quader-permission: {permission: content:metadata-read}` in
-  [openapi.yaml](../../api/openapi.yaml) and enforced by the shared authorization step). Both read every repository's metadata already,
-  and both hold `identities:read` and `usage:read`, so the overview gives them no fact they could not read before. It gathers those facts
-  in one place, live.
+- The names, versions and paths of what every remote repository fills, to the holders of `content:metadata-read` only: the administrator
+  and the auditor (`GET /api/v1/system/upstream-downloads` and `…/summary`, declared with
+  `x-quader-permission: {permission: content:metadata-read}` in [openapi.yaml](../../api/openapi.yaml) and enforced by the shared
+  authorization step). Both read every repository's metadata already. The overview gathers it in one place, live.
+- Who caused a fill (a client's principal, the person who started a queue row, its bulk or its request, who asked for a copy, also one that
+  runs as a job), to a holder of `manage` on the repository, which the administrator is everywhere, and to that person. An auditor reads
+  the download without the person, as in the repository's queue (`panelReaders` of
+  [upstream_downloads_api.go](../../internal/api/v1/upstream_downloads_api.go)).
 - A project's Owner, a `security-admin`, a `repository-admin` and a plain user get `403`; a caller without a session or token `401`. A
   Maintainer does not see the fills of their own repository here; the repository's tab Downloads shows its queue.
 - No upstream address is shown or kept: a signed address of a content network carries a credential in its query. A client's network
@@ -42,11 +44,6 @@ a version's package, a queue row's run), not one of its files (W31). The perspec
 - The names in a live row are JSON a replica wrote; the API hands them back as strings in a JSON answer and never interprets them.
 
 ## What this does not cover
-
-### H-1844 · An auditor sees, live, who fetches what
-
-Component: the overview (R-OPS-052). Subject: every caller of a remote repository. By design. The auditor read the same facts through the
-usage overview and the audit before, but not live. What makes it real: an organisation whose auditors are not meant to watch people.
 
 ### H-1845 · A replica that stalled can show its download as interrupted for a while
 

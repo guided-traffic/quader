@@ -19896,7 +19896,7 @@ type CleanupDraftPreviewStatus string
 type CleanupException struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// CreatedBy The id of the principal who kept the version.
+	// CreatedBy The id of the principal who kept the version; null once that principal is gone, and for an instance-wide rule to a caller who is not internal or asks through a Bastion (Q-API-15270).
 	CreatedBy  *string            `json:"createdBy"`
 	Id         openapi_types.UUID `json:"id"`
 	Package    string             `json:"package"`
@@ -34309,6 +34309,7 @@ type UpstreamContactRegistry struct {
 
 // UpstreamDownloadFinished A download from an upstream that ended, one unit (R-OPS-049, R-OPS-051).
 type UpstreamDownloadFinished struct {
+	// By As in `UpstreamDownloadRunning`.
 	By *UpstreamDownloadPrincipal `json:"by"`
 
 	// Bytes The bytes of the unit's files, also those of a file that failed: those read from the upstream and `resumedBytes`.
@@ -34414,7 +34415,7 @@ type UpstreamDownloadRepository struct {
 
 // UpstreamDownloadRunning A download from an upstream that runs now, one unit (R-OPS-049, R-OPS-050).
 type UpstreamDownloadRunning struct {
-	// By The client's caller, or the person who started the queue row, its bulk or its request; null for system work, an anonymous caller and a removed principal.
+	// By The client's caller, or the person who started the queue row, its bulk or its request, told to a holder of `manage` on the repository and to that person; null for every other reader, for system work, an anonymous caller and a removed principal.
 	By *UpstreamDownloadPrincipal `json:"by"`
 
 	// Bytes The bytes of the unit's files so far, as of the replicas' last publications: those read from the upstream and `resumedBytes`.

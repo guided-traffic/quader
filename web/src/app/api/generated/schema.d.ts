@@ -32250,7 +32250,7 @@ export interface components {
              * @description For origin `queue` the row's id; null otherwise.
              */
             queueRow: string | null;
-            /** @description The client's caller, or the person who started the queue row, its bulk or its request; null for system work, an anonymous caller and a removed principal. */
+            /** @description The client's caller, or the person who started the queue row, its bulk or its request, told to a holder of `manage` on the repository and to that person; null for every other reader, for system work, an anonymous caller and a removed principal. */
             by: components["schemas"]["UpstreamDownloadPrincipal"] | null;
             /** @description The pod name of the replica that reads the unit's files; of the one that began first when several do. */
             replica: string;
@@ -32321,6 +32321,7 @@ export interface components {
             queueOrigin: components["schemas"]["UpstreamDownloadQueueOrigin"] | null;
             /** Format: uuid */
             queueRow: string | null;
+            /** @description As in `UpstreamDownloadRunning`. */
             by: components["schemas"]["UpstreamDownloadPrincipal"] | null;
             replica: string;
         };
@@ -33753,7 +33754,7 @@ export interface components {
             revisedAt: string | null;
             /** Format: date-time */
             createdAt: string;
-            /** @description The id of the principal who kept the version. */
+            /** @description The id of the principal who kept the version; null once that principal is gone, and for an instance-wide rule to a caller who is not internal or asks through a Bastion (Q-API-15270). */
             createdBy: string | null;
         };
         CleanupExceptionPage: {

@@ -80,12 +80,22 @@ Who acted on something every reader sees is told by the same boundary, for the s
 | The triage of a vulnerability finding, at the finding and in its history, for a member of the project and a holder of `vulnerabilities:triage` too | who triaged, and the comment; the history says that an account changed the status | [Q-VULN-15330](../spec/vulnerability-scanning.md#q-vuln-15330--who-triaged-a-finding-and-what-they-wrote-is-told-to-an-internal-caller-only) |
 | A blocked signer, at a signature, a finding and in the list of blocks | the administrator's reason; in the list who blocked it | [Q-SIG-138360](../spec/signatures.md#q-sig-138360--why-a-signer-is-blocked-is-told-to-an-internal-caller-only) |
 | A trust anchor that is no project's, the signature settings, a signing identity | the anchor's note and who created it; who changed the settings last; who made the identity | [Q-SIG-139600](../spec/signatures.md#q-sig-139600--the-words-and-names-in-the-signature-settings-are-told-to-an-internal-caller-only) |
-| A setting of the installation: the maintenance mode, the malware scan, the download links, the offline switch, the log levels' override, an exposure rule, a project a Bastion may distribute, an acknowledged storage finding, an instance-wide cleanup rule, a support bundle, the limits | who created it and who changed it last; who lifted a block; the note of a limit and of the finding; of a project's own limits the project's Owner is told too | [Q-API-15270](../spec/api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only) |
+| A setting of the installation: the maintenance mode, the malware scan, the download links, the offline switch, the log levels' override, an exposure rule, a project a Bastion may distribute, an acknowledged storage finding, an instance-wide cleanup rule and a version kept against it, a support bundle, the limits | who created it and who changed it last; who lifted a block; the note of a limit and of the finding; of a project's own limits the project's Owner is told too | [Q-API-15270](../spec/api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only) |
 | A job | who started it, as an ID; the one who started the job reads its own | [Q-API-15270](../spec/api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only) |
 | An owner of a package name | who added it; the effective read and the permission explanation keep it, for `manage` and `policies:read` | [Q-AUTHZ-1142](../spec/authorization.md#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller) |
 | An uploaded file, its signatures and Quader's receipt in the answers, an earlier build of a Maven snapshot, an earlier image of an OCI tag, an Ansible import task | who uploaded it; a CI job's project, branch, commit, workflow and login | [Q-SIG-2240](../spec/signatures.md#q-sig-2240--who-is-shown-who-uploaded-a-file) |
 | A version of a local npm repository: its package document, directly and through a virtual repository, the search, the version's page and the lookup | who published it; the lookup answers `null`, everywhere else the member is left out | [Q-NPM-1830](../spec/formats/npm.md#q-npm-1830--who-published-a-local-version-is-shown-only-to-people-of-the-company) |
 | A file's malware check | the scanner's replica | [Q-MAL-131](../spec/malware-scanning.md#q-mal-131--the-replica-is-named-to-an-internal-caller-only) |
+
+Who did something to a repository's own content is told to those who may do the same there, because they work on it together
+([Q-API-15270](../spec/api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)). Each
+answer asks that right as a whole, so nobody reads the row without its name:
+
+| What is seen | To whom, with who did it |
+|---|---|
+| A deletion or a file in the trash can | `deploy` or `manage` on its path |
+| A link to a file: who created it, who revoked it | `deploy` on the file |
+| An Ansible tombstone: who deleted the version | `manage` on the repository |
 
 A list's cursor names nothing of a row the caller is not shown, and a client cannot write one
 ([api-edge.md](api-edge.md#the-cursors-of-the-lists)).

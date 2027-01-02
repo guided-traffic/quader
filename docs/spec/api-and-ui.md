@@ -12476,7 +12476,7 @@ template, its words in [download-words.ts](../../web/src/app/shared/upstream-dow
     "Downloaded so far: 128.4 MiB of 286.9 MiB", "Current speed: 12.3 MiB/s", "Running for 42 s", "About 12 s left at the current speed".
   - Line 4, muted and small: the format's name (R-UI-006), the repository `project/key` as a link to the repository's page, and the
     origin in words ([Q-UI-1072](#q-ui-1072--a-row-says-what-what-it-took-and-who-caused-it-a-queued-one-links-the-queue)):
-    - **Client · sam**, or **Client** when `by` is null;
+    - **Client · sam**, or **Client** when `by` is null: an anonymous caller, or a person the viewer is not told (R-OPS-052);
     - for the queue: the person (**priya**, else **A person**), **Bulk**, **Sync** (a run of a download kept in sync, R-CUR-027),
       **Probe**, **Request**, **Allow** (the queue's words, R-CUR-018);
     - **Mirror pass**;
@@ -12529,8 +12529,8 @@ Priority: **P1** · Covers: quader-only
   "Kein Download passt zum Filter.", "Die Liste konnte nicht aktualisiert werden; Quader versucht es erneut.". The queue's existing words
   are reused.
 - **Rendered** under hard rule 11 of the [working rules](../projektplan/rules.md#2--hard-rules) (`topbar-downloads`, `topbar-downloads-admin-area`, `topbar-downloads-panel` in English and
-  German, `topbar-downloads-none`; [upstream-downloads.ts](../../web/e2e/renders/upstream-downloads.ts) answers both endpoints in the
-  browser): light and dark, 1,440, 1,024 and 390 px; the button with no download, with 3 and with 140; the panel with six running rows
+  German, `topbar-downloads-panel-auditor` without who caused a download, `topbar-downloads-none`;
+  [upstream-downloads.ts](../../web/e2e/renders/upstream-downloads.ts) answers both endpoints in the browser): light and dark, 1,440, 1,024 and 390 px; the button with no download, with 3 and with 140; the panel with six running rows
   (an npm tarball with a total, a mirror's Debian package without one, the owner's image downloaded ahead by a person as one row with
   the total its run named, a client's pull of an image without a total, a 120-character npm scope name of a bulk, the scanner database)
   and "and 140 more running", a finished list of 100 with every outcome (the owner's image failed at one of its 23 files, a client's pull
@@ -50415,7 +50415,8 @@ version's state, and a refusal kept on one endpoint made another answer **not fo
 Status: **Decided by the development agent** on 2027-01-02 (package SRF-EDITORNAME-1) — selected from the options below; it stands until the
 owner objects. Tests: the unit tests `ASettingNamesWhoKeepsItToInternalCallersOnly`, `AProjectsLimitNamesItsWriterToItsOwner` and
 `ANoteThatIsWithheldOutlivesAWrite` of [release_names_test.go](../../internal/api/v1/release_names_test.go), and
-`WhoStartedAJobIsToldToInternalCallersAndToThemselves` of [jobs_api_test.go](../../internal/api/v1/jobs_api_test.go).
+`WhoStartedAJobIsToldToInternalCallersAndToThemselves` of [jobs_api_test.go](../../internal/api/v1/jobs_api_test.go) and
+`TheTopBarNamesWhomTheQueueNames` of [upstream_downloads_api_test.go](../../internal/api/v1/upstream_downloads_api_test.go).
 
 Context: `settings:read`, `endpoints:read` and `limits:read` can be held by an external auditor or administrator, a project's Owner, who
 can be external, reads its project's maximum, and every signed-in account reads the maintenance mode. The settings name the accounts that
@@ -50431,16 +50432,20 @@ administer the installation.
 maximum; `changedBy` of the offline switch; `setBy` of the log levels' override; `by` of the maintenance mode; who acknowledged a storage
 finding, and the note; `createdBy` and `updatedBy` of an exposure rule, a limit
 profile and a limit of the installation or a Bastion, and that limit's note; `allowedBy` of a project a Bastion may distribute; `liftedBy` of a block of the
-installation or a Bastion; `createdBy` of a support bundle; `createdBy` and `updatedBy` of an instance-wide cleanup rule. `triggeredBy` of a
-job follows the same rule, and the caller who started the job reads its own ID there: the screen offers **Cancel** by it. What is a
-project's own keeps its names for an internal caller and for the project's Owner:
-its limits with their notes, its ceilings and blocks; its cleanup, delivery and claim rules keep them for who may read those. A replace of a
+installation or a Bastion; `createdBy` of a support bundle; `createdBy` and `updatedBy` of an instance-wide cleanup rule, and
+`createdBy` of a version kept against it. `triggeredBy` of a job follows the same rule, and the caller who started the job reads its own
+ID there: the screen offers **Cancel** by it. What is a project's own keeps its names for an internal caller and for the project's Owner:
+its limits with their notes, its ceilings and blocks; its cleanup, delivery and claim rules keep them for who may read those.
+Who did something to a repository's own content is told to those who may do the same there, because they work on it together: `trashedBy`
+of a deletion and of a trashed file to a holder of `deploy` or `manage` on its path, `createdBy` and `revokedBy` of a file's link to a holder of `deploy` on the file, `deletedBy` of an Ansible
+tombstone to a holder of `manage` on the repository; each is the right the answer itself asks. Who caused a download from an upstream is
+told alike in the top bar and in the repository's queue: to a holder of `manage` there and to that person. A replace of a
 limit by a caller who reads `null` for its note keeps the note, unless it sends another. The note a built-in limit is shipped with is
 Quader's own text and is told to every reader until the limit's first change. The records of access keep theirs for who may read them, as
 [Q-AUTHZ-1142](authorization.md#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller) does for `policies:read`. The offline
 switch's reason stays for every reader: it says why the installation is offline, and a write replaces it. **Applied in the spec:** R-MAL-019,
-R-STOR-014, R-STOR-037, R-STOR-111, R-REPO-031, R-API-015, R-OPS-012, R-OPS-019, R-OPS-024, R-OPS-027, R-EP-016, R-BAS-134,
-R-LIM-031 to R-LIM-033, R-UI-179. Code: `nameFor` of
+R-STOR-014, R-STOR-022, R-STOR-037, R-STOR-111, R-REPO-031, R-API-015, R-OPS-012, R-OPS-019, R-OPS-024, R-OPS-027, R-OPS-052,
+R-EP-016, R-BAS-134, R-LIM-031 to R-LIM-033, R-UI-179. Code: `nameFor` of
 [malware_controller_api.go](../../internal/api/v1/malware_controller_api.go), `toldAuthors` of
 [limits_api.go](../../internal/api/v1/limits_api.go).
 

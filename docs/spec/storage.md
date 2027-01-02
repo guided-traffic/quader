@@ -7747,7 +7747,8 @@ Priority: **P1** · Covers: RET-001, RET-013, RET-019
   it does to this repository: `marks` and `warnings` are this repository's, `spec.repositories` is left out and `createdBy`, `updatedBy` and
   `lastRun` are `null`, for every caller
   ([Q-STOR-1221](#q-stor-1221--a-repositorys-list-says-of-an-instance-wide-rule-what-it-does-to-that-repository)). The instance-wide
-  rule's own read tells `createdBy` and `updatedBy` to an internal caller at the main installation's own door
+  rule's own read tells `createdBy` and `updatedBy`, and its exceptions who kept a version, to an internal caller at the main
+  installation's own door
   ([Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)).
 - **Which repositories have rules** (`cleanup.Eligible`, the one place that decides it): local and remote repositories. A virtual
   repository holds no content of its own and a system repository of the project `upstream` is cleaned by the product: both answer

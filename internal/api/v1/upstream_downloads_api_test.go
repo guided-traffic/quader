@@ -30,7 +30,7 @@ func (f fakeUpstreamDownloads) ReadRunningDownloads(context.Context) (fills.View
 
 const (
 	udPriya = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20"
-	udSam   = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a21"
+	udSam   = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10" // the caller of upstreamDownloadSetup
 	udGone  = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a22"
 	udRow   = "01937d4d-1a2b-7c3d-9e4f-5a6b7c8d9e0f"
 )
@@ -142,8 +142,8 @@ func TestR_OPS_052_TheDownloadsFromUpstreams(t *testing.T) {
 		}
 		if second.Name != "library/ubuntu" || second.ElapsedSeconds != 10 || second.Total == nil || *second.Total != 65536 ||
 			second.BytesPerSecond == nil || *second.BytesPerSecond != 8192 || second.QueueOrigin == nil || *second.QueueOrigin != gen.UpstreamDownloadQueuePerson ||
-			second.QueueRow == nil || second.QueueRow.String() != udRow || second.By == nil || second.By.Name != "priya" || second.Replica != "quader-worker-1" {
-			t.Errorf("the queued download, elapsed 9 s at the write plus 1 s of age: %+v", second)
+			second.QueueRow == nil || second.QueueRow.String() != udRow || second.By != nil || second.Replica != "quader-worker-1" {
+			t.Errorf("the queued download, elapsed 9 s at the write plus 1 s of age, another person's and so nobody's to a caller without manage: %+v", second)
 		}
 		if len(got.Finished) != 2 {
 			t.Fatalf("finished %+v", got.Finished)
@@ -151,7 +151,7 @@ func TestR_OPS_052_TheDownloadsFromUpstreams(t *testing.T) {
 		done, failed := got.Finished[0], got.Finished[1]
 		if done.Outcome != gen.UpstreamDownloadCompleted || done.DurationSeconds != 1.5 || done.BytesPerSecond == nil || *done.BytesPerSecond != 2000 ||
 			done.Failure != nil || done.By == nil || done.By.Name != "sam" {
-			t.Errorf("completed: %+v", done)
+			t.Errorf("completed, the caller's own: %+v", done)
 		}
 		if failed.Outcome != gen.UpstreamDownloadFailed || failed.Failure == nil || failed.Failure.Class != gen.DownloadClassIntegrity ||
 			failed.Failure.Code != "upstream_integrity_mismatch" || failed.BytesPerSecond != nil || failed.Total != nil {
@@ -276,7 +276,7 @@ func TestR_OPS_052_TheDownloadsFromUpstreams(t *testing.T) {
 func upstreamDownloadSetup(t *testing.T, c sigCaller, v fills.View, opts ...func(*Options)) setup {
 	t.Helper()
 	authn := func(*http.Request) (httpcaller.Principal, error) {
-		return httpcaller.Principal{Kind: httpcaller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: c.name}, nil
+		return httpcaller.Principal{Kind: httpcaller.KindUser, ID: udSam, Name: c.name}, nil
 	}
 	if c.anon {
 		authn = nil
@@ -288,6 +288,57 @@ func upstreamDownloadSetup(t *testing.T, c sigCaller, v fills.View, opts ...func
 			f(o)
 		}
 	}, authn)
+}
+
+// TestR_OPS_052_R_CUR_012_TheTopBarNamesWhomTheQueueNames: the top bar's downloads and the tab Downloads tell who caused a download by one
+// rule: to who manages the repository, and to each caller for their own. To any other holder of content:metadata-read by is null, of a
+// client's download as of a queued one, running or finished, and the download stays. Asked of the real decision point. Unit,
+// milliseconds.
+func TestR_OPS_052_R_CUR_012_TheTopBarNamesWhomTheQueueNames(t *testing.T) {
+	s, _, _, _ := askedServer(t, twoNames(), askedSource{})
+	at := time.Date(2026, 11, 24, 8, 40, 12, 0, time.UTC)
+	by, row := queueUsers["pia"], udRow
+	v := fills.View{
+		Now: at,
+		Live: []fills.Live{{InstanceUID: "a", WrittenAt: at, Downloads: []fills.Entry{
+			{ID: "01937d4e-0000-7000-8000-000000000001", RepoID: 1, Name: "left-pad", StartedAt: at, Origin: "client", By: by},
+			{ID: "01937d4e-0000-7000-8000-000000000002", RepoID: 1, Name: "lodash", StartedAt: at, Origin: "queue", QueueOrigin: "person", QueueRow: row, By: by},
+		}}},
+		Finished: []fills.Finished{
+			{ID: "01937d4c-0000-7000-8000-000000000001", RepoID: 1, Name: "left-pad", Outcome: fills.OutcomeCompleted, Origin: "client", By: &by},
+			{ID: "01937d4c-0000-7000-8000-000000000002", RepoID: 1, Name: "lodash", Outcome: fills.OutcomeCompleted, Origin: "queue", QueueOrigin: "person", QueueRow: &row, By: &by},
+		},
+		Repos:      map[int64]fills.RepoName{1: {Project: askedKey.Project, Key: askedKey.Key, Format: "npm", URL: "https://registry.example/"}},
+		Principals: map[string]string{by: "pia"},
+	}
+	told := map[bool]int{}
+	for user := range queueUsers {
+		ctx := askedCaller(t, user)
+		actx, acc, err := s.downloadAccess(ctx, askedKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		queued, _ := s.starter(actx, acc, downloadTarget{ID: 1, Key: askedKey, Format: "npm"}, by).(map[string]any)
+		want := queued["id"] != nil
+		told[want]++
+		got := upstreamDownloadList(v, 2*time.Second, s.panelReaders(ctx), nil)
+		if len(got.Running) != 2 || len(got.Finished) != 2 {
+			t.Fatalf("%s reads %+v", user, got)
+		}
+		for _, d := range got.Running {
+			if (d.By != nil) != want {
+				t.Errorf("%s reads the running %s download of pia's by %+v, the queue tells it: %v", user, d.Origin, d.By, want)
+			}
+		}
+		for _, d := range got.Finished {
+			if (d.By != nil) != want {
+				t.Errorf("%s reads the finished %s download of pia's by %+v, the queue tells it: %v", user, d.Origin, d.By, want)
+			}
+		}
+	}
+	if told[true] < 2 || told[false] == 0 {
+		t.Errorf("the callers show both sides of the rule: %v", told)
+	}
 }
 
 // countingRunning counts the reads of the running downloads.
@@ -340,7 +391,7 @@ func TestR_CUR_012_ARunThatWaitsForItsTurnSaysUntilWhen(t *testing.T) {
 	if !ok || got.WaitsForTurnUntil == nil || !got.WaitsForTurnUntil.Equal(until) || got.Bytes != 0 {
 		t.Errorf("the row's progress: %+v, %v", got, ok)
 	}
-	d := runningDownload(fills.RunningUnit{Entry: *e}, v.Repos[1], v.Principals)
+	d := runningDownload(fills.RunningUnit{Entry: *e}, v.Repos[1], v.Principals, s.panelReaders(t.Context()))
 	if d.WaitsForTurnUntil == nil || !d.WaitsForTurnUntil.Equal(until) || d.Parts != 0 || d.Path != "" {
 		t.Errorf("the list's download: %+v", d)
 	}

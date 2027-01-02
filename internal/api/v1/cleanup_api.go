@@ -590,7 +590,15 @@ type cleanupExceptionRep struct {
 	CreatedBy  *string    `json:"createdBy"`
 }
 
-func (s *Server) cleanupListExceptions(w http.ResponseWriter, r *http.Request, ruleID string) {
+// cleanupException is an exception of a rule without the name of its repository; names as in cleanupStoredRule.
+func cleanupException(rule cleanup.Rule, e cleanup.Exception, names bool) cleanupExceptionRep {
+	return cleanupExceptionRep{
+		ID: e.ID, Package: e.Package, Version: e.Version, RevisedAt: e.RevisedAt, CreatedAt: e.CreatedAt,
+		CreatedBy: nameFor(names || rule.RepoID != 0, e.CreatedBy),
+	}
+}
+
+func (s *Server) cleanupListExceptions(w http.ResponseWriter, r *http.Request, rule cleanup.Rule) {
 	ctx := r.Context()
 	svc, rd, err := s.cleanupSvc()
 	var lq ListQuery
@@ -603,7 +611,7 @@ func (s *Server) cleanupListExceptions(w http.ResponseWriter, r *http.Request, r
 	}
 	var exs []cleanup.Exception
 	if err == nil {
-		exs, err = svc.Exceptions(ctx, ruleID, after, lq.FetchLimit())
+		exs, err = svc.Exceptions(ctx, rule.ID, after, lq.FetchLimit())
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -611,13 +619,9 @@ func (s *Server) cleanupListExceptions(w http.ResponseWriter, r *http.Request, r
 	}
 	page := NewPage(lq, exs, func(e cleanup.Exception) []string { return []string{e.CreatedAt.Format(time.RFC3339Nano), e.ID} })
 	WritePage(w, r, MapPage(page, func(e cleanup.Exception) cleanupExceptionRep {
-		rep := cleanupExceptionRep{ID: e.ID, Package: e.Package, Version: e.Version, RevisedAt: e.RevisedAt, CreatedAt: e.CreatedAt}
+		rep := cleanupException(rule, e, internalCaller(ctx))
 		if n := cleanupRepoName(ctx, rd, e.RepoID); n != nil {
 			rep.Repository = *n
-		}
-		if e.CreatedBy != "" {
-			by := e.CreatedBy
-			rep.CreatedBy = &by
 		}
 		return rep
 	}))
@@ -732,7 +736,7 @@ func (s *Server) ListRepositoryCleanupRuleExceptions(w http.ResponseWriter, r *h
 		httpserver.Problem(w, r, err)
 		return
 	}
-	s.cleanupListExceptions(w, r, rule.ID)
+	s.cleanupListExceptions(w, r, rule)
 }
 
 // DeleteRepositoryCleanupRuleException implements DELETE …/cleanup-rules/{ruleKey}/exceptions/{exceptionId}.
@@ -846,7 +850,7 @@ func (s *Server) ListCleanupRuleExceptions(w http.ResponseWriter, r *http.Reques
 		httpserver.Problem(w, r, err)
 		return
 	}
-	s.cleanupListExceptions(w, r, rule.ID)
+	s.cleanupListExceptions(w, r, rule)
 }
 
 // DeleteCleanupRuleException implements DELETE /api/v1/cleanup-rules/{ruleKey}/exceptions/{exceptionId}.

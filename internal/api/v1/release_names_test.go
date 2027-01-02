@@ -258,6 +258,14 @@ func TestR_MAL_019_R_STOR_014_R_STOR_037_R_REPO_031_R_OPS_012_R_OPS_027_R_EP_016
 				cleanupStoredRule(cleanup.Rule{Key: "old", CreatedBy: "u-9", UpdatedBy: "u-9"}, false, names),
 				map[string]any{"key": "old", "createdBy": told("u-9"), "updatedBy": told("u-9")},
 			},
+			"a version kept against an instance-wide cleanup rule": {
+				cleanupException(cleanup.Rule{Key: "old"}, cleanup.Exception{Version: "1.0", CreatedBy: "u-9"}, names),
+				map[string]any{"version": "1.0", "createdBy": told("u-9")},
+			},
+			"a version kept against a repository's cleanup rule": {
+				cleanupException(cleanup.Rule{Key: "old", RepoID: 3}, cleanup.Exception{Version: "1.0", CreatedBy: "u-9"}, names),
+				map[string]any{"version": "1.0", "createdBy": "u-9"},
+			},
 			"a repository's cleanup rule": {
 				cleanupStoredRule(cleanup.Rule{Key: "old", RepoID: 3, CreatedBy: "u-9", UpdatedBy: "u-9"}, false, names),
 				map[string]any{"key": "old", "createdBy": "u-9", "updatedBy": "u-9"},

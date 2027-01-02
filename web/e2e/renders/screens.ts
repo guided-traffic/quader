@@ -267,7 +267,7 @@ import {
   valkeyModes,
 } from './server-texts';
 import { badgeWithoutBastionPages, crateFromRemote, deletedBastionToken, dockerHubStartCeilings, malwareDiskFull, rpmFromRemote } from './state-answers';
-import { downloadsButtonWalk, downloadsExpected, downloadsPanelFailedWalk, downloadsPanelRunningWalk, downloadsPanelWalk } from './upstream-downloads';
+import { downloadsButtonWalk, downloadsExpected, downloadsPanelFailedWalk, downloadsPanelRunningWalk, downloadsPanelUnnamedWalk, downloadsPanelWalk } from './upstream-downloads';
 import { failureExpected, failureNotices, failureStates } from './failures';
 import { loginLoadsWalk } from './login-loads';
 import { authSettingsKeysWalk, authSettingsLockedWalk, loginKeyWalk, registerKeyWalk } from './security-keys';
@@ -9347,7 +9347,9 @@ export const screens: readonly Screen[] = [
   // hidden, a refresh that failed and both sections empty; a plain user and a project's Owner get no button.
   { id: 'topbar-downloads', path: '/ui/projects', kinds: auditors, walk: downloadsButtonWalk },
   { id: 'topbar-downloads-admin-area', path: '/ui/admin/dashboard', kinds: admins, walk: downloadsButtonWalk },
-  { id: 'topbar-downloads-panel', path: '/ui/projects', kinds: auditors, walk: downloadsPanelWalk, expected: downloadsExpected, de: true },
+  { id: 'topbar-downloads-panel', path: '/ui/projects', kinds: admins, walk: downloadsPanelWalk, expected: downloadsExpected, de: true },
+  // An auditor reads who caused a download only where they manage the repository.
+  { id: 'topbar-downloads-panel-auditor', path: '/ui/projects', kinds: ['auditor'], walk: downloadsPanelUnnamedWalk },
   // The panel's failed downloads, each saying why in a sentence (R-UI-299).
   { id: 'upstream-downloads-panel-failed', path: '/ui/projects', kinds: ['admin'], walk: downloadsPanelFailedWalk, de: true },
   // The owner's model running in the panel (2026-12-21): its bar with the time left, a bar without a whole size, and the tooltips that
