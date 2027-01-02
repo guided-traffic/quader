@@ -239,7 +239,7 @@ async function answer(page: Page): Promise<() => Promise<void>> {
   const repository = (url: URL): boolean => url.pathname === '/api/v1/repositories';
   // The newest ROWS rows of a question, and the list ends there (no cursor: the app reads a short page with one on, R-API-010); the
   // strip counts the whole month. A page of 100 stood about 23,900 px high at 390 px, past the 16,000 px a picture keeps, and the
-  // layout checks of each such picture took 6 s (the timeout of run 47509819494).
+  // layout checks of each such picture took 6 s (a timeout in CI).
   await page.route(rows, (route) => {
     const q = new URL(route.request().url()).searchParams;
     const list: Schema<'AuditRow'>[] = chosen(events, q).slice(0, ROWS).map((event) => ({ event, group: null }));
@@ -318,7 +318,7 @@ const horizon = (page: Page, i: number) => page.locator('main .horizon button').
 
 /*
  * The walk of the owner's four questions (R-UI-037), in two screens that the parts of the renders (paths.ts) take apart: a state is three
- * widths, two schemes and their settles, and the nine in one screen ran out of a test's five minutes on a runner (run 47509819494). The
+ * widths, two schemes and their settles, and the nine in one screen ran out of a test's five minutes on a runner. The
  * controls by their place, not their words, so the German pass walks them too.
  */
 

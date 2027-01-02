@@ -70,7 +70,7 @@ func TestStartupErrors(t *testing.T) {
 	})
 	t.Run("R-HA-008 a wrong password behind a server that never answers is not a startup error: the verdict needs an answer", func(t *testing.T) {
 		// The server accepts the TCP connection and never says a word, so the first attempt ends at its deadline and cannot
-		// be answered, however fast the machine is (F-119, E0.12 in Test and Release 42885398204: the replica with the wrong
+		// be answered, however fast the machine is (E0.12 in CI: the replica with the wrong
 		// password reported reason "timeout" and became ready). A rejected credential is only seen when the server answers,
 		// so the client is degraded, has no startup error and no answer: the composition root holds the first readiness for
 		// valkey.startup_answer_timeout and then lets the replica become ready degraded (R-HA-008). The companion case above

@@ -272,8 +272,8 @@ func TestR_BAS_020_TheSharedRecordOfAnAnonymousRefusalNamesNoAddress(t *testing.
 // TestR_BAS_036_AStaleAnswerInMemoryDoesNotHideTheFreshOneAnotherReplicaShares: replica B keeps its own answers of
 // $FULL from an earlier request; after the period they are stale, replica A obtains them again and shares them. B, with
 // its address in the failed-authentication timeout, uses A's credential answer instead of refusing $FULL with
-// auth_timeout, and sends nothing to the main installation (R-BAS-034, R-BAS-036, Q-BAS-153; seen in the e2e run
-// 43698804297, where the last request of $FULL reached the replica that held the stale copy).
+// auth_timeout, and sends nothing to the main installation (R-BAS-034, R-BAS-036, Q-BAS-153; seen in the end-to-end tests,
+// where the last request of $FULL reached the replica that held the stale copy).
 func TestR_BAS_036_AStaleAnswerInMemoryDoesNotHideTheFreshOneAnotherReplicaShares(t *testing.T) {
 	clk := &testClock{t: epoch}
 	st := shared.NewLocal(1, clk.now)

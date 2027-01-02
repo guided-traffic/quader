@@ -158,8 +158,8 @@ func TestFillHook(t *testing.T) {
 		a, b := e.newReplica("a", replicaOpts{}), e.newReplica("b", replicaOpts{})
 		// A refusal writes no negative entry, so a request that arrives after its replica's flight ended fetches again: the upstream
 		// holds its answer until every request of the burst has looked the path up and found nothing, which each does right before it
-		// joins or leads a flight. A fixed delay of 700 ms let a request that a loaded host started late fetch a third time (Test and
-		// Release 45226379787: three GETs and three runs of the hook).
+		// joins or leads a flight. A fixed delay of 700 ms let a request that a loaded host started late fetch a third time (in
+		// CI: three GETs and three runs of the hook).
 		misses := func() float64 {
 			return a.metric("quader_remote_cache_lookups_total", "repo", "hook-refuse-2", "kind", "artifact", "result", "miss") +
 				b.metric("quader_remote_cache_lookups_total", "repo", "hook-refuse-2", "kind", "artifact", "result", "miss")

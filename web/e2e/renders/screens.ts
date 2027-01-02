@@ -2298,7 +2298,7 @@ async function* setupWalk(page: Page): AsyncGenerator<string> {
   yield 'yarn';
   // By its place, not its words: the German pass walks the page too (UI_RENDERS_LOCALE=de).
   // The choice is made once the fold has opened: while it opens, Playwright's scroll into view scrolls the fold's clipping box, which
-  // scrolls back as the fold grows and moved the radio away between the press and the release (CI run 46532611736).
+  // scrolls back as the fold grows and moved the radio away between the press and the release.
   const more = page.locator('main quader-disclosure.more-options button.inline-toggle');
   await more.click();
   await expect(more).toHaveAttribute('aria-expanded', 'true');
@@ -5602,7 +5602,7 @@ async function* registryCacheWalk(page: Page): AsyncGenerator<string> {
   await expect(row.locator('quader-job-progress progress')).toBeVisible();
   yield 'deleting';
   // The job's read stays answered while the screen is open, as in job-units.ts: quader-job-progress polls the running job, and a poll
-  // after an unroute reached the server, which knows no such job and answered 404 (CI run 49022972770). The run removes it once the
+  // after an unroute reached the server, which knows no such job and answered 404. The run removes it once the
   // screen is judged (endScreen of routes.ts).
   await page.unroute(item);
   await page.unroute(cache);
@@ -9603,7 +9603,7 @@ export const screens: readonly Screen[] = [
   { id: 'admin-audit-conan', path: `/ui/admin/audit?repository=${mainProject}%2F${conanNativeRepos.local}&action=artifact.deleted`, kinds: ['admin'], walk: auditConan, tables: 'quader-audit-log quader-data-table', de: true, only: narrowAndWide },
   // The search by person, token and address and the strip of the counts (R-UI-037, the owner's review of 2026-12-04), answered in the
   // browser: the day, the month, the search open, a steady month and a burst; then (-chips) a token, an address, a person and a /24 at
-  // 30 days and a token and a /24 at 24 hours. Two screens, which the parts of the renders take apart (run 47509819494). Under the admin
+  // 30 days and a token and a /24 at 24 hours. Two screens, which the parts of the renders take apart. Under the admin
   // area as the administrator and under Security audit as the auditor, the same screen.
   // A filter of the address the server does not take (R-UI-216, Q-UI-2585): its 422 in the sentence of a refused read.
   {

@@ -13,7 +13,7 @@ import (
 // on top of it as lib.sh layers it) turn the scheduled scrub off. A links case alters a stored object behind Quader's back and needs
 // the client to refuse it (R-STOR-071); the scrub fires at minute 7 of every hour (R-STOR-027), reads every copy not yet verified and
 // marked the altered one corrupt in the second between the overwrite and the pull, so that the client met Quader's refusal instead
-// (2026-12-21, run 50702623198).
+// (CI, 2026-12-21).
 func TestR_STOR_071_TheTestClustersRunNoScrubOnItsSchedule(t *testing.T) {
 	t.Parallel()
 	dev := filepath.Join("deploy", "dev")

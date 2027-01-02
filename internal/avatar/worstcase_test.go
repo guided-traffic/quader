@@ -497,8 +497,8 @@ const cpuBudget = time.Second
 const gateSamples = 7
 
 // TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline is the property behind DecodeTimeout: no image the checks
-// accept needs more than a fraction of it. The race detector slows a decoder beyond the bound of production (Test and Release
-// run 42409044656: 9.7 s for 1024 x 1024), so the per-change tier, which runs with it, judges nothing here. Without it each
+// accept needs more than a fraction of it. The race detector slows a decoder beyond the bound of production (in
+// CI: 9.7 s for 1024 x 1024), so the per-change tier, which runs with it, judges nothing here. Without it each
 // input is decoded without a deadline, so that a slow decode (a busy host) is a reading and not a refusal, and wall
 // and CPU time are logged. With QUADER_PERF_GATE=1 (the nightly performance run) each input is decoded gateSamples times and
 // the least CPU time must be inside cpuBudget. Only the CPU time is judged: the wall time of a decode on a shared runner is

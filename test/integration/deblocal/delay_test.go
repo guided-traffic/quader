@@ -148,7 +148,7 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 					mu.Unlock()
 					if a.Status != 201 {
 						// The replica's lines of this request say which wait ran out (a pooled connection, a retry of the database), so a
-						// recurrence of the 503 database_unavailable of nightly 42677190569 tells pool exhaustion from a database fault.
+						// recurrence of the 503 database_unavailable of a nightly tells pool exhaustion from a database fault.
 						t.Errorf("upload %s = %d %s; the lines of request %s on %s:\n%s", name, a.Status, a.Body, a.Header.Get("X-Request-Id"),
 							up.Name, linesOf(up.Logs.String(), a.Header.Get("X-Request-Id")))
 						return

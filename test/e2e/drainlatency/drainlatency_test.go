@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// testdata/nightly-1216-drain-b-packages.log is the log of the packages replica that e2e (drain-load-b) evicted in the nightly
-// 49678236850, from 03:42:09 to 03:42:10.6 (its readiness flip at 03:42:10.225), a request line keeping only time, level, msg,
+// testdata/nightly-1216-drain-b-packages.log is the log of the packages replica that e2e (drain-load-b) evicted in the nightly of 2026-12-16,
+// from 03:42:09 to 03:42:10.6 (its readiness flip at 03:42:10.225), a request line keeping only time, level, msg,
 // replica, role, log, listener, handler, status and duration_ms: nine client requests (five before the flip), an object-store
 // request of the replica's own ("log":"upstream") and the lines of the flip.
 

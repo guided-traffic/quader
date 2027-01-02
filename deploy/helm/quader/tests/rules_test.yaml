@@ -1166,7 +1166,7 @@ tests:
               description: "The loops that readiness and job ownership depend on (change-log poll, database check, registry heartbeat, job heartbeats) wait for the one control connection (Q-HA-20). If this goes on, the invalidation and database checks fail on every replica (R-OPS-046). Check the pooler endpoint of the control connection and the database latency."
       - {eval_time: 30m, alertname: QuaderDatabasePoolSaturated, exp_alerts: []}
 
-  # Q-OPS-425: the PostgreSQL switchovers of a node rotation (nightly 45393443385: four within two minutes). Of 80 acquisitions a
+  # Q-OPS-425: the PostgreSQL switchovers of a node rotation (a nightly: four within two minutes). Of 80 acquisitions a
   # minute, half waited 1 to 2.5 s in each of the minutes 10 to 12; the five-minute quantile is above 1 s from 10 to 15 minutes,
   # which fired the rule with `for: 5m` at 15 minutes. It stays silent throughout.
   - name: "QuaderControlConnectionWaits stays silent through the switchovers of a node rotation, whose waits end within three minutes"

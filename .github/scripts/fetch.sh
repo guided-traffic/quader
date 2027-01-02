@@ -10,7 +10,7 @@
 # (deploy/dev/e2e.sh, the Makefile's *-stub-image targets) run every fetch that is not an OS package through this script; the
 # OS packages go through apt-install.sh beside it, which knows what an ended update of the package indexes loses. The reason is
 # 2026-11-23, 11:45 to 12:30: the Ubuntu archive answered so slowly that the update of the package indexes in the build of the
-# APT clients image read one index for 25 minutes (Test and Release 45157748657, `e2e (deb)`), and the builds of the NuGet
+# APT clients image read one index for 25 minutes (`e2e (deb)`, 2026-11-23), and the builds of the NuGet
 # clients image in four legs of two pushes and seven legs of the
 # nightly ran into the step's limit of 30 minutes; none of those legs ran a test, and each said only "The action has timed out".
 # The idle timeouts of the tools (apt's 120 s, npm's fetch-timeout, pip's --timeout, curl's --speed-time) end a connection that

@@ -22,7 +22,7 @@ type negativeFixture struct {
 
 // newNegativeFixture is a store on the in-memory server whose calls wait for its answer as long as a starved host needs: what the
 // store writes and reads is the subject of its tests, not the command timeout (a call of 1 s timed out on a runner that carried three
-// runs at once, Test and Release 45227959384).
+// runs at once).
 func newNegativeFixture(t *testing.T) *negativeFixture {
 	t.Helper()
 	return newNegativeFixtureWith(t, func(*config.Valkey) {})
@@ -230,8 +230,8 @@ func TestNegativeStoreUnavailable(t *testing.T) {
 			fx.v.br.done(outcomeFailure)
 		}
 		// "At once" means without a round trip: no command for the key reaches the server, which answers every command, so a call
-		// that waited for it would have reached it. Wall-clock bounds measured the runner (72 ms under -race and coverage in Test
-		// and Release run 42250707219) and the load of the host.
+		// that waited for it would have reached it. Wall-clock bounds measured the runner (72 ms under -race and coverage in
+		// CI) and the load of the host.
 		key := negKeyName(7, testNegFlight)
 		before := fx.srv.keyCommands(key)
 		if _, _, err := fx.store.Lookup(t.Context(), 7, testNegFlight); !errors.Is(err, ErrUnavailable) {

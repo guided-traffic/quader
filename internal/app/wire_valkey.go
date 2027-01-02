@@ -65,7 +65,7 @@ type valkeyReporter interface {
 // reportValkey registers the valkey check of R-OPS-001. It reads the client's state every valkey.health_check_interval
 // and at once when the client turns available again: a check that waited for its interval would keep degraded up to
 // one more interval after the client recovered, on top of open_duration and the probe's interval, past R-HA-057's
-// bound (nightly 48331244665).
+// bound (the nightly of 2026-12-09).
 func reportValkey(h *health.Health, vk valkeyReporter, every time.Duration) {
 	h.AddReported("valkey", func(context.Context) error {
 		return valkeyCheck(vk.StartupError(), vk.Status())

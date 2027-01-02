@@ -12,7 +12,7 @@ import { isHeld } from './routes';
  *
  * The 400 ms pass by the test's clock, also while the page is starved and its look waits: a timer a chain of calls set between two of
  * them ran late, or was set late, after a look that found no call begun and none open, and the wait ended 5 calls before the chain did
- * (CI run 50170593259 in Firefox; requests.spec.ts starves its page twice). So a timer due soon, or overdue, holds the quiet's end, as
+ * (in Firefox on a runner; requests.spec.ts starves its page twice). So a timer due soon, or overdue, holds the quiet's end, as
  * it holds the frames' wait of `settleAct`; what it begins is waited for as any call.
  *
  * A running animation ends before the quiet begins, so what its end begins (a dialog that loads once it stands) falls into the quiet
@@ -20,8 +20,8 @@ import { isHeld } from './routes';
  * (requests.spec.ts).
  *
  * The first navigation loads the screen's code, which is no call of the API: on a busy runner 400 ms passed without a call between the
- * session's read and the screen's, and the run measured and pictured the first paint as the screen at 1,024 px (CI run 46312267845,
- * `loading-place` on the boot spinner, no tab pictured).
+ * session's read and the screen's, and the run measured and pictured the first paint as the screen at 1,024 px
+ * (`loading-place` on the boot spinner, no tab pictured).
  *
  * The pointer leaves the screen first, so that what leaving starts ends inside the waits: a tooltip under the pointer hides 100 ms
  * after it left. Moved last, the light picture raced that timer and was taken with the bubble open, at the window's first height (the
@@ -257,7 +257,7 @@ export async function resizeAndSettle(page: Page, size: { width: number; height:
   // What the event starts comes in it or in a frame after it, so the still frames come first. An animation that ran in them or still
   // runs is waited for, and the still frames again, so a call its end begins (its end event may come a frame after
   // its end) falls into them. Asked for before the frames, a fade the resize's event started was not running yet on a loaded runner,
-  // and its call began after the wait (CI run 49768271967; 3 of 30 under a CPU throttled twentyfold).
+  // and its call began after the wait (3 of 30 under a CPU throttled twentyfold).
   let still = await page.evaluate(stillFrames);
   for (let round = 1; round <= 5 && ((await page.evaluate(finished)) > 0 || still.ran); round++) still = await page.evaluate(stillFrames);
   const after = still.begun;

@@ -247,7 +247,7 @@ func TestAptInstallReadsTheIndexesOncePerJob(t *testing.T) {
 	}
 }
 
-// The hang of Test and Release 44384406557: the update stalls once on the Ubuntu archive. The bound ends it, a second update
+// The hang of 2026-11-18: the update stalls once on the Ubuntu archive. The bound ends it, a second update
 // runs and the install goes on; the warning names the host apt gave up on.
 func TestAptInstallAnUpdateThatHangsOnceIsReadAgain(t *testing.T) {
 	t.Parallel()
@@ -289,7 +289,7 @@ func TestAptInstallAnUpdateThatHangsTwiceFailsTheInstallFast(t *testing.T) {
 	}
 }
 
-// The failure of HA and Performance 44453781574 (nuget-ha), first half: one source is silent, apt gives it up inside the
+// The failure of the nightly of 2026-11-19 (nuget-ha), first half: one source is silent, apt gives it up inside the
 // bound and ends with exit 0 and the indexes of the other source. The script reads once more, on a new connection, and a
 // complete second update marks the indexes as read.
 func TestAptInstallAnUpdateWithoutEverySourceIsReadAgain(t *testing.T) {

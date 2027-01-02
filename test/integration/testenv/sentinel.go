@@ -78,7 +78,7 @@ func sentinelBounds(ctx context.Context, s valkey.Client, v Valkey) (SentinelBou
 // The last condition is the one the Sentinel that fails over cannot see. A Sentinel turns a replica that reports itself a primary back
 // into a replica once its reported role has not changed for four PUBLISH-PERIODs. One whose last look still found the replica the
 // primary it was before the previous failover sees no change at the promotion and acts at its next look, before the new configuration
-// reaches it, and the failover aborts after failover-timeout (run 47547099617, 2026-12-05: +convert-to-slave 0.6 s after the
+// reaches it, and the failover aborts after failover-timeout (a run of CI, 2026-12-05: +convert-to-slave 0.6 s after the
 // promotion). One that saw it as a replica sees the change and waits, and the new configuration reaches it within one PUBLISH-PERIOD.
 // within is SentinelBounds.Ready.
 func WaitFailoverReady(ctx context.Context, tb testing.TB, v Valkey, within time.Duration) string {

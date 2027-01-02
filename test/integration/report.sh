@@ -5,8 +5,8 @@
 #
 # prints a line per package that failed, with its failed tests, per package that started and never ended, with the test it was in
 # (the package a job was running when its time limit stopped it), and one line for the packages of the run that never started. A job
-# stopped by its limit shows only "cancelled", and a package red before the cut or cut in a red test would hide behind it (shard d of
-# Test and Release 49045599019: `vulnimage` cut in a test that waited out its timeout, `malware` red before it). With GITHUB_ACTIONS
+# stopped by its limit shows only "cancelled", and a package red before the cut or cut in a red test would hide behind it (one shard:
+# `vulnimage` cut in a test that waited out its timeout, `malware` red before it). With GITHUB_ACTIONS
 # set the lines are error annotations of the job as well. The exit code is 0: the test step's own status is the verdict.
 set -eu
 

@@ -50,7 +50,7 @@ func (f *stalledIndex) MaxWait() time.Duration { return f.maxWait }
 
 // TestR_API_090_AWaitForAnswersTheStateBeforeTheHandlerBound: a waitFor on a change no build publishes in time ends before the
 // request's handler bound (api.handler_timeout) and answers 200 with the state it reached, also when deb.index_wait_max is longer than
-// the bound; the CI run 49375386632 got 503 handler_timeout for a wait whose maximum equalled the bound (Q-DEB-167). Unit, about 0.3 s
+// the bound; CI got 503 handler_timeout for a wait whose maximum equalled the bound (Q-DEB-167). Unit, about 0.3 s
 // (one bound of 300 ms), no data.
 func TestR_API_090_AWaitForAnswersTheStateBeforeTheHandlerBound(t *testing.T) {
 	const bound = 300 * time.Millisecond

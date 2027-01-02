@@ -3,9 +3,9 @@
 #
 # Every step of the workflows that needs an OS package calls this script; no step runs apt-get itself (a test of
 # internal/tools/ciworkflows holds that). The reason is a package index that does not answer: apt-get waited on
-# archive.ubuntu.com for 19 minutes until GitHub cancelled the gating job `chart` at its limit (Test and Release 44384406557,
+# archive.ubuntu.com for 19 minutes until GitHub cancelled the gating job `chart` at its limit (Test and Release, 2026-11-18,
 # 2026-11-18), and a job that hangs cannot be re-run before it ends. The numbers below come from the green run before it
-# (44372205911, every job's log): docs/developer/releasing.md#os-packages-in-the-jobs has the measurements.
+# (every job's log): docs/developer/releasing.md#os-packages-in-the-jobs has the measurements.
 #
 #   1. A package that is installed already (dpkg-query) is skipped. When every package is installed the script ends at once and
 #      touches neither the network nor sudo, so on a runner image that carries the packages the step costs nothing.
@@ -18,7 +18,7 @@
 #      (a test server sending one byte every 5 s held apt-get update until the wall-clock bound ended it), so the wall-clock
 #      bound is the one that holds. The update may take 60 s, the download of the packages 90 s, the unpacking 120 s.
 #   4. The update has to end by itself wherever it can, because an update that the bound ends keeps nothing: the indexes of
-#      the sources that had answered are lost with it (HA and Performance 44453781574, nuget-ha: security.ubuntu.com was
+#      the sources that had answered are lost with it (the nightly of 2026-11-19, nuget-ha: security.ubuntu.com was
 #      silent during the first update and archive.ubuntu.com during the second, both were ended at 60 s, and the install
 #      found no index at all). apt gives up a silent source after 41 s per try with the 20 s above (measured there and in a
 #      container), so the update retries no request itself: it ends inside its bound, keeps the indexes of the sources that

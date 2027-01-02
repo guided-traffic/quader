@@ -276,7 +276,7 @@ func TestR_BAS_039_TheDrainSpoolsTheBufferDuringAnOutageAndAnotherReplicaDeliver
 	run(t, srv, logs)
 	// The buffer records once the link's watcher has passed the handshake's recordDownloads on. The link reports itself
 	// handshaken before its watchers run, so the test waited for Handshaken and added its events in between on a loaded
-	// runner: the buffer discarded them, the gauge stayed 0 and the wait of 20 s ran out (Test and Release 45211254958).
+	// runner: the buffer discarded them, the gauge stayed 0 and the wait of 20 s ran out.
 	waitRecording(t, srv)
 	// The outage begins before the events are added, so that no flush can deliver them before the drain: the
 	// reporter keeps what it cannot send (R-BAS-039), whenever its flush runs.

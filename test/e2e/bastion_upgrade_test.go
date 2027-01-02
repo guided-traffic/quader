@@ -251,8 +251,8 @@ func TestBastion_R_BAS_049_InterfaceMismatch(t *testing.T) {
 			}
 			in := loopInstall{start: time.Now()}
 			// The store below $HOME/.local too: a client that has the versions in its store installs them without a
-			// request, and then nothing keeps the Bastion's answers fresh (the loop's installs took 0 s in run
-			// 41714935482, and the grace-period install met expired answers).
+			// request, and then nothing keeps the Bastion's answers fresh (the loop's installs took 0 s in a run of CI,
+			// and the grace-period install met expired answers).
 			c.wipeAll(dir)
 			in.code = c.run(dir, c.frozenInstall()...).Code
 			in.end = time.Now()

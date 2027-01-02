@@ -35,7 +35,7 @@ type flightFixture struct {
 const fixtureCommandTimeout = time.Second
 
 // waitGuard ends a case whose Wait, extension or look never comes. It is no bound of R-ARCH-033: a case that claims a
-// time states it in the fixture's manualClock, so a slow runner only makes the case take longer (run 47511729847).
+// time states it in the fixture's manualClock, so a slow runner only makes the case take longer.
 const waitGuard = 30 * time.Second
 
 // newFlightFixture runs the lock's poll and extension and the server's expiry on a manualClock, fx.clk: nothing
@@ -650,7 +650,7 @@ func closedWithin(t *testing.T, what string, ch <-chan struct{}) {
 // that takes the lock (R-REPO-078 rule 1), or the last client of a flight leaves (R-REPO-026). The in-memory Valkey applies the SET
 // and holds its reply; the case ends the caller's context and then lets the reply go. Before Q-REPO-618 Acquire returned the
 // context's error at once and the key stayed with no hold to extend or release it, so every request for the flight waited until it
-// expired: 30 s with the default TTL, the wait of the Ollama remote's render seed in run 49729497454. The cases run on a manual clock
+// expired: 30 s with the default TTL, the wait of the Ollama remote's render seed in CI. The cases run on a manual clock
 // that does not move, so no expiry frees the flight here. A few milliseconds, no payload.
 func TestR_ARCH_033_ACallerThatLeavesWhileItTakesTheLockLeavesNoLock(t *testing.T) {
 	type acquired struct {
@@ -847,7 +847,7 @@ func expect(t *testing.T, ch <-chan waitResult, what string) waitResult {
 func TestFlightLockWait(t *testing.T) {
 	// The cases that state a time run on a manualClock: it moves only when the case moves it, so a waiter's poll and the
 	// key's expiry happen at the logical time the case names, and a runner that stalls the test (-race, coverage, a CPU
-	// limit) only makes it take longer (run 47511729847). A case on a frozen clock that returns proves that neither the
+	// limit) only makes it take longer. A case on a frozen clock that returns proves that neither the
 	// poll nor the expiry ended the wait.
 	t.Run("R-ARCH-033 a waiter returns the outcome the holder publishes, long before its poll", func(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)

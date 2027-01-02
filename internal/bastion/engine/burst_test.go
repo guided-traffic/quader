@@ -17,7 +17,7 @@ import (
 // costs one pass and not one per entry (Q-BAS-126, security finding B7). The 5 s of R-BAS-026 is a wall-clock target
 // of the reference environment: the page takes about 0.1 s natively, 0.65 s under -race with -coverpkg=./... and
 // about 1 s in the pinned image on 2 CPUs (a headroom of 5 to 50, not two orders of magnitude), and 5.5 s on a
-// runner that ran the packages of `make test` in parallel (run 41797860424). It is enforced with QUADER_PERF_GATE=1
+// runner that ran the packages of `make test` in parallel (a run of CI). It is enforced with QUADER_PERF_GATE=1
 // (`make test-performance`, Q-BAS-140). Per change the bound is relative to the load: the page may cost at most
 // maxPassesPerPage times one matching pass over the same answers measured right before it, and a per-entry pass
 // would cost a thousand of them.

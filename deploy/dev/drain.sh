@@ -17,12 +17,12 @@
 #                          Valkey data pods and three Sentinels ready, two ready instances, both pooler Deployments rolled out.
 #
 # The test picks a worker node that hosts an api, a packages and a worker pod and not the CloudNativePG primary:
-# CloudNativePG switches the primary over as soon as its node is cordoned (Test and Release run 42406831768). When only
+# CloudNativePG switches the primary over as soon as its node is cordoned. When only
 # the primary's node hosts all three, `failover.sh` moves the primary first (variant B). The drain evicts only the pods
 # of the quader release (--pod-selector): PostgreSQL, Valkey and the object store on the node keep running, as the
 # acceptance test of R-HA-059 has them on other nodes. The three workers cannot always offer such a node, and evicting
 # a PostgreSQL instance is not quader's drain: the synchronous standby of the profile (dataDurability preferred) that
-# stays on the node after a switchover holds every commit until CloudNativePG drops it, about 6 s in run 42402849059,
+# stays on the node after a switchover holds every commit until CloudNativePG drops it, about 6 s in CI,
 # long enough for uploads queued on one row lock to meet the lock timeout.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh

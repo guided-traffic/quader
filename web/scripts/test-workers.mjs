@@ -1,7 +1,7 @@
 // How many workers a Vitest run of the web workspace may start: the unit tests (`npm test`, `make web-test`, vitest.config.mts) and the
 // dialog states (`make ui-states`, vitest.states.config.mts). As many as the memory the run may use holds, never more than the cores
 // less one (Vitest's own default). Without a bound the unit tests start a worker per core, and with the pipeline's 8 a run reached the
-// small runner pod's 10 GiB and lost the job's runner (run 50418944804, 2026-12-19; docs/developer/build-and-test.md#the-web-tests-memory).
+// small runner pod's 10 GiB and lost the job's runner (a run of CI, 2026-12-19; docs/developer/build-and-test.md#the-web-tests-memory).
 import { existsSync, readFileSync } from 'node:fs';
 import { availableParallelism, totalmem } from 'node:os';
 import { dirname, join } from 'node:path';

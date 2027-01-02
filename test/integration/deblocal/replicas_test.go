@@ -87,7 +87,7 @@ func TestR_DEB_010_EveryReplicaHasItsOwnIndexBuilder(t *testing.T) {
 func TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas(t *testing.T) {
 	// The database's retry budget is the configuration's default of 30 s, not the stack's 3 s: about seventeen uploads per replica share
 	// its six pooled connections, and the wait for one ends with the budget (database_unavailable). Two of fifty uploads were refused so
-	// on a runner that carried three runs at once (Test and Release 45229955480); the index of the uploads is what this test holds, not
+	// on a runner that carried three runs at once; the index of the uploads is what this test holds, not
 	// how fast a starved host frees a connection.
 	// The fifty uploads are fifty first publishes into one repository and one suite: each holds the repository's claims version,
 	// the suite's change_seq and the waiting index and scan jobs from its pre-commit step to its commit (R-REPO-023, Q-ARCH-1118,

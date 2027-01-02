@@ -157,7 +157,7 @@ func TestReadPastTheBoundWithoutADatabase(t *testing.T) {
 
 	t.Run("R-HA-007 R-HA-058 R-ARCH-019 a read held in a pooler's queue past the bound during a switchover is run again and answers when the database is back", func(t *testing.T) {
 		// The pooler has no server for 600 ms (three bounds) from the read's first statement on: every query that arrives meanwhile, the
-		// probe's among them, waits until then, as PgBouncer's queue does while its server logins fail (nightly 47479778912, 8 s behind
+		// probe's among them, waits until then, as PgBouncer's queue does while its server logins fail (the nightly of 2026-12-05, 8 s behind
 		// the poolers).
 		back := sync.OnceValue(func() time.Time { return time.Now().Add(3 * bound) })
 		port, seen := queueBackend(t, func(string) time.Duration { return time.Until(back()) }, "SELECT n")

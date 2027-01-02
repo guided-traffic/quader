@@ -896,7 +896,7 @@ func (w *Worker) heartbeat() {
 // runCount counts the attempts that run; the channel idleCh returns is closed while none runs (R-ARCH-024). A sync.WaitGroup
 // cannot hold this count: a claim that was in flight when the drain began starts its job while Settle or Quiesce may be returning
 // from Wait, and a WaitGroup refuses an Add from zero during that return with a panic ("WaitGroup is reused before previous Wait
-// has returned", Test and Release 45300439644, area vulnimage).
+// has returned", CI, area vulnimage).
 type runCount struct {
 	mu   sync.Mutex
 	n    int

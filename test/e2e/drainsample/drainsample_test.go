@@ -12,8 +12,8 @@ import (
 
 // The files of testdata are the lines of drained pods' logs that the rule reads, from 2.6 s before the readiness flip to 20 s
 // after it, out of the CI artifacts (a request line keeps only time, log, listener and duration_ms, with their values):
-// push-37f452012-* of e2e (push) in Test and Release run 46312963994 (TestE14Drain), nightly-1129-drain-e-* of e2e (drain-load-e)
-// in the nightly 46251758976, push-d280e0d0b-api of e2e (push) in run 46327905382.
+// push-37f452012-* of e2e (push) of 2026-11-29 (TestE14Drain), nightly-1129-drain-e-* of e2e (drain-load-e)
+// in the nightly of that day, push-d280e0d0b-api of e2e (push).
 
 func readFile(t *testing.T, name string) string {
 	t.Helper()

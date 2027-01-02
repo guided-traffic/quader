@@ -241,7 +241,7 @@ func TestValkeyExampleACLRuleHasNoDenial(t *testing.T) {
 //
 // That the failover completes is Sentinel's work and a precondition here, waited for within bounds read from the Sentinels' settings
 // (testenv.SentinelBoundsOf): before each failover every Sentinel has seen the replica as one (testenv.WaitFailoverReady), and after
-// the switch the old primary is a replica and refuses writes (waitForDemoted). Run 47547099617 failed for want of the first: one
+// the switch the old primary is a replica and refuses writes (waitForDemoted). A run of CI failed for want of the first: one
 // Sentinel's last look still showed the demoted primary as the primary, it turned the promoted replica back 0.6 s after the promotion
 // (+convert-to-slave), and the failover aborted at its timeout (-failover-abort-slave-timeout).
 func TestValkeyClientFollowsASentinelFailover(t *testing.T) {

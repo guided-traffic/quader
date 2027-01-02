@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Which screens of `make ui-renders` a change shows, derived from the change (docs/developer/web-ui.md#which-screens-a-landing-renders,
 // hack/lander/README.md): the lander's gate renders those, in English and German, instead of a grep chosen by hand, which missed
-// screens twice (CI runs 48408451589 and 48451818771). Static, from the sources of the tree: nothing is rendered and nothing is read
+// screens twice. Static, from the sources of the tree: nothing is rendered and nothing is read
 // from an earlier run, so the derivation is the same on every machine and takes seconds.
 //
 //   node scripts/render-selection.mjs [--base <rev>] [--head <rev>] [--tree <dir>] [--budget <minutes>] [--out <dir>] [--json]

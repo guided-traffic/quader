@@ -175,7 +175,7 @@ func TestR_REPO_053_AFailureOfTheHeadStartIsLeftToTheSweep(t *testing.T) {
 // the pass stays with the files it stored and their count, and its next attempt makes the step again and completes it. Milliseconds.
 //
 // The pause waits until the read of index two is in progress: set earlier, the reader meets it before that read, and the read that
-// waits for the pause's end would then be the next attempt's, which no pause ends (unit run 50990511706 hung there).
+// waits for the pause's end would then be the next attempt's, which no pause ends (a unit run in CI hung there).
 func TestR_REPO_053_APassStoppedWhileItReadsItsIndexesKeepsWhatItStored(t *testing.T) {
 	g, l := indexRig(t, `{"concurrency":1}`)
 	l.names["one"] = []string{"a", "b"}

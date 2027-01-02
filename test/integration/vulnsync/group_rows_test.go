@@ -134,7 +134,7 @@ func TestR_VULN_028_TheGroupRowsRoundReadsTheIndexesOnly(t *testing.T) {
 	}
 }
 
-// TestR_VULN_028_TheGroupRowsRoundDoesNotDependOnTheStatistics is the failure of the nightly run 42177273488 (Q-VULN-94). The first
+// TestR_VULN_028_TheGroupRowsRoundDoesNotDependOnTheStatistics is the failure of a nightly (Q-VULN-94). The first
 // full import of an installation fills a table that no ANALYZE has seen (the autovacuum analyzes it a minute or more later), and
 // then the planner estimates `ecosystem = ...` at a share of the rows nothing supports. The statement of the closure's round used
 // to leave the order of its join to the planner, which made the table the outer side and tested every row against every name:

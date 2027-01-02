@@ -5,8 +5,8 @@ import { Response } from '@playwright/test';
  *
  * A quader that make ui-renders starts refuses every address but loopback (`UI_LOOPBACK_ONLY` of deploy/ui-dev/config.sh): a call of a
  * screen that no walk answers in the browser and that the server would pass on to a remote's upstream is answered at once with 502 and
- * the problem code `egress_denied`, instead of reading the public registry or waiting for it (`repository-npm-upstream-readme`, CI run
- * 50255785821: its lookup of lodash went to registry.npmjs.org). The tab Upstream expects a 502 of its calls (`upstreamExpected`), so
+ * the problem code `egress_denied`, instead of reading the public registry or waiting for it (`repository-npm-upstream-readme`, CI:
+ * its lookup of lodash went to registry.npmjs.org). The tab Upstream expects a 502 of its calls (`upstreamExpected`), so
  * the answer is told by its code, and the screen fails whatever it expects, naming the call; the egress check after the pass
  * (web/scripts/render-egress.mjs) names the upstream's address, also of a call the page did not see answered.
  */

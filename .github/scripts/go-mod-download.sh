@@ -3,7 +3,7 @@
 # Run in the repository root after the Go setup; .github/actions/go-modules calls it between the restore and the save of the
 # module cache (Q-ARCH-523, Q-ARCH-524).
 #
-# Why: in Test and Release 44511234820 (2026-11-19) the gating job `chart` downloaded 75 modules inside `make chart-test`; the
+# Why: on 2026-11-19 the gating job `chart` downloaded 75 modules inside `make chart-test`; the
 # download of one of them from proxy.golang.org sent nothing for 16 minutes until the proxy closed the connection, the job
 # reached its 20-minute limit and the release was skipped (F-156). go has no overall bound on a module fetch, and the restored
 # cache of actions/setup-go held only what the first job after a change of go.sum had needed.

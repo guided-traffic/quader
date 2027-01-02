@@ -27,7 +27,7 @@ func ms(d ...int) []time.Duration {
 }
 
 // R-ARCH-027 (P-13, Q-ARCH-1298): the checks of a push tell a stalled runner from a broken mechanism, which the tail alone does not.
-// Run 50533314769 measured R-CI-019 without Valkey as 12 trials whose slowest took 1.50288786 s against cluster.epoch_poll_interval
+// A run of CI measured R-CI-019 without Valkey as 12 trials whose slowest took 1.50288786 s against cluster.epoch_poll_interval
 // (500 ms) plus 1 s.
 func TestR_ARCH_027_TheChecksOfAPushTellAStallFromABrokenMechanism(t *testing.T) {
 	const poll, bound = 500 * time.Millisecond, 1500 * time.Millisecond

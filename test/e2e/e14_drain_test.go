@@ -182,8 +182,8 @@ func nodesHosting(t testing.TB, selectors ...string) map[string]bool {
 
 // drainNode picks the node of variant A (R-HA-059): it hosts an api, a packages and a main worker pod (not one of a
 // pool, whose queues exclude the probe jobs) and is not the PostgreSQL primary's node: CloudNativePG switches the primary
-// over as soon as its node is cordoned, which ends every connection and every job lease (Test and Release run
-// 42406831768). When the only node that hosts all three is the primary's, the primary is switched over first (variant B);
+// over as soon as its node is cordoned, which ends every connection and every job lease.
+// When the only node that hosts all three is the primary's, the primary is switched over first (variant B);
 // the standby that then stays on the node is not evicted, because drain.sh evicts only the release's pods.
 func drainNode(t *testing.T) string {
 	t.Helper()

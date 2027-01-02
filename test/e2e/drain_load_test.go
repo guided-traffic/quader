@@ -58,7 +58,7 @@ func drainUnderLoad(t *testing.T, kind string, v drainVariant, start func() drai
 	// Variant E's backup Job copies at 512 KiB/s, and each of its pods copies what is referenced when that pod starts (R-BAK-006). A base
 	// backup into the Job's target takes the installation first, the 1 GiB file of the download probes included (35 minutes at that
 	// rate); then 200 MiB of the Job's own go in. The first pod copies them in about 7 minutes, longer than its time to the eviction (the
-	// warm-up and the forcing of the extras: 2 min 42 s in run 44067104691), and the pod that replaces it copies what is left of them and
+	// warm-up and the forcing of the extras: 2 min 42 s in a run of CI), and the pod that replaces it copies what is left of them and
 	// what the load added, well inside the 15 minutes of verifyE.
 	// Without the base the replacement copied the 1 GiB file and never ended in time (Q-HA-301).
 	var opts []func(*variantDrain)

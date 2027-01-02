@@ -401,7 +401,7 @@ func sentinelPrimary() (string, bool) {
 // cleared before it ends: first until a Sentinel names a primary, then until no quader pod lists valkey among its
 // degraded checks. The poll only says when to measure. The interval itself is read from the records of the processes
 // (measure), because both ends of a polled reading are off: a Sentinel names the primary from its configuration before
-// the primary runs (in nightly 48331244665 at 15:35:06.2, while the primary's containers started at 15:35:08 to 09 and
+// the primary runs (in a nightly at 15:35:06.2, while the primary's containers started at 15:35:08 to 09 and
 // its replica had its first answer at 15:35:09.07; that reading of 16.1 s failed the bound of 15 s), and a poll over
 // every pod through the API server sees a replica's change up to one round early or late.
 type valkeyClearWatch struct {

@@ -316,7 +316,7 @@ export async function* jobsFailures(page: Page): AsyncGenerator<string> {
   ];
   failed[0]!.href = `/api/v1/system/jobs/${failed[0]!.id}`;
   // The failed jobs head the first page only, which stays a page long: the list reads its pages again while a job is active
-  // (R-UI-213), and the same jobs added to its second read too stood twice in it (CI run 46532639225, NG0955).
+  // (R-UI-213), and the same jobs added to its second read too stood twice in it (NG0955).
   await reloadWith<'JobList'>(page, '**/api/v1/system/jobs?**', (b, url) => {
     const items = b.items;
     if (url.searchParams.has('cursor')) return b;

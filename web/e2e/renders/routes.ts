@@ -58,7 +58,7 @@ function recorded(rt: Route, request: Request): Route {
  * `web/src/app/core/live-refresh.ts`), so such a read can arrive while the walk ends. Playwright's `unroute` does not wait for a
  * handler that runs: once the page's last route is gone, the server lets the request go on to the network at once, and the
  * handler's `route.fulfill` throws "Route is already handled!" into the test, which stopped `package-version-signature-gate-oci` at its
- * next width (Test and Release 45388064566, 2026-11-24). Here `unroute` marks the handlers it removes, waits for their calls in
+ * next width (2026-11-24). Here `unroute` marks the handlers it removes, waits for their calls in
  * flight, then removes them; a request that arrives in between is passed on (`route.fallback()`), as it would be after the removal.
  * `unrouteAll` marks every handler and then does what Playwright does with the walk's `behavior`.
  */
@@ -123,7 +123,7 @@ export function awaitAnswersOnUnroute(page: Page): void {
  *
  * `unrouteAll` followed by new routes leaves a gap of a few milliseconds per route added: a view that reads itself again (`live()`,
  * every 3 s while something on it runs) can send its read inside it, and the read goes on to the server, which asks the remote's real
- * upstream (the nightly's part 1 of 6, run 49678236850: `repository-npm-remote-upstream` asked registry.npmjs.org for
+ * upstream (part 1 of 6 of the nightly of 2026-12-16: `repository-npm-remote-upstream` asked registry.npmjs.org for
  * `gitlab-ai-provider`). Here the new routes are added first, which Playwright asks before the older ones; then the older ones are
  * stopped, their calls in flight are waited for, and they are removed. Without {@link awaitAnswersOnUnroute} the page is a plain one:
  * its routes are removed first, as before.

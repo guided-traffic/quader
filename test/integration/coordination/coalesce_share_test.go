@@ -22,8 +22,8 @@ import (
 
 // heldEnqueue enqueues in a transaction of the replica that stays open until release is closed; done carries the enqueue's result
 // once it returned (enqueued) and the transaction's end (done). committing is the moment the transaction's function returned and
-// its commit began: a run may start once the commit is visible, which is before InTx returns to the enqueuer (Test and Release
-// 49849598060 saw a run start 0.27 ms before that return), so a run that started after committing started after the enqueue
+// its commit began: a run may start once the commit is visible, which is before InTx returns to the enqueuer (CI
+// saw a run start 0.27 ms before that return), so a run that started after committing started after the enqueue
 // stopped being open.
 type heldEnqueue struct {
 	enqueued   chan jobs.Result
@@ -362,7 +362,7 @@ func TestR_ARCH_016_ACoalescedEnqueueSharesTheWaitingJob(t *testing.T) {
 // handler starts, as a coalesce one does, so the handler reads the commit it was enqueued for (Q-ARCH-1361). Only a run of the coalesce
 // mode waited before, and the scheduler wrote every task's job exclusive: an upload whose commit shared the waiting signature-verify of
 // the replica's first scheduler tick was read by a run that started before the commit, and its signature stayed pending until the
-// task's next slot (rpmlocal's TestR_RPM_030, Test and Release 50286953007). The worker claims nothing until the test makes it ready,
+// task's next slot (rpmlocal's TestR_RPM_030). The worker claims nothing until the test makes it ready,
 // so the enqueue meets the waiting job; the run's wait is seen as a statement that waits for the enqueue's backend.
 //
 // Integration, in process against the stack; one job row, about 1.5 s.

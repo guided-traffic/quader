@@ -504,7 +504,7 @@ $(GOCYCLO_BIN):
 	  mv "$$tmp/gocyclo" $@ && rmdir "$$tmp"
 
 # The one time limit of golangci-lint (make lint, make gosec); .golangci.yml sets none, and golangci-lint v2 has none by default.
-# On the CI runner make lint took 2.2 to 2.6 minutes (Test and Release 45113997417 to 45133371730); on a development machine at
+# On the CI runner make lint took 2.2 to 2.6 minutes (2026-11-23); on a development machine at
 # a load of 70 it passed the former limit of ten minutes. 20 minutes stays below the 25 of the lint job, so a run that hangs there
 # ends with golangci-lint's own message and not the runner's.
 LINT_TIMEOUT ?= 20m
@@ -734,12 +734,12 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 # profile of the unit tier, one line per block (merged with the integration profiles by `make coverage-report`).
 # Each test binary writes the blocks of the packages it links, not every block of the module (test/coverage/exec.sh).
 # The unit tier runs without the host's AWS configuration, as on the CI runner: a region or a credential from
-# ~/.aws or the shell made TestBackupCommands pass locally and fail in Test and Release run 42387599073.
+# ~/.aws or the shell made TestBackupCommands pass locally and fail in CI.
 UNIT_ENV := env -u AWS_REGION -u AWS_DEFAULT_REGION -u AWS_PROFILE -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY \
   -u AWS_SESSION_TOKEN AWS_CONFIG_FILE=/nonexistent AWS_SHARED_CREDENTIALS_FILE=/nonexistent AWS_EC2_METADATA_DISABLED=true
 # The time one unit test binary may take under the race detector and coverage. Go's default of 10 minutes ended
 # internal/api/v1, the slowest package by far: 476 to 487 s in the unit job in the morning of 2026-11-21, 585 s after the
-# signatures' second package, over 600 s with the image analyser's move (Test and Release 44930739304); the next slowest
+# signatures' second package, over 600 s with the image analyser's move (2026-11-21); the next slowest
 # (formattest, archtest, app) take 100 to 160 s. 20 minutes is twice what that package took in the morning and stays below
 # the job's own limit of 30, whose whole run took 11.9 to 14.1 minutes that day: setup and the build take about 3 minutes
 # before the first package ends and the uploads seconds after the last, so a package that hangs is ended by this bound with its
@@ -765,7 +765,7 @@ test-kit-bounds: ## The conformance kit without the race detector and with the b
 
 # The unit run before a push: the packages of `make test` with the environment a runner has (UNIT_ENV), without the race
 # detector and the coverage, so it takes minutes, not the unit job's quarter of an hour. A plain `go test` reads the host's
-# AWS configuration and can pass where CI fails (TestBackupCommands, run 42387599073; the offline tool's tests, 7dd5646b3).
+# AWS configuration and can pass where CI fails (TestBackupCommands; the offline tool's tests, 7dd5646b3).
 .PHONY: unit
 unit: ## The unit tests as a runner runs them, without the race detector and the coverage (before a push): PKGS, UNIT_ENV, UNIT_TIMEOUT
 	$(UNIT_ENV) go test -count=1 -timeout $(UNIT_TIMEOUT) $(PKGS)

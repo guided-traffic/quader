@@ -18,7 +18,7 @@ package e2e
 // on a pod (its answer comes at the end), so four upload probes run and the cuts that happen are judged. They are four clients, each
 // with a service account of its own: one caller's uploads hold at most its share of a replica's spool (storage.md R-STOR-004, H-14),
 // 1 GiB in the profiles (a 2 GiB budget, the share raised to upload.max_size), so three 400 MiB probes of one caller that the edge put
-// on one replica were refused with 503 before their body (run 47813066560, variants A, B, C and E).
+// on one replica were refused with 503 before their body (a run of CI, variants A, B, C and E).
 //
 // Both download probes start with the load and take about 512 s; the drain is the third to fifth minute of the load and the test
 // waits for the probes to finish after the load stops. The upload probes start right before the fault and last 200 s at 2 MiB/s, so

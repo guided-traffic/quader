@@ -199,7 +199,7 @@ func TestE12Valkey(t *testing.T) {
 // inconclusiveValkey are the reasons a replica reports for a Valkey it could not reach. A rejected credential or an unknown
 // primary name is only seen when a Sentinel or Valkey answers, and a replica holds its first readiness for that answer for
 // valkey.startup_answer_timeout (30 s, R-HA-008). A replica whose attempts ran into their deadline for longer than that on a
-// starved node (F-119; Test and Release 42885398204, before the wait existed: reason "timeout", ready after 29 s) is therefore
+// starved node (reason "timeout", ready after 29 s without the wait) is therefore
 // ready by the specification, and the replica says nothing about the misconfiguration it was started with.
 var inconclusiveValkey = []string{"timeout", "connecting", "no_sentinel"}
 

@@ -28,14 +28,14 @@ import (
 // held 1.4 MB each until 2026-12-01) and the scrape's own. The heap in use read once,
 // which this test read before 2026-12-01, also holds the garbage and the free
 // slots of the moment: on Linux the same held state read 605 to 663 KiB per
-// download, where the lowest live reading was 624 to 630, and run 46608362064
+// download, where the lowest live reading was 624 to 630, and a run of CI
 // failed at 705 (Q-ARCH-1072). GOGC=1 lets the scrapes complete cycles quickly.
 func TestHeldDownloadCost(t *testing.T) {
 	in := newInstall(t)
 	const n = 100
 	// A download is held only while the replica's write waits for the client. The client reads through a 4 KiB receive
 	// buffer, but the replica's send buffer on a loopback connection takes a whole 1 MiB file on Linux (autotuned up to
-	// tcp_wmem's 4 MiB; Test and Release run 42146436982 held 0 of 100 at 1 MiB, run 42387599073 0 of 100 at 2 MiB), so
+	// tcp_wmem's 4 MiB; CI held 0 of 100 at 1 MiB and 0 of 100 at 2 MiB), so
 	// every size is above that maximum.
 	for _, size := range []int{5 << 20, 8 << 20} {
 		name := fmt.Sprintf("f%d.bin", size)

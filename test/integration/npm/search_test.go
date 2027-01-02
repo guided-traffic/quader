@@ -192,7 +192,7 @@ func TestR_NPM_037_TheSearchFindsWhatTheRepositoryKeepsAndWhatTheCallerMayRead(t
 	t.Run("a word the database's parser splits is found by itself and by a prefix, and only its last part is a prefix", func(t *testing.T) {
 		r := r.at(t)
 		// Q-NPM-115: the vector holds 00e3f8 as 00e3 and f8 (a number in scientific notation, then a word), so the question goes through
-		// the same parser. The words of CI's run 49484564083, through the virtual repository. Q-NPM-124: the parts of a question's word
+		// the same parser. The words of a run of CI, through the virtual repository. Q-NPM-124: the parts of a question's word
 		// are a phrase whose last part alone is a prefix, so 1e5x (1e5 and x) finds 1e5xylo and not 1e55 xylophone.
 		r.publishTo(rep, rLocal, r.tokA, pkg{Name: "e2e-npm12-00e3f8-plain"})
 		r.publishTo(rep, rLocal, r.tokA, pkg{Name: "e2e-npm12-1e5xylo"})

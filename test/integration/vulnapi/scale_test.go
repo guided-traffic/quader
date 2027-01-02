@@ -22,7 +22,7 @@ import (
 // administrator's page by the sort's index (Q-VULN-68), and no subplan of either runs once per row it passes. The time is a target of the reference environment, enforced with the switch of
 // testenv.PerfGate (Q-ARCH-1394), as the median of five requests: 300 ms for the administrator (V-7 of R-VULN-028), one second for
 // the pattern grant. On a loaded runner a median says nothing about the page (327 ms at a load average of 37, 1.04 s against
-// one second in Test and Release 49161822172); a statement that reads the table reads it under any load.
+// one second in CI); a statement that reads the table reads it under any load.
 func TestR_VULN_020_TheFirstPageAtScale(t *testing.T) {
 	e := newEnv(t)
 	build := e.st.DropIndexes("vuln_finding_text_trgm") // written row by row, it would take most of the seed's time
@@ -187,8 +187,8 @@ func TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun(t *testing.T) 
 	// The page costs two statements in two transactions, the pair read and the page (Q-VULN-77, Q-VULN-81), besides the withheld read
 	// below; another one, or the triples instead of the pairs, is the regression that would move V-7b before any runner's load does.
 	// The authentication stage reloads the caller's token, principal and groups when its caches pass their safety TTL
-	// (auth.tokens.cache_ttl, 15 s); a run slower than that meets the reload in one of its requests (Test and Release
-	// 43007020170: request 50 at a median of 196 ms). Those loads are the stage's, not the page's, so they are left out.
+	// (auth.tokens.cache_ttl, 15 s); a run slower than that meets the reload in one of its requests (CI:
+	// request 50 at a median of 196 ms). Those loads are the stage's, not the page's, so they are left out.
 	// A caller who reads a remote and does not decide on it reads, in a transaction of its own, what a request's examination withholds
 	// from it (the open entries and the examination rows of its remotes, Q-VULN-374); an empty answer reads nothing more.
 	const wantCost = "[VulnScopePackages] [DeliveryRequestsPendingNames, DeliveryRequestsExamined] [VulnFindingsList]"

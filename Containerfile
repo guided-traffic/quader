@@ -85,7 +85,7 @@ ARG GO_BUILD_WORKERS=8
 ENV GOMAXPROCS=${GO_BUILD_WORKERS}
 WORKDIR /src
 COPY go.mod go.sum ./
-# A module proxy that closes one connection (release v0.305.0, run 49448979550: proxy.golang.org sent GOAWAY while go-rpmdb was
+# A module proxy that closes one connection (release v0.305.0: proxy.golang.org sent GOAWAY while go-rpmdb was
 # read) fails a release that a second try passes: the download is tried three times, ten seconds apart.
 RUN for _ in 1 2 3; do go mod download && exit 0; sleep 10; done; exit 1
 COPY . .

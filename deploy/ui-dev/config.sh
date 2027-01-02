@@ -163,7 +163,7 @@ auth:
     auto_redirect: false
   # A session through the provider lasts 8 h idle and 24 h absolute instead of 1 h and 12 h. make ui-renders signs its kinds of
   # user in once, in its setup, and the auditor's screens come last: in a run longer than an hour its session had ended unused, and
-  # every auditor screen answered 401 (Test and Release 45378983191 and 45383627038, 2026-11-24).
+  # every auditor screen answered 401 (2026-11-24).
   # A sign-in counts as recent for as long as its session lasts, so what asks for a recent one (a link shown again, R-AUTH-011) answers
   # late in a pass as it does at its start. The local administrator's session follows the same key.
   sessions:

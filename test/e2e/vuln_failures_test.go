@@ -471,7 +471,7 @@ func TestVulnLong_R_VULN_004_FullSyncWorkerKilledMidRun(t *testing.T) {
 		t.Fatalf("the job is not running on %s any more before the kill: %+v", first.replica, cur)
 	}
 	// A deleted pod is not a killed worker: even `--grace-period=0 --force` has the kubelet send SIGTERM, the worker drains and
-	// releases the job (attempt unchanged), and another worker completes it (run 42571414393 and a local run showed exactly that:
+	// releases the job (attempt unchanged), and another worker completes it (CI on 2026-11-09 and a local run showed exactly that:
 	// succeeded, attempt 1). The container runtime's SIGKILL is the crash: nothing is released, the lease runs out.
 	killed := time.Now()
 	sigkill(t, pod{Name: first.replica, Node: strings.TrimSpace(kn(t, "get", "pod", first.replica, "-o", "jsonpath={.spec.nodeName}"))})

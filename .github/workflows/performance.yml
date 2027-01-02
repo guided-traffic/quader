@@ -212,7 +212,7 @@ jobs:
 
   # The clients images of the night's legs (Q-ARCH-638), one row per set and runner kind, built at most once per run and loaded by
   # every leg that needs them, which builds a set only when the cache has lost it since (Q-ARCH-1529). On a hit a row only looks its
-  # key up (about a minute of a runner); on a miss it builds the set once, every fetch bounded and retried, and saves the tar. The reason: on 2026-11-23 (45158700734) eight
+  # key up (about a minute of a runner); on a miss it builds the set once, every fetch bounded and retried, and saves the tar. The reason: on 2026-11-23 eight
   # legs of this workflow built the same NuGet image side by side against a slow Ubuntu archive, and seven ran into the step's limit
   # of 30 minutes without a test. Two runner kinds: `self-hosted` for the legs on `large` (the same runner image), `ubuntu-24.04` for
   # the GitHub-hosted legs; both have zstd on PATH (the self-hosted runners in their image, Q-ARCH-1061), so the second row
@@ -2053,7 +2053,7 @@ jobs:
 
   # The Terraform set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (130 minutes,
   # against 151 of lane 3 and 260 of lane 1; Q-ARCH-545): after e2e-drain-pooler, whatever its result. Its minutes in nightlyMinutes are measured
-  # in the nightly 49350391071.
+  # in the nightly of 2026-12-14.
   format-terraform:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, e2e-drain-pooler]
@@ -2077,7 +2077,7 @@ jobs:
 
   # The Hugging Face set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (141
   # minutes, against 151 of lane 3 and 260 of lane 1; Q-ARCH-545): after format-terraform, whatever its result. Its minutes in
-  # nightlyMinutes are measured in the nightly 49350391071.
+  # nightlyMinutes are measured in the nightly of 2026-12-14.
   format-huggingface:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-terraform]
@@ -2101,7 +2101,7 @@ jobs:
 
   # The Ollama set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (150 minutes,
   # against 151 of lane 3 and 260 of lane 1; Q-ARCH-545): after format-huggingface, whatever its result. Its minutes in nightlyMinutes are
-  # measured in the nightly 49350391071.
+  # measured in the nightly of 2026-12-14.
   format-ollama:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-huggingface]
@@ -2149,7 +2149,7 @@ jobs:
   # >>> PY-9 format-pypi
   # The PyPI set of Test and Release in the nightly (above). Lane 3 (Q-ARCH-431), the lane that ended first when the set came (151 minutes,
   # against 159 of lane 2 and 260 of lane 1; Q-ARCH-545): after format-npm, whatever its result. Its minutes in nightlyMinutes are
-  # measured in the nightly 49350391071.
+  # measured in the nightly of 2026-12-14.
   format-pypi:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-npm]
@@ -2176,7 +2176,7 @@ jobs:
   # The Helm set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (159 minutes,
   # against 160 of lane 3 and 260 of lane 1; Q-ARCH-545): after format-ollama, whatever its result. It loads no clients image: helm is the
   # runner's and its push plugin a download of its pin. Its minutes in nightlyMinutes are measured in the nightly
-  # 49350391071.
+  # of 2026-12-14.
   format-helm:
     name: e2e (${{ matrix.set }})
     needs: [image, format-ollama]
@@ -2201,7 +2201,7 @@ jobs:
   # >>> GO-10 format-go
   # The Go set of Test and Release in the nightly (above). Lane 3 (Q-ARCH-431), the lane that ended first when the set came (160 minutes,
   # against 168 of lane 2 and 260 of lane 1; Q-ARCH-545): after format-pypi, whatever its result. It loads no clients image: the go command
-  # is the runner's, of go.mod. Its minutes in nightlyMinutes are measured in the nightly 49350391071.
+  # is the runner's, of go.mod. Its minutes in nightlyMinutes are measured in the nightly of 2026-12-14.
   format-go:
     name: e2e (${{ matrix.set }})
     needs: [image, format-pypi]
@@ -2346,7 +2346,7 @@ jobs:
   # >>> MVN-11 format-maven
   # The Maven set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431), the lane that ended first when the set came (168 minutes,
   # against 169 of lane 3 and 260 of lane 1; Q-ARCH-545): after format-helm, whatever its result. Its minutes in nightlyMinutes are
-  # measured in the nightly 49350391071, and a minute more for sbt's case (SBT-5) until a nightly measures them again.
+  # measured in the nightly of 2026-12-14, and a minute more for sbt's case (SBT-5) until a nightly measures them again.
   format-maven:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-helm]
@@ -2583,7 +2583,7 @@ jobs:
   # >>> VSX-10 format-vsx
   # The VS Code extension set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431; Q-ARCH-545), the lane that ended first when the
   # set came (216 minutes with format-conan, against 225 of lane 3 and 260 of lane 1): after format-conan, whatever its result. Its minutes
-  # in nightlyMinutes are measured in the dispatch 51134052561.
+  # in nightlyMinutes are measured in the dispatch of 2026-12-22.
   format-vsx:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-conan]
@@ -2609,7 +2609,7 @@ jobs:
   # >>> HEX-13 format-hex
   # The Hex set of Test and Release in the nightly (above). Lane 2 (Q-ARCH-431; Q-ARCH-545), one of the two lanes that ended first when the
   # set came (225 minutes with format-vsx, as lane 3 with format-cran, against 260 of lane 1): after format-vsx, whatever its result. Its
-  # minutes in nightlyMinutes are measured in the dispatch 51134052561.
+  # minutes in nightlyMinutes are measured in the dispatch of 2026-12-22.
   format-hex:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, format-vsx]

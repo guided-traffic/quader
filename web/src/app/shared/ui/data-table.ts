@@ -560,7 +560,7 @@ export class DataTable<K extends string = string> {
     // A web font that arrives late changes every column's width, and the width of the room does not change with it: every font that
     // finishes loading measures again, also one whose load began after the table was drawn. The icons' font, late, left a header's
     // icons as their names in the fallback font, and the widths the table set for that header stayed (a column of 75 px too many
-    // beside a project's name in two lines, `namespace-oci-deep` at 1,024 px, Test and Release 49082680793).
+    // beside a project's name in two lines, `namespace-oci-deep` at 1,024 px).
     const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
     void fonts?.ready.then(again);
     fonts?.addEventListener?.('loadingdone', again);
@@ -853,7 +853,7 @@ export class DataTable<K extends string = string> {
     // of its own: the browser gives it the table's rest whatever room the table has when it is laid out. A rest counted in px from the
     // room at the moment of the share went stale where the room changed and no share reached the table again: the browser spread the
     // 15 px of a scrollbar gone over every column of one list, and its Connection stood 3 px right of the other list's (Settings ›
-    // Storage at 1,440 px, CI runs 46723817100, 46729178549, 46731751632).
+    // Storage at 1,440 px).
     const last = shared ? shared.reduce((at, w, i) => (w > 0 ? i : at), -1) : -1;
     heads.forEach((th, i) => {
       const w = shared?.[i] ?? 0;

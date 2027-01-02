@@ -14,7 +14,7 @@ import (
 )
 
 // An artifact upload ends a job red when GitHub's artifact service drops the connection, even after every test of the job passed:
-// run 50673394172's e2e (access-long) passed its 76 tests and failed on "Failed to FinalizeArtifact: Unable to make request:
+// an e2e (access-long) passed its 76 tests and failed on "Failed to FinalizeArtifact: Unable to make request:
 // ECONNRESET" (2026-12-20). An upload that only keeps logs, pictures or a cluster's state for a person to read later must not fail its
 // job, so it carries continue-on-error. An upload whose artifact a later step reads (a test report, a coverage profile, an image, the
 // coverage record) stays strict: without it the reader would decide on missing data and say nothing.

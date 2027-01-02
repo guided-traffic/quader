@@ -82,7 +82,7 @@ const resizing = `<!doctype html><title>resizing</title><script>
 /**
  * A page whose resize starts a fade of 300 ms two frames after its event, as a panel a layout observer slides in does, and whose end
  * begins a call answered after 200 ms: the document stands still while it fades. The fade starts after the resize has returned, as the
- * resize's event itself did on a loaded runner (CI run 49768271967).
+ * resize's event itself did on a loaded runner.
  */
 const fading = `<!doctype html><title>fading</title>
 <style>.fade { animation: fade 300ms linear; } @keyframes fade { from { opacity: 0; } to { opacity: 1; } }</style>
@@ -503,7 +503,7 @@ test('settle waits for every call of a chain, also one answered between two of i
 
 // A timer a chain sets between two calls is due within settle's quiet, but a starved page runs it late: the look that waited for the
 // page found no call begun and none open, and the quiet had passed by the test's clock. A timer due within SOON_MS holds the quiet's
-// end (CI run 50170593259 in Firefox: 15 of 20 calls of the chain above had run).
+// end (Firefox on a runner: 15 of 20 calls of the chain above had run).
 test('settle waits for a timer of a chain that a starved page runs late', async ({ context }) => {
   const page = await watchedPage(context);
   await page.goto(`${base}/load/starved`);
@@ -596,7 +596,7 @@ test('a load on a page that does not watch its calls waits as settle does', asyn
 
 // A walk that changes its answers in the browser puts the new ones in place of the old ones with no moment between (replaceRoutes of
 // routes.ts, Q-UI-2176): a read of the npm remote's tab inside such a moment went on to the server, which asked registry.npmjs.org
-// (the nightly's part 1 of 6, run 49678236850). Here the context's route stands for the server, and the page reads while the walk adds
+// (part 1 of 6 of the nightly of 2026-12-16). Here the context's route stands for the server, and the page reads while the walk adds
 // its routes: the read the view's refresh would send in that moment.
 test('R-UI-213 answers replaced in the browser leave no moment in which a read of the page goes on to the server', async ({ context }) => {
   const page = await context.newPage();

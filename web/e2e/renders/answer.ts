@@ -6,7 +6,7 @@ import type { components } from '../../src/app/api/generated/schema';
  * produce answers a call of the API with a body of its own; that body is written against the schema the API names for the answer
  * (`api/openapi.yaml`, generated into `src/app/api/generated/schema.d.ts`), so a member the API made required, a renamed one or a value
  * of the wrong type fails `npm run lint` (its `tsc -p e2e/tsconfig.json`) naming the member, where it used to fail one leg of the
- * layout checks with a TypeError of the page (`failure-ci-claim-tester`, CI run 48408451589, 2026-12-09).
+ * layout checks with a TypeError of the page (`failure-ci-claim-tester`, CI, 2026-12-09).
  *
  * Every JSON answer of a render goes through `answer`, `amend` or `problem`, or `answerAs` and `amendAs` for a read the API's document
  * does not describe; `npm run lint` fails a `route.fulfill` with a body anywhere else under `e2e/renders/`

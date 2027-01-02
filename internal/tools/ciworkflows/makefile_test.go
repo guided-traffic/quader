@@ -124,7 +124,7 @@ func lintWaitMatchesOnlyTheLinter(t *testing.T, target, out string) {
 
 // The unit run before a push (make unit; G2-19 of the triage of 2026-11-23): the packages of make test, the environment a runner
 // has, no race detector and no coverage. A plain go test read the host's AWS configuration and passed where CI failed
-// (TestBackupCommands, run 42387599073), so the environment is the one definition make test uses, not a copy.
+// (TestBackupCommands), so the environment is the one definition make test uses, not a copy.
 func TestTheUnitTargetRunsWithTheRunnersEnvironment(t *testing.T) {
 	t.Parallel()
 	unit := goTestLine(makeDryRun(t, "unit", "PKGS=ciworkflows-pkgs"))

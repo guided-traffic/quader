@@ -15,7 +15,7 @@ import (
 // and Helm applies every --set-json, then every --set, then every --set-string, whatever their order on the command line. A
 // `--set image.tag=iface` among a script's extra arguments therefore lost to the script's own `--set-string image.tag=dev`: the
 // interface-mismatch scenario's main installation kept the checkout's image and TestBastion_R_BAS_049_InterfaceMismatch waited six
-// minutes for a mismatch that could not come (Test and Release 45187733127 and 45191858474). The scripts run here in a copy of
+// minutes for a mismatch that could not come (2026-11-23). The scripts run here in a copy of
 // deploy/dev with docker, kind, kubectl and helm stubbed, without a cluster or the network.
 
 // devImageStubs record every call in STUB_LOG and fail with 97 while STUB_FAIL is set. docker image inspect prints an ID made of the

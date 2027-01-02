@@ -105,7 +105,7 @@ k wait --for=condition=Ready nodes --all --timeout=180s >/dev/null || die "the k
 
 # The nodes pull the profile's dependencies themselves (the operators' images are on Docker Hub), and without a credential those
 # pulls count against Docker Hub's limit of the host's public address, which others on that address can use up: a leg then ends
-# at "Deployment ... not ready" with ImagePullBackOff and "429 Too Many Requests" (Test and Release 45559612705, e2e (push)).
+# at "Deployment ... not ready" with ImagePullBackOff and "429 Too Many Requests".
 # The nodes' kubelets get one Docker Hub entry from the first of two sources (Q-ARCH-1068): the host's Docker where it is logged in to
 # Docker Hub with a stored secret (CI's login step), else the account of the profile's file above, which a Mac needs, whose Docker keeps
 # its secret in a credential store and none in the file. The entry goes from the program that builds it through a pipe into the node,
@@ -471,8 +471,8 @@ else
   # loaded. No other profile starts a scanner pod or loads the image.
   # The pin names a multi-platform index. Docker's containerd image store (the CI runner's Docker 29) keeps the index with the
   # host's platform alone, `docker save` writes the index, and `kind load docker-image` imports with `ctr ... --all-platforms`,
-  # which fails on the first platform the archive lacks ("ctr: content digest ...: not found", nightlies 45008950010 and
-  # 45393443385). So the image of the nodes' platform is saved by itself, its manifest the archive's target, and loaded as an archive.
+  # which fails on the first platform the archive lacks ("ctr: content digest ...: not found").
+  # So the image of the nodes' platform is saved by itself, its manifest the archive's target, and loaded as an archive.
   # ClamAV's image is not loaded as it is: the test image test/e2e/clamav adds, on top of the pin, the clamd that reads the end-to-end
   # case's containers, which ClamAV did not sign (Q-MAL-82); its build takes seconds and fetches nothing but the pin.
   if [ "$PROFILE" = "vuln" ]; then

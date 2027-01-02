@@ -200,7 +200,7 @@ func TestE1_01Login(t *testing.T) {
 		t.Cleanup(restore)
 		kn(t, "set", "env", "deployment/quader-api", "QUADER_AUTH_BREAK_GLASS_ENABLED=false")
 		// Right after `set env` the old pods are still the ready ones, so the settled check alone passes before the
-		// rollout has replaced a single pod (access-long of Test and Release 43007020170: all nine attempts 204).
+		// rollout has replaced a single pod (all nine attempts 204).
 		kn(t, "rollout", "status", "deployment/quader-api", "--timeout=5m")
 		waitServingSettled(t)
 

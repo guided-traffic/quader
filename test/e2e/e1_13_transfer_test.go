@@ -43,7 +43,7 @@ func dataDir() string { return filepath.Join(filepath.Dir(filepath.Clean(cfg.out
 
 // storeNonce identifies the object store instance (the UID of its pod). Content is stored once per SHA-256 and the
 // metadata says a blob exists whether or not the object store still holds it, so bytes uploaded to an earlier store
-// instance would be "deduplicated" onto objects a restarted store (an emptyDir) has lost: the file would then answer
+// instance would be "deduplicated" onto objects that store has lost: the file would then answer
 // 503 content_unavailable. The test content therefore depends on the store instance.
 func storeNonce(t testing.TB) string {
 	t.Helper()

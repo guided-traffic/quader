@@ -454,7 +454,7 @@ func startNPMLoad(t *testing.T, h *npmHAFixture, name string, o npmLoadOpts) *np
 // touchStop creates the file that ends a loop, trying again when the API server does not answer. A test that fails because
 // the control plane was slow must still stop its loops: the next scenario mints new tokens and revokes these, and a loop that
 // runs on with a revoked token meets 401 over and over, which trips the rate limit of rejected credentials for the address of
-// its pod and fails the commands of the loops that share the pod (R-API-016; seen in the NuGet scenarios, e2e.md finding 2).
+// its pod and fails the commands of the loops that share the pod (R-API-016).
 func touchStop(pod, path string) {
 	for range 6 {
 		if _, err := kubectl("-n", cfg.namespace, "exec", pod, "--", "touch", path); err == nil {

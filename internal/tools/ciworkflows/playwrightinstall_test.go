@@ -92,7 +92,7 @@ func TestPlaywrightInstallAFailedInstallFailsTheStep(t *testing.T) {
 	}
 }
 
-// An install with the libraries that fails once (an Ubuntu mirror in the middle of its sync, Test and Release 49849598060) runs
+// An install with the libraries that fails once (an Ubuntu mirror in the middle of its sync) runs
 // once more and the step passes.
 func TestPlaywrightInstallRetriesTheInstallWithTheLibrariesOnce(t *testing.T) {
 	t.Parallel()

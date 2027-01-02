@@ -13,7 +13,7 @@
 # lookup of the cache and on a miss `build` and the save, and in every leg the restore and `load`. No workflow step builds a clients
 # image another way (tests of internal/tools/ciworkflows).
 #
-# Why: each build installs OS packages and tools from hosts outside. In Test and Release 44519652288 (2026-11-19) `e2e (nuget)` and
+# Why: each build installs OS packages and tools from hosts outside. On 2026-11-19 `e2e (nuget)` and
 # `e2e (ci)` failed in the image build after ten minutes because archive.ubuntu.com did not answer (F-158), although nothing the image is
 # made of had changed. On 2026-11-23 the inputs had changed, and eleven legs built the same NuGet image side by side against an archive
 # that trickled, each until its step's limit of 30 minutes: hence one build per run, and a bound per fetch.

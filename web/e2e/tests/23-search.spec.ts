@@ -67,8 +67,7 @@ const list = (page: Page) => page.getByRole('listbox', { name: 'Suggestions' });
  * Down until the option `id` is the active entry. The field names its active entry in `aria-activedescendant` one render after
  * the key, not within it (the UI's change detection runs after the event), so every press waits for the attribute to move on
  * before the next press is decided. Read at once, the attribute still named the entry before, the loop pressed once more than
- * it needed, and Enter opened the entry below the one sought (the package under the repository, Test and Release 43571234014
- * and 44157579247).
+ * it needed, and Enter opened the entry below the one sought (the package under the repository).
  */
 async function downTo(page: Page, id: string): Promise<void> {
   const box = field(page);

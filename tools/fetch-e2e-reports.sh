@@ -9,7 +9,7 @@
 # of this run, the report of that leg made for the nearest commit is carried: the commit of this run itself or its nearest
 # ancestor on main that has one, whichever workflow wrote it. The order is the commit's, not the time an artifact was created:
 # with runs of main side by side, an older commit's run can finish after a newer one's, and a newer commit's report is never
-# carried into an older commit's record (Test and Release 45159763759 carried the vulnerability report of a later commit).
+# carried into an older commit's record (a run of 2026-11-23 carried the vulnerability report of a later commit).
 #
 # Which reports count:
 # - a report is whole when every package it started also ended (passed, failed or was skipped) and it holds at least one event; a
@@ -17,7 +17,7 @@
 #   leg is carried like a leg that did not run;
 # - a candidate comes from a completed run of release.yml or performance.yml on main of this repository, started by a push, a
 #   schedule or a dispatch (no pull request: its head branch can be called main in a fork), and not cancelled: a leg cut off
-#   mid-set uploads the report of the tests it reached (Test and Release 43065872066 carried such a report of e2e (deb) and lost
+#   mid-set uploads the report of the tests it reached (a run carried such a report of e2e (deb) and lost
 #   R-DEB-004);
 # - its run's commit is this run's commit or an ancestor of it (GITHUB_SHA, by default HEAD; the job checks out the whole
 #   history), and its run started at most QUADER_E2E_REPORT_MAX_AGE_HOURS (default 168, a week) before now: a leg whose newest

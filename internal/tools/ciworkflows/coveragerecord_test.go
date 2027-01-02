@@ -417,7 +417,7 @@ func badgeOf(pct string) string {
 const branchFiles = "badges/coverage.json docs/coverage/README.md docs/coverage/checklist.md docs/coverage/implemented.txt"
 
 // refuseWorkflows is the pre-receive hook of the test's remote: it refuses a pushed commit whose tree holds a file under
-// .github/workflows in GitHub's words for a token without the permission `workflows` (Test and Release 45212749706, 2026-11-23).
+// .github/workflows in GitHub's words for a token without the permission `workflows` (Test and Release, 2026-11-23).
 const refuseWorkflows = `#!/bin/sh
 z=0000000000000000000000000000000000000000
 while read -r old new ref; do

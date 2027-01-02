@@ -354,8 +354,8 @@ func pgPrimary(t testing.TB) string {
 // pgQuader is the database every psql of the suite opens on an installation's PostgreSQL: the database quader with the schema
 // quader on search_path, the session setting every connection of Quader carries (R-HA-014). The schema's trigger functions name
 // their tables without the schema and resolve them through it (00001_foundation.sql): a statement of a session without it, the
-// superuser's default "$user", public, fails in such a trigger even when the statement itself names quader.<table> (nightly
-// 47479778912, the vuln_finding triggers of 00194).
+// superuser's default "$user", public, fails in such a trigger even when the statement itself names quader.<table> (as
+// the vuln_finding triggers of 00194).
 const pgQuader = "dbname=quader options=-csearch_path=quader"
 
 // sql runs a statement as the superuser on the current primary; it retries while a failover moves it.
@@ -754,7 +754,7 @@ func (r k6result) only200(t testing.TB) {
 // it sent a request, none of its pauses between two requests was longer than a quarter of the window (at least 2 s), and it
 // was still going at the end of the window, with a request in flight or started at or after `to`. A client that stalled in a
 // slow request is running, and so is one that k6 itself could not schedule for a second or two on a starved runner (Q-HA-291,
-// amended: a fixed 2 s allowance failed a client that was idle for 2.2 s in Test and Release 42885398204); a client that was
+// amended: a fixed 2 s allowance failed a client that was idle for 2.2 s in CI); a client that was
 // never started, or died, leaves a gap that grows with the window and ends before `to`.
 func (r k6result) clientsRanThrough(t testing.TB, clients int, from, to time.Time) {
 	t.Helper()
