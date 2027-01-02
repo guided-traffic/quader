@@ -12,16 +12,37 @@ import { resizeAndSettle, settle, settleAct, settleLoad, settlePictures } from '
 /**
  * The calls `settle` of the render run waits for (requests.ts), and what a screen's load (`settleLoad`), a resize (`resizeAndSettle`)
  * and a walk's act (`settleAct`) wait for, on pages of a server of this file: no stack, no seed, a second. The server never answers a call of `/api/hold`, as a
- * server still at work on a call does when its document goes, answers `/api/fast` at once, `/api/slow` after 200 ms and `/api/late` after
- * 2.5 s, longer than a resize's still frames may take (at most 2 s) and an act's first look took on a starved machine (1.8 s), so that
- * a call stays open through the check under load. Each case
- * follows the requests and navigations of a page of its own (`context.newPage()`), not the worker's page of the checks
+ * server still at work on a call does when its document goes, answers `/api/fast` at once and `/api/slow` after 200 ms, and holds a call of
+ * `/api/late` until the case lets it go (`answerLate`), so that the call is open at the check however late a starved machine comes to it.
+ * Each case follows the requests and navigations of a page of its own (`context.newPage()`), not the worker's page of the checks
  * (fixture-page.ts).
  */
 
 let server: Server;
 let base = '';
 const sockets = new Set<Socket>();
+/** The answers of `/api/late` the server holds. */
+const late: ServerResponse[] = [];
+
+/**
+ * How many looks `settle` takes at a held call before it is answered: each takes 100 ms at least, so a `settle` that did not wait for the
+ * call would have ended its quiet of 400 ms before.
+ */
+const LATE_LOOKS = 8;
+
+/**
+ * Lets the calls of `/api/late` go once `settle` has waited for them: at its look after LATE_LOOKS with a call held. A wait that ends by
+ * its frames takes no such look, and the call stays open.
+ */
+function answerLate(page: Page): void {
+  late.length = 0;
+  let looks = 0;
+  const wait = page.waitForTimeout.bind(page);
+  page.waitForTimeout = (ms) => {
+    if (late.length > 0 && ++looks > LATE_LOOKS) for (const res of late.splice(0)) res.writeHead(200, { 'content-type': 'text/plain' }).end('call-answer');
+    return wait(ms);
+  };
+}
 
 /**
  * A page whose document goes on sending calls that never end, one every 80 ms, four at most: a browser keeps six connections to a
@@ -89,10 +110,9 @@ const fitting = `<!doctype html><title>fitting</title><body><script>
 
 /**
  * The pages of a walk's acts: a click on `#act` (a fill of `#q` on the search) does what the page's name says, and the answer of a
- * call lands in `#out`. A call the case waits for takes 2.5 s (`/api/late`): when a loaded machine's frames delay the act's first look
- * past the moment the call begins, it is still open then. A call of 200 ms was answered before the look and the act waited for the
- * frames, with the answer shown, not as `settle` does (the cases of the call still open, the search, the idle read, the dialog and the
- * module in WebKit, 2026-12-13).
+ * call lands in `#out`. A call the case waits for is held until `settle` has waited for it (`/api/late`, `answerLate`): when a loaded
+ * machine's frames delay the act's first look past the moment the call begins, it is still open then. A call answered before the look
+ * leaves the act waiting for the frames, with the answer shown, not as `settle` does.
  */
 const acts: Record<string, string> = {
   // Changes the document in eight frames in a row and begins no call.
@@ -158,7 +178,7 @@ function serve(req: IncomingMessage, res: ServerResponse): void {
   if (path === '/api/hold') return; // never answered
   if (path === '/api/fast') return void res.writeHead(200, { 'content-type': 'text/plain' }).end('call-answer');
   if (path === '/api/slow') return void setTimeout(() => res.writeHead(200, { 'content-type': 'text/plain' }).end('call-answer'), 200);
-  if (path === '/api/late') return void setTimeout(() => res.writeHead(200, { 'content-type': 'text/plain' }).end('call-answer'), 2500);
+  if (path === '/api/late') return void late.push(res); // answered by answerLate
   const html = (body: string): void => {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end(body);
@@ -296,7 +316,7 @@ test('a resize waits for a call that was open before it', async ({ context }) =>
   await watchCalls(page);
   await page.goto(`${base}/quiet`);
   await settle(page);
-  // A call of 200 ms answered while a loaded machine took the resize's frames before the check (2026-12-13, load 60 on 20 cores).
+  answerLate(page);
   await page.evaluate(() => {
     void fetch('/api/late')
       .then((r) => r.text())
@@ -352,6 +372,7 @@ async function actOn(context: BrowserContext, name: string): Promise<Page> {
   await watchCalls(page);
   await page.goto(`${base}/act/${name}`);
   await settleAct(page);
+  answerLate(page);
   return page;
 }
 
