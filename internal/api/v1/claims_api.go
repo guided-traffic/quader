@@ -252,7 +252,7 @@ func (s *Server) PutRepositoryClaims(w http.ResponseWriter, r *http.Request, pro
 		return
 	}
 	// A claim removed or narrowed lets another member serve the names it kept: the write asks first (R-REPO-048, Q-REPO-502).
-	c := repositoryCaller(r)
+	c := s.repositoryCaller(r)
 	c.ConfirmShadowing = confirmed(params.ConfirmShadowing)
 	set, err := svc.PutClaims(r.Context(), c, repoKey, claimsPrecondition(pre), body.input(told), s.globalClaimGuard)
 	if err != nil {

@@ -263,7 +263,7 @@ func (s *Service) BatchDeleteTx(ctx context.Context, tx meta.Tx, c Caller, proje
 	for i, k := range keys {
 		ec := c
 		ec.ConfirmShadowing, ec.batch = confirm[k], &asked
-		parts := len(asked.parts)
+		parts, learn := len(asked.parts), len(asked.learn)
 		out[i].Key = k
 		err := inEntry(ctx, tx, func() error {
 			var err error
@@ -278,7 +278,7 @@ func (s *Service) BatchDeleteTx(ctx context.Context, tx meta.Tx, c Caller, proje
 			return nil, err
 		}
 		out[i].Err = refusal
-		asked.parts = asked.parts[:parts] // nobody is asked for a key that is refused
+		asked.parts, asked.learn = asked.parts[:parts], asked.learn[:learn] // nobody is asked for a key that is refused
 	}
 	if err := asked.ask(); err != nil {
 		return nil, err

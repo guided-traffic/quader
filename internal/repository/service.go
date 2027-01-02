@@ -284,6 +284,14 @@ type Caller struct {
 	// Q-REPO-502): the confirmation of the refusal shadowing_unconfirmed whose names the caller was shown. A change that lists a name
 	// it does not cover answers 409 again (confirmShadowing, Q-REPO-53370); nothing is stored.
 	ConfirmShadowing string
+	// Told is set by the API layer: whether the caller is told the name that the local repository holds, which it reads there or whose
+	// repository it administers (R-REPO-048, Q-REPO-15350). A change that shadows a name the caller is not told answers 403
+	// shadowing_withheld whatever ConfirmShadowing holds (checkShadowing). It is asked inside the transaction of the write, so it MUST
+	// decide from memory. Nil, a caller that is no request, is told everything.
+	Told func(ctx context.Context, local qname.Repo, name string) bool
+	// Learn is set with Told: it brings what Told decides from up to these repositories, outside every transaction (WithShadowing). One it
+	// cannot learn stays not told.
+	Learn func(ctx context.Context, locals []qname.Repo)
 	// TermsAccepted is the request's confirmation of the terms a preset's provider attaches to the upstream the write lets a remote use
 	// (termsAccepted, R-REPO-062, Q-REPO-652): their version, as the refusal upstream_terms_required names it.
 	TermsAccepted string
@@ -294,6 +302,8 @@ type Caller struct {
 	shadowLast bool
 	// shadowCut says that the asking before this run left questions out for its bound (shadowBatch.hold).
 	shadowCut bool
+	// learned is set once Learn ran for the repositories whose names Told withheld: the next run of the write decides.
+	learned bool
 	// batch is set on the caller of an entry of a batch: its shadowing check leaves there what the end of the run answers (shadowBatch).
 	batch *shadowBatch
 	// serial is set on the runs of a write whose shadowing check compares the routing: it takes the lock of virtual membership first.

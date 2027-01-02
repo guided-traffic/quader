@@ -154,7 +154,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 403 Forbidden
 
 <details>
-<summary>39 codes</summary>
+<summary>40 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -190,6 +190,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `read_only` | **Read-only.** The address serves downloads and accepts no uploads: a Bastion refuses every write, and the detail names no other address. |
 | `rpm_members_unreadable` | **RPM members unreadable.** The metadata of a virtual RPM repository are one merge for every caller, so reading them needs read without package restriction on every member. |
 | `session_required` | **Session required.** The operation is taken only by a person signed in in the browser: a connected account's access, which is sealed with the session's cookie, the approval of a command-line login, making or showing again a link to a stored file, and a turn of the assistant. A personal access token, a service-account token or a CI token never reaches it. |
+| `shadowing_withheld` | **Shadowing names withheld.** The change would let a virtual repository answer for names from other members than today, and a repository that you are not shown holds at least one of them. Quader names a package only to a caller who reads it in the repository that holds it or who administers that repository, and nobody confirms a name they were not shown, so confirmShadowing does not help. shadowed and unchecked list the names you are told, which may be none. Nothing was stored. An Owner of the project of those repositories or an administrator can make the change. |
 | `shadows_remote_package` | **Shadows a remote package.** The first publish or copy of this package name into a local repository would replace, for the clients of the virtual repositories that contain it, a package that a remote repository serves. A holder of manage on the package decides that; otherwise a holder of manage claims the name on the repository first. A name the repository holds only as copies of versions a remote repository fetched has no first publish yet. Nothing was stored. |
 | `signature_not_verified` | **Signature not verified.** The repository serves only artifacts with a verified signature, and no signature of the artifact's publisher or build that a trust anchor of the repository accepts covers it. The member reason says why: missing, untrusted, not\_chosen, invalid, blocked or not\_checked. The response is never cached. |
 | `signature_weakening_refused` | **Signature setting cannot be weakened.** The write would switch the repository's setting signatures.onlyVerified off or accept more trust anchors. That needs the capability repositories:write-config or vulnerabilities:triage; a project Owner's manageRepositories does not carry it. |

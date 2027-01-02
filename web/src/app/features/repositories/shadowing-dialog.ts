@@ -43,6 +43,11 @@ export interface ShadowingData {
   readonly registry?: string;
   /** With `delete`, the repository is a virtual one: it has no claims, those of its members kept the names (Q-REPO-530). */
   readonly virtual?: boolean;
+  /**
+   * The refusal is `shadowing_withheld`: a repository the person is not shown holds names of the change, so the lists hold only the names
+   * they are shown, possibly none, and the dialog says who can make the change in place of a way to confirm it (Q-REPO-15350).
+   */
+  readonly withheld?: boolean;
 }
 
 /** What the change is about, where the dialog's sentences name it. */
@@ -54,11 +59,19 @@ export type ShadowingSubject = Pick<ShadowingData, 'registry' | 'virtual'>;
  */
 export type ShadowingAction = 'save' | 'claims' | 'switch-on' | 'delete';
 
+const names = (v: unknown): readonly string[] => (Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string') : []);
+
+/** The names the person is shown of a refusal `shadowing_withheld` (Q-REPO-15350); null for every other error. */
+function withheldOf(error: ApiError): ShadowingData | null {
+  const p = error.problem;
+  if (error.status !== 403 || p?.code !== 'shadowing_withheld') return null;
+  return { shadowed: names(p['shadowed']), unchecked: names(p['unchecked']), confirmation: '', withheld: true };
+}
+
 /** The names of a refusal `shadowing_unconfirmed`; null for every other error. */
 export function shadowingOf(error: ApiError): ShadowingData | null {
   const p = error.problem;
   if (error.status !== 409 || p?.code !== 'shadowing_unconfirmed' || typeof p['confirmation'] !== 'string') return null;
-  const names = (v: unknown): readonly string[] => (Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string') : []);
   const count = (v: unknown): number => (typeof v === 'number' ? v : 0);
   return {
     shadowed: names(p['shadowed']),
@@ -82,7 +95,9 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
   selector: 'quader-shadowing-dialog',
   imports: [DialogClose, DialogTitle],
   template: `
-    @if (switchOn) {
+    @if (data.withheld) {
+      <h2 quaderDialogTitle data-agent-form="updateRepository" i18n="@@shadowing.withheld.title">You cannot make this change</h2>
+    } @else if (switchOn) {
       <h2 quaderDialogTitle data-agent-form="updateRepository">{{ switchOnTitle() }}</h2>
     } @else if (others) {
       <h2 quaderDialogTitle data-agent-form="updateRepository" i18n="@@shadowing.delete.title">Let other members answer for these names?</h2>
@@ -90,10 +105,15 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
       <h2 quaderDialogTitle data-agent-form="updateRepository" i18n="@@shadowing.title">Let local packages answer first for these names?</h2>
     }
     <div class="dialog-body" data-testid="shadowing-dialog">
-      @if (data.changed) {
+      @if (data.changed && !data.withheld) {
         <p class="changed" data-testid="shadowing-changed" i18n="@@shadowing.changed">The names, or the repositories that answer for them, changed since you were asked. Check them again.</p>
       }
-      @if (switchOn) {
+      @if (data.withheld) {
+        <p data-testid="shadowing-withheld" i18n="@@shadowing.withheld.what">The change would let other members answer for names that repositories you are not shown hold, so you cannot confirm it. An Owner of their project or an administrator can make it. Nothing was stored.</p>
+        @if (data.shadowed.length + data.unchecked.length > 0) {
+          <p class="hint" i18n="@@shadowing.withheld.listed">Of the names the change moves, only those you are shown are listed.</p>
+        }
+      } @else if (switchOn) {
         <p>{{ switchOnWhat() }}</p>
       } @else if (data.action === 'delete' && data.virtual) {
         <p i18n="@@shadowing.delete.what-virtual">After the delete, the other members of the virtual repositories that list this one answer for these names, which the claims of its members kept until now.</p>
@@ -143,19 +163,25 @@ export function shadowingOf(error: ApiError): ShadowingData | null {
           </ul>
         </div>
       }
-      <p class="hint" i18n="@@shadowing.hint">The audit log records each name.</p>
+      @if (!data.withheld) {
+        <p class="hint" i18n="@@shadowing.hint">The audit log records each name.</p>
+      }
     </div>
     <div class="dialog-actions">
-      <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@confirm.cancel">Cancel</button>
-      <button class="btn btn-confirm" type="button" data-testid="shadowing-confirm" (click)="confirm()">
-        @if (data.action === 'switch-on') {
-          <ng-container i18n="@@shadowing.confirm-switch-on">Switch on</ng-container>
-        } @else if (data.action === 'delete') {
-          <ng-container i18n="@@repo.delete.confirm">Delete repository</ng-container>
-        } @else {
-          <ng-container i18n="@@shadowing.confirm">Save</ng-container>
-        }
-      </button>
+      @if (data.withheld) {
+        <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@shadowing.withheld.close">Close</button>
+      } @else {
+        <button class="btn btn-tertiary" type="button" quaderDialogClose i18n="@@confirm.cancel">Cancel</button>
+        <button class="btn btn-confirm" type="button" data-testid="shadowing-confirm" (click)="confirm()">
+          @if (data.action === 'switch-on') {
+            <ng-container i18n="@@shadowing.confirm-switch-on">Switch on</ng-container>
+          } @else if (data.action === 'delete') {
+            <ng-container i18n="@@repo.delete.confirm">Delete repository</ng-container>
+          } @else {
+            <ng-container i18n="@@shadowing.confirm">Save</ng-container>
+          }
+        </button>
+      }
     </div>
   `,
   styles: `
@@ -263,7 +289,8 @@ export class ShadowingDialog {
 /**
  * Runs a configuration write; a refusal `shadowing_unconfirmed` opens the dialog and, confirmed, runs the write again with the
  * confirmation of the names shown (R-REPO-048, Q-REPO-502). Where a name not shown before is listed by then, the server refuses again
- * and the dialog opens again with the names. Every other failure is thrown as it came. The switch of a well-known registry asks the
+ * and the dialog opens again with the names. A refusal `shadowing_withheld` opens it with the names the person is shown and no way to
+ * confirm, and the write is not run again (Q-REPO-15350). Every other failure is thrown as it came. The switch of a well-known registry asks the
  * same way, with `action` `switch-on`, the claims of a repository with `claims`, and the delete of a repository whose claims kept names
  * with `delete`. The write makes a
  * request of its own each time it is called: one with an Idempotency-Key takes a new key, since the confirmation changes the query,
@@ -273,18 +300,19 @@ export class ShadowingDialog {
 export class ShadowingConfirm {
   private readonly dialog = inject(QuaderDialog);
 
-  /** The write's result, or null when the dialog was cancelled. */
+  /** The write's result, or null when the dialog was cancelled or had nothing to confirm. */
   async run<T>(write: (confirmation: string | null) => Promise<T>, action: ShadowingAction = 'save', about: ShadowingSubject = {}): Promise<T | null> {
     let confirmation: string | null = null;
     for (;;) {
       try {
         return await write(confirmation);
       } catch (e) {
-        const data = shadowingOf(asApiError(e));
+        const error = asApiError(e);
+        const data = shadowingOf(error) ?? withheldOf(error);
         if (!data) throw e;
         const shown: ShadowingData = { ...data, changed: confirmation !== null, action, ...about };
         const ref = this.dialog.open<ShadowingDialog, ShadowingData, true>(ShadowingDialog, { data: shown, width: '36rem' });
-        if (!(await firstValueFrom(ref.closed))) return null;
+        if (!(await firstValueFrom(ref.closed)) || data.withheld) return null;
         confirmation = data.confirmation;
       }
     }

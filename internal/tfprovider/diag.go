@@ -96,6 +96,9 @@ func diagnose(diags *diag.Diagnostics, a answer, fields attrs) {
 	case a.status == http.StatusConflict && p.Code == "shadowing_unconfirmed":
 		diags.AddError("Local packages would shadow names; confirm them with confirm_shadowing", shadowing(a))
 		return
+	case a.status == http.StatusForbidden && p.Code == "shadowing_withheld":
+		diags.AddError("The change moves names of repositories the token is not shown", withheld(a, detail))
+		return
 	case a.status == http.StatusConflict && slices.Contains(valuesCodes(), p.Code):
 		const title = "Declared in the installation's Helm values"
 		text := fmt.Sprintf("Quader refused to %s (%s): the Helm values declare it, and what they declare is changed there, not by Terraform. %s",
@@ -146,13 +149,7 @@ func shadowing(a answer) string {
 	if why = strings.TrimSpace(why); !ok || why == "" {
 		why = "In a virtual repository, local packages would serve names in front of a remote member or another repository's claim."
 	}
-	text := fmt.Sprintf("Quader refused to %s. %s Nothing was changed.", a.op, why)
-	if len(ext.Shadowed) > 0 {
-		text += "\nShadowed: " + strings.Join(ext.Shadowed, ", ")
-	}
-	if len(ext.Unchecked) > 0 {
-		text += "\nNot checked: " + strings.Join(ext.Unchecked, ", ")
-	}
+	text := fmt.Sprintf("Quader refused to %s. %s Nothing was changed.", a.op, why) + listedNames(ext.Shadowed, ext.Unchecked)
 	if n := ext.UncheckedLate; n > 0 {
 		text += fmt.Sprintf("\n%d of them %s not checked because a remote did not answer in time; applying again in a moment may check them.",
 			n, oneOr(n, "was", "were"))
@@ -162,6 +159,29 @@ func shadowing(a answer) string {
 			"then the rest.", n, oneOr(n, "belongs", "belong"))
 	}
 	return text + fmt.Sprintf("\nTo confirm these names, beside those confirmed before, set confirm_shadowing = %q and apply again.", ext.Confirmation)
+}
+
+// withheld is the detail of a 403 shadowing_withheld (R-REPO-048): who can make the change, in the server's words, and the names the token's
+// principal is told. No confirmation makes it, so confirm_shadowing is not named.
+func withheld(a answer, detail string) string {
+	var ext struct {
+		Shadowed  []string `json:"shadowed"`
+		Unchecked []string `json:"unchecked"`
+	}
+	_ = json.Unmarshal(a.body, &ext)
+	return strings.TrimSpace(fmt.Sprintf("Quader refused to %s. %s", a.op, detail)) + listedNames(ext.Shadowed, ext.Unchecked)
+}
+
+// listedNames are the lines of the two lists of names of a refusal, each only where it has one.
+func listedNames(shadowed, unchecked []string) string {
+	text := ""
+	if len(shadowed) > 0 {
+		text += "\nShadowed: " + strings.Join(shadowed, ", ")
+	}
+	if len(unchecked) > 0 {
+		text += "\nNot checked: " + strings.Join(unchecked, ", ")
+	}
+	return text
 }
 
 func oneOr(n int, one, more string) string {

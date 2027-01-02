@@ -9918,7 +9918,7 @@ The delete of its repository ends it too, and the role Owner may delete the repo
 | Question | Answer |
 |---|---|
 | Who deletes it | A holder of `repositories:write-config` for every project. A provisioning choice narrowed to projects (Q-AUTHZ-445) holds it within them and is refused as an Owner is |
-| The answer | `403 forbidden` with the patterns, five at most and the number of the rest. It comes before a referencing repository or a name is named and before a remote repository is asked. The patterns are the repository's own: its Owner reads them, and a provisioning choice administers the repository |
+| The answer | `403 forbidden` with the patterns, five at most and the number of the rest. It comes before a referencing repository or a name is named and before a remote repository is asked. The patterns are the repository's own: its Owner reads them, and a provisioning choice administers the repository (Q-REPO-15350) |
 | The way out | An administrator deletes the repository, or narrows the claims to `members`; then the Owner deletes it |
 | Where it is decided | In the delete's transaction, under the repository's row, on the claims read there. In a batch the refusal is the key's own result |
 

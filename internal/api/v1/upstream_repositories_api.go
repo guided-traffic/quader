@@ -82,7 +82,7 @@ func mainAreaRepositories(repos []repository.Repository) []repository.Repository
 // upstreamCaller is the caller of a write: the actor, the administrator's choice of a restricted level (R-AUTHZ-037), and the
 // recent-sign-in gate of a raised level (R-API-007).
 func (s *Server) upstreamCaller(r *http.Request) (repository.Caller, error) {
-	c := repositoryCaller(r)
+	c := s.repositoryCaller(r)
 	var err error
 	if c.MayChooseRestricted, err = s.holds(r.Context(), string(authz.SecuritySettingsWrite)); err != nil {
 		return repository.Caller{}, err
@@ -321,7 +321,7 @@ func (s *Server) SetUpstreamRepositoryState(w http.ResponseWriter, r *http.Reque
 	var it repository.UpstreamItem
 	if err == nil {
 		// Switching on a repository that virtual repositories list asks before it lets their local packages shadow (R-REPO-048).
-		c := repositoryCaller(r)
+		c := s.repositoryCaller(r)
 		c.ConfirmShadowing, c.TermsAccepted = confirmed(params.ConfirmShadowing), accepted(params.TermsAccepted)
 		it, err = svc.SetUpstreamState(r.Context(), c, key, in.State == gen.UpstreamRepositoryStateRequestStateOn)
 	}
@@ -514,7 +514,7 @@ func (s *Server) SetUpstreamRepositoryAddress(w http.ResponseWriter, r *http.Req
 	}
 	var it repository.UpstreamItem
 	if err == nil {
-		c := repositoryCaller(r)
+		c := s.repositoryCaller(r)
 		c.ConfirmShadowing, c.TermsAccepted = confirmed(params.ConfirmShadowing), accepted(params.TermsAccepted)
 		it, err = svc.SetUpstreamAddress(r.Context(), c, key, repositoryPrecondition(pre), input)
 	}
@@ -535,7 +535,7 @@ func (s *Server) ResetUpstreamRepositoryAddress(w http.ResponseWriter, r *http.R
 	var it repository.UpstreamItem
 	if err == nil {
 		removeAccount := params.RemoveAccount != nil && *params.RemoveAccount
-		c := repositoryCaller(r)
+		c := s.repositoryCaller(r)
 		c.ConfirmShadowing, c.TermsAccepted = confirmed(params.ConfirmShadowing), accepted(params.TermsAccepted)
 		it, err = svc.ResetUpstreamAddress(r.Context(), c, key, repositoryPrecondition(pre), removeAccount)
 	}
@@ -559,7 +559,7 @@ func (s *Server) SetUpstreamRepositoryAccount(w http.ResponseWriter, r *http.Req
 	}
 	var it repository.UpstreamItem
 	if err == nil {
-		it, err = svc.SetUpstreamAccount(r.Context(), repositoryCaller(r), key, repositoryPrecondition(pre), in)
+		it, err = svc.SetUpstreamAccount(r.Context(), s.repositoryCaller(r), key, repositoryPrecondition(pre), in)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, repository.UpstreamPointers(err, true))
@@ -577,7 +577,7 @@ func (s *Server) RemoveUpstreamRepositoryAccount(w http.ResponseWriter, r *http.
 	}
 	var it repository.UpstreamItem
 	if err == nil {
-		it, err = svc.RemoveUpstreamAccount(r.Context(), repositoryCaller(r), key, repositoryPrecondition(pre))
+		it, err = svc.RemoveUpstreamAccount(r.Context(), s.repositoryCaller(r), key, repositoryPrecondition(pre))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, repository.UpstreamPointers(err, true))

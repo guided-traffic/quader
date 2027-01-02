@@ -315,7 +315,9 @@ Built (TFP-4, 2026-12-10): [repository.go](../../internal/tfprovider/repository.
   changes, and what to do about each (R-REPO-048). A later diagnostic lists names not confirmed yet, and its value also covers those confirmed
   before (R-REPO-048). The provider sends the configured value with every write of the resource, so a value left in the configuration
   confirms a later change only where it shadows the same names in front of the same members at the same addresses; every other change asks
-  with a value of its own (R-REPO-048);
+  with a value of its own (R-REPO-048). A `403 shadowing_withheld` is an error with the names the token's principal is told and who can make
+  the change, and names no value: no confirmation makes it
+  ([Q-REPO-15350](repositories-and-proxy.md#q-repo-15350--a-refused-shadowing-check-names-a-package-to-who-reads-it-or-administers-its-repository));
 - destroy deletes the repository and waits for its job within `timeouts.delete`, default 20 minutes (R-TFP-004); `detach = true`
   sends `?detach=true`.
 

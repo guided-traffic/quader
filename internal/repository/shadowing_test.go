@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -837,5 +839,145 @@ func TestR_REPO_048_TheBasisOfAFirstPublishHoldsADisabledVirtualRepository(t *te
 	}}
 	if ok, err := c.confirms(context.Background(), b); ok || err != nil {
 		t.Fatalf("a publish checked before the switch is confirmed after it: %v %v", ok, err)
+	}
+}
+
+// TestR_REPO_048_NobodyConfirmsANameTheyAreNotTold: a change that shadows a name the caller is not told is refused with the names it is
+// told, without a number of the others and without a confirmation, whatever confirmation it sends and however many names are withheld; a
+// caller who is told every name gets the same refusal and the same confirmation as one that is no request (Q-REPO-15350). Microseconds,
+// no data.
+func TestR_REPO_048_NobodyConfirmsANameTheyAreNotTold(t *testing.T) {
+	row := func(id int64, key string) Repository {
+		return Repository{ID: strconv.FormatInt(id, 10), rid: id, Name: qname.Repo{Project: "it", Key: key}}
+	}
+	v, open, closed, up := row(1, "all"), row(2, "open"), row(3, "closed"), row(4, "upstream")
+	claimed := func(local Repository, name string) ShadowCandidate {
+		return ShadowCandidate{Virtual: v, Local: local, Name: name, ClaimedBy: []qname.Repo{{Project: "it", Key: "claims"}}}
+	}
+	served := func(local Repository, name string) ShadowCandidate {
+		return ShadowCandidate{Virtual: v, Local: local, Name: name, Remotes: []Repository{up}}
+	}
+	// acme-both is held by both; where the holder that is told has it unchecked, the other's claim does not show.
+	one := []ShadowCandidate{claimed(open, "acme-a"), served(open, "acme-both"), claimed(closed, "acme-both")}
+	many := append(slices.Clone(one), claimed(closed, "acme-c"), claimed(closed, "acme-d"), served(closed, "acme-e"))
+	ask := func(c Caller, cands []ShadowCandidate) (bool, *errs.Error) {
+		t.Helper()
+		ok, err := c.confirmsShadowing(t.Context(), cands, shadowFindings(cands, nil), shadowScope{cause: causeClaims}, nil)
+		e, _ := errs.As(err)
+		if !ok && e == nil {
+			t.Fatalf("no refusal: %v", err)
+		}
+		return ok, e
+	}
+	tells := func(locals ...string) func(context.Context, qname.Repo, string) bool {
+		return func(_ context.Context, local qname.Repo, _ string) bool { return slices.Contains(locals, local.Key) }
+	}
+	// answer is what the caller reads of a refusal.
+	type answer struct {
+		status       int
+		code, detail string
+		extensions   map[string]any
+	}
+	read := func(e *errs.Error) answer { return answer{e.Status(), e.Code, e.Detail, e.Extensions} }
+	_, all := ask(Caller{}, many)
+	confirmation, _ := all.Extensions["confirmation"].(string)
+	if all.Code != errs.CodeShadowingUnconfirmed || confirmation == "" {
+		t.Fatalf("%v, confirmation %q", all, confirmation)
+	}
+
+	t.Run("a caller who is told every name", func(t *testing.T) {
+		if _, e := ask(Caller{Told: tells("open", "closed")}, many); e == nil || !reflect.DeepEqual(read(e), read(all)) {
+			t.Errorf("%+v, want the refusal of a caller that is no request: %+v", e, all)
+		}
+		if ok, e := ask(Caller{Told: tells("open", "closed"), ConfirmShadowing: confirmation}, many); !ok {
+			t.Errorf("the confirmation is refused: %v", e)
+		}
+	})
+	t.Run("a caller who is not told one", func(t *testing.T) {
+		_, first := ask(Caller{Told: tells("open")}, one)
+		if first.Code != errs.CodeShadowingWithheld || first.Status() != 403 || len(first.Extensions) != 2 {
+			t.Fatalf("%+v, want 403 with the two lists alone", first)
+		}
+		shadowed, _ := first.Extensions["shadowed"].([]string)
+		unchecked, _ := first.Extensions["unchecked"].([]string)
+		if !slices.Equal(shadowed, []string{"acme-a"}) || !slices.Equal(unchecked, []string{"acme-both"}) {
+			t.Errorf("shadowed %v unchecked %v, want the names as the repository that is told holds them", shadowed, unchecked)
+		}
+		for what, sent := range map[string]string{"no confirmation": "", "the confirmation of every name": confirmation, "another": strings.Repeat("0", 64)} {
+			if _, e := ask(Caller{Told: tells("open"), ConfirmShadowing: sent}, many); e == nil || !reflect.DeepEqual(read(e), read(first)) {
+				t.Errorf("%s: %+v, want the answer of one withheld name: %+v", what, e, first)
+			}
+		}
+	})
+	t.Run("a caller who is told none", func(t *testing.T) {
+		_, e := ask(Caller{Told: tells()}, many)
+		for _, list := range []string{"shadowed", "unchecked"} {
+			if names, ok := e.Extensions[list].([]string); !ok || names == nil || len(names) != 0 {
+				t.Errorf("%s is %v, want an empty list", list, e.Extensions[list])
+			}
+		}
+	})
+	t.Run("in a batch the refusal is the entry's", func(t *testing.T) {
+		f := batchFailure{member: "updates", total: 2, verb: "changed"}
+		c := f.entry(Caller{Told: tells("open")}, 1)
+		if ok, err := c.confirmsShadowing(t.Context(), one, shadowFindings(one, nil), shadowScope{}, nil); ok || err != nil {
+			t.Fatalf("%v %v: want the run to go on", ok, err)
+		}
+		e, _ := errs.As(f.end())
+		if e == nil || e.Code != errs.CodeShadowingWithheld || len(e.Fields) != 1 || e.Fields[0].Pointer != "/updates/1" {
+			t.Errorf("the end of the batch: %+v", e)
+		}
+	})
+}
+
+// TestR_REPO_048_TheGrantsAreLearntOutsideTheWrite: a run that would withhold a name first hands the repositories that hold such names to
+// Caller.Learn, once, after its transaction ended, and the run after it decides; nothing is asked of a remote member for it. Another write
+// that brings such a name meanwhile is decided as it stands (Q-REPO-15350). Microseconds, no data.
+func TestR_REPO_048_TheGrantsAreLearntOutsideTheWrite(t *testing.T) {
+	g := &guardStub{}
+	s := &Service{}
+	s.BindShadowGuard(g)
+	local := Repository{ID: "2", rid: 2, Name: qname.Repo{Project: "it", Key: "new"}}
+	cands := []ShadowCandidate{{Name: "acme-a", Local: local, ClaimedBy: []qname.Repo{{Project: "it", Key: "claims"}}}}
+	for _, learns := range []bool{true, false} {
+		for _, batch := range []bool{false, true} {
+			t.Run(fmt.Sprintf("the index learns it %v, a batch %v", learns, batch), func(t *testing.T) {
+				known, inRun, runs := false, false, 0
+				var learnt [][]qname.Repo
+				c := Caller{
+					Told: func(context.Context, qname.Repo, string) bool { return known },
+					Learn: func(_ context.Context, locals []qname.Repo) {
+						if inRun {
+							t.Error("the grants are read inside the run of the write")
+						}
+						learnt, known = append(learnt, locals), learns
+					},
+				}
+				err := s.WithShadowing(t.Context(), c, func(c Caller) error {
+					runs++
+					inRun = true
+					defer func() { inRun = false }()
+					var f batchFailure
+					if batch {
+						f = batchFailure{member: "updates", total: 1, verb: "changed"}
+						c = f.entry(c, 0)
+					}
+					if _, err := c.confirmsShadowing(t.Context(), cands, shadowFindings(cands, nil), shadowScope{}, nil); err != nil {
+						return err
+					}
+					return f.end()
+				})
+				want := errs.CodeShadowingWithheld
+				if learns {
+					want = errs.CodeShadowingUnconfirmed
+				}
+				if e, _ := errs.As(err); e == nil || e.Code != want || runs != 2 {
+					t.Errorf("%v after %d runs, want %s after 2", err, runs, want)
+				}
+				if len(learnt) != 1 || !slices.Equal(learnt[0], []qname.Repo{local.Name}) || len(g.ends) != 0 {
+					t.Errorf("learnt %v, %d questions to the remote members", learnt, len(g.ends))
+				}
+			})
+		}
 	}
 }

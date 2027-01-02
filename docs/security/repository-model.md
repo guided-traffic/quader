@@ -227,6 +227,11 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   neither named nor counted. Its remote member is named where they read that one too; one they do not read stands without a name, once for
   its virtual repository. The note of a copy and the header `Quader-Shadows` say the same
   ([Q-REPO-219780](../spec/repositories-and-proxy.md#q-repo-219780--who-puts-a-version-in-front-of-a-remotes-package-is-told-after-the-act)).
+- **A refused shadowing check names packages by right.** Who reads the package or administers its repository is told its name, a
+  `repository-admin` and a provisioning pipeline without a content right included. Everybody else gets `403 shadowing_withheld` and no
+  confirmation: none is made where a name is withheld
+  ([shadow_names.go](../../internal/api/v1/shadow_names.go),
+  [Q-REPO-15350](../spec/repositories-and-proxy.md#q-repo-15350--a-refused-shadowing-check-names-a-package-to-who-reads-it-or-administers-its-repository)). That a name is withheld shows ([H-5307](#h-5307--a-refused-shadowing-check-tells-that-a-repository-the-caller-is-not-shown-holds-a-name)).
 - **The shadowing check fails closed.** An upstream that cannot be asked, a stored-state read that fails and a replica without the remote engine
   refuse a `deploy` holder; a `manage` holder proceeds on an undetermined answer and the commit records it. The probe of a package document
   stores nothing and no negative entry is read or written for it, so a forged entry in Valkey cannot admit a write. Each remote repository
@@ -547,3 +552,14 @@ Component: the shadowing check's `NameServer` of Debian and RPM (R-REPO-048, for
 |---|---|
 | Debian | the index in a compression the parse does not prefer, never parsed, or an index file without its suite's release document |
 | RPM | `primary_db` alone, or a `primary` at a name without a hash that no longer is the one `repomd.xml` names |
+
+### H-5307 · A refused shadowing check tells that a repository the caller is not shown holds a name
+
+Component: `checkShadowing` (R-REPO-048). Subject: a caller who may make a change that moves names and does not read a local member that
+holds one of them, such as a holder of `manage` on one member of a virtual repository.
+
+- **Live.** Such a change answers `403 shadowing_withheld` where that member holds a name the change moves, and is stored where it holds
+  none; with prefix claims of their own a holder of `manage` narrows this down to names.
+- **What protects:** a change that passes is a stored write that changes the routing and is audited. A refused one stores nothing.
+- What makes it real: a policy that grants `manage` on one member of a virtual repository to somebody who may not read the others, where
+  these hold names the change moves.

@@ -125,6 +125,35 @@ describe('Confirming a configuration change that shadows packages (R-REPO-048)',
     expect(sends).toEqual([null, 'c'.repeat(64)]);
   });
 
+  it('R-REPO-048 a refusal with names the person is not shown lists those they are, says who can make the change and offers no confirmation', async () => {
+    const withheld = (shadowed: string[], unchecked: string[]) =>
+      new ApiError(403, { code: 'shadowing_withheld', detail: 'The change would let other members answer…', shadowed, unchecked }, null);
+    const sends: (string | null)[] = [];
+    // The names changed between the answer that was confirmed and the resend: the second answer withholds one.
+    const result = TestBed.inject(ShadowingConfirm).run(write(sends, [first, withheld(['acme-x'], ['flaky'])]), 'claims');
+    await until(() => items('shadowing-shadowed').length > 0);
+    button('Save').click();
+    await until(() => !!document.querySelector('[data-testid="shadowing-withheld"]'));
+    expect(title()).toBe('You cannot make this change');
+    expect(dialogEl()?.textContent).toContain('An Owner of their project or an administrator can make it. Nothing was stored.');
+    expect(dialogEl()?.textContent).toContain('only those you are shown are listed');
+    expect([items('shadowing-shadowed'), items('shadowing-unchecked'), changed()]).toEqual([['acme-x'], ['flaky'], undefined]);
+    expect(document.querySelector('[data-testid="shadowing-confirm"]')).toBeNull();
+    expect(await seriousViolations(document.querySelector<HTMLElement>('[role="dialog"]')!)).toEqual([]);
+    button('Close').click();
+    expect(await result).toBeNull();
+    expect(sends).toEqual([null, 'a'.repeat(64)]);
+    await until(() => !dialogEl());
+
+    // None of the names is shown: no list and no word of one.
+    const none = TestBed.inject(ShadowingConfirm).run(write(sends, [withheld([], [])]), 'delete');
+    await until(() => !!document.querySelector('[data-testid="shadowing-withheld"]'));
+    expect([title(), heads().length]).toEqual(['You cannot make this change', 0]);
+    expect(dialogEl()?.textContent).not.toContain('listed');
+    button('Close').click();
+    expect(await none).toBeNull();
+  });
+
   it('R-REPO-048 names a remote repository did not answer in time say that a later try may check them, other unchecked names do not', async () => {
     const late = () => document.querySelector('[data-testid="shadowing-late"]')?.textContent?.trim();
     const answer = (uncheckedLate: number, confirmation: string) =>

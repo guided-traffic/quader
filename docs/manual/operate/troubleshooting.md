@@ -35,8 +35,8 @@ client that shows the server's message shows the ID.
 |---|---|---|
 | `400` | The request cannot be read, or a package file is refused by its format | Read the message; correct the request or build the package again |
 | `401` | No credential where one is needed, a token that is malformed, unknown, expired or revoked (`invalid_token` does not say which), a disabled owner, or an ended session | Set the token, [create a new one](../use/access-tokens.md#create-a-token), or sign in again ([When your session ends](../get-started/sign-in-and-find-your-way.md#when-your-session-ends)) |
-| `403` | The credential lacks the permission, or a rule refuses: package owners, the shadowing check, a read-only endpoint, a download gate | Read the code; ask for the permission |
-| `404` | The resource does not exist **or is hidden from you**: a refused read answers like a missing one | Check the address with project key, repository key and name; ask the project's Owner |
+| `403` | The credential lacks the permission, or a rule refuses: package owners, the shadowing check, a read-only endpoint, a download gate | Read the code; ask for the permission; on `shadowing_withheld` an Owner or administrator makes the change |
+| `404` | The resource does not exist **or is hidden from you** | Check the address with project key, repository key and name; ask the project's Owner |
 | `405` | A write to a remote repository, or to a virtual one without a deployment target | Publish to a local repository |
 | `409` | A conflict: a version that exists or was deleted, a stale revision, a path that is a folder | Publish a new version, or retry |
 | `412` | The resource changed since you loaded it | Read again and decide |

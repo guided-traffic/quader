@@ -439,6 +439,27 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
     );
   });
 
+  it('A change of names the person is not shown: the names they are shown, and no way to confirm (R-REPO-048)', async () => {
+    await expectState('shadowing-dialog-withheld', () =>
+      openDialog(ShadowingDialog, {
+        width: '36rem',
+        data: {
+          shadowed: ['@platform-engineering/kubernetes-infrastructure-operators', 'billing-api'],
+          unchecked: ['customer-portal'],
+          confirmation: '',
+          action: 'claims',
+          withheld: true,
+        },
+      }),
+    );
+  });
+
+  it('A change of names of which the person is shown none (R-REPO-048)', async () => {
+    await expectState('shadowing-dialog-withheld-none', () =>
+      openDialog(ShadowingDialog, { width: '36rem', data: { shadowed: [], unchecked: [], confirmation: '', action: 'claims', withheld: true } }),
+    );
+  });
+
   it('Claims saved that let other members answer for the names they kept: both lists (R-REPO-048)', async () => {
     await expectState('shadowing-dialog-claims', () =>
       openDialog(ShadowingDialog, {

@@ -4953,6 +4953,11 @@ type CreateProjectRepositoryParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
@@ -4987,6 +4992,11 @@ type DeleteRepositoryParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -5023,6 +5033,11 @@ type UpdateRepositoryParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
@@ -5870,6 +5885,8 @@ type ClientInterface interface {
 	// the ones without an answer, `uncheckedFailed` those of a remote member that refused the request or whose answer could not be used,
 	// `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 	// asked because the change changes its upstream settings or writes a credential value for it.
+	// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+	// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 	// The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
@@ -5910,6 +5927,8 @@ type ClientInterface interface {
 	// the ones without an answer, `uncheckedFailed` those of a remote member that refused the request or whose answer could not be used,
 	// `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 	// asked because the change changes its upstream settings or writes a credential value for it.
+	// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+	// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 	// The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
@@ -5940,6 +5959,8 @@ type ClientInterface interface {
 	// that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
 	// members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 	// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+	// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+	// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 	// The delete waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 	// other changes of it, a virtual repository's delete also for whatever is being stored in it; when they do not end in time, the
 	// answer is `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-97070).
@@ -5987,6 +6008,8 @@ type ClientInterface interface {
 	// `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 	// asked because the change changes its upstream settings or writes a credential value for it.
 	// The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+	// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 	// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
 	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
@@ -6023,6 +6046,8 @@ type ClientInterface interface {
 	// `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 	// asked because the change changes its upstream settings or writes a credential value for it.
 	// The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+	// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 	// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
 	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
@@ -6951,6 +6976,8 @@ func (c *Client) PatchProjectPermissionPolicyWithApplicationMergePatchPlusJSONBo
 // the ones without an answer, `uncheckedFailed` those of a remote member that refused the request or whose answer could not be used,
 // `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 // asked because the change changes its upstream settings or writes a credential value for it.
+// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 // The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
@@ -7001,6 +7028,8 @@ func (c *Client) CreateProjectRepositoryWithBody(ctx context.Context, projectKey
 // the ones without an answer, `uncheckedFailed` those of a remote member that refused the request or whose answer could not be used,
 // `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 // asked because the change changes its upstream settings or writes a credential value for it.
+// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 // The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
@@ -7041,6 +7070,8 @@ func (c *Client) CreateProjectRepository(ctx context.Context, projectKey Project
 // that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
 // members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 // `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 // The delete waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 // other changes of it, a virtual repository's delete also for whatever is being stored in it; when they do not end in time, the
 // answer is `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-97070).
@@ -7108,6 +7139,8 @@ func (c *Client) GetRepository(ctx context.Context, projectKey ProjectKey, repoK
 // `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 // asked because the change changes its upstream settings or writes a credential value for it.
 // The resend carries the answer's `confirmation` in `confirmShadowing`.
+// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 // other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
 // `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
@@ -7154,6 +7187,8 @@ func (c *Client) UpdateRepositoryWithBody(ctx context.Context, projectKey Projec
 // `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 // asked because the change changes its upstream settings or writes a credential value for it.
 // The resend carries the answer's `confirmation` in `confirmShadowing`.
+// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 // other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
 // `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
@@ -9965,6 +10000,8 @@ type ClientWithResponsesInterface interface {
 	// the ones without an answer, `uncheckedFailed` those of a remote member that refused the request or whose answer could not be used,
 	// `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 	// asked because the change changes its upstream settings or writes a credential value for it.
+	// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+	// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 	// The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
@@ -10005,6 +10042,8 @@ type ClientWithResponsesInterface interface {
 	// the ones without an answer, `uncheckedFailed` those of a remote member that refused the request or whose answer could not be used,
 	// `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 	// asked because the change changes its upstream settings or writes a credential value for it.
+	// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+	// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 	// The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 	// own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 	// A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
@@ -10035,6 +10074,8 @@ type ClientWithResponsesInterface interface {
 	// that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
 	// members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 	// `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+	// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+	// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 	// The delete waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 	// other changes of it, a virtual repository's delete also for whatever is being stored in it; when they do not end in time, the
 	// answer is `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-97070).
@@ -10086,6 +10127,8 @@ type ClientWithResponsesInterface interface {
 	// `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 	// asked because the change changes its upstream settings or writes a credential value for it.
 	// The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+	// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 	// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
 	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
@@ -10122,6 +10165,8 @@ type ClientWithResponsesInterface interface {
 	// `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 	// asked because the change changes its upstream settings or writes a credential value for it.
 	// The resend carries the answer's `confirmation` in `confirmShadowing`.
+	// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+	// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 	// The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 	// other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
 	// `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
@@ -15631,6 +15676,8 @@ func (c *ClientWithResponses) PatchProjectPermissionPolicyWithApplicationMergePa
 // the ones without an answer, `uncheckedFailed` those of a remote member that refused the request or whose answer could not be used,
 // `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 // asked because the change changes its upstream settings or writes a credential value for it.
+// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 // The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
@@ -15677,6 +15724,8 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithBodyWithResponse(ctx co
 // the ones without an answer, `uncheckedFailed` those of a remote member that refused the request or whose answer could not be used,
 // `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 // asked because the change changes its upstream settings or writes a credential value for it.
+// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 // The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
 // own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
 // A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
@@ -15713,6 +15762,8 @@ func (c *ClientWithResponses) CreateProjectRepositoryWithResponse(ctx context.Co
 // that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
 // members reach them through it. The confirmed delete is a request of its own: its query differs, so the
 // `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 // The delete waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 // other changes of it, a virtual repository's delete also for whatever is being stored in it; when they do not end in time, the
 // answer is `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-97070).
@@ -15776,6 +15827,8 @@ func (c *ClientWithResponses) GetRepositoryWithResponse(ctx context.Context, pro
 // `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 // asked because the change changes its upstream settings or writes a credential value for it.
 // The resend carries the answer's `confirmation` in `confirmShadowing`.
+// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 // other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
 // `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
@@ -15818,6 +15871,8 @@ func (c *ClientWithResponses) UpdateRepositoryWithBodyWithResponse(ctx context.C
 // `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
 // asked because the change changes its upstream settings or writes a credential value for it.
 // The resend carries the answer's `confirmation` in `confirmShadowing`.
+// Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+// is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
 // The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
 // other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
 // `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).

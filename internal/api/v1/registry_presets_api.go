@@ -79,7 +79,7 @@ func (s *Server) SetRegistryPresets(w http.ResponseWriter, r *http.Request, _ ge
 	}
 	var list repository.RegistryPresets
 	if err == nil {
-		list, err = svc.SetRegistryPresets(r.Context(), repositoryCaller(r), expectedRevision(pre), fromRegistryPresets(in.Presets))
+		list, err = svc.SetRegistryPresets(r.Context(), s.repositoryCaller(r), expectedRevision(pre), fromRegistryPresets(in.Presets))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, errs.Wrap(err, "registry_presets.set"))

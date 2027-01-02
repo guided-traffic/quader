@@ -98,7 +98,7 @@ func (s *Server) InvalidateRepositoryCache(w http.ResponseWriter, r *http.Reques
 		if in.Scope != nil {
 			scope = *in.Scope
 		}
-		n, err = svc.Invalidations.Invalidate(ctx, repositoryCaller(r), st.Repository, path, scope)
+		n, err = svc.Invalidations.Invalidate(ctx, s.repositoryCaller(r), st.Repository, path, scope)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

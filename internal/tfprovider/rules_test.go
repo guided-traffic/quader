@@ -449,6 +449,11 @@ func TestR_TFP_004_AProblemBecomesTheDiagnostic(t *testing.T) {
 				`"shadowed":[],"unchecked":["a"],"uncheckedLate":0,"uncheckedUnsaved":1,"confirmation":"0a1b.Zm9v"}`), "",
 		},
 		{
+			"a 403 of names the token is not shown names those it is, and no confirmation", "The change moves names of repositories the token is not shown",
+			"Quader refused to create the project web. Ask an Owner. Nothing was stored.\nShadowed: acme-app\nNot checked: acme-db",
+			403, []byte(`{"title":"Refused","status":403,"code":"shadowing_withheld","detail":"Ask an Owner. Nothing was stored.","shadowed":["acme-app"],"unchecked":["acme-db"]}`), "",
+		},
+		{
 			"another problem keeps its title and code", "Refused (project_not_empty)", "Quader answered 409 to create the project web. Because.",
 			409, body("project_not_empty", ""), "",
 		},
@@ -472,6 +477,9 @@ func TestR_TFP_004_AProblemBecomesTheDiagnostic(t *testing.T) {
 			d := diags[0]
 			if d.Summary() != c.summary || !strings.Contains(d.Detail(), c.detail) {
 				t.Errorf("summary %q detail %q, want %q containing %q", d.Summary(), d.Detail(), c.summary, c.detail)
+			}
+			if c.status == 403 && strings.Contains(d.Detail(), "confirm_shadowing") {
+				t.Errorf("detail %q offers a confirmation for a refusal that takes none", d.Detail())
 			}
 			at, isAttr := d.(diag.DiagnosticWithPath)
 			if (c.attr != "") != isAttr || (isAttr && at.Path().String() != c.attr) {

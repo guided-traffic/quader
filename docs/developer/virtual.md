@@ -665,7 +665,13 @@ A change that shadows answers 409 `shadowing_unconfirmed` with every name, unles
 `confirmShadowing` ([shadow_confirmation.go](../../internal/repository/shadow_confirmation.go), Q-REPO-53370) compares the value with
 the run's lists and makes the next one, which carries on what the sent one covered. Both hashes of the value hold each
 name with the pairs it stands for (`shadowedPairs`): the virtual repository, the local member, and the remote member with its address or the
-claiming repository, so a value confirms each name in front of those alone. `SetUpstreamAddress` and `ResetUpstreamAddress` of a
+claiming repository, so a value confirms each name in front of those alone. Before the value is looked at, `confirmsShadowing` asks
+`Caller.Told` for each name and the local repository that holds it, and a name that is not told ends the check with 403
+`shadowing_withheld` ([Q-REPO-15350](../spec/repositories-and-proxy.md#q-repo-15350--a-refused-shadowing-check-names-a-package-to-who-reads-it-or-administers-its-repository)).
+`Server.repositoryCaller` sets it for every handler ([shadow_names.go](../../internal/api/v1/shadow_names.go)). It runs inside the write's
+transaction and MUST read memory alone; what it may have to read from the database first, a repository the request's index of grants
+lacks, is `Caller.Learn`, which `WithShadowing` calls once between two runs (`shadowAsk.learn`). A caller without `Told` is told
+everything: a write that is no request, and a test. `SetUpstreamAddress` and `ResetUpstreamAddress` of a
 well-known registry run under `WithShadowing` for another address too; the reconcile's address (`ReasonCatalog`) has no baseline. The
 same check runs around two writes that are no configuration
 update: `shadowSwitchOn` of [upstream_ops.go](../../internal/repository/upstream_ops.go) (the switch-on of well-known repositories,

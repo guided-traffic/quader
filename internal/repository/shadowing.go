@@ -149,6 +149,8 @@ func (s *Service) BindShadowGuard(g ShadowGuard) {
 // outside it and runs the write again (Service.WithShadowing). It is no errs.Error, so an Idempotency-Key stores nothing for it.
 type shadowAsk struct {
 	parts []shadowPart
+	// learn are the local repositories whose names the caller was not told, which Caller.Learn is asked about before that is final.
+	learn []qname.Repo
 	// cut says that the run had more questions than it kept (shadowBatch.hold).
 	cut bool
 }
@@ -183,6 +185,8 @@ type shadowBatch struct {
 	// each leaves the refusal of a change that is not confirmed to its entry: a batch-delete answers a result per key.
 	each  bool
 	parts []shadowPart
+	// learn is shadowAsk.learn of all entries.
+	learn []qname.Repo
 	// cut is set once a question was left out for MaxShadowPairs.
 	cut bool
 	// entry is the entry that runs, unconfirmed the first refusal of a change that is not confirmed and at its entry.
@@ -216,10 +220,10 @@ func (b *shadowBatch) hold(part shadowPart) {
 
 // ask is the question of all entries together, nil where none has one.
 func (b *shadowBatch) ask() error {
-	if len(b.parts) == 0 {
+	if len(b.parts) == 0 && len(b.learn) == 0 {
 		return nil
 	}
-	return &shadowAsk{parts: b.parts, cut: b.cut}
+	return &shadowAsk{parts: b.parts, learn: b.learn, cut: b.cut}
 }
 
 // keep keeps the refusal of the entry that runs, unless an entry before it left one: a caller confirms one change at a time (Q-REPO-575).
@@ -253,7 +257,7 @@ func (c *Caller) runSerial(write func(Caller) error) error {
 
 // WithShadowing runs a configuration write until it no longer asks the guard: a run whose shadowing check needs the answers of
 // the remote members returns shadowAsk, the guard is asked here, outside every transaction, and the write runs again with the
-// answers on its caller. The asking of all rounds together ends at shadowAskEnd. A write that compares the routing without the lock of
+// answers on its caller; a run that withholds a name asks Caller.Learn the same way, once. The asking of all rounds together ends at shadowAskEnd. A write that compares the routing without the lock of
 // virtual membership runs again with it, which is no round and asks nobody (runSerial). The management API runs a create this way inside
 // the transaction of its Idempotency-Key.
 func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller) error) error {
@@ -266,6 +270,13 @@ func (s *Service) WithShadowing(ctx context.Context, c Caller, write func(Caller
 		var ask *shadowAsk
 		if !errors.As(err, &ask) {
 			return err
+		}
+		if len(ask.learn) > 0 {
+			c.Learn(ctx, ask.learn)
+			c.learned = true
+		}
+		if len(ask.parts) == 0 {
+			continue
 		}
 		if end.IsZero() {
 			end = s.shadowAskEnd(ctx, time.Now())
@@ -548,7 +559,8 @@ func (s *Service) shadowSnapshot(ctx context.Context, qs *q.Queries) (*snapshot,
 // checkShadowing is the shadowing check of a configuration write, in its transaction after the write: base is the routing the
 // transaction saw before it, sc what the write can move. A run without the answers it needs returns shadowAsk; a change that
 // shadows answers 409 shadowing_unconfirmed unless the caller confirmed it, and records repository.remote_package_shadowed for
-// each name when it did. The check of an entry of a batch leaves both to the end of the batch's run (shadowBatch). The claims of a repository being deleted count as gone: the routing keeps them until the deletion job
+// each name when it did. Before the confirmation is looked at, a change that shadows a name the caller is not told answers 403
+// shadowing_withheld (Caller.Told, Q-REPO-15350). The check of an entry of a batch leaves these to the end of the batch's run (shadowBatch). The claims of a repository being deleted count as gone: the routing keeps them until the deletion job
 // removes the row (Q-REPO-106), and the check decides on what serves the names from then on (Q-REPO-530).
 func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, base *shadowBase, sc shadowScope) error {
 	after, err := s.shadowSnapshot(ctx, qs)
@@ -581,17 +593,73 @@ func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries,
 	if len(findings) == 0 {
 		return nil
 	}
-	shadowed, unchecked, why := shadowLists(findings)
 	sc.cut = c.shadowCut && len(ask) > 0
-	if ok, next := confirmShadowing(c.ConfirmShadowing, cands, shadowed, unchecked); !ok {
-		refusal := shadowingUnconfirmed(sc, after, shadowed, unchecked, why, next)
-		if c.batch == nil || c.batch.each {
-			return refusal
-		}
-		c.batch.keep(refusal)
-		return nil
+	if ok, err := c.confirmsShadowing(ctx, cands, findings, sc, after); !ok {
+		return err
 	}
 	return s.recordShadowed(ctx, tx, c, findings)
+}
+
+// confirmsShadowing reports whether the caller is told and has confirmed every finding of its change. Where it is not, err is what ends the
+// check: the refusal, or what the run asks first; nil in a batch, which answers at the end of its run.
+func (c Caller) confirmsShadowing(ctx context.Context, cands []ShadowCandidate, findings []*shadowFinding, sc shadowScope, after *snapshot) (bool, error) {
+	if told, withheld := c.toldOf(ctx, findings); len(withheld) > 0 {
+		return false, c.withhold(told, withheld)
+	}
+	shadowed, unchecked, why := shadowLists(findings)
+	ok, next := confirmShadowing(c.ConfirmShadowing, cands, shadowed, unchecked)
+	if ok {
+		return true, nil
+	}
+	return false, c.refuseShadowing(shadowingUnconfirmed(sc, after, shadowed, unchecked, why, next))
+}
+
+// refuseShadowing answers refusal for the change, in a batch at the end of its run (shadowBatch).
+func (c Caller) refuseShadowing(refusal *errs.Error) error {
+	if c.batch == nil || c.batch.each {
+		return refusal
+	}
+	c.batch.keep(refusal)
+	return nil
+}
+
+// toldOf are the findings the caller is told, and the local repositories of the others, each once.
+func (c Caller) toldOf(ctx context.Context, findings []*shadowFinding) (told []*shadowFinding, withheld []qname.Repo) {
+	if c.Told == nil {
+		return findings, nil
+	}
+	for _, f := range findings {
+		switch {
+		case c.Told(ctx, f.local.Name, f.name):
+			told = append(told, f)
+		case !slices.Contains(withheld, f.local.Name):
+			withheld = append(withheld, f.local.Name)
+		}
+	}
+	return told, withheld
+}
+
+// withhold ends the check of a change that shadows names of the local repositories withheld, which the caller is not told. What the caller
+// may read is decided on the request's state of the grants, which may not hold a repository created since: the first run hands them out to
+// Caller.Learn, and the next refuses the change with the names that are told.
+func (c Caller) withhold(told []*shadowFinding, withheld []qname.Repo) error {
+	if c.Learn == nil || c.learned || c.shadowLast {
+		shadowed, unchecked, _ := shadowLists(told)
+		return c.refuseShadowing(shadowingWithheld(shadowed, unchecked))
+	}
+	if c.batch == nil {
+		return &shadowAsk{learn: withheld}
+	}
+	c.batch.learn = append(c.batch.learn, withheld...)
+	return nil
+}
+
+// shadowingWithheld is the refusal of a change that shadows a name the caller is not told: the names it is told, and neither a number of
+// the others nor a confirmation, which would be made from them (confirmShadowing).
+func shadowingWithheld(shadowed, unchecked []string) *errs.Error {
+	return errs.E(errs.Forbidden, errs.CodeShadowingWithheld, "The change would let other members answer for names that repositories you are "+
+		"not shown hold, so you cannot confirm it. An Owner of their project or an administrator can make it. Nothing was stored.",
+		errs.WithExtension("shadowed", shadowed), errs.WithExtension("unchecked", unchecked))
 }
 
 // unanswered are the candidates with a question the answers lack.

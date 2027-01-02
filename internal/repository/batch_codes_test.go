@@ -16,6 +16,7 @@ import (
 var notEntryRefusals = map[string]string{
 	"CodeBatchTooLarge":        "the size of the whole batch, answered before any entry",
 	"CodeShadowingUnconfirmed": "answered whole by batchFailure.add: its confirmation is the caller's way on",
+	"CodeShadowingWithheld":    "answered whole as the missing confirmation is (batchFailure.end), with the names the caller is told",
 }
 
 // TestR_API_009_AnEntryRefusedAsAWholeIsListed: batchFailure.fields hands on the code of an entry refused without a member, so every

@@ -16615,3 +16615,18 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `ci` | one subtest of `TestR_CI_040_AChosenPipelineProvisionsAndMeetsTheGuard`: a narrowed choice and a choice of every project | 0.5 s | two repositories, two tokens | the `integration` leg the same |
 
 With 25 formats the same: a claim's scope is every format's.
+
+## 1133. What the cases of the names a shadowing check tells add (SRF-SHADOWNAMES-1, 2027-01-02)
+
+Measured on the development machines beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/repository` | `TestR_REPO_048_NobodyConfirmsANameTheyAreNotTold`, `TestR_REPO_048_TheGrantsAreLearntOutsideTheWrite` | under 0.01 s | none | none measurable |
+| Unit, `internal/api/v1` | `TestR_REPO_048_WhoIsToldAShadowedName`, ten callers | under 0.01 s | none | none measurable |
+| Unit, `internal/tfprovider` | one row of the table of refusals | under 0.01 s | literals | none measurable |
+| Integration, `api` | `TestR_REPO_048_AShadowingCheckNamesWhatTheCallerReadsOrAdministers`: three callers, five writes of claims | 2.2 s with its stack up | four repositories, two names, no payload | the `integration` leg the same |
+| Web unit, `shadowing-dialog.spec.ts` | one test: the refusal with and without names | under 0.1 s | literals | `web` the same |
+| Dialog states | `shadowing-dialog-withheld`, `shadowing-dialog-withheld-none`, in English and in German | 1.3 s each | literals | `ui-layout-fixtures` the same |
+
+With 25 formats the same: the check is every format's.

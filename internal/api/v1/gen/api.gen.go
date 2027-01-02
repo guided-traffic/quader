@@ -29922,13 +29922,13 @@ type RepositoryBastion1 struct {
 type RepositoryBastions = []RepositoryBastion
 
 // RepositoryBatchConfirmations By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
-// change shadows nothing ignores it.
+// change shadows nothing ignores it, and so does one that answers `403 shadowing_withheld`.
 type RepositoryBatchConfirmations map[string]string
 
 // RepositoryBatchCreate The documents of a batch-create (R-REPO-014).
 type RepositoryBatchCreate struct {
 	// ConfirmShadowing By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
-	// change shadows nothing ignores it.
+	// change shadows nothing ignores it, and so does one that answers `403 shadowing_withheld`.
 	ConfirmShadowing *RepositoryBatchConfirmations `json:"confirmShadowing,omitempty"`
 
 	// Repositories The documents, each the body of a create; at most `repositories.batch_limit`.
@@ -29942,7 +29942,7 @@ type RepositoryBatchCreate struct {
 // RepositoryBatchDelete The keys of a batch-delete (R-REPO-014).
 type RepositoryBatchDelete struct {
 	// ConfirmShadowing By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
-	// change shadows nothing ignores it.
+	// change shadows nothing ignores it, and so does one that answers `403 shadowing_withheld`.
 	ConfirmShadowing *RepositoryBatchConfirmations `json:"confirmShadowing,omitempty"`
 
 	// Detach As `detach` of the single delete (R-REPO-013).
@@ -29991,7 +29991,7 @@ type RepositoryBatchTerms map[string]string
 // RepositoryBatchUpdate The entries of a batch-update (R-REPO-014).
 type RepositoryBatchUpdate struct {
 	// ConfirmShadowing By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
-	// change shadows nothing ignores it.
+	// change shadows nothing ignores it, and so does one that answers `403 shadowing_withheld`.
 	ConfirmShadowing *RepositoryBatchConfirmations `json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted By repository key, the `version` of the terms of the `422 upstream_terms_required` that entry answered (R-REPO-062,
@@ -39052,6 +39052,11 @@ type CreateProjectRepositoryParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
@@ -39114,6 +39119,11 @@ type DeleteRepositoryParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -39150,6 +39160,11 @@ type UpdateRepositoryParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
@@ -39181,6 +39196,11 @@ type ReplaceRepositoryParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
@@ -39350,6 +39370,11 @@ type PutRepositoryClaimsParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
@@ -40944,6 +40969,11 @@ type SwitchOnAllUpstreamRepositoriesParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). The same method, path, query, `If-Match` and body under a key
@@ -40980,6 +41010,11 @@ type ResetUpstreamRepositoryAddressParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
@@ -41014,6 +41049,11 @@ type SetUpstreamRepositoryAddressParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`
@@ -41045,6 +41085,11 @@ type SetUpstreamRepositoryStateParams struct {
 	// the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
 	// local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
 	// nothing ignores it.
+	//
+	// A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+	// Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+	// `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+	// empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
 	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// TermsAccepted Confirms the terms the provider of an upstream attaches to its use through a proxy (R-REPO-062, Q-REPO-652): the `version`

@@ -4553,6 +4553,8 @@ export interface paths {
          *     the ones without an answer, `uncheckedFailed` those of a remote member that refused the request or whose answer could not be used,
          *     `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
          *     asked because the change changes its upstream settings or writes a credential value for it.
+         *     Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+         *     is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
          *     The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
          *     own: its query differs, so the `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
          *     A wait for another change, of the project or of a virtual repository, that runs out is `503 change_in_progress` (Q-ARCH-48850).
@@ -4586,7 +4588,8 @@ export interface paths {
          *     entry (`/repositories/2/format`; `/repositories/2` itself for a refusal without a field, such as `409 already_exists` or
          *     `409 repository_limit_reached`, Q-API-542). A batch with a refused entry asks no remote member and for no confirmation. When no
          *     entry is refused, the first entry whose change shadows names without its confirmation answers `409 shadowing_unconfirmed` for that
-         *     entry, its pointer in `errors`; `confirmShadowing` takes its `confirmation` under the entry's key (R-REPO-048). The questions of all
+         *     entry, its pointer in `errors`; `confirmShadowing` takes its `confirmation` under the entry's key (R-REPO-048). Where a repository the
+         *     caller is not shown holds one of the entry's names, the entry answers `403 shadowing_withheld` in its place. The questions of all
          *     entries are asked together, within the bounds of one change; a remote repository the batch creates is not asked, its names are
          *     `unchecked` and count as `uncheckedUnsaved`. The answer is the stored documents
          *     in request order. An entry that names a higher level or a Bastion needs a recent sign-in of a session, as its single create does.
@@ -4675,7 +4678,8 @@ export interface paths {
          *     The answer is `202` with one result per key in request order: `202` and the deletion job of a local or remote repository,
          *     `204` for a virtual repository that is gone, or the refusal's status and problem (`404`, `409 repository_referenced`,
          *     `409 shadowing_unconfirmed` with its `confirmation`, which `confirmShadowing` takes under the key, `403 forbidden` where the
-         *     repository holds a claim of scope `global` and the caller may not remove it, as on the single delete). `detach` acts as on the
+         *     repository holds a claim of scope `global` and the caller may not remove it, `403 shadowing_withheld`, as on the single delete).
+         *     `detach` acts as on the
          *     single delete. As the single delete, the job removes the items for good and bypasses the trash can (storage.md R-STOR-018).
          *     More keys than `repositories.batch_limit` answer `400 batch_too_large`.
          */
@@ -4769,6 +4773,8 @@ export interface paths {
          *     `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
          *     asked because the change changes its upstream settings or writes a credential value for it.
          *     The resend carries the answer's `confirmation` in `confirmShadowing`.
+         *     Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+         *     is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
          *     The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
          *     other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
          *     `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
@@ -4797,6 +4803,8 @@ export interface paths {
          *     that removes them would. The delete of a virtual repository that others list asks the same way, since the claims of its
          *     members reach them through it. The confirmed delete is a request of its own: its query differs, so the
          *     `Idempotency-Key` of the `409` answers `422 idempotency_key_reused` and the resend takes a new key.
+         *     Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+         *     is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
          *     The delete waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
          *     other changes of it, a virtual repository's delete also for whatever is being stored in it; when they do not end in time, the
          *     answer is `503 repository_busy` with `Retry-After`, and nothing is deleted (R-REPO-013, Q-ARCH-97070).
@@ -4831,6 +4839,8 @@ export interface paths {
          *     `uncheckedUnsettled` those of one whose index a job had not read in time, `uncheckedUnsaved` those of a remote member that was not
          *     asked because the change changes its upstream settings or writes a credential value for it.
          *     The resend carries the answer's `confirmation` in `confirmShadowing`.
+         *     Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+         *     is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
          *     The write waits for the publishes and downloads that decided by the repository's settings and are just being committed, and for
          *     other changes of it, and not for uploads that are being stored; when they do not end in time, the answer is
          *     `503 repository_busy` with `Retry-After`, and nothing is stored (R-REPO-011, Q-ARCH-97070).
@@ -8481,6 +8491,8 @@ export interface paths {
          *     managed_by_product` for a system repository, which has no state of its own. Switching on a repository that virtual
          *     repositories list beside local members asks as adding a remote member does: `409 shadowing_unconfirmed` with the names,
          *     nothing stored, until their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502).
+         *     Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+         *     is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
          *     The operation waits for the changes of the repository that are being stored. One that waits too long is `503 repository_busy` with
          *     `Retry-After`, also where it would have been refused, and nothing is stored (Q-ARCH-48850).
          */
@@ -8510,7 +8522,10 @@ export interface paths {
          *     session needs one (R-API-007, inside the write). With nothing off the answer lists nothing and nothing is recorded. The
          *     shadowing check of `setUpstreamRepositoryState` runs once over every repository it switches on: `409
          *     shadowing_unconfirmed` with all their names until confirmed in `confirmShadowing` (R-REPO-048, Q-REPO-502). The
-         *     confirmed request has another query, so it carries an `Idempotency-Key` of its own (`422 idempotency_key_reused` otherwise). A repository whose preset carries
+         *     confirmed request has another query, so it carries an `Idempotency-Key` of its own (`422 idempotency_key_reused` otherwise).
+         *     Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+         *     is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
+         *     A repository whose preset carries
          *     `terms` stays off: its provider's terms are confirmed one repository at a time (R-REPO-062). One of `oldReleases` stays off
          *     too and is switched on alone.
          */
@@ -8640,7 +8655,10 @@ export interface paths {
          *     body with `account` and an address that moves the hosts receiving it answer `409 managed_by_config`: only the configuration
          *     decides where its account goes (Q-REPO-486). Another `url` of a repository that is on and that virtual repositories list beside
          *     local members answers `409 shadowing_unconfirmed` with the names of their packages, nothing stored, until their confirmation is
-         *     sent in `confirmShadowing` (R-REPO-048, Q-REPO-8380). Raises `config_version`, records
+         *     sent in `confirmShadowing` (R-REPO-048, Q-REPO-8380).
+         *     Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+         *     is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
+         *     Raises `config_version`, records
          *     `repository.updated` (secrets as fingerprints) and invalidates the repository's metadata and negative entries (R-REPO-011).
          *     The operation waits for the changes of the repository that are being stored. One that waits too long is `503 repository_busy` with
          *     `Retry-After`, also where it would have been refused, and nothing is stored (Q-ARCH-48850).
@@ -8654,7 +8672,7 @@ export interface paths {
          *     reset answers `422 secret_value_required` unless it carries `removeAccount=true`, which removes the account in the same
          *     write. While the configuration declares the account (R-REPO-077), `removeAccount=true` and a reset that moves its hosts answer
          *     `409 managed_by_config`. It asks for the names behind local packages as another address does (`409 shadowing_unconfirmed`,
-         *     R-REPO-048). Raises `config_version` and records `repository.updated`; a reset of an address that is the product's
+         *     `403 shadowing_withheld`, R-REPO-048). Raises `config_version` and records `repository.updated`; a reset of an address that is the product's
          *     changes nothing and records nothing.
          *     The operation waits for the changes of the repository that are being stored. One that waits too long is `503 repository_busy` with
          *     `Retry-After`, also where it would have been refused, and nothing is stored (Q-ARCH-48850).
@@ -8788,6 +8806,8 @@ export interface paths {
          *     covers is held by a local member of a virtual repository the claim was in effect in, answers
          *     `409 shadowing_unconfirmed` with the names that another member would then serve, and stores
          *     nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502).
+         *     Where a repository the caller is not shown holds one of the names, the answer is `403 shadowing_withheld` with the names the caller
+         *     is told in `shadowed` and `unchecked`, and no confirmation makes the change (Q-REPO-15350).
          *     A write that waits too long for another write answers `503 change_in_progress` or, for one of the repository itself,
          *     `503 repository_busy`, each with `Retry-After`, and nothing is stored (Q-ARCH-48850).
          *
@@ -21721,7 +21741,7 @@ export interface components {
         };
         /**
          * @description By repository key, the `confirmation` of the `409 shadowing_unconfirmed` that entry answered (R-REPO-048); an entry whose
-         *     change shadows nothing ignores it.
+         *     change shadows nothing ignores it, and so does one that answers `403 shadowing_withheld`.
          */
         RepositoryBatchConfirmations: {
             [key: string]: string;
@@ -34210,6 +34230,11 @@ export interface components {
          *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
          *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
          *     nothing ignores it.
+         *
+         *     A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+         *     Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+         *     `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+         *     empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
          */
         ConfirmShadowing: string;
         /** @description The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes. */
@@ -43966,6 +43991,11 @@ export interface operations {
                  *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
                  *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
                  *     nothing ignores it.
+                 *
+                 *     A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+                 *     Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+                 *     `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+                 *     empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
                 /**
@@ -44432,6 +44462,11 @@ export interface operations {
                  *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
                  *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
                  *     nothing ignores it.
+                 *
+                 *     A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+                 *     Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+                 *     `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+                 *     empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
                 /**
@@ -44507,6 +44542,11 @@ export interface operations {
                  *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
                  *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
                  *     nothing ignores it.
+                 *
+                 *     A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+                 *     Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+                 *     `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+                 *     empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
             };
@@ -44579,6 +44619,11 @@ export interface operations {
                  *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
                  *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
                  *     nothing ignores it.
+                 *
+                 *     A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+                 *     Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+                 *     `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+                 *     empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
                 /**
@@ -52012,6 +52057,11 @@ export interface operations {
                  *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
                  *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
                  *     nothing ignores it.
+                 *
+                 *     A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+                 *     Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+                 *     `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+                 *     empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
                 /**
@@ -52087,6 +52137,11 @@ export interface operations {
                  *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
                  *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
                  *     nothing ignores it.
+                 *
+                 *     A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+                 *     Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+                 *     `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+                 *     empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
             };
@@ -52282,6 +52337,11 @@ export interface operations {
                  *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
                  *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
                  *     nothing ignores it.
+                 *
+                 *     A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+                 *     Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+                 *     `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+                 *     empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
                 /**
@@ -52363,6 +52423,11 @@ export interface operations {
                  *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
                  *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
                  *     nothing ignores it.
+                 *
+                 *     A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+                 *     Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+                 *     `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+                 *     empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
                 /**
@@ -52645,6 +52710,11 @@ export interface operations {
                  *     the two lists of its answer. It counts for these names in front of the members they were listed for: the virtual repository, the
                  *     local member, and the remote member with its upstream address or the claiming repository (Q-REPO-53370). A change that shadows
                  *     nothing ignores it.
+                 *
+                 *     A name is listed to a caller who reads the package in the local repository that holds it, or who administers that repository: an
+                 *     Owner of its project, or a holder of `repositories:write-config` there. A change that lists a name the caller is not told answers
+                 *     `403 shadowing_withheld`, whatever this parameter holds: `shadowed` and `unchecked` are the names the caller is told, each possibly
+                 *     empty, without a number of the others and without a `confirmation`, and nothing is stored (Q-REPO-15350).
                  */
                 confirmShadowing?: components["parameters"]["ConfirmShadowing"];
             };

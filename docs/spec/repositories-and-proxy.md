@@ -1174,7 +1174,8 @@ flowchart LR
   [Q-REPO-179180](#q-repo-179180--a-batch-is-evaluated-whole-before-it-asks-a-remote-member-and-asks-once)).
 - When no entry is refused, the first entry whose change shadows names without its confirmation answers 409 `shadowing_unconfirmed` for
   that entry; `confirmShadowing` takes its `confirmation` under the entry's key (R-REPO-048,
-  [Q-REPO-575](#q-repo-575--a-batch-confirms-the-shadowing-of-each-entry-under-its-key)).
+  [Q-REPO-575](#q-repo-575--a-batch-confirms-the-shadowing-of-each-entry-under-its-key)). Where the caller is not told one of the names, the
+  entry answers 403 `shadowing_withheld` in its place.
 - Keys are bare keys of the path's project; members may name repositories of that project and of the project `upstream`
   (R-REPO-017, R-REPO-071). A batch in the project `upstream`, and an entry of `batch-update` or `batch-delete` that names one of
   its repositories, fails with 409 `managed_by_product` naming the index (R-REPO-069).
@@ -2436,6 +2437,12 @@ sequenceDiagram
   the caller's, who may make the change: `repositories:write-config`, which a project's Owner holds there
   ([authorization.md](authorization.md)), or for a claim of scope `members` `manage` on its repository, the same decision as the
   publish that shadows on the strength of `manage`.
+- **Whom a name is told.** The answer names a package to a caller who reads it in the local repository that holds it, or who administers
+  that repository: an Owner of its project, or a holder of `repositories:write-config` there. A change that moves a name the caller is not
+  told answers `403 shadowing_withheld` with the names they are told, without a number and without a confirmation: nobody confirms a name
+  they were not shown. A confirmation sent with it changes nothing, and nothing is stored. In a batch it is the entry's refusal, as the 409
+  is. The dialog lists the names the person is told, says who can make the change and has no button to confirm
+  ([Q-REPO-15350](#q-repo-15350--a-refused-shadowing-check-names-a-package-to-who-reads-it-or-administers-its-repository)).
 - A confirmation covers the names its answer listed, both lists as one set, and those the confirmation sent with that request
   covered ([Q-REPO-53370](#q-repo-53370--a-confirmation-covers-the-names-its-sender-was-shown-in-whichever-list-and-answer)):
 
@@ -20028,6 +20035,49 @@ file is known only when it is written: by then the file is fetched and its clien
 `TestR_STOR_118_APartTheStoreDoesNotTakeEndsTheStagingNotTheBody`,
 `TestR_STOR_118_TheBodyWaitsForNoAbortOfAStoreThatDoesNotAnswer` (unit, `internal/uploads`),
 `TestR_DEB_019_R_DEB_021_AChangedReleaseAndIndexOnAFullStoreAnswerTheStoredOnes` (`test/integration/debremote`).
+
+### Q-REPO-15350 · A refused shadowing check names a package to who reads it or administers its repository
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-SHADOWNAMES-1) — selected from the options below; it stands until
+the owner objects. R-REPO-048. **Built:** `confirmsShadowing` and `withhold` of [shadowing.go](../../internal/repository/shadowing.go),
+`shadowNames` of [shadow_names.go](../../internal/api/v1/shadow_names.go),
+[shadowing-dialog.ts](../../web/src/app/features/repositories/shadowing-dialog.ts), `withheld` of
+[diag.go](../../internal/tfprovider/diag.go). Tests, unit: [shadowing_test.go](../../internal/repository/shadowing_test.go),
+[shadow_names_test.go](../../internal/api/v1/shadow_names_test.go), `rules_test.go`, `shadowing-dialog.spec.ts`; integration:
+[shadowing_names_test.go](../../test/integration/api/shadowing_names_test.go).
+
+Context: the check looks at the names every local member of the virtual repositories holds. Who may make the change need not read each of
+these repositories: `manage` on one member is enough to remove its claim, and a provisioning choice may be narrowed to projects.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Every name to every caller who may make the change | One answer | Names of repositories the caller does not open |
+| (b) The names the caller reads, the rest as a number | One rule, `read` | A `repository-admin` and a provisioning pipeline confirm a number in place of names |
+| (c) The names the caller reads or administers, the rest as a number, and the confirmation covers them all | Every caller can confirm | Somebody confirms names they were not shown, and the confirmation is made of them |
+| (d) A refusal without names | Nothing is told | Who reads some of the names does not learn which |
+| (e) Only the end of a `global` claim needs more right | Built beside this ([Q-AUTHZ-15370](authorization.md#q-authz-15370--the-delete-of-a-repository-that-holds-a-global-claim-needs-the-right-that-removing-the-claim-needs)) | Says nothing of a claim of scope `members` |
+| **(f) The names the caller reads or administers; one that is withheld ends the confirmation (chosen)** | Who confirms has seen every name, and nothing in the answer is made of a withheld one | The caller asks an Owner or an administrator |
+
+**Choice:** (f) Names by right, and a withheld name ends the confirmation.
+
+1. Who confirms a change knows what it covers ([Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first)).
+2. The confirmation is computed from every name of the change (Q-REPO-53370), so none is made where a name is withheld.
+3. A withheld name is neither named nor counted, as after a passed check (Q-REPO-219780). The refusal itself says that there is one
+   ([H-5307](../security/repository-model.md#h-5307--a-refused-shadowing-check-tells-that-a-repository-the-caller-is-not-shown-holds-a-name)).
+4. Nobody loses a task of their own: an Owner and a Maintainer read every repository of the project through their role, and whoever holds
+   `repositories:write-config` for every project decides over each of them.
+
+| Question | Answer |
+|---|---|
+| Who is told a name | Who reads the package in the local repository that holds it; an Owner of that repository's project; a holder of `repositories:write-config`. A `repository-admin` and a provisioning pipeline for every project hold that capability and need no right to the content |
+| A provisioning choice narrowed to projects (Q-AUTHZ-445) | Holds the capability for the repositories of its projects alone; elsewhere it is told what it reads |
+| A name that two repositories hold | Each holder is asked about for itself. Where one is withheld the change is refused; the lists say what the others hold |
+| Decided on what | The index of grants the request holds, from memory, inside the change's transaction. Where a name would be withheld, the index is first brought up to the repositories that hold such names, outside the transaction, and the change is tried once more: a repository created a moment ago is decided as it is |
+| A question that fails | The name is withheld |
+| Audit | The questions record nothing. A confirmed change records each name, as every one was told |
+| Terraform | The error lists the names that are told and who can make the change; `confirm_shadowing` does not help and is not named |
+
+**Applied in the spec:** R-REPO-014, R-REPO-048; [terraform-provider.md](terraform-provider.md) R-TFP-007.
 
 ## What this does not cover
 

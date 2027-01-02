@@ -93,9 +93,14 @@ func (s *Server) anonymousGate(ctx context.Context) error {
 	return nil
 }
 
-// repositoryCaller is the actor and the origin of a write, for the audit event.
-func repositoryCaller(r *http.Request) repository.Caller {
-	return repository.Caller{Actor: ActorFrom(httpcaller.PrincipalFrom(r.Context())), Source: auditSource(r), Endpoint: SubjectFrom(r.Context()).Endpoint}
+// repositoryCaller is the actor and the origin of a write, for the audit event, and what the shadowing check of the write names to the
+// caller (R-REPO-048, Q-REPO-15350).
+func (s *Server) repositoryCaller(r *http.Request) repository.Caller {
+	names := s.shadowNames(r.Context())
+	return repository.Caller{
+		Actor: ActorFrom(httpcaller.PrincipalFrom(r.Context())), Source: auditSource(r), Endpoint: SubjectFrom(r.Context()).Endpoint,
+		Told: names.told, Learn: names.learn,
+	}
 }
 
 // writeCaller is the caller of a write of a repository document (create, replace, patch). The declaration
@@ -104,7 +109,7 @@ func repositoryCaller(r *http.Request) repository.Caller {
 // rules of Q-REPO-127, Q-REPO-128, Q-REPO-142 and Q-REPO-193). It may weaken the member vulnerabilities only
 // with vulnerabilities:triage (Q-VULN-69). The questions are asked without an audit event.
 func (s *Server) writeCaller(r *http.Request) (repository.Caller, error) {
-	c := repositoryCaller(r)
+	c := s.repositoryCaller(r)
 	ctx := r.Context()
 	cfg, err := s.holds(ctx, capabilityWriteConfig)
 	if err != nil {
