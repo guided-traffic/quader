@@ -96,7 +96,7 @@ flowchart LR
 
 The engine asks a format through its port `cleanup.Format`; [wire_cleanup.go](../../internal/app/wire_cleanup.go) builds it from the
 format contract's optional `formats.VersionLiner` (release lines) and `formats.CleanupProtector` (protected versions), both found by
-`CapabilitiesOf` ([internal/formats/cleanup.go](../../internal/formats/cleanup.go), package W82-B), and from the view adapter's
+`CapabilitiesOf` ([internal/formats/cleanup.go](../../internal/formats/cleanup.go)), and from the view adapter's
 `Withheld`. The protector is asked once per page, for the packages the rule matches a version of (`protections` of
 [run.go](../../internal/cleanup/run.go), Q-STOR-829), and again for one package under its row lock. A protector's `formats.Protection` (kind and detail) becomes a `cleanup.Reason`,
 sorted by kind and detail without duplicates; a new kind is added to the enum of `CleanupKeptReason` in [api/openapi.yaml](../../api/openapi.yaml) and worded in

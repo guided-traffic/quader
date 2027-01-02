@@ -736,7 +736,7 @@ the test asks (`autoClaim`). The security view is [oci-virtual.md](../security/o
 | [dedup_registry_test.go](../../internal/audit/dedup_registry_test.go) | `auth.registry_token.denied` collapses per address, endpoint, reason and credential |
 
 The tests of the contract additions carry no `R-OCI-…` in their names. A test name carries a requirement ID only when the test proves a whole acceptance criterion of it
-([Q-OCI-213](../spec/formats/oci.md#q-oci-213--a-test-name-carries-the-id-of-a-requirement-when-it-proves-a-whole-acceptance-criterion-of-it), finding F-88); a test of a mechanism names the
+([Q-OCI-213](../spec/formats/oci.md#q-oci-213--a-test-name-carries-the-id-of-a-requirement-when-it-proves-a-whole-acceptance-criterion-of-it)); a test of a mechanism names the
 requirement in a comment that says which criteria the requirement has and where they are proven ("Mechanism of R-OCI-0nn, not a proof of its criteria: …"). R-OCI-014 and R-OCI-030
 have criteria that run real clients, so no test of the integration tier carries those IDs; the end-to-end rows prove them. `go run ./internal/tools/coverage -check` reads the names.
 

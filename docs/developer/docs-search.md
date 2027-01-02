@@ -1,7 +1,7 @@
 # The docs search
 
-The search over the manual of a release ([agent.md](../spec/agent.md) R-AGENT-016 to R-AGENT-019, R-AGENT-021, R-AGENT-022, packages
-AG-3, AG-4 and AG-5): the binary `quader-docs-search`, its index in a PostgreSQL of its own, the two images and the chart
+The search over the manual of a release ([agent.md](../spec/agent.md) R-AGENT-016 to R-AGENT-019, R-AGENT-021, R-AGENT-022):
+the binary `quader-docs-search`, its index in a PostgreSQL of its own, the two images and the chart
 `quader-docs-search` the release publishes, and the public MCP endpoint with its limits.
 
 What to have in your head first:

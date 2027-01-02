@@ -1160,7 +1160,7 @@ by the development agent — it stands until the owner objects
 **Context.** The owner asked to set, for single users, technical tokens, groups and anonymous addresses, how many requests and how many
 bytes from the cache and from the upstream a caller may take per second and per hour, and for administrators and project Owners to
 see every caller's downloads at a glance. Until now the package protocols had three rate-limit classes keyed by the token ID, none on
-the registry's `/v2/` (finding F-155), and nothing counted bytes or callers. What is decided for OCI holds for every format.
+the registry's `/v2/`, and nothing counted bytes or callers. What is decided for OCI holds for every format.
 
 **Decision.**
 - Every request on a protocol path fits two budgets in the same figures: its subject's at the place whose rule applies, and the
@@ -3487,7 +3487,7 @@ and [Q-CONDA-75](spec/formats/conda.md#q-conda-75--the-resolution-explanation-of
 `formats.PathInfo` gains `NameFiltered`. A path a format's `Classify` so marks is a document of many names served filtered by name; a
 virtual repository's plan of it and the resolution explanation decide each member's read and fill of it on the member's repository level
 (`virtual.Descriptor.NameFiltered`, `memberCoordinate`). Conda marks its indexes and shards, Cargo its search. An addition, so
-`ContractVersion` stays; `internal/formats/testdata/contract.txt` changes in the same change. *Since 2026-12-18 (package NAME-INDEX)*
+`ContractVersion` stays; `internal/formats/testdata/contract.txt` changes in the same change. *Since 2026-12-18*
 Helm marks `index.yaml` ([Q-HELM-43](spec/formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts))
 and Ansible a remote's API root, role lookup and role search
 ([Q-ANS-168](spec/formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search));
@@ -3867,7 +3867,7 @@ als Permanente Regel oder einmalige Regel … direkt zu löschen oder als "gepla
 Zeitpunkt die geplante Löschung durchzuführen", [the plan's decisions](projektplan/decisions.md#2026-12-05--cleanup-rules-over-every-format-82)) and his answer "b" to O2 (rules on a remote's cache,
 none by default); the form by the development agent ([Q-STOR-546](spec/storage.md#q-stor-546--a-cleanup-rule-is-enabled-when-created-and-schedules-its-deletions-unless-it-says-delete)
 to [Q-STOR-552](spec/storage.md#q-stor-552--the-bounds-are-keys-of-cleanup-and-a-runs-duration-is-one-key-not-a-field-of-each-rule)).
-Built: the engine and the API (package W82-A); the formats' release lines and protections (W82-B), the screens (W82-C), the
+Built: the engine and the API; the formats' release lines and protections (W82-B), the screens (W82-C), the
 untagged-image retention and a remote OCI repository's cached tags (W82-D, SW-19) were packages of their own.
 
 **Context.** Nothing removed an item that existed: an image's old tags, CI pre-releases and old patch levels stayed forever. The
@@ -3879,7 +3879,7 @@ specified retention policies (R-STOR-037 to R-STOR-042) were instance-wide, by c
   marking (the default) with an execution by the button, at a time or days after the mark that evaluates each mark again.
 - The conditions read what every version row stores (its order, pre-release flag, creation, its files' downloads); the two conditions of
   release lines read the format contract's optional `formats.VersionLiner`, and the format's own protections its optional
-  `formats.CleanupProtector` (package W82-B, ADR-331); a format without them has the two conditions refused with the contract's
+  `formats.CleanupProtector` (ADR-331); a format without them has the two conditions refused with the contract's
   `NoVersionLine` sentence and protects nothing of its own.
 - A version is removed through the item store under its package's row lock, after a re-evaluation; no `RemoveVersion` hook: the storage
   hooks that keep a format's documents consistent for a person's delete do it for a rule.
@@ -3935,7 +3935,7 @@ R-AUTH-034, R-AUTH-035, Q-AUTH-640; [formats/npm.md](spec/formats/npm.md) R-NPM-
 **Status:** Decided by the development agent on 2026-12-14 while building FC-21 of the formats completion plan
 ([Q-HF-82](spec/formats/huggingface.md#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents),
 [Q-HF-83](spec/formats/huggingface.md#q-hf-83--the-stored-refs-are-read-without-the-packages-lock-and-a-read-past-its-bounds-fails-the-run))
-— it stands until the owner objects. Built (package FC-21).
+— it stands until the owner objects. Built.
 
 **Context.** A Hugging Face version is a commit, and the core keeps only a model's highest commit by its text (R-STOR-038): a rule could
 remove the files of the commit `main` names, which every client loads by default. ADR-331's two kinds of protection name an npm dist-tag
@@ -4118,7 +4118,7 @@ decoder receives a `match.Adapter`, never the format's capabilities, and the sca
 
 ### ADR-339 · The format contract gains the bound paths a format serves at the root of a bound host
 
-**Status:** Decided by the development agent on 2026-12-10, building package TF-1 of the Terraform registry
+**Status:** Decided by the development agent on 2026-12-10 of the Terraform registry
 ([Q-EP-101](spec/endpoints.md#q-ep-101--a-format-declares-its-bound-host-paths-and-a-binding-serves-only-its-repositorys-format),
 [Q-EP-102](spec/endpoints.md#q-ep-102--a-declared-bound-path-is-a-route-of-its-format-and-every-other-binding-answers-404),
 [Q-BAS-562](spec/bastion.md#q-bas-562--a-format-declares-its-bound-paths-and-a-bastion-serves-none-of-them-yet)). An addition:
@@ -4151,7 +4151,7 @@ paths outside the route table (Q-EP-102 (b)); the binding's format in the Bastio
 [usage-and-limits.md](spec/usage-and-limits.md) R-LIM-005; [bastion.md](spec/bastion.md) R-BAS-057; [formats/terraform.md](spec/formats/terraform.md) R-TF-002.
 ### ADR-340 · The format contract gains the download grant of a route and the host's grants
 
-**Status:** Decided by the development agent on 2026-12-10, building package TF-2 of the Terraform registry
+**Status:** Decided by the development agent on 2026-12-10 of the Terraform registry
 ([Q-EP-100](spec/endpoints.md#q-ep-100--a-url-a-client-fetches-without-its-credential-carries-a-grant-bound-to-the-token) to
 [Q-EP-107](spec/endpoints.md#q-ep-107--a-request-a-grant-or-a-registry-token-authenticated-gets-no-grant)). An addition: `ContractVersion`
 stays 21.
@@ -4213,7 +4213,7 @@ may carry the token to a path the operator never named.
 R-ARCH-002, R-ARCH-022.
 ### ADR-346 · The setup data names the host bound to the repository, and the templates name a host's token variable
 
-**Status:** Decided by the development agent on 2026-12-10, building package TF-5 of the Terraform registry
+**Status:** Decided by the development agent on 2026-12-10 of the Terraform registry
 ([Q-TF-35](spec/formats/terraform.md#q-tf-35--the-token-of-the-bound-host-goes-into-tf_token_host-per-shell-or-a-credentials-block-the-shell-writes)).
 An addition: `ContractVersion` stays 21.
 
@@ -4249,7 +4249,7 @@ client's rule into the data of every format.
 
 ### ADR-404 · The setup data says whether the bound host resolves to an address that is not public
 
-**Status:** Decided by the development agent on 2026-12-12, building package OL-5 of the Ollama format
+**Status:** Decided by the development agent on 2026-12-12 of the Ollama format
 ([Q-OLL-45](spec/formats/ollama.md#q-oll-45--the-server-resolves-a-bound-host-only-for-a-format-whose-text-asks)). An addition:
 `ContractVersion` stays 21.
 
@@ -4504,7 +4504,7 @@ cannot be erased. A reindex that signs whatever it renders: a changed bucket bec
 
 ### ADR-351 · Setup templates name the classes they are for, and a template reads a URL's host with its port
 
-**Status:** Decided by the development agent on 2026-12-11, building package TF-6 of the Terraform registry
+**Status:** Decided by the development agent on 2026-12-11 of the Terraform registry
 ([Q-TF-45](spec/formats/terraform.md#q-tf-45--a-remotes-setup-writes-the-mirror-block-and-the-templates-name-their-classes)).
 An addition: `ContractVersion` stays 21.
 
@@ -4565,7 +4565,7 @@ R-REPO-043; [remote-curation.md](spec/remote-curation.md) R-CUR-003.
 
 ### ADR-355 · A format reads the host binding of the request's endpoint
 
-**Status:** Decided by the development agent on 2026-12-11, building package TF-8 of the Terraform registry
+**Status:** Decided by the development agent on 2026-12-11 of the Terraform registry
 ([Q-TF-68](spec/formats/terraform.md#q-tf-68--the-mirror-serves-a-local-provider-for-a-host-the-requests-endpoint-binds)).
 An addition: `ContractVersion` stays 21.
 
@@ -4589,7 +4589,7 @@ The format reading the binding from the request's Host header: it names one host
 
 ### ADR-357 · The format contract gains the reader of an upstream's refusal
 
-**Status:** Decided by the development agent on 2026-12-11, building package P-REPO of the Hugging Face plan
+**Status:** Decided by the development agent on 2026-12-11 of the Hugging Face plan
 ([Q-REPO-511](spec/repositories-and-proxy.md#q-repo-511--the-withheld-tail-leaves-at-verification-when-the-address-fixes-the-digest),
 [Q-REPO-512](spec/repositories-and-proxy.md#q-repo-512--a-format-reads-an-upstreams-401-or-403-as-an-answer-of-its-own)). An addition:
 `ContractVersion` stays 21.
@@ -4609,7 +4609,7 @@ stood 401 as missing (`StoodChallengeReader`). The Hub answers a gated model and
 - `internal/formats/testdata/contract.txt` records the additions.
 
 **Consequences.** A format that implements neither changes nothing: its 401 and 403 stay 502, its tail waits for the commit. OCI's blobs
-reach their client before the commit. The Hugging Face remote (package HF-12) implements both.
+reach their client before the commit. The Hugging Face remote implements both.
 
 **Alternatives considered.** The Hub's codes in the engine's classification (`classify.go` would learn one upstream's headers). A new
 interface for the address-fixed digest beside `DigestAddressed` (two declarations of one fact a format could make disagree).
@@ -4618,7 +4618,7 @@ interface for the address-fixed digest beside `DigestAddressed` (two declaration
 
 ### ADR-358 · A format may declare the artifact limit a new remote of it stores
 
-**Status:** Decided by the development agent on 2026-12-11, building package HF-1 of Hugging Face L1
+**Status:** Decided by the development agent on 2026-12-11 of Hugging Face L1
 ([Q-HF-11](spec/formats/huggingface.md#q-hf-11--a-remotes-artifact-limit-is-50-gb-the-clients-own-limit-as-a-value-in-the-field)).
 An addition: `ContractVersion` stays 21.
 
@@ -4642,7 +4642,7 @@ R-HF-011.
 
 ### ADR-360 · The upstream search of a Hugging Face remote has a hint of its own
 
-**Status:** Decided by the development agent on 2026-12-11, building package HF-12 of Hugging Face L1
+**Status:** Decided by the development agent on 2026-12-11 of Hugging Face L1
 ([R-HF-015](spec/formats/huggingface.md)). An addition: `ContractVersion` stays 21.
 
 **Context.** The hint under a remote's upstream search is a code from the closed list `discover.SearchHints`, one per upstream whose
@@ -4662,7 +4662,7 @@ qualifiers, which the Hub does not read.
 
 ### ADR-453 · The upstream search of a Helm remote has a hint of its own
 
-**Status:** Decided by the development agent on 2026-12-12, building package HELM-8
+**Status:** Decided by the development agent on 2026-12-12
 ([Q-HELM-33](spec/formats/helm.md#q-helm-33--the-hint-and-the-search-are-switched-on-with-the-screens-sentences)). An addition:
 `ContractVersion` stays 24.
 
@@ -4682,7 +4682,7 @@ sentence says that.
 
 ### ADR-366 · A Terraform provider's documentation is a stored set of pages, whatever its source, and wiki content
 
-**Status:** Decided by the development agent on 2026-12-11, building package TF-PDOC
+**Status:** Decided by the development agent on 2026-12-11
 ([R-TF-023](spec/formats/terraform.md#r-tf-023--a-providers-documentation-published-with-it-and-shown-as-pages)). An addition:
 `ContractVersion` stays as it is; the format's `Facts.Wiki` turns on.
 
@@ -4788,7 +4788,7 @@ branch, which is a document the remote refreshes, not a version row.
 
 ### ADR-371 · Grype's detector keeps its database open and answers one detection per line
 
-**Status:** Decided by the development agent on 2026-12-11, building package VULN-GRYPE
+**Status:** Decided by the development agent on 2026-12-11
 ([vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-057).
 
 **Context.** Grype opens its database by hashing the whole SQLite file, 3.78 GB on 2026-12-11: 7 to 13 s per process (measured with
@@ -4811,7 +4811,7 @@ Quader's binary: its dependencies would reach every role (ADR-373).
 
 ### ADR-372 · Grype's database lies in a generic local repository as its listing and its archive
 
-**Status:** Decided by the development agent on 2026-12-11, building package VULN-GRYPE
+**Status:** Decided by the development agent on 2026-12-11
 ([vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-058).
 
 **Context.** Grype's publisher writes the database as a zstd archive with a listing beside it (`latest.json`: schema, build time, archive
@@ -4835,7 +4835,7 @@ ever named, and a fill is a client's request, not the task's. Each loader fetchi
 
 ### ADR-373 · Syft and Grype are one program of Quader's release image, in a module of their own
 
-**Status:** Decided by the development agent on 2026-12-11, building package VULN-GRYPE
+**Status:** Decided by the development agent on 2026-12-11
 ([vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-057).
 
 **Context.** Trivy comes from its publisher's image through an init container (ADR-229). Grype's image ships `grype` alone; Syft is a second
@@ -4969,8 +4969,7 @@ a private model to whoever knows a digest.
 [Q-HF-69](spec/formats/huggingface.md#q-hf-69--the-xet-access-token-is-a-registry-token-of-its-own-kind),
 [Q-HF-70](spec/formats/huggingface.md#q-hf-70--the-urls-of-an-lfs-upload-carry-a-grant-of-the-batch-requests-token)) — it stands until the
 owner objects. The Xet token and the xorb links built in package FC-17
-([ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item)); the upload grant not built (packages
-FC-13, FC-15).
+([ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item)); the upload grant not built.
 
 **Context.** `huggingface_hub` sends the LFS parts, the basic upload and the completion to the URLs the batch answers without any
 credential and without the action's headers; hf_xet sends its CAS requests with the `accessToken` of a token answer, never the client's
@@ -5004,7 +5003,7 @@ URLs with an unguessable session ID alone: no principal to decide and count the 
 
 ### ADR-535 · The format contract carries the Xet token and a ranged read of a stored item
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-HF-029's read token and R-HF-034 (package FC-17) — it stands
+**Status:** Decided by the development agent on 2026-12-14 while building R-HF-029's read token and R-HF-034 — it stands
 until the owner objects. An addition to the frozen format contract: `ContractVersion` stays 24. Built:
 [internal/formats/xet.go](../internal/formats/xet.go), `XetToken` of [internal/formats/route.go](../internal/formats/route.go),
 `OpenRange` of [internal/formathost/ingest.go](../internal/formathost/ingest.go), [internal/app/wire_xet.go](../internal/app/wire_xet.go),
@@ -5256,7 +5255,7 @@ Q-HF-16; [security/malware-scanning.md](security/malware-scanning.md#the-model-c
 
 ### ADR-563 · The model check's walk is bounded by its opcodes, not by a time
 
-**Status:** Decided by the development agent on 2026-12-14, building package RS-39
+**Status:** Decided by the development agent on 2026-12-14
 ([Q-MAL-161](spec/malware-scanning.md#q-mal-161--a-check-walks-at-most-227-opcodes-of-one-blob)); it stands until the owner objects.
 
 **Context.** The model check walks a pickle on the worker beside ClamAV's call, and the row keeps its slot until both end. Measured on
@@ -5281,7 +5280,7 @@ budget of their own (a second capacity to configure and show, for a hold the bou
 
 ### ADR-622 · A model check that outlasts its call frees the replica's slot
 
-**Status:** Decided by the development agent on 2026-12-15, building package LO-83
+**Status:** Decided by the development agent on 2026-12-15
 ([Q-MAL-163](spec/malware-scanning.md#q-mal-163--a-model-check-that-outlasts-its-call-waits-in-a-place-of-its-own)); it stands until the
 owner objects.
 
@@ -5309,7 +5308,7 @@ at once).
 
 **Status:** Superseded by [ADR-670](#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache) (2026-12-15:
 the text is kept with the chart's row; the cache `chart_files` and `internal/formatdata/chartfiles` are gone). It was decided by the
-development agent on 2026-12-14, building package SW-4
+development agent on 2026-12-14
 ([Q-OCI-341](spec/formats/oci.md#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica),
 [Q-HELM-40](spec/formats/helm.md#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills)).
 
@@ -6994,7 +6993,7 @@ R-PYPI-026, Q-PYPI-41.
 
 ### ADR-441 · A signature candidate carries the publisher statement its format keeps
 
-**Status:** Decided by the development agent on 2026-12-12 in building package PY-P4
+**Status:** Decided by the development agent on 2026-12-12
 ([Q-SIG-450](spec/signatures.md#q-sig-450--a-publisher-statement-is-held-at-the-integrity-check-and-a-difference-is-an-invalid-signature),
 [Q-SIG-457](spec/signatures.md#q-sig-457--the-publisher-statement-is-part-of-its-signature-rows-key)) — it stands until the owner
 objects. Built. Additions to the frozen contract: `ContractVersion` stays 23.
@@ -7018,7 +7017,7 @@ the statement as a field of `SignatureLocator` (it describes the signature's cla
 
 ### ADR-445 · A format reads a candidate's publisher statement from its own rows
 
-**Status:** Decided by the development agent on 2026-12-12 in building package PY-P7
+**Status:** Decided by the development agent on 2026-12-12
 ([Q-SIG-455](spec/signatures.md#q-sig-455--npms-provenance-is-held-to-the-packages-repository-and-what-npms-clients-get-does-not-change))
 — it stands until the owner objects. Built. An addition to the frozen contract: `ContractVersion` stays 23.
 
@@ -7043,7 +7042,7 @@ is committed after the tarball); a map the commit hook fills for the detector (l
 
 ### ADR-447 · The document that names an artifact is the format's to name
 
-**Status:** Decided by the development agent on 2026-12-12 in building package HELM-P1
+**Status:** Decided by the development agent on 2026-12-12
 ([Q-REPO-570](spec/repositories-and-proxy.md#q-repo-570--the-document-that-names-an-artifact-may-be-the-repositorys-one-document))
 — it stands until the owner objects. Built. `ContractVersion` rises to 24.
 
@@ -7066,7 +7065,7 @@ R-ARCH-008.
 
 ### ADR-455 · A commit names the one content it may replace
 
-**Status:** Decided by the development agent on 2026-12-12, building package OC-2
+**Status:** Decided by the development agent on 2026-12-12
 ([Q-OCI-328](spec/formats/oci.md#q-oci-328--a-growing-moves-commit-replaces-only-the-content-it-was-decided-for)). An addition to the
 frozen contract: `ContractVersion` stays 24.
 
@@ -7088,7 +7087,7 @@ read uses the same field instead of `MayOverwrite`.
 
 ### ADR-456 · A commit event names the content it replaced
 
-**Status:** Decided by the development agent on 2026-12-13, building package OC-7
+**Status:** Decided by the development agent on 2026-12-13
 ([Q-OCI-333](spec/formats/oci.md#q-oci-333--a-tags-earlier-image-is-the-content-its-commit-replaced-read-under-the-paths-lock)). An
 addition to the frozen contract: `ContractVersion` stays 24.
 
@@ -7167,7 +7166,7 @@ was.
 
 ### ADR-461 · A format names the signature objects a committed blob is read with
 
-**Status:** Decided by the development agent on 2026-12-13, building package OC-10
+**Status:** Decided by the development agent on 2026-12-13
 ([Q-SIG-474](spec/signatures.md#q-sig-474--a-signature-layers-commit-finds-its-signature-through-the-manifests-that-name-it)). An addition to the frozen
 contract: `ContractVersion` stays 24.
 
@@ -7184,7 +7183,7 @@ signatures due with their attempts reset.
 format without it keeps reading each signature from its object alone. No migration.
 ### ADR-470 · The format host takes a checksum file sent on a format's own route
 
-**Status:** Decided by the development agent on 2026-12-13, building package MVN-2
+**Status:** Decided by the development agent on 2026-12-13
 ([Q-MVN-29](spec/formats/maven.md#q-mvn-29--a-checksum-file-on-the-formats-own-route-is-taken-by-the-format-host)). An addition to the frozen
 contract: `ContractVersion` stays 24.
 
@@ -7201,7 +7200,7 @@ implementation of the rule serves `/files/` and every format's route; Maven answ
 file, `409 checksum_mismatch` for other digests. No migration of its own.
 ### ADR-471 · The catalog says which formats enforce the checksum policy `require` themselves
 
-**Status:** Decided by the development agent on 2026-12-13, building package GO-5
+**Status:** Decided by the development agent on 2026-12-13
 ([Q-GO-32](spec/formats/go.md#q-go-32--require-is-the-go-formats-own-the-engine-leaves-it-to-the-checksum-database)). An addition to the
 frozen contract: `ContractVersion` stays 24.
 
@@ -7226,7 +7225,7 @@ R-REPO-041.
 
 ### ADR-472 · A well-known upstream can name the file its connection test asks for
 
-**Status:** Decided by the development agent on 2026-12-13, building package MVN-5
+**Status:** Decided by the development agent on 2026-12-13
 ([Q-MVN-33](spec/formats/maven.md#q-mvn-33--googles-preset-asks-a-probe-of-its-own-the-hosts-a-preset-redirects-to-are-its-extra-hosts)). An
 addition to the frozen contract: `ContractVersion` stays 24.
 
@@ -7249,7 +7248,7 @@ Google happens to mirror. The format's probe for every URL: Google's preset woul
 
 ### ADR-473 · A format's setup can name the prefixes of the packages a repository's local members hold
 
-**Status:** Decided by the development agent on 2026-12-13, building package GO-9
+**Status:** Decided by the development agent on 2026-12-13
 ([R-GO-018](spec/formats/go.md#r-go-018--setup-snippets-and-guide)). An addition to the frozen contract: `ContractVersion` stays 24.
 
 **Context.** The go command asks the public checksum database about every module `GONOSUMDB` does not name. A setup that leaves out the
@@ -7295,7 +7294,7 @@ filter in Maven's own merge: no contract change, but two notions of a cached ver
 
 ### ADR-475 · A lookup refuses a name of no shape, and the catalogue names a guide and the site's search
 
-**Status:** Decided by the development agent on 2026-12-13, building package CUR-HELP
+**Status:** Decided by the development agent on 2026-12-13
 ([R-CUR-029](spec/remote-curation.md#r-cur-029--where-the-upstream-answers-no-search-the-tab-upstream-links-the-providers-own-search-and-says-how-to-enter-a-name),
 [Q-CUR-276](spec/remote-curation.md#q-cur-276--a-name-of-no-shape-is-refused-on-name-before-any-request)). An addition to the frozen
 contract: `ContractVersion` stays 24.
@@ -7324,7 +7323,7 @@ the server: no list, but English only (Q-CUR-166).
 
 ### ADR-476 · A format's not found follows its route, and a README names the base of its relative images
 
-**Status:** Decided by the development agent on 2026-12-13, building package FU-5
+**Status:** Decided by the development agent on 2026-12-13
 ([R-AUTHZ-016](spec/authorization.md#r-authz-016--denial-responses-and-hidden-existence),
 [Q-ARCH-1260](spec/architecture.md#q-arch-1260--a-formats-own-404-is-the-404-of-a-hidden-item),
 [Q-ARCH-1261](spec/architecture.md#q-arch-1261--a-readme-names-the-base-its-relative-images-resolve-against)). Additions to the frozen
@@ -7350,7 +7349,7 @@ the Hub: the reader's browser would ask the Hub for every card it opens.
 
 ### ADR-477 · A format names the properties that describe one file of a version
 
-**Status:** Decided by the development agent on 2026-12-13, building package FU-6
+**Status:** Decided by the development agent on 2026-12-13
 ([R-STOR-020](spec/storage.md#r-stor-020--item-properties),
 [Q-UI-2065](spec/api-and-ui.md#q-ui-2065--a-versions-properties-leave-out-the-keys-that-describe-its-lead-file-alone)). An addition to the
 frozen contract: `ContractVersion` stays 24.
@@ -7371,7 +7370,7 @@ on the version as well: two places for one fact, and still the lead's.
 
 ### ADR-478 · An upstream's README says that its relative images are files beside it
 
-**Status:** Decided by the development agent on 2026-12-13, building package FU-7
+**Status:** Decided by the development agent on 2026-12-13
 ([R-HF-018](spec/formats/huggingface.md#r-hf-018--the-model-card-is-the-readme-of-its-commit),
 [Q-UI-2067](spec/api-and-ui.md#q-ui-2067--a-model-card-the-remote-does-not-hold-shows-its-relative-images-as-their-alternative-text)). An
 addition to the frozen contract: `ContractVersion` stays 24.
@@ -7737,7 +7736,7 @@ a new switch for any other format (the owner's rule names none).
 
 ### ADR-490 · The outbound factory picks a named proxy per request from the replica's snapshot
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-037 (package RS-1) — it stands until the owner objects.
+**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-037 — it stands until the owner objects.
 Built: [internal/outbound/proxies.go](../internal/outbound/proxies.go), [internal/outboundproxies](../internal/outboundproxies/).
 
 **Context.** Every outbound request of the process goes through a client of `outbound.Factory`, built once per purpose and per remote
@@ -7774,7 +7773,7 @@ fetch. A proxy setting per caller: every caller changes, and a new client would 
 
 ### ADR-500 · A batch runs its entries as savepoints of the request's transaction
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-014 (package RS-7) — it stands until the owner
+**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-014 — it stands until the owner
 objects. Built: [internal/repository/batch.go](../internal/repository/batch.go),
 [repositories_batch_api.go](../internal/api/v1/repositories_batch_api.go).
 
@@ -7804,7 +7803,7 @@ what an earlier entry of the batch changes.
 
 ### ADR-509 · The global offline switch is a row every replica holds in memory
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-031 (package RS-2) — it stands until the owner
+**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-031 — it stands until the owner
 objects. Built: [internal/proxy/offline/offline.go](../internal/proxy/offline/offline.go),
 [system_proxy_offline_api.go](../internal/api/v1/system_proxy_offline_api.go), `globalOffline` of
 [internal/app/wire_keys.go](../internal/app/wire_keys.go).
@@ -7842,7 +7841,7 @@ already carries to every replica. Journaling both directions: the replay of a sw
 
 ### ADR-512 · A quick setup runs the three creates as the parts of one batch
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-015 (package RS-8) — it stands until the owner
+**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-015 — it stands until the owner
 objects. Built: [internal/repository/quicksetup.go](../internal/repository/quicksetup.go),
 [repositories_quick_setup_api.go](../internal/api/v1/repositories_quick_setup_api.go),
 [repository-set-create.ts](../web/src/app/features/repositories/repository-set-create.ts).
@@ -7871,7 +7870,7 @@ the client's to work out, and a refused key would be named by index. Three singl
 
 ### ADR-518 · A named client certificate is read from the replica's snapshot at the handshake
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-034 (package RS-3) — it stands until the owner
+**Status:** Decided by the development agent on 2026-12-14 while building R-REPO-034 — it stands until the owner
 objects. Built: [internal/clientcerts](../internal/clientcerts/), [internal/outbound/certificates.go](../internal/outbound/certificates.go).
 
 **Context.** A remote repository names a client certificate that an administrator stores (R-REPO-034). The key is a secret field
@@ -7911,7 +7910,7 @@ would wait for the next `config_version`, and a missing one would fail the build
 
 ### ADR-525 · A format hands a request to another repository's routes at /files/ for the caller
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-NPM-034 (package FC-4) — it stands until the owner objects.
+**Status:** Decided by the development agent on 2026-12-14 while building R-NPM-034 — it stands until the owner objects.
 An addition to the frozen format contract: `ContractVersion` stays 24. Built: [internal/formats/handover.go](../internal/formats/handover.go),
 [internal/api/dispatch/handover.go](../internal/api/dispatch/handover.go), `Files` of the composition root's format host.
 
@@ -7949,7 +7948,7 @@ would arrive without one (formats/npm.md R-NPM-004).
 
 **Status:** The hosts decided by the owner on 2026-12-14 (option (a) of
 [Q-REPO-593](spec/repositories-and-proxy.md#q-repo-593--a-client-certificate-stores-the-hosts-it-may-be-presented-to)); the pools decided
-by the development agent on 2026-12-14 while building package RS-26 — they stand until the owner objects. Built:
+by the development agent on 2026-12-14 — they stand until the owner objects. Built:
 [internal/outbound/certificates.go](../internal/outbound/certificates.go) (`certChoice`), `Client` of
 [internal/outbound/factory.go](../internal/outbound/factory.go), `checkHosts` of [internal/clientcerts](../internal/clientcerts/parse.go),
 `checkClientCertificate` of [outbound_proxy.go](../internal/repository/outbound_proxy.go).
@@ -8276,11 +8275,10 @@ client: the private key would leave the data port, which opens it for one signat
 **Status:** Decided by the development agent on 2026-12-13 while planning M8
 ([Q-STOR-741](spec/storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish),
 [Q-STOR-742](spec/storage.md#q-stor-742--a-copy-or-a-move-in-a-format-with-package-names-takes-whole-versions)) — it stands until the
-owner objects. Built: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables
-(package M8-P3); the copiers of npm (M8-2), NuGet (M8-3), OCI with its closure (M8-4, ADR-489), Maven (M8-5), PyPI (M8-6, ADR-494),
+owner objects. Built: the two interfaces, `Descriptor.NoCopy` with every format's reason, kit check 31 and the R-ARCH-008 tables; the copiers of npm (M8-2), NuGet (M8-3), OCI with its closure (M8-4, ADR-489), Maven (M8-5), PyPI (M8-6, ADR-494),
 Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform (M8-11) and Ollama with its closure (M8-12); `Register` requires the
 copier or a reason of every format with package names and the class local (`checkCopy` of
-[formats.go](../internal/formats/formats.go), package M8-P6).
+[formats.go](../internal/formats/formats.go)).
 
 **Context.** R-STOR-019 promised format hooks for a copy that the contract does not have: the item store's hooks are `OnCommit` and
 `OnItemsRemoved`, and Maven's `OnCommit` refuses anything but its deploy. A format with package names describes a version by rows of its
@@ -9790,7 +9788,7 @@ versions.
 
 ### ADR-488 · npm's search columns are written with every write of a package's latest
 
-**Status:** Decided by the development agent on 2026-12-13, building package FC-1 of
+**Status:** Decided by the development agent on 2026-12-13 of
 [formats-completion-plan.md](projektplan/plans/formats-completion-plan.md) — it stands until the owner objects.
 
 **Context.** R-NPM-037 asks that a package be found as soon as its publish returns, by the name, description and keywords of its
@@ -10679,7 +10677,7 @@ and awkward for form-encoded and plain-text bodies.
 
 ### ADR-502 · A log-level override is stored once and every replica applies and reverts it itself
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-OPS-012 (package RS-13) — it stands until the owner objects.
+**Status:** Decided by the development agent on 2026-12-14 while building R-OPS-012 — it stands until the owner objects.
 Built: [internal/sysstate/log_levels.go](../internal/sysstate/log_levels.go), `ApplyOverride` of
 [internal/observability/logger.go](../internal/observability/logger.go), [internal/app/wire_log_levels.go](../internal/app/wire_log_levels.go).
 
@@ -10948,7 +10946,7 @@ the build-time check of missing translations would have to be rebuilt as a separ
 
 ### ADR-534 · The management API's answers are shaped at the edge by marks in the document
 
-**Status:** Decided by the development agent on 2026-12-14 while building package RS-15 — it stands until the owner objects. Built:
+**Status:** Decided by the development agent on 2026-12-14 — it stands until the owner objects. Built:
 [internal/httpserver/compress.go](../internal/httpserver/compress.go), [internal/httpserver/bound.go](../internal/httpserver/bound.go),
 `AnswerStage` and `secretFinder` of [internal/api/v1/answer_marks.go](../internal/api/v1/answer_marks.go), wired inside the limiter by
 [wire_api.go](../internal/app/wire_api.go).
@@ -11726,7 +11724,7 @@ the form like `Template`, and the architecture test admits it as a template fiel
 
 ### ADR-523 · A format without package names reads modules by a layout its repository's setting names
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-GENERIC-012 (package FC-41) — it stands until the owner
+**Status:** Decided by the development agent on 2026-12-14 while building R-GENERIC-012 — it stands until the owner
 objects. Built: `formats.ModuleLayouter` of [modulelayout.go](../internal/formats/modulelayout.go), its implementation in
 [generic/modulelayout.go](../internal/formats/generic/modulelayout.go), `Modules` of [cleanup/select.go](../internal/cleanup/select.go),
 the leaves `internal/formats/maven2/layout` and `internal/formats/maven2/version`.
@@ -11760,7 +11758,7 @@ Module rows written at deploy: a migration and a reindex for a setting that chan
 
 ### ADR-532 · A format commits a file its repository stores by the file's digests, without its bytes
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-HF-025 (package FC-12) — it stands until the owner objects.
+**Status:** Decided by the development agent on 2026-12-14 while building R-HF-025 — it stands until the owner objects.
 An addition to the frozen format contract: `ContractVersion` stays 24. Built: `Ingestor.Stored` in
 [internal/formats/host.go](../internal/formats/host.go), [internal/formathost/ingest.go](../internal/formathost/ingest.go), the kit's twin.
 
@@ -11789,8 +11787,7 @@ R-HF-025, Q-HF-78.
 
 ### ADR-537 · An upload session declares its blob's SHA-256 at its start and waits assembled for the commit of another request
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-HF-027 and R-HF-028 (package FC-13;
-[Q-HF-102](spec/formats/huggingface.md#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256)) — it stands
+**Status:** Decided by the development agent on 2026-12-14 while building R-HF-027 and R-HF-028 ([Q-HF-102](spec/formats/huggingface.md#q-hf-102--an-lfs-objects-session-is-found-by-the-caller-the-model-and-the-sha-256)) — it stands
 until the owner objects. An addition to the frozen format contract: `ContractVersion` stays 24. Built: `UploadSessions.PartSize`, `Hold`,
 `Find`, `Assemble`, `Held` and `UploadSession.Assembled` in [internal/formats/host.go](../internal/formats/host.go),
 [internal/formathost/uploads.go](../internal/formathost/uploads.go), [internal/uploads/held.go](../internal/uploads/held.go); the upload
@@ -11829,8 +11826,7 @@ R-HF-028, Q-HF-102; [architecture.md](spec/architecture.md) R-ARCH-008; [endpoin
 
 ### ADR-541 · Upload sessions of one group count once, and a session can be found by its binding and read back
 
-**Status:** Decided by the development agent on 2026-12-14 while building R-HF-030 and R-HF-031 (package FC-15;
-[Q-HF-108](spec/formats/huggingface.md#q-hf-108--a-xet-uploads-xorbs-are-held-sessions-of-one-group-removed-by-the-shard-that-reads-them))
+**Status:** Decided by the development agent on 2026-12-14 while building R-HF-030 and R-HF-031 ([Q-HF-108](spec/formats/huggingface.md#q-hf-108--a-xet-uploads-xorbs-are-held-sessions-of-one-group-removed-by-the-shard-that-reads-them))
 — it stands until the owner objects. An addition to the frozen format contract: `ContractVersion` stays 24. Built: `UploadSessions.FindBound`,
 `Read`, `GroupedBinding` and `BindingPackage` in [internal/formats/host.go](../internal/formats/host.go),
 [internal/formathost/uploads.go](../internal/formathost/uploads.go), `FindBound`, `Read`, `GroupOf` in
@@ -13298,7 +13294,7 @@ when a second format needs it); a handshake in the probe (a request to a second 
 
 ### ADR-524 · A Bastion serves a bound host of every format, and passes a signed token request and a download grant to the main installation
 
-**Status:** Decided by the development agent on 2026-12-14, building package RS-21 of the rest plan
+**Status:** Decided by the development agent on 2026-12-14 of the rest plan
 ([Q-BAS-563](spec/bastion.md#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on),
 [Q-BAS-564](spec/bastion.md#q-bas-564--the-bastions-own-registry-challenge-names-the-scope-of-the-paths-name)). The Bastion interface goes
 to version 26.
@@ -13339,7 +13335,7 @@ off (row 14 of R-BAS-099 would hold only part of the time) and `404` (a client r
 
 ### ADR-528 · A remote passes artifacts through only where its format and its gates allow, streaming through a hash and storing nothing
 
-**Status:** Decided by the development agent on 2026-12-14, building package RS-4 of the rest plan
+**Status:** Decided by the development agent on 2026-12-14 of the rest plan
 ([Q-REPO-595](spec/repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it),
 [Q-REPO-596](spec/repositories-and-proxy.md#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead),
 [Q-REPO-597](spec/repositories-and-proxy.md#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole),
@@ -13373,7 +13369,7 @@ forward a range (an unverifiable part); turn the background switches off with th
 
 ### ADR-676 · Every format with the class remote passes artifacts through, and what needs a stored copy leaves such a remote out
 
-**Status:** Decided by the development agent on 2026-12-16, building package LO-10 of the leftover plan
+**Status:** Decided by the development agent on 2026-12-16 of the leftover plan
 ([Q-REPO-595](spec/repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it)'s
 table, [Q-REPO-616](spec/repositories-and-proxy.md#q-repo-616--a-remote-that-passes-artifacts-through-fetches-no-signature-in-the-background),
 [Q-REPO-617](spec/repositories-and-proxy.md#q-repo-617--an-image-a-remote-passes-through-is-not-scanned-and-a-missing-data-block-refuses-pass-through),
@@ -13409,7 +13405,7 @@ R-SIG-026; [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-03
 
 ### ADR-539 · A remote's module in a subdirectory of a GitHub repository is answered as Quader's archive with the subdirectory
 
-**Status:** Decided by the development agent on 2026-12-14, building package FC-27 of the formats completion plan
+**Status:** Decided by the development agent on 2026-12-14 of the formats completion plan
 ([Q-TF-60](spec/formats/terraform.md#q-tf-60--a-github-repository-at-one-ref-is-translated-also-with-a-subdirectory) revised to its
 option (b)).
 
@@ -13437,7 +13433,7 @@ H-3632.
 
 ### ADR-543 · The format contract gains the path a client downloads a stored file at
 
-**Status:** Decided by the development agent on 2026-12-14, building package FC-19 of the formats completion plan. An addition:
+**Status:** Decided by the development agent on 2026-12-14 of the formats completion plan. An addition:
 `ContractVersion` stays 24.
 
 **Context.** A version's file names the URL a client downloads it from (`downloadUrl`, R-API-029), the protocol base of its repository and
@@ -13460,7 +13456,7 @@ Bastion's catalogue alone: the main installation's `downloadUrl` would stay one 
 
 ### ADR-548 · A Terraform module's .tf files are read with hashicorp/hcl, bounded and without evaluation
 
-**Status:** Decided by the development agent on 2026-12-14, building package FC-29 of the formats completion plan
+**Status:** Decided by the development agent on 2026-12-14 of the formats completion plan
 ([Q-TF-16](spec/formats/terraform.md#q-tf-16--a-modules-required_version-declares-its-runtime-read-with-hashicorphcl) revised to its
 option (b), [Q-TF-90](spec/formats/terraform.md#q-tf-90--the-hcl-read-is-bounded-reads-the-roots-tf-files-and-evaluates-nothing)).
 
@@ -13490,7 +13486,7 @@ library, and it reads the whole directory with the language's evaluation of `.tf
 
 ### ADR-551 · The format contract gains the hook that drops the rows of a removed document
 
-**Status:** Decided by the development agent on 2026-12-14, building package RS-28 of the rest plan. An addition: `ContractVersion`
+**Status:** Decided by the development agent on 2026-12-14 of the rest plan. An addition: `ContractVersion`
 stays 24.
 
 **Context.** npm, Helm and Debian parse a metadata document at its fill into rows of their own tables. The task `remote-cache-cleanup`
@@ -13515,7 +13511,7 @@ R-ARCH-010.
 
 ### ADR-550 · The format contract gains a route an anonymous caller may reach and the host's authorization code login
 
-**Status:** Decided by the development agent on 2026-12-14, building package FC-30 of the formats completion plan. An addition:
+**Status:** Decided by the development agent on 2026-12-14 of the formats completion plan. An addition:
 `ContractVersion` stays 24.
 
 **Context.** `terraform login` reads the service `login.v1` from a host's discovery document before it holds a token (R-TF-002). The
@@ -13539,8 +13535,7 @@ checks with it, and is meant for `Volatile` routes. A discovery route outside th
 serves below a package family (R-BAS-013). A public discovery document with every service: names the module and provider paths of a
 repository the caller may not read.
 
-**Amended on 2026-12-24** ([Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside),
-package SRL-ROUTES-1). The flag lets an anonymous caller through on a host bound to the repository alone, and `Register` refuses it on a
+**Amended on 2026-12-24** ([Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)). The flag lets an anonymous caller through on a host bound to the repository alone, and `Register` refuses it on a
 route whose template is none of the format's `BoundPaths`. Below `/api/<id>/` the handler's answer told a repository of the format from
 every other name; there the caller hears the `401` of every route. `ContractVersion` stays 35.
 
@@ -13549,7 +13544,7 @@ R-TF-002, Q-TF-92; [identity-and-authentication.md](spec/identity-and-authentica
 
 ### ADR-546 · The upload session port finds the sessions of many SHA-256s in one statement
 
-**Status:** Decided by the development agent on 2026-12-14, building package FC-44 of the formats completion plan. An addition:
+**Status:** Decided by the development agent on 2026-12-14 of the formats completion plan. An addition:
 `ContractVersion` stays 24.
 
 **Context.** An LFS batch names up to 1,000 objects, and for each it asks whether the caller holds an assembled upload of it for the model
@@ -13569,7 +13564,7 @@ format's own data port: the sessions are the platform's tables, which no format 
 
 ### ADR-552 · A probe declares whether it names one file or its version
 
-**Status:** Decided by the development agent on 2026-12-14, building package RS-29. An addition: `ContractVersion` stays 24.
+**Status:** Decided by the development agent on 2026-12-14. An addition: `ContractVersion` stays 24.
 
 **Context.** Kit check 28 held a probe to its version's whole plan when the probe named a version, and to a part of it otherwise. A
 `HEAD` of a Hugging Face file names its commit and downloads that file alone, so the check would fail it on a commit of two planned
@@ -13593,7 +13588,7 @@ version defeats. Comparing the probe's files with the request's path: a format's
 
 ### ADR-555 · The format contract gains the package search over wiki text
 
-**Status:** Decided by the development agent on 2026-12-14, building package RS-30. An addition: `ContractVersion` stays 24.
+**Status:** Decided by the development agent on 2026-12-14. An addition: `ContractVersion` stays 24.
 
 **Context.** The package search asks a format's view adapter for the versions whose description or keywords match (`Find`) and
 intersects them with what the caller may read, the artifacts. A text that only a version's documentation holds, a Terraform resource's
@@ -13620,7 +13615,7 @@ Q-TF-82.
 
 ### ADR-554 · The format contract gains a Bastion's ask for the stored file a volatile answer is computed from
 
-**Status:** Decided by the development agent on 2026-12-14, building package FC-45 of the formats completion plan. An addition:
+**Status:** Decided by the development agent on 2026-12-14 of the formats completion plan. An addition:
 `ContractVersion` stays 24.
 
 **Context.** A file above the Xet threshold is read by Xet alone: a token, a reconstruction and xorbs the format synthesizes from the
@@ -13649,7 +13644,7 @@ and every commit that names it.
 
 ### ADR-569 · A format states in its descriptor that it journals its removals itself
 
-**Status:** Decided by the development agent on 2026-12-14, building package SW-3. An addition: `ContractVersion` stays 24.
+**Status:** Decided by the development agent on 2026-12-14. An addition: `ContractVersion` stays 24.
 
 **Context.** The platform journals a person's removal and a restore from the trash can for every format, and a backup's replay withholds
 the files through the trash can ([storage.md](spec/storage.md) Q-STOR-792). OCI, Ollama, npm, Debian, Ansible and NuGet already journal
@@ -13676,7 +13671,7 @@ OCI states none either and has no event of its own in the journal
 carry the version numbers alone ([Q-NUGET-259](spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)).
 No format states one since 2026-12-22.
 
-**Ended on 2026-12-22** (package SYMBOL-PUSH, [Q-ARCH-1546](spec/architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)): the field, its
+**Ended on 2026-12-22** ([Q-ARCH-1546](spec/architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)): the field, its
 consumers and the kit's branches are gone, and check 9 replays the platform's entries for every format. `ContractVersion` is 35.
 
 **Alternatives considered.** A boolean: it would not say why, and the reason is what a reviewer checks. Both journals for the six formats:
@@ -13688,7 +13683,7 @@ Q-STOR-792; [ha-and-helm.md](spec/ha-and-helm.md) R-HA-054.
 
 ### ADR-578 · A request that downloads a file starts its background download whatever downloadOnProbe says
 
-**Status:** Decided by the development agent on 2026-12-14, building package SW-8. An addition: `ContractVersion` stays 24.
+**Status:** Decided by the development agent on 2026-12-14. An addition: `ContractVersion` stays 24.
 
 **Context.** A remote's file above the Xet threshold is read by Xet alone, from the stored file; a file not stored yet is fetched by the
 background download its reconstruction starts as a probe (Q-HF-99). A remote whose `remote.downloadOnProbe` is off started none, so its
@@ -13711,7 +13706,7 @@ R-HF-034, Q-HF-123.
 
 ### ADR-581 · The format contract gains the package document that is a folder of entries
 
-**Status:** Decided by the development agent on 2026-12-15, building package SW-10
+**Status:** Decided by the development agent on 2026-12-15
 ([Q-OLL-63](spec/formats/ollama.md#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check)). An addition:
 `ContractVersion` stays 24.
 
@@ -13737,7 +13732,7 @@ each stored tag (a request per tag, and a tag the upstream dropped is missed).
 
 ### ADR-584 · A reindex is offered only where a repository keeps an index of its own
 
-**Status:** Decided by the development agent on 2026-12-15, building sweep package SW-18
+**Status:** Decided by the development agent on 2026-12-15
 ([Q-REPO-603](spec/repositories-and-proxy.md#q-repo-603--r-ops-022-is-merged-into-r-repo-016-and-only-a-repository-with-an-index-of-its-own-is-reindexed));
 it stands until the owner objects.
 
@@ -13763,7 +13758,7 @@ enough to run whole, and a dry run does the work of the run.
 
 ### ADR-585 · The catalogue's notes are codes, and the format contract drops a search page's note
 
-**Status:** Decided by the development agent on 2026-12-15, building package SW-20 of the sweep. A field leaves the contract:
+**Status:** Decided by the development agent on 2026-12-15 of the sweep. A field leaves the contract:
 `ContractVersion` rises to 25.
 
 **Context.** A page of the upstream catalogue carried English sentences of the server: the search guard's note, the format's note of a cut
@@ -13788,7 +13783,7 @@ stable release. The field kept in the contract and left unset: a member no forma
 
 **Status:** Decided by the development agent on 2026-12-15 — it stands until the owner objects
 ([Q-VULN-372](spec/vulnerability-scanning.md#q-vuln-372--epss-scores-are-stored-per-cve-and-read-when-a-finding-is-listed)); built the
-same day (package SW-17).
+same day.
 
 **Context.** The exploit-probability enrichment (R-VULN-030) is an operator option, off by default (Q-VULN-21). FIRST's daily file scores
 about 398,000 CVEs and moves almost every score every day; a finding's score is the highest among the CVEs of its advisory's alias group.
@@ -13809,7 +13804,7 @@ Q-API-574, Q-UI-2141.
 
 ### ADR-600 · What a request's examination withholds is one leaf value, read once per call by each surface
 
-**Status:** Decided by the development agent on 2026-12-15, building package SW-39 of the sweep
+**Status:** Decided by the development agent on 2026-12-15 of the sweep
 ([Q-CUR-283](spec/remote-curation.md#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has)).
 
 **Context.** A request's examination stores a version a reader who does not decide must not see before a decision. Five surfaces show
@@ -14350,7 +14345,7 @@ remote that compares stored documents with held rows (a second reader of the sam
 
 ### ADR-691 · The format contract gains the pages a remote's screens renew
 
-**Status:** Decided by the development agent on 2026-12-16 (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15
+**Status:** Decided by the development agent on 2026-12-16, building the owner's "(b) Ansicht lädt nach" of 2026-12-15
 ([Q-REPO-625](spec/repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background)).
 An addition: `ContractVersion` stays 26.
 
@@ -14385,7 +14380,7 @@ Q-REPO-625, Q-REPO-626.
 
 ### ADR-692 · The format contract declares a format's signing keys
 
-**Status:** Decided by the development agent on 2026-12-17 (package RPM-1), building the shared signing keys of
+**Status:** Decided by the development agent on 2026-12-17, building the shared signing keys of
 [R-REPO-080](spec/repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index). An addition:
 `ContractVersion` stays 26.
 
@@ -14423,7 +14418,7 @@ replica's catalogue states; the rotation is the custody's business, not a fact o
 
 ### ADR-693 · A route names the authorization scheme it reads, and the format contract rises to 27
 
-**Status:** Decided by the development agent on 2026-12-17 (package CARGO-1), building
+**Status:** Decided by the development agent on 2026-12-17, building
 [Q-CARGO-5](spec/formats/cargo.md#q-cargo-5--a-bare-token-is-a-quader-token-on-cargos-routes). A removal: `ContractVersion` rises to 27.
 
 **Context.** Cargo sends its stored token verbatim, `Authorization: <token>` without a scheme. The authentication stage read `Bearer`,
@@ -14458,7 +14453,7 @@ Reading a well-formed bare token on every route, which widens R-AUTH-001 for eve
 
 ### ADR-694 · The upstream search of a Conda remote has a hint of its own
 
-**Status:** Decided by the development agent on 2026-12-17, building package CONDA-7
+**Status:** Decided by the development agent on 2026-12-17
 ([Q-CONDA-45](spec/formats/conda.md#q-conda-45--the-catalogue-reads-seven-subdirs-and-a-probe-is-a-head-of-a-package-file)). An
 addition: `ContractVersion` stays where it stands.
 
@@ -14479,7 +14474,7 @@ of its own; no existing sentence says that.
 
 ### ADR-695 · A format verifies the upstream test's answer with its settings
 
-**Status:** Decided by the development agent on 2026-12-17, building package APK-4
+**Status:** Decided by the development agent on 2026-12-17
 ([Q-ARCH-1335](spec/architecture.md#q-arch-1335--a-format-verifies-the-upstream-tests-answer-with-its-settings-in-a-stage-of-its-own)).
 An addition: `ContractVersion` stays where it stands.
 
@@ -14502,7 +14497,7 @@ R-REPO-024; [formats/alpine.md](spec/formats/alpine.md) R-APK-017.
 
 ### ADR-697 · The upstream search of an apk remote has a hint of its own
 
-**Status:** Decided by the development agent on 2026-12-17, building package APK-4
+**Status:** Decided by the development agent on 2026-12-17
 ([Q-APK-43](spec/formats/alpine.md#q-apk-43--the-upstream-catalogue-reads-the-stored-indexes)). An addition: `ContractVersion` stays where
 it stands.
 
@@ -14521,7 +14516,7 @@ with `Search`, and the screen writes its sentence with `$localize`.
 
 ### ADR-698 · An upstream preset carries its provider's terms
 
-**Status:** Decided by the development agent on 2026-12-17, building package CONDA-8
+**Status:** Decided by the development agent on 2026-12-17
 ([Q-REPO-651](spec/repositories-and-proxy.md#q-repo-651--a-presets-terms-bind-every-remote-on-its-host-of-any-format)), after the owner's
 decision of R-REPO-062. An addition: `ContractVersion` stays where it stands.
 
@@ -14551,7 +14546,7 @@ R-CONDA-016, Q-CONDA-50.
 
 ### ADR-699 · Register refuses a format whose remote cannot answer the shadowing check
 
-**Status:** Decided by the development agent on 2026-12-17, building package CONDA-10
+**Status:** Decided by the development agent on 2026-12-17
 ([Q-ARCH-1342](spec/architecture.md#q-arch-1342--register-refuses-a-format-whose-remote-cannot-answer-the-shadowing-check)). A rule of
 the registration: no method or field changes its meaning, and `ContractVersion` stays where it stands.
 
@@ -14577,7 +14572,7 @@ R-REPO-048; [formats/conda.md](spec/formats/conda.md) R-CONDA-016.
 
 ### ADR-700 · The name guides gain `cargo`
 
-**Status:** Decided by the development agent on 2026-12-17, building package CARGO-5
+**Status:** Decided by the development agent on 2026-12-17
 ([Q-ARCH-1337](spec/architecture.md#q-arch-1337--the-name-guides-gain-cargo-an-addition-to-the-frozen-contract)). An addition:
 `ContractVersion` stays where it stands.
 
@@ -14599,7 +14594,7 @@ field without the help R-CUR-029 requires).
 
 ### ADR-701 · The format contract gains the spellings of a package document, the deletion of a stored document and Cargo's search hint
 
-**Status:** Decided by the development agent on 2026-12-17 (package CARGO-6), building
+**Status:** Decided by the development agent on 2026-12-17, building
 [Q-CARGO-46](spec/formats/cargo.md#q-cargo-46--an-index-files-404-is-a-deletion-where-the-remote-stored-that-spellings-file-or-the-name-has-one-spelling),
 [Q-CARGO-51](spec/formats/cargo.md#q-cargo-51--the-catalogue-searches-through-the-upstreams-api-within-its-first-100-hits) and
 [Q-CARGO-52](spec/formats/cargo.md#q-cargo-52--the-shadowing-check-also-reads-the-spelling-of-a-name-with-every-_-written--)
@@ -14639,7 +14634,7 @@ R-CARGO-018.
 
 ### ADR-704 · The connection test's stage Signature reads a detached signature beside the probe's file
 
-**Status:** Decided by the development agent on 2026-12-17 (package RPM-7), building
+**Status:** Decided by the development agent on 2026-12-17, building
 [Q-RPM-63](spec/formats/rpm.md#q-rpm-63--the-connection-test-reads-repomdxml-and-its-signature-in-the-stage-signature)
 ([Q-ARCH-1339](spec/architecture.md#q-arch-1339--the-stage-signature-reads-a-detached-signature-beside-the-probes-file)).
 An addition: `ContractVersion` stays 27.
@@ -14670,7 +14665,7 @@ the file a client reads first.
 
 ### ADR-707 · The format contract gains what a format's setup reads of a repository
 
-**Status:** Decided by the development agent on 2026-12-17, building package RPM-11
+**Status:** Decided by the development agent on 2026-12-17
 ([Q-ARCH-1346](spec/architecture.md#q-arch-1346--a-formats-setup-can-read-the-folders-and-settings-of-the-repository-it-is-for)). An
 addition: `ContractVersion` stays where it stands.
 
@@ -14694,7 +14689,7 @@ R-ARCH-008, Q-ARCH-1346; [spec/api-and-ui.md](spec/api-and-ui.md) R-API-030, Q-A
 
 ### ADR-709 · The Host answers whether a caller without a credential may read the repository
 
-**Status:** Decided by the development agent on 2026-12-18 (package FIX-2), building
+**Status:** Decided by the development agent on 2026-12-18, building
 [Q-CARGO-67](spec/formats/cargo.md#q-cargo-67--auth-required-follows-the-anonymous-read-of-the-repository).
 An addition: `ContractVersion` stays 27.
 
@@ -14719,7 +14714,7 @@ route.
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-009; [formats/cargo.md](spec/formats/cargo.md) R-CARGO-003, R-CARGO-019.
 
-**Amended on 2026-12-18** (package FIX-3). The answer is about the repository the client addressed (`rq.Addressed()`: the virtual
+**Amended on 2026-12-18**. The answer is about the repository the client addressed (`rq.Addressed()`: the virtual
 repository for a member's request), and it is `false` without asking the decision point where the request's endpoint refuses a request
 without a credential (`auth.anonymous: false`, R-EP-010): the decision point does not know that door, which the authentication stage
 holds, and a further endpoint, closed by default, told a client that no token was needed. Both live in `edge.AnonymousReadable`, which
@@ -14728,7 +14723,7 @@ the client setup and the guide ask as well. Hugging Face's model info names a re
 
 ### ADR-714 · The format contract gains several OSV ecosystems of a format, one per repository
 
-**Status:** Decided by the development agent on 2026-12-18, building package RPM-9
+**Status:** Decided by the development agent on 2026-12-18
 ([Q-VULN-386](spec/vulnerability-scanning.md#q-vuln-386--a-format-names-several-ecosystems-and-each-repository-is-matched-in-the-one-of-its-upstream),
 [Q-RPM-32](spec/formats/rpm.md#q-rpm-32--advisories-of-rocky-linux-and-almalinux-matched-per-repository)). An addition: `ContractVersion`
 stays where it stands.
@@ -14788,7 +14783,7 @@ access. The snippets naming every preset and the guide asking to switch them on:
 
 ### ADR-720 · The OpenPGP verifier reads version 3 signatures under the rules of version 4
 
-**Status:** Decided by the development agent on 2026-12-18 (package PGP-V3), building
+**Status:** Decided by the development agent on 2026-12-18, building
 [Q-RPM-89](spec/formats/rpm.md#q-rpm-89--quader-reads-version-3-signatures-and-opensuses-preset-carries-its-key).
 
 **Context.** `internal/openpgp` (a remote's metadata: Debian's `InRelease`, RPM's `repomd.xml.asc`, Terraform's `SHA256SUMS.sig`) and the
@@ -14827,7 +14822,7 @@ R-SIG-006, Q-SIG-517.
 
 ### ADR-721 · A record's upstream CVEs are stored beside its aliases and never group it
 
-**Status:** Decided by the development agent on 2026-12-18, building package VULN-REL
+**Status:** Decided by the development agent on 2026-12-18
 ([Q-VULN-391](spec/vulnerability-scanning.md#q-vuln-391--a-records-upstream-cves-join-the-catalog-and-the-scores-its-related-ones-do-not),
 [Q-VULN-392](spec/vulnerability-scanning.md#q-vuln-392--the-upstream-cves-are-a-column-of-the-record-written-at-import)).
 
@@ -14855,7 +14850,7 @@ R-VULN-030, Q-VULN-391, Q-VULN-392; [spec/formats/rpm.md](spec/formats/rpm.md) R
 
 ### ADR-722 · The format contract gains the classes an endpoint exposes whole and the documents a format cuts
 
-**Status:** Decided by the development agent on 2026-12-18, building package RPM-EP
+**Status:** Decided by the development agent on 2026-12-18
 ([Q-EP-115](spec/endpoints.md#q-ep-115--a-format-declares-the-classes-an-endpoint-exposes-whole-and-the-documents-it-cuts),
 [Q-RPM-92](spec/formats/rpm.md#q-rpm-92--a-remote-is-exposed-whole-or-not-at-all),
 [Q-RPM-93](spec/formats/rpm.md#q-rpm-93--an-endpoints-metadata-are-cut-from-the-published-generation-at-the-request)). An addition:
@@ -14884,7 +14879,7 @@ Q-RPM-92, Q-RPM-93; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
 ### ADR-723 · The format contract gains the key file beside the signature and a value the test offers
 
-**Status:** Decided by the development agent on 2026-12-18, building package RPM-KEYS-FORM
+**Status:** Decided by the development agent on 2026-12-18
 ([Q-REPO-678](spec/repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key),
 [Q-RPM-95](spec/formats/rpm.md#q-rpm-95--the-test-offers-the-key-of-repomdxmlkey-the-administrators-click-puts-it-in-the-field)). An
 addition: `ContractVersion` stays where it stands.
@@ -14937,7 +14932,7 @@ that the format does not filter by name. `deb`, `rpm` and `apk` set it; `Registe
 
 ### ADR-725 · The rendition cache renders a key once while in flight
 
-**Status:** Decided by the development agent on 2026-12-18, building package RPM-CUT
+**Status:** Decided by the development agent on 2026-12-18
 ([Q-ARCH-1360](spec/architecture.md#q-arch-1360--the-rendition-cache-renders-a-key-once-while-in-flight-and-keeps-its-bound-of-an-eighth),
 [Q-RPM-98](spec/formats/rpm.md#q-rpm-98--a-caller-who-may-not-fill-a-remote-member-reads-the-cut-on-every-endpoint),
 [Q-RPM-99](spec/formats/rpm.md#q-rpm-99--the-cut-follows-the-members-caches-once-per-period-the-virtuals-merged-metadata-period)). An
@@ -14968,7 +14963,7 @@ R-RPM-029, Q-RPM-98, Q-RPM-99, Q-RPM-35381; [spec/endpoints.md](spec/endpoints.m
 
 ### ADR-726 · The format contract gains the paths an endpoint decides on the repository
 
-**Status:** Decided by the development agent on 2026-12-18, building package EP-FIX
+**Status:** Decided by the development agent on 2026-12-18
 ([Q-EP-118](spec/endpoints.md#q-ep-118--a-path-that-names-nothing-the-repository-holds-is-decided-on-the-repository)). An addition:
 `ContractVersion` stays where it stands.
 
@@ -14995,7 +14990,7 @@ R-GO-014, R-GO-021; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
 ### ADR-731 · The format contract gains the shadowing probe a format reads
 
-**Status:** Decided by the development agent on 2026-12-18 (package NV2-4), building
+**Status:** Decided by the development agent on 2026-12-18, building
 [Q-NUGET-239](spec/formats/nuget.md#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed). An
 addition: `ContractVersion` stays where it stands.
 
@@ -15029,7 +15024,7 @@ R-NUGET-006, R-NUGET-045, Q-NUGET-239; [spec/architecture.md](spec/architecture.
 
 ### ADR-735 · The name guides gain `composer`
 
-**Status:** Decided by the development agent on 2026-12-19, building package COMPOSER-4
+**Status:** Decided by the development agent on 2026-12-19
 ([Q-COMPOSER-37](spec/formats/composer.md#q-composer-37--a-remotes-catalogue-looks-a-package-up-by-its-name-now-and-names-the-guide-composer)).
 An addition: `ContractVersion` stays where it stands.
 
@@ -15082,7 +15077,7 @@ install snippet for sbt: the plain path would lose its most copied line.
 
 ### ADR-749 · The setup data says whether the repository asks for a credential, in every credential mode
 
-**Status:** Decided by the development agent on 2026-12-18, building package NV2-7 of NuGet v2
+**Status:** Decided by the development agent on 2026-12-18 of NuGet v2
 ([Q-NUGET-250](spec/formats/nuget.md#q-nuget-250--a-version-pages-powershell-command-fits-whether-the-repository-asks-for-a-credential)).
 An addition: `ContractVersion` stays where it stands.
 
@@ -15112,7 +15107,7 @@ second module and a vault the reader must set up, for a page's one line.
 
 ### ADR-740 · The bare token's method is `bare_token`, and the Bastion reads it on the paths of every format that declares it
 
-**Status:** Decided by the development agent on 2026-12-18 (package GEMS-1), building
+**Status:** Decided by the development agent on 2026-12-18, building
 [Q-GEMS-10](spec/formats/rubygems.md#q-gems-10--the-bare-tokens-method-is-bare_token-for-every-format-that-declares-it). A rename:
 `ContractVersion` and the Bastion interface stay where they stand.
 
@@ -15140,7 +15135,7 @@ Q-BAS-589; [spec/operations-and-observability.md](spec/operations-and-observabil
 
 ### ADR-741 · The remote engine refreshes a document its upstream only appends to by its tail
 
-**Status:** Decided by the development agent on 2026-12-18, building package GEMS-2
+**Status:** Decided by the development agent on 2026-12-18
 ([Q-GEMS-18](spec/formats/rubygems.md#q-gems-18--the-remotes-versions-grows-by-its-tail)). An addition: `ContractVersion` stays where it
 stands.
 
@@ -15172,7 +15167,7 @@ R-GEMS-016, Q-GEMS-18; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
 ### ADR-748 · Chocolatey's terms are a second note of the catalog
 
-**Status:** Decided by the development agent on 2026-12-18, building package NV2-6
+**Status:** Decided by the development agent on 2026-12-18
 ([formats/nuget.md](spec/formats/nuget.md#q-nuget-225--the-chocolatey-preset-carries-chocolateys-terms-the-powershell-gallerys-none)
 Q-NUGET-225). An addition: `ContractVersion` stays where it stands.
 
@@ -15184,7 +15179,7 @@ its provider's terms with one note, `anaconda`, and foresaw that a new kind of t
 `internal/formats/testdata/contract.txt` records the one line.
 
 **Consequences.** A remote of `community.chocolatey.org` asks for the confirmation of Chocolatey's terms as one of `repo.anaconda.com` does
-for Anaconda's (Q-REPO-651); no other format changes. A third note, `ollama`, joined the same way on 2026-12-20 (package OLL-FACTS, the
+for Anaconda's (Q-REPO-651); no other format changes. A third note, `ollama`, joined the same way on 2026-12-20 (the
 owner's decision recorded in [formats/ollama.md](spec/formats/ollama.md#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model)
 Q-OLL-65): a remote of `registry.ollama.ai` asks for the confirmation of Ollama's terms.
 
@@ -15196,7 +15191,7 @@ R-REPO-062.
 
 ### ADR-750 · The Ollama preset's catalogue reads a model's tags from ollama.com's page
 
-**Status:** Decided by the development agent on 2026-12-18 (package OLL-LOOKUP), building
+**Status:** Decided by the development agent on 2026-12-18, building
 [Q-OLL-65](spec/formats/ollama.md#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model) to
 [Q-OLL-68](spec/formats/ollama.md#q-oll-68--a-pull-of-a-cloud-model-through-a-remote-passes-as-any-models). It revises Q-OLL-13 and
 Q-OLL-30 for the preset `ollama`; `ContractVersion` stays where it stands.
@@ -15226,7 +15221,7 @@ R-CUR-007.
 
 ### ADR-751 · A format's catalogue reads the text of a lookup, and says when it answers from the indexes it read
 
-**Status:** Decided by the development agent on 2026-12-18 (package LOOKUP-AUDIT), building
+**Status:** Decided by the development agent on 2026-12-18, building
 [Q-CUR-286](spec/remote-curation.md#q-cur-286--a-lookup-reads-what-a-person-copies-as-the-name-it-holds) and
 [Q-CUR-287](spec/remote-curation.md#q-cur-287--where-the-upstream-looks-no-name-up-a-miss-says-what-quader-read). An addition:
 `ContractVersion` stays where it stands.
@@ -15264,7 +15259,7 @@ lookup: megabytes per suite against the catalogue's bounds and the person's budg
 
 ### ADR-752 · The XML reader of untrusted documents reads one declared US-ASCII whose bytes are ASCII
 
-**Status:** Decided by the development agent on 2026-12-18 (package LOOKUP-AUDIT), building
+**Status:** Decided by the development agent on 2026-12-18, building
 [Q-CUR-290](spec/remote-curation.md#q-cur-290--an-xml-document-declared-us-ascii-is-read-when-its-bytes-are-ascii).
 
 **Context.** `untrusted.CheckXML` and `DecodeXML` read UTF-8 alone: `encoding/xml` refuses any other declared encoding without a
@@ -15285,7 +15280,7 @@ no format that needs it. Stripping the declaration in the Maven format: every ot
 
 ### ADR-753 · The system roots are the platform's own trust store
 
-**Status:** Decided by the development agent on 2026-12-19 (package GITLAB-TLS), building
+**Status:** Decided by the development agent on 2026-12-19, building
 [Q-REPO-680](spec/repositories-and-proxy.md#q-repo-680--the-system-roots-are-the-platforms-own-trust-store).
 
 **Context.** Go 1.27 lets `SSL_CERT_FILE` and `SSL_CERT_DIR` replace the platform's verifier on macOS and Windows for a module of
@@ -15307,7 +15302,7 @@ go.mod line fails the build.
 
 ### ADR-754 · The catalogue's upstream keeps a document a format parses for every call
 
-**Status:** Decided by the development agent on 2026-12-19 (package HELM-INDEX), building
+**Status:** Decided by the development agent on 2026-12-19, building
 [Q-CUR-296](spec/remote-curation.md#q-cur-296--a-helm-remote-that-stores-no-index-reads-the-upstreams-index-once-and-keeps-it-parsed).
 
 **Context.** The catalogue stores nothing (R-CUR-008, Q-CUR-13), so a Helm remote that stored no index fetched the upstream's whole
@@ -15333,7 +15328,7 @@ Q-CUR-296.
 
 ### ADR-755 · A lookup that answers from no index names the level a first read takes, and RPM and apk read an index as Debian does
 
-**Status:** Decided by the development agent on 2026-12-19 (package INDEX-ON-DEMAND), building
+**Status:** Decided by the development agent on 2026-12-19, building
 [Q-CUR-297](spec/remote-curation.md#q-cur-297--a-first-lookup-on-a-remote-whose-indexes-quader-reads-reads-the-index-it-needs) and
 [Q-CUR-298](spec/remote-curation.md#q-cur-298--a-first-read-takes-the-level-the-remote-names-first). An addition: `ContractVersion`
 stays where it stands. Revised by [ADR-760](#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28)
@@ -15365,11 +15360,11 @@ interface: every client would need each format's presets and settings.
 
 ### ADR-756 · NuGet's catalogue reads a lookup's copied text and a v2 upstream's feed and search
 
-**Status:** Decided by the development agent on 2026-12-19 (package NUGET-READ), building
+**Status:** Decided by the development agent on 2026-12-19, building
 [Q-NUGET-251](spec/formats/nuget.md#q-nuget-251--a-nuget-lookup-reads-what-the-three-galleries-offer-to-copy-on-every-remote),
 [Q-NUGET-252](spec/formats/nuget.md#q-nuget-252--a-lookup-on-a-v2-upstream-reads-every-page-of-the-ids-feed) and
 [Q-NUGET-253](spec/formats/nuget.md#q-nuget-253--a-v2-upstream-is-searched-through-its-search-for-the-newest-version-of-each-package);
-amended the same day (package NUGET-FOLLOW) by
+amended the same day by
 [Q-NUGET-254](spec/formats/nuget.md#q-nuget-254--a-chocolatey-packages-description-is-markdown-and-shows-as-its-readme) and
 [Q-NUGET-255](spec/formats/nuget.md#q-nuget-255--a-lookup-on-a-v2-upstream-reads-the-later-pages-the-remote-holds-from-its-store).
 An addition: `ContractVersion` stays where it stands.
@@ -15415,7 +15410,7 @@ and the PowerShell Gallery's plain texts would lose their line breaks.
 
 ### ADR-757 · A package of the upstream catalogue carries the name a person knows beside the name the rules see
 
-**Status:** Decided by the development agent on 2026-12-19 (package LOOKUP-POLISH), building
+**Status:** Decided by the development agent on 2026-12-19, building
 [Q-ANS-169](spec/formats/ansible.md#q-ans-169--the-tab-upstream-names-a-role-by-its-owner-and-name-and-the-rules-keep-its-id).
 An addition: `ContractVersion` stays where it stands.
 
@@ -15443,7 +15438,7 @@ decided by. A display name computed by the web interface: it would have to know 
 
 **Status:** Superseded by [ADR-816](#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone)
 (2026-12-20, the owner's decision Q-OLL-75: the shadowing check reads no page; `ShadowLister`, `ListPage` and the engine's
-`ShadowListReader` are gone). It was decided by the development agent on 2026-12-19 (package OLL-SHADOW), building
+`ShadowListReader` are gone). It was decided by the development agent on 2026-12-19, building
 [Q-OLL-69](spec/formats/ollama.md#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests). An addition:
 `ContractVersion` stayed where it stood.
 
@@ -15476,7 +15471,7 @@ R-OLL-015, Q-OLL-51, Q-OLL-69, Q-OLL-70; [spec/architecture.md](spec/architectur
 
 ### ADR-759 · The catalogue gathers a list read page by page and reads on where a stopped read ended
 
-**Status:** Decided by the development agent on 2026-12-19 (package OCI-PAGES), building
+**Status:** Decided by the development agent on 2026-12-19, building
 [Q-CUR-299](spec/remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped),
 [Q-OCI-354](spec/formats/oci.md#q-oci-354--the-attachments-docker-hubs-pages-tell-flag-their-tags-the-rest-come-from-the-tags-list-without-flags)
 and [Q-OCI-355](spec/formats/oci.md#q-oci-355--an-images-tags-are-read-whole-in-the-largest-pages-the-upstream-gives-and-kept-per-replica).
@@ -15507,7 +15502,7 @@ pages per lookup without keeping: the part would never grow.
 
 ### ADR-760 · A miss names the next level whose index is not read, RPM and apk list their levels, and the format contract rises to 28
 
-**Status:** Decided by the development agent on 2026-12-19 (package LOOKUP-ROOTS), building
+**Status:** Decided by the development agent on 2026-12-19, building
 [Q-CUR-301](spec/remote-curation.md#q-cur-301--a-lookup-reads-the-remotes-levels-one-after-the-other-until-one-lists-the-name),
 [Q-CUR-302](spec/remote-curation.md#q-cur-302--a-url-of-no-preset-names-its-top-as-a-root),
 [Q-RPM-101](spec/formats/rpm.md#q-rpm-101--a-preset-names-the-roots-of-its-release-a-lookup-reads-baseos-first) and
@@ -15541,7 +15536,7 @@ another person or an API client would fetch again.
 
 ### ADR-761 · The format contract gains the facts of a probe's answer and Composer's search hint
 
-**Status:** Decided by the development agent on 2026-12-19, building package COMPOSER-5
+**Status:** Decided by the development agent on 2026-12-19
 ([Q-COMPOSER-40](spec/formats/composer.md#q-composer-40--the-search-is-the-one-packagesjson-names-a-packages-full-name-first),
 [Q-COMPOSER-42](spec/formats/composer.md#q-composer-42--the-hint-reads-the-answer-alone-a-metadata-url-on-another-host-is-the-first-documents-502)).
 Additions: `ContractVersion` stays where it stands.
@@ -15579,7 +15574,7 @@ probe already read. Cargo's `cargoSearch`: its sentence names a crate.
 ### ADR-770 · A registry that is off is not shown in the main area
 
 **Status:** Decided by the owner on 2026-12-19 ("Quader soll im Admin-Space ausgeschaltete Repositories im UserSpace nicht anzeigen, da
-stören sie wirklich nur."), built by the development agent the same day (package REPO-OFF):
+stören sie wirklich nur."), built by the development agent the same day:
 [Q-UI-2396](spec/api-and-ui.md#q-ui-2396--a-registry-that-is-off-is-not-shown-in-the-main-area) and
 [Q-UI-2397](spec/api-and-ui.md#q-ui-2397--the-page-of-a-registry-that-is-off-reached-by-its-address-answers-with-its-notice).
 
@@ -15610,7 +15605,7 @@ R-AUTHZ-041, Q-AUTHZ-306.
 
 ### ADR-764 · The format contract gains the count of an image's commit tags
 
-**Status:** Decided by the development agent on 2026-12-19, building package HASH-TAGS
+**Status:** Decided by the development agent on 2026-12-19
 ([Q-OCI-356](spec/formats/oci.md#q-oci-356--a-tag-that-is-a-hash-is-a-commit-tag-a-detail-never-a-name),
 [Q-UI-2395](spec/api-and-ui.md#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)).
 Additions: `ContractVersion` stays where it stands.
@@ -15639,7 +15634,7 @@ Q-UI-2395; [spec/architecture.md](spec/architecture.md) R-ARCH-008.
 
 ### ADR-763 · A stored remote document is read by a range
 
-**Status:** Decided by the development agent on 2026-12-19, building package GEMS-6
+**Status:** Decided by the development agent on 2026-12-19
 ([Q-GEMS-44](spec/formats/rubygems.md#q-gems-44--the-stored-versions-is-served-by-a-ranged-read-of-the-stored-object)). An addition:
 `ContractVersion` stays where it stands.
 
@@ -15670,7 +15665,7 @@ R-ARCH-008.
 
 ### ADR-775 · A format says which of its repositories keep an index of their own
 
-**Status:** Decided by the development agent on 2026-12-19, building package GEMS-REINDEX
+**Status:** Decided by the development agent on 2026-12-19
 ([Q-REPO-681](spec/repositories-and-proxy.md#q-repo-681--a-format-says-which-of-its-repositories-keep-an-index-of-their-own));
 it stands until the owner objects.
 
@@ -15700,7 +15695,7 @@ on the format in the API: the next format adds a case.
 
 ### ADR-783 · The commit of a fill carries the digests the engine held it to
 
-**Status:** Decided by the development agent on 2026-12-19, building package GEMS-RACE
+**Status:** Decided by the development agent on 2026-12-19
 ([Q-ARCH-1381](spec/architecture.md#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to),
 [Q-GEMS-55](spec/formats/rubygems.md#q-gems-55--a-gem-is-recorded-checked-by-the-check-its-fill-passed-with-a-line-that-names-its-bytes));
 it stands until the owner objects. An addition: `ContractVersion` stays 28.
@@ -15732,7 +15727,7 @@ R-GEMS-017, Q-GEMS-55.
 
 ### ADR-797 · The format contract gains the stored path a client's path addresses
 
-**Status:** Decided by the development agent on 2026-12-19, building package EXPLAIN-PATH
+**Status:** Decided by the development agent on 2026-12-19
 ([Q-REPO-689](spec/repositories-and-proxy.md#q-repo-689--the-explanation-reads-a-clients-path-as-the-path-the-format-stores)); it stands
 until the owner objects. An addition: `ContractVersion` stays 28.
 
@@ -15762,7 +15757,7 @@ R-REPO-019, Q-REPO-689; [spec/api-and-ui.md](spec/api-and-ui.md) R-UI-022.
 
 ### ADR-803 · A version's view names the content of its copy
 
-**Status:** Decided by the development agent on 2026-12-19, building package CARD-COPY
+**Status:** Decided by the development agent on 2026-12-19
 ([Q-UI-2411](spec/api-and-ui.md#q-ui-2411--a-version-page-reads-the-readme-from-another-copy-of-the-same-content)); it stands until the
 owner objects. An addition: `ContractVersion` stays 28.
 
@@ -15787,7 +15782,7 @@ R-HF-018, R-HF-044.
 
 ### ADR-805 · A copy says that it is incomplete
 
-**Status:** Decided by the development agent on 2026-12-19, building package CARD-FOLLOW
+**Status:** Decided by the development agent on 2026-12-19
 ([Q-UI-2413](spec/api-and-ui.md#q-ui-2413--an-incomplete-copy-is-described-by-a-complete-copy-of-the-same-content)); it stands until the
 owner objects. An addition: `ContractVersion` stays 28. It widens [ADR-803](#adr-803--a-versions-view-names-the-content-of-its-copy).
 
@@ -15814,7 +15809,7 @@ Each format borrowing itself: it does not know which repositories the reader may
 
 ### ADR-792 · The Bastion gains a sixth error shape, pub
 
-**Status:** Decided by the development agent on 2026-12-19, building package PUB-1
+**Status:** Decided by the development agent on 2026-12-19
 ([Q-PUB-11](spec/formats/pub.md#q-pub-11--a-bastion-error-shape-of-its-own-pub)); it stands until the owner objects. It raises the
 Bastion's interface version to 31; an addition to the format contract: `ContractVersion` stays 28.
 
@@ -15876,7 +15871,7 @@ R-MAL-004; [spec/signatures.md](spec/signatures.md) R-SIG-011, R-SIG-012, R-SIG-
 
 ### ADR-793 · The name guides gain `pub`
 
-**Status:** Decided by the development agent on 2026-12-19, building package PUB-6
+**Status:** Decided by the development agent on 2026-12-19
 ([Q-PUB-42](spec/formats/pub.md#q-pub-42--a-remotes-catalogue-looks-a-package-up-by-its-name-now-and-names-the-guide-pub)); it stands until
 the owner objects. An addition: `ContractVersion` stays where it stands.
 
@@ -15898,7 +15893,7 @@ search in PUB-6 (the search's hint and an upstream without `api/search` belong w
 
 ### ADR-811 · The format contract gains the repository's host rule in a probe's answer and pub's search hint
 
-**Status:** Decided by the development agent on 2026-12-20 (package PUB-7, written down in PUB-FOLD), building
+**Status:** Decided by the development agent on 2026-12-20 (written down in PUB-FOLD), building
 [Q-PUB-22](spec/formats/pub.md#q-pub-22--the-formats-probe-is-the-listing-of-meta) and
 [Q-PUB-23](spec/formats/pub.md#q-pub-23--the-catalogue-searches-through-apisearch-where-the-upstream-answers-it)
 ([Q-ARCH-1384](spec/architecture.md#q-arch-1384--the-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-the-search-hint-pubsearch-as-additions)).
@@ -15932,8 +15927,7 @@ screen would tell the reader that a searching upstream has no search.
 ### ADR-813 · Kit check 21 compares nothing while a format has no read built
 
 **Status:** Withdrawn on 2026-12-20 with package CONAN-4: Conan's reads are built, no format needs the exemption, and the check fails again
-for every format with package names whose cases compare nothing. Was: decided by the development agent the same day, building package
-CONAN-3.
+for every format with package names whose cases compare nothing. Was: decided by the development agent the same day.
 
 **Context.** Check 21 ([spec/bastion.md](spec/bastion.md) R-BAS-086) compares the answer of a package's reader with that of a
 repository's reader. Conan's uploads (CONAN-3) were built before its reads (CONAN-4), so for one package every read answered `404` and no
@@ -15946,7 +15940,7 @@ in `Fixture.NoContent` with its reason.
 
 ### ADR-814 · The name guides gain `conan`, and the kit a format without a version list
 
-**Status:** Decided by the development agent on 2026-12-20, building package CONAN-6
+**Status:** Decided by the development agent on 2026-12-20
 ([Q-ARCH-1402](spec/architecture.md#q-arch-1402--the-contract-gains-the-guide-conan-and-the-kit-a-format-whose-version-list-is-no-document));
 it stands until the owner objects. An addition: `ContractVersion` stays where it stands.
 
@@ -15967,7 +15961,7 @@ would never mark a version its upstream dropped).
 
 ### ADR-818 · A format's closure knows the path a copy names and the repository it goes to
 
-**Status:** Decided by the development agent on 2026-12-20 (package CONAN-5), building
+**Status:** Decided by the development agent on 2026-12-20, building
 [Q-ARCH-1403](spec/architecture.md#q-arch-1403--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to). An
 addition: `ContractVersion` stays 28.
 
@@ -15991,7 +15985,7 @@ holds: the files are linked by then and the report names them copied. A cut by t
 
 ### ADR-819 · The placeholder's sentence in a format's 404 is a duty of the kit
 
-**Status:** Decided by the development agent on 2026-12-20 (package DOCS-GEN). A duty of check 7 of the conformance kit, not of the
+**Status:** Decided by the development agent on 2026-12-20. A duty of check 7 of the conformance kit, not of the
 contract: `ContractVersion` stays as it is.
 
 **Context.** A virtual repository whose member of the project upstream is not in use answers a request that member would have answered
@@ -16018,7 +16012,7 @@ without one. An integration test through a virtual repository per format: a stac
 
 ### ADR-820 · The format contract gains the header of a probe's answer and Conan's search hint
 
-**Status:** Decided by the development agent on 2026-12-20, building package CONAN-7
+**Status:** Decided by the development agent on 2026-12-20
 ([Q-ARCH-1406](spec/architecture.md#q-arch-1406--the-contract-gains-the-header-of-a-probes-answer-and-the-search-hint-conansearch-as-additions));
 it stands until the owner objects. An addition: `ContractVersion` stays where it stands.
 
@@ -16046,7 +16040,7 @@ server passes the test and fails at the first install.
 
 ### ADR-821 · The contract gains the fetch rule `FetchLeadName`
 
-**Status:** Decided by the development agent on 2026-12-20 (package CONAN-9), building
+**Status:** Decided by the development agent on 2026-12-20, building
 [Q-ARCH-1407](spec/architecture.md#q-arch-1407--the-contract-gains-the-fetch-rule-fetchleadname-every-file-under-the-lead-files-name).
 An addition: `ContractVersion` stays 28.
 
@@ -16068,7 +16062,7 @@ counts about six files); keeping `FetchLeadFile` (the number drops with every re
 
 ### ADR-815 · The format contract lists one file more than a download stores, and says what a version holds
 
-**Status:** Decided by the development agent on 2026-12-20 (package OLL-FACTS), building
+**Status:** Decided by the development agent on 2026-12-20, building
 [Q-OLL-71](spec/formats/ollama.md#q-oll-71--a-model-names-up-to-10000-layers-and-a-download-stores-them-all),
 [Q-OLL-72](spec/formats/ollama.md#q-oll-72--a-manifest-the-reader-refuses-is-said-not-hidden) and
 [Q-OLL-73](spec/formats/ollama.md#q-oll-73--a-lookup-says-each-tags-size-and-formats-from-the-most-exact-place-it-read); it stands until the owner objects. An
@@ -16101,7 +16095,7 @@ Q-REPO-363; [formats/ollama.md](spec/formats/ollama.md) R-OLL-004, R-OLL-016.
 
 ### ADR-816 · The format contract loses the list page: ollama.com is read at a person's lookup alone
 
-**Status:** Decided by the development agent on 2026-12-20 (package OLL-FACTS), building the owner's decision
+**Status:** Decided by the development agent on 2026-12-20, building the owner's decision
 [Q-OLL-75](spec/formats/ollama.md#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else) ("Dann Option 2") and
 [Q-OLL-76](spec/formats/ollama.md#q-oll-76--a-lookups-tags-are-kept-per-model-in-a-table-of-the-formats-own). Supersedes
 [ADR-758](#adr-758--the-format-contract-gains-the-list-page-the-shadowing-probe-reads). A removal: `ContractVersion` 29.
@@ -16181,7 +16175,7 @@ a migration, a purge and data the screen does not show. An audit event per failu
 
 ### ADR-867 · A job's run continues the trace of its enqueue
 
-**Status:** Decided by the development agent on 2026-12-21 (package DL-WHY-2) — it stands until the owner objects. Builds
+**Status:** Decided by the development agent on 2026-12-21 — it stands until the owner objects. Builds
 [Q-OPS-500](spec/operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id),
 [Q-OPS-501](spec/operations-and-observability.md#q-ops-501--a-jobs-run-is-a-child-of-its-enqueues-span-not-a-link) and
 [Q-OPS-502](spec/operations-and-observability.md#q-ops-502--a-runs-lines-without-its-context-carry-its-trace-through-the-runs-logger).
@@ -16204,7 +16198,7 @@ R-CUR-035.
 
 ### ADR-868 · The contract gains the signature content `r-sha256`
 
-**Status:** Decided by the development agent on 2026-12-21 (package CRAN-6), building
+**Status:** Decided by the development agent on 2026-12-21, building
 [Q-ARCH-1453](spec/architecture.md#q-arch-1453--the-contract-gains-the-signature-content-r-sha256-an-r-packages-sha256-file) and
 [Q-CRAN-61](spec/formats/cran.md#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own).
 An addition: `ContractVersion` stays 29.
@@ -16227,7 +16221,7 @@ no value of the API's enum and no word of the screens.
 
 ### ADR-856 · Open VSX's Ed25519 signature is checked while the `.vsix` streams
 
-**Status:** Decided by the development agent on 2026-12-21, building package VSX-2
+**Status:** Decided by the development agent on 2026-12-21
 ([Q-VSX-39](spec/formats/vsx.md#q-vsx-39--the-signature-is-checked-while-the-vsix-streams-on-filippoioedwards25519)); it stands until
 the owner objects.
 
@@ -16254,7 +16248,7 @@ same memory and a second read.
 
 ### ADR-858 · The name guides gain `vsx`
 
-**Status:** Decided by the development agent on 2026-12-21, building package VSX-3
+**Status:** Decided by the development agent on 2026-12-21
 ([Q-ARCH-1443](spec/architecture.md#q-arch-1443--the-contract-gains-the-guide-vsx)); it stands until the owner objects. An addition:
 `ContractVersion` stays where it stands.
 
@@ -16273,7 +16267,7 @@ a catalogue without a search that names none).
 
 ### ADR-866 · A VSX remote's gallery keeps what it reads from the upstream as the remote's documents
 
-**Status:** Decided by the development agent on 2026-12-21, building package VSX-4
+**Status:** Decided by the development agent on 2026-12-21
 ([Q-VSX-51](spec/formats/vsx.md#q-vsx-51--a-foreign-uuids-answer-is-kept-as-the-remotes-document),
 [Q-VSX-52](spec/formats/vsx.md#q-vsx-52--a-versions-documents-are-the-remotes-documents-listed-where-the-upstream-lists-them)); it
 stands until the owner objects.
@@ -16298,7 +16292,7 @@ are fetched on their first read; an answer lists one only where the upstream's v
 
 ### ADR-873 · The engine compares an announced MD5, and the contract gains CRAN's search hint
 
-**Status:** Decided by the development agent on 2026-12-21 (package CRAN-7), building
+**Status:** Decided by the development agent on 2026-12-21, building
 [Q-ARCH-1458](spec/architecture.md#q-arch-1458--a-remotes-file-is-held-to-an-announced-md5-and-the-search-hint-cranindex-is-added).
 An addition: `ContractVersion` stays 29.
 
@@ -16326,7 +16320,7 @@ twice). No check (files stored unchecked, where R checks them).
 
 ### ADR-876 · The format contract gains the format's own stages of the upstream test
 
-**Status:** Decided by the development agent on 2026-12-21 (package CRAN-8), building
+**Status:** Decided by the development agent on 2026-12-21, building
 [Q-ARCH-1462](spec/architecture.md#q-arch-1462--a-format-adds-stages-of-its-own-to-the-upstream-test-and-a-second-probe-path).
 An addition: `ContractVersion` stays 29.
 
@@ -16354,7 +16348,7 @@ R-REPO-024; [formats/cran.md](spec/formats/cran.md) R-CRAN-019, Q-CRAN-76.
 
 ### ADR-878 · A VSX remote holds back a young version by the upstream's timestamp, else by its row's first write
 
-**Status:** Decided by the development agent on 2026-12-21, building package VSX-7
+**Status:** Decided by the development agent on 2026-12-21
 ([Q-VSX-61](spec/formats/vsx.md#q-vsx-61--the-release-age-counts-from-the-upstreams-timestamp-else-from-the-rows-first-write)); it
 stands until the owner objects.
 
@@ -16385,7 +16379,7 @@ update at once.
 
 ### ADR-835 · A remote of a format that declares it has signing keys
 
-**Status:** Decided by the development agent on 2026-12-21 (package HEX-1), building
+**Status:** Decided by the development agent on 2026-12-21, building
 [Q-HEX-4](spec/formats/hex.md#q-hex-4--a-remote-of-a-format-that-declares-it-gets-a-signing-key). An addition: `ContractVersion` stays 29.
 
 **Context.** The custody of [R-REPO-080](spec/repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index)
@@ -16426,7 +16420,7 @@ R-REPO-080; [architecture.md](spec/architecture.md) R-ARCH-008; [api-and-ui.md](
 
 ### ADR-881 · A name server's question says whether the remote is offline
 
-**Status:** Decided by the development agent on 2026-12-21 (package CRAN-FIX), building
+**Status:** Decided by the development agent on 2026-12-21, building
 [Q-ARCH-1470](spec/architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline).
 An addition: `ContractVersion` stays 29.
 
@@ -16439,7 +16433,7 @@ could never run, and a first upload beside it was `503 shadow_check_unavailable`
 - `formats.NameQuery` gains `Offline`: the remote's offline mode or the remote engine's global switch (R-REPO-030, R-REPO-031), set by
   `formathost.NewNameServers`, which takes the engine's `GlobalOffline`.
 - CRAN and Helm answer an offline remote without a stored index known and not served, and queue no fill. Debian and RPM do so per suite
-  and root, and leave unknown only a stored index that is not parsed yet (package OFFLINE-NAMES).
+  and root, and leave unknown only a stored index that is not parsed yet.
 - `internal/formats/testdata/contract.txt` records the field.
 
 **Consequences.** An offline remote serves only what it stores, in the check as in a client's request. An online remote whose upstream
@@ -16490,7 +16484,7 @@ Q-ARCH-1475.
 
 ### ADR-905 · A format declares the settings its remote's documents are checked with, and a fill may remove files the upstream replaced
 
-**Status:** Decided by the development agent on 2026-12-21 (package HEX-REPLACE), building
+**Status:** Decided by the development agent on 2026-12-21, building
 [Q-ARCH-1498](spec/architecture.md#q-arch-1498--the-contract-carries-the-settings-a-remotes-documents-are-checked-with-and-the-removal-of-replaced-files);
 it stands until the owner objects. An addition: `ContractVersion` stays 29.
 
@@ -16518,7 +16512,7 @@ R-REPO-011, Q-REPO-720 to Q-REPO-722; [formats/hex.md](spec/formats/hex.md) Q-HE
 
 ### ADR-906 · A refused field names its kind and its figures, and the screen words it
 
-**Status:** Decided by the development agent on 2026-12-21 (package SETTING-WORDS), building
+**Status:** Decided by the development agent on 2026-12-21, building
 [Q-ARCH-1499](spec/architecture.md#q-arch-1499--a-refused-field-names-its-kind-and-its-figures-and-the-screen-words-it),
 [Q-UI-2557](spec/api-and-ui.md#q-ui-2557--a-refused-field-says-in-the-pages-language-what-to-do) and
 [Q-UI-2558](spec/api-and-ui.md#q-ui-2558--the-error-of-a-field-leaves-once-its-value-changes); it stands until the owner objects.
@@ -16555,7 +16549,7 @@ Q-ARCH-1499.
 
 ### ADR-902 · A format's own stage of the upstream test is handed the settings, and Hex's search hint
 
-**Status:** Decided by the development agent on 2026-12-21 (package HEX-9), building
+**Status:** Decided by the development agent on 2026-12-21, building
 [Q-ARCH-1492](spec/architecture.md#q-arch-1492--a-formats-own-stage-of-the-upstream-test-is-handed-the-settings-and-the-search-hint-hexnames-is-added);
 it stands until the owner objects. An addition: `ContractVersion` stays 29.
 
@@ -16581,7 +16575,7 @@ another format's package).
 
 ### ADR-898 · The name guides gain `hex`
 
-**Status:** Decided by the development agent on 2026-12-21, building package HEX-8
+**Status:** Decided by the development agent on 2026-12-21
 ([Q-ARCH-1488](spec/architecture.md#q-arch-1488--the-contract-gains-the-guide-hex)); it stands until the owner objects. An addition:
 `ContractVersion` stays where it stands.
 
@@ -16601,7 +16595,7 @@ store documents first.
 
 ### ADR-879 · The contract gains the search hint `vsxSearch`
 
-**Status:** Decided by the development agent on 2026-12-21 (package VSX-8), building
+**Status:** Decided by the development agent on 2026-12-21, building
 [Q-ARCH-1465](spec/architecture.md#q-arch-1465--the-contract-gains-the-search-hint-vsxsearch); it stands until the owner objects. An
 addition: `ContractVersion` stays 29.
 
@@ -16625,7 +16619,7 @@ its code the same way.
 
 ### ADR-893 · The contract gains the lister that reads its names out of indexes
 
-**Status:** Decided by the development agent on 2026-12-21 (package DEB-RESUME), building
+**Status:** Decided by the development agent on 2026-12-21, building
 [Q-ARCH-1483](spec/architecture.md#q-arch-1483--the-engine-runs-the-index-step-of-a-pass-and-stores-early-what-the-read-indexes-list); it
 stands until the owner objects. An addition: `ContractVersion` stays 29.
 
@@ -16651,7 +16645,7 @@ index (a package's versions spread over several indexes).
 
 ### ADR-894 · A cut staged fill keeps its stage, and the next fill continues it
 
-**Status:** Decided by the development agent on 2026-12-21 (package FILL-RESUME) on the owner's word that long downloads are to be taken
+**Status:** Decided by the development agent on 2026-12-21 on the owner's word that long downloads are to be taken
 up again without much loss; it stands until the owner objects. Extends
 [ADR-390](#adr-390--a-fill-larger-than-one-part-is-staged-in-the-object-store). Questions:
 [Q-STOR-851](spec/storage.md#q-stor-851--a-cut-staged-fill-keeps-its-stage-and-the-next-fill-of-its-item-continues-it) to
@@ -16685,7 +16679,7 @@ sets it, and a killed replica gains nothing.
 
 ### ADR-896 · A stored `.vsix`'s row keeps what the file says of itself
 
-**Status:** Decided by the development agent on 2026-12-21, building package VSX-11
+**Status:** Decided by the development agent on 2026-12-21
 ([Q-VSX-85](spec/formats/vsx.md#q-vsx-85--a-stored-vsixs-row-keeps-what-the-file-says-of-itself)); it stands until the owner objects.
 
 **Context.** A VS Code extension repository answers editors from rows. A remote takes them from its upstream's documents; a local has only
@@ -16719,7 +16713,7 @@ alone (a copy from a remote would read the file inside its transaction).
 
 ### ADR-907 · A format route may declare a constant answer, given before the repository is looked up
 
-**Status:** Decided by the development agent on 2026-12-21, building package ANON-ROUTE
+**Status:** Decided by the development agent on 2026-12-21
 ([Q-ARCH-1500](spec/architecture.md#q-arch-1500--a-format-declares-a-constant-answer-on-its-route)); it stands until the owner objects. An
 addition: `ContractVersion` stays 29.
 
@@ -16746,8 +16740,7 @@ path itself (R-BAS-019, Q-BAS-151980). `internal/formats/testdata/contract.txt` 
 ADR-550 (the lookup still runs first). Answering a credential that comes with the request (a lookup per daily check, and a stale token
 fails a path that needs none).
 
-**Amended on 2026-12-24** ([Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside),
-package SRL-ROUTES-1). `ConstantAnswer.Page` names a screen of the web interface in place of a body: the route answers `303` to it on the
+**Amended on 2026-12-24** ([Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)). `ConstantAnswer.Page` names a screen of the web interface in place of a body: the route answers `303` to it on the
 request's endpoint, `404` on one that names no page. `Register` takes a page or a body, and a page of the letters of a screen's address
 alone. `ServeConstant` takes the endpoint's page builder and returns that `404`. Cargo's `cargo.me` declares it (R-CARGO-014). An addition:
 `ContractVersion` stays 35.
@@ -16757,7 +16750,7 @@ R-REPO-003, Q-REPO-723, Q-REPO-724, Q-REPO-725; [formats/hex.md](spec/formats/he
 
 ### ADR-909 · ovsx's trusted publishing runs through the CI exchange, npm's port lifted into the format contract
 
-**Status:** Decided by the development agent on 2026-12-21, building package VSX-TRUST
+**Status:** Decided by the development agent on 2026-12-21
 ([Q-VSX-105](spec/formats/vsx.md#q-vsx-105--ovsxs-exchange-is-the-ci-exchange-bound-to-the-extension-in-the-repository-of-its-path),
 [Q-CI-149](spec/ci-federation.md#q-ci-149--a-package-binding-may-name-the-repository-the-client-publishes-to),
 [Q-ARCH-1502](spec/architecture.md#q-arch-1502--the-contract-gains-the-hosts-trusted-publishing-lifted-from-npms-port)); it stands until the
@@ -16808,7 +16801,7 @@ R-CI-007, Q-CI-149; [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-1
 
 ### ADR-910 · A format's code asks its data port for a signature and never holds an opened key
 
-**Status:** Decided by the development agent on 2026-12-21 (package SIGN-PORT), building
+**Status:** Decided by the development agent on 2026-12-21, building
 [Q-ARCH-1503](spec/architecture.md#q-arch-1503--a-formats-code-asks-its-data-port-for-a-signature-and-never-holds-an-opened-key);
 it stands until the owner objects. No change of the format contract, no migration.
 
@@ -16849,7 +16842,7 @@ Q-SIG-539; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-08
 
 ### ADR-911 · A setup template may name the repository's primary public key
 
-**Status:** Decided by the development agent on 2026-12-22, building package HEX-12
+**Status:** Decided by the development agent on 2026-12-22
 ([Q-ARCH-1504](spec/architecture.md#q-arch-1504--a-setup-template-reads-the-repositorys-primary-public-key-from-the-setup-data)); it
 stands until the owner objects. An addition: `ContractVersion` stays 29.
 
@@ -16876,7 +16869,7 @@ Q-HEX-124.
 
 ### ADR-912 · ovsx sends its token in the header alone, and a token in the query of a VS Code extension request is refused
 
-**Status:** Decided by the development agent on 2026-12-22, building package VSX-TOKENURL
+**Status:** Decided by the development agent on 2026-12-22
 ([Q-VSX-110](spec/formats/vsx.md#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller),
 [Q-VSX-111](spec/formats/vsx.md#q-vsx-111--the-setup-names-the-audience-and-apiversion-names-none),
 [Q-VSX-112](spec/formats/vsx.md#q-vsx-112--a-token-in-the-query-of-a-vs-code-extension-request-is-refused),
@@ -16927,7 +16920,7 @@ Q-ARCH-1505; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-
 
 ### ADR-913 · Both engines read one rule of a pre-release, and a flag counts only where the format declares one
 
-**Status:** Decided by the development agent on 2026-12-22, building package CAT-PRE
+**Status:** Decided by the development agent on 2026-12-22
 ([Q-ARCH-1508](spec/architecture.md#q-arch-1508--both-engines-and-a-passs-bounds-read-one-rule-of-a-pre-release),
 [Q-REPO-728](spec/repositories-and-proxy.md#q-repo-728--the-bounds-count-a-plans-flag-only-where-the-format-declares-one));
 it stands until the owner objects. A changed field type: `ContractVersion` 32.
@@ -16955,7 +16948,7 @@ R-CUR-010; [repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-05
 
 ### ADR-914 · A format declares the pre-release flag of its data, and the stored flag is the one answer
 
-**Status:** Decided by the development agent on 2026-12-22, building package PRE-MARK
+**Status:** Decided by the development agent on 2026-12-22
 ([Q-ARCH-1507](spec/architecture.md#q-arch-1507--a-format-declares-a-pre-release-of-its-data-once-and-every-place-reads-the-stored-flag));
 it stands until the owner objects. An addition: `ContractVersion` stays 30.
 
@@ -16985,7 +16978,7 @@ Q-VSX-114, Q-VSX-115, Q-VSX-116.
 
 ### ADR-916 · The mirror engine marks a plan's pre-releases, and a plan leaves out by the bounds' answer
 
-**Status:** Decided by the development agent on 2026-12-22, building package MIRROR-PRE
+**Status:** Decided by the development agent on 2026-12-22
 ([Q-ARCH-1509](spec/architecture.md#q-arch-1509--the-mirror-engine-marks-a-plans-pre-releases-from-the-formats-one-declaration),
 [Q-REPO-729](spec/repositories-and-proxy.md#q-repo-729--a-plans-own-pre-release-flag-counts-only-where-the-format-declares-one),
 [Q-REPO-730](spec/repositories-and-proxy.md#q-repo-730--a-plan-that-leaves-versions-out-asks-the-bounds-which-is-a-pre-release));
@@ -17016,7 +17009,7 @@ R-REPO-051, Q-REPO-729, Q-REPO-730.
 
 ### ADR-915 · The format contract gains the deletion of single revisions
 
-**Status:** Decided by the development agent on 2026-12-22, building package CONAN-13
+**Status:** Decided by the development agent on 2026-12-22
 ([Q-REPO-727](spec/repositories-and-proxy.md#q-repo-727--a-format-marks-the-single-revisions-a-deleted-document-took-with-it)); it stands
 until the owner objects. An addition: `ContractVersion` stays 29.
 
@@ -17042,7 +17035,7 @@ R-ARCH-008; [formats/conan.md](spec/formats/conan.md) Q-CONAN-79.
 
 ### ADR-917 · A format may ask the platform to journal each stored file
 
-**Status:** Decided by the development agent on 2026-12-22, building package ANSIBLE-JOURNAL
+**Status:** Decided by the development agent on 2026-12-22
 ([Q-ARCH-1523](spec/architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)); it stands until the owner
 objects. An addition: `ContractVersion` stays 32.
 
@@ -17055,12 +17048,12 @@ after the backup is withheld by the replay of its deletion, for good (H-4704).
   `artifact.deployed`, `artifact.copied` or `artifact.moved`, beside `removed` and `replaced`.
 - The replay brings such a file back from the trash can by its path and digest, and never one the restored database does not hold.
 - `Validate` refuses it beside a journal of the format's own (gone since Q-ARCH-1546). Ansible, Debian, OCI and Ollama set it.
-- **Extended on 2026-12-22** (package JOURNAL-OCI, [Q-ARCH-1533](spec/architecture.md#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest)): the optional
+- **Extended on 2026-12-22** ([Q-ARCH-1533](spec/architecture.md#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest)): the optional
   interface `ItemLinker` (with `NamedFile`) lets a format whose files name each other by digest journal one file per push; the replay links a
   pointer again and brings back what a file names. `CommitEvent.Replay` and `ItemsEvent.Replay` tell the hooks that a replay acts
   ([Q-ARCH-1532](spec/architecture.md#q-arch-1532--the-entry-of-a-removal-names-its-cascade-and-a-sweep-asks-for-one)). `ServeFactsKeyer.ServeFactsKey` loses
   the data ports and `ServeOCILocalBlob` goes, both of which only OCI's mark used: `ContractVersion` is 33.
-- **Extended on 2026-12-22** (package JOURNAL-OLLAMA, [Q-ARCH-1539](spec/architecture.md#q-arch-1539--a-pointers-target-may-lie-at-a-second-path)): `ItemLinker.PointsAt` answers a
+- **Extended on 2026-12-22** ([Q-ARCH-1539](spec/architecture.md#q-arch-1539--a-pointers-target-may-lie-at-a-second-path)): `ItemLinker.PointsAt` answers a
   `PointedFile`, the target with a second path that may hold its bytes: a model of an Ollama list is a blob until a tag names it.
   `WalkNamed`, the walk over what files name, is shared. `ContractVersion` is 34.
 
@@ -17076,7 +17069,7 @@ commit, blind with the trash can off). The format journals its publish itself (i
 
 ### ADR-918 · The format contract gains the mark of an upstream's version and the count of own versions
 
-**Status:** Decided by the development agent on 2026-12-25, building package SRF-COPYFIRSTPUBLISH-1
+**Status:** Decided by the development agent on 2026-12-25
 ([Q-REPO-8610](spec/repositories-and-proxy.md#q-repo-8610--the-first-version-that-is-no-upstreams-is-a-names-first-publish)); it stands
 until the owner objects. An addition: `ContractVersion` stays 35.
 
@@ -17102,7 +17095,7 @@ No mark (a renamed copy cannot be told from one kept under its name).
 
 ### ADR-919 · A format hands the host a read that is refused until its image is scanned
 
-**Status:** Decided by the development agent on 2026-12-26, building package SRF-MISSINGDATAPROBE-1
+**Status:** Decided by the development agent on 2026-12-26
 ([Q-REPO-8570](spec/repositories-and-proxy.md#q-repo-8570--a-read-refused-until-its-image-is-scanned-downloads-the-image)); it stands until the owner objects. An addition: `ContractVersion` stays 35.
 
 **Context.** Under `onMissingData: block` a remote refused an image that is not scanned, and nothing fetched what the scan needs. The host's
@@ -17170,7 +17163,7 @@ sees no file stored before a gate was switched on).
 
 ### ADR-922 · The format contract gains the binaries an advisory's entry lists
 
-**Status:** Decided by the development agent on 2026-12-26, building package GAP-21b
+**Status:** Decided by the development agent on 2026-12-26
 ([Q-RPM-13830](spec/formats/rpm.md#q-rpm-13830--an-opensuse-entry-is-kept-as-one-entry-per-binary-it-lists)); it stands until the owner
 objects. An addition: `ContractVersion` stays 35.
 
@@ -17210,7 +17203,7 @@ subject (`DeliverySubject`) where it answered the version.
 
 ### ADR-924 · A format's fill hook may run only for an artifact the metadata do not list
 
-**Status:** Decided by the development agent on 2026-12-26, building package SRF-RPMEPOCHCACHED-1
+**Status:** Decided by the development agent on 2026-12-26
 ([Q-RPM-20090](spec/formats/rpm.md#q-rpm-20090--a-cached-package-no-row-names-is-identified-by-its-header)); it stands until the owner
 objects. Two additions: `ContractVersion` stays 35.
 
@@ -17258,7 +17251,7 @@ pass calls the same method in place of an own one. The engine does not change.
 
 ### ADR-926 · A format's copier may say a note on a version it takes
 
-**Status:** Decided by the development agent on 2026-12-27, building package SRF-GOCOPYLOOKUP-1
+**Status:** Decided by the development agent on 2026-12-27
 ([Q-GO-16941](spec/formats/go.md#q-go-16941--the-note-stands-at-the-version-and-the-same-copy-again-brings-the-record)); it stands until the
 owner objects. An addition: `ContractVersion` stays 35.
 
@@ -17278,7 +17271,7 @@ of level `info` (it names what a copy left out).
 
 ### ADR-927 · A format says what a copy lacks and the host says why the fetch failed, and the format contract rises to 36
 
-**Status:** Decided by the development agent on 2026-12-27, building package SRF-COPYFETCHSIDE-1
+**Status:** Decided by the development agent on 2026-12-27
 ([Q-STOR-21860](spec/storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id));
 it stands until the owner objects. `ContractVersion` rises to 36: a method's signature and meaning change.
 
@@ -17299,7 +17292,7 @@ table for each.
 
 ### ADR-928 · A format's own stage of the upstream test asks a host beside the upstream's
 
-**Status:** Decided by the development agent on 2026-12-27, building package GAP-61
+**Status:** Decided by the development agent on 2026-12-27
 ([Q-ARCH-33800](spec/architecture.md#q-arch-33800--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams)); it stands
 until the owner objects. An addition: `ContractVersion` stays 36.
 
@@ -17319,7 +17312,7 @@ every further host (it does not know which document proves one).
 
 ### ADR-929 · A format reads when an advisory of a package was withdrawn, and the internal names while the scanning is off
 
-**Status:** Decided by the development agent on 2026-12-27, building package GAP-19
+**Status:** Decided by the development agent on 2026-12-27
 ([Q-PUB-9490](spec/formats/pub.md#q-pub-9490--a-withdrawal-moves-the-time-of-the-advisories-that-are-left),
 [Q-NUGET-27260](spec/formats/nuget.md#q-nuget-27260--an-upstreams-vulnerability-page-leaves-out-the-internal-names-through-a-virtual-repository));
 it stands until the owner objects. An addition: `ContractVersion` stays 36. Superseded in part by
@@ -17347,7 +17340,7 @@ report them). A claims lookup of NuGet's own (a second rule of what is internal)
 
 ### ADR-930 · A format says which stored paths hold an image's manifest, and the format contract rises to 37
 
-**Status:** Decided by the development agent on 2026-12-27, building package GAP-30
+**Status:** Decided by the development agent on 2026-12-27
 ([Q-VULN-16590](spec/vulnerability-scanning.md#q-vuln-16590--an-images-manifest-is-asked-for-by-its-digest-on-files-too)); it stands until the
 owner objects. `ContractVersion` rises to 37: a format that declares `ImageScanned` must answer one question more.
 
@@ -17368,7 +17361,7 @@ registry's routes would ask twice. The join by the digest in the item lookup: th
 
 ### ADR-931 · A miss names every level whose index is not read, and the format contract rises to 38
 
-**Status:** Decided by the development agent on 2026-12-27, building package GAP-44
+**Status:** Decided by the development agent on 2026-12-27
 ([Q-CUR-9860](spec/remote-curation.md#q-cur-9860--a-lookup-passes-over-a-level-whose-read-failed-lately-and-names-it)); it stands until
 the owner objects. A replaced field: `ContractVersion` rises to 38.
 
@@ -17391,7 +17384,7 @@ Q-UI-20610.
 
 ### ADR-932 · A format says in which form its exposure rules name a version
 
-**Status:** Decided by the development agent on 2026-12-27, building package GAP-77
+**Status:** Decided by the development agent on 2026-12-27
 ([Q-CARGO-13020](spec/formats/cargo.md#q-cargo-13020--a-rule-names-a-version-with-its-build-metadata)); it stands until the owner objects.
 An addition: `ContractVersion` stays 38.
 
@@ -17414,7 +17407,7 @@ same version of a crate. No check of Cargo's literals: a literal in no form of a
 
 ### ADR-933 · A copier may ask the upstream which files a version has, and the format contract rises to 39
 
-**Status:** Decided by the development agent on 2026-12-27, building package GAP-58
+**Status:** Decided by the development agent on 2026-12-27
 ([Q-STOR-36070](spec/storage.md#q-stor-36070--a-copy-out-of-a-remote-reads-the-upstreams-list-first-and-takes-the-documents-its-format-names));
 it stands until the owner objects. `ContractVersion` rises to 39: a method's signature and meaning change.
 
@@ -17437,7 +17430,7 @@ document for a while.
 
 **Status:** Decided by the owner (2026-12-27): (a) of
 [Q-LIM-17251](spec/usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling), as the development
-agent had built it (package GAP-46). `ContractVersion` stays: an addition whose zero value changes nothing for a format.
+agent had built it. `ContractVersion` stays: an addition whose zero value changes nothing for a format.
 
 **Context.** Docker Hub bounds the pulls of an address without an account, and every caller of a remote shares them. The figure that fits an
 upstream is a fact of the preset, as its pace is; the ceilings (R-LIM-015) are the platform's and know no format.
@@ -17456,7 +17449,7 @@ R-REPO-062.
 
 ### ADR-935 · The format contract gains a remote's units in the setup and a probe asked in folders
 
-**Status:** Decided by the development agent on 2026-12-28, building package GAP-31
+**Status:** Decided by the development agent on 2026-12-28
 ([Q-RPM-27620](spec/formats/rpm.md#q-rpm-27620--the-setup-of-a-remote-without-keys-says-what-its-metadata-rests-on),
 [Q-RPM-27630](spec/formats/rpm.md#q-rpm-27630--the-connection-test-of-a-trees-top-takes-a-folder-of-the-tree)). An addition:
 `ContractVersion` stays where it stands.
@@ -17483,7 +17476,7 @@ signs nothing.
 
 ### ADR-936 · A format names its paired documents, and the Bastion gains a seventh error shape, erlang-term
 
-**Status:** Decided by the development agent on 2026-12-28, building package GAP-57
+**Status:** Decided by the development agent on 2026-12-28
 ([Q-BAS-45060](spec/bastion.md#q-bas-45060--a-bastion-keeps-a-document-and-its-signature-as-one-pair),
 [Q-HEX-8120](spec/formats/hex.md#q-hex-8120--a-bastion-answers-below-api-in-erlang-terms)); it stands until the owner objects. It raises the
 Bastion's interface version to 37; an addition to the format contract: `ContractVersion` stays 39.
@@ -17562,7 +17555,7 @@ same name from another registry.
 
 ### ADR-939 · A connection test's verifier charges what it builds
 
-**Status:** Decided by the development agent on 2026-12-28, building package GAP-55
+**Status:** Decided by the development agent on 2026-12-28
 ([Q-REPO-69060](spec/repositories-and-proxy.md#q-repo-69060--what-a-connection-test-holds-is-charged-to-the-replicas-memory-guard)); it stands
 until the owner objects. An addition: `ContractVersion` stays 39.
 
@@ -17582,7 +17575,7 @@ would have to give its charge back and tell a refusal from a verdict itself.
 
 ### ADR-940 · A name server names the indexes beside a published path
 
-**Status:** Decided by the development agent on 2026-12-28, building package GAP-20
+**Status:** Decided by the development agent on 2026-12-28
 ([Q-APK-53340](spec/formats/alpine.md#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none));
 it stands until the owner objects. An addition: `ContractVersion` stays 39. Amended by
 [ADR-945](#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read).
@@ -17634,7 +17627,7 @@ R-CUR-009; [architecture.md](spec/architecture.md) R-ARCH-008.
 
 ### ADR-942 · The host lends the formats one cache for what they keep parsed
 
-**Status:** Decided by the development agent on 2026-12-28, building package SRF-FORMATCACHE-1
+**Status:** Decided by the development agent on 2026-12-28
 ([Q-ARCH-72510](spec/architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)); it
 stands until the owner objects. An addition: `ContractVersion` stays 39.
 
@@ -17643,7 +17636,7 @@ check at start and the chart count the registry's caches in bytes and did not kn
 
 **Decision.** `Host.Readings()` lends the replica's `ReadingCache`. `LoadReading` returns the kept reading under a `ReadingKey` (format,
 kind, variant, the document's digest) or reads it once for all who ask at the same time; the reader returns its bytes with it. An error
-is shared as ADR-725 says: one that is the reading request's own answers it alone (amended on 2026-12-29, package SRF-READINGWAITER-1). `Put`
+is shared as ADR-725 says: one that is the reading request's own answers it alone (amended on 2026-12-29). `Put`
 replaces a reading that depends on something no key can name. `ReadingsOf` finds the cache for code that is lent an upstream or the data
 ports in place of a host; `NoReadings` keeps nothing.
 
@@ -17658,7 +17651,7 @@ would let readings and documents push each other out. A cache per format, regist
 
 ### ADR-943 · A format's preset says that its provider asks every client for a contact
 
-**Status:** Decided by the development agent on 2026-12-28, building package GAP-79a
+**Status:** Decided by the development agent on 2026-12-28
 ([Q-REPO-77070](spec/repositories-and-proxy.md#q-repo-77070--the-contact-address-is-a-setting-of-the-installation-and-goes-only-to-a-registry-that-asks));
 it stands until the owner objects. An addition: `ContractVersion` stays 39.
 
@@ -17680,7 +17673,7 @@ outside the format.
 
 ### ADR-944 · A read scope states a caller's read of a repository as a value
 
-**Status:** Decided by the development agent on 2026-12-28, building package GAP-53a
+**Status:** Decided by the development agent on 2026-12-28
 ([Q-ARCH-80570](spec/architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)); it stands until
 the owner objects. An addition: `ContractVersion` stays 39.
 
@@ -17704,7 +17697,7 @@ Q-CONDA-36150.
 
 ### ADR-945 · A name server names every index set a publish has to have read
 
-**Status:** Decided by the development agent on 2026-12-29, building package GAP-20
+**Status:** Decided by the development agent on 2026-12-29
 ([Q-REPO-8170](spec/repositories-and-proxy.md#q-repo-8170--the-check-asks-for-a-directorys-indexes-once-shares-the-requests-and-remembers-a-directory-the-upstream-lacks));
 it stands until the owner objects. A changed signature: `ContractVersion` rises to 40.
 
@@ -17737,7 +17730,7 @@ every index, and an entry marked gone counts there as stored while the format's 
 
 ### ADR-946 · A name server's question carries the remote's own settings and its upstream's address
 
-**Status:** Decided by the development agent on 2026-12-29, building package SRF-APKSHADOWDIR-1
+**Status:** Decided by the development agent on 2026-12-29
 ([Q-APK-8190](spec/formats/alpine.md#q-apk-8190--a-names-first-publish-has-the-directories-the-remote-names-and-its-own-read));
 it stands until the owner objects. An addition: `ContractVersion` stays 40.
 
@@ -17759,7 +17752,7 @@ computes the directories: a format's presets and layout in `formathost`.
 
 ### ADR-947 · A read scope seals the marks a format makes of its own
 
-**Status:** Decided by the development agent on 2026-12-29, building package SRF-CONDABUILTCHOICE-1
+**Status:** Decided by the development agent on 2026-12-29
 ([Q-ARCH-88660](spec/architecture.md#q-arch-88660--the-fingerprint-of-a-read-set-is-made-with-a-key-of-the-installation)); it stands
 until the owner objects. An addition: `ContractVersion` stays 40.
 
@@ -17778,7 +17771,7 @@ format hashing its marks itself, which binds the `ETag` only where a mark is a f
 
 ### ADR-948 · A version says what it runs where it is installed or built
 
-**Status:** Decided by the development agent on 2026-12-29, building package SRF-INSTALLSCRIPTS-1
+**Status:** Decided by the development agent on 2026-12-29
 ([Q-UI-8410](spec/api-and-ui.md#q-ui-8410--what-a-version-runs-is-one-member-of-its-answer)); it stands until the owner objects. An
 addition: `ContractVersion` stays 40.
 
@@ -17801,7 +17794,7 @@ know each format's members. A free text per run: no translation, and nothing to 
 
 ### ADR-949 · The format contract gains the scripts of a package file
 
-**Status:** Decided by the development agent on 2026-12-29, building package SRF-INSTALLSCRIPTS-2
+**Status:** Decided by the development agent on 2026-12-29
 ([Q-UI-68050](spec/api-and-ui.md#q-ui-68050--the-scripts-a-package-file-carries-are-one-facility-of-the-host)); it stands until the owner
 objects. An addition: `ContractVersion` stays 40.
 
@@ -17826,7 +17819,7 @@ behind each format's data port: a table, a statement and a backup class per form
 ### ADR-950 · A format says that its writes hold a setting of the repository from their body on
 
 **Status:** Superseded by [Q-ARCH-180850](spec/architecture.md#q-arch-180850--a-write-that-goes-by-a-setting-shares-the-settings-lock-in-its-commit-step)
-(2026-12-31). It was decided by the development agent on 2026-12-29, building package SRF-REPOSAVEGATE-1.
+(2026-12-31). It was decided by the development agent on 2026-12-29.
 
 **Context.** An update of a repository takes the lock of its settings and does not wait for the writes open in the repository. An RPM
 upload reads the folder depth in its body and holds the repository's row to its commit, so a change of the depth has to wait for it; an
@@ -17848,7 +17841,7 @@ R-REPO-011; [formats/rpm.md](spec/formats/rpm.md) Q-RPM-45; [formats/debian.md](
 
 ### ADR-951 · The forms of an index an upstream refuses are noted in one type of the contract
 
-**Status:** Decided by the development agent on 2026-12-29, building package SRF-INDEXFORMREFUSED-1
+**Status:** Decided by the development agent on 2026-12-29
 ([Q-CONDA-69390](spec/formats/conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof));
 it stands until the owner objects. An addition: `ContractVersion` stays 40.
 
@@ -17872,7 +17865,7 @@ R-CONDA-016, R-CONDA-017; [formats/alpine.md](spec/formats/alpine.md) R-APK-015,
 
 ### ADR-952 · A format reads which versions of an internal name an audit names all the same
 
-**Status:** Decided by the development agent on 2026-12-29, building package SRF-AUDITCOPIED-1
+**Status:** Decided by the development agent on 2026-12-29
 ([Q-VULN-41130](spec/vulnerability-scanning.md#q-vuln-41130--an-audit-names-the-upstreams-copies-under-a-claimed-name)); it stands until the
 owner objects. An addition: `ContractVersion` stays 40.
 
@@ -17894,7 +17887,7 @@ R-PUB-020; [architecture.md](spec/architecture.md) R-ARCH-008.
 
 ### ADR-953 · A name server names the documents its answer rests on
 
-**Status:** Decided by the development agent on 2026-12-31, building package SRF-SHADOWINDEXAGE-1
+**Status:** Decided by the development agent on 2026-12-31
 ([Q-REPO-192010](spec/repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)); it stands until
 the owner objects. A changed method of two interfaces: `ContractVersion` is 44.
 
@@ -17918,7 +17911,7 @@ R-ARCH-009, R-ARCH-010, R-ARCH-025.
 
 ### ADR-954 · A question for a name can ask for the rows there are alone
 
-**Status:** Decided by the development agent on 2027-01-01, building package SRF-SHADOWSCOPEWIDEN-1
+**Status:** Decided by the development agent on 2027-01-01
 ([Q-REPO-205360](spec/repositories-and-proxy.md#q-repo-205360--a-virtual-repository-that-serves-more-of-its-remote-members-asks-first)); it stands
 until the owner objects. An addition: `ContractVersion` stays 44.
 
@@ -17941,7 +17934,7 @@ R-ARCH-009, R-ARCH-010, R-ARCH-025.
 
 ### ADR-955 · A format declares the key of a name's spellings
 
-**Status:** Decided by the development agent on 2027-01-01, building package SRF-NAMEFOLD-1
+**Status:** Decided by the development agent on 2027-01-01
 ([Q-AUTHZ-66410](spec/authorization.md#q-authz-66410--a-reservation-and-an-owner-hold-for-every-spelling-a-format-takes-as-one-name)); it stands
 until the owner objects. An addition: `ContractVersion` stays 46.
 
@@ -17961,7 +17954,7 @@ implement it, and most have nothing to say.
 
 ### ADR-956 · The format contract names a file whose version only its stored row says
 
-**Status:** Decided by the development agent on 2027-01-02, building package SRF-COMPOSERHASHVER-1
+**Status:** Decided by the development agent on 2027-01-02
 ([formats/composer.md](spec/formats/composer.md) R-COMPOSER-027); it stands until the owner objects. An addition: `ContractVersion` stays 46.
 
 **Context.** The address of a Composer remote's archive holds a hash where the version is no token of a path. Such a file is of one version,
@@ -17982,7 +17975,7 @@ for one version would not hold for the file.
 
 ### ADR-957 · A format names the files it holds to a digest announced for another file
 
-**Status:** Decided by the development agent on 2027-01-01, building package SRF-HELMPROVREQUIRE-1
+**Status:** Decided by the development agent on 2027-01-01
 ([Q-HELM-46060](spec/formats/helm.md#q-helm-46060--under-require-a-provenance-file-is-held-to-the-digest-the-index-announces-for-its-archive));
 it stands until the owner objects. An addition: `ContractVersion` stays 46.
 
@@ -18014,7 +18007,7 @@ R-ARCH-010; [formats/helm.md](spec/formats/helm.md) R-HELM-013.
 
 ### ADR-958 · The format contract no longer reads when an advisory of a package was withdrawn
 
-**Status:** Decided by the development agent on 2027-01-01, building package SRF-PUBADVISORYRANGE-1
+**Status:** Decided by the development agent on 2027-01-01
 ([Q-PUB-43620](spec/formats/pub.md#q-pub-43620--the-time-of-the-advisories-is-the-start-of-the-current-hour)); it stands until the owner
 objects. A removed method: `ContractVersion` is 47. It supersedes what
 [ADR-929](#adr-929--a-format-reads-when-an-advisory-of-a-package-was-withdrawn-and-the-internal-names-while-the-scanning-is-off) says of
