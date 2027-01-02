@@ -569,7 +569,7 @@ size, spool, one-pass SHA-256, SHA-1, MD5 and SHA-512, commit). That covers prot
   `/api/nuget/<projectKey>/<repoKey>/` (Q-NUGET-13). A package enters through the protocol push (also from the screen, R-NUGET-006), a remote's fill, copy and move. The derived files, which only the plug-in writes, are never a raw deploy's.
 - The upload on the screen is the protocol push with a token of the session (R-NUGET-006, **Upload package**); the UI's
   deploy dialog writes `/files/`, which a NuGet repository refuses (Q-NUGET-13).
-- **A copy is a push of the same package.** Built (package M8-3): `OnItemsCopied` of
+- **A copy is a push of the same package.** Built: `OnItemsCopied` of
   [copy.go](../../../internal/formats/nuget/copy.go) stores a version copied into a local repository (R-STOR-019, R-STOR-119) from the
   source's rows, in the copy's transaction; the platform links its `.nupkg`, `.nuspec`, `.snupkg` and extracted PDBs to the same blobs.
   Sources are local repositories and remote caches; the target applies the local ID rule of R-NUGET-003 and, as step 4 does, the rule
@@ -2238,13 +2238,13 @@ Acceptance criteria:
 - With the scanning off, a name of the upstream's page that a local member of `nuget-all` claims is not in the page of `nuget-all`; the
   page of the remote has it.
 
-Built (2026-12-14, package FC-7): [vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go) (the listing, the index and
+Built: [vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go) (the listing, the index and
 the pages of a remote and a virtual repository), [remote/vulnerabilities.go](../../../internal/formats/nuget/remote/vulnerabilities.go)
 (the checks of an upstream's index and page), the kinds `kindVulnIndex` and `kindVulnPage` of
 [remote.go](../../../internal/formats/nuget/remote.go), the mode and its default `vulnInfoModeOf` of
 [vuln_documents.go](../../../internal/formats/nuget/vuln_documents.go). The acceptance with `dotnet restore` is not run: the stub
 upstream of the integration test serves two pages through a remote and a virtual repository, the second with and without a claimed name
-(`TestR_NUGET_023_TheUpstreamsVulnerabilityInformationThroughARemoteAndAVirtual`). The names left out (2026-12-27, package GAP-19):
+(`TestR_NUGET_023_TheUpstreamsVulnerabilityInformationThroughARemoteAndAVirtual`). The names left out (2026-12-27):
 `withoutInternal` of vuln_upstream.go, `VulnPageNarrowed` of remote/vulnerabilities.go.
 
 ### R-NUGET-024 · Embedded icon, license and README
@@ -4577,7 +4577,7 @@ same-answer rule and its criterion across three replicas. R-NUGET-033: ETags aft
 ### Q-NUGET-10 · Versions changed after a backup's snapshot
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Amended on
-2026-12-22** (package JOURNAL-NUGET): (b) stands for a number the restored database does not hold. A version it holds is no longer left and
+2026-12-22**: (b) stands for a number the restored database does not hold. A version it holds is no longer left and
 reported `revived`; its files follow the platform's journal into the trash can and back
 ([Q-NUGET-259](#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)). What stood
 against (c), that nothing undoes a forged deletion, ended with the trash can.
@@ -6018,7 +6018,7 @@ is R-ARCH-024's first acceptance criterion ([Q-HA-101](../ha-and-helm.md#q-ha-10
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-NUGET-010 matches a package by the row of its latest visible version (Q-NUGET-46) and a `version:` term by any listed visible version. The scan of Q-NUGET-45 applied the caller's read only to the versions the answer shows, after the statement had matched. For a caller who may read only some versions (an endpoint with exposure rules, a grant or a token scope narrowed by package), a term therefore met versions that caller cannot read: on the E3.7 rule, `q=packageid:acme.sdk version:3.0.0-rc.1` answered `totalHits: 1` exactly when the hidden 3.0.0-rc.1 existed, a word of a hidden latest version's description found the package, and a word of the latest exposed version did not (the code review and the security audit of 2026-11-02, finding F-21). SQL cannot ask the decision point which versions are readable.
+Context: R-NUGET-010 matches a package by the row of its latest visible version (Q-NUGET-46) and a `version:` term by any listed visible version. The scan of Q-NUGET-45 applied the caller's read only to the versions the answer shows, after the statement had matched. For a caller who may read only some versions (an endpoint with exposure rules, a grant or a token scope narrowed by package), a term therefore met versions that caller cannot read: on the E3.7 rule, `q=packageid:acme.sdk version:3.0.0-rc.1` answered `totalHits: 1` exactly when the hidden 3.0.0-rc.1 existed, a word of a hidden latest version's description found the package, and a word of the latest exposed version did not (the code review and the security audit of 2026-11-02). SQL cannot ask the decision point which versions are readable.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6265,7 +6265,7 @@ Context: the request that fetches an artifact streams the upstream's body to its
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the weak ETag of a local document was a hash of its inputs with `packages.rev_seq`, that of a virtual document one with the merge fingerprint (R-NUGET-002, Q-NUGET-9). Both rise with every write of the ID, a write of a version that an endpoint with rules hides included, while the filtered body stays the same, so a consumer polling with `If-None-Match` learned when hidden versions were pushed, unlisted, relisted or deleted (security audit of 2026-11-02, finding F-23). The virtual value did not name the ID either: the engine's fingerprint names the members and their revisions, so two IDs of one member at one revision shared a value (code review of the same day).
+Context: the weak ETag of a local document was a hash of its inputs with `packages.rev_seq`, that of a virtual document one with the merge fingerprint (R-NUGET-002, Q-NUGET-9). Both rise with every write of the ID, a write of a version that an endpoint with rules hides included, while the filtered body stays the same, so a consumer polling with `If-None-Match` learned when hidden versions were pushed, unlisted, relisted or deleted (security audit of 2026-11-02). The virtual value did not name the ID either: the engine's fingerprint names the members and their revisions, so two IDs of one member at one revision shared a value (code review of the same day).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6283,7 +6283,7 @@ Context: the weak ETag of a local document was a hash of its inputs with `packag
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: a push of a new version holds the ID's folder and every other ancestor `FOR SHARE` from its link step to its commit (Q-STOR-144) and takes the package row in its storage hook (R-NUGET-006). A hard delete of another version takes the package row first, because the version and the tombstone are read under it (R-NUGET-006), and after removing the files it took the folders it emptied `FOR UPDATE`, waiting for the push. The two waited for each other in a circle, which PostgreSQL broke after `deadlock_timeout` with 40P01 and the retry repeated (code review of 2026-11-02, finding F-23). Every removal that locks a package row before its files takes the same order: a raw delete through `/files/` (the generic layer locks the packages in `DeleteSpec.Extra`), the eviction of a remote, an npm unpublish. The integration test that arranges the circle and then races six pushes against six hard deletes on two replicas counted 20 deadlocks in its database before the change, and three requests of the race answered 500 when the retry gave up.
+Context: a push of a new version holds the ID's folder and every other ancestor `FOR SHARE` from its link step to its commit (Q-STOR-144) and takes the package row in its storage hook (R-NUGET-006). A hard delete of another version takes the package row first, because the version and the tombstone are read under it (R-NUGET-006), and after removing the files it took the folders it emptied `FOR UPDATE`, waiting for the push. The two waited for each other in a circle, which PostgreSQL broke after `deadlock_timeout` with 40P01 and the retry repeated (code review of 2026-11-02). Every removal that locks a package row before its files takes the same order: a raw delete through `/files/` (the generic layer locks the packages in `DeleteSpec.Extra`), the eviction of a remote, an npm unpublish. The integration test that arranges the circle and then races six pushes against six hard deletes on two replicas counted 20 deadlocks in its database before the change, and three requests of the race answered 500 when the retry gave up.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6302,7 +6302,7 @@ Context: a push of a new version holds the ID's folder and every other ancestor 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the bounded scan of R-NUGET-005 step 1 (Q-NUGET-23) takes the end-of-central-directory record whose comment ends at the end of the archive. `archive/zip` of Go 1.27.3, which opens the entries, takes the last end-record signature whose 22-byte record fits, also when bytes follow its comment. An archive with a second end record inside the first one's comment was therefore read through two central directories: the scan checked one, the standard library served the other, and the two were compared by name, flags, method and sizes only (security audit of 2026-11-02, finding F-26). The unit test builds such a package whose second directory points the `.nuspec` at other bytes of the same size: before the change `Inspect` returned the identity `Evil.Widgets` of the bytes the scan never checked, while the scan had checked `Acme.Widgets`.
+Context: the bounded scan of R-NUGET-005 step 1 (Q-NUGET-23) takes the end-of-central-directory record whose comment ends at the end of the archive. `archive/zip` of Go 1.27.3, which opens the entries, takes the last end-record signature whose 22-byte record fits, also when bytes follow its comment. An archive with a second end record inside the first one's comment was therefore read through two central directories: the scan checked one, the standard library served the other, and the two were compared by name, flags, method and sizes only (security audit of 2026-11-02). The unit test builds such a package whose second directory points the `.nuspec` at other bytes of the same size: before the change `Inspect` returned the identity `Evil.Widgets` of the bytes the scan never checked, while the scan had checked `Acme.Widgets`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6683,7 +6683,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (c) Truncate to the newest 32,768 | Plan a part | The package is mirrored in part | A silent gap; the order to cut by needs every entry parsed |
 
 **Choice:** (a). `VersionListBounded` is the one reader of an upstream's version list: the fill, a client's request and a merge read it within the same
-number (SR-049), so a list of more versions is refused there too, with 502 `nuget_invalid_upstream_document`.
+number, so a list of more versions is refused there too, with 502 `nuget_invalid_upstream_document`.
 
 **Rationale:** what a registration cannot render, a list does not name. The development agent would
 revisit the number if a real ID is found with more versions than a registration can list.
@@ -6768,7 +6768,7 @@ an archive than its manifest on push (a placeholder file under `lib/` would then
 ### Q-NUGET-112 · Two replayed additions of one version that name different bytes leave its number refusing every package
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Amended on
-2026-12-22** (package JOURNAL-NUGET): the rule holds for a number whose version the restored database does not hold, live or in the trash
+2026-12-22**: the rule holds for a number whose version the restored database does not hold, live or in the trash
 can. A version it holds follows the platform's journal, which works by the order of its entries
 ([Q-NUGET-259](#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)). The reason
 for this rule is unchanged: where nothing in the database tells the genuine entry apart, a rule over the order would let a forged earlier
@@ -7607,7 +7607,7 @@ every format.
 
 ### Q-NUGET-187 · A copied symbol package takes its indexing state and its keys along
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: a copy links a version's items to the same blobs and reads no byte (R-STOR-019). The keys of the symbol server are rows of
@@ -7626,7 +7626,7 @@ Context: a copy links a version's items to the same blobs and reads no byte (R-S
 
 ### Q-NUGET-188 · A copied version keeps its listing and its deprecation
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: a push lists a new version; an unlist and a deprecation are later acts on the source's version (R-NUGET-007, R-NUGET-036), kept in
@@ -7641,7 +7641,7 @@ Context: a push lists a new version; an unlist and a deprecation are later acts 
 
 ### Q-NUGET-189 · A copy onto a stored version completes it, and a reserved number admits its bytes
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: R-STOR-019 names `nuget_version_exists` and `nuget_version_deleted` and counts identical bytes as `unchanged`. A target may hold the
@@ -7657,7 +7657,7 @@ version without the symbol package the source holds, and a restore's replay may 
 
 ### Q-NUGET-193 · A version copied without its `.nuspec` gets it from its package in the copy's request or by a job
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-L3, H-3541 closed), revised on 2026-12-15 (package LO-132: the
+Status: **Decided by the development agent** on 2026-12-14 (H-3541 closed), revised on 2026-12-15 (package LO-132: the
 request extracts first) — selected from the options below; it stands until the owner objects. **Built.**
 
 Context: a remote stores the `.nuspec` it caches as it came, linked to no version (R-NUGET-015, `OnCommit` of
@@ -7723,7 +7723,7 @@ the worker it needed before).
 
 ### Q-NUGET-190 · An upstream's vulnerability page is cached under its address and its date
 
-Status: **Decided by the development agent** on 2026-12-14 (package FC-7) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: R-NUGET-023 serves an upstream's vulnerability index and pages as metadata cache entries and keeps `@updated`, so a client
@@ -7748,7 +7748,7 @@ nothing of it is stored. **Applied in the spec:** R-NUGET-015 (the canonical pat
 
 ### Q-NUGET-191 · A virtual repository takes the pages of its remote members whose own mode is not off
 
-Status: **Decided by the development agent** on 2026-12-14 (package FC-7) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: R-NUGET-023 concatenates the entries of a virtual repository's readable remote members, renamed by "the member key", at most 16.
@@ -7767,7 +7767,7 @@ beginning, as a member that is itself another Quader's virtual repository gives 
 
 ### Q-NUGET-194 · The reading of a package checks the limits of its icon and its license file, and the documents link only a file within them
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-11, H-1681 closed) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-15 (H-1681 closed) — selected from the options below; it stands
 until the owner objects. **Built.**
 
 Context: R-NUGET-024 emits no URL for an embedded file outside its limits, but the registration and the search linked every icon and
@@ -7803,7 +7803,7 @@ Tests: `TestR_NUGET_024_TheReadingOfAPackageChecksTheLimitsOfItsEmbeddedFiles`,
 
 ### Q-NUGET-195 · The version page offers the icon and the licence file by the verdict the documents link by
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-27) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: R-NUGET-038. After Q-NUGET-194 the registration and the search link an embedded file only by the stored verdict, but the view sent
@@ -7832,7 +7832,7 @@ only left out: a missing picture says nothing a reader acts on.
 
 ### Q-NUGET-196 · The version page never links the licence to NuGet's deprecation notice
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-38) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: R-NUGET-038. A pack writes the legacy `licenseUrl` beside a `license` element (`LicenseMetadata.LicenseUrl` of NuGet.Packaging):
@@ -7867,7 +7867,7 @@ line's file ([Q-NUGET-199](#q-nuget-199--the-registration-and-the-search-link-a-
 
 ### Q-NUGET-197 · The tab Upstream links a package's licence by the version page's rule
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-42) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: R-NUGET-035, [R-CUR-028](../remote-curation.md#r-cur-028--an-opened-package-of-the-tab-upstream-shows-its-documentation-and-the-facts-of-its-newest-version-read-through-and-not-stored).
@@ -7896,7 +7896,7 @@ to that file's text, which is the licence.
 
 ### Q-NUGET-198 · The search's questions are read by the parser of their vectors
 
-Status: **Decided by the development agent on 2026-12-15** (package SW-52) — it follows
+Status: **Decided by the development agent on 2026-12-15** — it follows
 [Q-NPM-115](npm.md#q-npm-115--a-searchs-question-is-read-by-the-parser-of-its-vector), whose options and measurement it shares; it stands
 until the owner objects. **Built.**
 
@@ -7915,7 +7915,7 @@ per term with `prefix_tsquery`, which marks only the last part of a cut word as 
 
 ### Q-NUGET-199 · The registration and the search link a licence file Quader does not serve at the version's page
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-43) under the owner's rule of 2026-12-15 that no client is sent
+Status: **Decided by the development agent** on 2026-12-15 under the owner's rule of 2026-12-15 that no client is sent
 outside Quader; it stands until the owner objects. **Built.**
 
 Context: R-NUGET-024. The documents replaced `licenseUrl` by the flat container's link only for a licence file within its limits
@@ -7959,7 +7959,7 @@ Tests: `TestR_NUGET_024_TheCatalogEntryNeverLinksNuGetsDeprecationNotice`, `Test
 
 ### Q-NUGET-215 · A remote's screen renews the registration and the version list of the ID
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15
+Status: **Decided by the development agent** on 2026-12-16, building the owner's "(b) Ansicht lädt nach" of 2026-12-15
 for every remote format whose screens show an upstream's state ([repositories-and-proxy.md](../repositories-and-proxy.md)
 [Q-REPO-625](../repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background)); it
 stands until the owner objects. **Built:** `ViewPages` and `RefreshPage` of [view_refresh.go](../../../internal/formats/nuget/view_refresh.go).
@@ -8650,7 +8650,7 @@ recorded of a feed not read whole. **Applied in the spec:** R-NUGET-045, Q-NUGET
 
 ### Q-NUGET-258 · A v3 upstream's package is fetched without an announced digest
 
-Status: **Decided by the development agent** on 2026-12-19 (package ANNOUNCE-DIGESTS) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until
 the owner objects. Nothing changed in the code: `BeforeArtifact` of [remote_v2.go](../../../internal/formats/nuget/remote_v2.go)
 announces a v2 entry's SHA-512 (Q-NUGET-224) and nothing for a v3 upstream.
 
@@ -8671,7 +8671,7 @@ that closes H-35, at the cost of (a). **Applied in the spec:** R-NUGET-015, R-NU
 
 ### Q-NUGET-259 · NuGet's files follow the platform's journal, and its own events decide only numbers without a file
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NUGET) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Amends [Q-NUGET-10](#q-nuget-10--versions-changed-after-a-backups-snapshot) and
 [Q-NUGET-112](#q-nuget-112--two-replayed-additions-of-one-version-that-name-different-bytes-leave-its-number-refusing-every-package).
 **Built:** no `RemovalJournal` in the descriptor ([format.go](../../../internal/formats/nuget/format.go)); `numberStep` and `apply` of
@@ -8745,7 +8745,7 @@ took 31 of 249 blobs, and all 69 answered as before it.
 
 ### Q-NUGET-260 · A number pushed, deleted and restored after the backup stays refused
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NUGET) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Nothing built. R-NUGET-033.
 
 Context: `package.published` and `package.deleted` name a number; a restore from the trash can writes no entry of NuGet's. A version that was
@@ -8762,7 +8762,7 @@ the source served it at the end (measured: 1 of 69 sequences).
 
 ### Q-NUGET-261 · NuGet journals no stored file
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NUGET) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. `StoredJournal` is not set.
 
 Context: `StoredJournal` ([Q-ARCH-1523](../architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)) brings
@@ -8782,7 +8782,7 @@ number, or when a symbol package is found missing after a restore; then (c).
 
 ### Q-NUGET-262 · A symbol package owns its rows, so one in the trash can blocks no push
 
-Status: **Decided by the development agent on 2026-12-22** (package SYMBOL-PUSH) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Closes H-4726.
 **Built:** migration `00347_nuget_symbol_items` ([database.md](../../developer/database.md#symbol-packages-by-their-item-00347)); the hooks of
 [hooks_remove.go](../../../internal/formats/nuget/hooks_remove.go); the statements of
@@ -8813,7 +8813,7 @@ package.
 
 ### Q-NUGET-263 · A rendering still reads 128 MiB; what was missing are the counts
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-NUGET-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** [reader.go](../../../internal/formats/nuget/remote/reader.go),
 [documents.go](../../../internal/formats/nuget/remote/documents.go). R-NUGET-015, R-ARCH-028. Closes SR-049.
 
@@ -8835,7 +8835,7 @@ Tests: `TestR_NUGET_015_AnEntryPastAListsBoundIsNotDecoded`, `TestR_NUGET_015_AL
 
 ### Q-NUGET-264 · A service index lists at most 1,024 resources
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-NUGET-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `MaxServiceResources` and `resourcesByType` of
 [discovery.go](../../../internal/formats/nuget/remote/discovery.go). R-NUGET-014.
 
@@ -8852,7 +8852,7 @@ details. Tests: the two of Q-NUGET-263 that go over every list.
 
 ### Q-NUGET-265 · What is read of an upstream's registration is charged while it is read
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-NUGET-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `NewMeter` of [reader.go](../../../internal/formats/nuget/remote/reader.go), `Budget.Release` and `Part` of
 [budget.go](../../../internal/formats/nuget/remote/budget.go), `Converter` of
 [catalog.go](../../../internal/formats/nuget/remote/catalog.go). R-ARCH-005, [Q-ARCH-1566](../architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory).
@@ -8881,7 +8881,7 @@ catalog and search documents are not charged. Test: `TestR_ARCH_005_WhatIsReadOf
 
 ### Q-NUGET-266 · A remote's symbol file is decided before it is asked for, and a global claim covers its routing name
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-NUGETSYM-1, SR-106) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. **Built:** `remoteSymbols` of
 [handlers_symbols_serve.go](../../../internal/formats/nuget/handlers_symbols_serve.go), `claimedName` of
 [host.go](../../../internal/formathost/host.go), `named` of [kept.go](../../../internal/files/kept.go). R-NUGET-015, R-NUGET-022,
@@ -8912,7 +8912,7 @@ claim in `TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMemb
 
 ### Q-NUGET-13580 · /files/ through a virtual repository routes a symbol file by its routing name
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-SYMBOLVIRT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `servingMember` of [properties.go](../../../internal/files/properties.go). Test:
 `TestR_REPO_023_AVirtualRepositoryRoutesAFileOfNoPackageByItsRoutingName` (unit).
 
@@ -8929,7 +8929,7 @@ was served although a `members` claim of a local member covers its name.
 
 ### Q-NUGET-267 · Of several files under one symbol key the one pushed first answers
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-NUGETSYM-1, SR-113) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. **Built:** `NuGetSymbolFiles` of
 [nuget_symbols.sql](../../../internal/meta/postgres/queries/nuget_symbols.sql), `windows` of
 [pdb.go](../../../internal/formats/nuget/symbols/pdb.go). R-NUGET-021.
@@ -8952,7 +8952,7 @@ Portable PDBs, is `unparseable`. Measured once on 2026-12-24: 20 symbol packages
 
 ### Q-NUGET-34920 · A PDB is indexed only if an assembly of its package names it
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-93, which narrows H-5033) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-28** (which narrows H-5033) — selected from the options below; it
 stands until the owner objects. **Built:** `AssemblyIndexes` of [pe.go](../../../internal/formats/nuget/symbols/pe.go), `assemblies` of
 [symbols_assemblies.go](../../../internal/formatdata/nuget/symbols_assemblies.go), `publishNamed` of
 [symbols.go](../../../internal/formatdata/nuget/symbols.go). R-NUGET-021.
@@ -8980,7 +8980,7 @@ named by the assembly at its own path. No Windows PDB was among them. Tests:
 
 ### Q-NUGET-930 · A dependency group's framework that holds a separator is refused at the push
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-NUGETDEPS-1, SR-243) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. **Built:** `checkFramework` of [publish.go](../../../internal/formats/nuget/publish.go), called through
 `checkDependencies` by `readLocal` and by the copier ([copy.go](../../../internal/formats/nuget/copy.go)). R-NUGET-005, R-NUGET-041.
 
@@ -9002,7 +9002,7 @@ remote's upstream writes its whole answer and gains nothing. Tests:
 
 ### Q-NUGET-3840 · The answers a v2 search page is filled from are read within 64 MiB together
 
-Status: **Decided by the development agent on 2026-12-25** (package GAP-49, which closed H-4283) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-25** (which closed H-4283) — selected from the options below; it
 stands until the owner objects. Code: `maxV2SearchBytes` and `askV2Upstream` of
 [search_v2.go](../../../internal/formats/nuget/search_v2.go), `Budget.V2Search` of
 [v2feed.go](../../../internal/formats/nuget/remote/v2feed.go). Tests: `TestR_NUGET_045_ALargeV2SearchAnswerIsRead`,
@@ -9024,7 +9024,7 @@ pages are small. **Applied in the spec:** R-NUGET-045.
 
 ### Q-NUGET-8150 · The total of a search through a virtual repository stays an estimate and says what it counts
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-NUGETCOUNT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the
 owner objects. Code, unchanged: `runVirtualSearch` of [search_virtual.go](../../../internal/formats/nuget/search_virtual.go).
 
 Context: `totalHits` of R-NUGET-018 step 6 can be higher than the packages the pages list, and the page did not say when, nor that a search
@@ -9049,7 +9049,7 @@ R-NUGET-018 step 6. What stays open is
 
 ### Q-NUGET-20170 · A restore repeats NuGet's listing and deprecations in their order
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. **Built:** the entries of `SetListed` and `SetDeprecation` in [store.go](../../../internal/formatdata/nuget/store.go); `decodeMark`
 of [journal_marks.go](../../../internal/formatdata/nuget/journal_marks.go). Tests: unit
 `TestR_HA_054_AnEntryOfNoMarkIsSkipped`; integration `TestR_NUGET_033_APostRestoreShowsEveryVersionAsTheSourceDid`.
@@ -9070,7 +9070,7 @@ forth has only its last value.
 
 ### Q-NUGET-27240 · A package ranks by the latest version the caller may read
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-19) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. **Built:** `NuGetSearchScan` of [nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql), `searchScan` of
 [search.go](../../../internal/formatdata/nuget/search.go). Test: integration
 `TestR_NUGET_010_AHiddenVersionDecidesNeitherThePlaceNorTheID`.
@@ -9091,7 +9091,7 @@ without pre-releases and a remote's delivery rules are decided in Go.
 
 ### Q-NUGET-27250 · A search shows the ID as the latest version the caller may read declares it
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-19) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. **Built:** `NuGetSearchPage` and `NuGetSearchVersions` of
 [nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql). Test: as Q-NUGET-27240.
 
@@ -9109,7 +9109,7 @@ read that version and after it was deleted. Every other member of a result comes
 
 ### Q-NUGET-27260 · An upstream's vulnerability page leaves out the internal names through a virtual repository
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-19) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. **Built:** `withoutInternal` of [vuln_upstream.go](../../../internal/formats/nuget/vuln_upstream.go), `VulnPageNarrowed` of
 [remote/vulnerabilities.go](../../../internal/formats/nuget/remote/vulnerabilities.go), `wireAudits` of
 [wire_vuln_audits.go](../../../internal/app/wire_vuln_audits.go). Tests: unit `TestR_NUGET_023_APageLeavesOutTheInternalNames`,
@@ -9155,7 +9155,7 @@ the upstream for the missing page, as before; one whose upstream fails still fai
 
 ### Q-NUGET-52770 · NuGet's reader charges what it keeps of a package's entries itself
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-OWNREADERS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: [charge.go](../../../internal/formats/nuget/nupkg/charge.go), `Open` and `Inspect` of
 [nupkg.go](../../../internal/formats/nuget/nupkg/nupkg.go). Tests (unit): `TestR_NUGET_005_TheReaderChargesWhatItKeepsOfTheEntries`,
 `TestR_NUGET_005_AnEntryKeepsNeitherExtraFieldNorComment`, `TestR_NUGET_005_EveryReadOfAPackagePassesTheGuardsRefusalOn`; kit check 6.
@@ -9178,7 +9178,7 @@ judgement of an upstream's package.
 
 ### Q-NUGET-66200 · A package's headers are held to each other by the shared zip reader's rule
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-NUPKGSIZE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until the
 owner objects. Built: `ZipMember.HeadersAgree` and `ZipEncrypted` of [zip.go](../../../internal/formats/untrusted/zip.go), called by
 `checkLocal` of [scan.go](../../../internal/formats/nuget/nupkg/scan.go). Test (unit): `TestR_NUGET_005_TheHeadersOfAnEntryAgree`.
 
@@ -9203,7 +9203,7 @@ package is served on. Of 53 packages and symbol packages from nuget.org and the 
 
 ### Q-NUGET-66230 · The version page says what became of a symbol package; the push does not refuse it
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-NUGETSYMBOLWHY-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. Built: `NuGetViewDetails` of [nuget_view.sql](../../../internal/meta/postgres/queries/nuget_view.sql),
 `describeMetadata` of [view.go](../../../internal/formats/nuget/view.go), the fact **Symbols** of
 [package-version-view.html](../../../web/src/app/views/packages/package-version-view.html). Tests (integration, `nuget`):
@@ -9227,7 +9227,7 @@ read them.
 
 ### Q-NUGET-66240 · One version of a v2 upstream is read from its own entry, the feed only where there is none
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-V2FEEDPAGES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: `entryFor` of [remote_v2_entry.go](../../../internal/formats/nuget/remote_v2_entry.go), called by
 `BeforeArtifact` and `v2RemoteVersion`. Tests: `TestR_NUGET_045_AFetchOfOnePackageAsksForItsEntryAlone`,
 `TestR_NUGET_045_AFilterThatFixesOneVersionAsksForItsEntry` (unit),
@@ -9267,7 +9267,7 @@ remote stores. Tests: `TestR_NUGET_045_AVersionTheHeldFeedDoesNotNameIsAskedOfTh
 
 ### Q-NUGET-66300 · A mirror reads a catalog within 200,000 pages and 5,000 items a page, entry by entry
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-NUGETMIRROR-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `CatalogIndex`, `CatalogPage`, `SearchIDs` and `SearchHits` of
 [discovered.go](../../../internal/formats/nuget/remote/discovered.go), `ReadListing` of [listing.go](../../../internal/formats/untrusted/listing.go).
 
@@ -9299,7 +9299,7 @@ in the spec:** R-NUGET-035,
 
 ### Q-NUGET-81120 · A page of a v2 feed is reduced when it is read, and the bound counts what is kept
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-V2FEEDBIG-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands until
 the owner objects. **Built:** `V2Bounds`, `V2Feed` and `keptTags` of [v2bounds.go](../../../internal/formats/nuget/remote/v2bounds.go),
 `v2Reader` of [remote_v2.go](../../../internal/formats/nuget/remote_v2.go), `Filter.OneVersion` of
 [filter.go](../../../internal/formats/nuget/odata/filter.go). Tests: R-NUGET-045's acceptance criteria.

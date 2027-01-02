@@ -2063,7 +2063,7 @@ the bounds of Q-REPO-625. **Applied in the spec:** R-PYPI-013, Q-PYPI-63; [decis
 
 ### Q-PYPI-110 · Everything of an upload's body but the file counts against the form's 16 MiB
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-PYPIFORM-1, SR-107) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `formReader` and `readForm` of [upload.go](../../../internal/formats/pypi/upload.go).
@@ -2082,7 +2082,7 @@ part cost nothing, so a form could go on without an end.
 
 ### Q-PYPI-111 · An upload is decided before its file when the form names it first
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-PYPIFORM-1, SR-273) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `readContent` and `gate` of [upload.go](../../../internal/formats/pypi/upload.go).
@@ -2102,7 +2102,7 @@ before. The digests, the archive and the attestations' content are checked after
 
 ### Q-PYPI-112 · A deploy through `/files/` is decided on its file name before its body is taken
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-RAWDEPLOY-1, SR-310) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `RawDeploy` of [upload.go](../../../internal/formats/pypi/upload.go).
@@ -2122,7 +2122,7 @@ commit checks the ownership again, as before. It is an earlier refusal, not a bo
 
 ### Q-PYPI-380 · A distribution holds at most 150,000 entries
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-PYENTRIES-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `MaxEntries`, `readZip` and `readTar` of [metadata.go](../../../internal/formats/pypi/dist/metadata.go), `addExtras` of
@@ -2211,7 +2211,7 @@ page that was not renewed no `.metadata` is fetched, since the release is refuse
 
 ### Q-PYPI-8410 · The page says by the files that an installation builds
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `runsOf` of [view.go](../../../internal/formats/pypi/view.go), `PyPIVersionFiles` of
 [pypi.sql](../../../internal/meta/postgres/queries/pypi.sql). Test: the kit's cases of
 [runs_test.go](../../../internal/formats/pypi/runs_test.go).
@@ -2233,7 +2233,7 @@ Context: installing a source distribution runs the package's build code; a wheel
 
 ### Q-PYPI-17870 · A `Requires-Python` past its bound is refused, not cut
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-LONGTEXT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until the
 owner objects. **Built:** `ParseMetadata` of [metadata.go](../../../internal/formats/pypi/dist/metadata.go). Test:
 `TestR_PYPI_005_ARequiresPythonIsBounded`.
 

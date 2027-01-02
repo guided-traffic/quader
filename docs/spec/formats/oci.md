@@ -2391,7 +2391,7 @@ challenge's realm authority equals the request's for an endpoint and a bound hos
 ### R-OCI-051 · Large layers
 Priority: **P2** · Covers: quader-only
 
-Built (packages OM-P1, OM-P2 and OM-6 of the OCI model artifacts): the session's bound of [storage.md](../storage.md) R-STOR-117, the
+Built (OM-P2 and OM-6 of the OCI model artifacts): the session's bound of [storage.md](../storage.md) R-STOR-117, the
 staged fill of R-STOR-118, and `DefaultMaxArtifactBytes` of [format.go](../../../internal/formats/oci/format.go) for a new remote.
 
 | Way in | What it is on the wire [V] | Bounded by |
@@ -2797,7 +2797,7 @@ Acceptance criteria:
 ### R-OCI-059 · An image copied to another repository takes its whole closure along
 Priority: **P1** · Covers: PKG-DOCKER-032, PKG-OCI-012
 
-Status: **Built** (package OC-8, which is M8-4 of [m8-plan.md](../../projektplan/plans/m8-plan.md)), on the copy of a version of
+Status: **Built** (which is M8-4 of [m8-plan.md](../../projektplan/plans/m8-plan.md)), on the copy of a version of
 [storage.md](../storage.md) R-STOR-119: `VersionClosure` and `OnItemsCopied` of [copy.go](../../../internal/formats/oci/copy.go), the rows
 copied by `OCICopyManifests` and `OCICopyReferences` of [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql), the
 signature attachments by the platform ([storage.md](../storage.md) Q-STOR-764). The guide's part "Promote an image"
@@ -4306,7 +4306,7 @@ push committed. What the grace does **not** protect is a blob that was created l
 finds it with `HEAD`, or uploads the same bytes again (an identical commit changes no row), can see it swept before its manifest arrives;
 the push then answers `MANIFEST_BLOB_UNKNOWN` and the client uploads again ([H-643](../../security/oci-content.md#h-643--a-blob-reused-after-the-grace-can-be-swept-before-its-manifest-arrives)). The development agent would revisit the scan with an index when a repository holds so many blob items that the hourly scan costs more than the job queue's lease, and the grace when a client is found that reuses blobs that late.
 
-**Amended on 2026-12-22 (package SHARED-LAYER): a name that holds a manifest without its row is left whole.** Both phases read from the rows
+**Amended on 2026-12-22: a name that holds a manifest without its row is left whole.** Both phases read from the rows
 what an image names. A lost row therefore turned the sweep into lost bytes: an image deleted twice lost its row with the purge of one
 deletion, the restore of the other one brought it back, and the next run took its layers for good. That cause is fixed
 ([Q-OLL-81](ollama.md#q-oll-81--a-model-in-the-trash-can-refuses-no-deletion-into-it-and-keeps-its-rows-to-the-last-purge)); the next one, whatever
@@ -4488,7 +4488,7 @@ challenged.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: kit check 13 of R-ARCH-010 (Q-AUTHZ-250, finding F-82) fails the OCI format on the combined tree. The tags list and the
+Context: kit check 13 of R-ARCH-010 (Q-AUTHZ-250) fails the OCI format on the combined tree. The tags list and the
 referrers gate named the folders `<name>/_tags` and `<name>/_manifests`, which `Classify` places in no package, and the ownership
 claim of a manifest push named the image and no path. The claim without a path was not refused: `CheckTx` and `PrecheckWrite` complete a
 coordinate that names a package and no path onto the package document's path `<name>/_taglist`. The defect was that the pre-check
@@ -4529,8 +4529,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: the version list and the version details carry `sizeBytes`, which the core computes as the sum of the version's linked file items.
 A tag links its lead item only (the tag item, whose blob is the manifest document), and the format never links blobs to a version
-(R-OCI-013). So the tab "All versions" showed the size of the manifest, a few hundred bytes, for an image of tens of MiB (finding F-86;
-reproduced by `TestR_OCI_031_AVersionOfATagIsTheSizeOfTheImage`: 397 and 549 bytes for images of 7 and 12 bytes of layers).
+(R-OCI-013). So the tab "All versions" showed the size of the manifest, a few hundred bytes, for an image of tens of MiB (reproduced by `TestR_OCI_031_AVersionOfATagIsTheSizeOfTheImage`: 397 and 549 bytes for images of 7 and 12 bytes of layers).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6246,7 +6245,7 @@ R-OCI-054's first rule ("a `component` or `os` `wasip2`") named every artifact `
 
 ### Q-OCI-328 · A growing move's commit replaces only the content it was decided for
 
-Status: **Decided by the development agent on 2026-12-12** in building package OC-2 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the
 owner objects. An addition to the frozen format contract (`formats.Commit.MayReplace`, R-ARCH-025): `ContractVersion` stays 24.
 
 Q-OCI-314 is decided on what the tag holds when it is read, outside the commit's transaction; `MayOverwrite` would let the commit replace
@@ -6262,7 +6261,7 @@ whatever another push put there meanwhile.
 
 ### Q-OCI-331 · A tag that is no version is matched by globs alone
 
-Status: **Decided by the development agent on 2026-12-13** in building package OC-6 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the
 owner objects.
 
 The decision point asks the catalog's versioning whether a version is a pre-release and refuses what it calls no version. The view adapter
@@ -6278,7 +6277,7 @@ calls `latest` no version (Q-OCI-269), so every rule would refuse `latest`, what
 
 ### Q-OCI-332 · The catalog names the names a rule admits
 
-Status: **Decided by the development agent on 2026-12-13** in building package OC-6 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the
 owner objects.
 
 | Option | For | Against |
@@ -6290,7 +6289,7 @@ owner objects.
 
 ### Q-OCI-333 · A tag's earlier image is the content its commit replaced, read under the path's lock
 
-Status: **Decided by the development agent on 2026-12-13** in building package OC-7 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the
 owner objects. An addition to the frozen format contract (`formats.CommitEvent.ReplacedSHA256`, R-ARCH-025): `ContractVersion` stays 24.
 
 R-OCI-058 records the manifest a moved tag named. The storage hook learns that a commit replaced content (`CommitEvent.Replaced`), not
@@ -6307,7 +6306,7 @@ spec:** R-OCI-058.
 
 ### Q-OCI-335 · A provenance layer not stored yet is a check that could not run
 
-Status: **Decided by the development agent on 2026-12-13** in building package OC-9 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the
 owner objects.
 
 Context: a remote's background fetch stores a chart's provenance layer after the manifest that names it (R-OCI-060), and the job may check
@@ -6327,7 +6326,7 @@ OC-11 a signature manifest a referrers tag lists before it is stored; the job, n
 
 ### Q-OCI-336 · A closure item the source cannot give refuses the version item by item
 
-Status: **Decided by the development agent on 2026-12-13** in building package OC-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the
 owner objects.
 
 Context: a remote's cache holds what clients pulled: a platform nobody pulled, or a layer of a pulled one, is not stored. R-STOR-119 answered `409` for a closure item the source does not hold, for the
@@ -6343,7 +6342,7 @@ whole request.
 
 ### Q-OCI-337 · A copied manifest's rows are the source's under the target name
 
-Status: **Decided by the development agent on 2026-12-13** in building package OC-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the
 owner objects.
 
 Context: a push writes a manifest's row and references from the manifest's bytes and, later, its configuration's facts (R-OCI-040). A copy
@@ -6359,7 +6358,7 @@ the target as for a push. **Applied in the spec:** R-OCI-059.
 
 ### Q-OCI-338 · The target name and tag are checked as a push checks them
 
-Status: **Decided by the development agent on 2026-12-13** in building package OC-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the
 owner objects.
 
 | Option | For | Against |
@@ -6371,7 +6370,7 @@ owner objects.
 
 ### Q-OCI-339 · A restore from the trash journals the manifests it brings back
 
-Status: **Decided by the development agent on 2026-12-14** in building package M8-P2 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. **Built.**
 Superseded on 2026-12-22 by
 [Q-OCI-358](#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about): the item store journals the restore, and the event
@@ -6416,7 +6415,7 @@ R-OCI-018's table, the trash bullet of R-OCI-007.
 
 Status: **Superseded on 2026-12-15 by [Q-OCI-348](#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row)**
 (the text is kept with the manifest's row; the cache `chart_files` and `internal/formatdata/chartfiles` are gone). It was decided by the
-development agent on 2026-12-14 (package SW-4, [oci-image-facts.md](../../security/oci-image-facts.md) H-2462 closed),
+development agent on 2026-12-14 ([oci-image-facts.md](../../security/oci-image-facts.md) H-2462 closed),
 [ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share);
 the text below is kept as it was decided.
 
@@ -6434,7 +6433,7 @@ Context: `chartDocs` opened the content layer and walked it on every view of a c
 
 ### Q-OCI-342 · A rule on a remote OCI repository selects the tags it lists and removes them as the cache evicts
 
-Status: **Decided by the development agent on 2026-12-15** (package SW-19, [storage.md](../storage.md) H-2577 closed) — selected from the
+Status: **Decided by the development agent on 2026-12-15** ([storage.md](../storage.md) H-2577 closed) — selected from the
 options below; it stands until the owner objects. **Built.** [storage.md](../storage.md) R-STOR-039.
 
 Context: a remote repository keeps a tag as the metadata cache entry `<name>/_tags/<tag>` (R-OCI-036), not as a version row, so a cleanup
@@ -6452,7 +6451,7 @@ Ollama repository's tags as well ([ollama.md](ollama.md) Q-OLL-64); tests in R-S
 
 ### Q-OCI-343 · A mark and an exception on a cached tag name its cache entry
 
-Status: **Decided by the development agent on 2026-12-15** (package SW-19) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects. **Built.** Migration `00278_cleanup_cached_tags.sql`.
 
 Context: a rule's mark and a person's exception (storage.md R-STOR-041) name a version row or a file item; a cached tag has neither.
@@ -6468,7 +6467,7 @@ run's items, a rule's marks); keeping a marked tag (`POST /api/v1/cleanup-marks/
 
 ### Q-OCI-344 · An image with a foreign layer is refused, and foreign is the media type
 
-Status: **Decided by the owner on 2026-12-15** (package LO-120; his rule: "Unter keinen Umständen wird ein Client an einen Remote
+Status: **Decided by the owner on 2026-12-15** (his rule: "Unter keinen Umständen wird ein Client an einen Remote
 außerhalb von Quader weitergeleitet.", and on foreign layers: "(a) Solche Images ablehnen"). **Built.** Revises
 [Q-OCI-315](#q-oci-315--foreign-by-media-type-only-and-no-url-is-ever-fetched) and
 [Q-OCI-10](#q-oci-10--references-must-exist-except-a-subject-and-foreign-layers).
@@ -6494,7 +6493,7 @@ fault is the upstream's.
 
 ### Q-OCI-345 · An index keeps its platforms; only the one with a foreign layer is refused
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-120) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: a multi-platform image (an index) often has one Windows platform with a foreign base layer beside Linux platforms without one.
@@ -6522,7 +6521,7 @@ the refused child is left out of the plan, the index and the other children are 
 
 ### Q-OCI-346 · What is stored already is refused by the layers its row records
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-120) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects. **Built.** By the brief: not served from the day this lands, the read answering as the push would; no migration step, no
 cleanup job.
 
@@ -6542,7 +6541,7 @@ lookup of the serve was folded into the first); a remote's pull and each copied 
 
 ### Q-OCI-347 · A Bastion passes the refusal through and keeps nothing of it
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-120) — read from the code, nothing built.
+Status: **Decided by the development agent on 2026-12-15** — read from the code, nothing built.
 
 A Bastion forwards a manifest pull to the main installation; the refusal (400 or 502) carries the answer class `pass`
 (`classOf`, [mark.go](../../../internal/api/bastionmark/mark.go)), and `onPass` of
@@ -6552,7 +6551,7 @@ revalidates (H-3740).
 
 ### Q-OCI-348 · A chart's README and values are read once and kept with the manifest's row
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-49, [oci-image-facts.md](../../security/oci-image-facts.md)
+Status: **Decided by the development agent on 2026-12-15** ([oci-image-facts.md](../../security/oci-image-facts.md)
 H-3677 closed) — selected from the options below; it stands until the owner objects. **Built.** R-OCI-042,
 [ADR-670](../../decisions.md#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache), replaces
 [Q-OCI-341](#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica).
@@ -6598,7 +6597,7 @@ copy the source had not read (`OCIUnreadAmong`); a manifest in the trash keeps i
 
 ### Q-OCI-349 · A chart stored before its text was kept is read by the task describe, not by its page
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-49) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects. **Built.** R-OCI-042, [Q-OCI-348](#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row).
 
 Context: a chart manifest stored before Q-OCI-348 has no `chart_files`; neither has one whose job `oci-describe` ended after its
@@ -6615,7 +6614,7 @@ attempts. Migration 00286 records the content layer's digest of every stored cha
 
 ### Q-OCI-352 · A remote that passes artifacts through keeps a tag's manifest and passes the rest
 
-Status: **Decided by the development agent on 2026-12-16** (package LO-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects. **Built:** `PassThrough` of [format.go](../../../internal/formats/oci/format.go), `PassArtifact` of the kit's delivery fixture
 (check 32 asks the manifest of 2.0.0 by its digest), `SignatureFetchRemote` and `VulnImageDiscover` (Q-REPO-616, Q-REPO-617).
 
@@ -6635,7 +6634,7 @@ Q-REPO-617.
 
 ### Q-OCI-353 · A tag named by a digest is no version of the upstream catalogue and shows as a flag of the version it belongs to
 
-Status: **Decided by the development agent on 2026-12-19** (package LOOKUP-POLISH) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. **Built:** `withoutDigestTags` of [catalogue_attachments.go](../../../internal/formats/oci/catalogue_attachments.go), the
 platforms' digests of `hubTags` in [catalogue.go](../../../internal/formats/oci/catalogue.go), the flag words of
 [upstream-words.ts](../../../web/src/app/features/repositories/upstream/upstream-words.ts).
@@ -6668,7 +6667,7 @@ flowchart LR
 
 ### Q-OCI-354 · The attachments Docker Hub's pages tell flag their tags; the rest come from the tags list without flags
 
-Status: **Decided by the development agent on 2026-12-19** (package OCI-PAGES) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. **Built:** `hubTagsPage`, `tagsRead.versions` of [catalogue_tags.go](../../../internal/formats/oci/catalogue_tags.go).
 
 Context: an image with more than 500 tags left Docker Hub's API after five pages and was listed from the tags list alone, which tells no
@@ -6686,7 +6685,7 @@ milliseconds, the recorded bitnami/redis answer of 2.7 KB with four pages of one
 
 ### Q-OCI-355 · An image's tags are read whole in the largest pages the upstream gives and kept per replica
 
-Status: **Decided by the development agent on 2026-12-19** (package OCI-PAGES) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. **Built:** `Package` of [catalogue.go](../../../internal/formats/oci/catalogue.go), `gatherTags`, `readTagsOn`,
 `tagsPageOf` of [catalogue_tags.go](../../../internal/formats/oci/catalogue_tags.go), the keeper's lists of
 [remote-curation.md](../remote-curation.md#q-cur-299--a-list-the-budget-stops-is-answered-in-part-and-read-on-where-it-stopped).
@@ -6716,7 +6715,7 @@ milliseconds, ghcr.io's recorded first page cut to eleven tags, 1 KB).
 
 ### Q-OCI-356 · A tag that is a hash is a commit tag, a detail, never a name
 
-Status: **Decided by the development agent on 2026-12-19** (package HASH-TAGS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. The form `sha-<hex>` is the owner's of 2026-12-26 (below). **Built:** `commitTag` of [commit_tag.go](../../../internal/formats/oci/commit_tag.go) with the flag `commit`, the order of
 `newestTagFirst` and `CommitTags` of `discover.PackageInfo` (an addition to the format contract,
 [ADR-764](../../decisions.md#adr-764--the-format-contract-gains-the-count-of-an-images-commit-tags); `ContractVersion` stays);
@@ -6763,7 +6762,7 @@ one table of tags, [commit-tags.json](../../../internal/formats/oci/testdata/com
 
 ### Q-OCI-357 · A commit tag is an image's latest only where the image has no other tag
 
-Status: **Decided by the development agent on 2026-12-19** (package LATEST-COMMIT) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. **Built:** `OCINamedLatest` of [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql) behind the
 format's `ViewLatestNamer` ([view_latest.go](../../../internal/formats/oci/view_latest.go)); the order of `latest_vid` and `latest_version`
 of `PackageViewList` ([package_view.sql](../../../internal/meta/postgres/queries/package_view.sql)).
@@ -6780,7 +6779,7 @@ an image and already lists commit tags last.
 | (b) A stored flag `commit` of each version row and each tag entry, a partial index without commit tags and a fourth candidate of `PackageViewLatest` | Each latest is one index walk, whatever the number of commit tags | A column and two indexes over every version of every format for a rule of one format; a migration that fills them |
 | (c) A commit tag's sort key below every other tag's | Every order agrees with no new walk | The lists order unranked tags by time, not by key: the key orders nothing there, and a change of the key's encoding refills every OCI key |
 
-The list's own latest passes over a build cache too (2026-12-28, package GAP-71a): `PackageViewList` joins the manifest's artifact type,
+The list's own latest passes over a build cache too (2026-12-28): `PackageViewList` joins the manifest's artifact type,
 only for the filters `deprecated` and `signed` and the sort `grade`, and orders a cache's tag after every other. The three kept their class
 of time, measured once on the integration stack with one image name per version, 110,000 tags, 10,000 of them caches (an administrator, a
 page of 50):
@@ -6811,7 +6810,7 @@ cache's place goes to the other tags first and to its commit tags after them. **
 
 ### Q-OCI-358 · An image's files follow the platform's journal, and a push is journaled by the file it was about
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OCI) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Supersedes [Q-OCI-30](#q-oci-30--the-deletion-of-a-manifest-is-journaled-so-a-restore-does-not-serve-a-deleted-image-again),
 [Q-OCI-339](#q-oci-339--a-restore-from-the-trash-journals-the-manifests-it-brings-back) and the mark of Q-OCI-33.
 **Built:** `StoredJournal` and no `RemovalJournal` in the descriptor ([format.go](../../../internal/formats/oci/format.go)), the format's
@@ -6866,7 +6865,7 @@ path. Tests: `TestR_OCI_033_ATagNamesEveryFileOfItsImage`, `TestR_OCI_033_ARepla
 
 ### Q-OCI-359 · A replayed removal is refused by nothing, and a withheld image takes its layers with it
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OCI) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** the replay's branches of [hooks_remove.go](../../../internal/formats/oci/hooks_remove.go) (`replayedRemoval`,
 `withholdLayers`); `Journal` of the sweeps' removals ([sweep.go](../../../internal/formatdata/oci/sweep.go),
 [sweep_untagged.go](../../../internal/formatdata/oci/sweep_untagged.go)). R-OCI-033, R-OCI-018, R-OCI-019.
@@ -6896,7 +6895,7 @@ again what they removed. Test: `TestR_OCI_033_AReplayedRemovalTakesWhatNamesTheF
 
 ### Q-OCI-360 · The catalog names an image only while a manifest of it is live
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OLLAMA) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `OCICatalogNames` of [oci_lists.sql](../../../internal/meta/postgres/queries/oci_lists.sql). R-OCI-017.
 
 Context: the trash can keeps the manifest rows (R-OCI-007), and the catalog named every image name with a row: a deleted image stood in
@@ -6918,7 +6917,7 @@ live versions. Test: `TestTheCatalogPageOfARepositoryListsTheNamesWithAManifest`
 
 ### Q-OCI-361 · The layers of a pull are counted at a remote without the probe's download
 
-Status: **Decided by the development agent on 2026-12-22** (package FILL-TWICE) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `TestOCIRemote` of [oci_remote_test.go](../../../test/e2e/oci_remote_test.go). R-OCI-023.
 
 Context: `docker pull` asks for the tag with a `HEAD`, a probe, so the worker downloads the image beside the client (R-REPO-065). On
@@ -6951,7 +6950,7 @@ The take-over itself, the two requests and the one stored copy, is held with its
 
 ### Q-OCI-362 · The sweep writes the row a stored manifest lost
 
-Status: **Decided by the development agent on 2026-12-22** (package TRASH-REST) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built** for OCI and Ollama: `Holds.Heal` of [layersweep.go](../../../internal/formatdata/layersweep/layersweep.go),
 `RecordStored` of [hooks.go](../../../internal/formats/oci/hooks.go) and of Ollama's.
 
@@ -6978,12 +6977,12 @@ while deletions are paused. **Applied in the spec:** R-OCI-019, [ollama.md](olla
 
 ### Q-OCI-364 · A manifest that calls itself a model is an image while it holds what a runtime runs
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-OCI-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Narrows Q-OCI-300 and [Q-VULN-366](../vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan)
 for manifests no packager writes.
 
 Context: a model's `artifactType` alone made a manifest a model and so no image to scan. Whoever may push, or a remote's upstream, could add
-that one field to a runnable image: it got no scan, read **Not an image**, and passed `onMissingData: block` (SR-037).
+that one field to a runnable image: it got no scan, read **Not an image**, and passed `onMissingData: block`.
 
 | Manifest | Config | Layers | It is |
 |---|---|---|---|
@@ -7007,7 +7006,7 @@ the flag of its row until it is deleted and stored again.
 
 ### Q-OCI-366 · A manifest that names one digest with two sizes is refused
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-IMG-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `parser.content` of [manifest.go](../../../internal/formats/oci/manifest/manifest.go).
 
 Context: the check of the stored sizes (R-OCI-013 step 4) looks at each digest once, with the size its first descriptor declares. A push
@@ -7026,7 +7025,7 @@ passes the parser. Not surveyed: whether any image builder writes such a manifes
 
 ### Q-OCI-367 · Every layer type a runtime unpacks makes an image, EROFS and encrypted layers included
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-EROFS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Extends [Q-OCI-364](#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs). Built:
 `runtimeLayerType` and `rootfsLayerType` of [signatures_gate.go](../../../internal/formats/oci/signatures_gate.go).
 
@@ -7060,7 +7059,7 @@ A manifest stored before keeps the flag of its row until it is deleted and store
 
 ### Q-OCI-2590 · What is scanned reads as an image, and the two exempt configs stay exempt
 
-Status: **Decided by the development agent on 2026-12-25** in building package SRF-OCIKIND-1 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. Extends [Q-OCI-364](#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)
 from a model's types to every type. Built: `artifactKind` of [view_facts.go](../../../internal/formats/oci/view_facts.go). The choice for the
 exempt configs is replaced the same day by [Q-OCI-5740](#q-oci-5740--a-config-takes-a-manifest-out-of-the-image-scan-by-its-bytes-not-by-its-type),
@@ -7084,7 +7083,7 @@ refused both on a host that did not already hold the layers. What a host makes o
 
 ### Q-OCI-5740 · A config takes a manifest out of the image scan by its bytes, not by its type
 
-Status: **Decided by the development agent on 2026-12-25** in building package SRF-EXEMPTCONFIG-1 — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it
 stands until the owner objects. Revises Q-OCI-2590 and Q-OCI-311, narrows
 [Q-VULN-366](../vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan). Closes the gap H-5086.
 
@@ -7353,7 +7352,7 @@ says the source needs `pull`).
 
 ### Q-OCI-920 · The pull check on a mount's source is made for every route that takes a mount
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-MOUNT-1, SR-100 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** (SR-100 of the security review) — selected from the
 options below; it stands until the owner objects. Code: `EnforcerOptions.MountSources`, `mountSource` of
 [enforce.go](../../../internal/api/registry/enforce.go), `ollama.MountSource` of [push.go](../../../internal/formats/ollama/push.go).
 Tests: `TestAMountWithoutPullOnTheSourceFallsBackToASession`, `TestTheChallengeOfAMountNamesTheSourcesPullToo`,
@@ -7375,7 +7374,7 @@ the mount of a derived model's base layer answers 201. **Applied in the spec:** 
 
 ### Q-OCI-921 · A cursor of a Quay namespace that Quader did not write starts at the first page
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-QUAYCURSOR-1, SR-105 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** (SR-105 of the security review) — selected from the
 options below; it stands until the owner objects. Code: `quayNamespace` of [catalogue.go](../../../internal/formats/oci/catalogue.go).
 Test: `TestR_CUR_009_AQuayCursorQuaderDidNotWriteStartsAtTheFirstPage`.
 
@@ -7391,7 +7390,7 @@ ended the request with 500.
 
 ### Q-OCI-13060 · A chart's dependency in OCI is the image name its address leads to on this installation
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-68, HELM-DEPENDENCIES-IN-OCI) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
 stands until the owner objects. Closes the gap H-2221. Code:
 [dependencies.go](../../../internal/formatdata/oci/dependencies.go) (the names), [dependencies.go](../../../internal/formats/oci/dependencies.go)
 (`RangeHolds`), `ociRegistry` of [wire_endpoints.go](../../../internal/app/wire_endpoints.go) (the installation's addresses).
@@ -7440,7 +7439,7 @@ flowchart LR
 
 ### Q-OCI-21020 · The files of a tar layer are read from the stored layer, page by page
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-72a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. Closes the gap H-3141. Code: `ListTar` of [list.go](../../../internal/malware/modelcheck/list.go) (the walk),
 [layer_files_api.go](../../../internal/api/v1/layer_files_api.go) (who may ask), [layer-files.ts](../../../web/src/app/views/packages/layer-files.ts)
 (the page).
@@ -7540,7 +7539,7 @@ Code: [index.go](../../../internal/authz/index.go), [exposure.go](../../../inter
 
 ### Q-OCI-37920 · A claim or a pin rule on either name of an official image decides both for a Docker Hub member
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-SPELLEDCLAIM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands until
 the owner objects. Amends [Q-OCI-29060](#q-oci-29060--a-rule-of-a-virtual-repository-is-read-in-the-names-of-the-member-it-decides).
 
 Context: a pin rule and a claim were looked up once, for the name as typed, and applied to every member, while the patterns and a global
@@ -7585,7 +7584,7 @@ R-REPO-019 and R-REPO-023. Code: `ruleFor` and `pinFor` of [ruling.go](../../../
 
 ### Q-OCI-57050 · A mount is recorded at its source and counts no download
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-MOUNTAUDIT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the
 owner objects. **Built:** `SourceRef.Mount` of [host.go](../../../internal/formats/host.go), set by `handleMount` of
 [handlers_mount.go](../../../internal/formats/oci/handlers_mount.go) alone, `Link` of [ingest.go](../../../internal/formathost/ingest.go),
 `DeliveryMount` of [stats.go](../../../internal/items/stats.go). Tests: unit `TestR_OCI_012_AMountIsRecordedAtItsSource`,
@@ -7608,7 +7607,7 @@ layers with every push. The contract gains a member of `SourceRef`; `ContractVer
 
 ### Q-OCI-47190 · A manifest that embeds a blob's content is refused by its tag to who may not read the blob
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-TAGMANIFESTREAD-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands until
 the owner objects.
 
 Context: a descriptor may carry the bytes its digest names (`data` of the image specification). The manifest of a tag is a document, which
@@ -7643,7 +7642,7 @@ client fetches the manifest by its digest (R-OCI-024). A local repository's list
 
 ### Q-OCI-57110 · A copy leaves Quader's receipt behind, and the target gets its own
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-RECEIPTCOPY-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects.
 
 Context: Quader's receipt of an image is a referrer (R-SIG-054) whose signed statement names the repository that received the image. It is

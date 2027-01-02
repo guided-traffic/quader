@@ -819,7 +819,7 @@ to write the repository, which has no upload route.
 
 ### Q-CLAMAV-20 · The members of a container are read within five minutes
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-MEMBERLISTTIME-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. Built: `Bounds` of [members.go](../../../internal/formats/clamav/cvd/members.go), `PassContext` of
 [bounded.go](../../../internal/formats/untrusted/bounded.go). Test: unit `TestR_CLAMAV_003_TheTimeOfTheMembersRead`.
 

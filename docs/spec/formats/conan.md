@@ -1786,7 +1786,7 @@ public registry.
 
 ### Q-CONAN-39 · The reads of a revision have bounds of their own, well past ConanCenter's boost
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-2 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `MaxBytes` and `MaxLines` of [manifest.go](../../../internal/formats/conan/manifest/manifest.go), `MaxBytes` of
 [conaninfo.go](../../../internal/formats/conan/conaninfo/conaninfo.go), `MaxMembers` and `MaxInflated` of
 [archive.go](../../../internal/formats/conan/archive/archive.go) through `PassBounds` of the untrusted tar reader.
@@ -1806,7 +1806,7 @@ as it passes.
 
 ### Q-CONAN-40 · A link the manifest leaves out must point at a folder of the archive
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-2 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `linked` and `Revision.Archive` of [archive.go](../../../internal/formats/conan/archive/archive.go).
 
 Context: Conan's manifest names every file and every link to a file (the MD5 of its target as written) and leaves out a link to a folder
@@ -1823,7 +1823,7 @@ the link `inc` → `include` of the fixture. The client extracts every member as
 
 ### Q-CONAN-41 · A recipe the reader cannot read has no facts and is not refused
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-2 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `Read` of [recipe.go](../../../internal/formats/conan/recipe/recipe.go) answers `ErrTooLarge` or `ErrSyntax`, never
 a refusal.
 
@@ -1840,7 +1840,7 @@ than Python where it bounds (1 MiB, 200 brackets, 65,536 tokens a statement) and
 
 ### Q-CONAN-42 · A version's lead file is the recipe of its newest revision; its downloads are every revision's recipe
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-3, revisited in building package CONAN-9 the same
+Status: **Decided by the development agent** on 2026-12-20, revisited the same
 day — selected from the options below; it stands until the owner objects. Built: `joinVersion` of
 [hooks.go](../../../internal/formats/conan/hooks.go), `FetchLeadName` of [format.go](../../../internal/formats/conan/format.go).
 
@@ -1859,7 +1859,7 @@ new revision. **Applied in the spec:** R-CONAN-001; [api-and-ui.md](../api-and-u
 
 ### Q-CONAN-43 · An error's body starts with its code
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `WriteError` of [errors.go](../../../internal/formats/conan/errors.go).
 
 Context: Q-CONAN-7 chose one sentence of text. A Bastion reads the code of an error in the shape `text` from the start of its line, and the
@@ -1874,7 +1874,7 @@ format contract holds every format of the shape to it (R-BAS-095).
 
 ### Q-CONAN-44 · One table of revisions, and a binary is no row
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: [00323_conan.sql](../../../internal/meta/postgres/migrations/00323_conan.sql).
 
 Context: Q-CONAN-9 named three tables. Recipe and package revisions have the same life (pending, complete, the time, files); a binary has no
@@ -1889,7 +1889,7 @@ fact but its `conaninfo.txt`, whose SHA-1 is its ID, so the text is the same in 
 
 ### Q-CONAN-45 · A revision's time is the database's, read under the package's lock
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `commitRevision` of [hooks.go](../../../internal/formats/conan/hooks.go), which takes the time `BumpRevision`
 answers.
 
@@ -1904,7 +1904,7 @@ Context: "latest" is the revision with the newest time (R-CONAN-005); two replic
 
 ### Q-CONAN-46 · A binary search answers at most 16 MiB
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `maxSearchBytes` and `renderSearch` of [answers.go](../../../internal/formats/conan/answers.go), `document.maxBytes`
 of [documents.go](../../../internal/formats/conan/documents.go).
 
@@ -1924,7 +1924,7 @@ remote reads.
 
 ### Q-CONAN-47 · The recipe search is sorted by name and Conan's order of versions
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `renderReferences` of [search.go](../../../internal/formats/conan/search.go).
 
 Context: R-CONAN-006 said "sorted". The client resolves a range over the list by itself, whatever its order; a person reads the list in
@@ -1939,7 +1939,7 @@ Context: R-CONAN-006 said "sorted". The client resolves a range over the list by
 
 ### Q-CONAN-48 · A remote fetches a revision's manifest first, and only of a revision its upstream lists
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `BeforeArtifact`, `listedUpstream` and `fetchManifest` of [fill.go](../../../internal/formats/conan/fill.go).
 
 Context: a client fetches a revision's files in parallel and in no order [V-doc]. Each is checked against the manifest, and the revision
@@ -1955,7 +1955,7 @@ is listed with the upstream's time, which only `latest` and `revisions` name; th
 
 ### Q-CONAN-49 · A remote's archive past the bounds of the check is stored with a mark
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `InspectFill` and `pastBounds` of [fill.go](../../../internal/formats/conan/fill.go), the property
 `conan.unchecked`.
 
@@ -1973,7 +1973,7 @@ serves and every client installs; nobody here can change it. RubyGems stores suc
 
 ### Q-CONAN-51 · Of a document its upstream deleted, a remote answers what it holds
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `handleDocument` of [documents.go](../../../internal/formats/conan/documents.go).
 
 Context: the engine keeps the copy of a document whose upstream answers `404` and says so (R-REPO-079). A copy of `latest` may name a
@@ -1989,7 +1989,7 @@ revision no client ever fetched, whose files are gone with it.
 
 ### Q-CONAN-52 · The probe of a Conan remote is a HEAD of `conanfile.py`
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `Probes` of `remoteFacts` in [remote.go](../../../internal/formats/conan/remote.go).
 
 Context: this page named a `GET` of `conanfile.py` as the probe. A probe is a question about a version that does not fetch it
@@ -2005,7 +2005,7 @@ Context: this page named a `GET` of `conanfile.py` as the probe. A probe is a qu
 
 ### Q-CONAN-53 · A restored revision keeps its time, an uploaded one takes a new one
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `TakeRevision` and `Revision` of [formatdata/conan](../../../internal/formatdata/conan/store.go), `bringBack` of
 [restore.go](../../../internal/formats/conan/restore.go).
 
@@ -2024,7 +2024,7 @@ R-CONAN-015.
 
 ### Q-CONAN-54 · A revision is removed whole, whatever named one of its files
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `follow` and `mayMove` of [delete.go](../../../internal/formats/conan/delete.go).
 
 Context: the platform deletes a single file at its path, by a cleanup rule and at the end of a move. A revision without `conanfile.py` or
@@ -2041,7 +2041,7 @@ whose removal would reach a file it did not copy is refused. **Applied in the sp
 
 ### Q-CONAN-55 · A copy takes the revisions at the path it names
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `VersionClosure` of [copy.go](../../../internal/formats/conan/copy.go), with the path and the target of
 [Q-ARCH-1403](../architecture.md#q-arch-1403--a-formats-closure-knows-the-path-a-copy-names-and-the-repository-it-goes-to).
 
@@ -2059,7 +2059,7 @@ uploaded, and the target may hold some already, at times packed another time int
 
 ### Q-CONAN-56 · A copied revision takes the target's time, in the source's order
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `OnItemsCopied` of [copy.go](../../../internal/formats/conan/copy.go).
 
 Context: `latest` is the revision with the newest time (R-CONAN-005), and a client without a lockfile installs it.
@@ -2073,7 +2073,7 @@ Context: `latest` is the revision with the newest time (R-CONAN-005), and a clie
 
 ### Q-CONAN-57 · A copy out of a remote fetches what the revisions it holds lack, or refuses
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `CopyFetches`, `CopyFetchFailed` and `whole` of [copy.go](../../../internal/formats/conan/copy.go), `Missing` of
 [archive.go](../../../internal/formats/conan/archive/archive.go), `CopyFetch` of [formathost/copy.go](../../../internal/formathost/copy.go), which says why a fetch failed
 ([Q-STOR-21860](../storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id)).
@@ -2094,7 +2094,7 @@ revision without a file its manifest names is refused (R-CONAN-012).
 
 ### Q-CONAN-59 · The search lists names, the exact name first
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `Search` of [catalogue.go](../../../internal/formats/conan/catalogue.go).
 
 Context: the recipe search answers references, one per version, in one answer without pages: `*a*` is 4,121 references of 833 names in
@@ -2113,7 +2113,7 @@ Q-CUR-166's table.
 
 ### Q-CONAN-60 · The lookup reads a reference, the client's commands and a recipe's page
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `ReadLookup` of [catalogue_read.go](../../../internal/formats/conan/catalogue_read.go).
 
 Context: what a person copies is a reference from a conanfile or a lockfile (`zlib/1.3.1`, `zlib/[>=1.2 <2]`, `zlib/1.3.1#<rrev>`), the
@@ -2130,7 +2130,7 @@ command ConanCenter's page offers (`conan install --requires=zlib/1.3.1`) or the
 
 ### Q-CONAN-61 · A mirror and a download ahead take every recipe file of the newest revision
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `MirrorPlan` and `recipeFiles` of [mirror.go](../../../internal/formats/conan/mirror.go), `ProbeContent` of
 [remote.go](../../../internal/formats/conan/remote.go).
 
@@ -2151,7 +2151,7 @@ R-OPS-049's row.
 
 ### Q-CONAN-62 · The shadowing check reads the search of the name
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: [shadow.go](../../../internal/formats/conan/shadow.go), `UpstreamRequest` of
 [remote.go](../../../internal/formats/conan/remote.go).
 
@@ -2169,7 +2169,7 @@ Context: the document that stands for a Conan package is its recipe search, `v2/
 
 ### Q-CONAN-67 · Every JSON answer of a virtual is the engine's merge, `latest` too
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `Strategy`, `Merge` and `remotePart` of [virtual.go](../../../internal/formats/conan/virtual.go).
 
 Context: R-CONAN-021 named `FirstMatch` for `latest`, a revision's `files` and a binary's documents. The engine's `FirstMatch` hands the
@@ -2186,7 +2186,7 @@ R-CONAN-021.
 
 ### Q-CONAN-68 · A file below `metadata/` through a virtual is the first member's that has one
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `virtualFile` of [virtual_read.go](../../../internal/formats/conan/virtual_read.go).
 
 Context: a file below `metadata/` (a build log, a signing plugin's signature) is a document of its revision, not an item: it may change
@@ -2202,7 +2202,7 @@ R-CONAN-021.
 
 ### Q-CONAN-63 · A recipe revision keeps its recipe's facts in its row
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: the column `recipe` of [00325_conan_recipe.sql](../../../internal/meta/postgres/migrations/00325_conan_recipe.sql),
 `recipeFacts` of [view.go](../../../internal/formats/conan/view.go), `namedRead` of [fill.go](../../../internal/formats/conan/fill.go).
 
@@ -2219,7 +2219,7 @@ several recipe revisions, each with its own `conanfile.py`; a remote's file cann
 
 ### Q-CONAN-64 · A full storage quota answers `400` with its sentence
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `WriteError` of [errors.go](../../../internal/formats/conan/errors.go), unit
 `TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape`.
 
@@ -2237,7 +2237,7 @@ Error: Insufficient Storage" and never learns which limit is reached or who can 
 
 ### Q-CONAN-65 · The version line is the first three numbers, one line per user and channel
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `VersionLine` of [cleanup.go](../../../internal/formats/conan/cleanup.go), the kit's `Lines`.
 
 Context: the cleanup's conditions "not in the current major" and "older patch of an older minor" read major, minor and patch (R-STOR-038).
@@ -2254,7 +2254,7 @@ A Conan version is any text; ConanCenter's are mostly `1.3.1`, also `2024.01` an
 
 ### Q-CONAN-66 · The version's page marks an archive stored unchecked
 
-Status: **Decided by the development agent** on 2026-12-20 in building package CONAN-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: the member `unchecked` of the view data, [conan-unchecked-mark.ts](../../../web/src/app/views/packages/conan-unchecked-mark.ts).
 
 Context: an archive past the bounds of the check is stored with `conan.unchecked` (Q-CONAN-49, H-4391). A property shows on the file's
@@ -2270,7 +2270,7 @@ page; a person who decides whether to use the version looks at the version's pag
 
 ### Q-CONAN-75 · The e2e case of a revoked token proves both ways Conan logs in again
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CONAN-11 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: case 2 of `TestR_CONAN_023_ConanCases` in [conan_test.go](../../../test/e2e/conan_test.go).
 
 Context: R-CONAN-030's case (2) expected "Conan interactive mode disabled" from an install with a revoked token. Conan 2.35.0 prints it only
@@ -2286,7 +2286,7 @@ refused, and stops with `Wrong password for user "e2e-conan"` and "Authenticatio
 
 ### Q-CONAN-71 · Every class has the install snippet, and a lockfile is its second form
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CONAN-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: the templates `conan.install` and `conan.lockfile.install` of [setup.go](../../../internal/formats/conan/setup.go),
 the form **With a lockfile** of [clients.ts](../../../web/src/app/features/setup/clients.ts).
 
@@ -2303,7 +2303,7 @@ from there as well, and a version's page shows **Install** in every repository t
 
 ### Q-CONAN-72 · A version's files are its revisions: the tab Revisions
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CONAN-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: the members `revisions`, `pending` and `upstream` of [view.go](../../../internal/formats/conan/view.go),
 `conanRevisions` and `conanRevisionFiles` of [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts), the version page's
 template. Tests: `TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, `conan-facts.spec.ts`, the render `package-version-conan`.
@@ -2321,7 +2321,7 @@ ID>/<package revision>/conan_package.tgz`: a hash named every file (R-UI-283). T
 
 ### Q-CONAN-73 · An unfinished upload links its folder, where it is deleted
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CONAN-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: **Unfinished uploads** on the tab **Revisions**, `conanPendingPath` of
 [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts).
 
@@ -2337,7 +2337,7 @@ already (R-CONAN-015), with the folder's **Delete**, its permission check and th
 
 ### Q-CONAN-76 · Delete on the tab Revisions takes a recipe revision or a binary whole, through the files' delete
 
-Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: [conan-delete-act.ts](../../../web/src/app/features/packages/conan-delete-act.ts), the place `CONAN_DELETE_ACT`
 of [acts.ts](../../../web/src/app/views/acts.ts), `conanPartPath` of [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts).
 
@@ -2358,7 +2358,7 @@ H-4695.
 
 ### Q-CONAN-77 · A revision's signature is its manifest's, in a column Signature of the tab Revisions
 
-Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: [conan-signature-mark.ts](../../../web/src/app/views/packages/conan-signature-mark.ts), `conanRecipeManifest`,
 `conanBinaryManifest` and `conanSigned` of [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts).
 
@@ -2376,7 +2376,7 @@ provider stand in the version's signatures (R-SIG-034).
 
 ### Q-CONAN-78 · A version is no longer upstream while its upstream lists none of its revisions
 
-Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: `ListedVersions` of [remote.go](../../../internal/formats/conan/remote.go). Tests:
 `TestR_CONAN_017_ARevisionTheUpstreamNoLongerListsCarriesTheFactUntilItIsListedAgain` (unit), integration `conanremote`.
 
@@ -2394,7 +2394,7 @@ be a revision the remote does not hold.
 
 ### Q-CONAN-79 · A remote's revision its upstream no longer lists carries the fact on its row
 
-Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: `conan_revisions.upstream_gone_at`
 ([00340_conan_revision_upstream_gone.sql](../../../internal/meta/postgres/migrations/00340_conan_revision_upstream_gone.sql)),
 [upstream_revisions.go](../../../internal/formats/conan/upstream_revisions.go), `UpstreamRevisions` of the data port, `upstreamGone` of
@@ -2417,7 +2417,7 @@ The view answers it as `upstreamGone {at}`, in the form of the version's (R-REPO
 
 ### Q-CONAN-80 · Resolving the links of an archive draws on one budget of work
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-CONANLINK-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until
 the owner objects. Built: `MaxLinkWork`, `linked` and `resolver` of [archive.go](../../../internal/formats/conan/archive/archive.go), the
 count of link targets in `admit` of [tar.go](../../../internal/formats/untrusted/tar.go). Tests:
 `TestR_CONAN_012_TheLinksOfAnArchiveAreResolvedWithinABound`, `TestR_ARCH_028_TheTargetsOfLinksAreCountedTogether` (unit).
@@ -2450,7 +2450,7 @@ its spelling and the path it resolves to, since a caller may keep either. **Appl
 
 ### Q-CONAN-82 · A line of a recipe without a token is no line
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRL-CONANPARSE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects. Built: `lexer.end` of [tokens.go](../../../internal/formats/conan/recipe/tokens.go). Tests:
 `TestR_CONAN_027_AnEmptyContinuationLineIsABlankLine`, `FuzzR_CONAN_027_Read` (unit).
 
@@ -2467,7 +2467,7 @@ R-CONAN-027.
 
 ### Q-CONAN-83 · A set of the search's pattern is a table of ASCII
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRL-CONANPARSE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects. Built: `ascii`, `bracket` and `class` of [pattern.go](../../../internal/formats/conan/refs/pattern.go). Tests:
 `TestR_CONAN_003_ASetMatchesTheCharactersItIsWrittenWith`, `TestR_CONAN_003_ALongSetIsTheSetOfItsDistinctCharacters` (unit).
 
@@ -2493,7 +2493,7 @@ Measured once on a developer machine, a query of 60,000 characters:
 
 ### Q-CONAN-1190 · A search for one name is withheld for that name alone
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-CONANVIRTSTEM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: the search guard also holds the stem of a protected prefix, `boost` of `boost-*`, since a typed word may be the start of a
@@ -2521,7 +2521,7 @@ protected name. A virtual repository judged a pattern of one name and each hit b
 
 ### Q-CONAN-3180 · Every token the endpoint accepts logs Conan in, without a setting
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-CONANLOGIN-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects.
 
 Context: `authenticate` called npm's legacy login (R-AUTH-035), which brought two refusals along: `auth.clients.npm_legacy_login: false`
@@ -2544,7 +2544,7 @@ R-AUTH-035; [bastion.md](../bastion.md) Q-BAS-604. Code: `handleAuthenticate` of
 
 ### Q-CONAN-10490 · An unfinished upload goes to the trash can seven days after its last file
 
-Status: **Decided by the development agent** on 2026-12-27 in building package GAP-58 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-27 — selected from the options below; it stands until
 the owner objects. Built: [sweep.go](../../../internal/formatdata/conan/sweep.go), `arrived` of
 [upload.go](../../../internal/formats/conan/upload.go).
 
@@ -2564,7 +2564,7 @@ R-CONAN-014; [storage.md](../storage.md) Q-STOR-748; [operations-and-observabili
 
 ### Q-CONAN-10500 · A copy out of a remote asks the upstream which files a revision has
 
-Status: **Decided by the development agent** on 2026-12-27 in building package GAP-58 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-27 — selected from the options below; it stands until
 the owner objects. Built: `CopyFetches`, `VersionClosure` and `sayMissingMetadata` of [copy.go](../../../internal/formats/conan/copy.go).
 
 Context: an archive may be `.tgz`, `.txz` or `.tzst`, and a revision may have files below `metadata/`, a signing plugin's among them, which
@@ -2585,7 +2585,7 @@ no manifest names. A copy that guesses the names misses both.
 
 ### Q-CONAN-10510 · A rule that keeps the newest revisions has the recipe revision as its unit
 
-Status: **Decided by the development agent** on 2026-12-27 in building package GAP-58 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-27 — selected from the options below; it stands until
 the owner objects. Built: [revisions.go](../../../internal/cleanup/revisions.go), `CleanupRevision*` of
 [cleanup.sql](../../../internal/meta/postgres/queries/cleanup.sql), migration 00384.
 
@@ -2608,7 +2608,7 @@ Context: a CI that exports a recipe with each commit adds a revision to one vers
 
 ### Q-CONAN-20230 · A Conan client is told to wait at most 30 seconds
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-CONANWAIT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects.
 
 Context: R-CONAN-010, [bastion.md](../bastion.md) R-BAS-091. The client sleeps the `Retry-After` of a `429` before it reports anything, and
@@ -2627,7 +2627,7 @@ spec:** R-CONAN-010, R-CONAN-029; [bastion.md](../bastion.md) R-BAS-029, R-BAS-0
 
 ### Q-CONAN-34970 · The catalogue reads a recipe search up to 100,000 references
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-CONANBOTHSIDES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. Built: `readResults` of [query.go](../../../internal/formats/conan/query.go) over `ReadListing` of
 [listing.go](../../../internal/formats/untrusted/listing.go), `nameVersions` of [catalogue.go](../../../internal/formats/conan/catalogue.go).
 
@@ -2646,7 +2646,7 @@ bound the client is answered `502`, which names it, and the check is undetermine
 
 ### Q-CONAN-49100 · The manifest of a file that is passed through lives with its request
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-PASSTHROUGH-2) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands until
 the owner objects. R-CONAN-018. Built: `withManifests`, `fetchPassed` and `pendingManifests` of
 [passed_manifest.go](../../../internal/formats/conan/passed_manifest.go), `manifestOf` of
 [fill.go](../../../internal/formats/conan/fill.go). Tests: `TestR_CONAN_018_APassedFileIsHeldToItsManifest`,

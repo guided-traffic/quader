@@ -105,7 +105,7 @@ Quader's code over the bytes named (CRAN's `Meta/archive.rds`, fetched once); [I
 ### R-CRAN-001 · The CRAN format and its descriptor
 Priority: **P2** · Covers: PKG-CRAN-001
 
-Status: **Built in part** (2026-12-21, package CRAN-4): the format and its local class, [format.go](../../../internal/formats/cran/format.go) (the descriptor,
+Status: **Built in part** (2026-12-21): the format and its local class, [format.go](../../../internal/formats/cran/format.go) (the descriptor,
 `RawDeployer`, no runtime), [bastion.go](../../../internal/formats/cran/bastion.go) (the shape `text`) and [view.go](../../../internal/formats/cran/view.go) (R's order and its stored
 key); kit `TestR_CRAN_001_Conformance`. Since package CRAN-6 the `ScreenPublisher` ([screen.go](../../../internal/formats/cran/screen.go))
 and the package signature with its check ([signatures.go](../../../internal/formats/cran/signatures.go),
@@ -133,7 +133,7 @@ Acceptance criteria:
 ### R-CRAN-002 · The repository URL and the paths below it
 Priority: **P2** · Covers: PKG-CRAN-002, PKG-CRAN-016
 
-Status: **Built in part** (2026-12-21, package CRAN-4): every path classified, [paths.go](../../../internal/formats/cran/paths.go) (the grammar) and
+Status: **Built in part** (2026-12-21): every path classified, [paths.go](../../../internal/formats/cran/paths.go) (the grammar) and
 [routes.go](../../../internal/formats/cran/routes.go) (the routes, of which the indexes and `Meta/archive.rds` are of the kind Computed,
 [Q-CRAN-53](#q-cran-53--the-indexes-and-metaarchiverds-are-computed-routes)); a stored file answered at its path, a `PUT` below `<repo>` and at
 `/files/`, the reindex `405`, the indexes, `Meta/archive.rds` and `Archive/` of a local (CRAN-5); tests `TestR_CRAN_002_Paths`,
@@ -173,7 +173,7 @@ Acceptance criteria:
 ### R-CRAN-003 · Names and versions
 Priority: **P2** · Covers: PKG-CRAN-002
 
-Status: **Built** (2026-12-21, packages CRAN-1 and CRAN-4): [version.go](../../../internal/formats/cran/version/version.go) (the name rule,
+Status: **Built**: [version.go](../../../internal/formats/cran/version/version.go) (the name rule,
 the grammar, R's order, the sort key) and [deps.go](../../../internal/formats/cran/version/deps.go) (the dependency syntax, Q-CRAN-39),
 held to R 4.6.2's answers of [testdata/make.R](../../../internal/formats/cran/version/testdata/make.R); one spelling per name in a local
 repository ([Q-CRAN-50](#q-cran-50--a-names-spelling-is-held-by-a-row-of-the-name-in-lower-case-and-another-spelling-answers-409),
@@ -206,7 +206,7 @@ Acceptance criteria:
 ### R-CRAN-004 · A package file and its DESCRIPTION
 Priority: **P2** · Covers: PKG-CRAN-004, PKG-CRAN-005, PKG-CRAN-011
 
-Status: **Built** (2026-12-21, packages CRAN-1 and CRAN-3): the DESCRIPTION's DCF, [dcf.go](../../../internal/formats/cran/dcf/dcf.go) (R's
+Status: **Built**: the DESCRIPTION's DCF, [dcf.go](../../../internal/formats/cran/dcf/dcf.go) (R's
 rules of `dcf.c`, the bounds and the refusals of Q-CRAN-3 and Q-CRAN-38), held to R 4.6.2's `read.dcf` over the cases of
 [testdata/make.R](../../../internal/formats/cran/dcf/testdata/make.R); the package file, [pkgfile/](../../../internal/formats/cran/pkgfile/)
 (the archive, the encodings, `Built`, `SHA256` and `MD5`; Q-CRAN-46, Q-CRAN-47), held to the files R 4.6.2's own tools made
@@ -276,7 +276,7 @@ Acceptance criteria:
 ### R-CRAN-005 · The index in three forms
 Priority: **P2** · Covers: PKG-CRAN-007, PKG-CRAN-016
 
-Status: **Built** (2026-12-21, packages CRAN-1, CRAN-2 and CRAN-5): the leaf's renderer, [dcf/render.go](../../../internal/formats/cran/dcf/render.go),
+Status: **Built**: the leaf's renderer, [dcf/render.go](../../../internal/formats/cran/dcf/render.go),
 whose bytes R 4.6.2 read back field for field; the writer of the `.rds` form, `Matrix` and `Write` of
 [write.go](../../../internal/formats/cran/rds/write.go), unit `TestR_CRAN_005_MatrixRDS`; the entries and the three forms of a local
 directory, [render.go](../../../internal/formats/cran/render.go), with their headers, [index.go](../../../internal/formats/cran/index.go)
@@ -336,7 +336,7 @@ Acceptance criteria:
 ### R-CRAN-006 · Credentials and anonymous callers
 Priority: **P2** · Covers: PKG-CRAN-003
 
-Status: **Built** (2026-12-21, package CRAN-4): the platform's credentials and the challenge of [errors.go](../../../internal/formats/cran/errors.go); tests
+Status: **Built**: the platform's credentials and the challenge of [errors.go](../../../internal/formats/cran/errors.go); tests
 `TestR_CRAN_006_Challenge` and the integration area `cranlocal` (Basic with any user, Bearer, the challenge on an index and on a file, a
 public repository read anonymously, an upload without `deploy` `403`).
 
@@ -361,7 +361,7 @@ Acceptance criteria:
 ### R-CRAN-007 · Errors
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package CRAN-4): [errors.go](../../../internal/formats/cran/errors.go) and [place.go](../../../internal/formats/cran/place.go) (the path a file belongs at);
+Status: **Built**: [errors.go](../../../internal/formats/cran/errors.go) and [place.go](../../../internal/formats/cran/place.go) (the path a file belongs at);
 tests `TestR_CRAN_007_Sentences` and the integration area `cranlocal`. The line carries the code before the sentence, a missing path
 answers the sentence of every missing resource, and a raw deploy at `/files/` refuses in Quader's problem document
 ([Q-CRAN-51](#q-cran-51--a-refusals-line-carries-its-code-and-a-missing-path-answers-as-every-missing-resource)). The `502` of an upstream
@@ -386,12 +386,12 @@ Acceptance criteria:
 ### R-CRAN-008 · The index of a local repository
 Priority: **P2** · Covers: PKG-CRAN-007, PKG-CRAN-008
 
-Status: **Built** (2026-12-21, package CRAN-5): [index.go](../../../internal/formats/cran/index.go) (the answer, the rendition cache, the
+Status: **Built**: [index.go](../../../internal/formats/cran/index.go) (the answer, the rendition cache, the
 revision raised by a removal and a restore), [render.go](../../../internal/formats/cran/render.go), [filter.go](../../../internal/formats/cran/filter.go)
 (the caller's view), the statements `CranDirectoryRevision` and `CranDirectoryFiles` of
 [queries/cran.sql](../../../internal/meta/postgres/queries/cran.sql); integration area `cranlocal`
 (`TestR_CRAN_005_R_CRAN_008_R_CRAN_009_TheLocalsReads`). The rows of a removed file and its version are R-CRAN-014's (CRAN-6). A list
-kept per read set (2026-12-29, package GAP-54): unit `TestR_CRAN_008_AFilteredListIsKeptPerReadSet`.
+kept per read set (2026-12-29): unit `TestR_CRAN_008_AFilteredListIsKeptPerReadSet`.
 
 ```mermaid
 flowchart LR
@@ -438,7 +438,7 @@ Acceptance criteria:
 ### R-CRAN-009 · Archived versions: `Archive/` and `Meta/archive.rds`
 Priority: **P2** · Covers: PKG-CRAN-009
 
-Status: **Built** (2026-12-21, packages CRAN-2 and CRAN-5): the writer of `Meta/archive.rds`, `Archive` and `Write` of
+Status: **Built**: the writer of `Meta/archive.rds`, `Archive` and `Write` of
 [write.go](../../../internal/formats/cran/rds/write.go), unit `TestR_CRAN_009_ArchiveRDS`; the file rendered from rows and `Archive/`,
 [archive.go](../../../internal/formats/cran/archive.go), unit `TestR_CRAN_009_ArchiveFromRows`, integration area `cranlocal`. A remote's
 archive is R-CRAN-018's (CRAN-7).
@@ -470,7 +470,7 @@ Acceptance criteria:
 ### R-CRAN-010 · Uploading a source package
 Priority: **P2** · Covers: PKG-CRAN-004
 
-Status: **Built** (2026-12-21, package CRAN-4): [upload.go](../../../internal/formats/cran/upload.go) (the spool, the read, the checks, the commit), the commit's
+Status: **Built**: [upload.go](../../../internal/formats/cran/upload.go) (the spool, the read, the checks, the commit), the commit's
 rows in [hooks.go](../../../internal/formats/cran/hooks.go) and [store.go](../../../internal/formatdata/cran/store.go); integration area `cranlocal`. The answer's
 sentence names the path: "acmehello 1.0.0 is in cran-local at src/contrib/acmehello_1.0.0.tar.gz."
 
@@ -500,7 +500,7 @@ Acceptance criteria:
 ### R-CRAN-011 · Uploading a binary package
 Priority: **P2** · Covers: PKG-CRAN-005
 
-Status: **Built** (2026-12-21, package CRAN-4): [place.go](../../../internal/formats/cran/place.go) (the directory held to `Built`); test
+Status: **Built**: [place.go](../../../internal/formats/cran/place.go) (the directory held to `Built`); test
 `TestR_CRAN_007_Sentences` and the integration area `cranlocal`. The index's `Built` and `File` come with the index (CRAN-5).
 
 - **The path** is the binary's directory and its file name: `bin/windows/contrib/<x.y>/<pkg>_<ver>.zip`,
@@ -522,7 +522,7 @@ Acceptance criteria:
 ### R-CRAN-012 · A version is uploaded once
 Priority: **P2** · Covers: PKG-CRAN-004, PKG-CRAN-005
 
-Status: **Built** (2026-12-21, packages CRAN-4 and CRAN-6): [upload.go](../../../internal/formats/cran/upload.go) and [hooks.go](../../../internal/formats/cran/hooks.go), a row per file with its
+Status: **Built**: [upload.go](../../../internal/formats/cran/upload.go) and [hooks.go](../../../internal/formats/cran/hooks.go), a row per file with its
 version as R orders it (`version_canon` of `cran_files`); a delete for good removes the row and frees the version, a file in the trash
 answers `409` naming the trash ([delete.go](../../../internal/formats/cran/delete.go),
 [Q-CRAN-64](#q-cran-64--a-version-goes-with-its-last-live-file)); integration area `cranlocal` (the repeat, the `409`, `1.0-2` after
@@ -543,7 +543,7 @@ Acceptance criteria:
 ### R-CRAN-013 · The screen's upload
 Priority: **P2** · Covers: PKG-CRAN-004, PKG-CRAN-005
 
-Status: **Built** (2026-12-21, package CRAN-6): [screen.go](../../../internal/formats/cran/screen.go) names `/files/`; **Upload package**
+Status: **Built**: [screen.go](../../../internal/formats/cran/screen.go) names `/files/`; **Upload package**
 opens the dialog **Upload R package**, which reads the file's `DESCRIPTION` in the browser and proposes the path
 ([Q-CRAN-62](#q-cran-62--the-screen-reads-the-description-in-the-browser-and-proposes-the-path)),
 `cran-upload-dialog.ts` and `cran-api.ts` of `web/src/app/`, rendered as `repository-cran-upload`; integration `TestR_CRAN_013_R_CRAN_014_TheScreensUploadDeleteRestoreCopyAndMove`.
@@ -567,7 +567,7 @@ Acceptance criteria:
 ### R-CRAN-014 · Deleting, restoring, copying and moving
 Priority: **P2** · Covers: PKG-CRAN-007
 
-Status: **Built** (2026-12-21, package CRAN-6): [delete.go](../../../internal/formats/cran/delete.go) (`LockRemoval`, `OnItemsRemoved`,
+Status: **Built**: [delete.go](../../../internal/formats/cran/delete.go) (`LockRemoval`, `OnItemsRemoved`,
 `OnItemsRestored`) and [copy.go](../../../internal/formats/cran/copy.go) (`OnItemsCopied`,
 [Q-CRAN-63](#q-cran-63--a-copy-takes-a-version-whole-decided-as-an-upload-decides)); kit `TestR_CRAN_001_Conformance` (check 9 with a
 delete, a trash and a restore, check 31), integration `TestR_CRAN_013_R_CRAN_014_TheScreensUploadDeleteRestoreCopyAndMove`.
@@ -602,7 +602,7 @@ Acceptance criteria:
 ### R-CRAN-015 · A remote reads its upstream's indexes and files
 Priority: **P2** · Covers: PKG-CRAN-012
 
-Status: **Built** (2026-12-21, package CRAN-7): [remote.go](../../../internal/formats/cran/remote.go) (the adapter: the request, the document's bounds, the
+Status: **Built**: [remote.go](../../../internal/formats/cran/remote.go) (the adapter: the request, the document's bounds, the
 digests), [upstream.go](../../../internal/formats/cran/upstream.go) (the bounded reader of an index and of `archive.rds`, `PACKAGES.gz` else `PACKAGES`),
 [served.go](../../../internal/formats/cran/served.go) (the answers), [fill.go](../../../internal/formats/cran/fill.go) (the stored file's DESCRIPTION and its rows), the purger
 `cran-remote` of [fixup/cran.go](../../../internal/backup/fixup/cran.go) with
@@ -647,7 +647,7 @@ Acceptance criteria:
 ### R-CRAN-016 · Remote: the index it serves
 Priority: **P2** · Covers: PKG-CRAN-012
 
-Status: **Built** (2026-12-21, package CRAN-7): `servedIndex` and `heldFiles` of [served.go](../../../internal/formats/cran/served.go), the entry's check of
+Status: **Built**: `servedIndex` and `heldFiles` of [served.go](../../../internal/formats/cran/served.go), the entry's check of
 [upstream.go](../../../internal/formats/cran/upstream.go); unit `TestR_CRAN_016_ServedIndex`, integration area `cranremote`. A dropped entry is logged with the
 remote; the screen that counts it is R-CRAN-024's (CRAN-11). The view of a caller who may not fill the remote: `storedOnly` of `served.go`
 (2026-12-26, package GAP-36, [Q-CRAN-5271](#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it)).
@@ -679,7 +679,7 @@ Acceptance criteria:
 ### R-CRAN-017 · Remote: every file is checked against its entry
 Priority: **P2** · Covers: PKG-CRAN-012
 
-Status: **Built** (2026-12-21, package CRAN-7): `BeforeArtifact` and `fetchFor` of [remote.go](../../../internal/formats/cran/remote.go), `InspectFill` of
+Status: **Built**: `BeforeArtifact` and `fetchFor` of [remote.go](../../../internal/formats/cran/remote.go), `InspectFill` of
 [fill.go](../../../internal/formats/cran/fill.go); the engine's `Digests` carry `MD5`, compared as every other and never strong (repositories-and-proxy.md R-REPO-041,
 [Q-ARCH-1458](../architecture.md#q-arch-1458--a-remotes-file-is-held-to-an-announced-md5-and-the-search-hint-cranindex-is-added));
 integration area `cranremote`.
@@ -737,7 +737,7 @@ Acceptance criteria:
 ### R-CRAN-019 · Remote: the presets, the connection test, the probe, the catalogue, the shadowing check, the mirror
 Priority: **P2** · Covers: PKG-CRAN-012
 
-Status: **Built** (2026-12-21, packages CRAN-7 and CRAN-8): the presets, [presets.go](../../../internal/formats/cran/presets.go); the probe
+Status: **Built**: the presets, [presets.go](../../../internal/formats/cran/presets.go); the probe
 path, its fallback and the probe, [remote.go](../../../internal/formats/cran/remote.go), unit `TestR_REPO_065_WhatAProbeOfCRANIs`; the catalogue,
 [catalogue.go](../../../internal/formats/cran/catalogue.go), kit `TestR_CRAN_001_Conformance` (its catalogue case), unit
 `TestR_CRAN_019_SearchNamesTheSpelledNameFirst` ([Q-CRAN-67](#q-cran-67--the-catalogue-is-built-with-the-remote-and-keeps-lists-of-names-and-versions));
@@ -830,7 +830,7 @@ Acceptance criteria:
 ### R-CRAN-020 · Virtual: each name from the first member that lists it
 Priority: **P2** · Covers: PKG-CRAN-013
 
-Status: **Built** (2026-12-21, package CRAN-9): the choice and the merge in [virtual.go](../../../internal/formats/cran/virtual.go), the members'
+Status: **Built**: the choice and the merge in [virtual.go](../../../internal/formats/cran/virtual.go), the members'
 parts and the kept merge in [virtual_serve.go](../../../internal/formats/cran/virtual_serve.go), the files in
 [virtual_file.go](../../../internal/formats/cran/virtual_file.go); unit `TestR_CRAN_020_TheMergeTakesEachNameFromOneMember`, kit check
 35's virtual case (a local member's files through the endpoint's view, `fileView` of R-CRAN-026), integration area `cranvirtual`. Run once [V-run 2026-12-21]: R 4.6.2 of the pinned `r-base`, `repos` naming a virtual over a local and a remote of the
@@ -888,7 +888,7 @@ Acceptance criteria:
 ### R-CRAN-021 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: PKG-CRAN-006
 
-Status: **Built** (2026-12-21, package CRAN-9): the dispatcher's way to the deploy target (R-REPO-021), the refusal's sentence in
+Status: **Built**: the dispatcher's way to the deploy target (R-REPO-021), the refusal's sentence in
 [errors.go](../../../internal/formats/cran/errors.go), the remote's `NameServer` of the shadowing check in
 [names.go](../../../internal/formats/cran/names.go) over the package lists the remote stores (R-CRAN-019, Q-CRAN-77); integration area
 `cranvirtual`.
@@ -906,7 +906,7 @@ Acceptance criteria:
 ### R-CRAN-022 · The clients
 Priority: **P2** · Covers: PKG-CRAN-014
 
-Status: **Built** (2026-12-21, package CRAN-12): each difference proven on the kind cluster by the set `cran`
+Status: **Built**: each difference proven on the kind cluster by the set `cran`
 ([cran_test.go](../../../test/e2e/cran_test.go), [test/e2e/cranclients](../../../test/e2e/cranclients),
 [docs/developer/e2e.md](../../developer/e2e.md#the-cran-tests)); tests `TestR_CRAN_022_CRANClients` and `TestR_CRAN_022_CRANCases`.
 
@@ -934,7 +934,7 @@ Acceptance criteria: R-CRAN-028's e2e set.
 ### R-CRAN-023 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-CRAN-014, PKG-CRAN-015
 
-Status: **Built** (2026-12-21, package CRAN-11): [setup.go](../../../internal/formats/cran/setup.go) (the clients `r`, `renv` and
+Status: **Built**: [setup.go](../../../internal/formats/cran/setup.go) (the clients `r`, `renv` and
 `pak`), [guide.go](../../../internal/formats/cran/guide.go) with [guide/](../../../internal/formats/cran/guide/); tests
 `TestR_CRAN_023_Snippets`, `TestR_CRAN_023_TheGuideGivesACIJobItsLines` and the kit's check 8 in `TestR_CRAN_001_Conformance`. The netrc
 line is appended by `printf`, as every format's (Q-CRAN-90); R's tab installs with remotes, which names a version (Q-CRAN-91).
@@ -982,7 +982,7 @@ Acceptance criteria:
 ### R-CRAN-024 · The screens of a CRAN repository
 Priority: **P2** · Covers: PKG-CRAN-001, PKG-CRAN-011
 
-Status: **Built** (2026-12-21, packages CRAN-6, CRAN-8 and CRAN-11): the creation flows with the presets and the connection test (CRAN-8),
+Status: **Built**: the creation flows with the presets and the connection test (CRAN-8),
 the local's upload (CRAN-6), the package and version pages ([cran-facts.ts](../../../web/src/app/views/packages/cran-facts.ts), the
 blocks of `package-version-view` and `package-detail-view`) over the view data of CRAN-10 (R-CRAN-025); the client setup's clients in
 `clients.ts`; renders `new-cran-*`, `setup-cran-*`, `repository-cran-upload`, `package-cran-versions`, `package-cran-cached` (the one
@@ -1048,7 +1048,7 @@ Acceptance criteria:
 ### R-CRAN-025 · Facts, dependencies, advisories, cleanup, quotas, malware; no runtime
 Priority: **P2** · Covers: PKG-CRAN-011
 
-Status: **Built in part** (2026-12-21, package CRAN-10): [view.go](../../../internal/formats/cran/view.go) (the facts, the files, the search,
+Status: **Built in part** (2026-12-21): [view.go](../../../internal/formats/cran/view.go) (the facts, the files, the search,
 [Q-CRAN-71](#q-cran-71--a-versions-facts-are-its-source-packages-description-and-its-files-are-all-of-its-copys),
 [Q-CRAN-75](#q-cran-75--the-search-reads-the-title-of-the-stored-descriptions)),
 [dependencies.go](../../../internal/formats/cran/dependencies.go) and [facts.go](../../../internal/formatdata/cran/facts.go) (the rows of
@@ -1059,7 +1059,7 @@ R-API-086, [Q-CRAN-72](#q-cran-72--a-name-a-field-names-twice-is-one-dependency-
 `TestR_CRAN_025_AVersionsFactsAreItsDescriptionAndItsFiles`, `TestR_CRAN_025_TheAdvisoriesNameThePackageAsWrittenInRsOrder`,
 `TestR_CRAN_025_TheDependenciesAreThePackagesOfTheFiveFields`, kit `TestR_CRAN_001_Conformance` (the ranges and the lines), integration
 `TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`. Not built: the facts of a remote's version not yet stored, from its
-index entry, which come with the remote class (package CRAN-7); a remote's stored file is read as a local's.
+index entry, which come with the remote class; a remote's stored file is read as a local's.
 
 ```mermaid
 flowchart LR
@@ -1102,11 +1102,11 @@ Acceptance criteria:
 ### R-CRAN-026 · Endpoint exposure
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package CRAN-10): [exposure.go](../../../internal/formats/cran/exposure.go) (the dimensions and the range) and
+Status: **Built**: [exposure.go](../../../internal/formats/cran/exposure.go) (the dimensions and the range) and
 `fileView` of [filter.go](../../../internal/formats/cran/filter.go) (the indexes, `archive.rds` and `Archive/`,
 [Q-CRAN-73](#q-cran-73--an-endpoint-cuts-a-list-by-its-files)); kit `TestR_CRAN_001_Conformance` (checks 29 and 35), integration
 `TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`. A remote's and a virtual's lists apply the same view with their
-classes (packages CRAN-7 and CRAN-9).
+classes.
 
 The format implements `Exposure()` (R-EP-018), so its repositories can be served on an endpoint with `exposure: rules` (Q-CRAN-33):
 
@@ -1127,7 +1127,7 @@ Acceptance criteria:
 ### R-CRAN-027 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, packages CRAN-3, CRAN-4 and CRAN-6): the `SHA256` sums held to the archive and `SHA256.sig` kept as
+Status: **Built**: the `SHA256` sums held to the archive and `SHA256.sig` kept as
 read, [pkgfile/sha256.go](../../../internal/formats/cran/pkgfile/sha256.go); the Bastion's facts, [bastion.go](../../../internal/formats/cran/bastion.go);
 the detector, the gate's classes and the attestation's subjects, [signatures.go](../../../internal/formats/cran/signatures.go), and the
 check of the content `r-sha256` in the OpenPGP scheme,
@@ -1777,8 +1777,7 @@ github.com at every metadata update, which no option turns off (H-4614); its rep
 
 ### Q-CRAN-36 · The e2e set: three cases in the official `r-base` 4.6.2 image with renv, remotes and pak pinned
 
-Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects. Built
-(2026-12-21, package CRAN-12): [test/e2e/cranclients](../../../test/e2e/cranclients), [cran_test.go](../../../test/e2e/cran_test.go);
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects. Built: [test/e2e/cranclients](../../../test/e2e/cranclients), [cran_test.go](../../../test/e2e/cran_test.go);
 pak's binary comes from ghcr.io by its digest, the address pak's own repository names, as that repository keeps only the current release.
 
 Context: `r-base:4.6.2` for `linux/amd64` is 404,936,410 bytes compressed in 6 layers, `rocker/r-ver:4.6.2` 435,174,649 [V-live]; the
@@ -1810,7 +1809,7 @@ against the network.
 
 ### Q-CRAN-38 · R's DCF read as R reads it, refused where R's reading cannot be said back
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-1 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [dcf.go](../../../internal/formats/cran/dcf/dcf.go), [render.go](../../../internal/formats/cran/dcf/render.go).
 
 Context: R 4.6.2's `read.dcf` (`dcf.c`) maps CR and CRLF to a line feed, skips a line that starts with `#` wherever it stands, folds a
@@ -1829,7 +1828,7 @@ continuation line, and a repeated field keeps the last value [V-run, the leaf's 
 
 ### Q-CRAN-39 · A dependency field read leniently where R is lenient and refused where R is silent
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-1 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [deps.go](../../../internal/formats/cran/version/deps.go).
 
 Context: `tools:::.split_dependencies` splits at `,`, takes the leading `[[:alnum:].]+` as the name and needs white space after the
@@ -1847,7 +1846,7 @@ operator; whatever follows `)` is dropped. R's `R_version` filter removes all wh
 
 ### Q-CRAN-42 · The strict reader counts every object it builds
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-2 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `Limits` and `DefaultLimits` of [read.go](../../../internal/formats/cran/rds/read.go).
 
 Context: R-CRAN-018 named 2,000,000 nodes. CRAN's `Meta/archive.rds` of 2026-12-21 (5,886,088 bytes, 28,857 packages, 185,560 files)
@@ -1867,7 +1866,7 @@ spec:** R-CRAN-018.
 
 ### Q-CRAN-43 · The writer writes the bytes of R 4.6.2 in a UTF-8 locale
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-2 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `Encode` of [write.go](../../../internal/formats/cran/rds/write.go).
 
 Context: a stream's header names the writer's R version, the oldest R that reads it and the native encoding, and each string carries a
@@ -1885,7 +1884,7 @@ the encoding the header names [V-doc] `serialize.c` `ReadChar`.
 
 ### Q-CRAN-44 · The strict reader refuses what R reads and Quader does not need
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-2 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `Read` of [read.go](../../../internal/formats/cran/rds/read.go).
 
 Context: R's `unserialize` also reads ASCII and native binary streams, ignores bytes after the value, takes a string marked as bytes or
@@ -1901,7 +1900,7 @@ end at their value and hold ASCII or UTF-8 text [M].
 
 ### Q-CRAN-46 · A package file's sums are held to its members as R checks them, and a failure refuses the file
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [pkgfile.go](../../../internal/formats/cran/pkgfile/pkgfile.go), [sha256.go](../../../internal/formats/cran/pkgfile/sha256.go).
 
 Context: R 4.6.2 writes `SHA256` (`<sha256> <size> <path>`) over every file `dir(recursive = TRUE)` lists but `SHA256`, `SHA256.sig` and
@@ -1922,7 +1921,7 @@ default of 10,000 entries [I].
 
 ### Q-CRAN-47 · A DESCRIPTION without `Encoding` is UTF-8, and `latin1` is read as Windows-1252
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [encoding.go](../../../internal/formats/cran/pkgfile/encoding.go).
 
 Context: `tools:::.read_description` marks `UTF-8` and `latin1` and converts any other name with `iconv`, which also takes `utf8`,
@@ -1940,7 +1939,7 @@ Linux as ISO-8859-1, whose 0x80 to 0x9F are C1 control characters the renderer r
 
 ### Q-CRAN-50 · A name's spelling is held by a row of the name in lower case, and another spelling answers `409`
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `cran_names` of [00327_cran.sql](../../../internal/meta/postgres/migrations/00327_cran.sql),
 [store.go](../../../internal/formatdata/cran/store.go), [hooks.go](../../../internal/formats/cran/hooks.go).
 
@@ -1957,7 +1956,7 @@ replicas; the check before the spool sees neither. The names are ASCII (R-CRAN-0
 
 ### Q-CRAN-51 · A refusal's line carries its code, and a missing path answers as every missing resource
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [errors.go](../../../internal/formats/cran/errors.go); test `TestR_CRAN_007_Sentences`. Amends Q-CRAN-12.
 
 Context: the Bastion's shape `text` is one line `<code>: <detail>` [V: `ShapeText`], and the codes are listed in the manual's error codes.
@@ -1973,7 +1972,7 @@ and renders its refusals as a problem document for every format [V].
 
 ### Q-CRAN-52 · No signature is declared until the scheme `r-sha256` is checked
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [signatures.go](../../../internal/formats/cran/signatures.go); R-SIG-002's row ([signatures.md](../signatures.md)).
 
 Context: R-CRAN-001 lists the scheme `r-sha256` in the descriptor; its check against trusted keys is R-CRAN-027's (CRAN-6). A declared
@@ -1989,7 +1988,7 @@ candidate without its check is shown as **Scheme not supported** on every versio
 
 ### Q-CRAN-53 · The indexes and `Meta/archive.rds` are Computed routes
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [routes.go](../../../internal/formats/cran/routes.go); kit `TestR_CRAN_001_Conformance`.
 
 Context: every index Quader serves is rendered from parsed rows, a remote's re-rendered from its stored upstream document (Q-CRAN-6,
@@ -2004,7 +2003,7 @@ Q-CRAN-19, Q-CRAN-21); no client ever gets an upstream's bytes of one. Conda's i
 
 ### Q-CRAN-56 · An entry holds R's standard fields as `write_PACKAGES` writes them, the License as written
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [render.go](../../../internal/formats/cran/render.go); unit `TestR_CRAN_005_ThreeForms`.
 
 Context: R 4.6.2's `write_PACKAGES` reads `tools:::.get_standard_repository_db_fields` of the type from each DESCRIPTION, so its matrix has
@@ -2026,7 +2025,7 @@ members.
 
 ### Q-CRAN-57 · A caller whose read depends on the name gets a list rendered at the request
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [index.go](../../../internal/formats/cran/index.go), [filter.go](../../../internal/formats/cran/filter.go).
 
 Context: R-CRAN-008 said that such a caller is served the cached rendition filtered while it is sent. Only `PACKAGES` could be cut so;
@@ -2046,7 +2045,7 @@ its key and is taken for every caller with one ([Q-CRAN-21610](#q-cran-21610--a-
 
 ### Q-CRAN-58 · A removal reaches the lists through the items and the directory's revision
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `OnItemsRemoved` and `OnItemsRestored` of [index.go](../../../internal/formats/cran/index.go), the statement
 `CranDirectoryFiles`.
 
@@ -2064,7 +2063,7 @@ revision, which only a commit raised.
 
 ### Q-CRAN-59 · An entry whose value would not read back is left out of every form
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `index.add` of [render.go](../../../internal/formats/cran/render.go); unit `TestR_CRAN_005_ThreeForms`.
 
 Context: the leaf's renderer refuses a record whose value R would read otherwise (`dcf.Record.Check`, Q-CRAN-38), and the RDS writer
@@ -2081,7 +2080,7 @@ so no row is expected to fail [I]; a row written by another path (a restore of a
 
 ### Q-CRAN-60 · A source package without NeedsCompilation gets it from its src/ directory
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `descriptionJSON` of [upload.go](../../../internal/formats/cran/upload.go), `Package.Src` of
 [pkgfile.go](../../../internal/formats/cran/pkgfile/pkgfile.go); unit `TestR_CRAN_005_NeedsCompilationDerived`.
 
@@ -2099,7 +2098,7 @@ Context: `R CMD build` always writes `NeedsCompilation` [V-run]; a source packag
 
 ### Q-CRAN-61 · The signature is openpgp over the content r-sha256, not a scheme of its own
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [signatures.go](../../../internal/formats/cran/signatures.go),
 [cran.go](../../../internal/signatures/scheme/openpgp/cran.go), `formats.SignatureLocatorRSHA256` (ADR-868); unit
 `TestR_CRAN_027_Signature`.
@@ -2117,7 +2116,7 @@ OpenPGP scheme verifies a packet over a content that a locator names, as it does
 
 ### Q-CRAN-62 · The screen reads the DESCRIPTION in the browser and proposes the path
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `cran-api.ts` and `cran-upload-dialog.ts` of `web/src/app/`; their unit tests.
 
 Context: Q-CRAN-16 has the path proposed from the file. The format contract's `ScreenPublisher` names one address and the screen appends
@@ -2135,7 +2134,7 @@ bzip2 or Zstandard. Of the macOS builds CRAN serves for R 4.6 `sonoma-arm64` and
 
 ### Q-CRAN-63 · A copy takes a version whole, decided as an upload decides
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [copy.go](../../../internal/formats/cran/copy.go); kit check 31, integration area `cranlocal`.
 
 Context: a version is its source package and its binaries, each in its directory (R-CRAN-002); the target's layout is the source's, so
@@ -2151,7 +2150,7 @@ another file and a file in the trash refuse.
 
 ### Q-CRAN-64 · A version goes with its last live file
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `settleVersions` of [delete.go](../../../internal/formats/cran/delete.go); kit check 9, integration area
 `cranlocal`.
 
@@ -2167,7 +2166,7 @@ them restorable (R-STOR-022); the item store restores a trashed version with its
 
 ### Q-CRAN-65 · A remote stores a file once at its directory, whichever address asked for it
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `fetchFor` and `BeforeArtifact` of [remote.go](../../../internal/formats/cran/remote.go), `handleRemoteFile` of
 [served.go](../../../internal/formats/cran/served.go); integration area `cranremote`.
 
@@ -2184,8 +2183,8 @@ once it is archived, and `src/contrib/<path>/<file>` where an entry's `Path` nam
 
 ### Q-CRAN-66 · A direct remote's index is the stored one for every reader; the stored-files view is a virtual's
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-7 — selected from the options below; it stands until
-the owner objects. Changed on 2026-12-26 (package GAP-36): a direct remote lists what it stores to a caller who may not fill it
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
+the owner objects. Changed on 2026-12-26: a direct remote lists what it stores to a caller who may not fill it
 ([Q-CRAN-5271](#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it)).
 
 Context: R-CRAN-016 said a caller who may not fill the remote is served the entries whose files are stored. The engine serves such a
@@ -2201,7 +2200,7 @@ virtual restricts a member's view by whether the caller may fill it (Q-REPO-113)
 
 ### Q-CRAN-67 · The catalogue is built with the remote and keeps lists of names and versions
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [catalogue.go](../../../internal/formats/cran/catalogue.go), the hint `cranIndex` (Q-ARCH-1458); kit
 `TestR_CRAN_001_Conformance`, unit `TestR_CRAN_019_SearchNamesTheSpelledNameFirst`.
 
@@ -2220,7 +2219,7 @@ parsed `archive.rds` was, so every lookup fetched its 5.9 MB again [V-run 2026-1
 
 ### Q-CRAN-68 · An upstream index is bounded by its field names and its cells too
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `readUpstreamIndex` of [upstream.go](../../../internal/formats/cran/upstream.go); integration area `cranremote`.
 
 Context: the served `PACKAGES.rds` is a matrix of the entries by the union of their field names. CRAN's index holds 26,163 entries of 17
@@ -2236,7 +2235,7 @@ cells.
 
 ### Q-CRAN-71 · A version's facts are its source package's DESCRIPTION, and its files are all of its copy's
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `Describe` of [view.go](../../../internal/formats/cran/view.go), `CranViewLeads` and `CranViewFiles` of
 [cran_view.sql](../../../internal/meta/postgres/queries/cran_view.sql); unit `TestR_CRAN_025_AVersionsFactsAreItsDescriptionAndItsFiles`.
 
@@ -2260,7 +2259,7 @@ upload, SHA-256, MD5). The description of a list is the `Title` on one line.
 
 ### Q-CRAN-72 · A name a field names twice is one dependency with both conditions
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `Uses` and `Range` of [uses.go](../../../internal/formats/cran/version/uses.go) and
 [range.go](../../../internal/formats/cran/version/range.go), `Dependencies` of [facts.go](../../../internal/formatdata/cran/facts.go),
 `RangeHolds` of [dependencies.go](../../../internal/formats/cran/dependencies.go); unit `TestR_CRAN_025_Ranges`,
@@ -2278,7 +2277,7 @@ once per kind with one range, which "Used by" holds a candidate to.
 
 ### Q-CRAN-73 · An endpoint cuts a list by its files
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `fileView` of [filter.go](../../../internal/formats/cran/filter.go), applied in
 [index.go](../../../internal/formats/cran/index.go) and [archive.go](../../../internal/formats/cran/archive.go); kit check 35, integration
 `TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`.
@@ -2295,7 +2294,7 @@ Context: an index names one version of a name, its newest (Q-CRAN-8); `archive.r
 
 ### Q-CRAN-74 · One release line, the first three numbers
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [cleanup.go](../../../internal/formats/cran/cleanup.go); kit `TestR_CRAN_001_Conformance` (the lines).
 
 Context: the contract's line names a variant of a version (an image tag's `alpine`) and groups by major and minor within it (storage.md
@@ -2310,7 +2309,7 @@ R-STOR-038); an R version is two to any number of numbers joined by `.` or `-` (
 
 ### Q-CRAN-75 · The search reads the Title of the stored DESCRIPTIONs
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `Find` of [view.go](../../../internal/formats/cran/view.go), `CranViewFind` of
 [cran_view.sql](../../../internal/meta/postgres/queries/cran_view.sql); integration
 `TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`.
@@ -2327,7 +2326,7 @@ DESCRIPTION into the file's row and no attribute of the version.
 
 ### Q-CRAN-76 · The connection test reads the whole index and fetches one file held to its sum
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [probe_hint.go](../../../internal/formats/cran/probe_hint.go), the probe's fallback in
 [remote.go](../../../internal/formats/cran/remote.go); the engine's part is Q-ARCH-1462. Tests: `TestR_CRAN_019_TheIndexStageCountsTheEntries`,
 `TestR_CRAN_019_TheFileStageHoldsTheFileToItsSum`, the integration area `cranremote`.
@@ -2347,7 +2346,7 @@ test (H-4571). **Applied in the spec:** R-CRAN-019's connection test.
 
 ### Q-CRAN-77 · The shadowing check reads the source index the remote stores, filled by a job
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-8, the offline case added in package CRAN-FIX —
+Status: **Decided by the development agent** on 2026-12-21, the offline case added in package CRAN-FIX —
 selected from the options below; it stands until the owner objects. Built: [names.go](../../../internal/formats/cran/names.go),
 `RemoteIndexes`, `OpenDocument` and the job `cran-remote-index` of [formatdata/cran](../../../internal/formatdata/cran/remote_index.go),
 the query `CranRemoteIndexes`. Tests: `TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex`, `…_TheShadowingCheckReadsEveryStoredList`,
@@ -2355,8 +2354,7 @@ the query `CranRemoteIndexes`. Tests: `TestR_CRAN_019_TheShadowingCheckReadsTheS
 `cranremote`.
 
 Amended: every stored list decides, not the source list alone. A name can stand in the list of built packages of a platform and R
-version and in no source list. The check fetches the source list where none is stored, and a stored list whose bytes are lost (package
-SRF-CRANLISTREFILL-1).
+version and in no source list. The check fetches the source list where none is stored, and a stored list whose bytes are lost.
 
 Context: a CRAN root has no document per package, so the check needs a `NameServer` (R-REPO-048, Q-ARCH-1342). A remote stores its source
 index when a client or the catalogue reads it; a remote nobody read yet stores none.
@@ -2375,7 +2373,7 @@ R-CRAN-019's shadowing check; [repositories-and-proxy.md](../repositories-and-pr
 
 ### Q-CRAN-78 · No hint names a file host: a remote follows a redirect to any host
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: the stage `file` names the host as the fact `fileHost`; the stub's second host, `cranstub.FileHost`. Tests: the
 integration area `cranremote` (the connection test and the fetch of a file served from the second host).
 
@@ -2393,7 +2391,7 @@ through a remote without an extra host [V-run].
 
 ### Q-CRAN-81 · A caller who may not fill a remote member sees the entries of its stored files
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `storedIndex` of [virtual.go](../../../internal/formats/cran/virtual.go); unit
 `TestR_CRAN_020_TheMergeTakesEachNameFromOneMember`, integration area `cranvirtual`.
 
@@ -2410,7 +2408,7 @@ files; its stored upstream index lists versions it holds no file of, and a versi
 
 ### Q-CRAN-82 · The choice is the same for every caller; the caller's read applies after it
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `choose`, `mergedIndex` and `mergedArchive` of [virtual.go](../../../internal/formats/cran/virtual.go), `show` of
 [virtual_serve.go](../../../internal/formats/cran/virtual_serve.go); unit `TestR_CRAN_020_TheMergeTakesEachNameFromOneMember`.
 
@@ -2426,7 +2424,7 @@ the first member would be taken from a later one.
 
 ### Q-CRAN-83 · A file is asked of the member that lists its name first, then of the others
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `handleVirtualFile` and `listedBy` of [virtual_file.go](../../../internal/formats/cran/virtual_file.go); integration area
 `cranvirtual`.
 
@@ -2442,7 +2440,7 @@ version stays reachable by it.
 
 ### Q-CRAN-84 · A kept merge holds its claim decisions and is served only while they stand
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `kept`, `pack` and `unpack` of [virtual_serve.go](../../../internal/formats/cran/virtual_serve.go).
 
 Context: Q-CRAN-28 keeps the merge under the members' states. A claim (R-REPO-023) is not a member's state: a claim set after the merge
@@ -2458,7 +2456,7 @@ as well, for the callers with the same reads of the members (Q-CRAN-21610).*
 
 ### Q-CRAN-90 · The netrc line is appended by printf, as every format's
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-11 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `SetupTemplates` of [setup.go](../../../internal/formats/cran/setup.go).
 
 Context: R-CRAN-023 asked for a netrc line the snippet names and never writes. The API fills the token's reference by the credential mode
@@ -2474,7 +2472,7 @@ by `printf`, a builtin of the shell.
 
 ### Q-CRAN-91 · R's tab installs with remotes, which names a version
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-11 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: the template `r.install` of [setup.go](../../../internal/formats/cran/setup.go).
 
 Context: a version's page asks the client setup for the install with the version (R-API-030), and the API puts the version after the
@@ -2494,7 +2492,7 @@ spec:** R-CRAN-023, R-CRAN-024.
 
 ### Q-CRAN-95 · The setup names the repository without a trailing slash, pak's metadata address with one
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `SetupTemplates` of [setup.go](../../../internal/formats/cran/setup.go) (`trimslash`), test
 `TestR_CRAN_023_Snippets`.
 
@@ -2513,7 +2511,7 @@ CRAN names its mirrors without the slash (`https://cloud.r-project.org`).
 
 ### Q-CRAN-96 · The client pod refuses renv's and pak's outside hosts at once
 
-Status: **Decided by the development agent** on 2026-12-21 in building package CRAN-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `hostAliases` of [deploy/dev/cran-clients.yaml](../../../deploy/dev/cran-clients.yaml).
 
 Context: the pod's network policy drops every connection outside the stack. renv's restore of an archived version asks crandb.r-pkg.org
@@ -2556,7 +2554,7 @@ rule (H-4661). **Applied in the spec:** R-CRAN-024.
 
 ### Q-CRAN-121 · An upstream's `archive.rds` is read one data frame at a time, and what is kept of it is bounded
 
-Status: **Decided by the development agent** on 2026-12-23 in building package SRF-CRAN-1 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until
 the owner objects. Built: `ReadArchive` of [archive.go](../../../internal/formats/cran/rds/archive.go).
 
 Context: the reader built the whole value and took the archive from it: 160 MB held for CRAN's file, of which 21 MB were kept [M]. The bounds
@@ -2572,7 +2570,7 @@ of Q-CRAN-42 hold the value, not what stays. A list's names come after its eleme
 
 ### Q-CRAN-45670 · The archive's node bound is 12,000,000, what 1,000,000 files make
 
-Status: **Decided by the development agent** on 2027-01-01 in building package SRF-LINEBOUNDS-1 — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects. Built: `DefaultLimits` of [read.go](../../../internal/formats/cran/rds/read.go).
 
 Context: a read keeps at most 1,000,000 files of an archive (Q-CRAN-121). CRAN's archive holds six files a package and makes about ten nodes a
@@ -2589,7 +2587,7 @@ charged to the replica's memory bound before it is built. **Applied in the spec:
 
 ### Q-CRAN-122 · The readers of an upstream's lists charge themselves, and a replica parses a document once at a time
 
-Status: **Decided by the development agent** on 2026-12-23 in building package SRF-CRAN-1 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until
 the owner objects. Built: `readIndexWithin` and `readArchiveWithin` of [upstream.go](../../../internal/formats/cran/upstream.go); the waiting is
 the core's since [Q-CRAN-13290](#q-cran-13290--a-kept-reading-weighs-what-its-reader-charged) (`Host.Readings()`).
 
@@ -2609,7 +2607,7 @@ R-CRAN-015, R-CRAN-018.
 
 ### Q-CRAN-123 · A virtual's index past the matrix's bound is refused as `PACKAGES.rds` alone
 
-Status: **Decided by the development agent** on 2026-12-23 in building package SRF-CRAN-1 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until
 the owner objects. Built: `index.columns` and `index.rds` of [render.go](../../../internal/formats/cran/render.go).
 
 Context: Q-CRAN-68 bounds the matrix of one upstream's index. A virtual repository joins several, each within the bound, and their fields
@@ -2626,7 +2624,7 @@ near: CRAN has 17 field names and 444,771 cells. **Applied in the spec:** R-CRAN
 
 ### Q-CRAN-5270 · A signature that leaves files of the package out is not verified, and says which
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-36) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. Built: `Package.Uncovered` of [sha256.go](../../../internal/formats/cran/pkgfile/sha256.go), `uncoveredRefusal` of
 [cran.go](../../../internal/signatures/scheme/openpgp/cran.go), `unsupportedWords` and `entrySentence` of
 [signature-words.ts](../../../web/src/app/views/signatures/signature-words.ts); unit `TestR_CRAN_027_Signature`.
@@ -2647,7 +2645,7 @@ added later is matched with the signed digest alone. **Applied in the spec:** R-
 
 ### Q-CRAN-5271 · A direct remote lists what it stores to a caller who may not fill it
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-36) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. Built: `storedOnly` of [served.go](../../../internal/formats/cran/served.go), `storedIndex` of
 [virtual.go](../../../internal/formats/cran/virtual.go); integration area `cranremote`.
 
@@ -2665,7 +2663,7 @@ R-CRAN-016, R-CRAN-018.
 
 ### Q-CRAN-13290 · A kept reading weighs what its reader charged
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects. It applies [Q-ARCH-72510](../architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)
 to this format. **Built:** `readingKey`, `loadIndex` and `chargedReader` of [upstream.go](../../../internal/formats/cran/upstream.go).
 
@@ -2694,7 +2692,7 @@ lists do not fit together reads the one used least recently again; `cache.readin
 
 ### Q-CRAN-21610 · A filtered list is kept under the caller's read set
 
-Status: **Decided by the development agent on 2026-12-29** (package GAP-54) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner
 objects. **Built:** `callerView` of [filter.go](../../../internal/formats/cran/filter.go), `list.serve` of
 [index.go](../../../internal/formats/cran/index.go), `vreads`, `keptKey` and `kept` of
 [virtual_serve.go](../../../internal/formats/cran/virtual_serve.go).
@@ -2727,7 +2725,7 @@ eighth of `cache.rendition_bytes` (default 256 MiB): with a smaller cache, or no
 
 ### Q-CRAN-30940 · The shadowing check keeps a list's names, and the number of lists has no cap
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-CRANLISTREFILL-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. **Built:** `remoteNames` of [names.go](../../../internal/formats/cran/names.go).
 
 Context: a name that may pass is in no list, so the check reads every list the remote stores: the source list, and one per platform and R

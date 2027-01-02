@@ -2352,7 +2352,7 @@ row and the protocol line of this page in [spec/README.md](../README.md). Made b
 format's row in R-OPS-049's table, in R-REPO-062's preset table and R-REPO-066's list of presets, in R-REPO-065's probe table, in
 R-SIG-063's table, R-ARCH-003's tree line, and the catalog fact `DefaultMaxArtifactBytes` beside `DefaultMetadataTTLSeconds` (Q-HF-11).
 
-L3, made in its specification (package FC-10): [security/huggingface.md](../../security/huggingface.md) and its row in
+L3, made in its specification: [security/huggingface.md](../../security/huggingface.md) and its row in
 [security/README.md](../../security/README.md), this page among R-STOR-117's users ([storage.md](../storage.md)), [ADR-486](../../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token).
 Made by the packages that build it:
 
@@ -2483,7 +2483,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Applied in the spec:** R-HF-005, R-HF-006, R-HF-008.
 
-**Revised** on 2026-12-13 (package FC-10): L3 builds (c) above the client's 50 GB alone, with xorbs synthesized from the stored file and
+**Revised** on 2026-12-13: L3 builds (c) above the client's 50 GB alone, with xorbs synthesized from the stored file and
 no hashing of Xet's own ([Q-HF-67](#q-hf-67--xet-reads-serve-xorbs-synthesized-from-the-stored-file-without-a-chunk-index)); below the
 threshold (a) stands, and no upstream signal passes in any level.
 
@@ -2582,7 +2582,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Applied in the spec:** R-HF-001, R-HF-011; the catalog fact and its storing in [R-REPO-040](../repositories-and-proxy.md#r-repo-040--size-and-concurrency-limits) (built, HF-1; the format declares its value when it registers).
 
-**Revised** on 2026-12-13 (package FC-10): with Xet reads the value becomes 161,061,273,600 (150 GiB), the most an upload session and a
+**Revised** on 2026-12-13: with Xet reads the value becomes 161,061,273,600 (150 GiB), the most an upload session and a
 staged fill hold at the default part size
 ([Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib)).
 
@@ -2661,9 +2661,9 @@ carries code, a pickle that imports functions it calls on load (H-2929 of [malwa
 **Choice:** (b), package HF-6 of Hugging Face L1.
 
 **Applied in the spec:** PKG-HF-017 above; [malware-scanning.md](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)
-R-MAL-044 and Q-MAL-143 to Q-MAL-146, built on 2026-12-11 (package HF-6), which close H-2929. The owner narrowed what is `malicious`
+R-MAL-044 and Q-MAL-143 to Q-MAL-146, built on 2026-12-11, which close H-2929. The owner narrowed what is `malicious`
 the same day ("Es ist natürlich nur infected was auch infected ist."): an import is malicious by the list of what is malicious, and every
-other import is the verdict's detail (Q-MAL-147 to Q-MAL-152, package MAL-MC2).
+other import is the verdict's detail (Q-MAL-147 to Q-MAL-152).
 
 ### Q-HF-17 · A second segment that is a word of the routes is no model name
 
@@ -2704,7 +2704,7 @@ Status: **Decided by the development agent on 2026-12-11**, building HF-12.
 
 **Choice:** (a) for L1; L3 adds the class `local`, whose writes are routes of their own. **Applied in the spec:** R-HF-003.
 
-**Revised** on 2026-12-13 (package FC-10): the write routes of L3 are declared for every class, so on a remote they answer 405
+**Revised** on 2026-12-13: the write routes of L3 are declared for every class, so on a remote they answer 405
 `method_not_allowed`, the cause (b) wanted named; a write to any other path still answers 404 (R-HF-021).
 
 ### Q-HF-39 · A commit's page lists the first 1,000 files of its listing
@@ -2975,7 +2975,7 @@ below; it stands until the owner objects.
 
 ### Q-HF-63 · Both write paths, and huggingface.js stays on LFS
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -2988,7 +2988,7 @@ objects.
 
 ### Q-HF-64 · A Xet upload has a casUrl of its own
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3001,7 +3001,7 @@ objects.
 
 ### Q-HF-65 · No route tells a caller what is stored outside its own model and upload
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3015,7 +3015,7 @@ objects.
 
 ### Q-HF-66 · A shard's files are reassembled at the shard's upload and checked by SHA-256, without BLAKE3
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3028,7 +3028,7 @@ objects.
 
 ### Q-HF-67 · Xet reads serve xorbs synthesized from the stored file, without a chunk index
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3042,7 +3042,7 @@ within its 64 MiB a xorb. **Applied in the spec:** R-HF-032, R-HF-034.
 
 ### Q-HF-68 · Xet reads start at the client's 50 GB and a new repository holds 150 GiB
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3055,7 +3055,7 @@ objects.
 
 ### Q-HF-69 · The Xet access token is a registry token of its own kind
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3069,7 +3069,7 @@ objects.
 
 ### Q-HF-70 · The URLs of an LFS upload carry a grant of the batch request's token
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3083,7 +3083,7 @@ objects.
 
 ### Q-HF-71 · An LFS part that arrives early waits for its turn
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3096,7 +3096,7 @@ objects.
 
 ### Q-HF-72 · Preupload sends a file by LFS above 10 MB or when its sample holds a NUL byte
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3109,7 +3109,7 @@ objects.
 
 ### Q-HF-73 · A model is created with a first commit on main that holds no file; a one-segment name lands under the caller
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3123,7 +3123,7 @@ objects.
 
 ### Q-HF-74 · A private model asked of a repository others read is refused
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3136,7 +3136,7 @@ objects.
 
 ### Q-HF-75 · A commit takes an LFS file the caller uploaded for the model, or the model already holds
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3149,7 +3149,7 @@ objects.
 
 ### Q-HF-76 · Commit IDs are drawn at random, and a parent commit is a prefix of the branch's head
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3162,7 +3162,7 @@ objects.
 
 ### Q-HF-77 · Branch and tag names read one way, main stays, a tag does not move
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3193,7 +3193,7 @@ client source answers: the clients see the same listing either way.
 
 ### Q-HF-79 · A virtual resolves a model to one member, writes go to the deployment target and answer with the virtual's address
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3206,7 +3206,7 @@ objects.
 
 ### Q-HF-80 · A model is removed to the trash as one operation; a commit a ref names is not removed alone
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3219,7 +3219,7 @@ objects.
 
 ### Q-HF-81 · What L3 does not offer: pull requests, git, copies from another repository, the card's check
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-13** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3235,7 +3235,7 @@ offered (R-HF-042); the rest of (a) stands for them too.
 
 ### Q-HF-82 · A cleanup rule keeps the commit each name resolves to in the remote's stored documents
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-21) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 A remote stores the refs when a client listed them and the model info of each revision a client named; the Hub moves and deletes branches
@@ -3252,7 +3252,7 @@ and tags. The core keeps only a model's highest commit by its text (R-STOR-038),
 
 ### Q-HF-83 · The stored refs are read without the package's lock, and a read past its bounds fails the run
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-21) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 The engine asks a protector again after it took the package's row lock, which holds back a writer that takes it (an npm dist-tag). A remote
@@ -3268,7 +3268,7 @@ writes a model info or the refs as a cache entry, without the package's lock, an
 
 ### Q-HF-84 · The LZ4 frame of a Xet chunk is decoded by pierrec/lz4/v4
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-14) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 Schemes 1 and 2 store LZ4 frames as lz4_flex writes them [V-code]. The repository has no list of allowed licences; every module of the
@@ -3286,7 +3286,7 @@ with `CGO_ENABLED=0`.
 
 ### Q-HF-91 · The Bastion's list of a model's commits carries their refs, dates and declared sizes
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-23) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 A Bastion's model page is the main installation's view (R-UI-228) over the catalogue's list of the package's versions, which the builder
@@ -3306,7 +3306,7 @@ R-BAS-104.
 
 ### Q-HF-86 · A commit's files are removed together
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-11) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 A removal through the items API, `/files/` or a job can name single files of a commit (R-STOR-018); the commit's listing names every
@@ -3323,7 +3323,7 @@ file (R-HF-020).
 
 ### Q-HF-87 · A file of a local repository arrives only in a commit
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-11) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3336,7 +3336,7 @@ objects.
 
 ### Q-HF-88 · A route of L3 not yet built answers 501, a Xet read or a page 404
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-11) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 R-HF-021's table is declared whole by FC-11 so that the packages beside it own only their handlers.
@@ -3355,7 +3355,7 @@ pages redirect since FC-19 ([Q-HF-115](#q-hf-115--a-models-and-a-commits-url-ans
 
 ### Q-HF-97 · Only a file in LFS signals Xet
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-16) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 R-HF-033 signals Xet for a file above the threshold. A file in git names a git blob SHA-1 and no SHA-256 (R-HF-005), and the reconstruction
@@ -3370,7 +3370,7 @@ finds a file by its SHA-256.
 
 ### Q-HF-98 · The read token's `casUrl` names the commit
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-17) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 A reconstruction names a file by its SHA-256 alone, and a remote's file not stored yet is known only from its commit's listing (its size,
@@ -3385,7 +3385,7 @@ its path).
 
 ### Q-HF-99 · A remote's file not stored starts its background download at the reconstruction
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-17) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3399,7 +3399,7 @@ are downloads, not probes, so `downloadOnProbe` no longer holds the download bac
 
 ### Q-HF-100 · Every Xet read is volatile
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-17) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3415,7 +3415,7 @@ the Bastion's largest object. *Amended on 2026-12-30:* volatile is the response'
 
 ### Q-HF-101 · A Xet read counts one download at the reconstruction of the file's first byte
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-17) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 | Option | What it means | For | Against |
@@ -3428,7 +3428,7 @@ objects.
 
 ### Q-HF-92 · A commit that holds no file is a version without an item
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-12) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 `create_repo`'s first commit holds no file (Q-HF-73), and a commit that deletes every file holds none either. Every other commit's
@@ -3444,7 +3444,7 @@ version is made by the ingest commit of its first file.
 
 ### Q-HF-93 · A model created again is told by the first commit of its history
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-12) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 A restore over a model or a dataset whose ID was created again since answers `package_exists` (Q-HF-80). The restore sees versions: the
@@ -3460,7 +3460,7 @@ restored ones and the live ones beside them.
 
 ### Q-HF-94 · A local recursive tree lists no folder entry
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-12) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 The Hub's recursive tree lists a folder as an entry with a git tree's id. Quader keeps no git trees (Q-HF-76).
@@ -3475,7 +3475,7 @@ The Hub's recursive tree lists a folder as an entry with a git tree's id. Quader
 
 ### Q-HF-95 · A commit without parentCommit is built again on a moved head, three times at most
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-12) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 A commit's listing is built from the head before its transaction, which stores its new files; the transaction finds the head again under
@@ -3491,7 +3491,7 @@ the model's lock.
 
 ### Q-HF-102 · An LFS object's session is found by the caller, the model and the SHA-256
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-13) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 The URLs of an object carry no session (the batch opens none, R-HF-028), its parts reach any replica, and the commit names the object by
@@ -3507,7 +3507,7 @@ its oid alone (R-HF-025).
 
 ### Q-HF-103 · An LFS part's ETag names the part, not its bytes
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-13) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. It changes R-HF-028's first wording, an ETag of the part's SHA-256.
 
 `huggingface_hub` copies each part's `ETag` into the completion and compares nothing [V-code] `lfs.py`; the object's SHA-256, checked when
@@ -3523,7 +3523,7 @@ the session is assembled, decides what is stored.
 
 ### Q-HF-112 · A write through a virtual runs on the target and keeps the virtual as the addressed repository
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-18) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 Every answer of a write names the virtual's address (R-HF-035): `url`, `commitUrl`, the LFS URLs, the upload grants bound to them, and the
@@ -3539,7 +3539,7 @@ Xet token's `casUrl`. Each is built from the request's addressed repository.
 
 ### Q-HF-107 · A shard's file carries its SHA-256
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-15) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. It changes R-HF-031's first wording, under which the computed SHA-256 stood for a file without the extension.
 
 A file is held, as an LFS object is, in an upload session opened by its SHA-256 before its first byte (R-HF-028, ADR-537); huggingface_hub
@@ -3555,8 +3555,7 @@ always passes the SHA-256, so every shard it sends carries the extension [V-code
 
 ### Q-HF-108 · A Xet upload's xorbs are held sessions of one group, removed by the shard that reads them
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-15,
-[ADR-541](../../decisions.md#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back)) —
+Status: **Decided by the development agent on 2026-12-14** ([ADR-541](../../decisions.md#adr-541--upload-sessions-of-one-group-count-once-and-a-session-can-be-found-by-its-binding-and-read-back)) —
 selected from the options below; it stands until the owner objects. It changes R-HF-030's first wording, under which the xorbs were removed
 when commits had linked every file.
 
@@ -3574,7 +3573,7 @@ another replica.
 
 ### Q-HF-109 · The Xet token's binding and the casUrl's session ID
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-15) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 R-HF-029 binds a Xet token to the Quader token it narrows (the read token's binding,
@@ -3592,7 +3591,7 @@ shares), and R-HF-030 answers 404 to another principal's request into a session,
 
 ### Q-HF-113 · The screen's Upload files drives the format's own write routes with an upload token
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-19) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 R-HF-037 asks for one commit of chosen files from the screen. The screen's other uploads send a client's publish to the format's routes
@@ -3609,7 +3608,7 @@ with the caller's upload token of five minutes (Q-ANS-140); a Hugging Face repos
 
 ### Q-HF-114 · A file above the Xet threshold stays out of a Bastion's reach until the Bastion serves Xet
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-19) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 H-3626: `huggingface_hub` reads a file above the threshold by Xet alone, and a Bastion reads no Xet token. The brief asked whether plain
@@ -3628,7 +3627,7 @@ the token and the reconstruction and verifies every xorb's grant; H-3626 is clos
 
 ### Q-HF-115 · A model's and a commit's URL answer 302 to its page and read nothing
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-19) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. It ends Q-HF-88's 404 of the pages.
 
 `hf upload` prints `<repo URL>/{org}/{name}/commit/{commit}` [V-code], and a person opens it in a browser.
@@ -3643,7 +3642,7 @@ objects. It ends Q-HF-88's 404 of the pages.
 
 ### Q-HF-116 · A stored file's download URL is its resolve URL by commit
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-19) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 The API built a file's `downloadUrl` as the protocol base and the stored path, `{id}/{commit}/{file}` (Q-HF-78), which no route matches;
@@ -3658,7 +3657,7 @@ a Bastion copies that URL's path into its `contentUrl`.
 **Choice:** (a). **Applied in the spec:** R-HF-037; [architecture.md](../architecture.md) R-ARCH-008.
 ### Q-HF-117 · Every commit is recorded as the publish of a version
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-46) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 A local model's commit is a version (R-HF-020), but `package.published` was written for the model's create alone.
@@ -3674,7 +3673,7 @@ beside its files' own events, so a busy model costs what a busy package of any o
 
 ### Q-HF-118 · A Bastion's ask for a xorb's source is answered with the stored file
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-45) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. Its entry in the decision log: [ADR-554](../../decisions.md#adr-554--the-format-contract-gains-a-bastions-ask-for-the-stored-file-a-volatile-answer-is-computed-from).
 
 | Option | What it means | For | Against |
@@ -3688,7 +3687,7 @@ spec:** R-HF-034, Q-HF-100.
 
 ### Q-HF-121 · A local or a virtual repository's download example names a model of the repository
 
-Status: **Decided by the development agent on 2026-12-14** (package RS-31) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 The download snippets named a model of the Hub (`Qwen/Qwen2.5-0.5B-Instruct`) for every class, which a local repository does not hold.
@@ -3704,7 +3703,7 @@ repository takes the local example too: its upload goes to its target, and the m
 
 ### Q-HF-122 · The model card's body is wiki content, and the format says so
 
-Status: **Decided by the development agent on 2026-12-14** (package RS-33) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 R-AUTHZ-034 and R-HF-018 call the card's body wiki content, and every surface that shows it asks the wiki (the README answer and
@@ -3722,7 +3721,7 @@ the fixture's `WikiSamples` of [conformance_test.go](../../../internal/formats/h
 
 ### Q-HF-123 · A Xet reconstruction starts its file's download whatever `downloadOnProbe` says
 
-Status: **Decided by the development agent on 2026-12-14** (package SW-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 A remote's file above the Xet threshold that is not stored is fetched only by the background download its reconstruction starts
@@ -3741,7 +3740,7 @@ It closes H-3625 for a remote that stores its files; one that passes them throug
 
 ### Q-HF-124 · A model ID is what the pinned client's `validate_repo_id` takes
 
-Status: **Decided by the development agent on 2026-12-14** (package SW-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 `ValidID` bounded an ID at 96 characters in all, so a model whose namespace and name were longer answered 404; `validate_repo_id` of
@@ -3757,7 +3756,7 @@ in `.git`.
 
 ### Q-HF-125 · A model without a card says so in the card's words
 
-Status: **Decided by the development agent on 2026-12-15** (package SW-45) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects.
 
 A commit whose card the server answers none for keeps its tab **Model card** (Q-UI-2156), and the tab Upstream heads a model without a
@@ -3773,7 +3772,7 @@ and of [upstream-docs.ts](../../../web/src/app/features/repositories/upstream/up
 
 ### Q-HF-126 · A deleted model's commits that hold no file follow the trashed files of their history
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects.
 
 A commit that holds no file (`create_repo`'s first commit, a commit that deletes every file) is a version without an item (Q-HF-92). The
@@ -3805,8 +3804,7 @@ while the trash can is off, leaves no file to restore by: its empty commits are 
 
 ### Q-HF-127 · A commit's body is read as it arrives, and each regular file is spooled once
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-3,
-[ADR-629](../../decisions.md#adr-629--a-format-reads-a-body-it-parses-as-it-arrives-held-to-the-upload-limit)) — selected from the options
+Status: **Decided by the development agent on 2026-12-15** ([ADR-629](../../decisions.md#adr-629--a-format-reads-a-body-it-parses-as-it-arrives-held-to-the-upload-limit)) — selected from the options
 below; it stands until the owner objects.
 
 The commit spooled its NDJSON body whole for the upload limit's 413, then spooled each regular file again from it: a file stood in the
@@ -3824,7 +3822,7 @@ spec:** R-HF-025, R-HF-038.
 
 ### Q-HF-128 · The removal of a model's last file takes its commits that hold no file
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-126) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects.
 
 `delete_repo` took a model's commits that hold no file beside the removal of its files (Q-HF-126). The screen removes a model by deleting
@@ -3858,7 +3856,7 @@ gives the hook nothing: `delete_repo` alone removes it.
 
 ### Q-HF-129 · A model's and a commit's URL redirect to the page on the web interface's origin
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-140) — it stands until the owner objects. It corrects
+Status: **Decided by the development agent on 2026-12-15** — it stands until the owner objects. It corrects
 Q-HF-115's address.
 
 Context: the redirect named `<response base URL>/projects/<project>/packages/huggingface/<org>/<name>`: without `/ui/`, which the router
@@ -3874,7 +3872,7 @@ answers `404`, and on a further endpoint the host of an endpoint that serves no 
 
 ### Q-HF-132 · A file's GET carries the Xet signals of its HEAD
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-50) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects.
 
 Context: R-HF-033, [bastion.md](../bastion.md) R-BAS-054, [H-3649](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb). Only the `HEAD` of `resolve` carried `X-Xet-Hash` and the token's
@@ -3897,7 +3895,7 @@ upstream (R-REPO-029, conformance check 24). **Applied in the spec:** R-HF-033; 
 
 ### Q-HF-134 · A remote that passes files through serves them over HTTP only
 
-Status: **Decided by the development agent on 2026-12-16** (package LO-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects.
 
 Context: [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-044, Q-REPO-595. Every route of a remote that answers a file asks
@@ -3916,7 +3914,7 @@ nothing and starts no download (Q-REPO-596), so its links would answer 503 until
 
 ### Q-HF-135 · The screen hashes a file in slices with a SHA-256 of its own
 
-Status: **Decided by the development agent on 2026-12-16** (package LO-16) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects.
 
 Context: R-HF-037, Q-HF-113. WebCrypto's `digest` takes the whole input at once, so the screen read a file by LFS whole into memory and left
@@ -3936,7 +3934,7 @@ in the spec:** R-HF-037; [api-and-ui.md](../api-and-ui.md) R-UI-012 and Q-UI-16 
 
 ### Q-HF-136 · The summary's default is the English "Upload files", whatever the reader's language
 
-Status: **Decided by the development agent on 2026-12-16** (package LO-16) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects.
 
 Context: R-HF-037. **Upload files** prefills the summary with `Upload files`, and the German screen showed it in English beside German
@@ -4134,7 +4132,7 @@ Status: **Decided by the development agent on 2026-12-19** — selected from the
 
 ### Q-HF-182 · A client's path reads as the document the request is decided on
 
-Status: **Decided by the development agent** on 2026-12-19 (package STORED-PATH-2) — it stands until the owner objects. Code: `StoredPath`
+Status: **Decided by the development agent** on 2026-12-19 — it stands until the owner objects. Code: `StoredPath`
 of [stored.go](../../../internal/formats/huggingface/stored.go). Tests: the format's kit, check 3 (`storedPlans`,
 [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-690); `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided`;
 `TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs` (unit); `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers` (integration).
@@ -4156,7 +4154,7 @@ also be refused, but a branch is what a client names most often. **Applied in th
 
 ### Q-HF-183 · A commit's name on the reader's today says "today" in lower case
 
-Status: **Decided by the development agent on 2026-12-19** (package TODAY-WORDS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Code: `commitParts` of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts); the crawler's `CommitOf` of
 [texts.go](../../../internal/bastion/gui/page/texts.go). Tests: `commit-name.spec.ts` (English and German, today and another day),
 `TestR_UI_272_TheCrawlerTextsMatchTheApplicationsGermanWords`, `TestR_UI_283_AModelsCommitIsNamedInTheCrawlerText`.
@@ -4181,7 +4179,7 @@ reader's day (api-and-ui.md Q-UI-2419). **Applied in the spec:** R-HF-014.
 
 ### Q-HF-184 · A name that comes in a body keeps the rules of a name in a URL; an upstream's listing does not have to
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-HF-1, SR-047 and SR-204 of the security review) — selected from
+Status: **Decided by the development agent on 2026-12-23** (SR-047 and SR-204 of the security review) — selected from
 the options below; it stands until the owner objects. Code: `validRefName` of [refs_write.go](../../../internal/formats/huggingface/refs_write.go),
 `ValidFilePath` and `ValidListedPath` of [names.go](../../../internal/formats/huggingface/names.go), `formats.CheckPath`. Tests:
 `TestR_HF_002_NamesAndRevisions`, `TestR_HF_026_ATagsNameAndMessageAreHeldToTheirRules`.
@@ -4202,7 +4200,7 @@ the pass goes on. A format package reaches the rule through `formats.CheckPath`,
 
 ### Q-HF-185 · A new name past 10,000 branches and tags is refused, and so is a restore
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-HF-1, SR-047 of the security review) — selected from the options
+Status: **Decided by the development agent on 2026-12-23** (SR-047 of the security review) — selected from the options
 below; it stands until the owner objects. Code: `checkNames` of [refs_write.go](../../../internal/formats/huggingface/refs_write.go),
 `giveNamesBack` of [repos.go](../../../internal/formats/huggingface/repos.go), `HuggingFaceCountLocalRefs` and
 `HuggingFaceLocalPackageNames` of [huggingface_local.sql](../../../internal/meta/postgres/queries/huggingface_local.sql). Tests:
@@ -4223,7 +4221,7 @@ the trash can's answer shows. **Applied in the spec:** R-HF-026, R-HF-036, R-HF-
 
 ### Q-HF-186 · A tag's message has at most 4 KiB, and the three texts hold no control characters
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-HF-1, SR-047 and SR-321 of the security review) — selected from
+Status: **Decided by the development agent on 2026-12-23** (SR-047 and SR-321 of the security review) — selected from
 the options below; it stands until the owner objects. Code: `maxTagMessage` and `plainText` of
 [refs_write.go](../../../internal/formats/huggingface/refs_write.go), `Header` of [commit.go](../../../internal/formats/huggingface/commit.go).
 Tests: `TestR_HF_026_ATagsNameAndMessageAreHeldToTheirRules`, `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`.
@@ -4243,7 +4241,7 @@ replaced: U+0000 failed the statement in the database after the files were taken
 
 ### Q-HF-187 · A batch gets the addresses of 100,000 parts and is written object by object
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-LFS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Code: `batch.plan`, `batch.write` and `maxBatchParts` of [lfs.go](../../../internal/formats/huggingface/lfs.go). Test:
 `TestR_HF_027_ABatchIsBoundedInItsPartsAndWrittenByObject`.
 
@@ -4274,7 +4272,7 @@ about 300 bytes):
 
 ### Q-HF-188 · An info's Xet members are left out of its text at each read
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-HFDOC-1, SR-012 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-24** (SR-012 of the security review) — selected from the
 options below; it stands until the owner objects. Code: `withoutXet` of
 [withoutxet.go](../../../internal/formats/huggingface/withoutxet.go).
 Tests: `TestR_HF_008_AnInfoKeepsItsTextWithoutXetHash`, `TestR_HF_008_AnInfoOfAMillionBytesOfNothingCostsOneCopy`.
@@ -4294,7 +4292,7 @@ had sorted keys before, so its `ETag` changes once. **Applied in the spec:** R-H
 
 ### Q-HF-189 · An upstream's document is counted before it is decoded, an info up to 1,000,000 values
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-HFDOC-1, SR-012 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-24** (SR-012 of the security review) — selected from the
 options below; it stands until the owner objects. Code: [upstream_doc.go](../../../internal/formats/huggingface/upstream_doc.go),
 `convertPage` and `walkPage` of [listing.go](../../../internal/formats/huggingface/listing.go). Tests:
 `TestR_HF_016_AnInfoOfTooManyValuesIsRefused`, `TestR_HF_016_AnEntryPastAListsBoundIsNotDecoded`,
@@ -4321,7 +4319,7 @@ read the ref and the date before it, charged as well.
 
 ### Q-HF-730 · A reconstruction names at most 16,384 xorbs
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-HFBOUNDS-1, SR-101 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** (SR-101 of the security review) — selected from the
 options below; it stands until the owner objects. Code: `reconstructedXorbs` and `xetReconstruction` of
 [xet_read.go](../../../internal/formats/huggingface/xet_read.go). Test: `TestR_HF_034_AReconstructionNamesABoundedNumberOfXorbs`.
 
@@ -4340,7 +4338,7 @@ the first term. **Applied in the spec:** R-HF-034, R-HF-038.
 
 ### Q-HF-731 · The folder deletions of a commit walk at most 100,000,000 files
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-HFBOUNDS-1, SR-104 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** (SR-104 of the security review) — selected from the
 options below; it stands until the owner objects. Code: `applyOps` and `maxFolderWalk` of
 [commit.go](../../../internal/formats/huggingface/commit.go). Test: `TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles`.
 
@@ -4357,7 +4355,7 @@ billion comparisons for a body of a few MiB.
 
 ### Q-HF-151 · A search page asks each kind for half of it
 
-Status: **Decided by the development agent on 2026-12-19** (package HFDS-4) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects.
 
 Context: a page holds at most the limit the catalogue asks for (`discover.MaxSearchHits`, the kit's check 22), and the Hub's cursor
@@ -4374,7 +4372,7 @@ resumes only after a whole page of its own [V: the `Link` of `api/models` and `a
 
 ### Q-HF-152 · A dataset's commands name it by its Hub ID and the kind `dataset`
 
-Status: **Decided by the development agent on 2026-12-19** (package HFDS-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Code: `hubId` and `hubKind` of [model-commit.ts](../../../web/src/app/views/packages/model-commit.ts), the templates of
 the kind `dataset` in [setup.go](../../../internal/formats/huggingface/setup.go). Tests: `TestR_HF_050_ADatasetsVersionIsInstalledByItsIDAndItsKind`,
 `version-command.spec.ts`, `clients.spec.ts`.
@@ -4422,7 +4420,7 @@ repository's counts for none ([Q-REPO-206370](../repositories-and-proxy.md#q-rep
 
 ### Q-HF-40760 · A tree longer than one page of a remote is answered in pages
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-HFTREEPAGES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. Code: [tree_pages.go](../../../internal/formats/huggingface/tree_pages.go), `tree` of
 [handlers.go](../../../internal/formats/huggingface/handlers.go). Tests: `TestR_HF_005_ATreeLongerThanAPageIsAnsweredInPagesARemoteReads`,
 `TestR_HF_005_TheChildrenOfAFolderArePagedByTheAnswersEntries`, `TestR_HF_005_ACursorQuaderDidNotWriteIsRefused` (unit).
@@ -4519,7 +4517,7 @@ sets `HF_HUB_DISABLE_XET=1`.
 
 ### Q-HF-732 · A commit is decided on every file it changes, and its listing is not filtered
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-HFCOMMIT-1, SR-272 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** (SR-272 of the security review) — selected from the
 options below; it stands until the owner objects. Code: `authorizeFiles` and `applyOps` of
 [commit.go](../../../internal/formats/huggingface/commit.go), `preupload` of
 [preupload.go](../../../internal/formats/huggingface/preupload.go). Test: `TestR_HF_025_ACommitIsDecidedOnEveryFileItChanges`.
@@ -4541,7 +4539,7 @@ made again where the branch moved meanwhile. **Applied in the spec:** R-HF-024, 
 
 ### Q-HF-3640 · A front matter is read up to 512 KiB and 100,000 nodes
 
-Status: **Decided by the development agent on 2026-12-25** (package GAP-49, which closed H-4304) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-25** (which closed H-4304) — selected from the options below; it
 stands until the owner objects. Code: `readCardFacts` of [card.go](../../../internal/formats/huggingface/card.go). Test:
 `TestR_HF_047_ADatasetOfManyConfigurationsShowsItsFacts`.
 
@@ -4560,7 +4558,7 @@ bound, 1 MiB, stays. **Applied in the spec:** R-HF-019, R-HF-047.
 
 ### Q-HF-2440 · A listing the cache dropped during a transfer is read again from the stored pages
 
-Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-HF-1, row SRF-HFLISTING-1) — selected from the options below;
+Status: **Decided by the development agent on 2026-12-25** (row SRF-HFLISTING-1) — selected from the options below;
 it stands until the owner objects. Code: `fillListing` of [inspect.go](../../../internal/formats/huggingface/inspect.go), `mergeStored` of
 [screens.go](../../../internal/formats/huggingface/screens.go). Tests: `TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified`,
 `TestR_HF_007_ADownloadOutlivesTheReplicasCaches`.
@@ -4580,7 +4578,7 @@ ran meanwhile) still refuses the fill as retryable, 502 `upstream_failed`. **App
 
 ### Q-HF-7510 · A former name is answered with a redirect to the current one
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-18a, which closed H-4303) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-26** (which closed H-4303) — selected from the options below; it
 stands until the owner objects. Code: [moved.go](../../../internal/formats/huggingface/moved.go), `metadataAnswer` of
 [metadata.go](../../../internal/proxy/metadata.go). Tests: `TestR_HF_002_WhichRedirectOfTheUpstreamMovesAName`,
 `TestR_HF_002_EveryReadRouteRedirectsAFormerName`, `TestR_HF_002_AFormerNameIsAnsweredWithTheCurrentOne`.
@@ -4608,7 +4606,7 @@ ID that would change with it. **Applied in the spec:** R-HF-002, R-HF-009, R-HF-
 
 ### Q-HF-25990 · A file whose Git hash shows a collision attack is refused
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-HFPATHSINFO-1, row SRF-HFGITHASH-1) — selected from the options
+Status: **Decided by the development agent on 2026-12-31** (row SRF-HFGITHASH-1) — selected from the options
 below; it stands until the owner objects. Code: `gitBlobOID` of [inspect.go](../../../internal/formats/huggingface/inspect.go), which both
 classes hash with. Test: `TestR_HF_007_AFileMadeForACollisionIsNotStored`.
 
@@ -4627,7 +4625,7 @@ R-HF-025.
 
 ### Q-HF-26000 · A former name's page says the stored current name, and a gated former name is redirected
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-HFMOVEDSHOWN-1, rows SRF-HFMOVEDREFS-1 and SRF-HFREFBIDI-1) —
+Status: **Decided by the development agent on 2026-12-31** (rows SRF-HFMOVEDREFS-1 and SRF-HFREFBIDI-1) —
 selected from the options below; it stands until the owner objects. Code: `storedMove` of
 [screens.go](../../../internal/formats/huggingface/screens.go), `redirectMoved` of [moved.go](../../../internal/formats/huggingface/moved.go),
 [package-moved.ts](../../../web/src/app/views/packages/package-moved.ts). Tests: `TestR_HF_014_APageNamesTheCurrentNameOfARenamedPackage`,

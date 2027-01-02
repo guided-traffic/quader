@@ -1896,7 +1896,7 @@ decided the same for the README it reads from an archive (R-COMPOSER-025).
 
 ### Q-PUB-50 · An archive's files are bounded by pub.dev's 256 MiB
 
-Status: **Decided by the development agent** on 2026-12-19 in building package PUB-4-FIX — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands
 until the owner objects. Built: `MaxUnpackedBytes` of [archive.go](../../../internal/formats/pub/archive/archive.go); test
 `TestR_PUB_004_TheFilesAreBounded`.
 
@@ -1959,7 +1959,7 @@ Context: R-PUB-019 let both act on the deploy target. pub has no request for eit
 
 ### Q-PUB-54 · Two clients, and a local repository is named at the dependency
 
-Status: **Decided by the development agent** on 2026-12-20 in building package PUB-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: [setup.go](../../../internal/formats/pub/setup.go).
 
 Context: R-PUB-001 named the clients `dart`, `flutter` and `curl`. Q-PUB-30 puts the repository as the default host first. A local
@@ -1977,7 +1977,7 @@ repository holds the team's packages alone: as `PUB_HOSTED_URL` it would leave e
 
 ### Q-PUB-55 · The setup's data names the token's variable
 
-Status: **Decided by the development agent** on 2026-12-20 in building package PUB-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `SetupData.TokenVariable` of [setup.go](../../../internal/formats/setup.go), set by
 [setup_snippets.go](../../../internal/api/v1/setup_snippets.go) in the credential mode `env`; kit check 8.
 
@@ -1996,7 +1996,7 @@ contract's comment of `SetupData` ([architecture.md](../architecture.md)).
 
 ### Q-PUB-56 · The CHANGELOG has its own tab, the license a fold, both as text
 
-Status: **Decided by the development agent** on 2026-12-20 in building package PUB-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: [kept-text.ts](../../../web/src/app/views/packages/kept-text.ts).
 
 Context: the version's page shows the archive's CHANGELOG and license (R-PUB-026), each kept up to 512 KiB (Q-PUB-34). The server renders
@@ -2012,7 +2012,7 @@ Markdown of a README alone, through the README operation; both texts come with t
 
 ### Q-PUB-57 · The browser reads the pubspec before it uploads
 
-Status: **Decided by the development agent** on 2026-12-20 in building package PUB-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until
 the owner objects. Built: `readPubspec` of [pub-api.ts](../../../web/src/app/api/pub-api.ts).
 
 Context: the deploy takes an archive at its own path only and names that path in its refusal (Q-PUB-15). The screen knows a file, not its
@@ -2028,7 +2028,7 @@ path; `pubspec.yaml` may stand anywhere in the gzipped tar.
 
 ### Q-PUB-59 · A remote does not store an archive a client would write through one of its links
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-TARLINK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: `refusedArchive` of [fill.go](../../../internal/formats/pub/fill.go).
 
 Context: the shared reader refuses such an archive
@@ -2047,7 +2047,7 @@ stores an archive Quader does not read as it came (Q-PUB-41, Q-PUB-44).
 
 ### Q-PUB-60 · A remote takes an archive as its path's version by pub's equality and records the listing's spelling
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-PUBVERSION-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects. Built: `InspectFill` of [fill.go](../../../internal/formats/pub/fill.go).
 
 Context: pub.dev lists a version in its canonical form and keeps the pubspec as published, so the archive of its
@@ -2088,7 +2088,7 @@ R-PUB-003, R-PUB-016.
 
 ### Q-PUB-61 · A local records a version in its canonical form; digits alone are a number
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-PUBLOCALVERSION-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands
 until the owner objects. Built: `recorded` of [routes.go](../../../internal/formats/pub/routes.go), `read` of
 [publish.go](../../../internal/formats/pub/publish.go), `number` of [version.go](../../../internal/formats/pub/pubver/version.go).
 
@@ -2145,7 +2145,7 @@ an install from the lock file succeed, also through a virtual, and the lock file
 
 ### Q-PUB-62 · A remote stores an archive only when Quader read it to its end
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-PUBWALK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: `Read` and `ErrPubspec` of [archive.go](../../../internal/formats/pub/archive/archive.go), `InspectFill` of
 [fill.go](../../../internal/formats/pub/fill.go).
 
@@ -2169,7 +2169,7 @@ R-PUB-016.
 
 ### Q-PUB-63 · A refusal of an upstream's archive is named as Quader's
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-PUBWALK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: `refusedArchive` of [fill.go](../../../internal/formats/pub/fill.go).
 
 Context: a failed download says whose failure it is, and a refusal of Quader's is never called the upstream's (R-UI-299). Q-PUB-59 gave the
@@ -2186,7 +2186,7 @@ sentence names the path and carries the reader's detail. **Applied in the spec:*
 
 ### Q-PUB-64 · The compression ratio of a package archive is the archive's, not a file's
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-PUBRATIO-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: `Stream` of the shared reader, for every format since
 [Q-ARCH-4300](../architecture.md#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format), in `Read` of
 [archive.go](../../../internal/formats/pub/archive/archive.go); test `TestR_PUB_004_TheRatioIsTheArchives`.
@@ -2218,7 +2218,7 @@ pub.dev, and the first from a local it was uploaded to [V-run, 2026-12-24]. **Ap
 
 ### Q-PUB-100 · A deploy through `/files/` is decided on its path before its body is taken
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-RAWDEPLOY-1, SR-310) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `RawDeploy` of [deploy.go](../../../internal/formats/pub/deploy.go).
@@ -2240,7 +2240,7 @@ at.
 
 ### Q-PUB-310 · A listed version whose pubspec names another is left out
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRI-PUBLISTING-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects. Built: `statesItself` of [rewrite.go](../../../internal/formats/pub/rewrite.go); test
 `TestR_PUB_014_AListedVersionsPubspecStatesThatVersion`.
 
@@ -2261,7 +2261,7 @@ Reading `syncfusion_flutter_charts`' 402 versions takes 8.6 ms instead of 3.4 ms
 
 ### Q-PUB-2380 · The version canon of pub is its canonical form
 
-Status: **Decided by the development agent** on 2026-12-26 (package SRF-PUBCANON-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-26 — selected from the options below; it stands until
 the owner objects. Built: `versionCanon` of [remote.go](../../../internal/formats/pub/remote.go), `asked` of
 [rewrite.go](../../../internal/formats/pub/rewrite.go), `Package` and `VersionProbe` of
 [catalogue.go](../../../internal/formats/pub/catalogue.go); tests `TestR_CUR_006_*` and `TestR_PUB_017_*` of `formats/pub`.
@@ -2368,7 +2368,7 @@ whatever the count. **Applied in the spec:** R-PUB-004, R-PUB-016.
 
 ### Q-PUB-29510 · An unread archive no listing names is the version of its path
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-PUBUNREAD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the
 owner objects. Built: `InspectFill`, `commitFill` and `putFilled` of [fill.go](../../../internal/formats/pub/fill.go), `OnItemsRemoved` of
 [delete.go](../../../internal/formats/pub/delete.go).
 
@@ -2388,7 +2388,7 @@ commit finds the other spelling held only since its inspection stays without a v
 
 ### Q-PUB-29520 · The time of the advisories moves when a record stops naming the package
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-PUBNAMEGONE-1) — selected from the options below. **Superseded by
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below. **Superseded by
 [Q-PUB-43620](#q-pub-43620--the-time-of-the-advisories-is-the-start-of-the-current-hour)**, which drops its table.
 
 Context: the sync replaces a record's affected entries and deletes a record its source no longer has. Nothing stored then names the
@@ -2407,7 +2407,7 @@ complete, the first one or the one after a restore, sets one time for every name
 
 ### Q-PUB-29530 · A key of a flow collection whose colon two readings place apart is refused
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-PUBYAMLFLOW-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. Built: `flowColon`, `opened` and `anchorName` of
 [internal/formats/pub/pubspec](../../../internal/formats/pub/pubspec/scanner.go); tests `TestR_PUB_004_ThePubspecAsDartReadsIt`,
 `TestR_PUB_004_TheScannersRulesReadThePartsOfANodeOnce`.
@@ -2427,7 +2427,7 @@ apart. How the documents were read: [the test data's README](../../../internal/f
 
 ### Q-PUB-43620 · The time of the advisories is the start of the current hour
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-PUBADVISORYRANGE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects. Built: `advisoriesOf` of [advisories.go](../../../internal/formats/pub/advisories.go),
 [00436](../../../internal/meta/postgres/migrations/00436_vuln_name_left_gone.sql); test
 `TestR_PUB_020_TheTimeIsTheHourWheneverThereIsAnAdvisory`. It supersedes Q-PUB-9490 and Q-PUB-29520.

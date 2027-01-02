@@ -108,8 +108,8 @@ stand-in repository that signed its registry with an RSA key of its own, served 
 ### R-HEX-001 · The Hex format and its descriptor
 Priority: **P2** · Covers: PKG-HEX-001
 
-Status: **Built in part** (2026-12-21, package HEX-6): the format `hex` with the class local, its descriptor with every fact known
-before a remote exists, [format.go](../../../internal/formats/hex/format.go), and `Yanker`, `ItemsCopier` and `ItemsRestorer` (package HEX-7);
+Status: **Built in part** (2026-12-21): the format `hex` with the class local, its descriptor with every fact known
+before a remote exists, [format.go](../../../internal/formats/hex/format.go), and `Yanker`, `ItemsCopier` and `ItemsRestorer`;
 package HEX-8: the class remote and its facts, [remote.go](../../../internal/formats/hex/remote.go); package HEX-11: the OSV ecosystem,
 `VersionLiner`, `DependencyRanges` and `Exposure`; package HEX-10: the class virtual, [virtual.go](../../../internal/formats/hex/virtual.go);
 kit `TestR_HEX_001_Conformance` of the three classes. The preset's connection test comes with HEX-9; package HEX-12: the clients Mix and
@@ -286,7 +286,7 @@ Acceptance criteria:
 ### R-HEX-006 · The repository's signing key and its public key
 Priority: **P2** · Covers: PKG-HEX-007, PKG-HEX-009
 
-Status: **Built in part** (2026-12-21, package HEX-1): a remote of a format that declares `SigningKeys.Remotes` gets its key at its creation,
+Status: **Built in part** (2026-12-21): a remote of a format that declares `SigningKeys.Remotes` gets its key at its creation,
 listed and rotated as a local's ([remote_test.go](../../../internal/repokeys/remote_test.go), ADR-835). 2026-12-21, package HEX-6: Hex's
 declaration of the kind `rsa` and the rotation `announce`, the local's resources signed with the primary key and `public_key`
 ([render.go](../../../internal/formats/hex/render.go), the data port's `PublicKey` and `SignRegistry`, which signs in the port and hands
@@ -323,7 +323,7 @@ Acceptance criteria:
 ### R-HEX-007 · Credentials and anonymous callers
 Priority: **P2** · Covers: PKG-HEX-013
 
-Status: **Built** (2026-12-21, package HEX-6): the scheme `bare` on every route and `hex` in `bareTokenFormats`; unit
+Status: **Built**: the scheme `bare` on every route and `hex` in `bareTokenFormats`; unit
 `TestR_BAS_019_*` (`bastion/engine`), integration `hexlocal`. A path that is no route declares no scheme, so a token sent without a scheme
 is no credential there and is refused with `401` and the challenge, a valid one too, as on Cargo's and RubyGems' paths (R-AUTH-001); a
 request without a credential, or with the token as `Bearer` or Basic, gets the `404`.
@@ -374,7 +374,7 @@ Acceptance criteria:
 ### R-HEX-009 · The installs file
 Priority: **P2** · Covers: PKG-HEX-005
 
-Status: **Built** (2026-12-21, packages HEX-6 and ANON-ROUTE): the route's constant answer in [routes.go](../../../internal/formats/hex/routes.go),
+Status: **Built**: the route's constant answer in [routes.go](../../../internal/formats/hex/routes.go),
 kit, integration `hexlocal`.
 
 `<repo>/installs/hex-1.x.csv` answers `200`, `text/csv`, an empty body with its `ETag`, to every caller (Q-HEX-19): Mix reads it without a
@@ -395,7 +395,7 @@ Acceptance criteria:
 ### R-HEX-010 · Publishing with `mix hex.publish`
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package HEX-6): [publish.go](../../../internal/formats/hex/publish.go), [hooks.go](../../../internal/formats/hex/hooks.go); unit `TestR_HEX_010_*`, kit,
+Status: **Built**: [publish.go](../../../internal/formats/hex/publish.go), [hooks.go](../../../internal/formats/hex/hooks.go); unit `TestR_HEX_010_*`, kit,
 integration `hexlocal`. `deploy` is checked on the release once the body is read (the coarse check before it, Q-HEX-60).
 
 - **`POST <api>/packages/<name>/releases`** (Q-HEX-11) by a holder of `deploy` on the name (R-AUTHZ-005): the body is spooled within
@@ -423,7 +423,7 @@ Acceptance criteria:
 ### R-HEX-011 · Deploying a tarball by its path or on the screen
 Priority: **P2** · Covers: PKG-HEX-014
 
-Status: **Built** (2026-12-21, package HEX-6): the `RawDeployer` and the `ScreenPublisher`'s declaration, [deploy.go](../../../internal/formats/hex/deploy.go),
+Status: **Built**: the `RawDeployer` and the `ScreenPublisher`'s declaration, [deploy.go](../../../internal/formats/hex/deploy.go),
 integration `hexlocal`; through a virtual (HEX-10), integration `hexvirtual`. 2026-12-22, package HEX-12: **Upload package**
 ([hex-upload-dialog.ts](../../../web/src/app/features/repositories/content/hex-upload-dialog.ts), [hex-api.ts](../../../web/src/app/api/hex-api.ts),
 Q-HEX-126), web unit tests, render `repository-hex-upload`.
@@ -440,7 +440,7 @@ Acceptance criteria:
 ### R-HEX-012 · The registry rendered from rows
 Priority: **P2** · Covers: PKG-HEX-015
 
-Status: **Built** (2026-12-21, package HEX-6): the table `hex_releases` (migration `00332_hex.sql`), the data port
+Status: **Built**: the table `hex_releases` (migration `00332_hex.sql`), the data port
 [store.go](../../../internal/formatdata/hex/store.go), [render.go](../../../internal/formats/hex/render.go); unit `TestR_HEX_012_*`, kit, integration `hexlocal`.
 2026-12-21, package HEX-CACHE: a resource signed once per input and kept in the replica's rendition cache (`writeSigned` of
 [render.go](../../../internal/formats/hex/render.go), Q-HEX-117 to Q-HEX-119); unit `TestR_HEX_012_AResourceIsSignedOncePerInput`,
@@ -482,7 +482,7 @@ Acceptance criteria:
 ### R-HEX-013 · Documentation tarballs
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package HEX-7) for the class local: [docs.go](../../../internal/formats/hex/docs.go), the reader
+Status: **Built** for the class local: [docs.go](../../../internal/formats/hex/docs.go), the reader
 [tarball/docs.go](../../../internal/formats/hex/tarball/docs.go); unit `TestR_HEX_013_*`, kit, integration
 `TestR_HEX_013_ADocumentationIsPublishedServedReplacedAndDeleted` ([docs_test.go](../../../test/integration/hexlocal/docs_test.go)); a remote's documentation
 is R-HEX-017's (HEX-8). Package HEX-12: **Documentation** on the release's page with its download.
@@ -520,7 +520,7 @@ Acceptance criteria:
 ### R-HEX-014 · Revert, retirement, removal and copies
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package HEX-7) for the class local: [revert.go](../../../internal/formats/hex/revert.go), [retire.go](../../../internal/formats/hex/retire.go),
+Status: **Built** for the class local: [revert.go](../../../internal/formats/hex/revert.go), [retire.go](../../../internal/formats/hex/retire.go),
 [copy.go](../../../internal/formats/hex/copy.go), migration `00339_hex_retirement_message.sql`; unit `TestR_HEX_014_*`, kit, integration
 `TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy` ([retire_test.go](../../../test/integration/hexlocal/retire_test.go)); a remote's retirement (HEX-8), integration `hexremote`;
 a virtual's operations (HEX-10), integration `hexvirtual`.
@@ -561,7 +561,7 @@ Acceptance criteria:
 ### R-HEX-015 · The package's information and the caller
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, packages HEX-7, HEX-8 and HEX-10) for every class: [info.go](../../../internal/formats/hex/info.go); unit `TestR_HEX_015_*`, kit, integration
+Status: **Built** for every class: [info.go](../../../internal/formats/hex/info.go); unit `TestR_HEX_015_*`, kit, integration
 `TestR_HEX_014_R_HEX_015_RetirementRevertInformationAndCopy`. A virtual's is of what its members hold
 ([Q-HEX-103](#q-hex-103--the-packages-information-of-a-virtual-is-of-what-its-members-hold)).
 
@@ -660,7 +660,7 @@ Acceptance criteria:
 ### R-HEX-017 · Remote: tarballs held to the outer checksum
 Priority: **P2** · Covers: PKG-HEX-016
 
-Status: **Built** (2026-12-21, package HEX-8; the replaced release, package HEX-REPLACE): [fill.go](../../../internal/formats/hex/fill.go),
+Status: **Built** (2026-12-21, package HEX-8; the replaced release): [fill.go](../../../internal/formats/hex/fill.go),
 [remote.go](../../../internal/formats/hex/remote.go) (`BeforeArtifact`, `ProbeContent`, `replaceHeld`); unit `TestR_HEX_017_*`,
 `TestR_REPO_065_WhatAProbeOfHexIs`, kit, integration `hexremote`.
 
@@ -744,7 +744,7 @@ Acceptance criteria:
 ### R-HEX-019 · Virtual: one registry over the members
 Priority: **P2** · Covers: PKG-HEX-017
 
-Status: **Built** (2026-12-21, package HEX-10): [virtual.go](../../../internal/formats/hex/virtual.go) with the statement `HexWithheld` of
+Status: **Built**: [virtual.go](../../../internal/formats/hex/virtual.go) with the statement `HexWithheld` of
 [hex.sql](../../../internal/meta/postgres/queries/hex.sql); unit `TestR_HEX_019_*` and
 `TestR_REPO_065_WhatAProbeOfHexIsThroughAVirtualRepository` ([virtual_test.go](../../../internal/formats/hex/virtual_test.go)), kit check 35,
 integration `TestR_HEX_019_And_R_HEX_020_OneRegistryOverALocalAndARemote`
@@ -799,7 +799,7 @@ Acceptance criteria:
 ### R-HEX-020 · Virtual: publishes go to the deploy target
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package HEX-10): `writeTarget` of [virtual.go](../../../internal/formats/hex/virtual.go); unit `TestR_HEX_020_*`,
+Status: **Built**: `writeTarget` of [virtual.go](../../../internal/formats/hex/virtual.go); unit `TestR_HEX_020_*`,
 integration `hexvirtual`; the creation form's class **Virtual** with **Members** and **Deployment target**, render `new-hex-virtual`.
 
 Every `POST`, `DELETE` and deploy of R-HEX-010, R-HEX-011, R-HEX-013 and R-HEX-014 to a virtual goes to its deploy target (R-REPO-021,
@@ -819,7 +819,7 @@ Acceptance criteria:
 ### R-HEX-021 · The clients
 Priority: **P2** · Covers: PKG-HEX-012
 
-Status: **Built** (package HEX-13): the set `hex` runs Mix and rebar3 against Quader ([hex_test.go](../../../test/e2e/hex_test.go)).
+Status: **Built**: the set `hex` runs Mix and rebar3 against Quader ([hex_test.go](../../../test/e2e/hex_test.go)).
 
 - **Mix with the Hex client 2.8.0** on Elixir 1.20.5 and Erlang/OTP 29.2 (Q-HEX-30): `mix deps.get`, `mix deps.update`, `mix hex.outdated`,
   `mix hex.audit`, `mix hex.publish` (package and docs), `mix hex.retire`, `mix hex.publish --revert`, `mix hex.info`, `mix hex.docs fetch`.
@@ -837,7 +837,7 @@ Acceptance criteria:
 ### R-HEX-022 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-HEX-010, PKG-HEX-011, PKG-HEX-013
 
-Status: **Built** (2026-12-22, package HEX-12): [setup.go](../../../internal/formats/hex/setup.go), the guide
+Status: **Built**: [setup.go](../../../internal/formats/hex/setup.go), the guide
 [guide.go](../../../internal/formats/hex/guide.go) and [guide/](../../../internal/formats/hex/guide/), the key's text from the API
 ([setup_public_key.go](../../../internal/api/v1/setup_public_key.go), Q-HEX-122); unit `TestR_HEX_022_*`; renders `setup-hex-*`. The e2e
 cases are HEX-13's; the set `hex` runs every line, `curl` included, since HEX-14.
@@ -918,7 +918,7 @@ Acceptance criteria:
 ### R-HEX-024 · Advisories, dependencies, cleanup, quotas, malware; no runtime
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, packages HEX-11 and HEX-10) for every class: [advisories.go](../../../internal/formats/hex/advisories.go),
+Status: **Built** for every class: [advisories.go](../../../internal/formats/hex/advisories.go),
 [dependencies.go](../../../internal/formats/hex/dependencies.go), [cleanup.go](../../../internal/formats/hex/cleanup.go),
 [view.go](../../../internal/formats/hex/view.go), [facts.go](../../../internal/formatdata/hex/facts.go) and the source `EEF-` of
 [source.go](../../../internal/vuln/advisory/source.go); unit `TestR_HEX_024_*`, kit, integration
@@ -982,7 +982,7 @@ Acceptance criteria:
 ### R-HEX-025 · Endpoint exposure and permissions by package
 Priority: **P2** · Covers: PKG-HEX-018
 
-Status: **Built** (2026-12-21, packages HEX-11 and HEX-10) for every class: [exposure.go](../../../internal/formats/hex/exposure.go),
+Status: **Built** for every class: [exposure.go](../../../internal/formats/hex/exposure.go),
 [auth.go](../../../internal/formats/hex/auth.go); unit `TestR_HEX_025_ARemoteServesWhatTheRuleAndThePermissionAdmit`, kit, integration `TestR_HEX_024_R_HEX_025_AdvisoriesFactsDependentsAndAnEndpoint` (the endpoint)
 and `TestR_HEX_006_To_R_HEX_012_ALocalRepository` (the permission); over a virtual, kit check 35 and integration `hexvirtual`.
 
@@ -1003,7 +1003,7 @@ Acceptance criteria:
 ### R-HEX-026 · Signatures and the Bastion
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package HEX-6): the signature declaration ([signatures.go](../../../internal/formats/hex/signatures.go)) and the Bastion facts
+Status: **Built**: the signature declaration ([signatures.go](../../../internal/formats/hex/signatures.go)) and the Bastion facts
 ([bastion.go](../../../internal/formats/hex/bastion.go)), kit. A tarball's route declares that Mix and rebar3 check it against the outer checksum, so a signed link of the object store may
 serve it (R-STOR-071, Q-HEX-57; package HEX-14, kit check 20 and the set `hex`); documentation's route declares nothing.
 
@@ -1605,7 +1605,7 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 
 ### Q-HEX-40 · `metadata.config` is read as hex_core's lexer reads it, not as Erlang's
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-2 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [lex.go](../../../internal/formats/hex/erlterm/lex.go), [parse.go](../../../internal/formats/hex/erlterm/parse.go).
 
 Context: Mix's Hex and rebar3 read `metadata.config` with hex_core's lexer `safe_erl_term` and `erl_parse:parse_term/1`, after decoding
@@ -1622,7 +1622,7 @@ it; Erlang's own `erl_scan` reads all of them otherwise.
 
 ### Q-HEX-41 · The term reader refuses a key twice, an integer outside int64 and a segment type other than `utf8`; atoms are text
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-2 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [erlterm.go](../../../internal/formats/hex/erlterm/erlterm.go), [parse.go](../../../internal/formats/hex/erlterm/parse.go).
 
 Context: hex_core takes the last value of a key written twice, in the file and in a map, reads integers of any size and every segment
@@ -1638,7 +1638,7 @@ binary keys once each, small integers, `/utf8` alone, and no atom but `true`, `f
 
 ### Q-HEX-42 · The term decoder reads what Hex's clients write: tuples, charlists, Latin-1 atoms, atoms of 255 characters
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-2 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [decode.go](../../../internal/formats/hex/etf/decode.go).
 
 Context: R-HEX-008 named maps, lists, binaries, small integers, booleans and atoms of at most 255 bytes. `term_to_binary/1` writes a list
@@ -1654,7 +1654,7 @@ OTP 26 every Latin-1 atom as `ATOM_EXT` [V-run, `etf/testdata/accepted.txt`].
 
 ### Q-HEX-44 · Registry messages are read on `protowire`: unknown fields kept, a field twice refused
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [wire.go](../../../internal/formats/hex/registry/wire.go), [messages.go](../../../internal/formats/hex/registry/messages.go).
 
 Context: the messages are proto2 (hex_core 0.22.0's `proto/hex_pb_*.proto`, commit `e15d3a2e3ad6`); hex.pm added `published_at` and the
@@ -1673,7 +1673,7 @@ Verified: hex.pm's `packages/jason`, `names` and `versions` are read and written
 
 ### Q-HEX-45 · Key lists checked as hex_core 0.22.0 checks them; the caller keeps them
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [keylists.go](../../../internal/formats/hex/registry/keylists.go), [freshness.go](../../../internal/formats/hex/registry/freshness.go).
 
 Context: the specifications' `registry-signing-keys.md` gives a client's checks as procedures; hex_core 0.22.0's `hex_registry.erl`
@@ -1692,7 +1692,7 @@ Verified: hex.pm's lists and a repository hex_core signed pass the unit tests; h
 
 ### Q-HEX-46 · A registry file's bounds: 16 MiB, 16 signatures, 2,000,000 fields
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [registry.go](../../../internal/formats/hex/registry/registry.go).
 
 Context: a file is decompressed and its `Signed` decoded before any signature is checked. hex_core bounds the decompressed file at
@@ -1711,7 +1711,7 @@ the file ([Q-HEX-170](#q-hex-170--a-read-of-a-registry-file-charges-what-it-unpa
 
 ### Q-HEX-47 · The leaf also writes a repository with root keys
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [build.go](../../../internal/formats/hex/registry/build.go).
 
 Context: Quader's repositories sign with one RSA key (Q-HEX-3). The stub of an upstream like hex.pm (Q-HEX-39) and the unit tests need
@@ -1726,7 +1726,7 @@ key lists, files signed by signing keys and freshness headers.
 
 ### Q-HEX-50 · A release's version is hex.pm's: no build metadata, a pre-release of at most 64 bytes
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [version.go](../../../internal/formats/hex/hexver/version.go) (`CheckRelease`).
 
 Context: Elixir's `Version` reads build metadata and ignores it in the order, so `1.0.0+a` and `1.0.0+b` compare equal. Hex 2.8.0's
@@ -1743,7 +1743,7 @@ and a pre-release over 64 bytes [V-doc `lib/hexpm/ecto/version.ex`]. None of hex
 
 ### Q-HEX-51 · A requirement is what Hex's client reads: no `!=` and `!`, at most 255 bytes
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [requirement.go](../../../internal/formats/hex/hexver/requirement.go) (`ParseRequirement`).
 
 Context: Elixir 1.20.5 reads `!=` and `!` with a deprecation warning. Hex 2.8.0's requirement reader (hex_solver 0.3.2) knows neither,
@@ -1758,7 +1758,7 @@ and hex.pm refuses `!=` and a requirement over 255 bytes [V-doc]. The spec had n
 
 ### Q-HEX-52 · A publish refuses hex.pm's reserved names
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects; it changes Q-HEX-15's "without its reserved names". Built: [name.go](../../../internal/formats/hex/hexver/name.go)
 (`CheckNewName`, `Reserved`).
 
@@ -1776,7 +1776,7 @@ client's build; one named `con` or `lpt1` cannot be checked out on Windows.
 
 ### Q-HEX-53 · A route and a remote read hex.pm's older names
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [name.go](../../../internal/formats/hex/hexver/name.go) (`ValidLegacyName`).
 
 Context: 17 of hex.pm's 23,947 names were published under an older rule and fail today's: upper-case letters (`addressBook`,
@@ -1792,7 +1792,7 @@ Context: 17 of hex.pm's 23,947 names were published under an older rule and fail
 
 ### Q-HEX-54 · `contents.tar.gz` held to the client's extraction; `CHECKSUM` of either case
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [contents.go](../../../internal/formats/hex/tarball/contents.go), [tarball.go](../../../internal/formats/hex/tarball/tarball.go).
 
 Context: hex_core 0.22.0 (commit `e15d3a2e3ad6`) unpacks `contents.tar.gz` with its `hex_erl_tar`: it strips a leading `/`, refuses a
@@ -1810,7 +1810,7 @@ links. It decodes `CHECKSUM` with `binary:decode_hex/1`, which takes either case
 
 ### Q-HEX-55 · The README is the root's `README`, Markdown first, cut at 64 KiB
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [contents.go](../../../internal/formats/hex/tarball/contents.go) (`readmeRank`).
 
 Context: Hex has no README field; Hex 2.8.0 packs `README*` and `readme*` of the root by default (`Hex.Package.default_files/0`, tag
@@ -1826,7 +1826,7 @@ Context: Hex has no README field; Hex 2.8.0 packs `README*` and `readme*` of the
 
 ### Q-HEX-56 · The installs file follows the repository's read rule
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below. **Superseded**
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below. **Superseded**
 on 2026-12-21 by [Q-HEX-113](#q-hex-113--the-installs-file-is-the-routes-constant-answer), which chose (c): the file answers every caller
 again, before the repository is looked up.
 
@@ -1844,7 +1844,7 @@ callers of a private repository would tell the two apart.
 
 ### Q-HEX-57 · A tarball's route declares a client digest once Mix and rebar3 show the check
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [routes.go](../../../internal/formats/hex/routes.go) `tarballClientDigest` (HEX-14).
 
 Context: a route that declares that every client checks a digest may hand a download to a signed link of the object store (R-STOR-070).
@@ -1879,7 +1879,7 @@ lowers `minSize` moves the small ones too.
 
 ### Q-HEX-58 · The API's reads are Volatile
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [routes.go](../../../internal/formats/hex/routes.go).
 
 Context: R-HEX-002's table called `api/packages/<name>` and `api/users/me` Computed; R-HEX-026 says every `api/` route is Volatile.
@@ -1893,7 +1893,7 @@ Context: R-HEX-002's table called `api/packages/<name>` and `api/users/me` Compu
 
 ### Q-HEX-59 · A release the malware gate holds is one found infected and not released
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: the queries `HexListed` and `HexPackageReleases` of
 [hex.sql](../../../internal/meta/postgres/queries/hex.sql).
 
@@ -1909,7 +1909,7 @@ it is asked (R-MAL-013).
 
 ### Q-HEX-60 · A publish checks `deploy` on the release once its body is read
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [publish.go](../../../internal/formats/hex/publish.go).
 
 Context: the release's name and version are in the tarball; a grant may name a package or a path. The dispatcher's coarse check runs
@@ -1924,7 +1924,7 @@ before the body is read (R-HEX-010).
 
 ### Q-HEX-61 · Documentation is replaced with `deploy` alone and asked for again at each use
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [docs.go](../../../internal/formats/hex/docs.go).
 
 Context: `mix hex.publish docs` sends the documentation of a published release again. The item store takes `delete` for a write over a
@@ -1940,7 +1940,7 @@ stored file; a tarball is immutable to every cache (Q-HEX-12).
 
 ### Q-HEX-62 · A retirement and the platform's yank are one state with one text
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [retire.go](../../../internal/formats/hex/retire.go).
 
 Context: Hex's retirement is a reason of five and a message of at most 140 characters; the platform's yank (R-API-085) is one text of at most
@@ -1958,7 +1958,7 @@ release still installs, so the sentence of a yank would be wrong. Migration `003
 
 ### Q-HEX-63 · A documentation's publish names the release's page in `Location`
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [docs.go](../../../internal/formats/hex/docs.go).
 
 Context: After `POST …/docs` Mix 2.8.0 prints "Docs will soon be available at" and, for an API that is not hex.pm's, the answer's
@@ -1973,7 +1973,7 @@ Context: After `POST …/docs` Mix 2.8.0 prints "Docs will soon be available at"
 
 ### Q-HEX-64 · One release's information is served too
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [info.go](../../../internal/formats/hex/info.go).
 
 Context: `mix hex.info <name> <version>` reads `GET api/packages/<name>/releases/<version>` [V-doc `hex.info.ex`], and every `url` a publish and
@@ -1988,7 +1988,7 @@ the package's information name is that address. The plan listed the package's re
 
 ### Q-HEX-65 · A retirement without a message is taken, and retiring twice sets the newer one
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [retire.go](../../../internal/formats/hex/retire.go).
 
 Context: hex.pm takes an empty message, refuses one or two characters and more than 140, and overwrites an earlier retirement [V-doc
@@ -2003,7 +2003,7 @@ Context: hex.pm takes an empty message, refuses one or two characters and more t
 
 ### Q-HEX-66 · Documentation is read by who reads the package
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [docs.go](../../../internal/formats/hex/docs.go).
 
 Context: A repository may have a lower level for its wiki than for its artifacts (R-AUTHZ-034), a format's choice (`Facts.Wiki`). A wiki route
@@ -2018,7 +2018,7 @@ is a `Metadata` or `Computed` read; the documentation tarball is a stored file, 
 
 ### Q-HEX-67 · Documentation follows its release and is never served without it
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [hooks.go](../../../internal/formats/hex/hooks.go).
 
 Context: The documentation is an item of its own in the trash can. Its release may be gone when somebody restores it alone.
@@ -2032,7 +2032,7 @@ Context: The documentation is an item of its own in the trash can. Its release m
 
 ### Q-HEX-68 · `users/me` names a caller as the platform does
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [info.go](../../../internal/formats/hex/info.go).
 
 Context: `mix hex.publish` prints the username and, without organizations, publishes for the caller [V-doc]. A service account and a CI identity
@@ -2048,7 +2048,7 @@ may have a user's name.
 
 ### Q-HEX-70 · The freshness stands as a line before the stored package
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `AcceptResponse` of [remote.go](../../../internal/formats/hex/remote.go), `splitFreshness` of
 [verify.go](../../../internal/formats/hex/verify.go).
 
@@ -2064,7 +2064,7 @@ Context: a package is checked with its `x-hex-freshness` header, and the engine'
 
 ### Q-HEX-71 · A package and the key lists are fresh for 600 s, and no request is conditional
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `remoteMetadataTTL`, `remoteNotFoundTTL` of [remote.go](../../../internal/formats/hex/remote.go).
 
 Context: hex.pm names `max-age=3600` and a freshness of about 23 hours for a package [V-live 2026-12-21]. A `304` carries no file to
@@ -2081,7 +2081,7 @@ check the header's hash of.
 
 ### Q-HEX-72 · A remote needs a key; the root keys win over the public key; the threshold is two, or one for a single key
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [settings.go](../../../internal/formats/hex/settings.go),
 [validate_hex.go](../../../internal/repository/validate_hex.go), `RootKeysOf` of [keylists.go](../../../internal/formats/hex/registry/keylists.go).
 
@@ -2097,7 +2097,7 @@ Context: `hex.upstreamRootKeys` and `hex.upstreamPublicKey` are two ways to trus
 
 ### Q-HEX-73 · A tarball the upstream published is read as the client reads it, not as a publish
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `ReadPublished` of [tarball.go](../../../internal/formats/hex/tarball/tarball.go).
 
 Context: the publish's reader refused 11 of the 85 tarballs of H-4601's measurement: eight name no `name` in `metadata.config`, two hold
@@ -2114,7 +2114,7 @@ Context: the publish's reader refused 11 of the 85 tarballs of H-4601's measurem
 ### Q-HEX-74 · The upstream's replacement of a held release wins; the held tarball goes
 
 Status: **Decided by the owner on 2026-12-21**: "Option C", the third of the options he was shown (leave it; leave it and show it; take
-the new file by itself). It replaces option (a), which the development agent had chosen in building package HEX-8. Built:
+the new file by itself). It replaces option (a), which the development agent had chosen. Built:
 [Q-HEX-108](#q-hex-108--a-replacement-is-taken-in-the-fill-of-the-package-through-the-item-store).
 
 Context: hex.pm lets a publisher replace a release within an hour; the remote may hold the first tarball by then.
@@ -2130,7 +2130,7 @@ explains it to an administrator (Q-HEX-112). **Applied in the spec:** R-HEX-016,
 
 ### Q-HEX-75 · One code `hex_upstream_unverified` for every failed check, with a sentence per check
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `CodeHexUpstreamUnverified` of [codes.go](../../../internal/errs/codes.go), [verify.go](../../../internal/formats/hex/verify.go).
 
 Context: a signature, a freshness, a name, a repository or a key list may fail; R-UI-299 wants the reason in one sentence.
@@ -2144,7 +2144,7 @@ Context: a signature, a freshness, a name, a repository or a key list may fail; 
 
 ### Q-HEX-76 · A release Quader cannot list is left out, the package is not refused
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `upstreamRelease` of [verify.go](../../../internal/formats/hex/verify.go).
 
 Context: a verified package may hold a release with a version Elixir does not read, a checksum that is no SHA-256 or a dependency whose
@@ -2159,7 +2159,7 @@ name or texts are none.
 
 ### Q-HEX-80 · A range is read by the order alone, as Mix's solver reads it
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-11 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [exposure.go](../../../internal/formats/hex/exposure.go),
 [dependencies.go](../../../internal/formats/hex/dependencies.go); unit `TestR_HEX_024_*`, kit.
 
@@ -2190,7 +2190,7 @@ Mix 1.20.5, Hex 2.8.0 and OTP 29.2 against signed static repositories, 2026-12-2
 
 ### Q-HEX-81 · A record's version without its patch is read with zeros
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-11 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `AdvisoryVersion` of [advisories.go](../../../internal/formats/hex/advisories.go); unit `TestR_HEX_024_*`.
 
 Context: One of the 556 records of `Hex/all.zip` (`GHSA-h3gh-978r-747w`, 2026-12-21) has the events `3.0` and `5.0`, which Elixir does not read.
@@ -2204,7 +2204,7 @@ Context: One of the 556 records of `Hex/all.zip` (`GHSA-h3gh-978r-747w`, 2026-12
 
 ### Q-HEX-82 · An `EEF-` record names the Erlang Ecosystem Foundation's CNA, CC-BY 4.0
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-11 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [source.go](../../../internal/vuln/advisory/source.go); unit `TestR_VULN_003_SourceOf`.
 
 Context: 430 of the 556 records are the foundation's (`EEF-CVE-…`). osv.dev's list of its data sources and cna.erlef.org both state CC-BY 4.0
@@ -2220,7 +2220,7 @@ Context: 430 of the 556 records are the foundation's (`EEF-CVE-…`). osv.dev's 
 
 ### Q-HEX-83 · The records of one CVE are one advisory of the registry
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-11 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `groupAdvisories` of [advisories.go](../../../internal/formats/hex/advisories.go); unit `TestR_HEX_024_*`.
 
 Context: The foundation and GitHub both publish a record of most CVEs. hex.pm lists both; Quader's report counts one finding per canonical
@@ -2236,7 +2236,7 @@ identifier (R-VULN-006).
 
 ### Q-HEX-90 · The connection test has two stages of its own, the keys and the package list
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [probe_hint.go](../../../internal/formats/hex/probe_hint.go); unit
 `TestR_HEX_018_TheConnectionTestChecksNamesWithTheKeysOfTheForm`.
 
@@ -2254,7 +2254,7 @@ refused by the remote's fetch, not by the test. **Applied in the spec:** R-HEX-0
 
 ### Q-HEX-91 · The search runs in Quader over the upstream's `names`, kept for the catalogue's period
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `Search` of [catalogue.go](../../../internal/formats/hex/catalogue.go); unit
 `TestR_HEX_018_TheSearchReadsTheUpstreamsVerifiedNames`.
 
@@ -2274,7 +2274,7 @@ spec:** R-HEX-018.
 
 ### Q-HEX-92 · A mirror lists by the upstream's `names`, stored as every registry file, and stores tarballs only
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: [mirror.go](../../../internal/formats/hex/mirror.go); unit
 `TestR_HEX_018_AMirrorListsTheUpstreamsVerifiedNames`, `TestR_HEX_018_AMirrorsPlanIsAPackagesTarballs`.
 
@@ -2292,7 +2292,7 @@ for many. A retired release is planned, as Mix still installs it. **Applied in t
 
 ### Q-HEX-100 · A virtual merges in the format's handlers, from rows at each request
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-10 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
 
 Context: the core can merge a path itself (`Strategy` with `Merge`, R-REPO-020) and caches the merged document by the members' revisions;
 CRAN's, Conda's and deb's virtuals merge in their own handlers. A remote's reader fetches two key lists before the `Package` (R-HEX-016).
@@ -2306,7 +2306,7 @@ CRAN's, Conda's and deb's virtuals merge in their own handlers. A remote's reade
 
 ### Q-HEX-101 · The member of a version is the one the resolution of its tarball picks
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-10 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
 
 Context: Q-HEX-28 says "the first member that holds a version". The raw path `/files/<p>/<virtual>/tarballs/…` is resolved by the core in
 R-REPO-019's tiers. A `mix.lock` names one checksum, so every path must give one member's bytes.
@@ -2320,7 +2320,7 @@ R-REPO-019's tiers. A `mix.lock` names one checksum, so every path must give one
 
 ### Q-HEX-102 · The unknown fields of a merged `Package` are the first contributing remote's
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-10 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
 
 Context: a remote passes a `Package`'s fields Quader does not know (Q-HEX-44). A release's unknown fields travel with the release. The
 package's own could come from several remotes, and protobuf reads a repeated singular field as its last value.
@@ -2335,7 +2335,7 @@ package's own could come from several remotes, and protobuf reads a repeated sin
 
 ### Q-HEX-103 · The package's information of a virtual is of what its members hold
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-10 — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects.
 
 Context: `mix hex.info` and `mix hex.publish` read `api/packages/<name>`; the publish takes a `404` as a package that does not exist yet. A
 remote answers it of the releases it holds, whose metadata its tarballs brought (R-HEX-015).
@@ -2349,7 +2349,7 @@ remote answers it of the releases it holds, whose metadata its tarballs brought 
 
 ### Q-HEX-108 · A replacement is taken in the fill of the package, through the item store
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-REPLACE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `replaceHeld` of [remote.go](../../../internal/formats/hex/remote.go), `HexHeldReplaced` of
 [hex_remote.sql](../../../internal/meta/postgres/queries/hex_remote.sql), `FillEvent.DropFiles` of the contract.
 
@@ -2367,7 +2367,7 @@ R-HEX-016, R-HEX-017.
 
 ### Q-HEX-109 · Documentation goes with its replaced release; replaced alone, it is not followed
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-REPLACE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: the cascade of `OnItemsRemoved` of [hooks.go](../../../internal/formats/hex/hooks.go).
 
 Context: hex.pm replaces a release's documentation on its own at any time (Q-HEX-61). The verified `Package` names no checksum of it.
@@ -2382,8 +2382,7 @@ Context: hex.pm replaces a release's documentation on its own at any time (Q-HEX
 ### Q-HEX-110 · A change of the keys drops what they checked, in the update; a fill checked with the old ones is refused
 
 Status: **Decided by the owner on 2026-12-21**: "Neuer Schlüssel verwirft die alten Listen sofort", of: leave it; the new key drops the
-lists at once; also bound a stale list by its signed freshness. How it is built was decided by the development agent in building package
-HEX-REPLACE. Built: the descriptor's `UpstreamEvidence` and `sameKeys` of [remote.go](../../../internal/formats/hex/remote.go),
+lists at once; also bound a stale list by its signed freshness. How it is built was decided by the development agent. Built: the descriptor's `UpstreamEvidence` and `sameKeys` of [remote.go](../../../internal/formats/hex/remote.go),
 [upstream_evidence.go](../../../internal/app/upstream_evidence.go). A release that changes the preset's keys drops the lists in
 `quader migrate` alike (integration `upstream`, `TestR_REPO_067_Reconcile`).
 
@@ -2401,7 +2400,7 @@ left them served.
 
 ### Q-HEX-111 · A release without a publication time answers `inserted_at` as `nil`
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-REPLACE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `timeOrNil` of [info.go](../../../internal/formats/hex/info.go); unit
 `TestR_HEX_015_AReleaseWithoutAPublicationTimeHasNoDate`.
 
@@ -2418,7 +2417,7 @@ prints `nil` as no date (`format_release_date(nil)` and `print_release_published
 
 ### Q-HEX-112 · The replacement has an event of its own, `proxy.upstream_replaced`
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-REPLACE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `EventProxyUpstreamReplaced` of [events_proxy.go](../../../internal/audit/events_proxy.go),
 `RecordReplaced` of [remote.go](../../../internal/formatdata/hex/remote.go).
 
@@ -2435,7 +2434,7 @@ upstream changed a cached file's digest and that Quader kept its copy (R-REPO-04
 
 ### Q-HEX-113 · The installs file is the route's constant answer
 
-Status: **Decided by the development agent** on 2026-12-21 in building package ANON-ROUTE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. It supersedes Q-HEX-56. Built: the route `hex.installs.get` of [routes.go](../../../internal/formats/hex/routes.go)
 declares `Constant` ([architecture.md](../architecture.md) Q-ARCH-1500,
 [ADR-907](../../decisions.md#adr-907--a-format-route-may-declare-a-constant-answer-given-before-the-repository-is-looked-up)). Tests: kit
@@ -2456,7 +2455,7 @@ R-HEX-007, R-HEX-009, the security notes.
 
 ### Q-HEX-117 · A signed resource's input is its payload, its key and its build
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-CACHE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `writeSigned` and `signedInput` of [render.go](../../../internal/formats/hex/render.go).
 
 Context: every read of `names`, `versions` and `packages/<name>` signed with the 4,096-bit key (16 ms of a read of 3 releases in process,
@@ -2474,7 +2473,7 @@ for another view, or after a change, must never be served.
 
 ### Q-HEX-118 · The `ETag` of a registry resource is its input's digest
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-CACHE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `writeSigned` of [render.go](../../../internal/formats/hex/render.go); unit
 `TestR_HEX_012_AResourceIsSignedOncePerInput`.
 
@@ -2490,7 +2489,7 @@ to know them, on a replica that did not keep them.
 
 ### Q-HEX-119 · The signed files are kept in each replica's rendition cache
 
-Status: **Decided by the development agent** on 2026-12-21 in building package HEX-CACHE — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `RenditionCache.Load` of `writeSigned` ([render.go](../../../internal/formats/hex/render.go)),
 [renditions.go](../../../internal/formathost/renditions.go).
 
@@ -2510,7 +2509,7 @@ R-HEX-012, H-4675.
 
 ### Q-HEX-121 · A release's README is wiki content; its documentation tarball stays a file
 
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: [format.go](../../../internal/formats/hex/format.go) (`Wiki`), [view.go](../../../internal/formats/hex/view.go).
 
 Context: R-AUTHZ-034 lets a format declare wiki content, which a repository may show at a lower level than its artifacts. Hex has two
@@ -2526,7 +2525,7 @@ candidates: the README the publish read from `contents.tar.gz` (Q-HEX-55), and t
 
 ### Q-HEX-122 · rebar3's snippet holds the primary key, written by the server
 
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: [setup_public_key.go](../../../internal/api/v1/setup_public_key.go), `formats.SetupData.PublicKey`
 ([architecture.md](../architecture.md) Q-ARCH-1504).
 
@@ -2543,7 +2542,7 @@ templates see `SetupData` and no custody.
 
 ### Q-HEX-123 · The upstream's keys stand behind the advanced settings
 
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: `SETTING_OF_REASON` of [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts).
 
 Context: R-HEX-023 asked for the public key under the URL when the URL is not hex.pm's. RPM, apk and Debian keep an upstream's key in the
@@ -2558,7 +2557,7 @@ advanced settings and open them when a test's stage asks for the key. The preset
 
 ### Q-HEX-124 · The API names the fingerprint Mix prints
 
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: `SigningKey.sshFingerprint` ([signing_keys.go](../../../internal/api/v1/signing_keys.go)),
 [rsa.go](../../../internal/repokeys/rsa.go).
 
@@ -2574,7 +2573,7 @@ encoding); the custody's fingerprint is the SHA-256 of the DER encoding in hex d
 
 ### Q-HEX-125 · The publish exports `HEX_API_KEY` on a line of its own
 
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: [setup.go](../../../internal/formats/hex/setup.go).
 
 Context: the API drops a snippet's line that holds the token for a reader who asked for no credential, as a repository's page does
@@ -2589,7 +2588,7 @@ beside **Upload package**.
 
 ### Q-HEX-126 · The screen's upload reads the release from `metadata.config`
 
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: [hex-api.ts](../../../web/src/app/api/hex-api.ts).
 
 Context: a deploy by path names the release and is checked before its body (Q-HEX-60); the server does not name a tarball's path after a
@@ -2604,7 +2603,7 @@ wrong one.
 
 ### Q-HEX-129 · The client image takes the Hex archive built for its OTP from `installs/hex.csv`
 
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: `E2E_HEXCLIENTS_HEX_*` of [versions.env](../../../tools/versions.env),
 [Dockerfile](../../../test/e2e/hexclients/Dockerfile).
 
@@ -2624,7 +2623,7 @@ unknown [V-run].
 
 ### Q-HEX-130 · The e2e stub gives out its root keys and replaces its release through a control API
 
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: [control.go](../../../test/hexstub/control.go), [e2e.go](../../../test/hexstub/e2e.go).
 
 Context: the stub [test/hexstub](../../../test/hexstub) makes its root keys at start; a remote checks the upstream's key list with root
@@ -2643,7 +2642,7 @@ package again (its metadata period, 600 s by default). The RPM stub has a contro
 
 ### Q-HEX-131 · rebar3's case fetches with `rebar3 get-deps` the package Mix published
 
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: the second case of [hex_test.go](../../../test/e2e/hex_test.go).
 
 Context: what rebar3 does with Quader's answers is reading the registry, checking its signature, fetching the tarballs and checking both
@@ -2659,7 +2658,7 @@ with a Mix plugin.
 
 ### Q-HEX-132 · The set writes the setup's lines itself until the snippets exist
 
-Status: **Decided by the development agent** on 2026-12-22 in building package HEX-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built until both landed with chain 74; since then `mix`, `api` and `rebar3` of `hexEnv`
 ([hex_test.go](../../../test/e2e/hex_test.go)) read the snippets of `client-setup`; since HEX-14 the key file too, by the snippet's `curl`.
 
@@ -2674,7 +2673,7 @@ Context: R-HEX-022's snippets (HEX-12) are built beside HEX-13. The sets of othe
 
 ### Q-HEX-170 · A read of a registry file charges what it unpacks to and what is decoded of it
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-HEXMEM-1, SR-200) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `Limits.Charge`, `gunzip` and `budget` of [registry.go](../../../internal/formats/hex/registry/registry.go), `readMeter` and
@@ -2741,7 +2740,7 @@ The dependencies are compared through a map, so their number does not multiply t
 
 ### Q-HEX-8120 · A Bastion answers below `api/` in Erlang terms
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-57) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. It replaces [Q-HEX-36](#q-hex-36--no-bastion-error-shape-of-its-own).
 
 Context: Mix prints the `message` of an Erlang term and of any other body the status alone. So a publish through a Bastion ended with
@@ -2761,7 +2760,7 @@ own refusal of a write that reaches it through a Bastion was one line of text an
 
 ### Q-HEX-23620 · An `app` is one word, and a remote leaves another one out
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-HEXAPPNAME-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until
 the owner objects.
 
 Context: the `app` of a release names its OTP application, and Mix's snippet of a package (R-HEX-015) writes it into a line for `mix.exs`

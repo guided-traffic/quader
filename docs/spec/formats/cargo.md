@@ -2111,11 +2111,11 @@ CI lines give the token by Cargo's variable (Q-CARGO-65). Each is a path a user 
 
 ### Q-CARGO-740 · A line of an index file is read by its members' exact names, each once
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRL-JSONMEMBERS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands until
 the owner objects. Built: `ParseLine` of [line.go](../../../internal/formats/cargo/index/line.go).
 
 Context: a remote decides a line by what Quader reads of it and serves the line as it came. Quader took `Vers` for `vers` and the last of
-two members, so the delivery rules could judge another version than the one Cargo reads (SR-239).
+two members, so the delivery rules could judge another version than the one Cargo reads.
 
 Cargo's `IndexPackage` (`crates/cargo-util-schemas/src/index.rs`, read on 2026-12-25, not run) is a derived `serde` structure without
 aliases and without a rule on unknown members: it takes exact names, passes unknown ones and has no place for a second value of a known one.
@@ -2131,7 +2131,7 @@ delivery rule reads it.
 
 ### Q-CARGO-1650 · A search with a word a rule or a claim protects is not sent
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-SEARCHGUARD-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: a Cargo search went to the upstream as typed, on a remote and through a virtual repository, also when it named a crate a claim
@@ -2152,7 +2152,7 @@ Tested by `TestR_CARGO_014_ASearchForAProtectedCrateStaysHere`.
 
 ### Q-CARGO-2760 · `total` counts what the answer could list
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-CARGOTOTAL-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: a virtual repository added its members' totals up before it left names out. A crate a claim keeps from its member, or one that
@@ -2163,7 +2163,7 @@ three members hold, was counted and not listed, so `total` told that a hidden cr
 | **(a) Rows are read whole and counted by name; an upstream's total loses what its page shows and the answer leaves out (chosen)** | Exact for everything Quader holds; the rule of NuGet's virtual search (R-NUGET-018) for an upstream | An upstream's crates beyond its page are counted unseen (H-4133) |
 | (b) `total` is the length of the page | Counts nothing unseen | `cargo search` no longer says that more crates match |
 | (c) Every page of every upstream is read | Exact | Many requests to the upstream for one search |
-| (d) The largest page, 100 crates, is asked whatever the client asks (weighed on 2026-12-27, package GAP-77) | One request; exact up to 100 matches | Up to ten times the upstream's answer for every search, for a number a client only prints; past 100 it is as in (a) |
+| (d) The largest page, 100 crates, is asked whatever the client asks (weighed on 2026-12-27) | One request; exact up to 100 matches | Up to ten times the upstream's answer for every search, for a number a client only prints; past 100 it is as in (a) |
 
 **Choice:** (a), what the answer could list.
 
@@ -2180,7 +2180,7 @@ and integration `cargovirtual`.
 
 ### Q-CARGO-5750 · The dependencies and features of a publish are those of its `Cargo.toml`
 
-Status: **Decided by the development agent on 2026-12-25** (package GAP-23) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner
 objects.
 
 Context: Cargo resolves by the index line and builds by the manifest in the `.crate`. The line was written from the JSON beside it, whose
@@ -2210,7 +2210,7 @@ takes it either way.
 
 ### Q-CARGO-5751 · "This registry" is the repository on every endpoint; an address Quader does not know is taken as Cargo sends it
 
-Status: **Decided by the development agent on 2026-12-25** (package GAP-23) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner
 objects.
 
 Context: Cargo names no `registry` in the JSON for a dependency of the registry it publishes to, and that registry's address in
@@ -2238,7 +2238,7 @@ Context: Cargo names no `registry` in the JSON for a dependency of the registry 
 
 ### Q-CARGO-5752 · A target and a feature are read in Cargo's grammar and what newer versions of it may add
 
-Status: **Decided by the development agent on 2026-12-25** (package GAP-23) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner
 objects.
 
 Context: the line's target and features came from the JSON as sent, and a line Cargo cannot read serves nobody (Q-CARGO-33 left it open).
@@ -2258,7 +2258,7 @@ script, `_`, `-`, `+` and `.`; a value is a feature, `dep:<key>`, `<key>/<featur
 
 ### Q-CARGO-8430 · A crate's build script is the manifest's key, else the file at its root
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-6) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `codeOf` of
 [code.go](../../../internal/formats/cargo/crate/code.go), `runsOf` of [view.go](../../../internal/formats/cargo/view.go).
 
@@ -2275,7 +2275,7 @@ build script then.
 
 ### Q-CARGO-13020 · A rule names a version with its build metadata
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-77) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: the rules match a version as published (Q-CARGO-60), and the check of a rule compared its literals with the format's canonical
@@ -2301,7 +2301,7 @@ form, which leaves the build metadata out. So `0.1.0+zstd.1.5.6` was refused wit
 
 ### Q-CARGO-13021 · A RUSTSEC- record names the licence it states
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-77) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: RustSec publishes its own records under CC0 1.0 and those it imported from the GitHub Advisory Database under CC-BY 4.0, and a
@@ -2321,7 +2321,7 @@ record says which in `database_specific.license` (Q-CARGO-63). The page of an ad
 
 ### Q-CARGO-20420 · A remote's crate is described by its own `Cargo.toml` and README, read once at the fill
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-75) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. It supersedes Q-CARGO-61.
 
 Context: the index line a remote's version is built from has no description, license or README. The `.crate` has them, and the remote
@@ -2344,7 +2344,7 @@ Q-STOR-2210, Q-STOR-8750; [api-and-ui.md](../api-and-ui.md) R-API-029.
 
 ### Q-CARGO-28420 · A crate of mixed spellings is asked of the upstream's API
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-20) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner objects.
 
 Context: the shadowing check read a crate's index file all `_` and all `-` (Q-CARGO-52), so the first publish of `a_b_c` passed beside a
 remote's `a-b_c`. crates.io's API answers `/api/v1/crates/<name>` for the other spelling of `-` and `_` and for another case of the letters

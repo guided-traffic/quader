@@ -2149,7 +2149,7 @@ does not expose `org:acme`, so the exposure ceiling refused the document and `mv
 
 ### Q-MVN-54 · A base-version deploy is stamped by Quader
 
-Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-2) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt — selected from the options below; it stands
 until the owner objects. It reopens Q-MVN-7 after the owner's order of 2026-12-18 that sbt comes now.
 
 Context: sbt 1.13.2 publishes a snapshot by its base-version names alone, through Ivy, with no document; sbt 2.1.3 stamps its builds as
@@ -2168,7 +2168,7 @@ timestamped builds of Maven and Gradle (Q-MVN-5), the sweep removes superseded b
 
 ### Q-MVN-55 · A base-version file joins its principal's open build, else opens one
 
-Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-2) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt — selected from the options below; it stands
 until the owner objects.
 
 Context: Ivy sends one `PUT` per file, the POM first, and nothing in a request names the publish it belongs to [V-run].
@@ -2184,7 +2184,7 @@ Context: Ivy sends one `PUT` per file, the POM first, and nothing in a request n
 
 ### Q-MVN-56 · A base-version checksum file declares the checksum of its principal's stamped file
 
-Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-2) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt — selected from the options below; it stands
 until the owner objects.
 
 | Option | For | Against |
@@ -2210,7 +2210,7 @@ objects.
 
 ### Q-MVN-58 · A remote reads an sbt plugin's legacy file names; a local refuses them
 
-Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt — selected from the options below; it stands
 until the owner objects.
 
 | Option | For | Against |
@@ -2223,7 +2223,7 @@ until the owner objects.
 
 ### Q-MVN-59 · sbt reads the token from a credentials file of its own, named in both majors' `global.sbt`
 
-Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-4) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt — selected from the options below; it stands
 until the owner objects.
 
 | Option | For | Against |
@@ -2237,7 +2237,7 @@ until the owner objects.
 
 ### Q-MVN-60 · A remote's and a virtual's sbt setup override every build's resolvers
 
-Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-4) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt — selected from the options below; it stands
 until the owner objects.
 
 | Option | For | Against |
@@ -2250,7 +2250,7 @@ until the owner objects.
 
 ### Q-MVN-61 · sbt's case runs in the set `maven`, with sbt in the Maven client image
 
-Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-5) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-18 in planning sbt — selected from the options below; it stands
 until the owner objects.
 
 | Option | For | Against |
@@ -2283,7 +2283,7 @@ options file. Maven Central publishes the launcher with `.sha1` and `.md5`, no S
 
 ### Q-MVN-63 · A remote's main JAR streams and is read whole before its last 64 KiB
 
-Status: **Decided by the development agent** on 2026-12-22 in building package MAVEN-STREAM — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built.
 
 Context: the fill hook reads a version's POM and its main JAR (R-MVN-014, R-MVN-023) and refuses neither. A hooked file without
@@ -2306,7 +2306,7 @@ Go's zip, Debian's package file and a `.vsix` stream the same way ([Q-GO-46](go.
 
 ### Q-MVN-64 · A package's name has at most 1,024 bytes
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-CLAIMLEN-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Built: `MaxPackageBytes`, `parseFile` and `parseDocument` of [layout.go](../../../internal/formats/maven2/layout/layout.go),
 `refusal` of [errors.go](../../../internal/formats/maven/errors.go). Tests: `TestR_MVN_003_APackageNameHasAtMost1024Bytes`,
 `TestR_MVN_003_ANameOver1024BytesIsRefusedWithTheReasonFirst` (unit), one case of `TestR_MVN_002_ALocalRepositoryOnOneInstallation`.
@@ -2326,7 +2326,7 @@ reaches about 485 [I]. The refusal says the reason alone, not the path of over a
 
 ### Q-MVN-850 · A copy asks the target's version policy as a deploy does
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-MAVENPOLICY-1, SR-112 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** (SR-112 of the security review) — selected from the
 options below; it stands until the owner objects. Built: `policyRefusal` of [upload.go](../../../internal/formats/maven/upload.go), called by
 `deploy` and, before any row is read, by `OnItemsCopied` of [copy.go](../../../internal/formats/maven/copy.go). Tests:
 `TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy` (unit), a case of `copy-model.spec.ts` (web unit).
@@ -2363,7 +2363,7 @@ need a scan of the repository's versions. A remote whose upstream's catalogue ca
 
 ### Q-MVN-13650 · Moved to links to the new coordinates wherever the project holds them
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-71a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** `mavenRelocation` of [maven-facts.ts](../../../web/src/app/views/packages/maven-facts.ts),
 [package-moved.ts](../../../web/src/app/views/packages/package-moved.ts). Tests: `maven-facts.spec.ts`, `package-moved.spec.ts` (web unit).
 
@@ -2382,7 +2382,7 @@ alone links nothing, since it leads to the same page. **Applied in the spec:** R
 
 ### Q-MVN-27750 · A JAR's facts are read up to 200,000 entries
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-MAVENENTRIES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects. Built: `MaxEntries`, `MaxNameBytes` and `Limits` of [jar.go](../../../internal/formats/maven/jar/jar.go), `readJAR` of
 [facts.go](../../../internal/formats/maven/facts.go); tests `TestR_MVN_010_AJAROfManyEntriesHasItsFactsRead`, `TestR_MVN_010_AJARsReadHasATimeOfItsOwn`,
 `TestR_MVN_023_AHostileJARIsRefusedByTheBounds`.

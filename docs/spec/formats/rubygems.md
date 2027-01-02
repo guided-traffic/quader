@@ -1228,7 +1228,7 @@ Acceptance criteria:
 ### R-GEMS-025 · Advisories, the runtime, dependencies, cleanup, quotas and malware
 Priority: **P2** · Covers: PKG-GEMS-001
 
-Status: **Built** (GEMS-8 for the class `local`; a remote's fill, 2026-12-19, package SPEC-FOLLOW):
+Status: **Built** (GEMS-8 for the class `local`; a remote's fill, 2026-12-19):
 [vulnerability.go](../../../internal/formats/rubygems/vulnerability.go), [dependencies.go](../../../internal/formats/rubygems/dependencies.go),
 [cleanup.go](../../../internal/formats/rubygems/cleanup.go), the facts of [facts.go](../../../internal/formatdata/rubygems/facts.go), written
 by a push and by a remote's fill (`commitFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go)), the product `ruby` of
@@ -2289,7 +2289,7 @@ gem wrote it, whatever it held.
 
 ### Q-GEMS-62 · The outer tar of a gem holds no extension header
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-TARLOCAL-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: the option `NoExtensionHeaders` in `Read` and `ReadSignatures` of
 [gemfile.go](../../../internal/formats/rubygems/gemfile/gemfile.go).
 
@@ -2378,7 +2378,7 @@ takes such a file. **Applied in the spec:** R-GEMS-003, R-GEMS-005, R-GEMS-006, 
 
 ### Q-GEMS-65 · A key may be `!binary` text, as a value may
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-GEMREFUSED-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: `keyText` of [yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go).
 
 Context: the reader took a `!binary` value and refused a `!binary` key. Gems of 2013 to 2018 name the algorithms of `checksums.yaml.gz` so.
@@ -2395,7 +2395,7 @@ are compared as before. **Applied in the spec:** R-GEMS-004.
 
 ### Q-GEMS-66 · A nil among the e-mail addresses keeps its place
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-GEMREFUSED-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: `Strings` of [spec.go](../../../internal/formats/rubygems/gemfile/spec.go), `entries` of
 [yaml.go](../../../internal/formats/rubygems/gemfile/yaml.go), `email` of [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go).
 
@@ -2416,7 +2416,7 @@ byte [V-run]. **Applied in the spec:** R-GEMS-004, R-GEMS-006.
 
 ### Q-GEMS-67 · One CR LF may end a gem
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-GEMREFUSED-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: the option `LineBreakAtEnd` of [tar.go](../../../internal/formats/untrusted/tar.go), set by `Read` and
 `ReadSignatures` of [gemfile.go](../../../internal/formats/rubygems/gemfile/gemfile.go).
 
@@ -2435,7 +2435,7 @@ R-GEMS-004, R-ARCH-028.
 
 ### Q-GEMS-68 · A genuine signature over SHA-1 is a weak algorithm, not an invalid signature
 
-Status: **Decided by the development agent on 2026-12-24** in building package SRF-GEMSHA1-1; it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-24**; it stands until the owner objects. Built:
 `verifyEntries` and `signedOver` of [gemx509.go](../../../internal/signatures/scheme/gemx509/gemx509.go). Tests:
 `TestR_GEMS_027_SignatureOverSHA1IsWeak`, `TestR_GEMS_027_GemSignedOverSHA1IsWeak`, `TestR_GEMS_027_SignatureByAnotherKeyIsMismatch`.
 
@@ -2458,7 +2458,7 @@ are not tried, since none of the 590 is signed so. A verdict stored before is no
 
 ### Q-GEMS-100 · A deploy through `/files/` is decided on its path before its body is taken
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-RAWDEPLOY-1, SR-310) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `RawDeploy` of [deploy.go](../../../internal/formats/rubygems/deploy.go).
@@ -2480,7 +2480,7 @@ ownership included. A path never names another gem than the one stored there: a 
 
 ### Q-GEMS-2010 · A `.gem` a remote does not read is the version its path names
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-GEMUNREAD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `commitFill` of [hooks_remote.go](../../../internal/formats/rubygems/hooks_remote.go), the column `rubygems_files.unread`
@@ -2509,7 +2509,7 @@ stored download on the version its file belongs to; findings, the report and the
 
 ### Q-GEMS-5800 · A push stores a build for one Ruby at its content address
 
-Status: **Decided by the development agent** on 2026-12-26 (package SRF-GEMLOCAL-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-26 — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `pushedName` and `admissible` of [pushed.go](../../../internal/formats/rubygems/pushed.go), `Spec.ContentAddressable` of
@@ -2552,7 +2552,7 @@ reads 8 to 64 [V-doc], and every address read has 8.
 
 ### Q-GEMS-8430 · The page says by the specifications that an installation builds an extension
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-6) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `runsOf` of
 [view.go](../../../internal/formats/rubygems/view.go). Tests: the kit's cases of
 [runs_test.go](../../../internal/formats/rubygems/runs_test.go), unit `TestR_GEMS_024_AStoredGemSaysWhatItsInstallationRuns`.
@@ -2578,7 +2578,7 @@ installation.
 
 ### Q-GEMS-12790 · The connection test asks the index host in a stage of its own
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-61) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Built: `ProbeStage` of [probe_hint.go](../../../internal/formats/rubygems/probe_hint.go) over `ProbeRun.Ask`
 ([Q-ARCH-33800](../architecture.md#q-arch-33800--a-formats-own-stage-of-the-upstream-test-asks-a-host-beside-the-upstreams)). Tests: unit
 `TestR_GEMS_018_TheTestAsksTheIndexHost`, `TestR_GEMS_018_TheConnectionTestNamesWhereTheIndexAndTheSearchAre`; integration
@@ -2600,7 +2600,7 @@ A source that serves its own index is not asked twice: the stage passes on the a
 
 ### Q-GEMS-12791 · `gem yank --platform` yanks that platform's file alone
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-61) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Built: `yankOf.change`, `yankable` and `versionYank` of [yank.go](../../../internal/formats/rubygems/yank.go), `copiedYank` of
 [copy.go](../../../internal/formats/rubygems/copy.go), `rubygemsYankedPlatforms` of
 [rubygems-facts.ts](../../../web/src/app/views/packages/rubygems-facts.ts). Tests: unit `TestR_GEMS_012_AYankTakesAVersionOrOnePlatform`,
@@ -2619,7 +2619,7 @@ platforms that work too, or to delete the file, whose checksum then stays taken 
 
 ### Q-GEMS-19940 · A change builds the virtual's index at once, and a read keeps the interval
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-59) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Built: `listChanged`, `EnqueueAbove` and `RequestBuild` of
 [enqueue.go](../../../internal/formatdata/rubygems/enqueue.go), `bindRubyGemsHooks`, `rubygemsRepositoryHook` and `rubygemsChanged` of
 [wire_rubygems_index.go](../../../internal/app/wire_rubygems_index.go), `fetchMissing` of
@@ -2647,7 +2647,7 @@ read that has the file stored waits for a build with it. Which change of the set
 
 ### Q-GEMS-19941 · A virtual's `info`, `.rz` and `.gem` come from the member the build chose
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-59) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Built: `members` of [build.go](../../../internal/formats/rubygems/build.go), `builtFrom` and `owner` of
 [virtual.go](../../../internal/formats/rubygems/virtual.go), `rubygems_build_names` of
 [00379_rubygems_build_names.sql](../../../internal/meta/postgres/migrations/00379_rubygems_build_names.sql). Tests: unit
@@ -2670,7 +2670,7 @@ R-GEMS-019, R-GEMS-020.
 
 ### Q-GEMS-28260 · Filtered `versions` and `names` are kept under what the caller reads
 
-Status: **Decided by the development agent on 2026-12-29** (package GAP-54) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner
 objects. **Built:** [kept.go](../../../internal/formats/rubygems/kept.go), `filteredDocument` of
 [handlers_remote.go](../../../internal/formats/rubygems/handlers_remote.go), `marksOf` and `filteredBuild` of
 [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go). Tests: unit `TestR_GEMS_015_AFilteredFileIsKeptPerReadSet`,
@@ -2711,7 +2711,7 @@ streamed (H-4238). Nothing is kept where a read has no read set or the host seal
 
 ### Q-GEMS-38490 · A build writes its files gem by gem and charges what it holds
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMSMEM-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until the
 owner objects. **Built:** [build_files.go](../../../internal/formats/rubygems/build_files.go), `SpecsWriter` of
 [marshal.go](../../../internal/formats/rubygems/marshal/marshal.go). Tests: unit `TestR_GEMS_020_ABuildChargesWhatItHolds`,
 `TestR_GEMS_020_ABuildChargesAMembersFilesBeforeItReadsThem`, `TestR_GEMS_020_TheBytesOfABuildsFiles`, `TestR_GEMS_020_AFileThatIsNotReadToItsEndLeavesNothingOpen`,
@@ -2747,7 +2747,7 @@ being told that the index is being built, and the queue runs the job again.
 
 ### Q-GEMS-38870 · A run after a gem's change asks no remote member for its `versions`
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMSFETCHMISSING-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. Built: `configOf`, `fetchMissing` and `RunIndex` of
 [build.go](../../../internal/formats/rubygems/build.go). Test: unit `TestR_GEMS_020_AFirstBuildFetchesARemoteMembersVersions`.
 
@@ -2765,7 +2765,7 @@ pushed gem starts should wait for no upstream.
 
 ### Q-GEMS-38880 · A build depends on the claims of its own repositories and the global ones
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMSREADWHOLE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. Built: `ClaimRepos` of [build.go](../../../internal/formats/rubygems/build.go), `RubyGemsClaimsFingerprint` of
 [rubygems_build.sql](../../../internal/meta/postgres/queries/rubygems_build.sql). Tests: unit
 `TestR_GEMS_020_TheClaimsOfABuildAreThoseOfItsRepositories`; integration `rubygemsvirtual`.
@@ -2784,7 +2784,7 @@ rule still reads the remote members whole. **Applied in the spec:** R-GEMS-020.
 
 ### Q-GEMS-38890 · The next build of pushes that follow each other waits as long as the last one took
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMBUILDBURST-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. Built: `RunIndex` of [build.go](../../../internal/formats/rubygems/build.go), `BuildPause` of
 [enqueue.go](../../../internal/formatdata/rubygems/enqueue.go), the column `took_ms` of
 [00417_rubygems_build_took.sql](../../../internal/meta/postgres/migrations/00417_rubygems_build_took.sql). Tests: unit
@@ -2805,7 +2805,7 @@ of the settings, the rules or the claims, a first build and a reindex do not wai
 
 ### Q-GEMS-38900 · The tab Files marks the file of a platform yanked alone
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMYANKEDFILE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. Built: `rubygemsYankedFiles` of [rubygems-facts.ts](../../../web/src/app/views/packages/rubygems-facts.ts),
 `yankedOf` of [deprecation-mark.ts](../../../web/src/app/shared/ui/deprecation-mark.ts). Tests: web unit `package-version.spec.ts`,
 `rubygems-facts.spec.ts`, `deprecation-mark.spec.ts`; render `package-version-rubygems`.
@@ -2825,7 +2825,7 @@ R-GEMS-024.
 
 ### Q-GEMS-38910 · A remote's gem is keyed by its name as the upstream writes it
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMUNREADSPELLING-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. Built: `keyOf` of [store.go](../../../internal/formats/rubygems/store.go), which every call asks that
 addresses the rows of a repository of either class; a push and a yank reach a local repository alone and take its fold. Tests: unit
 `TestR_GEMS_017_AnUnreadGemOfAnotherSpellingIsAVersionOfItsOwnName`, `TestR_GEMS_013_ACopyOfARemotesSpelling`,
@@ -2845,7 +2845,7 @@ spec:** R-GEMS-003, R-GEMS-017, Q-GEMS-6.
 
 ### Q-GEMS-38920 · A copy brings one build for a platform and a Ruby, and a push no second spelling of a platform
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMCOPYBUILDS-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. Built: `respells` and `beside` of [pushed.go](../../../internal/formats/rubygems/pushed.go), `OnItemsCopied` of
 [copy.go](../../../internal/formats/rubygems/copy.go). Tests: unit `TestR_GEMS_013_ACopyHoldsABuildOncePerPlatformAndRuby`,
 `TestR_GEMS_010_AHeldPlatformInAnotherSpelling`.
@@ -2864,7 +2864,7 @@ one platform. A build at a content address stands beside its platform's own file
 
 ### Q-GEMS-38930 · A run catches its replica up before it reads the repository and after it read the claims' digest
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMROUTINGSTALE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. Built: `readRepo` of [build.go](../../../internal/formats/rubygems/build.go), `ReadCurrent` of
 [current.go](../../../internal/formats/indexbuild/current.go), `CatchUp` of [reader.go](../../../internal/repository/reader.go). Tests: unit `TestR_GEMS_020_ARunDecidesByTheClaimsItsBuildIsNamedAfter`; the
 integration set `rubygemsvirtual` runs one replica and shows the build a claim asks for, not the catch-up.
@@ -2883,7 +2883,7 @@ repository and the claims that route a name from the replica's copies, which fol
 
 ### Q-GEMS-38940 · A reservation covers a gem's name in every spelling of case
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-GEMRESERVEDFOLD-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. Built: the descriptor's `Fold` (`names.Fold`, since
 [Q-AUTHZ-66410](../authorization.md#q-authz-66410--a-reservation-and-an-owner-hold-for-every-spelling-a-format-takes-as-one-name)) and
 `coveringPattern` of [reservation.go](../../../internal/authz/reservation.go). Tests: unit
@@ -2905,7 +2905,7 @@ the reservation's owners. A claim without owners stays as written. **Applied in 
 
 ### Q-GEMS-52540 · A version the gem writes with a hyphen is stored as its line reads
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-GEMHYPHEN-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects.
 
 Context: rubygems.org lists two files whose gem writes its version with a hyphen, `asciidoctor-reducer` `1.0.0-beta.1` and `1.0.0-rc.1`. A
@@ -2949,7 +2949,7 @@ hyphen".
 
 ### Q-GEMS-66970 · `info` answers the empty document for a gem `versions` still names
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-GEMEMPTYINFO-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects.
 
 Context: a build only appends to `versions` within a month (Q-GEMS-24). When nobody serves a gem any more, the file ends the gem with the

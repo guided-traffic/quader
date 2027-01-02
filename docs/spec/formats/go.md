@@ -1635,8 +1635,7 @@ missing or hidden resource (R-AUTHZ-016).
 
 ### Q-GO-40 · A copied version is decided as a publish of the same hashes, and its row is copied
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(package M8-8).
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built.
 
 Context: R-STOR-019 has the target's format decide a copied version as a publish of the same bytes without reading a byte (storage.md
 Q-STOR-741). A publish decides a version by its two `h1:` hashes (R-GO-007) and stores them with the `go.mod` facts and the README in
@@ -1654,8 +1653,7 @@ the source a tombstone, as any permanent removal. **Applied in the spec:** R-GO-
 
 ### Q-GO-41 · A copied version carries no checksum database record, and the target relays none
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(package M8-8).
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built.
 
 Context: a remote records what the checksum database answered for each version it stored (R-GO-012, `gomod_sumdb_records`, migration
 00258); a local repository answers every `sumdb/…` path `404` (R-GO-014), and a virtual's relay refuses a module any local member holds
@@ -1672,8 +1670,7 @@ since [Q-GO-44](#q-go-44--supported-is-refused-with-403-never-404), and the go c
 
 ### Q-GO-42 · A copy carries the source's verified record, and a virtual's relay counts it
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(package M8-L1). Revises the record half of Q-GO-41, whose option (b) it takes in a narrower form.
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built. Revises the record half of Q-GO-41, whose option (b) it takes in a narrower form.
 
 Context: under Q-GO-41 a public module promoted into a local member of a virtual counted as private to the relay (Q-GO-35), so a client
 without internet and without a `GONOSUMDB` entry failed its check (H-3545, now closed). A `verified` record states that the database's
@@ -1703,8 +1700,7 @@ claim kept the relaying remote from the module. Which database a record is of, a
 
 ### Q-GO-43 · The setup names the checksum database at the repository
 
-Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
-(package LO-122), by the owner's rule of 2026-12-15 that no client is sent on to a remote outside Quader.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built, by the owner's rule of 2026-12-15 that no client is sent on to a remote outside Quader.
 
 Context: with the default `GOSUMDB` the go command asks the repository `supported` and, on `404`, connects to `sum.golang.org` itself. A
 second field of `GOSUMDB` is the URL it reads the database at, in place of that question and of the database's own address [V-doc]
@@ -1722,8 +1718,7 @@ the snippet's form (+0 s).
 
 ### Q-GO-44 · `supported` is refused with `403`, never `404`
 
-Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
-(package LO-122), by the owner's rule of 2026-12-15. Revises Q-GO-31's and Q-GO-41's answer of a repository that does not relay.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built, by the owner's rule of 2026-12-15. Revises Q-GO-31's and Q-GO-41's answer of a repository that does not relay.
 
 Context: the go command reads `404` and `410` to `supported` as leave to connect to the database itself, and any other answer as a failed
 check [V-doc] [V-run]. A go command without the setup's `GOSUMDB` line (an older setup, a CI image that copied only `GOPROXY`) was sent to
@@ -1744,8 +1739,7 @@ the existing cases of `goremote`, `govirtual` and `golocal` (+0 s).
 
 ### Q-GO-45 · A record stands for the plan it was taken under, and a stored version is looked up again
 
-Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
-(package LO-89).
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built.
 
 Context: a remote's record of a version (R-GO-012) was written once and never looked up again, so a database set later, a policy changed
 to `require` or a module the database learned later left a stored version as first recorded. No hook of the format
@@ -1777,8 +1771,7 @@ on a remote that stored three versions (integration, about 1 s, most of it the w
 
 ### Q-GO-46 · A remote's zip streams and is checked whole before its last 64 KiB
 
-Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
-(package LO-89).
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built.
 
 Context: `InspectFill` read a fetched zip for its rules and its `h1:` before the first byte went out, so a client waited for the whole
 fetch of a zip of up to 500 MiB. The engine streams a fill whose hook declares `StreamsFill` and holds its last 64 KiB
@@ -1797,7 +1790,7 @@ declaration), the engine's `TestR_REPO_041_AFillTheFormatInspectsWhileItStreamsK
 
 ### Q-GO-350 · A module zip holds at most 200,000 entries
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-ENTRIES-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. Its 16 MiB of names are replaced by 32 MiB, and its table of memory by a lower one (Q-GO-781).
 
 **Built:** `MaxEntries`, `candidates` and `collisions` of [modzip.go](../../../internal/formats/go/modzip/modzip.go), `prefixOf` of
@@ -1853,7 +1846,7 @@ keeps nothing.
 
 ### Q-GO-780 · A remote checks a zip as the go command checks one it downloads
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-ENTRIES-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `ReadServed` of [modzip.go](../../../internal/formats/go/modzip/modzip.go), `InspectFill` and `inspectMod` of
@@ -1896,7 +1889,7 @@ go1.27.4 and a fork behind a `replace` line through a remote with `require`, and
 
 ### Q-GO-781 · The names of a module zip's entries may take 32 MiB
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-ENTRIES-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `MaxNameBytes` of [modzip.go](../../../internal/formats/go/modzip/modzip.go), `Limits.NameBytes` of
@@ -1927,7 +1920,7 @@ resource-manager is read in 5.2 s, under the hash the go command computes of it.
 
 ### Q-GO-860 · A lookup in sum.golang.org needs the signature of both its keys
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-GOSUMDB-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `knownKeys` and `databaseOf` of [settings.go](../../../internal/formats/go/settings.go), `checkFurther` of
@@ -1949,7 +1942,7 @@ answer `502`; Quader has no such build. The relay (R-GO-014) passes the notes on
 
 ### Q-GO-1770 · A branch's `.info` and a checksum lookup of what the rules refuse are not sent
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-SEARCHGUARD-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: a non-canonical `.info` (`@v/main.info`) and a lookup in the checksum database are queries, and both left the installation before
@@ -1969,7 +1962,7 @@ Tested by `TestR_GO_014_AModuleTheRulesRefuseIsNoQuery`.
 
 ### Q-GO-3600 · A Go toolchain is not published, and is copied only with its verified record
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-TOOLCHAINLOCAL-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects.
 
 Context: a publish of `golang.org/toolchain` answered `201` and stored a zip written anew without its vendored packages (Q-GO-23), which
@@ -1999,7 +1992,7 @@ a developer's machine.
 
 ### Q-GO-5320 · Under `require` the gate refuses a stored version without a verified record
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-18b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
 Context: a version stored as `Not checked` before its remote became `require` was still served, to any reader of the repository, when its
@@ -2025,7 +2018,7 @@ step of `goremote`.
 
 ### Q-GO-5321 · A stored version the request may not have checked is `403 populate_not_permitted`
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-18b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
 | Option | For | Against |
@@ -2044,7 +2037,7 @@ refusal is the answer instead of `404`, as a refusal by delivery rules is (R-REP
 
 ### Q-GO-10790 · The format's serve check holds every route to `require`
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-GOFILESGATE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects.
 
 Context: the gate of Q-GO-5320 runs where Go's own addresses fetch. `require` promises a property of the repository, whatever the address.
@@ -2075,7 +2068,7 @@ refused.
 
 ### Q-GO-10791 · A stored file the database has not verified is `403 go_not_verified`
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-GOFILESGATE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects.
 
 | Option | For | Against |
@@ -2094,7 +2087,7 @@ without a database it names `go.checksumDatabase` as what is missing.
 
 ### Q-GO-10792 · A lookup verifies every stored file of the version
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-GOFILESGATE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects.
 
 Context: the record is the version's, and the gate and the serve check take it for both files.
@@ -2114,7 +2107,7 @@ is fetched again, and the fill is compared.
 
 ### Q-GO-16940 · A copy of a version no checksum database verified is done and says so
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-GOCOPYLOOKUP-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects.
 
 Context: the copy carries the source's `verified` record, which a virtual's relay reads (Q-GO-42). Where the source had none, the report
@@ -2140,7 +2133,7 @@ said nothing of it.
 
 ### Q-GO-16941 · The note stands at the version, and the same copy again brings the record
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-GOCOPYLOOKUP-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects.
 
 | Option | For | Against |
@@ -2166,7 +2159,7 @@ flowchart LR
 
 ### Q-GO-17100 · A version not verified is held back, so a virtual repository goes on
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-FILESWALKON-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects.
 
 Context: on Go's addresses a virtual repository passes a remote whose stored version may not be checked for the caller (Q-GO-5321). On
@@ -2186,7 +2179,7 @@ Context: on Go's addresses a virtual repository passes a remote whose stored ver
 
 ### Q-GO-23370 · A record carries the identity of the database that made it
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-GOCOPYRECORD-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects.
 
 Context: a `verified` record is the statement of one database about the two hashes of a version's files. The record held the database's
@@ -2214,7 +2207,7 @@ under a key's name alone answers for nothing: its remote looks the version up at
 
 ### Q-GO-23371 · A copy brings a record only of the target version's own hashes, and replaces the one held
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-GOCOPYRECORD-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects.
 
 | Option | For | Against |
@@ -2228,7 +2221,7 @@ the owner objects.
 
 ### Q-GO-23372 · A copy again brings a record for who may change the module
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-GOCOPYRECORD-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects.
 
 Context: the first copy of a version asks the module's ownership (Q-GO-40). The copy again changes what the version says of itself, which
@@ -2255,7 +2248,7 @@ spec:** R-GO-009. Code: `bringRecord` of [copy.go](../../../internal/formats/go/
 
 ### Q-GO-23373 · The note asks for any database's record, the relay for its own
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-GOCOPYRECORD-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects.
 
 | Option | For | Against |
@@ -2268,7 +2261,7 @@ two to the same cases.
 
 ### Q-GO-34070 · The answer of a publish names three of the folders it left out
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-GOPUBLISHLINE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. **Built:** `outcome.line` of [upload.go](../../../internal/formats/go/upload.go).
 
 Context: a module may hold hundreds of vendored packages and nested modules. The answer is one line a person or a pipeline's log reads
@@ -2284,7 +2277,7 @@ Context: a module may hold hundreds of vendored packages and nested modules. The
 
 ### Q-GO-36600 · The setting of a checksum database holds 2,600 characters
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-GOSUMLONGKEY-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects.
 
 Context: a database Quader does not know is named by its whole key (R-GO-012), and that key is the database's identity in every record and
@@ -2304,7 +2297,7 @@ Ed25519 and ML-DSA-44 keys: the first takes 44 characters in base64, the second 
 
 ### Q-GO-36620 · A version's details name the checksum database, and never its key
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-GOSUMPAGE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects.
 
 Context: a remote's managers choose the checksum database, and a copy carries its record into a local repository. What **Verified** is

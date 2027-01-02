@@ -189,8 +189,8 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (OL-1): [manifest.go](../../../internal/formats/ollama/manifest.go) and
 [inspect.go](../../../internal/formats/ollama/inspect.go) (kit check 6); unit `TestR_OLL_004_TheReaderReadsTheRegistriesManifests`,
 `TestR_OLL_004_AListNamesItsChildrenWithoutSizes`, `TestR_OLL_004_TheReaderRefusesWhatIsNotAManifest`, fuzz `FuzzR_OLL_004_Parse`.
-A model of a layer per tensor (2026-12-20, package OLL-FACTS): unit `TestR_OLL_004_AModelOfALayerPerTensorIsTakenWhole` (a tenth of a
-second; 1,531 layers of about 10 bytes, generated). The sizes (2026-12-23, package SRF-OLLAMA-1): `references` of
+A model of a layer per tensor (2026-12-20): unit `TestR_OLL_004_AModelOfALayerPerTensorIsTakenWhole` (a tenth of a
+second; 1,531 layers of about 10 bytes, generated). The sizes (2026-12-23): `references` of
 [references.go](../../../internal/formats/ollama/references.go), unit `TestR_OLL_004_TheSizesOfAModelNeverWrap`.
 
 - **Types.** Accepted are `application/vnd.docker.distribution.manifest.v2+json` (a model) and
@@ -310,7 +310,7 @@ Acceptance criteria:
 ### R-OLL-006 · The token handshake on a bound host
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-12, package OL-2) on OL-P1's bound `/v2/` and OL-P2's key and signed request: the format declares
+Status: **Built** on OL-P1's bound `/v2/` and OL-P2's key and signed request: the format declares
 `BoundRegistry` in [format.go](../../../internal/formats/ollama/format.go); integration
 `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` ([bound_test.go](../../../test/integration/ollamalocal/bound_test.go)), whose
 client ([test/ollamaclient](../../../test/ollamaclient/client.go)) signs as `auth.Sign` signs.
@@ -349,7 +349,7 @@ Acceptance criteria:
 ### R-OLL-007 · Pulling a blob: its size, its body and the URL its parts read
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-12, package OL-2) on OL-P3's grant for a registry token's request: `blobLocation` in
+Status: **Built** on OL-P3's grant for a registry token's request: `blobLocation` in
 [handlers_blob.go](../../../internal/formats/ollama/handlers_blob.go) for a local and a remote blob, the route's grant in
 [format.go](../../../internal/formats/ollama/format.go); unit `TestR_OLL_007_ABlobsGetNamesTheURLItsPartsRead`
 ([handlers_blob_test.go](../../../internal/formats/ollama/handlers_blob_test.go)), integration
@@ -431,7 +431,7 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (OL-1): [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go),
 [hooks.go](../../../internal/formats/ollama/hooks.go); unit `TestR_OLL_009_AModelWhoseLayerIsMissingIsRefused`,
 `TestR_OLL_009_AListNeedsEachChildAndItsLayers`, `TestR_OLL_009_APushedTagRecordsItsPublishAndAMovedTagNeedsOverwrite`. What a push
-costs (2026-12-23, package SRF-OLLAMA-1): [references.go](../../../internal/formats/ollama/references.go); unit
+costs (2026-12-23): [references.go](../../../internal/formats/ollama/references.go); unit
 `TestR_OLL_009_AListReadsAndRecordsEachModelItNamesOnce`, `TestR_OLL_009_WhatAListNamesTogetherIsBounded`,
 `TestR_OLL_009_APushChargesWhatItReadsToTheMemoryGuard`, `TestR_OLL_009_WhatCanBePushedCanBeCopied`.
 
@@ -461,7 +461,7 @@ Acceptance criteria:
 ### R-OLL-010 · Large models: what bounds a push and a fill
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-12, packages OL-2 and OL-3): a push's bound, the session bound of
+Status: **Built**: a push's bound, the session bound of
 [storage.md](../storage.md#r-stor-117--an-upload-session-is-bounded-by-a-size-of-its-own), tested for Ollama in
 `TestR_OLL_006_OllamaPushesAndPullsThroughTheBoundHost` (subtest `R-OLL-010`). The refusal names the bound in bytes and the key that raises
 it, and a tensor push declaring more is refused at its `POST` (LF-1, R-STOR-117). A fill's bound is R-STOR-118's, built with the remote
@@ -618,7 +618,7 @@ Acceptance criteria:
 ### R-OLL-015 · Virtual repository: resolution and pushes
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-12, package OL-4): [virtual.go](../../../internal/formats/ollama/virtual.go), the write routes of
+Status: **Built**: [virtual.go](../../../internal/formats/ollama/virtual.go), the write routes of
 [format.go](../../../internal/formats/ollama/format.go) with the classes `local` and `virtual`, the deploy target in
 [push.go](../../../internal/formats/ollama/push.go) and [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go); the
 shadowing probe of a remote member (Q-OLL-51, the pushed tag since LF-3; a tag the remote stores since SW-10, [Q-OLL-63](#q-oll-63--a-tag-the-remote-stores-serves-the-name-in-the-shadowing-check);
@@ -670,8 +670,7 @@ Priority: **P2** · Covers: quader-only
 Status: **Built** (OL-3): [catalogue.go](../../../internal/formats/ollama/catalogue.go), [held.go](../../../internal/formats/ollama/held.go),
 [probe.go](../../../internal/formats/ollama/probe.go), `OllamaDownloadVersions` of the data port; unit `TestR_OLL_016_TheLookupOfAName`,
 `TestR_REPO_065_WhatAProbeOfOllamaIs`, kit checks 22 and 28; the probe through a virtual repository (OL-4)
-`TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`. The tags of ollama.com's page and the cloud model (2026-12-18, package
-OLL-LOOKUP): [library.go](../../../internal/formats/ollama/library.go), [cloud.go](../../../internal/formats/ollama/cloud.go); unit
+`TestR_REPO_065_WhatAProbeOfOllamaIsThroughAVirtualRepository`. The tags of ollama.com's page and the cloud model (2026-12-18): [library.go](../../../internal/formats/ollama/library.go), [cloud.go](../../../internal/formats/ollama/cloud.go); unit
 `TestR_OLL_016_ATagsPageListsTheModelsOwnTags`, `TestR_OLL_016_ALookupByNameReadsTheTagsOllamaComLists`,
 `TestR_OLL_016_ACloudModelIsReadFromItsConfig` (milliseconds, the recorded answers of
 [testdata](../../../internal/formats/ollama/testdata): two tags pages trimmed to 2 and 6 KB, a manifest of 264 bytes and its config of
@@ -754,7 +753,7 @@ Acceptance criteria:
 ### R-OLL-017 · Scans: the malware gate and the model check, never the image scanner
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-12, package OL-2): the platform's gate on every `Download` route and its model check, no code of the format's
+Status: **Built**: the platform's gate on every `Download` route and its model check, no code of the format's
 own; integration `TestR_MAL_045_R_OLL_017_AnOllamaModelIsGatedByItsBlobs` ([malware_test.go](../../../test/integration/ollamalocal/malware_test.go)),
 whose GGUF of 2 KiB is above the worker's ClamAV limit of 1 KiB and decided by `malware-model-check` alone. The version's `not_covered`
 shows with the screens (OL-5).
@@ -886,10 +885,10 @@ Acceptance criteria:
 ### R-OLL-020 · Deletion, and Ollama data in backups and restores
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-7; on the platform's journal since 2026-12-22, package JOURNAL-OLLAMA):
+Status: **Built** (OL-7; on the platform's journal since 2026-12-22):
 [linker.go](../../../internal/formats/ollama/linker.go), [hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go),
 [hooks_replay.go](../../../internal/formats/ollama/hooks_replay.go), [restore.go](../../../internal/formats/ollama/restore.go),
-[00345_ollama_replay_trash.sql](../../../internal/meta/postgres/migrations/00345_ollama_replay_trash.sql); the sweep (package SHARED-LAYER):
+[00345_ollama_replay_trash.sql](../../../internal/meta/postgres/migrations/00345_ollama_replay_trash.sql); the sweep:
 [formatdata/ollama/sweep.go](../../../internal/formatdata/ollama/sweep.go) on [layersweep](../../../internal/formatdata/layersweep/layersweep.go).
 
 - A version (a tag) or a manifest is deleted through the management API and the screens (R-STOR-018); no Ollama command deletes on a
@@ -1313,7 +1312,7 @@ the Job reads only the configuration.
 ### Q-OLL-30 · A lookup without a tag asks the upstream for `latest`
 
 Status: **Decided by the development agent** on 2026-12-12, building OL-3 — selected from the options below; it stands until the owner
-objects. *Revised on 2026-12-18 (package OLL-LOOKUP):* at the preset `ollama` the lookup lists the tags of ollama.com's page first
+objects. *Revised on 2026-12-18:* at the preset `ollama` the lookup lists the tags of ollama.com's page first
 ([Q-OLL-65](#q-oll-65--a-lookup-by-name-lists-the-tags-ollamacom-shows-of-the-model)) and asks for `latest` only where the page lists it,
 for its size; this choice holds for every other upstream and where the page lists nothing.
 
@@ -1397,7 +1396,7 @@ virtual repository asks no remote for any tag of it.
 `shadowCheck` of [handlers_manifest.go](../../../internal/formats/ollama/handlers_manifest.go), `documentTarget` of
 [remote.go](../../../internal/formats/ollama/remote.go).
 
-**Revised on 2026-12-19** (package OLL-SHADOW): at the preset `ollama` the round of `latest` also read ollama.com's tags page of the model
+**Revised on 2026-12-19**: at the preset `ollama` the round of `latest` also read ollama.com's tags page of the model
 where both manifests were not served ([Q-OLL-69](#q-oll-69--the-shadowing-check-reads-the-tags-page-ollamacom-lists-after-the-manifests)).
 **Revised again on 2026-12-20** by the owner's decision [Q-OLL-75](#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else):
 the check reads no page, and option (a)'s "against" holds at every upstream, the preset `ollama` included (H-4397).
@@ -1442,7 +1441,7 @@ R-STOR-023.
 
 ### Q-OLL-61 · A copied tag takes its manifest, a list's children and their blobs, and may be renamed
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-12) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: a tag's version row leads with the tag item alone; the manifest, a list's children and the blobs belong to no version
@@ -1459,7 +1458,7 @@ the spec:** R-OLL-005; [storage.md](../storage.md) R-STOR-119.
 
 ### Q-OLL-62 · A remote copies only what it cached
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-12) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: a remote holds the tag document, the manifest and the blobs its clients pulled; a list's child for another runner may never have
@@ -1475,7 +1474,7 @@ been fetched.
 
 ### Q-OLL-63 · A tag the remote stores serves the name in the shadowing check
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-10, H-4397 narrowed) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-15 (H-4397 narrowed) — selected from the options below; it stands
 until the owner objects. **Built.**
 
 Context: the shadowing check reads a remote member's stored package document first (R-REPO-048 steps 1 and 2) and probes its upstream
@@ -1501,7 +1500,7 @@ keeps a writer's first push of the name out while the upstream answers none" of 
 
 ### Q-OLL-64 · A rule on a remote Ollama repository cleans its cached tags as OCI's are cleaned
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-35, [storage.md](../storage.md) H-3691 closed) — selected from the
+Status: **Decided by the development agent** on 2026-12-15 ([storage.md](../storage.md) H-3691 closed) — selected from the
 options below; it stands until the owner objects. **Built.** [storage.md](../storage.md) R-STOR-039.
 
 Context: a remote's tag is a cache entry listed by `ollama_remote_tags` (Q-OLL-59), not a version row, so a cleanup rule on a remote
@@ -1523,7 +1522,7 @@ statements `CleanupCachedTagUnits`, `CleanupCachedManifests` and `CleanupCachedO
 
 ### Q-OLL-65 · A lookup by name lists the tags ollama.com shows of the model
 
-Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP, revising Q-OLL-13 and Q-OLL-30 for the preset `ollama`) —
+Status: **Decided by the development agent** on 2026-12-18 (revising Q-OLL-13 and Q-OLL-30 for the preset `ollama`) —
 selected from the options below; it stands until the owner objects. **Built:** [library.go](../../../internal/formats/ollama/library.go),
 the preset's `CatalogueHosts` in [format.go](../../../internal/formats/ollama/format.go), `Package` of
 [catalogue.go](../../../internal/formats/ollama/catalogue.go); tests in R-OLL-016.
@@ -1553,15 +1552,14 @@ without a credential and follow a redirect only on its own host, and a client's 
 nothing more for a client than before. The capabilities name it in `hosts`. Since the owner's decision of 2026-12-20 the page is read at
 a person's lookup alone ([Q-OLL-75](#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else)).
 
-**Choice:** (a). **Applied in the spec:** R-OLL-016, the row Upstream presets of R-OLL-001. **Revised on 2026-12-20** (package
-OLL-FACTS): of each row the size, the context window, the inputs, the cut digest and the mark MLX are read too
+**Choice:** (a). **Applied in the spec:** R-OLL-016, the row Upstream presets of R-OLL-001. **Revised on 2026-12-20**: of each row the size, the context window, the inputs, the cut digest and the mark MLX are read too
 ([Q-OLL-73](#q-oll-73--a-lookup-says-each-tags-size-and-formats-from-the-most-exact-place-it-read)).
 
 **The owner's decision on Ollama's terms (2026-12-20, "option a", relayed by the coordinator of the package):** the page stays read when
 a person looks a model up, and the creation of the remote points to the terms. Section 4 of Ollama's terms of service
 (`https://ollama.com/terms`, "Last updated: August 2026" [V-live 2026-12-20]) lists among what a user may not do: "Use automated means to
 access our services without permission". The spec states no legal conclusion; whether an installation's use needs a permission is its
-operator's to check. Built (package OLL-FACTS): the preset `ollama` carries `catalog.PresetTerms` with the note `ollama` and the version
+operator's to check. Built: the preset `ollama` carries `catalog.PresetTerms` with the note `ollama` and the version
 `2026-08-01` (the terms name a month; its first day stands for it), so the mechanism of
 [R-REPO-062](../repositories-and-proxy.md#r-repo-062--upstream-presets-of-a-format) shows the red mark with the note beside the preset, in
 the upstream registries' list and on a registry's page, and asks for the confirmation when a remote of `registry.ollama.ai` is created,
@@ -1576,7 +1574,7 @@ page. Hugging Face GGUF, on another host, carries no terms. Tested by "Ollama's 
 
 ### Q-OLL-66 · A cloud model is marked by its config and has no size
 
-Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. **Built:** [cloud.go](../../../internal/formats/ollama/cloud.go), `tagFacts` of
 [catalogue.go](../../../internal/formats/ollama/catalogue.go), the member `cloud` of [view_model.go](../../../internal/formats/ollama/view_model.go),
 `storedCloud` of [view.go](../../../internal/formats/ollama/view.go); tests in R-OLL-016 and R-OLL-018.
@@ -1596,7 +1594,7 @@ local Ollama sends every request to ollama.com. Typed as `glm-5.4:cloud`, the lo
 
 ### Q-OLL-67 · Of the listed tags, the lookup reads latest and the ones ollama.com names as cloud models
 
-Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. **Built:** `askedTag` of [catalogue.go](../../../internal/formats/ollama/catalogue.go), `complete` of
 [facts.go](../../../internal/formats/ollama/facts.go).
 
@@ -1610,12 +1608,12 @@ The catalogue spends 30 upstream requests per person and minute (R-CUR-008); lla
 | (c) No manifest beyond the page | One request | The default tag's size and every cloud mark lost |
 
 **Choice:** (a). A failure of these reads leaves the tag as listed; only the asked tag's failure fails the lookup, as before.
-**Applied in the spec:** R-OLL-016. **Revised on 2026-12-20** (package OLL-FACTS): the four reads not spent on cloud tags go to a list's
+**Applied in the spec:** R-OLL-016. **Revised on 2026-12-20**: the four reads not spent on cloud tags go to a list's
 children and to tags without a mark ([Q-OLL-74](#q-oll-74--the-four-further-reads-of-a-lookup-go-to-cloud-tags-then-lists-then-tags-without-a-mark)).
 
 ### Q-OLL-68 · A pull of a cloud model through a remote passes as any model's
 
-Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Nothing built: the remote serves the stub as it serves any manifest and config.
 
 | Option | For | Against |
@@ -1634,7 +1632,7 @@ model offers no download into the cache …" of `remote-upstream.spec.ts`. **App
 
 ### Q-OLL-69 · The shadowing check reads the tags page ollama.com lists, after the manifests
 
-Status: **Decided by the development agent** on 2026-12-19 (package OLL-SHADOW, revising Q-OLL-51 for the preset `ollama`, H-4397
+Status: **Decided by the development agent** on 2026-12-19 (revising Q-OLL-51 for the preset `ollama`, H-4397
 narrowed) — selected from the options below. **Superseded on 2026-12-20 by the owner's decision
 [Q-OLL-75](#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else):** the check reads no page, and `ShadowList`,
 `ReadShadowList`, the contract's `ShadowLister` and the engine's `probeList` are gone
@@ -1670,7 +1668,7 @@ R-OLL-015, Q-OLL-51, H-4397; [repositories-and-proxy.md](../repositories-and-pro
 
 ### Q-OLL-70 · A tags page that links no tag of the name does not serve it
 
-Status: **Decided by the development agent** on 2026-12-19 (package OLL-SHADOW) — selected from the options below. **Superseded on
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below. **Superseded on
 2026-12-20 by [Q-OLL-75](#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else):** the check reads no page, so
 nothing decides on one. The entry stays for the record.
 
@@ -1686,7 +1684,7 @@ a markup the reader no longer understands (R-OLL-016).
 
 ### Q-OLL-71 · A model names up to 10,000 layers, and a download stores them all
 
-Status: **Decided by the development agent** on 2026-12-20 (package OLL-FACTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the
 owner objects. **Built:** `MaxDescriptors` of [manifest.go](../../../internal/formats/ollama/manifest.go), `formats.MaxProbeFiles` of
 [remote.go](../../../internal/formats/remote.go).
 
@@ -1728,7 +1726,7 @@ Measured once on 2026-12-20 against the integration stack, layers of a few bytes
 
 ### Q-OLL-72 · A manifest the reader refuses is said, not hidden
 
-Status: **Decided by the development agent** on 2026-12-20 (package OLL-FACTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the
 owner objects. **Built:** `refusedTag` of [catalogue.go](../../../internal/formats/ollama/catalogue.go), `VersionFacts.Refused`
 ([ADR-815](../../decisions.md#adr-815--the-format-contract-lists-one-file-more-than-a-download-stores-and-says-what-a-version-holds)).
 
@@ -1744,7 +1742,7 @@ Context: a lookup read a refused manifest as a missing tag, so a model that `oll
 
 ### Q-OLL-73 · A lookup says each tag's size and formats from the most exact place it read
 
-Status: **Decided by the development agent** on 2026-12-20 (package OLL-FACTS), after the owner asked the same day for the size and for MLX
+Status: **Decided by the development agent** on 2026-12-20, after the owner asked the same day for the size and for MLX
 or GGUF in the list ("wichtige Informationen mit denen wir die Darstellung deutlich verbessern könnten"), revising Q-OLL-65 and Q-OLL-67,
 which read nothing of the page but its links — it stands until the owner objects. **Built:** `tagsOfPage` of
 [library.go](../../../internal/formats/ollama/library.go), [facts.go](../../../internal/formats/ollama/facts.go),
@@ -1767,7 +1765,7 @@ R-CUR-010.
 
 ### Q-OLL-74 · The four further reads of a lookup go to cloud tags, then lists, then tags without a mark
 
-Status: **Decided by the development agent** on 2026-12-20 (package OLL-FACTS, revising Q-OLL-67) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-20 (revising Q-OLL-67) — selected from the options below; it
 stands until the owner objects. **Built:** `complete` of [facts.go](../../../internal/formats/ollama/facts.go).
 
 | Option | For | Against |
@@ -1810,7 +1808,7 @@ the note `bulk_tags_unlisted`, never as done. The other formats' shadowing check
 
 ### Q-OLL-76 · A lookup's tags are kept per model in a table of the format's own
 
-Status: **Decided by the development agent** on 2026-12-20 (package OLL-FACTS), building Q-OLL-75 — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-20, building Q-OLL-75 — selected from the options below; it
 stands until the owner objects. **Built:** `ollama_listed_tags` (migration 00326), `ListedTags`, `KeepListedTags`, `ForgetListedTags`
 of [remote.go](../../../internal/formatdata/ollama/remote.go).
 
@@ -1827,7 +1825,7 @@ fixed forms; a tag read back passes the tag grammar again.
 
 ### Q-REPO-629 · The Ollama presets' test asks a small model's manifest
 
-Status: **Decided by the development agent on 2026-12-17** (package CT-2, H-3928 closed), applying the owner's rule that a connection
+Status: **Decided by the development agent on 2026-12-17** (H-3928 closed), applying the owner's rule that a connection
 test ends with a real request in the format's protocol and that a one-click preset failing its own test is broken — it stands until the
 owner objects. Built: `ollamaProbePath` and `huggingFaceProbePath` of [format.go](../../../internal/formats/ollama/format.go), asked
 through `UpstreamPreset.ProbePath` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062). Tests:
@@ -1856,7 +1854,7 @@ reached under any other URL, a private Ollama registry included, asks `/v2/` and
 
 ### Q-OLL-77 · A model's files follow the platform's journal, and a push is journaled by its tag
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OLLAMA) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Supersedes [Q-OLL-36](#q-oll-36--a-manifest-is-journaled-when-its-row-goes),
 [Q-OLL-60](#q-oll-60--a-restore-from-the-trash-journals-the-models-it-brings-back) and the mark of Q-OLL-35.
 **Built:** `StoredJournal` in the descriptor ([format.go](../../../internal/formats/ollama/format.go)), the format's `ItemLinker`
@@ -1909,7 +1907,7 @@ without an entry; it names the model where `artifact.deleted` names a path. Test
 
 ### Q-OLL-78 · A replayed removal is refused by nothing, and a withheld model takes its layers with it
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OLLAMA) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** [hooks_replay.go](../../../internal/formats/ollama/hooks_replay.go). R-OLL-020.
 
 Context: as OCI's ([Q-OCI-359](oci.md#q-oci-359--a-replayed-removal-is-refused-by-nothing-and-a-withheld-image-takes-its-layers-with-it)): the removal
@@ -1926,7 +1924,7 @@ a manifest and a list's child, a blob, at once.
 
 ### Q-OLL-79 · A restore that would serve a model without a file it names is refused
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-OLLAMA) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `OnItemsRestored` and `wholeWith` of [restore.go](../../../internal/formats/ollama/restore.go). R-OLL-020,
 [storage.md](../storage.md) R-STOR-023.
 
@@ -1945,7 +1943,7 @@ deletion. A person who restores the first alone would get a model whose layer an
 
 ### Q-OLL-80 · A sweep takes the layer that only deleted models shared
 
-Status: **Decided by the development agent on 2026-12-22** (package SHARED-LAYER) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** [formatdata/ollama/sweep.go](../../../internal/formatdata/ollama/sweep.go), the frame
 [layersweep](../../../internal/formatdata/layersweep/layersweep.go), which `oci-sweep` uses for its blobs too. R-OLL-020.
 
@@ -1991,7 +1989,7 @@ under `_blobs`, until the sweep. Tests: `TestR_OLL_020_ALayerOnlyDeletedModelsSh
 
 ### Q-OLL-81 · A model in the trash can refuses no deletion into it, and keeps its rows to the last purge
 
-Status: **Decided by the development agent on 2026-12-22** (package SHARED-LAYER) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `refuse`, `dropRow` and `onPurged` of [hooks_remove.go](../../../internal/formats/ollama/hooks_remove.go); OCI's
 `stillHeld` and `removeRow` in its [hooks_remove.go](../../../internal/formats/oci/hooks_remove.go). R-OLL-005, R-OCI-007.
 
@@ -2016,7 +2014,7 @@ them ([H-4732](#h-4732--with-the-trash-can-off-deleting-a-whole-name-can-cost-an
 
 ### Q-OLL-82 · What a model list names together is bounded
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-OLLAMA-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the
 owner objects. **Built:** `readList` of [manifest.go](../../../internal/formats/ollama/manifest.go), `readContents` of
 [references.go](../../../internal/formats/ollama/references.go).
 
@@ -2035,7 +2033,7 @@ to read and 100 million layers to check in one push.
 | (b) 10,000, the entries of one document | One number | A list is stored that no copy takes |
 | (c) A few hundred | A smaller worst case | A guess: nothing in the product needs it |
 
-| Option for the rows of models that share their files (package SRF-OLLREFS-1, 2026-12-31; it stands until the owner objects) | For | Against |
+| Option for the rows of models that share their files (2026-12-31; it stands until the owner objects) | For | Against |
 |---|---|---|
 | (a) Bound them: a file counts for each model that names it (chosen) | One number, checked before the first row; ten models of the most layers one manifest may have fit | A list past it is refused |
 | (b) Write them in several transactions | No bound | A list could be read, and swept, half recorded; every reader of the rows would have to know that |
@@ -2051,7 +2049,7 @@ same copy are taken (`takes` of
 
 ### Q-OLL-83 · A model a list names twice is read and recorded once
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-OLLAMA-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the
 owner objects. **Built:** `namedBy` and `readContents` of [references.go](../../../internal/formats/ollama/references.go).
 
 Context: each entry of a list was read, parsed, checked and written by itself, through a virtual repository twice. 1,000 entries of one model
@@ -2067,7 +2065,7 @@ were 1,000 reads (2,000 through a virtual repository), 1,000 writes of one row a
 
 ### Q-OLL-84 · One digest has one size, and a sum of sizes stops at the largest number
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-OLLAMA-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the
 owner objects. **Built:** `add` of [references.go](../../../internal/formats/ollama/references.go), `ContentSize` and `addSize` of
 [manifest.go](../../../internal/formats/ollama/manifest.go), `tagLookup.list` of [facts.go](../../../internal/formats/ollama/facts.go), the
 statement `OllamaVersionSizes`.

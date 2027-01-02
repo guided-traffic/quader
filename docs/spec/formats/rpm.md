@@ -82,11 +82,11 @@ with librepo 1.21.2 and rpm 6.1.0 with rpm-sequoia (Fedora 45), and zypper 1.14.
 ### R-RPM-001 · The format `rpm`, its classes and the repository address
 Priority: **P2** · Covers: PKG-RPM-001
 
-Built (2026-12-17, package RPM-4): [format.go](../../../internal/formats/rpm/format.go) (the descriptor of every class), the class `local`
+Built: [format.go](../../../internal/formats/rpm/format.go) (the descriptor of every class), the class `local`
 ([class_local.go](../../../internal/formats/rpm/class_local.go)), the data port
 [internal/formatdata/rpm](../../../internal/formatdata/rpm/store.go) and its registration in
 [all.go](../../../internal/formats/all/all.go); unit `TestR_RPM_001_Conformance` (the kit over the local class) and the rows of
-`internal/formats/all`. Built (2026-12-17, package RPM-6): the class `remote`
+`internal/formats/all`. Built: the class `remote`
 ([class_remote.go](../../../internal/formats/rpm/class_remote.go)) with the facts of a remote, `VersionCanon` among them; unit
 `TestR_RPM_001_Conformance` runs the kit over both classes. The presets' keys and probes came with RPM-7 (R-RPM-018), the class `virtual`
 with RPM-8 ([class_virtual.go](../../../internal/formats/rpm/class_virtual.go), R-RPM-019).
@@ -153,14 +153,13 @@ Acceptance criteria:
 ### R-RPM-002 · Paths, metadata roots and the folder depth
 Priority: **P2** · Covers: PKG-RPM-002
 
-Built (2026-12-17, package RPM-4): the grammar of a path (Q-RPM-41), the roots and the refusal above the depth of
+Built: the grammar of a path (Q-RPM-41), the roots and the refusal above the depth of
 [paths.go](../../../internal/formats/rpm/paths.go) and [routes.go](../../../internal/formats/rpm/routes.go); unit
-`TestR_RPM_002_PathsAndRoots`. Built (2026-12-17, package RPM-5): the change of the depth, checked in the transaction of the
+`TestR_RPM_002_PathsAndRoots`. Built: the change of the depth, checked in the transaction of the
 repository's update (`DepthChanged` of [depth.go](../../../internal/formatdata/rpm/depth.go), Q-RPM-45), and the retirement of the roots
 it left (`retireRoot` of [build.go](../../../internal/formatdata/rpm/build.go), Q-RPM-46); unit `TestR_RPM_002_ADepthChangeIsChecked`,
-integration `TestR_RPM_002_AChangeOfTheFolderDepth`. Built (2026-12-17, package RPM-6): the dot files of a tree (Q-RPM-54). Built
-(2026-12-25, package SRF-RPMROOTSUM-1): the bounds of a folder at the change, `depthFits` of
-[bounds.go](../../../internal/formatdata/rpm/bounds.go). Built (2026-12-28, package GAP-56): the index job moves the packages
+integration `TestR_RPM_002_AChangeOfTheFolderDepth`. Built: the dot files of a tree (Q-RPM-54). Built: the bounds of a folder at the change, `depthFits` of
+[bounds.go](../../../internal/formatdata/rpm/bounds.go). Built: the index job moves the packages
 ([Q-RPM-35380](#q-rpm-35380--a-change-of-the-folder-depth-is-checked-at-once-and-the-index-job-moves-the-packages)); unit
 `TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites`.
 
@@ -285,9 +284,9 @@ Built (RPM-3: `Render`, `Frame`, `Writer`, `Attached` and `RepoMD` of [repodata]
 unit `TestR_RPM_005_*` against `createrepo_c`'s goldens; 2026-12-17, package RPM-5: the build that writes and publishes the files,
 `Assemble` of the leaf [build](../../../internal/formats/rpm/build/build.go) and the job of
 [build.go](../../../internal/formatdata/rpm/build.go), unit `TestR_RPM_011_RenderAGeneration`, integration
-`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`). Built (2026-12-18, package RPM-12): dnf 4, dnf5 and zypper read
+`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`). Built: dnf 4, dnf5 and zypper read
 the metadata in the e2e set `rpm`, `TestR_RPM_032_R_RPM_023_R_RPM_024_TheClients` of [rpm_test.go](../../../test/e2e/rpm_test.go).
-Built (2026-12-25, package SRF-RPMSELFREAD-1): the bounds of an entry, `entryWriter` of
+Built: the bounds of an entry, `entryWriter` of
 [entry.go](../../../internal/formats/rpm/repodata/entry.go).
 
 For every root of a local or virtual repository Quader writes, as `createrepo_c` does by default (Q-RPM-5):
@@ -336,8 +335,8 @@ Acceptance criteria:
 ### R-RPM-006 · The metadata signature and the public key
 Priority: **P2** · Covers: PKG-RPM-012
 
-Built (2026-12-17, package RPM-5): `openKeys` and `buildRoot` of [build.go](../../../internal/formatdata/rpm/build.go) sign with
-`DetachSign`; integration `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. Built (2026-12-18, package RPM-12): the
+Built: `openKeys` and `buildRoot` of [build.go](../../../internal/formatdata/rpm/build.go) sign with
+`DetachSign`; integration `TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. Built: the
 clients check the signature with `repo_gpgcheck=1` in the e2e set `rpm` ([rpm_test.go](../../../test/e2e/rpm_test.go)).
 
 - **Signature.** Every `repomd.xml` of a local or virtual repository is signed by the repository's primary signing key (R-REPO-080)
@@ -364,8 +363,8 @@ Acceptance criteria:
 ### R-RPM-007 · A signing key per local and virtual repository
 Priority: **P2** · Covers: PKG-RPM-013
 
-Built (2026-12-17): the platform's custody of R-REPO-080 (package RPM-1); the format's declaration and its key files `signing-key.asc` and
-`repomd.xml.key` (package RPM-4, `handleKey` of [handlers.go](../../../internal/formats/rpm/handlers.go)), a change of the keys marking
+Built (2026-12-17): the platform's custody of R-REPO-080; the format's declaration and its key files `signing-key.asc` and
+`repomd.xml.key` (`handleKey` of [handlers.go](../../../internal/formats/rpm/handlers.go)), a change of the keys marking
 every root of the repository (`KeysChanged` of [store.go](../../../internal/formatdata/rpm/store.go)); integration
 `TestR_RPM_007_TheKeyFilesServeTheRepositorysKey`. The signature of `repomd.xml` is RPM-5's.
 
@@ -387,11 +386,11 @@ Priority: **P2** · Covers: PKG-RPM-013
 
 Built: the platform's rotation model `announce` (2026-12-17, package RPM-1; unit test
 `TestR_RPM_008_AnnounceServesTheNextKeyAndSignsWithThePrimaryAlone` of [custody_test.go](../../../internal/repokeys/custody_test.go)); the
-format's use (2026-12-17, package RPM-5): a build signs with the custody's `Signers`, the primary alone, and a key change builds every
+format's use (2026-12-17): a build signs with the custody's `Signers`, the primary alone, and a key change builds every
 root without delay (`KeysChanged` of [store.go](../../../internal/formatdata/rpm/store.go)); integration
-`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. The key panel's command (2026-12-17, package RPM-11):
+`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. The key panel's command (2026-12-17):
 `keyRefetchCommand` of [repository-signing-keys.ts](../../../web/src/app/features/repositories/repository-signing-keys.ts) (Q-RPM-75), and
-beside it since when the next key is announced. The promotion's days (2026-12-19, package SPEC-FOLLOW): `rotationSpanText` of the same
+beside it since when the next key is announced. The promotion's days (2026-12-19): `rotationSpanText` of the same
 file, counted from when the repository took the next key
 ([Q-UI-2406](../api-and-ui.md#q-ui-2406--the-promotion-counts-the-days-of-the-rotation-from-when-the-repository-took-the-next-key)); web unit
 `repository-signing-keys.spec.ts`.
@@ -425,14 +424,13 @@ Acceptance criteria:
 ### R-RPM-009 · Publishing a package by `PUT`
 Priority: **P2** · Covers: PKG-RPM-016
 
-Built (2026-12-17, package RPM-4) for a local repository: `publish` of [upload.go](../../../internal/formats/rpm/upload.go), the commit
+Built for a local repository: `publish` of [upload.go](../../../internal/formats/rpm/upload.go), the commit
 of [hooks.go](../../../internal/formats/rpm/hooks.go), the row of `rpm_packages` with the package's three entries rendered once
-(Q-RPM-6, migration `00299_rpm.sql`); unit `TestR_RPM_009_*`, integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`. Built
-(2026-12-25, package SRF-RPMROOTSUM-1): the bounds of a folder, `RootLimits` of
+(Q-RPM-6, migration `00299_rpm.sql`); unit `TestR_RPM_009_*`, integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`. Built: the bounds of a folder, `RootLimits` of
 [root.go](../../../internal/formats/rpm/repodata/root.go) and [bounds.go](../../../internal/formatdata/rpm/bounds.go), migration
 `00361_rpm_root_sums.sql`; integration `TestR_RPM_009_AFullFolderRefuses`. The
-metadata that list the package are RPM-5's (R-RPM-012), the deploy through a virtual repository RPM-8's; the screen's upload (package
-RPM-11) sends the file to this route (Q-RPM-73).
+metadata that list the package are RPM-5's (R-RPM-012), the deploy through a virtual repository RPM-8's; the screen's upload
+sends the file to this route (Q-RPM-73).
 
 ```mermaid
 sequenceDiagram
@@ -498,7 +496,7 @@ Acceptance criteria:
 ### R-RPM-010 · A package once
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-4): `admit` of [upload.go](../../../internal/formats/rpm/upload.go), run again under the package's lock
+Built: `admit` of [upload.go](../../../internal/formats/rpm/upload.go), run again under the package's lock
 in `OnCommit`, and the unique index `rpm_packages_nevra` (one live `<NEVRA>` per root); unit `TestR_RPM_010_APackageOnce`,
 integration `TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`.
 
@@ -517,10 +515,10 @@ Acceptance criteria:
 ### R-RPM-011 · Group files, module metadata and update information
 Priority: **P2** · Covers: PKG-RPM-007, PKG-RPM-008
 
-Built (2026-12-17, package RPM-5): the routes `rpm.document.get`, `rpm.document.put` and `rpm.document.delete` of
+Built: the routes `rpm.document.get`, `rpm.document.put` and `rpm.document.delete` of
 [documents.go](../../../internal/formats/rpm/documents.go), `CheckAttached` of [attached.go](../../../internal/formats/rpm/repodata/attached.go),
 the table `rpm_root_files` (Q-RPM-44); unit `TestR_RPM_011_*`, integration
-`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. Built (2026-12-23, package SRF-RPMMETA-1): the bounds of a module
+`TestR_RPM_005_R_RPM_006_R_RPM_008_R_RPM_011_TheMetadataOfALocalRoot`. Built: the bounds of a module
 document, `eachModule` of [modules.go](../../../internal/formats/rpm/repodata/modules.go).
 
 A root of a local repository may hold one file of each kind beside its packages, uploaded by `PUT` at a fixed name below the root
@@ -563,7 +561,7 @@ Built (2026-12-17, package RPM-2 the platform's parts, package RPM-5 the format'
 [build](../../../internal/formats/rpm/build/build.go), the table `rpm_root_generations` (migration `00302_rpm_index.sql`), the index
 state's service `rpmIndex` of [wire_rpm_index.go](../../../internal/app/wire_rpm_index.go), the rebuild after a restore (the fixup
 `rpm-index` of [fixup/rpm.go](../../../internal/backup/fixup/rpm.go)); unit `TestR_RPM_012_*`, integration
-`TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild`. The withheld metadata after a restore (2026-12-22, package INDEX-WAIT):
+`TestR_RPM_012_BuildsUnderLoadAndAStoppedBuild`. The withheld metadata after a restore (2026-12-22):
 [servecheck.go](../../../internal/formats/rpm/servecheck.go), unit `TestR_RPM_012_AWithheldRootServesNoMetadata`, integration
 `TestR_RPM_012_AfterARestoreNoIndexNamesAFileThatIsNotServed` (`rpmvirtual`). `rpm.virtual_index_interval` and the virtual's build (2026-12-17, package RPM-8,
 R-RPM-021); the delay bound is not measured (H-4008).
@@ -689,13 +687,13 @@ Acceptance criteria:
 ### R-RPM-014 · What a repository serves
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-4): the routes of the local class in [routes.go](../../../internal/formats/rpm/routes.go), the
+Built: the routes of the local class in [routes.go](../../../internal/formats/rpm/routes.go), the
 errors of [errors.go](../../../internal/formats/rpm/errors.go); unit `TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic`, integration
 `rpmlocal`; the metadata and the attached documents (2026-12-17, package RPM-5, `serveGenerated` of
 [handlers.go](../../../internal/formats/rpm/handlers.go), [documents.go](../../../internal/formats/rpm/documents.go)). Until a root's
-first build its `repomd.xml`, `.asc` and metadata files answer `404`. Built (2026-12-17, package RPM-6): the routes of a remote
+first build its `repomd.xml`, `.asc` and metadata files answer `404`. Built: the routes of a remote
 ([remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go)) and the route "any other path", which answers `404`
-`rpm_not_found` on a local repository; integration `rpmremote`. Built (2026-12-17, package RPM-8): the routes of a virtual
+`rpm_not_found` on a local repository; integration `rpmremote`. Built: the routes of a virtual
 ([handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go), [class_virtual.go](../../../internal/formats/rpm/class_virtual.go));
 unit `TestR_REPO_065_WhatAProbeOfRPMIsThroughAVirtualRepository` and the kit's, integration `rpmvirtual`.
 
@@ -729,15 +727,14 @@ Acceptance criteria:
 ### R-RPM-015 · A remote passes an upstream tree through
 Priority: **P2** · Covers: PKG-RPM-014
 
-Built (2026-12-17, package RPM-6): the adapter of [remote.go](../../../internal/formats/rpm/remote.go) and the reads of
+Built: the adapter of [remote.go](../../../internal/formats/rpm/remote.go) and the reads of
 [remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go); unit `TestR_RPM_015_ARemotePassesTheTreeThrough` and the kit's
 remote checks (`TestR_RPM_001_Conformance`), integration `TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`.
-Built (2026-12-25, package SRL-RPMFILES-1): the other files of a tree, [remote_files.go](../../../internal/formats/rpm/remote_files.go);
+Built: the other files of a tree, [remote_files.go](../../../internal/formats/rpm/remote_files.go);
 unit `TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles`, `TestR_RPM_015_TheTypeOfATreesFileIsQuaders`,
-`TestR_RPM_015_APublishedKeyFileReachesTheClientWithoutTheTextAroundIt`. Built (2026-12-26, package SRF-RPMREPODATA-1): the same rule for
+`TestR_RPM_015_APublishedKeyFileReachesTheClientWithoutTheTextAroundIt`. Built: the same rule for
 the upstream's `repomd.xml.key`, its attached documents and the files of `repodata/`; unit
-`TestR_RPM_015_AnAttachedDocumentOfAnUpstreamIsHeldToItsKind`, `TestR_RPM_016_OfRepodataARemoteAsksOnlyForWhatRepoMDNames`. Built
-(2026-12-31, package SRF-QUADERUPSTREAM-1): the member paths of another Quader, `isPackage` of
+`TestR_RPM_015_AnAttachedDocumentOfAnUpstreamIsHeldToItsKind`, `TestR_RPM_016_OfRepodataARemoteAsksOnlyForWhatRepoMDNames`. Built: the member paths of another Quader, `isPackage` of
 [paths.go](../../../internal/formats/rpm/paths.go); unit `TestR_RPM_015_AMemberPathOfTheUpstreamIsAPathOfTheRemote`,
 `TestR_RPM_019_AMemberMayBeARemoteOfAnotherQuader`, a subtest of `rpmremote`.
 
@@ -781,37 +778,34 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-RPM-014
 
 Built (RPM-3: the readers `ReadRepoMD`, `ReadPrimary` and `Decompress` of [upstream.go](../../../internal/formats/rpm/repodata/upstream.go)
-and [stream.go](../../../internal/formats/rpm/repodata/stream.go), unit `TestR_RPM_016_*` and `FuzzR_RPM_016_ReadPrimary`). Built
-(2026-12-17, package RPM-6): the snapshot of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go) (Q-RPM-55), the digests
+and [stream.go](../../../internal/formats/rpm/repodata/stream.go), unit `TestR_RPM_016_*` and `FuzzR_RPM_016_ReadPrimary`). Built: the snapshot of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go) (Q-RPM-55), the digests
 of `BeforeArtifact` and `PrepareFill` in [remote.go](../../../internal/formats/rpm/remote.go), the job of
 [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-57) and its rows (migration `00304_rpm_remote.sql`), the record
 of a cached package of [remote_fill.go](../../../internal/formats/rpm/remote_fill.go) (Q-RPM-59) and the catalogue of
 [remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go) (Q-RPM-60); unit `TestR_RPM_016_TheSnapshotAndTheDigests`,
-`TestR_RPM_016_ACachedPackageIsAVersion`, integration `rpmremote`. Built (2026-12-19, packages INDEX-ON-DEMAND and LOOKUP-ROOTS): the
+`TestR_RPM_016_ACachedPackageIsAVersion`, integration `rpmremote`. Built: the
 catalogue's roots as levels and Read the index of a root, [read_index.go](../../../internal/formats/rpm/read_index.go) and `ReadRemoteRoot`
 of [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go) (Q-RPM-101); unit `TestR_CUR_007_*` of
 [catalogue_read_test.go](../../../internal/formats/rpm/catalogue_read_test.go), the subtest `R-CUR-007 a first lookup names the root …` of
-`rpmremote`. Built (2026-12-23, package SRF-RPMMETA-1): the lengths, the sum of the rows and each element once, in `ReadPrimary`. Built
-(2026-12-24, package SRF-RPMBASE-1): the refusal of metadata that send a client elsewhere, the hook of
+`rpmremote`. Built: the lengths, the sum of the rows and each element once, in `ReadPrimary`. Built: the refusal of metadata that send a client elsewhere, the hook of
 [remote_addresses.go](../../../internal/formats/rpm/remote_addresses.go) over the scan of
 [addresses.go](../../../internal/formats/rpm/repodata/addresses.go); unit `TestR_RPM_016_AFileThatNamesAnotherServerIsFound`,
 `TestR_RPM_016_ARepoMDThatSendsItsClientsElsewhereIsNoSnapshot`, `TestR_RPM_016_AMetadataFileThatSendsItsClientsElsewhereIsNotStored`,
-`FuzzR_RPM_016_CheckAddresses`, the subtest `R-RPM-016 a primary that sends dnf to another server …` of `rpmremote`. Built
-(2026-12-24, package SRF-RPMZCK-1): the reader of zchunk files, [zchunk.go](../../../internal/formats/rpm/repodata/zchunk.go) over
+`FuzzR_RPM_016_CheckAddresses`, the subtest `R-RPM-016 a primary that sends dnf to another server …` of `rpmremote`. Built: the reader of zchunk files, [zchunk.go](../../../internal/formats/rpm/repodata/zchunk.go) over
 [zstdpieces.go](../../../internal/formats/untrusted/zstdpieces.go), and `readPrimary` of
 [remote_parse.go](../../../internal/formatdata/rpm/remote_parse.go); unit `TestR_RPM_016_AZchunkFile*`,
 `TestR_RPM_016_ThePrimaryIsReadInTheFormTheRemoteHas`, `TestR_RPM_019_AMemberThatNamesTheZchunkFormsAloneIsMerged`,
-`FuzzR_RPM_016_Zchunk`. Built (2026-12-24, package SRF-RPMZCKSAME-1): the one checksum of both forms of `primary`, `Named` of
+`FuzzR_RPM_016_Zchunk`. Built: the one checksum of both forms of `primary`, `Named` of
 [upstream.go](../../../internal/formats/rpm/repodata/upstream.go) and the hash in `CheckAddresses`; unit
 `TestR_RPM_016_BothFormsOfPrimaryAreHeldToOneChecksum`, `TestR_RPM_016_AListIsHeldToTheTextItsRepoMDNames`,
-`TestR_RPM_016_TheTwoFormsOfPrimaryAreOneText`. Held since 2026-12-24 (package SRF-RPMPRIMARYDB-1): the SQLite form of the lists passes
-as named; unit `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`. Built (2026-12-26, package GAP-51c): a package that does not read
+`TestR_RPM_016_TheTwoFormsOfPrimaryAreOneText`. Held since 2026-12-24: the SQLite form of the lists passes
+as named; unit `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`. Built: a package that does not read
 costs only itself, and a namespace is known by its name, `stream` of [stream.go](../../../internal/formats/rpm/repodata/stream.go) and
 [names.go](../../../internal/formats/rpm/repodata/names.go) (Q-RPM-9710); unit `TestR_RPM_016_APackageThatDoesNotReadCostsOnlyItself`,
 `TestR_RPM_016_WhatIsNoPackagesFaultRefusesThePrimary`, `TestR_RPM_016_ANamespaceIsKnownByItsNameNotItsPrefix`, the subtest
 `R-RPM-016 a package that does not read …` of `rpmremote`. A package whose path below the repository passes the bounds of a path
 (Q-RPM-41) has no row either (2026-12-31): unit `TestR_RPM_016_APackagePastTheBoundsOfAPathHasNoRow`, the subtest
-`R-RPM-016 a package whose path passes …` of `rpmremote`. Built (2027-01-01, package SRF-RPMUNLISTEDRULE-1): the delivery rules by the
+`R-RPM-016 a package whose path passes …` of `rpmremote`. Built: the delivery rules by the
 package's row or its header, `RPMRemote` of [servefacts.go](../../../internal/servefacts/servefacts.go), `BeforeArtifactWith` of
 [remote.go](../../../internal/formats/rpm/remote.go), migration `00426_rpm_remote_facts.sql`
 ([Q-RPM-85330](#q-rpm-85330--the-rules-and-the-check-of-a-remotes-package-go-by-its-row-else-by-its-header)); unit
@@ -953,21 +947,18 @@ Acceptance criteria:
 ### R-RPM-017 · Remote: the upstream's metadata signature
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-6): the check of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go) and
+Built: the check of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go) and
 `signing-key.asc` of [remote_handlers.go](../../../internal/formats/rpm/remote_handlers.go); unit `TestR_RPM_017_TheUpstreamKeysDecide`,
-integration `rpmremote`. Built (2026-12-17, package RPM-7): the presets' keys, the leaf [keys](../../../internal/formats/rpm/keys/keys.go);
-unit `TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-18, package PGP-V3): version 3 signatures, read by
+integration `rpmremote`. Built: the presets' keys, the leaf [keys](../../../internal/formats/rpm/keys/keys.go);
+unit `TestR_RPM_017_TheKeysOfThePresets`. Built: version 3 signatures, read by
 [packets.go](../../../internal/openpgp/packets.go), and openSUSE's key in its preset (Q-RPM-89); unit
-`TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4`, `TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`. Built
-(2026-12-18, package SUSE-KEYS): SUSE's keys and openSUSE's Backports keys in the leaf (Q-RPM-97); unit
-`TestR_RPM_017_TheKeysOfThePresets`. Built (2026-12-25, package SRF-RPMKEYSAVE-1): the keys' checks on save,
+`TestR_RPM_017_AVersion3SignatureVerifiesUnderTheRulesOfVersion4`, `TestR_RPM_017_OpenSUSEsKeyVerifiesItsVersion3Signature`. Built: SUSE's keys and openSUSE's Backports keys in the leaf (Q-RPM-97); unit
+`TestR_RPM_017_TheKeysOfThePresets`. Built: the keys' checks on save,
 [validate_rpm.go](../../../internal/repository/validate_rpm.go) (Q-RPM-1870); unit
 `TestR_RPM_017_ARemotesUpstreamKeysAreCheckedOnSave`, `TestR_RPM_017_R_DEB_020_ARemotesUpstreamKeysAreTakenAsPublished`,
-`TestR_DEB_020_AnUpstreamsKeyFileIsTakenAsItIsPublished`, `TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired` (Q-RPM-1872). Built
-(2026-12-26, package SRF-EXPIREDARCHIVE-1): `rpm.acceptExpiredKeys` (Q-RPM-14500); unit
+`TestR_DEB_020_AnUpstreamsKeyFileIsTakenAsItIsPublished`, `TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired` (Q-RPM-1872). Built: `rpm.acceptExpiredKeys` (Q-RPM-14500); unit
 `TestR_DEB_020_R_RPM_017_ARemoteThatAcceptsExpiredKeysRelaxesTheExpiryNowAlone`, `TestR_RPM_017_R_DEB_020_ARemoteIsToldToAcceptExpiredKeys`,
-`TestR_RPM_017_AnExpiredKeyVerifiesTheMetadataOfAnArchive`, a subtest of integration `rpmremote`. Built (2026-12-30, package
-SRF-RPMREVISIONBACK-1): an upstream that went back to older metadata is named (Q-RPM-60590); unit
+`TestR_RPM_017_AnExpiredKeyVerifiesTheMetadataOfAnArchive`, a subtest of integration `rpmremote`. Built: an upstream that went back to older metadata is named (Q-RPM-60590); unit
 `TestR_RPM_017_AnUpstreamThatWentBackIsNamed`, `TestR_RPM_017_TheTimeOfAnIndex`, a subtest of integration `rpmremote`.
 
 - **`rpm.upstreamKeys`** of a remote holds the OpenPGP keys that sign its upstream's `repomd.xml` (the key file as the upstream publishes
@@ -1044,19 +1035,19 @@ Acceptance criteria:
 ### R-RPM-018 · Remote: presets, the connection test, the probe, shadowing
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-6): the shadowing lookup, `ServesName` of
+Built: the shadowing lookup, `ServesName` of
 [remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go) (Q-RPM-58); unit
-`TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots`. Built (2026-12-21, package OFFLINE-NAMES): the lookup of an offline remote
-(Q-RPM-200, Q-RPM-201, Q-RPM-202). Built (2026-12-17, package RPM-7): the presets of
+`TestR_RPM_018_TheShadowingLookupReadsTheVirtualsRoots`. Built: the lookup of an offline remote
+(Q-RPM-200, Q-RPM-201, Q-RPM-202). Built: the presets of
 [presets.go](../../../internal/formats/rpm/presets.go), the hint and the stage Signature of
 [probe_hint.go](../../../internal/formats/rpm/probe_hint.go) and [remote_probe.go](../../../internal/formats/rpm/remote_probe.go) (Q-RPM-63,
 [architecture.md](../architecture.md) Q-ARCH-1339); unit
 `TestR_RPM_018_ThePresets`, `TestR_RPM_018_TheConnectionTestsStages`, integration
-`TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`. Built (2027-01-01, package SRF-RPMSHADOWLEFTOUT-1):
+`TestR_RPM_015_R_RPM_016_R_RPM_017_R_RPM_018_ARemotePassesWhatItsKeysAndRowsVouchFor`. Built:
 the names of the packages a parse leaves out, `Unread` of [stream.go](../../../internal/formats/rpm/repodata/stream.go), migration
 `00433_rpm_remote_left_out.sql`; unit `TestR_RPM_018_APackageLeftOutKeepsItsName`, `TestR_RPM_018_TheNamesLeftOutAreKeptOnceAndBounded`, the
-subtest "R-RPM-018 a package the parse leaves out …" of `rpmremote`. Built (2026-12-18, package SUSE-KEYS): SUSE's and openSUSE's
-Backports keys in the preset `opensuse` (Q-RPM-97); unit `TestR_RPM_018_ThePresets`. Built (2026-12-18, package RPM-KEYS-FORM): a signing
+subtest "R-RPM-018 a package the parse leaves out …" of `rpmremote`. Built: SUSE's and openSUSE's
+Backports keys in the preset `opensuse` (Q-RPM-97); unit `TestR_RPM_018_ThePresets`. Built: a signing
 upstream without keys fails the stage Signature and the key Quader ships for it, or else its `repomd.xml.key`, is offered (Q-RPM-94,
 Q-RPM-100, Q-RPM-95, `ProbeKeyFile` of
 [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-678, the form's **Use this key** of [api-and-ui.md](../api-and-ui.md)
@@ -1064,8 +1055,8 @@ Q-UI-2378), and the settings page's notice of a saved remote whose stored signat
 `TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered`, `TestR_RPM_018_AKeyQuaderShipsIsOfferedBeforeTheUpstreamsKeyFile`,
 `TestR_RPM_018_ARemoteWithoutKeysWhoseStoredSignatureAKeyCouldCheckIsNamed`,
 the web's `repository-create.spec.ts` and `repository-detail.spec.ts`, the subtest "R-RPM-018 a remote without keys names the roots …" of
-integration `rpmremote`. Built (2026-12-25, package SRF-TESTEXPIRED-1): the stage names keys that have expired (Q-RPM-1873); unit
-`TestR_RPM_018_TheConnectionTestNamesAnExpiredKey`. Built (2027-01-01, package SRF-RPMSTAGE-1): the stage Package list
+integration `rpmremote`. Built: the stage names keys that have expired (Q-RPM-1873); unit
+`TestR_RPM_018_TheConnectionTestNamesAnExpiredKey`. Built: the stage Package list
 ([Q-RPM-99680](#q-rpm-99680--the-connection-test-reads-the-package-list)); unit `TestR_RPM_018_TheConnectionTestReadsThePackageList`.
 
 The presets (R-REPO-062; Q-RPM-23), each a tree whose `baseurl`s the setup knows (R-RPM-025), with the file its probe reads:
@@ -1184,11 +1175,10 @@ the roots, the merge of the members' files and the member paths, `buildVirtual` 
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `Relocate` and `ReadPackageIDs` of
 [upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `handleMember` of
 [handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go)); unit `TestR_RPM_019_*`, integration
-`TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey`. Built (2026-12-18, package RPM-CUT): a caller who
+`TestR_RPM_019_R_RPM_020_R_RPM_021_R_RPM_022_AVirtualMergesItsMembersUnderItsOwnKey`. Built: a caller who
 may not fill a remote member reads the metadata cut to what the member caches (Q-RPM-98), `newExposer` and `serveCut` of
 [exposed.go](../../../internal/formats/rpm/exposed.go); unit `TestR_RPM_019_ACallerWhoMayNotFillARemoteMemberReadsWhatItCaches`, the
-subtest `R-RPM-019 a reader who may not fill the remote member reads what its cache holds` of `rpmvirtual`. Built (2026-12-26, package
-GAP-51c): a remote member's package that does not read costs only itself, `merge` and `follow` of
+subtest `R-RPM-019 a reader who may not fill the remote member reads what its cache holds` of `rpmvirtual`. Built: a remote member's package that does not read costs only itself, `merge` and `follow` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go) (Q-RPM-9710); unit
 `TestR_RPM_019_APackageOfARemoteMemberThatDoesNotReadCostsOnlyItself`, `TestR_RPM_019_AnEntryOfTheOtherListsThatDoesNotReadIsNamed`.
 
@@ -1285,11 +1275,11 @@ Acceptance criteria:
 ### R-RPM-021 · Virtual: its own key, the build and the refresh
 Priority: **P2** · Covers: PKG-RPM-013, PKG-RPM-015
 
-Built (2026-12-17, package RPM-8): [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go),
+Built: [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go),
 [virtual_store.go](../../../internal/formatdata/rpm/virtual_store.go), the task `rpm-index-refresh` of
 [index.go](../../../internal/formatdata/rpm/index.go), the wiring of [wire_rpm_virtual.go](../../../internal/app/wire_rpm_virtual.go),
 migration `00306_rpm_virtual.sql`; unit `TestR_RPM_019_*`, `TestR_RPM_021_*`, integration `rpmvirtual`. The reindex of a virtual
-repository (package RPM-REINDEX): `KeepsIndex` of [index.go](../../../internal/formatdata/rpm/index.go) and `inputsUnchanged` of
+repository: `KeepsIndex` of [index.go](../../../internal/formatdata/rpm/index.go) and `inputsUnchanged` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), [Q-RPM-102](#q-rpm-102--a-virtual-repository-is-reindexed-by-its-own-build).
 
 - A virtual repository signs its merged `repomd.xml` with its own key (R-RPM-007), as Debian's (Q-RPM-27): its clients trust one key
@@ -1347,7 +1337,7 @@ Acceptance criteria:
 ### R-RPM-022 · Virtual: uploads go to the deploy target
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-8): the write routes serve the class local alone, and the dispatcher redirects a write to a virtual
+Built: the write routes serve the class local alone, and the dispatcher redirects a write to a virtual
 (Q-RPM-69, [routes.go](../../../internal/formats/rpm/routes.go)); integration `rpmvirtual`.
 
 - A `PUT` of a package or an attached document to a virtual repository publishes it to the virtual's deploy target (a local member) at
@@ -1362,7 +1352,7 @@ Acceptance criteria:
 ### R-RPM-023 · The clients
 Priority: **P2** · Covers: PKG-RPM-001
 
-Built (2026-12-18, package RPM-12): the three clients of Q-RPM-28 install through Quader in the e2e set `rpm`
+Built: the three clients of Q-RPM-28 install through Quader in the e2e set `rpm`
 ([rpm_test.go](../../../test/e2e/rpm_test.go)); `TestR_RPM_032_RPMClients` holds each image to its pinned release and client series.
 
 | Client | Where | What Quader relies on |
@@ -1381,9 +1371,9 @@ Built (2026-12-18, package RPM-12): the three clients of Q-RPM-28 install throug
 ### R-RPM-024 · Client authentication and the `401`
 Priority: **P2** · Covers: PKG-RPM-018
 
-Built (2026-12-17, package RPM-4) on the server's side: `WriteError` of [errors.go](../../../internal/formats/rpm/errors.go) answers a
+Built on the server's side: `WriteError` of [errors.go](../../../internal/formats/rpm/errors.go) answers a
 `401` with `WWW-Authenticate: Basic realm="quader"`; unit `TestR_RPM_014_ErrorsAreOneLineAndA401OffersBasic`, integration
-`TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`; on the client's side (2026-12-18, package RPM-12) by e2e
+`TestR_RPM_009_R_RPM_013_AnUploadDeleteAndRestore`; on the client's side (2026-12-18) by e2e
 `TestR_RPM_032_R_RPM_023_R_RPM_024_TheClients`: dnf 4.20 without the credential prints "Status code: 401 for <URL of repomd.xml>", dnf
 4.20, dnf5 and zypper with it install.
 
@@ -1400,11 +1390,11 @@ Acceptance criteria:
 ### R-RPM-025 · Setup snippets and the guide
 Priority: **P2** · Covers: PKG-RPM-017
 
-Built (2026-12-17, package RPM-11): `SetupTemplates`, `SetupRoot` and `SetupFacts` of
+Built: `SetupTemplates`, `SetupRoot` and `SetupFacts` of
 [setup.go](../../../internal/formats/rpm/setup.go), the guide's ten sections of [guide/](../../../internal/formats/rpm/guide/), the
 folder of the API's `root` ([architecture.md](../architecture.md) Q-ARCH-1346, Q-RPM-72); unit `TestR_RPM_025_*` with the 13 goldens
 of [testdata/setup](../../../internal/formats/rpm/testdata/setup/), `TestR_RPM_025_TheClientSetupNamesTheFolderAskedFor`, the kit's
-setup check; the publish example named for its folder (Q-RPM-80, package FIX-4), `TestR_RPM_025_ThePublishExampleIsNamedForItsFolder`. The snippets of a virtual repository are run as they are by dnf 4.20, dnf5 and zypper in the e2e set `rpm` (RPM-12),
+setup check; the publish example named for its folder (Q-RPM-80), `TestR_RPM_025_ThePublishExampleIsNamedForItsFolder`. The snippets of a virtual repository are run as they are by dnf 4.20, dnf5 and zypper in the e2e set `rpm` (RPM-12),
 each line of them under `set -e`; the remote's without keys were run once by the three clients [V-run] (Q-RPM-79).
 
 The setup of a repository shows, for dnf and for zypper, three steps a user copies (Q-RPM-29, Q-RPM-30):
@@ -1471,16 +1461,16 @@ Acceptance criteria:
 ### R-RPM-026 · The screens of an RPM repository
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-11): the format's lists of the web UI (its clients, guide titles, index words and reasons, the search
+Built: the format's lists of the web UI (its clients, guide titles, index words and reasons, the search
 hint `rpmIndex` of Q-RPM-60), the paths under Members ([api-and-ui.md](../api-and-ui.md) Q-UI-2360), the setup page's folder
 (Q-UI-2359), the upload dialog [rpm-upload-dialog.ts](../../../web/src/app/features/repositories/content/rpm-upload-dialog.ts)
 (Q-RPM-73), the version's facts and changelog of `Describe` in [view.go](../../../internal/formats/rpm/view.go) and
 [repodata/describe.go](../../../internal/formats/rpm/repodata/describe.go) (Q-RPM-74), the key panel's command (Q-RPM-75), the roots in the
 index panel (Q-RPM-76), a remote's folders in it (Q-RPM-27610); unit `TestR_RPM_026_*`, integration `TestR_RPM_025_R_RPM_026_TheSetupsFoldersAndAVersionsFacts`, the web's unit
-tests named R-RPM-026, the renders of [rpm.ts](../../../web/e2e/renders/rpm.ts). Built (2026-12-28, package GAP-76): the description of a
+tests named R-RPM-026, the renders of [rpm.ts](../../../web/e2e/renders/rpm.ts). Built: the description of a
 remote's version (Q-RPM-43190), the job of [describe.go](../../../internal/formatdata/rpm/describe.go) and the table
 `rpm_remote_descriptions`; unit `TestR_RPM_026_ACachedVersionIsDescribedAsAnUploadedOne`, `TestR_RPM_026_ACachedFileIsDescribedByItsHeader`,
-integration `rpmremote`. Built (2026-12-30, package SRF-RPMDESCRIBE-1): the entry read as a stream and the long list
+integration `rpmremote`. Built: the entry read as a stream and the long list
 ([repodata/listed.go](../../../internal/formats/rpm/repodata/listed.go), Q-RPM-60600), the query `RpmDescribeFrames`; unit
 `TestR_RPM_026_ALongListIsShownByItsKinds` and its neighbours.
 
@@ -1512,7 +1502,7 @@ By "simple by default" ([R-UI-067](../api-and-ui.md#r-ui-067--three-kinds-of-use
 ### R-RPM-8530 · The scripts a package runs as root are named on its version's page and shown as text
 Priority: **P1** · Covers: quader-only
 
-Built (2026-12-29, package SRF-INSTALLSCRIPTS-3): [rpmfile/scripts.go](../../../internal/formats/rpm/rpmfile/scripts.go) (the reader),
+Built: [rpmfile/scripts.go](../../../internal/formats/rpm/rpmfile/scripts.go) (the reader),
 [scripts.go](../../../internal/formats/rpm/scripts.go) (the files and the names), `commitPackage` of
 [hooks.go](../../../internal/formats/rpm/hooks.go) (an upload), [describe.go](../../../internal/formatdata/rpm/describe.go) (a cached
 package), RPM's words in [script-words.ts](../../../web/src/app/views/packages/script-words.ts). The text's rules, the rows, the operation
@@ -1588,7 +1578,7 @@ Priority: **P2** · Covers: quader-only
 
 Built (2026-12-18, package RPM-9; openSUSE 2026-12-26, package GAP-21b; the setting 2027-01-01, package SRF-RPMDISTRONAME-1; Rocky Linux's
 epochs 2027-01-01, package SRF-ROCKYEPOCH-1; the module builds 2027-01-01, package SRF-ALMAMODULES-1; AlmaLinux's
-bug-fix records 2027-01-01, package SRF-BUGFIXRECORDS-1): the format names its three ecosystems and a repository's by its setting or its
+bug-fix records 2027-01-01): the format names its three ecosystems and a repository's by its setting or its
 upstream through the contract's `RepositoryEcosystems`
 ([ADR-714](../../decisions.md#adr-714--the-format-contract-gains-several-osv-ecosystems-of-a-format-one-per-repository),
 [vulnerability-scanning.md](../vulnerability-scanning.md) Q-VULN-386). The adapter is [vuln.go](../../../internal/formats/rpm/vuln.go), the
@@ -1662,11 +1652,11 @@ Acceptance criteria:
 ### R-RPM-028 · Malware, quotas, cleanup and dependencies
 Priority: **P2** · Covers: quader-only
 
-Built in part (2026-12-17, package RPM-4): a package is an item of the ingestion, scanned and counted as every format's; a quota's
+Built in part (2026-12-17): a package is an item of the ingestion, scanned and counted as every format's; a quota's
 refusal is the format's one line of text (`TestR_STOR_029_EveryFormatAnswersAQuotaRefusalInItsOwnShape`); the format declares no
-runtime (`TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`). Built (2026-12-17, package RPM-5): a cleanup that removes a
+runtime (`TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`). Built: a cleanup that removes a
 package marks its root for the next build (`OnItemsRemoved` of [hooks.go](../../../internal/formats/rpm/hooks.go)). A version's `requires`
-and `provides` are shown as its facts (R-RPM-026, Q-RPM-74). Built (2026-12-18, package RPM-9):
+and `provides` are shown as its facts (R-RPM-026, Q-RPM-74). Built:
 the format's `VersionLiner`, a version's line its epoch and its numbers those of its version (Q-RPM-82), in
 [cleanup.go](../../../internal/formats/rpm/cleanup.go); unit `TestR_STOR_038_AnRPMVersionLineIsTheNumbersOfItsVersionInItsEpoch` and
 the kit's lines of the conformance fixture; the cleanup form offers the lines (`cleanup-model.ts`). Not built: the list of the packages
@@ -1687,7 +1677,7 @@ Acceptance criteria:
 ### R-RPM-029 · Endpoint exposure
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-18, package RPM-EP): the adapter of [exposure.go](../../../internal/formats/rpm/exposure.go), the cut of
+Built: the adapter of [exposure.go](../../../internal/formats/rpm/exposure.go), the cut of
 [build/expose.go](../../../internal/formats/rpm/build/expose.go), its serving in [exposed.go](../../../internal/formats/rpm/exposed.go), the
 signing through the data port's `ExposedStore` ([formatdata/rpm/exposed.go](../../../internal/formatdata/rpm/exposed.go)), and the
 contract's `ExposureDimensions.Whole` and `Documents`
@@ -1697,12 +1687,12 @@ subtest `R-RPM-029 an endpoint with rules lists and serves what it exposes …` 
 RPM remote is exposed whole …` of `endpoints`. Built (2026-12-18, RPM-EP's rework): on an endpoint that does not fill, a virtual's cut
 lists a remote member's package only where the member caches it (Q-RPM-96), `CacheState` and `CachedPackages` of the data port; unit
 `TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt`, the subtest `R-RPM-029 an endpoint that does
-not fill lists a remote member's package once its cache holds it` of `rpmvirtual`. Built (2026-12-18, package RPM-CUT): the cut follows
+not fill lists a remote member's package once its cache holds it` of `rpmvirtual`. Built: the cut follows
 the members' caches once per period (Q-RPM-99), and each entry is rendered once while in flight on a replica (`RenditionCache.Load`,
 [architecture.md](../architecture.md) Q-ARCH-1360); unit `TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt`,
-`TestR_ARCH_012_ARenditionInFlightIsRenderedOnce`. Built (2026-12-28, package GAP-56): a replica runs at most three cuts at a time, and a
+`TestR_ARCH_012_ARenditionInFlightIsRenderedOnce`. Built: a replica runs at most three cuts at a time, and a
 further one waits ([Q-RPM-35381](#q-rpm-35381--a-replica-runs-at-most-three-cuts-at-a-time)); unit
-`TestR_RPM_029_AReplicaRunsABoundedNumberOfCutsAtOnce`. Built (2026-12-29, package SRF-READINGWAITER-1): a cut file is kept under
+`TestR_RPM_029_AReplicaRunsABoundedNumberOfCutsAtOnce`. Built: a cut file is kept under
 its name and the remote members its caller may not fill (Q-RPM-98, Q-RPM-99); unit
 `TestR_RPM_029_ACutFileIsKeptForCallersOfOneFillRight`, `TestR_RPM_019_TheFillRightOfARootIsDecidedOnItsRepomd`. Built (2027-01-01): `Unexposed` of
 [exposed_files.go](../../../internal/formats/rpm/exposed_files.go), the stored package files by their rows' `<EVR>`; unit
@@ -1765,15 +1755,15 @@ Acceptance criteria:
 ### R-RPM-030 · Signatures of packages and the gate
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-10): the detector, `Gate` and `AttestationSubjects` of
+Built: the detector, `Gate` and `AttestationSubjects` of
 [signatures.go](../../../internal/formats/rpm/signatures.go), `ReadSignatures`, `HeaderSignatures` and the payload digests of
 [rpmfile](../../../internal/formats/rpm/rpmfile/rpmfile.go), the OpenPGP check's content `rpm-header`
 ([rpm.go](../../../internal/signatures/scheme/openpgp/rpm.go), signatures.md Q-SIG-510), the property `rpm.signatureKey`; the fixtures of
 [make-signed-fixture.sh](../../../internal/formats/rpm/testdata/make-signed-fixture.sh). The version page's signature block is the
-platform's (R-SIG-009). Built (2026-12-18, package SIG-UK): a remote's `rpm.upstreamKeys` among the keys of the check
+platform's (R-SIG-009). Built: a remote's `rpm.upstreamKeys` among the keys of the check
 (`SignatureUpstreamKeys` of [signature_trust.sql](../../../internal/meta/postgres/queries/signature_trust.sql)) and the presets' keys as
 shipped anchors ([release.go](../../../internal/signatures/shipped/release.go)); integration
-`TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures`. Built (2026-12-18, package PGP-V3): header signatures in version 3
+`TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures`. Built: header signatures in version 3
 packets, as CentOS Stream 9 and openSUSE sign (Q-RPM-89, Q-RPM-90); unit `TestR_RPM_030_AHeaderSignatureWithoutAFingerprintIsNamedByItsKeyID`.
 
 - **What a package carries.** `rpmsign --addsign` signs the package's header and writes the signature into its signature header: rpm 6.1
@@ -1813,7 +1803,7 @@ Acceptance criteria:
 ### R-RPM-031 · The Bastion
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-4) as the format's facts: error shape `text`, no route read with a body, the route kinds of R-RPM-014
+Built as the format's facts: error shape `text`, no route read with a body, the route kinds of R-RPM-014
 ([format.go](../../../internal/formats/rpm/format.go), the generated row of
 [builtin_formats.json](../../../internal/bastion/settings/builtin_formats.json)); kit check 19 holds them. The signed metadata a Bastion
 passes are RPM-5's (2026-12-17), stated in [bastion.md](../bastion.md) R-BAS-141.
@@ -3164,7 +3154,7 @@ Linux) and 8.0 MB (AlmaLinux) [V-live].
 
 ### Q-RPM-80 · The publish snippet's example file is named for the folder it goes to
 
-Status: **Decided by the development agent** on 2026-12-18 (package FIX-4) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `publishTags`, the facts `release` and `arch` of `SetupFacts` and the template's file in
 [setup.go](../../../internal/formats/rpm/setup.go). Tests: `TestR_RPM_025_ThePublishExampleIsNamedForItsFolder` (Go unit, 7 folders,
 milliseconds), the goldens of [testdata/setup](../../../internal/formats/rpm/testdata/setup/).
@@ -3189,7 +3179,7 @@ repository's root, and the publish snippet uploaded `hello-1.0-1.el10.x86_64.rpm
 
 ### Q-RPM-89 · Quader reads version 3 signatures, and openSUSE's preset carries its key
 
-Status: **Decided by the development agent** on 2026-12-18 (package PGP-V3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. It takes option (b) of Q-RPM-65, which it supersedes. Built: `ReadSignature`, `Issued` and `VerifyDigest` of
 [packets.go](../../../internal/openpgp/packets.go), which `VerifyDetached`, `VerifyClear` and the check of an artifact's signature
 ([verify.go](../../../internal/signatures/scheme/openpgp/verify.go), signatures.md R-SIG-006) read; the key
@@ -3219,7 +3209,7 @@ chooses; a key ID shared by two keys only makes both be tried, since the RSA che
 
 ### Q-RPM-90 · A signature that names no fingerprint is named by its key ID
 
-Status: **Decided by the development agent** on 2026-12-18 (package PGP-V3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: the field `KeyID` and `issuer` of [openpgp.go](../../../internal/formats/untrusted/openpgp.go), the keyless reader both
 paths share, `namedKeys` of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go), `signatureKeys` of
 [signatures.go](../../../internal/formats/rpm/signatures.go). Tests: `TestR_SIG_031_AVersion3SignatureIsReadWithoutAKey`,
@@ -3242,7 +3232,7 @@ such signatures, openSUSE's and CentOS Stream 9's among them.
 
 ### Q-RPM-91 · An endpoint's rules narrow names and `<EVR>`s, by rpm's order; an architecture is no dimension
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-EP) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `parseRange` and `admits` of [exposure.go](../../../internal/formats/rpm/exposure.go). Tests:
 `TestR_RPM_029_TheRangeOfARuleIsRpmsOrder` (unit, microseconds), the conformance fixture's `Exposure` (kit checks 29 and 35).
 
@@ -3261,7 +3251,7 @@ expose. **Applied in the spec:** R-RPM-029.
 
 ### Q-RPM-92 · A remote is exposed whole or not at all
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-EP) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `Dimensions().Whole` of [exposure.go](../../../internal/formats/rpm/exposure.go), `validateWhole` of
 [exposure_service.go](../../../internal/authz/exposure_service.go). Tests: `TestR_EP_012_ARuleExposesAClassTheFormatExposesWholeWithoutNarrowing`
 (unit), the subtest `R-EP-012 R-RPM-029 an RPM remote is exposed whole …` of the integration area `endpoints` (one request).
@@ -3280,7 +3270,7 @@ R-RPM-029, R-EP-012.
 
 ### Q-RPM-93 · An endpoint's metadata are cut from the published generation at the request
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-EP) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: [build/expose.go](../../../internal/formats/rpm/build/expose.go), [exposed.go](../../../internal/formats/rpm/exposed.go),
 `SignRepoMD` of [formatdata/rpm/exposed.go](../../../internal/formatdata/rpm/exposed.go). Tests:
 `TestR_RPM_029_AnEndpointsGenerationListsWhatItExposes` (unit, a few packages), `TestR_RPM_029_AnEndpointWithRulesServesTheRootCutToWhatItExposes`
@@ -3304,7 +3294,7 @@ declares that it reads content as a document ([architecture.md](../architecture.
 
 ### Q-RPM-94 · Without keys, an upstream that signs fails the stage Signature
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-KEYS-FORM) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until
 the owner objects. Built: `withoutKeys` and `verifiableSignature` of [remote_probe.go](../../../internal/formats/rpm/remote_probe.go).
 Tests: `TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered` (Go unit, milliseconds), integration `rpmremote`.
 
@@ -3321,7 +3311,7 @@ Context: a remote without `rpm.upstreamKeys` stores whatever `repomd.xml` its up
 
 ### Q-RPM-95 · The test offers the key of `repomd.xml.key`; the administrator's click puts it in the field
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-KEYS-FORM) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until
 the owner objects. Built: `ProbeKeySuffix`, `ProbeWantsKey` and `keyOffer` of [remote_probe.go](../../../internal/formats/rpm/remote_probe.go);
 the form's offer in [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts). Tests:
 `TestR_RPM_018_ASigningUpstreamWithoutKeysIsNamedAndItsKeyOffered`, `TestR_REPO_024_AFormatsSignatureStageOffersTheKeyBesideTheSignature`
@@ -3375,7 +3365,7 @@ R-EP-018.
 
 ### Q-RPM-98 · A caller who may not fill a remote member reads the cut on every endpoint
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-CUT) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `newExposer`, `serveCut` and `attached` of [exposed.go](../../../internal/formats/rpm/exposed.go), `serveGenerated` of
 [handlers.go](../../../internal/formats/rpm/handlers.go), `ExposedRepoMD` of [build/expose.go](../../../internal/formats/rpm/build/expose.go).
 Tests: `TestR_RPM_019_ACallerWhoMayNotFillARemoteMemberReadsWhatItCaches` (unit, milliseconds, three packages of a few hundred bytes and
@@ -3402,7 +3392,7 @@ members cache (Q-RPM-99), of a cut file together with the file's name. **Applied
 
 ### Q-RPM-99 · The cut follows the members' caches once per period, the virtual's merged-metadata period
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-CUT) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `observe` and `cacheState` of [exposed.go](../../../internal/formats/rpm/exposed.go). Tests:
 `TestR_RPM_029_AnEndpointThatDoesNotFillListsARemoteMembersPackageOnlyWhenItsCacheHoldsIt` (unit, milliseconds: a fill within the period
 is not listed, after it it is; three state reads for three periods), the subtest `R-RPM-029 an endpoint that does not fill …` of
@@ -3429,7 +3419,7 @@ replica that did not make that cut. Otherwise the file is `404`, and the present
 
 ### Q-RPM-97 · openSUSE's preset carries SUSE's and openSUSE's Backports keys
 
-Status: **Decided by the development agent** on 2026-12-18 (package SUSE-KEYS) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `SUSE` and `OpenSUSE` of the leaf [keys](../../../internal/formats/rpm/keys/keys.go), the preset `opensuse` of
 [presets.go](../../../internal/formats/rpm/presets.go). Tests: `TestR_RPM_017_TheKeysOfThePresets`, `TestR_RPM_018_ThePresets` (Go unit,
 milliseconds), `TestR_SIG_017_LeapsPackagesVerifyWithTheOpenSUSEAndSUSEKeys` (Go unit, five packets of Leap's packages).
@@ -3461,7 +3451,7 @@ the files SUSE's update server and Leap's packages ship carry the later ones, wh
 
 ### Q-RPM-100 · Without keys, the test offers the key Quader ships that the signature names
 
-Status: **Decided by the development agent** on 2026-12-18 (package RPM-KEYS-FORM) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until
 the owner objects. Built: `shippedKeys` and `shippedOffer` of [remote_shipped.go](../../../internal/formats/rpm/remote_shipped.go),
 `ProbeWantsKey` and `withoutKeys` of [remote_probe.go](../../../internal/formats/rpm/remote_probe.go), `shippedWith` of
 [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts). Tests:
@@ -3489,7 +3479,7 @@ the key's details; the administrator still clicks **Use this key**. **Applied in
 
 ### Q-RPM-101 · A preset names the roots of its release a lookup reads, BaseOS first
 
-Status: **Decided by the development agent** on 2026-12-19 (package LOOKUP-ROOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects. Built: `presetIndexRoots`, `namedRoots` and `indexRoots` of [read_index.go](../../../internal/formats/rpm/read_index.go),
 `Children` and `levelRoots` of [remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go), the query `RpmRemoteSearch`'s
 `roots`. Tests: `TestR_CUR_007_AnRPMMissNamesTheNextRootNotRead`, `TestR_CUR_007_AnRPMRemoteListsItsRootsAndWhichAreRead`.
@@ -3510,7 +3500,7 @@ it is held: a client read it, or a person from the tab, by its path ([api-and-ui
 
 ### Q-RPM-102 · A virtual repository is reindexed by its own build
 
-Status: **Decided by the development agent** on 2026-12-19 (package RPM-REINDEX) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects. Built: `KeepsIndex` of [index.go](../../../internal/formatdata/rpm/index.go), `inputsUnchanged` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go). Tests: `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed`
 and `TestR_RPM_021_AReindexOfAVirtualRepositoryMergesItsRootsAgain` (unit), the reindex case of `rpmvirtual` (integration).
@@ -3529,7 +3519,7 @@ so the reindex answered `400 not_applicable` as for a repository that merges at 
 
 ### Q-RPM-200 · An offline remote's root is settled by the index it stores
 
-Status: **Decided by the development agent** on 2026-12-21 (package OFFLINE-NAMES) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the
 owner objects. **Built:** `ServesName` of [remote_catalogue.go](../../../internal/formats/rpm/remote_catalogue.go).
 
 Context: a root without a snapshot or without rows is "not known" (Q-RPM-58). An offline remote cannot fetch either
@@ -3549,7 +3539,7 @@ Names parsed before decide until the parse of a renewed release ended, for an of
 
 ### Q-RPM-201 · An offline remote serves the names of the package files it holds
 
-Status: **Decided by the development agent** on 2026-12-21 (package OFFLINE-NAMES) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the
 owner objects. **Built:** the query `RpmRemoteHoldsName`.
 
 Context: a client may have fetched a package whose root's `primary` the remote never stored; the offline remote still serves that file.
@@ -3563,7 +3553,7 @@ Context: a client may have fetched a package whose root's `primary` the remote n
 
 ### Q-RPM-202 · An offline remote's miss is no answer of its upstream
 
-Status: **Decided by the development agent** on 2026-12-21 (package OFFLINE-NAMES) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the
 owner objects. **Built:** `IsUpstreamNotFound` of [errs.go](../../../internal/errs/errs.go), read by the parse job, the virtual's build and
 the fetch of a snapshot.
 
@@ -3581,7 +3571,7 @@ signature file was never stored is served as it is. **Applied in the spec:** R-R
 
 ### Q-RPM-203 · Metadata withheld after a restore answer 503, which every client names and none installs from
 
-Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `ServeCheck` of [servecheck.go](../../../internal/formats/rpm/servecheck.go) over
 [Q-ARCH-1534](../architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index). R-RPM-012.
 
@@ -3605,7 +3595,7 @@ answers `503` with `Retry-After: 5` for all of `repodata/` [V-run]:
 
 ### Q-RPM-204 · A virtual's root also records the generations it merged
 
-Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Extends [Q-RPM-68](#q-rpm-68--a-virtuals-root-records-the-inputs-of-its-merge-an-unchanged-check-publishes-nothing).
 **Built:** `inputs` of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `RpmMemberGenerations` of
 [rpm_virtual.sql](../../../internal/meta/postgres/queries/rpm_virtual.sql). Tests: `TestR_RPM_021_AReindexOfAVirtualRepositoryMergesItsRootsAgain`
@@ -3628,7 +3618,7 @@ merged: a root too many is withheld, never one too few. They do not decide wheth
 
 ### Q-RPM-206 · The joined paths of a package's file list have at most 64 MiB
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-RPMHDR-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `MaxFileListBytes` and `pathBytes` of [rpmfile.go](../../../internal/formats/rpm/rpmfile/rpmfile.go).
 
 Context: a header names each directory once and each file by its directory's number, and the metadata need whole paths. One directory
@@ -3646,7 +3636,7 @@ the size of its entry, which the paths reach with their markup before this bound
 
 ### Q-RPM-207 · The reader of a package charges its header, its lists and its paths, until the request ends
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-RPMHDR-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `Read` of [rpmfile.go](../../../internal/formats/rpm/rpmfile/rpmfile.go), `listCost` of
 [header.go](../../../internal/formats/rpm/rpmfile/header.go), over
 [Q-ARCH-1080](../architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts).
@@ -3673,7 +3663,7 @@ the run's ticket ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-proces
 
 ### Q-RPM-208 · An uploaded package's architecture is of letters, digits and underscores
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-HOST-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `checkVersion` and `publish` of [upload.go](../../../internal/formats/rpm/upload.go).
 
 Context: `deploy` is decided on the name, version and release the file name says (Q-RPM-42), and the name splits at its last dot, before
@@ -3693,7 +3683,7 @@ package was stored; with `no.arch` the name splits elsewhere than the header's f
 
 ### Q-RPM-209 · What the rows of a `primary` keep is bounded by their sum
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-RPMMETA-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `ReadPrimary`, `KeptBytes` and `done` of [upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `merge`
 of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `Expose` of
 [expose.go](../../../internal/formats/rpm/build/expose.go), `checkVersion` of [upload.go](../../../internal/formats/rpm/upload.go).
@@ -3729,7 +3719,7 @@ a megabyte reaches [I].
 
 ### Q-RPM-210 · A modules file is read one bounded document at a time
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-RPMMETA-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `eachModule` and `MergeModules` of [modules.go](../../../internal/formats/rpm/repodata/modules.go), `attached` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go).
 
@@ -3761,7 +3751,7 @@ of a mapping with every other: 12 s for 50,000 keys [V, measured 2026-12-23].
 
 ### Q-RPM-212 · A repository whose metadata send its clients to another server is refused
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-RPMBASE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `checkPair` of [remote_snapshot.go](../../../internal/formats/rpm/remote_snapshot.go), `readRepoMD` and `PrepareFill`
 of [remote.go](../../../internal/formats/rpm/remote.go), `InspectFill` of
 [remote_addresses.go](../../../internal/formats/rpm/remote_addresses.go), `ReadPrimary` of
@@ -3800,7 +3790,7 @@ zypper 1.14.102 (Leap 16.0) against two local servers [V-run]:
 
 ### Q-RPM-213 · A metadata file is examined by a scan for the one element, while it is fetched
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-RPMBASE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `CheckAddresses` of [addresses.go](../../../internal/formats/rpm/repodata/addresses.go), `InspectsFill`,
 `StreamsFill` and `InspectFill` of [remote_addresses.go](../../../internal/formats/rpm/remote_addresses.go).
 
@@ -3838,7 +3828,7 @@ Every file `repomd.xml` names, read once on 2026-12-24 on an Apple M1 Ultra, the
 
 ### Q-RPM-214 · The zchunk form of a list is read, by a reader of its own
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-RPMZCK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `newZchunk` of [zchunk.go](../../../internal/formats/rpm/repodata/zchunk.go), `ZstdPieces` of
 [zstdpieces.go](../../../internal/formats/untrusted/zstdpieces.go), `Lists` and `IsList` of
 [upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `readPrimary` of
@@ -3891,7 +3881,7 @@ which for a release is that of the plain list too, and none names another server
 
 ### Q-RPM-215 · A metadata file in a compression Quader does not read is refused
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-RPMZCK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `CheckAddresses` of [addresses.go](../../../internal/formats/rpm/repodata/addresses.go).
 
 Context: with zchunk read, `.lzma` is the one extension libsolv decompresses and Quader does not. Such a file was refused as a list of
@@ -3908,7 +3898,7 @@ lists compressed so [V-run, 2026-12-24]; for `prestodelta` it follows from libso
 
 ### Q-RPM-216 · The two forms of `primary` are held to one checksum of the list's text
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-RPMZCKSAME-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `Named` of [upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `CheckAddresses` of
 [addresses.go](../../../internal/formats/rpm/repodata/addresses.go), `InspectFill` and `PrepareFill` of
 [remote_addresses.go](../../../internal/formats/rpm/remote_addresses.go) and [remote.go](../../../internal/formats/rpm/remote.go).
@@ -3972,7 +3962,7 @@ remote of 45 and its updates dnf5 read the metadata and installed a package [V-r
 
 ### Q-RPM-217 · The SQLite form of a list is passed on as named, not read
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-RPMPRIMARYDB-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** nothing new; the behaviour is that of `CheckAddresses` of
 [addresses.go](../../../internal/formats/rpm/repodata/addresses.go), `BeforeArtifact` and `PrepareFill` of
 [remote.go](../../../internal/formats/rpm/remote.go), held by `TestR_RPM_016_TheSQLiteFormOfAListIsPassedOnAsNamed`.
@@ -4024,7 +4014,7 @@ What each client made a remote store, run once on 2026-12-24 through Quader agai
 
 ### Q-RPM-680 · Of the other files of a tree a remote serves only what Quader has read as what it is
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-RPMFILES-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** [remote_files.go](../../../internal/formats/rpm/remote_files.go), called by `AcceptResponse` and `PrepareFill` of
 [remote.go](../../../internal/formats/rpm/remote.go); unit `TestR_RPM_015_ARemoteServesOfOtherFilesOnlyKeysAndTheTwoTextFiles`,
 `TestR_RPM_015_TheTypeOfATreesFileIsQuaders`; integration, the first subtest of `rpmremote` and one of `rpmvirtual`.
@@ -4050,7 +4040,7 @@ holds the files of `repodata/`, the key there and the attached documents to the 
 
 ### Q-RPM-1750 · A package's entries are written straight into their frames
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMREPO-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** `Render` of [render.go](../../../internal/formats/rpm/repodata/render.go), `frameOf` of
 [files.go](../../../internal/formats/rpm/repodata/files.go), the lists of [deps.go](../../../internal/formats/rpm/repodata/deps.go); unit
 `TestR_RPM_005_AnEntryIsNeverHeldUncompressed`.
@@ -4078,7 +4068,7 @@ moves an entry the same way (`RelocatePrimary`, Q-RPM-2900). **Applied in the sp
 
 ### Q-RPM-2900 · An entry is held to its readers' bounds while it is written
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMSELFREAD-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. **Built:** `entryWriter` of [entry.go](../../../internal/formats/rpm/repodata/entry.go), `Limits` and `EntryBytes` of
 [stream.go](../../../internal/formats/rpm/repodata/stream.go), `Render`, `RelocatePrimary` of
 [attached.go](../../../internal/formats/rpm/repodata/attached.go), `Expose` of [expose.go](../../../internal/formats/rpm/build/expose.go); unit
@@ -4141,7 +4131,7 @@ three lists [V, measured 2026-12-25]:
 
 ### Q-RPM-4250 · A local root lists no more than Quader's readers take of one root
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMROOTSUM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. **Built:** `RootLimits`, `RootSums` and `Excess` of [root.go](../../../internal/formats/rpm/repodata/root.go), `RootTakes`,
 `rootTakes`, `holdRoot` and `depthFits` of [bounds.go](../../../internal/formatdata/rpm/bounds.go), the sums of migration
 [00361_rpm_root_sums.sql](../../../internal/meta/postgres/migrations/00361_rpm_root_sums.sql), `data` and `merge` of
@@ -4227,7 +4217,7 @@ A change of the folder depth keeps `rpm_depth_conflict`: it is one more thing th
 
 ### Q-RPM-1870 · A remote's upstream keys are checked on save, as Debian's are
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMKEYSAVE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** `ParseArchiveKeys` and `ParseStoredArchiveKeys` of [archive.go](../../../internal/openpgp/archive.go),
 `archiveCertificates` of [validate_rpm.go](../../../internal/repository/validate_rpm.go), which `rpm.upstreamKeys` and `deb.upstreamKeys` both
 pass. Tests: those of R-RPM-017, `TestR_DEB_020_AKeyFileOfAnUpstreamIsRefusedForWhatItLacks`.
@@ -4258,7 +4248,7 @@ them ([Q-RPM-14500](#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-
 
 ### Q-RPM-1871 · Of a published key file a client gets the armoured blocks, not the text around them
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-RPMKEYFILE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** `checkTreeFile` and `treeFileBytes` of [remote_files.go](../../../internal/formats/rpm/remote_files.go),
 `ArmoredBlocks` of [armor.go](../../../internal/openpgp/armor.go). Tests: those of R-RPM-015.
 
@@ -4279,7 +4269,7 @@ program and stays `404`. A Debian remote needs nothing of this: a key file besid
 
 ### Q-RPM-1872 · A key that can verify no signature now is no valid key at a save
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-EXPSUBKEY-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** `signersNow` of [archive.go](../../../internal/openpgp/archive.go), for `rpm.upstreamKeys` and `deb.upstreamKeys`.
 Test: `TestR_DEB_020_AKeyWhoseSigningSubkeyHasEndedCountsAsExpired`.
 
@@ -4299,7 +4289,7 @@ A trust anchor keeps its own rules (R-SIG-015). **Applied in the spec:** R-RPM-0
 
 ### Q-RPM-1873 · A connection test runs with a key that has expired, and its stage Signature names it
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-TESTEXPIRED-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. **Built:** `ExpiredKeys` of [archive.go](../../../internal/openpgp/archive.go), `ProbeVerify` of
 [remote_probe.go](../../../internal/formats/rpm/remote_probe.go) and of [Debian's](../../../internal/formats/deb/remote_probe.go),
 `archiveCertificates` of [validate_rpm.go](../../../internal/repository/validate_rpm.go), `stageReason` of
@@ -4322,7 +4312,7 @@ expired keys, and what a fetch verifies is unchanged. **Applied in the spec:** R
 
 ### Q-RPM-6120 · A remote serves of an upstream's `repodata/` only what `repomd.xml` names, and reads the key and the attached documents
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-RPMREPODATA-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `namedRepoMD`, `checkUpstreamDocument` and `isTreeFile` of
 [remote_files.go](../../../internal/formats/rpm/remote_files.go), called by `UpstreamRequest`, `AcceptResponse` and `PrepareFill` of
 [remote.go](../../../internal/formats/rpm/remote.go); `CheckAttached` of [attached.go](../../../internal/formats/rpm/repodata/attached.go).
@@ -4365,7 +4355,7 @@ attached documents (R-RPM-011).
 
 ### Q-RPM-9710 · An entry of an upstream's lists that does not read costs only itself
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-51c) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `stream` of [stream.go](../../../internal/formats/rpm/repodata/stream.go), `renamer` of
 [names.go](../../../internal/formats/rpm/repodata/names.go), `ReadPrimary` and `ReadPackageIDs` of
 [upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `parsePrimary` of
@@ -4428,7 +4418,7 @@ in about the same time (92 s of CPU after 87 s for the whole run) [V, measured 2
 
 ### Q-RPM-9830 · An RPM no row names is compared by the version of its file name before its fetch
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-21c) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `rpmKeys.Miss` and `rpmMiss` of [keys_rpm.go](../../../internal/vuln/evaluate/keys_rpm.go), the query `VulnRPMMissAt` of
 [vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql). **Amended** on 2026-12-26: a pass on the file name's version stands, a
 block on it waits for the stored file ([Q-RPM-20100](#q-rpm-20100--before-a-fetch-a-block-on-the-file-names-version-waits-for-the-stored-file)), which is stored under its header's version ([Q-RPM-20090](#q-rpm-20090--a-cached-package-no-row-names-is-identified-by-its-header)).
@@ -4455,7 +4445,7 @@ What stays:
 
 ### Q-RPM-13820 · openSUSE is the third ecosystem, attributed under CC-BY 4.0
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-21b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `Ecosystems` and `EcosystemOfUpstream` of
 [advisorykey.go](../../../internal/formats/rpm/advisorykey/advisorykey.go), the source of
 [source.go](../../../internal/vuln/advisory/source.go), the defaults of [vulnerabilities.go](../../../internal/config/vulnerabilities.go).
@@ -4474,7 +4464,7 @@ CC-BY 4.0 [V-live 2026-12-26]. The page it links for the licence was not opened,
 
 ### Q-RPM-13830 · An openSUSE entry is kept as one entry per binary it lists
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-21b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `match.BinariesAdapter`
 ([ADR-922](../../decisions.md#adr-922--the-format-contract-gains-the-binaries-an-advisorys-entry-lists)), `AdvisoryBinaries` of
 [vuln.go](../../../internal/formats/rpm/vuln.go), `binaryEntries` of [record.go](../../../internal/vuln/osv/record.go).
@@ -4501,7 +4491,7 @@ the version of each in `ecosystem_specific.binaries`; all 24,772 entries do, and
 
 ### Q-RPM-13840 · The release of an openSUSE package is the one its path names
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-21b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `PathRelease` of
 [advisorykey.go](../../../internal/formats/rpm/advisorykey/advisorykey.go), `OpenSUSEKeys` of
 [keys_rpm.go](../../../internal/vuln/evaluate/keys_rpm.go).
@@ -4528,7 +4518,7 @@ Context: a package of Rocky Linux names its major release in its own release. On
 
 ### Q-RPM-13850 · An openSUSE version is compared without its epoch
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-21b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `WithoutEpoch` of
 [advisorykey.go](../../../internal/formats/rpm/advisorykey/advisorykey.go), at the import and on the stored side.
 
@@ -4545,7 +4535,7 @@ in rpm's order than every version without one, so it would never have a finding.
 
 ### Q-RPM-13860 · An RPM of no release the data has an entry of says so
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-21b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `rpmReleases` and `rpmUnreleased` of
 [release.go](../../../internal/vuln/report/release.go), the queries of
 [vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql).
@@ -4563,7 +4553,7 @@ data. **Applied in the spec:** R-RPM-027, R-VULN-021, R-VULN-039.
 
 ### Q-RPM-14500 · A remote of an archive accepts keys that have expired since, by a setting of its own
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-EXPIREDARCHIVE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `KeyPolicy` of [archive.go](../../../internal/openpgp/archive.go), `checkSigner` of
 [verify.go](../../../internal/openpgp/verify.go), `checkExpiredKeysAccepted` of
 [validate_rpm.go](../../../internal/repository/validate_rpm.go), for `rpm.acceptExpiredKeys` and `deb.acceptExpiredKeys`; the checkbox comes
@@ -4595,7 +4585,7 @@ upstream lives on and has published a newer file.
 
 ### Q-RPM-14501 · The setting is named by the check it relaxes, not "archive"
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-EXPIREDARCHIVE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects.
 
 Context: a Debian archive can fail a second check, the `Valid-Until` of its releases, which this setting does not touch.
@@ -4609,7 +4599,7 @@ Context: a Debian archive can fail a second check, the `Valid-Until` of its rele
 
 ### Q-RPM-14502 · Only the expiry of today is waived
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-EXPIREDARCHIVE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects.
 
 | Option | For | Against |
@@ -4623,7 +4613,7 @@ spec:** R-RPM-017, R-DEB-020.
 
 ### Q-RPM-20090 · A cached package no row names is identified by its header
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-RPMEPOCHCACHED-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `InspectFill`, `fillIdentity` and `removeCached` of
 [remote_fill.go](../../../internal/formats/rpm/remote_fill.go), the contract's `UnlistedFillInspector`
 ([ADR-924](../../decisions.md#adr-924--a-formats-fill-hook-may-run-only-for-an-artifact-the-metadata-do-not-list)). Tests: unit
@@ -4666,7 +4656,7 @@ flowchart LR
 
 ### Q-RPM-20100 · Before a fetch, a block on the file name's version waits for the stored file
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-RPMEPOCHCACHED-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `MissKeys.Assumed` of [keys.go](../../../internal/vuln/evaluate/keys.go), `Block.Assumed` of
 [policy.go](../../../internal/vuln/policy.go), `gate` of [enforce.go](../../../internal/vuln/enforce/enforce.go), `unstoredMiss` of
 [artifact.go](../../../internal/proxy/artifact.go). Tests: unit `TestR_VULN_015_ABlockOnAnAssumedVersionWaitsForTheStoredFile`,
@@ -4697,7 +4687,7 @@ the package that fixes an advisory was refused as if it had not.
 
 ### Q-RPM-20110 · A cached package whose header does not read is stored and marked
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-RPMEPOCHCACHED-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `markUnread` of [remote_fill.go](../../../internal/formats/rpm/remote_fill.go), `Descriptor.MarksUnread`.
 Tests: the unit test of Q-RPM-20090, the kit's check 39.
 
@@ -4714,7 +4704,7 @@ replica had no memory for the header, says nothing of the file: it fails the fet
 
 ### Q-RPM-27610 · A remote names the folders it holds, with their revision and a refusal
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-31) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Built: `rpmIndex.Upstream` of [wire_rpm_index.go](../../../internal/app/wire_rpm_index.go), `RpmRemoteRootStates` of
 [rpm_remote.sql](../../../internal/meta/postgres/queries/rpm_remote.sql), `RevisionTime` of
 [state.go](../../../internal/formats/rpm/state.go), `refusalOf` and `keepUnchanged` of
@@ -4748,7 +4738,7 @@ vendor's new key from packages that stopped being updated. The revision, the one
 
 ### Q-RPM-27620 · The setup of a remote without keys says what its metadata rests on
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-31) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Built: `metadataRest` and `tplMetadataNote` of [setup.go](../../../internal/formats/rpm/setup.go), `setupUpstream` of
 [setup_facts.go](../../../internal/api/v1/setup_facts.go). Tests: the goldens `remote-other`, `remote-other-unchecked` and
 `remote-other-unsigned` of `TestR_RPM_025_TheSnippetsOfEveryClassAndPreset`, `TestR_RPM_025_ARemotesSetupSaysWhatItsMetadataRestsOn` (unit),
@@ -4776,7 +4766,7 @@ Context: the notice of Q-UI-2379 stands on the settings page, for who may read t
 
 ### Q-RPM-27630 · The connection test of a tree's top takes a folder of the tree
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-31) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Built: `catalog.Facts.ProbeBelow`, `ProbePath` of [upstream.go](../../../internal/repository/upstream.go), the descriptor's
 `folderProbe`, `probePathOf` of [upstream-model.ts](../../../web/src/app/features/repositories/upstream-model.ts). Tests:
 `TestR_REPO_024_TheUpstreamTestOfAFormatWithoutPackageNamesTriesAFile` (unit), the subtest "R-RPM-018 the connection test verifies …"
@@ -4799,7 +4789,7 @@ the repository stay as they are.
 
 ### Q-RPM-35380 · A change of the folder depth is checked at once, and the index job moves the packages
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-56) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Built: `DepthChanged` and `moveRows` of [depth.go](../../../internal/formatdata/rpm/depth.go), `settledRoots` of
 [build.go](../../../internal/formatdata/rpm/build.go), `rootTakes` of [bounds.go](../../../internal/formatdata/rpm/bounds.go). Tests:
 `TestR_RPM_002_ADepthChangeIsChecked`, `TestR_RPM_002_AMovedRowIsTheOneAnUploadWrites` (unit),
@@ -4831,7 +4821,7 @@ Q-RPM-45.
 
 ### Q-RPM-35381 · A replica runs at most three cuts at a time
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-56) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Built: `maxCuts` and `expose` of [exposed.go](../../../internal/formats/rpm/exposed.go). Test:
 `TestR_RPM_029_AReplicaRunsABoundedNumberOfCutsAtOnce` (unit).
 
@@ -4866,7 +4856,7 @@ A `filelists` reaches 32 MiB at about 20,000 to 50,000 packages (derived). An op
 
 ### Q-RPM-43190 · A cached package is described from its own header, by a job
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-76) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** `QueueDescribe` and `DescribeCached` of [describe.go](../../../internal/formatdata/rpm/describe.go), called by
 `commitFill` of [remote_fill.go](../../../internal/formats/rpm/remote_fill.go); the table `rpm_remote_descriptions` (migration
 `00395_rpm_remote_descriptions.sql`); the task `describe`.
@@ -4903,7 +4893,7 @@ flowchart LR
 
 ### Q-RPM-51690 · A cached package's scripts are read by the job that describes it
 
-Status: **Decided by the development agent on 2026-12-29** (package SRF-INSTALLSCRIPTS-3) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands
 until the owner objects. **Built:** `DescribeCached` of [describe.go](../../../internal/formatdata/rpm/describe.go).
 
 Context: an upstream's metadata list no script, so the header of the stored file is the only source.
@@ -4919,7 +4909,7 @@ R-RPM-8530.
 
 ### Q-RPM-51700 · A package whose scripts pass a bound has unread scripts
 
-Status: **Decided by the development agent on 2026-12-29** (package SRF-INSTALLSCRIPTS-3) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands
 until the owner objects. **Built:** `readScripts` of [rpmfile/scripts.go](../../../internal/formats/rpm/rpmfile/scripts.go), `Kept` of
 [scripttext.go](../../../internal/formats/scripttext/scripttext.go).
 
@@ -4933,7 +4923,7 @@ until the owner objects. **Built:** `readScripts` of [rpmfile/scripts.go](../../
 
 ### Q-RPM-51710 · A trigger is named with what it watches
 
-Status: **Decided by the development agent on 2026-12-29** (package SRF-INSTALLSCRIPTS-3) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands
 until the owner objects. **Built:** `watched` and `WithoutVersions` of [rpmfile/scripts.go](../../../internal/formats/rpm/rpmfile/scripts.go).
 
 | Option | For | Against |
@@ -4946,7 +4936,7 @@ until the owner objects. **Built:** `watched` and `WithoutVersions` of [rpmfile/
 
 ### Q-RPM-51720 · A package uploaded before its scripts were read stays pending
 
-Status: **Decided by the development agent on 2026-12-29** (package SRF-INSTALLSCRIPTS-3) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands
 until the owner objects.
 
 | Option | For | Against |
@@ -4959,7 +4949,7 @@ until the owner objects.
 
 ### Q-RPM-114560 · A script rpm changes before it runs it says so, as one fact
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-RPMSCRIPTFLAGS-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands
 until the owner objects. **Built:** `rewritten` of [rpmfile/scripts.go](../../../internal/formats/rpm/rpmfile/scripts.go), migration
 [00437](../../../internal/meta/postgres/migrations/00437_item_scripts_rewritten.sql).
 
@@ -5015,7 +5005,7 @@ Tests: `TestR_RPM_012_APublishedRoot`, `TestR_RPM_012_EveryWayOutEmptiesTheSpool
 
 ### Q-RPM-60580 · An entry that repeats another is read once, and a script's text has the header's bound
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-RPMHEADERREAL-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built.** R-RPM-003, R-RPM-8530.
 
 Context: Quader refuses a header two readers could read differently (Q-RPM-36), and a string of more than 64 KiB, since a header's values go
@@ -5048,7 +5038,7 @@ too. A text that is not kept is not copied out of the header. `DescribeReader` r
 
 ### Q-RPM-60590 · An older index is taken and shown, not refused
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-RPMREVISIONBACK-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built.** R-RPM-017.
 
 Context: a remote stores every pair that reads and, with keys, verifies. An older one replaced the newer without a word: only the revision's
@@ -5081,7 +5071,7 @@ R-UI-291, Q-UI-28100.
 
 ### Q-RPM-60600 · A long list of requirements or provides is shown by its kinds
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-RPMDESCRIBE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands
 until the owner objects. **Built.** R-RPM-026.
 
 Context: a list of versions shows a package's summary, a version's page its facts, with every requirement and provide on a line of its
@@ -5121,7 +5111,7 @@ What a cut list shows, measured over the 77,664 packages of one public repositor
 
 ### Q-RPM-70720 · A cached version stays while one of its files is stored
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-LEADREMOVED-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects. **Built.** R-RPM-016, [debian.md](debian.md) R-DEB-022, [api-and-ui.md](../api-and-ui.md) R-API-081.
 
 Context: in a remote's cache of RPM or Debian packages a version has a file per architecture, and the first one fetched is its lead. One
@@ -5150,7 +5140,7 @@ description job writes stands per file and goes with it (R-RPM-026).
 
 ### Q-RPM-72130 · The root's row is raised in the commit step
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-RPMPRECOMMIT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. **Built:** migration
 [00412_rpm_roots_at_the_commit.sql](../../../internal/meta/postgres/migrations/00412_rpm_roots_at_the_commit.sql), `Raiser.Count` of
 [raise.go](../../../internal/formatdata/indexjob/raise.go), `holdRoot` of [bounds.go](../../../internal/formatdata/rpm/bounds.go); tests:
@@ -5180,7 +5170,7 @@ Debian and Alpine count in Go; here an item's deletion takes the package's row b
 
 ### Q-RPM-85330 · The rules and the check of a remote's package go by its row, else by its header
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-RPMUNLISTEDRULE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `RPMRemote` and `FileSubject` of [servefacts.go](../../../internal/servefacts/servefacts.go), `Set.DecideFile` of
 [rules.go](../../../internal/remotecuration/rules/rules.go), `BeforeArtifactWith` of [remote.go](../../../internal/formats/rpm/remote.go),
 migration [00426_rpm_remote_facts.sql](../../../internal/meta/postgres/migrations/00426_rpm_remote_facts.sql), `rpmMiss` of
@@ -5225,7 +5215,7 @@ A file no row lists, in a repository with rules:
 
 ### Q-RPM-85340 · A setting names the distribution of an RPM repository
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-RPMDISTRONAME-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `distribution` of [settings.schema.json](../../../internal/formats/rpm/settings.schema.json), `EcosystemOf` of
 [advisorykey](../../../internal/formats/rpm/advisorykey/advisorykey.go), `RepositoryEcosystem` of
 [vuln.go](../../../internal/formats/rpm/vuln.go), `InNamed` of [settings.go](../../../internal/vuln/settings.go), `weakenedDistribution` of
@@ -5254,7 +5244,7 @@ Context: the host of a remote's upstream names its distribution. A mirror on ano
 
 ### Q-RPM-100050 · A Rocky Linux record's one-digit epoch is read as the package's two-digit one
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-ROCKYEPOCH-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `AlignEpoch` of [advisorykey.go](../../../internal/formats/rpm/advisorykey/advisorykey.go), `AdapterOf` of
 [vuln.go](../../../internal/formats/rpm/vuln.go) through `match.EcosystemAdapter` and `match.FixedShower`.
 
@@ -5278,7 +5268,7 @@ a fix. AlmaLinux's records name the whole epoch [V-live, 2026-12-31].
 
 ### Q-RPM-100060 · A module build is compared with every record of its name, and a build a record names as fixed is fixed by it
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-ALMAMODULES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `Major` of [advisorykey.go](../../../internal/formats/rpm/advisorykey/advisorykey.go), `buildAdapter` of
 [vuln.go](../../../internal/formats/rpm/vuln.go) through `match.ExactFix`, `fixedBy` of
 [engine.go](../../../internal/vuln/evaluate/engine.go).
@@ -5302,7 +5292,7 @@ several contexts as fixed, whose releases differ in a hash, so rpm's order may p
 
 ### Q-RPM-100120 · An AlmaLinux bug-fix or enhancement record counts only when it names a CVE
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-BUGFIXRECORDS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `IsNotice` of [vuln.go](../../../internal/formats/rpm/vuln.go) through `match.NoticeAdapter`, `Decode` of
 [record.go](../../../internal/vuln/osv/record.go).
 
@@ -5350,7 +5340,7 @@ R-RPM-018 of `connection-test.spec.ts`.
 
 ### Q-RPM-98720 · A build reads its repository and the claims as they are stored when it runs
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-ROUTINGCURRENT-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `readVirtual` of
 [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `ReadCurrent` of [current.go](../../../internal/formats/indexbuild/current.go),
 `CatchUp` of [wire_index_source.go](../../../internal/app/wire_index_source.go). Test: unit `TestR_RPM_021_ABuildReadsTheRepositoryAndTheDigestBetweenTwoCatchUps`.
@@ -5367,7 +5357,7 @@ any replica may run the build a change asked for, the members and the routing co
 
 ### Q-RPM-114730 · A remote member's delivery rules are an input of a virtual repository's build
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-RPMVIRTRULES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `virtualState` of [virtual_state.go](../../../internal/app/virtual_state.go), `buildsOnRules` of
 [wire_delivery_rules.go](../../../internal/app/wire_delivery_rules.go). Tests: unit `TestR_DEB_036_R_RPM_021_AVirtualsStateFollowsItsMembersRules`,
 `TestR_RPM_019_TheMergeLeavesOutWhatAMembersRulesRefuse`, a subtest R-RPM-019 of `rpmvirtual`.
@@ -5390,7 +5380,7 @@ Context: the merge asks each remote member's rules for every package. A rule's w
 
 ### Q-RPM-114530 · A folder of a virtual repository has the size of one folder
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-VIRTSHARED-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `folderSize` and `tooLarge` of [virtual_size.go](../../../internal/formatdata/rpm/virtual_size.go), `primary`,
 `follow`, `stillRefused` and `root` of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), `rpm_roots.refused_inputs`
 ([00438_rpm_refused_inputs.sql](../../../internal/meta/postgres/migrations/00438_rpm_refused_inputs.sql)), the sentence of
@@ -5417,7 +5407,7 @@ rows and 4 GiB a list (R-RPM-016), whatever the merge itself holds in memory.
 
 ### Q-RPM-114540 · A virtual repository lists no path a client cannot ask for, and names a member without a package list
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-RPMVIRTREMOTE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `primary` and `memberFault` of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go) over
 `PathFits` of [rows/remote.go](../../../internal/formats/rpm/rows/remote.go), `expose` of
 [expose.go](../../../internal/formats/rpm/build/expose.go). Tests: the criteria of R-RPM-019, `TestR_RPM_029_MetadataAVirtualPublishedReadBack`.
@@ -5441,7 +5431,7 @@ Context: the merge writes `members/<member tag>/`, 25 bytes and two folders, bef
 
 ### Q-RPM-114800 · A package a remote stores and its lists name no longer is decided by the version it was stored with
 
-Status: **Decided by the development agent on 2027-01-01** (package BF-VIRTINDEX-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects.
 
 Context: on an endpoint with exposure rules the version of a package file decides, and its file name carries no epoch. A package of a

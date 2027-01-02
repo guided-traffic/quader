@@ -1960,7 +1960,7 @@ that proof cheap and keeps the publisher's proof where it can be judged against 
 
 ### Q-TF-9 · A generated key is ECDSA on P-256
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-TFKEY-1, SR-118) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. It replaces RSA 3072, chosen before ECDSA was compared. Built: `GenerateECDSA` of
 [secret.go](../../../internal/openpgp/secret.go), `newKeyMaterial` of [keys.go](../../../internal/formatdata/terraform/keys.go),
 [00359_terraform_key_algorithms.sql](../../../internal/meta/postgres/migrations/00359_terraform_key_algorithms.sql).
@@ -2311,7 +2311,7 @@ gives it. **Applied in the spec:** R-TF-011.
 
 ### Q-TF-58 · An imported key is an ECDSA key, or an RSA key of 3072 bits or more, that Quader has never held
 
-Status: **Decided by the development agent** (TF-9; the algorithms on 2026-12-25, package SRL-TFKEY-1, SR-118) — selected from the
+Status: **Decided by the development agent** (TF-9; the algorithms on 2026-12-25) — selected from the
 options below; it stands until the owner objects.
 
 An operator who signs providers with a key of their own (a key the clients' documentation names, a key of a former registry) imports it.
@@ -2710,7 +2710,7 @@ Status: **Decided by the development agent** (TF-PDOC) — selected from the opt
 
 ### Q-TF-84 · A copied provider version is signed with the target's keys, every signature a row
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-11) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: a publish signs the rendered `SHA256SUMS` with the repository's primary key and stores that signature as the generated item
@@ -2731,7 +2731,7 @@ the row of each version's signer; `Companion.Generated` stays in the contract. *
 
 ### Q-TF-85 · A move leaves a tombstone and the publish's signature file in the source
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-11) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: a move is the copy and the source's removal with the reason `move` (ADR-480); the source's removal hook tombstones a removed
@@ -2790,7 +2790,7 @@ with the tag of a member the plan does not admit (a claim or pin rule written si
 
 ### Q-TF-91 · login.v1 announces the client terraform-cli, the ports 10000 to 10010 and the two endpoints on the host asked
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Where it is offered follows since 2026-12-26 the rule of
 [Q-AUTH-3980](../identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential): the
 endpoint must also name a page and take the token unbound. Built: `loginOf` of [handlers.go](../../../internal/formats/terraform/handlers.go), the constants of
@@ -2809,7 +2809,7 @@ ports of 1024 and above, and listen on a free port of the range for the redirect
 
 ### Q-TF-92 · An anonymous caller who may not read the repository gets login.v1 alone
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: `discovery` of [handlers.go](../../../internal/formats/terraform/handlers.go), `AnswersAnonymous` of
 [route.go](../../../internal/formats/route.go) and [dispatcher.go](../../../internal/api/dispatch/dispatcher.go).
 [ADR-550](../../decisions.md#adr-550--the-format-contract-gains-a-route-an-anonymous-caller-may-reach-and-the-hosts-authorization-code-login).
@@ -2834,7 +2834,7 @@ whose token is refused gets the same answer, where the login is offered.
 
 ### Q-TF-93 · The setup offers the client's login of the host as a fold beside the variable
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-30 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: `loginTemplate` of [setup.go](../../../internal/formats/terraform/setup.go), the caption in
 [clients.ts](../../../web/src/app/features/setup/clients.ts).
 
@@ -2851,7 +2851,7 @@ the other shells and the credentials block behind folds (Q-TF-35).
 
 ### Q-TF-35560 · The setup and the guide name the client's login where the host's endpoint offers it
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-TFLOGINFOLD-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects.
 
 Context: an endpoint offers the authorization code login (R-AUTH-036) where it names a page of the web interface, takes a personal token
@@ -2924,7 +2924,7 @@ A panic of the parser is recovered and skips the file. `.tf.json` and `.tofu` fi
 
 ### Q-TF-94 · No documentation is fetched from registry.terraform.io; a remote of the OpenTofu Registry fetches it
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-31 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: `SourceOf` of [fetch.go](../../../internal/formats/terraform/providerdocs/fetch.go).
 
 registry.terraform.io's terms ([registry.terraform.io/terms](https://registry.terraform.io/terms), "Last updated: May 28, 2025", read
@@ -2947,7 +2947,7 @@ is a mirror of either registry fetches by the provider's origin hostname, not by
 
 ### Q-TF-95 · A version is copied only under an OSI-approved licence, and its licence is kept and shown
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-31 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: `ParseIndex` of [fetch.go](../../../internal/formats/terraform/providerdocs/fetch.go), migration
 `00273_terraform_registry_docs.sql`, the licence on the tab.
 
@@ -2969,7 +2969,7 @@ and for a provider the registry blocks, the registry's own scraper writes an ind
 
 ### Q-TF-96 · The whole set in one job after the first zip, one request at a time, resumed from the pages it holds
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-31 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built: [docs_fetch.go](../../../internal/formatdata/terraform/docs_fetch.go), the enqueue in `commitMirrorZip` of
 [mirror_handlers.go](../../../internal/formats/terraform/mirror_handlers.go).
 
@@ -2995,7 +2995,7 @@ MPL-2.0. About 259 ms a request, the 50 ms pause included.
 
 ### Q-TF-97 · registry.terraform.io's page list pages by number, without links
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-31 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Nothing built (Q-TF-94).
 
 `GET /v2/provider-docs?filter[provider-version]=120622&filter[category]=resources&filter[language]=hcl&page[size]=100` (hashicorp/aws
@@ -3011,7 +3011,7 @@ first [V, 2026-12-14, three requests].
 
 ### Q-TF-98 · A virtual repository's set is the one of the member its route takes
 
-Status: **Decided by the development agent on 2026-12-14**, building package FC-31 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the
 owner objects. Built before (R-TF-023): the documentation is read from the member `?repository=` or the route names.
 
 | Option | What it means | Cost [I] | For | Against |
@@ -3023,7 +3023,7 @@ owner objects. Built before (R-TF-023): the documentation is read from the membe
 
 ### Q-TF-99 · A held module archive carries its subdirectory
 
-Status: **Decided by the development agent on 2026-12-15**, building package LO-2 — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the
 owner objects.
 
 The subdirectory of a remote's module (`//<dir>` of its location) lived only in the stored download answer. With that answer purged and
@@ -3362,7 +3362,7 @@ access; GitHub's is marked as added under either preset. A click adds the hosts 
 
 ### Q-TF-120 · A new further host asks for the S3 or the Google key again only where the key can go to it
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-KEEP-1, SR-027) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects. Built: `reachesS3` and `reachesGoogleStorage` of [remote_sources.go](../../../internal/repository/remote_sources.go).
 Test: `TestR_TF_017_AKeptSourceKeyThatWouldGoElsewhereIsGivenAgain` (unit, 0.2 s, most of it an RSA key).
 
@@ -3466,7 +3466,7 @@ header of `git archive`.
 
 ### Q-TF-160 · A publish is decided before its body is kept
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-TFUPLOAD-1, SR-117) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `upload` of [upload.go](../../../internal/formats/terraform/upload.go), `archiveType` of
@@ -3489,7 +3489,7 @@ no archive is refused by its first bytes with the same sentence as before.
 
 ### Q-TF-790 · Git over SSH signs with SHA-2 only, and an RSA sign-in key has 2048 bits or more
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-SSH-1, SR-128) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. Built: [ssh.go](../../../internal/outbound/ssh.go) (`hostKeyAlgorithms`, `handshakeFailure`),
 [sshkey.go](../../../internal/outbound/sshkey.go) (`ParseSSHKey`, `withoutSHA1`). Tests: `TestR_TF_017_NoSHA1SignatureOverSSH`,
 `TestR_TF_017_TheSourcesOfARemote`, `TestR_TF_017_TheCredentialOfASource` (unit).
@@ -3511,7 +3511,7 @@ key and `502 upstream_auth_failed` for the sign-in; neither counts toward the ci
 
 ### Q-TF-2420 · A provider's zip may hold 10,000 entries
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-TFPROVIDERZIP-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. Built: `providerZipLimits` and `fileWithEntriesBelow` of
 [provider_zip.go](../../../internal/formats/terraform/provider_zip.go); tests `TestR_TF_006_AProviderShipsTheLicencesOfItsModules`,
 `TestR_TF_006_ACraftedProviderZipIsRefused`.
@@ -3533,7 +3533,7 @@ each in its latest version, hold (measured on 2026-12-24 from their central dire
 
 ### Q-TF-8650 · A preset lists the hosts an answer names, not those a redirect reaches
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-33) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: both presets listed `objects.githubusercontent.com` and `release-assets.githubusercontent.com` for the redirect of a GitHub release.
@@ -3573,7 +3573,7 @@ check. The signature panel and the gate read the signatures of the stored `SHA25
 
 ### Q-TF-15400 · An object made for a SHA-1 collision refuses the commit
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-17) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: Quader reads a Git location's tree by the SHA-1 ids of its objects (Q-TF-102). Go's `crypto/sha1` computes the id and does not
@@ -3600,7 +3600,7 @@ before the content undoes the collision (checked with the four files of the modu
 
 ### Q-TF-15410 · A location that refuses the fetch is asked for once more
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-17) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: the stored download answer is asked for again after the metadata period, 600 s by default. A location can end sooner, as a
@@ -3640,7 +3640,7 @@ an address of before.
 
 ### Q-TF-15420 · A remote's zip is covered only while the stored SHA256SUMS names it
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-17) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: a remote keeps one `SHA256SUMS` per version, the newest. A zip stored earlier was held to the one of its day. The panel listed the
@@ -3660,7 +3660,7 @@ does not read the lines: a signature of the role `registry` passes nothing, whet
 
 ### Q-TF-22290 · A source key reads only what its allow-list names
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-17) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: the upstream's download answer decides which repository, bucket or object a remote's source key fetches, so the key read
@@ -3693,7 +3693,7 @@ whatever its own rights allowed. The plan gives each key an optional list; two p
 
 ### Q-TF-22300 · A wider allow-list asks for its key again
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-17) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: a write may keep a stored key it cannot read (`{"set": true}`) while where the key goes stays (Q-REPO-503, Q-REPO-740,

@@ -1846,7 +1846,7 @@ found nothing asks the lookup to find a package by the name its upstream shows.
 
 ### Q-COMPOSER-38 · A lookup reads Composer's commands, Packagist's page and a Drupal project page
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-READ) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: the measurement of 2026-12-19 on the presets Packagist and Drupal: of 25 lookups, the bare name in either case was found on
@@ -1869,7 +1869,7 @@ without a version and has no `drupal/drupal` [V-live].
 
 ### Q-COMPOSER-39 · A document whose entries offer no dist Quader serves lists none
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-READ) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: Drupal's document of a project's dev versions lists its branches as Git sources with `"dist": null` (`drupal/token~dev.json`,
@@ -1886,7 +1886,7 @@ one entry `dev-1.x` [V-live]); a document of which no version was served answere
 
 ### Q-COMPOSER-40 · The search is the one packages.json names, a package's full name first
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-5) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: the owner's complaint of 2026-12-18 that a first try on a fresh remote finds nothing. Packagist's and Drupal's `packages.json`
@@ -1904,7 +1904,7 @@ name a `search` template, `https://packagist.org/search.json?q=%query%&type=%typ
 
 ### Q-COMPOSER-41 · A version is named as Packagist shows it
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-5) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: the lookup named `1.2.0` as `1.2.0.0` and `2.x-dev` as `2.9999999.9999999.9999999-dev`, Composer's normalized forms, because
@@ -1920,7 +1920,7 @@ the version canon (R-CUR-006) was the normalized form; Packagist, `composer show
 
 ### Q-COMPOSER-42 · The hint reads the answer alone; a metadata-url on another host is the first document's 502
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-5) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: the plan named a hint `composer_metadata_host` for a `metadata-url` on a host the remote may not reach. `ProbeHinter` reads the
@@ -1935,7 +1935,7 @@ answer and nothing else (ADR-329); the remote's hosts are not in it.
 
 ### Q-COMPOSER-43 · The advisories' answer is rendered per request
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: the plan cached the answer as NuGet's page is (R-VULN-018). NuGet's page holds a whole ecosystem and is costly to render; a
@@ -1951,7 +1951,7 @@ is (R-VULN-017). The page cache is NuGet's (`vuln_nuget_page`, 32 MiB).
 
 ### Q-COMPOSER-44 · `affectedVersions` names the versions as the record writes them and only constraints Composer reads
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: Composer parses each advisory's `affectedVersions` with composer/semver and fails the whole request on one it cannot read [V-doc].
@@ -1969,7 +1969,7 @@ Drupal's records list every affected version in `versions[]` beside the range th
 ### Q-COMPOSER-45 · A version's README is read from its stored archive when its page asks
 
 Status: **Superseded** by [Q-COMPOSER-7450](#q-composer-7450--a-versions-readme-is-read-once-and-kept-in-its-row) on 2026-12-27. Decided by the development agent on
-2026-12-19 (package COMPOSER-7).
+2026-12-19.
 
 Context: Packagist shows the README of a package's archive; composer.json's `readme` names it, `README.md` by default [V-doc]. Quader keeps a
 version's entry and its archive, no README. Cargo and npm receive theirs with the publish and keep it in their rows.
@@ -1984,7 +1984,7 @@ version's entry and its archive, no README. Cargo and npm receive theirs with th
 
 ### Q-COMPOSER-46 · Every numbered version is in one version line
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-7) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: the cleanup's conditions compare a version only with the versions of its own line ([storage.md](../storage.md) R-STOR-038); a
@@ -1999,7 +1999,7 @@ line is a group of versions, not their major and minor. R-COMPOSER-026 had named
 
 ### Q-COMPOSER-48 · A remote member's archive through a virtual is served only where the virtual's document names it
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-8) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: a remote's own archive request reads the version's row and its entry first (`handleRemoteDist`), so the delivery rules and the
@@ -2015,7 +2015,7 @@ not a version, and the engine's fetch asks the remote member without a version's
 
 ### Q-COMPOSER-49 · A virtual's filter lists are the union of its remote members' lists; a member that cannot answer is left out
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-8) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: the virtual's `packages.json` is the first document Composer reads; its `filter` only says which lists the documents may mark
@@ -2030,7 +2030,7 @@ Context: the virtual's `packages.json` is the first document Composer reads; its
 
 ### Q-COMPOSER-50 · A virtual's document of which the caller reads no entry answers `404`
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-8) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: a local answers `p2/<name>~dev.json` with an empty list when it holds tagged versions of the name only. Composer reads a `404` of
@@ -2045,7 +2045,7 @@ a package's document as a repository that does not have the package [I].
 
 ### Q-COMPOSER-51 · A remote of another upstream than Packagist keeps Packagist in the setup
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: a Drupal site requires `drupal/*` from packages.drupal.org/8 and everything else (Symfony, Guzzle) from Packagist [V-doc]; a
@@ -2061,7 +2061,7 @@ remote of Drupal serves Drupal's packages alone. The setup reads the remote's UR
 
 ### Q-COMPOSER-52 · The upload dialog reads `composer.json` in the browser
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: the dialog asks **Version** only when the archive's `composer.json` names none (R-COMPOSER-025), and the address of an upload
@@ -2079,7 +2079,7 @@ dialog follows once (R-COMPOSER-009). **Choice:** (a). **Applied in the spec:** 
 
 ### Q-COMPOSER-53 · The upload's `curl` reads the token from standard input
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-COMPOSER-024 keeps the token out of every argument; `curl -H "Authorization: Bearer $QUADER_TOKEN"` puts it into curl's argument
@@ -2094,7 +2094,7 @@ list, which the process list shows [V-doc]. `curl --config -` reads options from
 
 ### Q-COMPOSER-54 · An archive is recorded only with an entry that names what its fill was held to
 
-Status: **Decided by the development agent** on 2026-12-19 (package HELD-FOLLOW) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
 Context: the gate reads the entry's `shasum` and the engine holds the archive to it (R-COMPOSER-016); the commit read the stored document
@@ -2116,7 +2116,7 @@ entry of its address is recorded, as without a refresh. Nothing Composer records
 
 ### Q-COMPOSER-55 · Two versions of one upstream archive have an address each
 
-Status: **Decided by the development agent** on 2026-12-19 (package COMPOSER-SAMEADDR) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until
 the owner objects.
 
 Context: a remote archive's address was `dist/<name>/<token>.<type>`, the token the upstream's `reference` (Q-COMPOSER-6). Two tags on
@@ -2140,7 +2140,7 @@ names, not the other's of the same SHA-256. **Applied in the spec:** R-COMPOSER-
 
 ### Q-COMPOSER-56 · What a minified document expands to is bounded as a whole and charged
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-COMPOSER-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until
 the owner objects.
 
 Context: a version of a minified document names only what differs from the one before. The number of versions and each entry were
@@ -2183,7 +2183,7 @@ of the versions a remote holds are charged after their rows are read, not while.
 
 ### Q-COMPOSER-7450 · A version's README is read once and kept in its row
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-75) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. It supersedes Q-COMPOSER-45.
 
 Context: the page read the README out of the stored archive at every view, up to an archive of 16 MiB; a larger one showed none. The
@@ -2203,7 +2203,7 @@ again: before the first stable release nothing is migrated.
 
 ### Q-COMPOSER-7451 · A remote marks an archive Quader's reader refuses, not one whose `composer.json` says something else
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-75) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: since the fill opens the archive, [storage.md](../storage.md) Q-STOR-2210 asks which archives it marks, so that no copy takes
@@ -2220,7 +2220,7 @@ entry may add the name or the version its archive leaves out.
 
 ### Q-COMPOSER-15390 · One table dates the documents for every replica
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-52) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** `writeDoc` of [documents.go](../../../internal/formats/composer/documents.go), `docstamp.Of`
 ([docstamp.go](../../../internal/formats/docstamp/docstamp.go)), the table `document_stamps` (migration 00397). Amends Q-COMPOSER-4; closes the
 gap that two replicas dated documents by their own clocks.
@@ -2238,7 +2238,7 @@ per content, is [alpine.md](alpine.md) Q-APK-45390. Open here: whether callers w
 
 ### Q-COMPOSER-28910 · What is written while rows are read is charged without a wait
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-COMPOSERLOCAL-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `rowsMeter` of [document_text.go](../../../internal/formats/composer/document_text.go).
 
 Context: a local's document and a local member's part of a virtual repository's are written entry by entry while the package's rows are

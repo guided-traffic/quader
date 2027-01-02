@@ -1343,7 +1343,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 **Choice:** (a). **Applied in the spec:** R-HELM-015.
 
-**Revised on 2026-12-16** (package LO-52): the check queues the fill `helm-remote-index` at each of its questions while it waits for an
+**Revised on 2026-12-16**: the check queues the fill `helm-remote-index` at each of its questions while it waits for an
 unread index, and each enqueue moved a fill that failed and waits for its retry to now, so a failing upstream was asked about once a
 second during a wait. The enqueue now keeps a waiting retry's run time (`EnqueueSpec.KeepRetry`,
 [Q-ARCH-384](../architecture.md#q-arch-384--a-coalesce-enqueue-adjusts-the-waiting-job-an-earlier-run-time-moves-it-a-merge-of-arguments-upgrades-it)):
@@ -1562,8 +1562,7 @@ it uploads it (R-HELM-019 [V-e2e]), so it cannot carry a `.prov`; and what Quade
 
 ### Q-HELM-38 · A copied version is decided as an upload of the same archive, and its row is copied
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(package M8-7).
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built.
 
 Context: R-STOR-019 has the target's format decide a copied version as a publish of the same bytes without reading a byte (storage.md
 Q-STOR-741). An upload stores the facts the index writes in `helm_versions.chart`, read from `Chart.yaml`, and the platform's deprecation
@@ -1584,8 +1583,7 @@ source a tombstone, as any permanent removal. **Applied in the spec:** R-HELM-01
 
 ### Q-HELM-39 · A copy adds a missing provenance file to the same version, and refuses another
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(package M8-7).
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built.
 
 Context: a provenance file is published once per version (R-HELM-010), and one can be added later to a version stored without it
 (R-HELM-023). A copy of a version the target holds with the same archive is `unchanged`; the platform links the `.prov` beside it.
@@ -1601,7 +1599,7 @@ Context: a provenance file is published once per version (R-HELM-010), and one c
 ### Q-HELM-40 · A version's README and values are read through the cache the OCI format fills
 
 Status: **Superseded on 2026-12-15 by [Q-HELM-42](#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row)**
-(the text is kept with the version's row; the cache is gone). It was decided by the development agent on 2026-12-14 (package SW-4),
+(the text is kept with the version's row; the cache is gone). It was decided by the development agent on 2026-12-14,
 [ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share);
 the text below is kept as it was decided.
 
@@ -1620,8 +1618,7 @@ Context: `chartFiles` opened and walked the stored archive on every view of a ve
 ### Q-HELM-41 · A copy out of a remote fetches the provenance file first, and refuses the version when it cannot learn whether one exists
 
 Status: **Decided by the owner** on 2026-12-15 ("(b) .prov vorher holen") as to where the `.prov` comes from; the handling of a
-failed fetch **decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built
-(package LO-111).
+failed fetch **decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built.
 
 Context: a remote caches a `.prov` only when a client fetched it, and a copy takes the files the source holds, so a version copied out of
 a remote arrived without its signature and `helm verify` failed in the target. The copy runs in one transaction and reads no byte
@@ -1646,7 +1643,7 @@ says nothing of a signature; such a version is copied with the note `helm_proven
 
 ### Q-HELM-42 · A version's README and values are read once and kept with its row
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-49, [oci-image-facts.md](../../security/oci-image-facts.md)
+Status: **Decided by the development agent on 2026-12-15** ([oci-image-facts.md](../../security/oci-image-facts.md)
 H-3677 closed) — selected from the options below; it stands until the owner objects. **Built.** R-HELM-021,
 [ADR-670](../../decisions.md#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache), replaces
 [Q-HELM-40](#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills). Amended on 2026-12-25 by
@@ -1674,7 +1671,7 @@ is what the page shows), `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (integrat
 
 ### Q-HELM-43 · A caller whose grants name charts reads the index of those charts
 
-Status: **Decided by the development agent on 2026-12-18** (package NAME-INDEX, [permissions.md](../../security/permissions.md) H-4174
+Status: **Decided by the development agent on 2026-12-18** ([permissions.md](../../security/permissions.md) H-4174
 narrowed) — selected from the options below; it stands until the owner objects. **Built.** R-HELM-006, R-HELM-013, R-HELM-017.
 
 Context: the index's handlers authorized the read of `index.yaml`, a path in no chart, which a grant by name never matches (R-AUTHZ-005,
@@ -1700,7 +1697,7 @@ integration `helmlocal` and `helmvirtual` (one more user and a few requests each
 
 ### Q-HELM-44 · A narrow reader's index is dated and validated by what it lists
 
-Status: **Decided by the development agent on 2026-12-18** (package NAME-INDEX) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-18** — selected from the options below; it stands until the
 owner objects. **Built.** R-HELM-006, R-HELM-017; amends Q-HELM-30.
 
 Context: an index carries `generated`, `Last-Modified` and an `ETag`. Rendered for a caller whose read depends on the chart, each of them
@@ -1741,7 +1738,7 @@ three keys; a database without them changes nothing. A backup restored from befo
 
 ### Q-HELM-46 · A file a chart archive holds twice with the same content counts once
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-REALPKG-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** the option `EqualCopies` of [tar_copies.go](../../../internal/formats/untrusted/tar_copies.go), set by `Read` of
 [chartarchive.go](../../../internal/formats/chartarchive/chartarchive.go) on both of its walks; the sentence in
 [upload.go](../../../internal/formats/helm/upload.go). Tests: `TestR_ARCH_028_AnEqualCopyOfAFileCountsOnce`,
@@ -1800,7 +1797,7 @@ values and takes 1.3 ms as before.
 
 ### Q-HELM-80 · A deploy through `/files/` is decided on its path before its body is taken
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-RAWDEPLOY-1, SR-310) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `RawDeploy` of [upload.go](../../../internal/formats/helm/upload.go), `rawDeployProv` of
@@ -1822,7 +1819,7 @@ as before, the ownership included.
 
 ### Q-HELM-110 · An upload's form is held to the upload limit as a whole
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-FORMS-1, SR-137) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. **Built:** `readUpload` and `readError` of [upload.go](../../../internal/formats/helm/upload.go), `readProvUpload` of
 [upload_prov.go](../../../internal/formats/helm/upload_prov.go). Test:
 `TestR_HELM_009_AFormIsReadNoFurtherThanAnUploadMayBeLong` (unit). R-HELM-009, R-STOR-004.
@@ -1840,7 +1837,7 @@ form of empty parts was read without an end.
 
 ### Q-HELM-900 · A copy holds the provenance file it brings to the archive
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-COPYREAD-1, SR-236 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** (SR-236 of the security review) — selected from the
 options below; it stands until the owner objects.
 
 **Built:** `checkCopiedProv` of [copy.go](../../../internal/formats/helm/copy.go) over `StoredProvenance` of
@@ -1865,7 +1862,7 @@ the entry is the upstream's by R-COMPOSER-013, and an upstream that means harm s
 
 ### Q-HELM-901 · A remote's fill reads the archive, and a copy takes only one an upload would take
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-HELMFILL-1, SR-102 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** (SR-102 of the security review) — selected from the
 options below; it stands until the owner objects. Amends
 [Q-HELM-42](#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row).
 
@@ -1898,7 +1895,7 @@ the target of a copy. The job `helm-describe` and Helm's part of the task `descr
 
 ### Q-HELM-3810 · A remote reads an index chart by chart, up to 128 MiB
 
-Status: **Decided by the development agent on 2026-12-25** (package GAP-49, H-3304) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** (H-3304) — selected from the options below; it stands until the
 owner objects. Amends [Q-HELM-14](#q-helm-14--a-remote-reads-an-index-of-at-most-32-mib-its-parse-charged-to-the-memory-guard).
 
 **Built:** `Read` of [index/read.go](../../../internal/formats/helm/index/read.go) over `cut` of
@@ -1959,7 +1956,7 @@ digest a reference pins is a detail with a copy action (R-UI-283). While nothing
 
 ### Q-HELM-20980 · An index prepares its read decision before it reads its rows
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-HELMROWS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands until the
 owner objects. **Built:** `renderIndex` of [handlers_local.go](../../../internal/formats/helm/handlers_local.go), `Host.PathsDecision` of
 [host.go](../../../internal/formathost/host.go), `Routing.RemoteRefusals` of [routing.go](../../../internal/repository/routing.go).
 
@@ -1978,7 +1975,7 @@ R-ARCH-008.
 
 ### Q-HELM-20981 · A remote's kept index is served by the charts its reader may read now
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-HELMROWS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands until the
 owner objects. **Built:** [claimed.go](../../../internal/formats/helm/claimed.go).
 
 Context: a remote's rendition was keyed by the revision of its rows. A claim set by hand raises no revision, so a chart it covers stayed in
@@ -1996,7 +1993,7 @@ answers a virtual index is validated by, so an `ETag` tells nobody which chart i
 
 ### Q-HELM-31990 · A chart whose provenance file is refused is published, and the dialog takes another
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-HELMPROVRETRY-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. R-HELM-011.
 
 Context: the screen sends the archive, then its `.prov`. A chart version is published once, so the archive cannot be sent again.
@@ -2014,7 +2011,7 @@ Tests: `helm-api.spec.ts`, `helm-upload-dialog.spec.ts`, the render `repository-
 
 ### Q-HELM-46060 · Under `require` a provenance file is held to the digest the index announces for its archive
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-HELMPROVREQUIRE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `heldProvenance` of [remote_fill.go](../../../internal/formats/helm/remote_fill.go).
 
 Context: `require` admits no file without an announced SHA-256. An index announces one for the archive and none for its provenance file.
@@ -2038,7 +2035,7 @@ spec:** R-HELM-013, R-HELM-023, H-3300, R-REPO-041, R-CUR-034. Tests: `TestR_HEL
 
 ### Q-HELM-15280 · The provenance file of a held chart the index dropped is asked for at its recorded address, and a copy without it says so
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-PROVWITHDRAWN-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands until
 the owner objects. **Built:** `droppedFile` of [remote.go](../../../internal/formats/helm/remote.go), `heldArchive` of
 [remote_fill.go](../../../internal/formats/helm/remote_fill.go), `sayUnknownProvenance` of [copy.go](../../../internal/formats/helm/copy.go).
 

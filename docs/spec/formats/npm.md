@@ -704,7 +704,7 @@ Priority: **MVP** · Covers: PKG-NPM-016
   (R-NPM-047, [Q-NPM-134](#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)). H-51 names what a restore still loses.
 - Remote and virtual repositories serve upstream versions as they are; changed upstream digests
   for a cached version are handled by R-REPO-041.
-- **A copy is a publish of the same tarball.** Built (package M8-2): `OnItemsCopied` of
+- **A copy is a publish of the same tarball.** Built: `OnItemsCopied` of
   [copy.go](../../../internal/formats/npm/copy.go) stores a version copied into a local repository from the source's row, in the copy's
   transaction ([Q-NPM-97](#q-npm-97--a-copied-version-is-stored-from-the-sources-row-and-recorded-as-a-publish-with-the-reason-copied)):
 
@@ -5851,8 +5851,7 @@ route of (a) cannot hold.
 
 ### Q-NPM-97 · A copied version is stored from the source's row and recorded as a publish with the reason `copied`
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-2).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: R-STOR-019 has the target's format decide a copied version as a publish of the same bytes (storage.md Q-STOR-741) without reading
 a byte. A publish stores the normalized manifest, the integrity, the tarball facts and the README it read from the tarball
@@ -5869,7 +5868,7 @@ a byte. A publish stores the normalized manifest, the integrity, the tarball fac
 
 ### Q-NPM-98 · A copy moves `latest` with the latest guard on
 
-Status: **Superseded by [Q-NPM-101](#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)** (package M8-4): option (b) was built
+Status: **Superseded by [Q-NPM-101](#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)**: option (b) was built
 once the copy event carried the target's settings. Was: decided by the development agent on 2026-12-13, built in M8-2.
 
 Context: a publish applies the tag of its body under the target's `npm.latestGuard` (R-NPM-016). A copy carries no tag and its event names
@@ -5931,8 +5930,7 @@ without one. The bound is [H-3531](#h-3531--a-search-whose-hits-are-decided-name
 
 ### Q-NPM-101 · A copy moves `latest` by the target's latest guard
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-4).
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built.
 
 Context: Q-NPM-98 tagged a copy with the guard on, whatever the target's `npm.latestGuard`, because the copy event named no repository
 settings. A target that turned the guard off kept `latest` on a newer version after an older one was promoted into it, which a publish of
@@ -6062,7 +6060,7 @@ default"); an administrator who routes external tarballs through Quader names th
 ### Q-NPM-112 · A key is checked when it is written and again when a document is served
 
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
-**Revised by the development agent on 2026-12-15** (package LO-92): the 2026-12-14 choice was to skip an unusable key at serve time only,
+**Revised by the development agent on 2026-12-15**: the 2026-12-14 choice was to skip an unusable key at serve time only,
 because the repository service had no hook to read other repositories; it has one (`checkInTx`, which already checks an outbound proxy
 and a client certificate), and a mistyped key that rewrites nothing and says nothing is the mistake the setting invites.
 
@@ -6137,7 +6135,7 @@ versions keep no text of their own, so its hit shows the version and its time. *
 
 ### Q-NPM-115 · A search's question is read by the parser of its vector
 
-Status: **Decided by the development agent on 2026-12-15** (package SW-52) — selected from the options below, by a measurement; it
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below, by a measurement; it
 stands until the owner objects.
 
 Context: CI's run 49484564083 (`e2e (npm)`) found nothing for `npm12-00e3f8`, the virtual repository's search of
@@ -6167,7 +6165,7 @@ word alone, so `1e5x` no longer finds `1e55 xylophone`; `f8` still finds `00e3f8
 
 ### Q-NPM-124 · Only the last part of a word the parser cuts is a prefix
 
-Status: **Decided by the development agent on 2026-12-16** (package LO-9) — selected from the options below, by a measurement; it
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below, by a measurement; it
 stands until the owner objects. **Built.**
 
 Context: Q-NPM-115 reads the question with `to_tsquery('simple', …)`, which puts the prefix mark of `'1e5x':*` on every part of the cut
@@ -6197,7 +6195,7 @@ the statements of `npm_search.sql`, `nuget_search.sql`, `ansible_local.sql`, `an
 
 ### Q-NPM-121 · Every write checks every key, a key the stored document lists included
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-92) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects.
 
 Context: a remote named by `npm.externalDependencies` can be deleted after the write that checked it (Q-NPM-112). The next write of the
@@ -6213,7 +6211,7 @@ stale key here resolves nothing, and the refusal names it at its pointer. **Appl
 
 ### Q-NPM-122 · A key whose remote went away is logged once per process and key
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-92) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects.
 
 Context: a key whose remote is deleted, disabled or changed after the write is skipped when a document is served (Q-NPM-112): the tarball
@@ -6232,7 +6230,7 @@ repository's id and the key; the map holds at most the 32 keys of each virtual r
 
 ### Q-NPM-116 · A search links a package at its page of the web interface
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-140) — it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-15** — it stands until the owner objects.
 
 Context: `links.npm` was `<response base URL>/projects/<project>/packages/npm/<name>`: without `/ui/`, which the router answers `404`,
 and on a further endpoint the host of an endpoint that serves no web interface.
@@ -6250,7 +6248,7 @@ alone would tell the same. The page opens where the addressed repository's proje
 
 ### Q-NPM-128 · A remote's screen renews the package document its versions are described from
 
-Status: **Decided by the development agent on 2026-12-16** (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15
+Status: **Decided by the development agent on 2026-12-16**, building the owner's "(b) Ansicht lädt nach" of 2026-12-15
 for every remote format whose screens show an upstream's state ([repositories-and-proxy.md](../repositories-and-proxy.md)
 [Q-REPO-625](../repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background)) —
 it stands until the owner objects. Code: `ViewPages` and `RefreshPage` of [view_refresh.go](../../../internal/formats/npm/view_refresh.go).
@@ -6271,7 +6269,7 @@ starts nothing. The deprecation reaches the screen after the fill and its job, s
 
 ### Q-NPM-129 · A version document and the dist-tags read as the package document
 
-Status: **Decided by the development agent** on 2026-12-19 (package STORED-PATH-2) — it stands until the owner objects. Code: `StoredPath`
+Status: **Decided by the development agent** on 2026-12-19 — it stands until the owner objects. Code: `StoredPath`
 of [paths.go](../../../internal/formats/npm/paths.go). Tests: npm's kit, check 3 (`storedPlans`,
 [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-690); `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided`.
 
@@ -6290,7 +6288,7 @@ spec:** R-NPM-028.
 
 ### Q-NPM-130 · An external dependency's file names nothing a member stores
 
-Status: **Decided by the development agent** on 2026-12-19 (package EXPLAIN-FOLLOW) — it stands until the owner objects. Code: `StoredPath`
+Status: **Decided by the development agent** on 2026-12-19 — it stands until the owner objects. Code: `StoredPath`
 of [paths.go](../../../internal/formats/npm/paths.go), `Fixture.HandedOn` of
 [kit.go](../../../internal/formats/formattest/kit.go). Tests: `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided`,
 `TestResolutionAPI`, `TestR_REPO_019_KitHoldsADownloadToAStoredPathUnlessHandedOn` (unit), npm's kit (check 3).
@@ -6309,7 +6307,7 @@ kit's check 3 held every download's example to a stored path, which kept the map
 
 ### Q-NPM-131 · A cached version's README is stored, so that a copy of it is a publish of the same tarball
 
-Status: **Decided by the development agent** on 2026-12-19 (package NPM-COPY) — it stands until the owner objects. Code: `describedRow`
+Status: **Decided by the development agent** on 2026-12-19 — it stands until the owner objects. Code: `describedRow`
 of [describe.go](../../../internal/formatdata/npm/describe.go), `OnItemsCopied` of [copy.go](../../../internal/formats/npm/copy.go).
 Tests: `TestR_NPM_051_ACachedVersionStoresItsREADMEAsAPublishDoes` (unit),
 `TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument` (integration, area `npm`).
@@ -6331,7 +6329,7 @@ R-NPM-050, R-NPM-051; Q-NPM-91's README.
 
 ### Q-NPM-132 · A copy refused for a version without its row queues its description again
 
-Status: **Decided by the development agent** on 2026-12-19 (package COPY-WORDS) — it stands until the owner objects. Code: `undescribed`
+Status: **Decided by the development agent** on 2026-12-19 — it stands until the owner objects. Code: `undescribed`
 of [copy.go](../../../internal/formats/npm/copy.go), `QueueDescribeAgain` of [describe.go](../../../internal/formatdata/npm/describe.go);
 for Debian `undescribed` of [deb/copy.go](../../../internal/formats/deb/copy.go). Tests:
 `TestR_NPM_008_ACopyOfAnUndescribedVersionSaysWhatBringsItsRow`, `TestR_NPM_050_ARefusedCopyQueuesTheDescriptionInATransactionOfItsOwn`,
@@ -6363,7 +6361,7 @@ refused "it is not copied", without a promise.
 
 ### Q-NPM-133 · A copy refused until the remote has described the version answers a code of its own
 
-Status: **Decided by the development agent** on 2026-12-19 (package COPY-CODE) — it stands until the owner objects. Code:
+Status: **Decided by the development agent** on 2026-12-19 — it stands until the owner objects. Code:
 `CodeNotDescribedYet` of [codes.go](../../../internal/errs/codes.go), `undescribed` of [copy.go](../../../internal/formats/npm/copy.go)
 and of [deb/copy.go](../../../internal/formats/deb/copy.go), the schema `CopyCode` of [openapi.yaml](../../../api/openapi.yaml). Tests:
 `TestR_NPM_008_ACopyOfAnUndescribedVersionSaysWhatBringsItsRow`, `TestR_DEB_006_ACopyIsRefusedWhatAnUploadOfItsBytesIsRefused`,
@@ -6383,7 +6381,7 @@ R-NPM-008; debian.md R-DEB-037; [storage.md](../storage.md) R-STOR-019.
 
 ### Q-NPM-134 · npm's files follow the platform's journal, and its own events mirror the numbers and the tags
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NPM) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Supersedes the replay of [Q-NPM-12](#q-npm-12--unpublishes-made-after-a-restored-backups-snapshot) and npm's part of
 [Q-STOR-777](../storage.md#q-stor-777--npm-and-debian-journal-a-restore-from-the-trash-and-its-replay-lifts-the-mark-for-the-same-bytes).
 **Built:** no `RemovalJournal` in the descriptor ([format.go](../../../internal/formats/npm/format.go)); `replayUnpublish`,
@@ -6423,7 +6421,7 @@ trash can's.
 
 ### Q-NPM-135 · npm journals no stored tarball
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-NPM) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects.
 
 Context: `StoredJournal` ([Q-ARCH-1523](../architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)) brings
@@ -6442,7 +6440,7 @@ it, p90 97 and 91 ms (400 publishes each, alternating in one replica, load 38). 
 
 ### Q-NPM-136 · A provenance bundle alone brings no version back
 
-Status: **Decided by the development agent on 2026-12-22** (package TRASH-REST) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects.
 
 Context: a `.sigstore` file deleted by hand, then its version, then the purge of the tarball alone. The restore of the bundle made the
@@ -6458,10 +6456,10 @@ so its version is not among them. **Applied in the spec:** R-NPM-008.
 
 ### Q-NPM-137 · An unpublish is decided before its body is read, and names a version once
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-NPM-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects.
 
-Context: the `PUT` of an unpublish read up to 128 MiB before the handler asked for `delete` on the name (SR-014), and a version the
+Context: the `PUT` of an unpublish read up to 128 MiB before the handler asked for `delete` on the name, and a version the
 document named twice was kept twice. Permission, the merged revision (Q-NPM-68) and the package's existence need nothing of the body, so
 they come first, as for a publish (Q-NPM-56). What stays open is the repeated version.
 
@@ -6475,11 +6473,11 @@ they come first, as for a publish (Q-NPM-56). What stays open is the repeated ve
 
 ### Q-NPM-138 · More than 100 versions gone at once are one audit event
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-NPM-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects.
 
 Context: a fill wrote one `npm.remote.version_removed` per version the upstream no longer lists. The upstream decides how many those are:
-one that alternates a long and a short document would write up to 50,000 rows into the audit trail at every refresh (SR-109).
+one that alternates a long and a short document would write up to 50,000 rows into the audit trail at every refresh.
 
 | Option | For | Against |
 |---|---|---|
@@ -6498,10 +6496,10 @@ one that alternates a long and a short document would write up to 50,000 rows in
 
 ### Q-NPM-139 · What npm reads of a foreign document is counted
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-NPM-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects.
 
-Context: three documents were bounded in bytes alone, or counted after they were decoded (SR-014, SR-217, SR-109). An audit body of 17 KB
+Context: three documents were bounded in bytes alone, or counted after they were decoded. An audit body of 17 KB
 of gzip took 259 MiB of heap at the default `maxBodySize` (measured, three million empty versions).
 
 | Option | For | Against |
@@ -6524,7 +6522,7 @@ would have a bound of its own. **Applied in the spec:** R-NPM-017, R-NPM-024, R-
 
 ### Q-NPM-141 · A tarball with one reading is read: a `./` inside a name, an equal copy of a file, the header of git archive
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-NPMDOT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Built: `splitName`, `file` and `twin` of [tarball.go](../../../internal/formats/npm/tarball/tarball.go),
 `GuardedTar.AdmitGlobalHeader` of [tar_headers.go](../../../internal/formats/untrusted/tar_headers.go). Tests: the four of
 [real_test.go](../../../internal/formats/npm/tarball/real_test.go) and `TestSplitName` (unit, milliseconds).
@@ -6585,7 +6583,7 @@ npmjs.com) and `busboy` 1.6.0 on a development instance: into a local repository
 
 ### Q-NPM-142 · An npm remote stores an upstream's tarball as it came
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-NPMREMOTELINK-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until
 the owner objects. It confirms [Q-NPM-91](#q-npm-91--a-version-a-remote-cached-is-described-by-a-job-from-its-entry-in-the-stored-document-and-one-read-of-its-tarball).
 Tests: `TestR_NPM_025_ARemoteStoresATarballWithoutReadingIt` (npm declares no fill hook),
 `TestR_NPM_050_AVersionIsDescribedOnceWhateverIsReadable` (the row of a version whose tarball is refused); unit.
@@ -6672,7 +6670,7 @@ details name the authors, the licence and the install script of its entry, and n
 
 ### Q-NPM-180 · A key of an upstream's versions that is no canonical version is not listed
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-NPMVER-1, SR-108) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `semver.ParseCanonical` of [version.go](../../../internal/formats/npm/semver/version.go), `readVersions` of
@@ -6695,7 +6693,7 @@ for a request too. A dist-tag that names such a version passes as the upstream w
 
 ### Q-NPM-850 · An upstream's package document is read by its members' exact names, each once
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-JSONMEMBERS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 **Built:** `check`, `readMembers` and `countEntries` of [check.go](../../../internal/formats/npm/remote/check.go), `Parse` of
@@ -6703,7 +6701,7 @@ the owner objects.
 [keywords.go](../../../internal/formats/npm/manifest/keywords.go).
 
 Context: the check took `Name` for `name` and the last of two members, while the served document has every member as it came. An entry
-could pass the check of its name and be served with another one, and a second spelling could replace the recorded `integrity` (SR-240).
+could pass the check of its name and be served with another one, and a second spelling could replace the recorded `integrity`.
 `time`, `dist-tags`, `maintainers` and `keywords` were bounded in bytes alone and decoded whole.
 
 | Option | For | Against |
@@ -6719,7 +6717,7 @@ unpublished. The top-level members have the same bound.
 
 ### Q-NPM-1830 · Who published a local version is shown only to people of the company
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-2, SR-226) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `Request.Uploaders` of [route.go](../../../internal/formats/route.go), [names.go](../../../internal/formats/npm/names.go),
@@ -6747,7 +6745,7 @@ publisher wrote into `package.json` itself, `author` and `contributors`, is the 
 
 ### Q-NPM-1831 · A version copied from a remote is treated as any version of the local repository
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-2, SR-226) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects.
 
 Context: a copy keeps the source's `_npmUser` (Q-NPM-97). Copied out of a remote it is the upstream's public publisher, copied out of a local
@@ -6762,7 +6760,7 @@ repository an account of the installation, and the stored version does not say w
 
 ### Q-NPM-1832 · The merged document notes which of its publishers are the installation's
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-ORIGIN-2, SR-226) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects.
 
 **Built:** `LocalNames` of [merge.go](../../../internal/formats/npm/merge/merge.go), `readablePublishers` of
@@ -6782,7 +6780,7 @@ publishers of local versions beside those of an upstream, which stay (R-NPM-027)
 
 ### Q-NPM-3460 · The allowance beside the ratio of a tarball is 64 MiB
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-RATIO-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `DefaultRatioAllowance` of [limits.go](../../../internal/formats/untrusted/limits.go), read by
@@ -6811,7 +6809,7 @@ remote.
 
 ### Q-NPM-7690 · A folder entry that comes again and a plain tar have one reading and are read
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-NPMOLD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `openArchive`, `isPlainTar` and `place` of [tarball.go](../../../internal/formats/npm/tarball/tarball.go). Tests: the folder cases of
@@ -6865,7 +6863,7 @@ The importer and the upload from the screens read a plain tar too
 
 ### Q-NPM-14280 · A restore repeats npm's dist-tags and deprecations act by act
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. **Built:** the entries of `SetTag`, `DeleteTag` and `SetDeprecated` in [store.go](../../../internal/formatdata/npm/store.go); their
 replay in [journal_replay_tags.go](../../../internal/formatdata/npm/journal_replay_tags.go). Tests: unit
 `TestR_NPM_047_ATagAndADeprecationAreRepeatedOnlyOnTheEntrysBytes`, `TestR_NPM_047_AnEntryOfNoTagAndNoMessageIsSkipped`; integration
@@ -6894,7 +6892,7 @@ version pointed to it again, a removed tag was back, and a deprecation was gone.
 
 ### Q-NPM-23700 · The package document a remote serves carries no inline tarball
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-NPMATTACH-1), selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-30, selected from the options below; it stands until the
 owner objects.
 
 Context: a registry may answer its database form of a package document, whose `_attachments` holds the tarballs in base64. A remote passes
@@ -6912,7 +6910,7 @@ document is a cache entry without an item, so the files address does not serve i
 
 ### Q-NPM-33570 · npm's pass over a tarball charges what it keeps of the entries itself
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-OWNREADERS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: `Validate` and `charge` of [tarball.go](../../../internal/formats/npm/tarball/tarball.go). Tests (unit):
 `TestR_NPM_007_TheWalkChargesWhatItKeepsOfTheEntries`, `TestR_NPM_007_APublishPassesTheGuardsRefusalOn`; kit check 6.
 
@@ -6932,7 +6930,7 @@ gives it back at once. A job that reads stored tarballs gives it back tarball by
 
 ### Q-NPM-44605 · The importer and the upload from the screens tell a plain tar by its first bytes
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-NPMPLAINTARUI-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. R-IMP-004, R-NPM-036, Q-NPM-7690.
 
 Context: a publish takes a package that is a plain tar. The importer reads a package's `package.json` before it publishes, and the upload
@@ -6951,7 +6949,7 @@ uploads share. Tests: `TestR_IMP_004_APlainTarIsReadAsItsGzipIs`, `R-NPM-036 a p
 
 ### Q-NPM-46410 · `package.json` has one spelling at the top of a tarball
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-TWINNAMES-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: `spellsManifest` of [tarball.go](../../../internal/formats/npm/tarball/tarball.go) over `SameFile` of
 [reserved.go](../../../internal/formats/untrusted/reserved.go). Tests (unit): `TestR_NPM_007_AnArchiveOfTwoReadingsIsRefused`,
 `TestR_NPM_007_AnArchiveOfOneReadingIsRead`.
@@ -6971,7 +6969,7 @@ a pass of its own.
 
 ### Q-NPM-59780 · An exact reservation covers the look-alikes of its name
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-NAMEFOLD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. **Built:** `Fold` of the descriptor in [format.go](../../../internal/formats/npm/format.go) with `NameFold.Exact`. Tests, unit:
 `TestR_AUTHZ_018_AClaimUnderAReservationRecordsItsOwners`; integration: `npm`, "a reserved name covers its look-alikes".
 

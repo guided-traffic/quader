@@ -363,7 +363,7 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
   coordinates the file is listed in, with a link to the version; a refusal is the error notice with every fact of its problem document.
   *Built:* [deb-upload-dialog.ts](../../../web/src/app/features/repositories/content/deb-upload-dialog.ts), `ScreenPublish` of
   [handlers_upload.go](../../../internal/formats/deb/handlers_upload.go).
-- **A copy is an upload of the same bytes** ([storage.md](../storage.md) R-STOR-019, R-STOR-119). Built (package M8-9):
+- **A copy is an upload of the same bytes** ([storage.md](../storage.md) R-STOR-019, R-STOR-119). Built:
   `VersionClosure` and `OnItemsCopied` of [copy.go](../../../internal/formats/deb/copy.go). A version is its package files, one per
   architecture, each stored at its canonical pool path (a remote's file leaves its upstream's path) and listed in the source's
   distributions and components; the target creates the ones it lacks, rebuilds its indexes and signs them with its own key
@@ -396,7 +396,7 @@ Acceptance criteria:
 ### R-DEB-007 · Reading a package file and its control data
 Priority: **P2** · Covers: PKG-DEB-009, PKG-DEB-010
 
-Built (2026-12-25, package SRF-DEBROOTSUM-1): the fields of a normalized paragraph, `MaxStoredFields` and `Listed` of
+Built: the fields of a normalized paragraph, `MaxStoredFields` and `Listed` of
 [control.go](../../../internal/formats/deb/control/control.go), `Paragraph` of [packages.go](../../../internal/formats/deb/index/packages.go).
 
 - **Archive.** A `.deb` is an `ar` archive ([deb(5)](https://manpages.debian.org/stable/dpkg-dev/deb.5.en.html)): the first
@@ -551,7 +551,7 @@ Acceptance criteria:
 ### R-DEB-009 · Coordinates: suites and components of a package file
 Priority: **P2** · Covers: PKG-DEB-005, PKG-DEB-006
 
-Built (2026-12-25, package SRF-DEBROOTSUM-1): the bound of a suite's architectures and the size of an index at every write,
+Built: the bound of a suite's architectures and the size of an index at every write,
 [bounds.go](../../../internal/formatdata/deb/bounds.go), migration
 [00362_deb_index_sums.sql](../../../internal/meta/postgres/migrations/00362_deb_index_sums.sql).
 
@@ -794,7 +794,7 @@ Acceptance criteria:
 ### R-DEB-014 · Index state and recalculation
 Priority: **P2** · Covers: PKG-DEB-016
 
-The state is the shared index state of [api-and-ui.md](../api-and-ui.md) R-API-090 (since 2026-12-17, package RPM-2): each suite is a
+The state is the shared index state of [api-and-ui.md](../api-and-ui.md) R-API-090 (since 2026-12-17): each suite is a
 unit, and what only a suite has stands in its member `deb`. The screen is the shared panel of R-UI-291.
 
 | Method and path | Purpose | Permission |
@@ -2115,8 +2115,8 @@ Acceptance criteria:
 ### R-DEB-3980 · The scripts a package runs as root are named on its version's page and shown as text
 Priority: **P1** · Covers: quader-only
 
-Built (2026-12-26, package GAP-98): [scripts.go](../../../internal/formats/deb/debfile/scripts.go) (the reader),
-[contents.go](../../../internal/formatdata/deb/contents.go) (the job). Since 2026-12-29 (package SRF-INSTALLSCRIPTS-2) the text's rules, the
+Built: [scripts.go](../../../internal/formats/deb/debfile/scripts.go) (the reader),
+[contents.go](../../../internal/formatdata/deb/contents.go) (the job). Since 2026-12-29 the text's rules, the
 rows, the operation and the page's rows are the host's ([api-and-ui.md](../api-and-ui.md) R-UI-221); Debian's words are in
 [script-words.ts](../../../web/src/app/views/packages/script-words.ts) and `runNotes` of
 [version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts) (the page).
@@ -3419,7 +3419,7 @@ cost noticeable upstream traffic.
 ### Q-DEB-37 · The shadowing check asks a remote in the scope of the virtual repository
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08. **Revised** 2027-01-01 (package SRF-DEBLOCALSUITESCOPE-1): the scope is what V's settings name, which is
+after the review of 2026-11-08. **Revised** 2027-01-01: the scope is what V's settings name, which is
 what a remote member is merged into
 ([Q-DEB-76400](#q-deb-76400--a-remote-member-is-merged-into-the-suites-of-the-settings-alone)).
 
@@ -3515,7 +3515,7 @@ after the second review of 2026-11-08.
 after the window showed up for Helm: the upload waits for the fetch and the parse it enqueued, at most 10 s; they stay in the
 background job, so the facts are still PostgreSQL's.
 
-**Revised on 2026-12-16** (package LO-52): the check enqueues the fetch and the parse of an unsettled suite at each of its questions
+**Revised on 2026-12-16**: the check enqueues the fetch and the parse of an unsettled suite at each of its questions
 while it waits, and each enqueue moved a job that failed and waits for its retry to now. The enqueue now keeps a waiting retry's run
 time (`EnqueueSpec.KeepRetry`, Q-ARCH-384), as the gate's parse does
 ([Q-DEB-163](#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period)): a failing upstream is asked on the job's
@@ -4522,7 +4522,7 @@ the format. The development agent revisits this when the dialog offers a variant
 ### Q-DEB-91 · The index step of a pass runs in its first page, through the data port, and the names and plans read the rows
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror (T-17 WP7).
-**Amended** on 2026-12-21 (package DEB-RESUME): the step runs before the first page, index by index, and the packages of the indexes read
+**Amended** on 2026-12-21: the step runs before the first page, index by index, and the packages of the indexes read
 are stored meanwhile ([Q-DEB-182](#q-deb-182--a-pass-lists-its-indexes-then-reads-them-one-by-one-while-the-packages-of-the-ones-read-are-stored)); that
 the pass parses through the data port and that names and plans read the rows stands.
 
@@ -4739,7 +4739,7 @@ Context: the task `deb-index-refresh` failed three times with `closed pool` in T
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: [Q-DEB-120](#q-deb-120--the-periodic-refresh-task-runs-the-remote-part-of-its-own-registry-only) moved the remote part of the refresh task into the registry
-and left `BindIndexer` and `Bound()`, one atomic pointer per process, which the composition root set on every replica that claims jobs (finding F-125). Verified in the code: a process
+and left `BindIndexer` and `Bound()`, one atomic pointer per process, which the composition root set on every replica that claims jobs. Verified in the code: a process
 that starts two replicas, as the integration tests do (`deblocal` starts up to three of them), ran the jobs `deb-index` and the local and virtual parts of
 `deb-index-refresh` of both on the builder of the replica started last, with its pools, publication port and fault injection. Not live in production,
 where a process holds one replica.
@@ -5177,7 +5177,7 @@ the event stays. **Applied:** `OnItemsRemoved` of [hooks.go](../../../internal/f
 
 ### Q-DEB-160 · The gate of a package file whose index rows are gone parses its indexes and waits 10 seconds
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-48, [storage.md](../storage.md) H-3651 closed) — selected from the
+Status: **Decided by the development agent on 2026-12-14** ([storage.md](../storage.md) H-3651 closed) — selected from the
 options below; it stands until the owner objects. **Built.** R-DEB-022.
 
 Context: the cache cleanup drops an index's rows with its last stored copy ([storage.md](../storage.md) Q-STOR-788). A client whose package
@@ -5217,7 +5217,7 @@ waits for nothing: a remote parses no `Sources` index. **Applied:** `parseIndexe
 
 ### Q-DEB-161 · A release or an index that is gone is fetched again by the parse
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-48) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-022, Q-DEB-160.
 
 | Case | What the gate's parse does | Answer |
@@ -5236,7 +5236,7 @@ objects. **Built.** R-DEB-022, Q-DEB-160.
 
 ### Q-DEB-162 · A flat directory's index is read by its hash, and its by-hash path is a by-hash file of the remote
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-49), revised the same day after FC-50's measurement — selected
+Status: **Decided by the development agent on 2026-12-14**, revised the same day after FC-50's measurement — selected
 from the options below; it stands until the owner objects. **Built.** R-DEB-021, R-DEB-023.
 
 Context: the parse read every index by hash when its release said `Acquire-By-Hash`, at `path.Dir` of the file plus `by-hash/`. For a
@@ -5264,7 +5264,7 @@ statements on the flat root's copies).
 
 ### Q-DEB-163 · The gate parses a scope again only after the not-found period
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-49), revised the same day (package FC-53: a parse that waits for
+Status: **Decided by the development agent on 2026-12-14**, revised the same day (package FC-53: a parse that waits for
 its retry had been remembered as ended) and on 2026-12-16 (package LO-52: a fill moved a waiting retry to now; the same day its
 enqueue also keeps a retry, closing the window between the read and the enqueue) — selected from the options below; it stands until the owner objects. **Built.** R-DEB-022, Q-DEB-160.
 
@@ -5329,7 +5329,7 @@ costs one parse.
 
 ### Q-DEB-164 · The housekeeping matches a by-hash copy of either algorithm by the SHA-256 of its bytes
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-51) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-021.
 
 Context: APT 2.6, 2.8 and 3.0 fetch an index by the strongest hash its release lists, `by-hash/SHA512/<hex>` (Q-DEB-162). The housekeeping
@@ -5349,7 +5349,7 @@ field and the mirror's index step uses it, nothing stores it.
 
 ### Q-DEB-165 · A client's SHA-512 copy of an index keeps the index's rows
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-52) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. **Built.** R-STOR-045, Q-STOR-788.
 
 Context: the cache cleanup drops an index's rows with its last stored copy ([storage.md](../storage.md) Q-STOR-788). The statement counted
@@ -5370,7 +5370,7 @@ the statement case `sha512CopyKeepsIndexRows` in `debremote`.
 
 ### Q-DEB-167 · An index state read's wait ends before the handler's bound
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-54) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-014; the bound's time in the context is R-API-017's.
 
 Context: `deb.index_wait_max` and `api.handler_timeout` are both 30 s by default, and the handler's bound starts before the wait. A wait
@@ -5391,7 +5391,7 @@ run before at 38.7 s, with the build just inside the first wait.
 
 ### Q-DEB-168 · The parse of a remote that passes artifacts through reads an index at its plain path
 
-Status: **Decided by the development agent on 2026-12-16** (package LO-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-023; `fetchIndex` of [remote_parse.go](../../../internal/formatdata/deb/remote_parse.go). Test:
 `TestR_DEB_023_ARemoteThatPassesArtifactsThroughReadsAnIndexAtItsPlainPath` (unit).
 
@@ -5505,7 +5505,7 @@ database: with every suite raised nothing is read); the numbers an answer gives 
 
 ### Q-DEB-173 · A Release pair is served only under the decision its record returns
 
-Status: **Decided by the development agent on 2026-12-21** (package GAP-48) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-019, R-DEB-020; extends [Q-DEB-133](#q-deb-133--a-release-is-recorded-under-the-keys-its-recording-transaction-reads).
 
 Context: `Release` with its `Release.gpg` is verified when it is served (Q-DEB-78), and the record of the verified `Release` decides
@@ -5523,7 +5523,7 @@ the stored, newer document; while it does not, the engine serves the fetched doc
 
 ### Q-DEB-174 · A local member's build enqueues the virtual builds in the transaction that commits its generation
 
-Status: **Decided by the development agent on 2026-12-21** (package GAP-48) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-025, R-DEB-026; amends [Q-DEB-68](#q-deb-68--a-virtual-build-is-enqueued-by-a-publication-of-a-member-by-a-change-of-the-repository-or-a-member-at-creation-and-by-the-period).
 
 | Option | For | Against |
@@ -5537,7 +5537,7 @@ Test: `TestR_DEB_025_TheVirtualBuildIsQueuedWithTheMembersGeneration` (`debvirtu
 
 ### Q-DEB-175 · A parse writes a new generation of an index's rows in short batches and swaps it in with one short transaction
 
-Status: **Decided by the development agent on 2026-12-21** (package GAP-48) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-023, R-DEB-022.
 
 Context: the parse deleted the rows of an index path and wrote the new ones in one transaction, open while the index was decompressed and
@@ -5574,7 +5574,7 @@ that reads `deb_remote_entries` or `deb_remote_descriptions`. Tests: R-DEB-023's
 
 ### Q-DEB-176 · A second parse of an index yields, waits for the swap or supersedes, and the housekeeping removes what a stopped one left
 
-Status: **Decided by the development agent on 2026-12-21** (package GAP-48) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-023.
 
 Two runs of the job `deb-remote-parse` for one index path never run together; a mirror pass and an administrator's read of the index
@@ -5605,7 +5605,7 @@ that is cut leaves it for the next (Q-DEB-179). What cannot be deleted, and a st
 
 ### Q-DEB-177 · The unfinished generation of an index carries the cursor a resumed parse continues at
 
-Status: **Decided by the development agent on 2026-12-21** (package GAP-48), applying the owner's rule that a long run is built so that it
+Status: **Decided by the development agent on 2026-12-21**, applying the owner's rule that a long run is built so that it
 is taken up again without much loss. **Built**, the parse that continues from it with package DEB-RESUME (Q-DEB-179).
 
 | The question of a resumed pass | Where the answer is |
@@ -5628,7 +5628,7 @@ decompress what is skipped.
 
 ### Q-DEB-179 · A parse takes the unfinished generation of the same file over, and its writer is a token
 
-Status: **Decided by the development agent on 2026-12-21** (package DEB-RESUME) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-023, R-ARCH-024.
 
 Context: a parse continues the rows another process wrote. That process may still run (a paused node, a lease it lost), so its late batch
@@ -5654,7 +5654,7 @@ acceptance criteria.
 
 ### Q-DEB-180 · A stopped generation is kept 24 hours while its file is the listed one
 
-Status: **Decided by the development agent on 2026-12-21** (package DEB-RESUME) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-023.
 
 | Option | For | Against |
@@ -5668,7 +5668,7 @@ objects. **Built.** R-DEB-023.
 
 ### Q-DEB-181 · An index read by its hash is streamed, and its digest checked before the first row
 
-Status: **Decided by the development agent on 2026-12-21** (package DEB-RESUME) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-023, R-DEB-034.
 
 Context: the parse held the compressed file in memory, up to its bound of 256 MiB, and checked its digest over those bytes. A generation
@@ -5688,7 +5688,7 @@ of Debian stable (9.2 MiB, 54 MiB decompressed, 68,829 paragraphs): a parse hold
 
 ### Q-DEB-182 · A pass lists its indexes, then reads them one by one while the packages of the ones read are stored
 
-Status: **Decided by the development agent on 2026-12-21** (package DEB-RESUME), building the owner's request that a long download is taken
+Status: **Decided by the development agent on 2026-12-21**, building the owner's request that a long download is taken
 up again without much loss — selected from the options below; it stands until the owner objects. **Built.** R-DEB-024, R-REPO-053,
 [Q-ARCH-1483](../architecture.md#q-arch-1483--the-engine-runs-the-index-step-of-a-pass-and-stores-early-what-the-read-indexes-list).
 
@@ -5713,7 +5713,7 @@ up again without much loss — selected from the options below; it stands until 
 
 ### Q-DEB-300 · An offline remote's scope is settled by the indexes it stores
 
-Status: **Decided by the development agent on 2026-12-21** (package OFFLINE-NAMES) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. **Built.** R-DEB-023, [Q-ARCH-1470](../architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline).
 
 Context: a suite without a stored release or without parsed rows was undetermined whatever the remote's mode (Q-DEB-41). An offline remote
@@ -5741,7 +5741,7 @@ Names parsed before decide until the parse of a renewed release ended, for an of
 
 ### Q-DEB-301 · An offline remote serves the names of the package files it holds
 
-Status: **Decided by the development agent on 2026-12-21** (package OFFLINE-NAMES) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. **Built.** R-DEB-023, R-DEB-025.
 
 Context: a virtual repository lists a remote member's stored package files also where no index is stored. With Q-DEB-300 alone such a
@@ -5826,7 +5826,7 @@ hosts were read once on 2026-12-31: they answer over `https`; squeeze, wheezy, j
 
 ### Q-REPO-630 · Ubuntu's presets' test asks the release document of the LTS release
 
-Status: **Decided by the development agent on 2026-12-17** (package CT-2), applying the owner's rule that a one-click preset failing its
+Status: **Decided by the development agent on 2026-12-17**, applying the owner's rule that a one-click preset failing its
 own test is broken — it stands until the owner objects. Built: `presetProbe` of
 [format.go](../../../internal/formats/deb/format.go); `checkPresets` of [catalog.go](../../../internal/formats/catalog/catalog.go) no longer
 refuses a preset's probe path for a format without one. Tests: the subtest "a preset of a format without a probe path asks its own, any
@@ -5850,7 +5850,7 @@ The probe reads at most 64 KiB of the document. **Applied in the spec:** R-DEB-0
 
 ### Q-DEB-302 · Debian's files follow the platform's journal, and its own event carries only where a file is listed
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-DEB) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Supersedes the files' part of
 [Q-DEB-22](#q-deb-22--deletions-removed-coordinates-and-key-changes-are-journaled-and-the-replay-withholds), the coordinates' part of
 [Q-DEB-34](#q-deb-34--trust-narrowings-are-journaled-removed-upstream-keys-and-removed-coordinates) and Debian's part of
@@ -5894,7 +5894,7 @@ as an audit event without an entry; it names the package where `artifact.deleted
 
 ### Q-DEB-303 · Debian journals every stored package file
 
-Status: **Decided by the development agent on 2026-12-22** (package JOURNAL-DEB) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `StoredJournal` of [format.go](../../../internal/formats/deb/format.go). R-DEB-032.
 
 Context: `StoredJournal` ([Q-ARCH-1523](../architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file)) brings
@@ -5935,7 +5935,7 @@ one function: the releases of a Debian remote, the metadata of an RPM remote and
 
 ### Q-DEB-1170 · A package file the upload refuses is marked at its fill and stays in the remote
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-COPYREAD-1, SR-235 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** (SR-235 of the security review) — selected from the
 options below; it stands until the owner objects.
 
 **Built:** `InspectFill` and `markUnread` of [remote_fill.go](../../../internal/formats/deb/remote_fill.go), `commitFill` of
@@ -5959,7 +5959,7 @@ row the describe job has not written still answers `not_described_yet` first.
 
 ### Q-DEB-1320 · A signature of a configured key too weak to trust says so, by the key's name
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-WEAKKEYTEXT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** `refusedSigner` of [certs.go](../../../internal/openpgp/certs.go), `ReasonWeakKey` of
 [verify.go](../../../internal/openpgp/verify.go); unit `TestR_DEB_020_ADSAKeyBelow2048BitsVerifiesNothing`.
 
@@ -5980,7 +5980,7 @@ trust, by its type or its length."; the server's `detail` holds the rule that re
 
 ### Q-DEB-2720 · A local Debian repository stores what its index build writes and its virtual repositories read
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-DEBROOTSUM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 **Built:** `Listed` and `MaxStoredFields` of [control.go](../../../internal/formats/deb/control/control.go), `Paragraph` of
@@ -6043,7 +6043,7 @@ like the suites and the components beside them (Q-DEB-49).
 
 ### Q-DEB-1321 · The connection test of a Debian remote judges its upstream keys
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-TESTEXPIRED-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects. **Built:** [remote_probe.go](../../../internal/formats/deb/remote_probe.go), `signature` of
 [probe.go](../../../internal/proxy/upstream/probe.go), `Step.Skip` of [conntest.go](../../../internal/outbound/conntest.go). Tests:
 `TestR_DEB_020_R_UI_288_TheConnectionTestsStageSignature`, `TestR_UI_288_AFormatsSignatureStageWithNothingToCheckIsSkipped`, a case of
@@ -6067,7 +6067,7 @@ R-REPO-024.
 
 ### Q-DEB-6670 · The scripts of a package are read once by the job that reads its contents
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** R-DEB-3980.
 
 Context: the owner decided on 2026-12-26 that a Debian version's page names the scripts it runs as root and shows their text. An upload
@@ -6083,7 +6083,7 @@ reads only `control` of the archive that holds them, and a cached file has no up
 
 ### Q-DEB-6671 · A script is kept whole up to 128 KiB, and above it only named
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `Max` of [scripttext.go](../../../internal/formats/scripttext/scripttext.go), the bound of every format's scripts.
 
 Context: the bound was counted. Of a sample of a public mirror on 2026-12-26, 60 packages picked as those most likely to carry long scripts,
@@ -6108,7 +6108,7 @@ Context: the bound was counted. Of a sample of a public mirror on 2026-12-26, 60
 
 ### Q-DEB-6672 · The scripts are a member of the contents, their names one of the version's metadata
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; the names in `metadata`
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; the names in `metadata`
 stand until the owner objects. The member of the contents is superseded by an operation for every format,
 [Q-API-60450](../api-and-ui.md#q-api-60450--the-scripts-of-a-package-file-have-an-operation-of-their-own) (2026-12-29).
 
@@ -6122,7 +6122,7 @@ R-DEB-3980, [api-and-ui.md](../api-and-ui.md) R-API-029.
 
 ### Q-DEB-6673 · A script is a fact of the artifact, not wiki content
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
 | Option | For | Against |
@@ -6134,7 +6134,7 @@ objects.
 
 ### Q-DEB-6674 · The script `config` is one of them; triggers, templates and lists are not
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
 | Member | Shown | Why |
@@ -6148,7 +6148,7 @@ objects.
 
 ### Q-DEB-6675 · The page says which scripts run and when, and judges none
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
 | Option | For | Against |
@@ -6161,7 +6161,7 @@ objects.
 
 ### Q-DEB-6676 · A script is shown as plain text in the order of its bytes, and what was left out is counted
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `Of` of [scripttext.go](../../../internal/formats/scripttext/scripttext.go), for every format.
 
 | Question | Choice | Why |
@@ -6177,7 +6177,7 @@ objects. **Built:** `Of` of [scripttext.go](../../../internal/formats/scripttext
 
 ### Q-DEB-6677 · Every stored package file is read again once for its scripts
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `ContentsReader` 2 of
 [contents.go](../../../internal/formatdata/deb/contents.go).
 
@@ -6190,7 +6190,7 @@ objects. **Built:** `ContentsReader` 2 of
 
 ### Q-DEB-7390 · Switching `acceptExpiredKeys` off verifies the releases of expired keys again
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-EXPIREDARCHIVE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `debKeysDistrusted` of [validate_deb.go](../../../internal/repository/validate_deb.go), `signerIsCurrent` of
 [remote_store.go](../../../internal/formatdata/deb/remote_store.go). Tests: `TestR_DEB_020_AnExpiredKeyVerifiesTheReleaseOfAnArchive`, the case of
 integration `debremote` named in R-DEB-020.
@@ -6210,7 +6210,7 @@ brings it back with its warning. An RPM remote verifies a stored pair again beca
 
 ### Q-DEB-11860 · A pool file's name is read whatever its case
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-41) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `fileForm`, `isBinaryPackage` of [paths.go](../../../internal/formats/deb/paths.go).
 
 Context: a remote's rules decide a file by the package its name gives (R-DEB-036). A name that gives none passed every rule, also one that
@@ -6230,7 +6230,7 @@ form (their names hold no `_`), and 898 of Grafana's 2,537, 18 of Brave's 266, b
 
 ### Q-DEB-12660 · A mirror keeps the `dep11` and `cnf` files its releases list, without a setting
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-74) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `scopeExtras` of [mirror_sync.go](../../../internal/formatdata/deb/mirror_sync.go). Tests:
 `TestR_DEB_024_AMirrorKeepsTheFilesOfDesktopsAndCommandNotFound`, a case of integration `mirror` named in Mirror discovery.
 
@@ -6249,7 +6249,7 @@ stays out: only a client with `apt-file` asks for it ([H-628](#h-628--an-offline
 
 ### Q-DEB-17210 · A package file of another name is decided by the package its index or its control data names
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-DEBNAMEFORM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `FileSubject` of [servefacts.go](../../../internal/servefacts/servefacts.go), `Set.DecideFile` of
 [rules.go](../../../internal/remotecuration/rules/rules.go), `holdUndecided` of
 [delivery_file.go](../../../internal/formathost/delivery_file.go), migration 00374.
@@ -6278,7 +6278,7 @@ architecture asks the indexes of all of them, at most once per not-found period.
 
 ### Q-DEB-17220 · A package file below dists/ is delivered as one of the pool
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-DEBNAMEFORM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `distsPackage` of [paths.go](../../../internal/formats/deb/paths.go), the route `deb.dists.file`,
 `isMemberPackage` of [handlers_virtual.go](../../../internal/formats/deb/handlers_virtual.go).
 
@@ -6300,7 +6300,7 @@ what they were. A local or virtual repository has no package file below its own 
 
 ### Q-DEB-17230 · The package of a removed cached file is read from its version
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-DEBNAMEFORM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `removeCached` of [hooks.go](../../../internal/formats/deb/hooks.go), `RemoteStore.PackagesOfVersions`,
 the statement `DebRemotePackagesOfVersions`.
 
@@ -6318,7 +6318,7 @@ version of a file whose name says none, or another, stayed in the list without a
 
 ### Q-DEB-23060 · A remote of an archive takes releases past their `Valid-Until` by a setting of its own
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-DEBVALIDUNTIL-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects. **Built:** `CheckValidUntil` of [release.go](../../../internal/formats/deb/release/release.go), the one function every
 place asks; `checkExpiredReleasesAccepted` of [validate_deb.go](../../../internal/repository/validate_deb.go). Tests:
 `TestR_DEB_019_AReleasePastItsValidUntilIsRefusedUnlessTheRemoteTakesIt`, `TestR_DEB_019_ARemoteOfAnArchiveServesReleasesPastTheirValidUntil`
@@ -6340,7 +6340,7 @@ A release whose date passes while it is stored, with the setting off, stays serv
 
 ### Q-DEB-23061 · A member that takes releases past their `Valid-Until` gives the virtual repository no date
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-DEBVALIDUNTIL-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects. **Built:** `admitRelease` of [virtual_build.go](../../../internal/formatdata/deb/virtual_build.go). Test:
 `TestR_DEB_025_TheEarliestValidUntilIsCarriedOver` (integration `debvirtual`).
 
@@ -6356,7 +6356,7 @@ refuse the virtual repository.
 
 ### Q-DEB-23062 · The connection test states the `Valid-Until` and fails on one that has passed
 
-Status: **Decided by the development agent on 2026-12-27** (package SRF-DEBVALIDUNTIL-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until
 the owner objects. **Built:** `judgeValidUntil` of [remote_probe.go](../../../internal/formats/deb/remote_probe.go). Test:
 `TestR_DEB_020_R_UI_288_TheConnectionTestStatesTheValidUntil`.
 
@@ -6373,7 +6373,7 @@ the first fetch's refusal then names the setting. **Applied in the spec:** R-DEB
 
 ### Q-DEB-30090 · A Debian remote names the suites it holds with the end of life of their releases
 
-Status: **Decided by the development agent** on 2026-12-27 (package GAP-30) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-27 — selected from the options below; it stands until the owner
 objects. Built: `UpstreamIndexService` of [index_state.go](../../../internal/api/v1/index_state.go), `debIndex.Upstream` of
 [wire_deb_api.go](../../../internal/app/wire_deb_api.go), `DebRemoteStoredReleases` of
 [deb_remote.sql](../../../internal/meta/postgres/queries/deb_remote.sql),
@@ -6406,7 +6406,7 @@ of a suite it caches has ended.
 
 ### Q-DEB-37510 · The rollback floors survive a restore without remote caches, and a release below one is refused where none is stored
 
-Status: **Decided by the development agent** on 2026-12-27 (package GAP-2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-27 — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-019, R-DEB-024, R-DEB-025, R-DEB-032; amends [Q-DEB-42](#q-deb-42--after-a-key-change-releases-are-re-verified-from-their-bytes-or-fetched-without-validators-a-verified-release-sets-a-floor).
 
 Context: the floor stood in the row of the stored release, a cache row. A restore without remote caches deleted it, and the first release
@@ -6644,7 +6644,7 @@ manual's [Debian page](../../manual/formats/apt-packages.md).
 
 ### Q-DEB-76400 · A remote member is merged into the suites of the settings alone
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-DEBLOCALSUITESCOPE-1) — it stands until the owner objects. Built:
+Status: **Decided by the development agent** on 2027-01-01 — it stands until the owner objects. Built:
 `memberInput` and `servedSuites` of [virtual_build.go](../../../internal/formatdata/deb/virtual_build.go). Tests:
 `TestR_DEB_025_ARemoteMemberIsMergedIntoTheSuitesOfTheSettingsAlone`, the subtest "a suite the settings do not name" of `debvirtual`.
 
@@ -6672,7 +6672,7 @@ asked about and what is merged from it must be one set.
 
 ### Q-DEB-76160 · The connection test asks a release, so that a key that is not the archive's fails it
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-DEBTESTWRONGKEY-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects. **Built:** `presetProbe` and `ProbeBelow` of [format.go](../../../internal/formats/deb/format.go), `SettingsProbePath` of
 [remote_probe.go](../../../internal/formats/deb/remote_probe.go), `ProbePathOf` and `BelowPath` of
 [catalog.go](../../../internal/formats/catalog/catalog.go), `triedWords` of
@@ -6711,7 +6711,7 @@ with one place holder for what the person names. A fetch reads `InRelease` or th
 
 ### Q-DEB-76170 · The connection test offers the keys Quader ships that verify what it has read
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-TESTOFFERKEY-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects. **Built:** `shippedOffer` of [Debian's remote_shipped.go](../../../internal/formats/deb/remote_shipped.go) and of
 [RPM's](../../../internal/formats/rpm/remote_shipped.go), `askedSetting` of
 [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts). Tests:
@@ -6734,7 +6734,7 @@ stages. Only a person's click puts the keys in the field. **Applied in the spec:
 
 ### Q-DEB-76180 · An alert warns 30 days before a remote's last upstream key ends
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-KEYEXPIRYSOON-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects. **Built:** `LastEnd` of [archive.go](../../../internal/openpgp/archive.go), `UpstreamKeysEnd` of
 [upstream_key_expiry.go](../../../internal/repository/upstream_key_expiry.go), the gauge
 `quader_upstream_keys_expiry_timestamp_seconds{format,repo}` of [key_expiry.go](../../../internal/proxy/upstream/key_expiry.go), the alert
@@ -6872,7 +6872,7 @@ Tests: `TestR_DEB_019_OnlyReleasesWithinTheirDateKeepTheirMark`, `TestR_DEB_019_
 
 ### Q-DEB-90140 · A build reads its repository and the claims as they are stored when it runs
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-ROUTINGCURRENT-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `readVirtual` of
 [virtual_build.go](../../../internal/formatdata/deb/virtual_build.go), `ReadCurrent` of [current.go](../../../internal/formats/indexbuild/current.go),
 `CatchUp` of [wire_index_source.go](../../../internal/app/wire_index_source.go). Test: unit `TestR_DEB_026_ABuildReadsTheRepositoryBetweenTwoCatchUps`.

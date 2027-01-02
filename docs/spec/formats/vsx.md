@@ -205,7 +205,7 @@ Acceptance criteria:
 ### R-VSX-004 · The editors and how each reaches a repository
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (2026-12-21, package VSX-9): the clients of `clients()` and their snippets in
+Status: **Built**: the clients of `clients()` and their snippets in
 [setup.go](../../../internal/formats/vsx/setup.go), the guide of [guide.go](../../../internal/formats/vsx/guide.go) with each editor's
 places, the tabs of [clients.ts](../../../web/src/app/features/setup/clients.ts) (Q-VSX-71); unit
 `TestR_VSX_024_EverySnippetWithAPublicAndAPrivateRepository`, web unit `clients.spec.ts`, render `setup-vsx-remote`.
@@ -235,7 +235,7 @@ Acceptance criteria:
 ### R-VSX-005 · VS Code itself is not served
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (2026-12-21, package VSX-9): the paragraph `setup-vsx-vscode` of
+Status: **Built**: the paragraph `setup-vsx-vscode` of
 [client-setup.html](../../../web/src/app/features/setup/client-setup.html) on every tab, and the guide's last line per editor; unit
 `TestR_VSX_005_TheSetupNamesNoVSCodeConfiguration`, render `setup-vsx-remote`.
 
@@ -713,11 +713,11 @@ Acceptance criteria:
 ### R-VSX-017 · The connection test
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (2026-12-21, package VSX-8): the hints and the stages, [probe_hint.go](../../../internal/formats/vsx/probe_hint.go)
+Status: **Built**: the hints and the stages, [probe_hint.go](../../../internal/formats/vsx/probe_hint.go)
 (`ProbeHinter`, `ProbeStager`); unit `TestR_VSX_017_…` of [probe_hint_test.go](../../../internal/formats/vsx/probe_hint_test.go) and
 [probe_vsx_test.go](../../../internal/proxy/upstream/probe_vsx_test.go), the probe of R-REPO-065 in the kit, integration `vsxremote`
 ([catalogue_test.go](../../../test/integration/vsxremote/catalogue_test.go), [rest_test.go](../../../test/integration/vsxremote/rest_test.go)).
-The probe is the search since 2026-12-22 (package VSX-CRED, Q-VSX-109).
+The probe is the search since 2026-12-22 (Q-VSX-109).
 
 The probe is `GET api/-/search?size=1` with the remote's credential (Q-VSX-109): the search, which Open VSX answers to whoever may read
 the registry and a Quader repository answers itself, unlike its constant `api/version` (Q-VSX-110). The stages of R-UI-288 judge it: a
@@ -751,7 +751,7 @@ Acceptance criteria:
 ### R-VSX-018 · The upstream catalogue and the mirror
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (2026-12-21, package VSX-8): [catalogue.go](../../../internal/formats/vsx/catalogue.go) (the search hint `vsxSearch`,
+Status: **Built**: [catalogue.go](../../../internal/formats/vsx/catalogue.go) (the search hint `vsxSearch`,
 Q-ARCH-1465) and [mirror.go](../../../internal/formats/vsx/mirror.go); unit `TestR_VSX_018_…` of
 [catalogue_test.go](../../../internal/formats/vsx/catalogue_test.go), kit check 22, integration `vsxremote`
 ([catalogue_test.go](../../../test/integration/vsxremote/catalogue_test.go)).
@@ -797,14 +797,13 @@ flowchart LR
 ### R-VSX-027 · A local repository takes `ovsx publish`
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package VSX-11): `handleSizeLimit` and `handlePublish` of
+Status: **Built**: `handleSizeLimit` and `handlePublish` of
 [publish.go](../../../internal/formats/vsx/publish.go); unit `TestR_VSX_027_*`, kit `TestR_VSX_001_Conformance`, integration `vsxlocal`
-(`publish_test.go`). The token in the header alone (2026-12-22, package VSX-TOKENURL): `versionAnswer` of
+(`publish_test.go`). The token in the header alone (2026-12-22): `versionAnswer` of
 [restquery.go](../../../internal/formats/vsx/restquery.go) on `routeVersion` of [routes.go](../../../internal/formats/vsx/routes.go),
 `QueryCredential` of [format.go](../../../internal/formats/vsx/format.go), refused by the authentication stage (R-AUTH-001); unit
 `TestR_VSX_027_TheVersionIsOneConstantAnswerThatTakesTheTokenInTheHeader`,
-`TestR_VSX_027_TheStageRefusesOvsxsQueryTokenExceptOnABastionsForward`, integration `vsxlocal`. Trusted publishing (2026-12-21,
-package VSX-TRUST): `ExchangeHandler` of [trusted_publishing.go](../../../internal/formats/vsx/trusted_publishing.go), mounted by
+`TestR_VSX_027_TheStageRefusesOvsxsQueryTokenExceptOnABastionsForward`, integration `vsxlocal`. Trusted publishing (2026-12-21): `ExchangeHandler` of [trusted_publishing.go](../../../internal/formats/vsx/trusted_publishing.go), mounted by
 [wire_trusted_publishing.go](../../../internal/app/wire_trusted_publishing.go), the binding of `bindPackageIn` of
 [exchange_scope.go](../../../internal/ci/exchange_scope.go) and `CIScope.PublishesPackageIn` of
 [ci_scope.go](../../../internal/authz/ci_scope.go); unit `TestR_VSX_027_*` of those packages, integration `vsxlocal` (`trusted_test.go`).
@@ -898,7 +897,7 @@ Acceptance criteria:
 ### R-VSX-028 · What a publish checks
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package VSX-11): `identify` and `admit` of [checks.go](../../../internal/formats/vsx/checks.go), `OnCommit`
+Status: **Built**: `identify` and `admit` of [checks.go](../../../internal/formats/vsx/checks.go), `OnCommit`
 of [hooks.go](../../../internal/formats/vsx/hooks.go); unit `TestR_VSX_028_*`, kit checks 9, 18 and 31 of `TestR_VSX_001_Conformance`,
 integration `vsxlocal` (`publish_test.go`, `delete_test.go`).
 
@@ -975,7 +974,7 @@ Acceptance criteria:
 ### R-VSX-030 · What a local repository serves
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (2026-12-21, package VSX-11): [local.go](../../../internal/formats/vsx/local.go),
+Status: **Built**: [local.go](../../../internal/formats/vsx/local.go),
 [localsearch.go](../../../internal/formats/vsx/localsearch.go), `localControl` of [control.go](../../../internal/formats/vsx/control.go);
 unit `TestR_VSX_030_*`, kit `TestR_VSX_001_Conformance`, integration `vsxlocal` (`reads_test.go`).
 
@@ -1001,7 +1000,7 @@ Acceptance criteria:
 ### R-VSX-031 · A virtual repository is one gallery over its members
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (2026-12-21, package VSX-12): `virtualAdapter` of [virtual.go](../../../internal/formats/vsx/virtual.go), what every
+Status: **Built**: `virtualAdapter` of [virtual.go](../../../internal/formats/vsx/virtual.go), what every
 class's answers read of [listing.go](../../../internal/formats/vsx/listing.go), the search and the UUIDs of
 [virtualsearch.go](../../../internal/formats/vsx/virtualsearch.go); unit `TestR_VSX_031_*`, `TestR_VSX_009_AVirtualResolvesAUUIDThroughItsMembers`,
 kit `TestR_VSX_001_Conformance` (check 5), integration `vsxvirtual` (`merge_test.go`).
@@ -1052,7 +1051,7 @@ Acceptance criteria:
 ### R-VSX-032 · A publish through the virtual goes to its deploy target
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package VSX-12): `writeTarget` of [virtual.go](../../../internal/formats/vsx/virtual.go), `handlePublish` and
+Status: **Built**: `writeTarget` of [virtual.go](../../../internal/formats/vsx/virtual.go), `handlePublish` and
 `handleSizeLimit` of [publish.go](../../../internal/formats/vsx/publish.go), the sentence of `405` in
 [errors.go](../../../internal/formats/vsx/errors.go); integration `vsxvirtual` (`publish_test.go`).
 
@@ -1075,7 +1074,7 @@ Acceptance criteria:
 ### R-VSX-033 · Curation across the members, and what the editors see
 Priority: **P2** · Covers: PKG-AI-021
 
-Status: **Built** (2026-12-21, package VSX-12): `readRemotePart` of [virtual.go](../../../internal/formats/vsx/virtual.go), `virtualControl` of
+Status: **Built**: `readRemotePart` of [virtual.go](../../../internal/formats/vsx/virtual.go), `virtualControl` of
 [virtualcontrol.go](../../../internal/formats/vsx/virtualcontrol.go); unit `TestR_VSX_033_*`, integration `vsxvirtual` (`rules_test.go`).
 
 - **Delivery rules** are the remote members' (R-CUR-003): each member's rules decide its part of the merge and its assets; a refusal is
@@ -1239,7 +1238,7 @@ Acceptance criteria:
 ### R-VSX-024 · The setup
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built** (2026-12-21, package VSX-9): [setup.go](../../../internal/formats/vsx/setup.go),
+Status: **Built**: [setup.go](../../../internal/formats/vsx/setup.go),
 [guide](../../../internal/formats/vsx/guide), the level line of [client-setup.html](../../../web/src/app/features/setup/client-setup.html)
 (Q-VSX-71); unit `TestR_VSX_024_EverySnippetWithAPublicAndAPrivateRepository`, `TestR_VSX_024_TheInstallTakesAVersion`, renders
 `setup-vsx-remote` and `setup-vsx-private`. The level line stands on the tab of each editor that sends no credential, not over every
@@ -1268,7 +1267,7 @@ Acceptance criteria:
 ### R-VSX-025 · The screens
 Priority: **P2** · Covers: PKG-AI-018
 
-Status: **Built in part** (2026-12-21, package VSX-9): the view of [view.go](../../../internal/formats/vsx/view.go) with the readme and
+Status: **Built in part** (2026-12-21): the view of [view.go](../../../internal/formats/vsx/view.go) with the readme and
 the icon read out of the stored `.vsix` (Q-VSX-72, its directory kept, Q-VSX-16920), the block of
 [vsx-extension.ts](../../../web/src/app/views/packages/vsx-extension.ts) with each platform's signature (Q-VSX-78), the members'
 decisions and the acts of [vsx-block-act.ts](../../../web/src/app/features/packages/vsx-block-act.ts) (Q-VSX-77), the deprecation's
@@ -1296,13 +1295,13 @@ Acceptance criteria:
 ### R-VSX-034 · The screens and the setup of a local and a virtual repository
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21, package VSX-13): the snippet `ovsx.publish` of [setup.go](../../../internal/formats/vsx/setup.go), the level
+Status: **Built**: the snippet `ovsx.publish` of [setup.go](../../../internal/formats/vsx/setup.go), the level
 line, the address and the claim's line of [client-setup.html](../../../web/src/app/features/setup/client-setup.html) (Q-VSX-101),
 [vsx-upload-dialog.ts](../../../web/src/app/features/repositories/content/vsx-upload-dialog.ts), the refusals of
 [problem-messages-vsx.ts](../../../web/src/app/core/http/problem-messages-vsx.ts) (Q-VSX-104), the uploader and the member of
 [vsx-extension.ts](../../../web/src/app/views/packages/vsx-extension.ts) (Q-VSX-102, Q-VSX-103); unit
 `TestR_VSX_034_ALocalAndAVirtualArePublishedToWithOvsx`, web unit `vsx-upload-dialog.spec.ts`, `vsx-api.spec.ts`, `client-setup.spec.ts`,
-`vsx-facts.spec.ts`, renders below. The publish of a pipeline by trusted publishing (2026-12-21, package VSX-TRUST): the snippets
+`vsx-facts.spec.ts`, renders below. The publish of a pipeline by trusted publishing (2026-12-21): the snippets
 `ovsx.github-actions.publish` and `ovsx.gitlab-ci.publish` and their folds (Q-VSX-108); unit `TestR_VSX_034_APipelinePublishesWithoutAToken`,
 web unit `client-setup.spec.ts`, render `setup-vsx-local`.
 
@@ -2028,7 +2027,7 @@ not a string as none [V-doc].
 
 ### Q-VSX-43 · The signature is checked over the spooled `.vsix`, in the fill's hook
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Q-VSX-39 chose a `Verifier` written beside the storage, so the bytes are read once. The format contract hands a format no writer
@@ -2048,7 +2047,7 @@ paragraph).
 
 ### Q-VSX-44 · A refused fill answers the platform's codes, and one of the format's own for the signature
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: R-VSX-014 and R-VSX-015 named the codes `upstream_mismatch` and `upstream_signature_invalid`, which no code of
@@ -2068,7 +2067,7 @@ its row of [failure.go](../../../internal/proxy/failure.go).
 
 ### Q-VSX-45 · The store admits the scheme `openvsx-ed25519` with the remote; its check comes with VSX-6
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the plan put the scheme in the store with VSX-6. `Register` and kit check 18 ask every format for its declaration and its
@@ -2087,7 +2086,7 @@ not list. Without the scheme, the first fill of a signed `.vsix` fails in the st
 
 ### Q-VSX-46 · The routes a remote answers before VSX-4 and VSX-5
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: VSX-3 declares every route and answers them `404` until VSX-4, VSX-5 and VSX-7 (the plan). A route has one kind, and R-VSX-002's
@@ -2105,7 +2104,7 @@ reads them below the repository.
 
 ### Q-VSX-47 · A path with a part Open VSX refuses routes and answers `400`
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: R-VSX-003 refuses a name, a version or a platform outside Open VSX's rules `400` "before any upstream request". A route's match
@@ -2123,7 +2122,7 @@ unit `TestR_VSX_002_EveryPathOfTheTableIsOneRoute`, integration `vsxremote` (`ro
 ### Q-VSX-48 · The redirect to the content host follows the platform's rule for every remote
 
 Status: **Superseded** on 2026-12-26 by [Q-VSX-9661](#q-vsx-9661--a-redirect-leads-only-to-the-upstreams-host-and-its-extra-hosts).
-Decided by the development agent on 2026-12-21 in building package VSX-3.
+Decided by the development agent on 2026-12-21.
 
 Context: R-VSX-012 said a remote follows a redirect to an extra host only. The engine follows a redirect to any host for every format
 (R-REPO-039) and sends the credential only to the upstream's host and to the extra hosts that are marked to receive it; no format limits
@@ -2139,7 +2138,7 @@ followed without the credential.
 
 ### Q-VSX-49 · The minimum release age is a field before it applies
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-3 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the plan puts the setting `minimumReleaseAge` in VSX-3's schema and its effect in VSX-7. A remote created between the two keeps
@@ -2156,7 +2155,7 @@ does (R-VSX-022, Q-VSX-61).
 
 ### Q-VSX-50 · A lookup answers what its criteria name and leaves out what names nothing
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: VS Code's update check puts every installed extension into one filter, those with a UUID as `ExtensionId`, the others as
@@ -2174,7 +2173,7 @@ rule `400` on a path. Open VSX's adapter leaves out what it does not find.
 
 ### Q-VSX-51 · A foreign UUID's answer is kept as the remote's document
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: R-VSX-009 keeps the pair of a foreign UUID and its extension "in a row"; the plan gave VSX-4 no migration. The remote engine
@@ -2191,7 +2190,7 @@ the path in `UpstreamRequest` of [remote.go](../../../internal/formats/vsx/remot
 
 ### Q-VSX-52 · A version's documents are the remote's documents, listed where the upstream lists them
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Open VSX's version object lists `manifest`, `vsixmanifest`, `readme`, `changelog`, `license` and `icon` among its `files`
@@ -2208,7 +2207,7 @@ Context: Open VSX's version object lists `manifest`, `vsixmanifest`, `readme`, `
 
 ### Q-VSX-53 · A web resource is read from the stored `.vsix`
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: VS Code for the Web reads a web extension's files through `resourceUrlTemplate` with paths below `extension/` [V-doc]; Open VSX
@@ -2225,7 +2224,7 @@ resource and an `unpkg` path are parts of the `.vsix` and are decided as its dow
 
 ### Q-VSX-54 · A search's page is at most 100 hits, each read as a lookup
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-4 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the extensions view asks for 50 hits [V-run]; Open VSX's search takes at most 100 [V-doc]. A hit of the upstream's search names
@@ -2241,7 +2240,7 @@ unit `TestR_VSX_007_ASearchIsPassedToTheUpstreamsSearch`.
 
 ### Q-VSX-55 · A REST query names one extension
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Open VSX's `api/v2/-/query` and `api/-/query` take any combination of their parameters and answer every version of the
@@ -2259,7 +2258,7 @@ has read; Theia, ovsx and a downstream Quader always name one extension (by ID, 
 
 ### Q-VSX-56 · An object carries the members the rows hold
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Open VSX's `ExtensionJson` has about 50 members [V-doc]; the rows of R-VSX-013 hold an extension's facts as the upstream's newest
@@ -2279,7 +2278,7 @@ page alone.
 
 ### Q-VSX-57 · A version's documents are served below `file/` under Quader's names
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Open VSX names a version's documents below `file/` by the names inside the `.vsix` (`package.json`, `README.md`, `icon.png`)
@@ -2297,7 +2296,7 @@ them from there.
 
 ### Q-VSX-58 · A REST page holds at most 100 objects
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Open VSX takes `size` from 0 to 1,000 and refuses more [V-doc] (`RegistryAPI.java`); Theia asks 5, then doubles to 100 [V-doc];
@@ -2315,7 +2314,7 @@ the remote reads the upstream's versions in pages of 100 (`pageSize`), the galle
 
 ### Q-VSX-59 · VS Code's form of `latest` is a route
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-5 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: VS Code 1.151 builds `<serviceUrl>/vscode/{publisher}/{name}/latest` from its gallery's manifest
@@ -2334,7 +2333,7 @@ Context: VS Code 1.151 builds `<serviceUrl>/vscode/{publisher}/{name}/latest` fr
 
 ### Q-VSX-60 · The control manifest names only what the repository delivers nothing of
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: an editor removes every installed extension the manifest names, and of a publisher every extension [V-doc]. A rule set can
@@ -2352,7 +2351,7 @@ unit `TestR_VSX_023_TheManifestOfThreeRules`.
 
 ### Q-VSX-61 · The release age counts from the upstream's timestamp, else from the row's first write
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: R-VSX-022 counts a version's age from the upstream's `timestamp` and, where none is written, from when the remote first saw it.
@@ -2374,7 +2373,7 @@ answer that lists versions leaves it out until it is old enough: a list names th
 
 ### Q-VSX-62 · The control manifest is kept five minutes, privately, and names nothing deprecated
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: whether a caller may read the manifest is the repository's policy, and the rules change at a manager's word. VS Code's
@@ -2392,7 +2391,7 @@ upstream's mark is its own opinion.
 
 ### Q-VSX-63 · A pack and a dependent are answered as the upstream wrote them
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: an editor installs the members of a pack and the dependencies of an extension by asking the gallery for each [V-doc]. The
@@ -2411,7 +2410,7 @@ gallery's property `Microsoft.VisualStudio.Code.ExtensionPack` and `ExtensionDep
 
 ### Q-VSX-64 · The `.vsix` is the gallery's one download; its documents and members are metadata
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-7 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: VSX-4 declared one asset route of the kind Download for the `.vsix`, a version's documents and the web resources, and `unpkg`
@@ -2430,7 +2429,7 @@ R-MAL-013).
 
 ### Q-VSX-65 · Every repository matches OSV's records in both spellings
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Q-VSX-17 (a) let a remote of another upstream than open-vsx.org match the plain records alone. The adapter declares one
@@ -2448,7 +2447,7 @@ open-vsx.org or another installation of Quader.
 
 ### Q-VSX-66 · The store checks the signature with the key the remote stored, as an upstream's key
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-6 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the fill checks the signature with the key of the version's `files.publicKey` and stores the key as a document at
@@ -2474,7 +2473,7 @@ needed. **Applied in the spec:** R-VSX-015; [signatures.md](../signatures.md) R-
 
 ### Q-VSX-67 · The connection test's extension stage passes on the registry's own 404
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the stage **Extension API** asks `api/redhat/vscode-yaml` (Q-VSX-23). A registry of an organization's own extensions, or another
@@ -2491,7 +2490,7 @@ Quader, answers Open VSX's API and holds no such extension.
 
 ### Q-VSX-68 · The mirror stores the newest kept version of each extension, of every platform
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: R-VSX-018 names the newest delivered version and "the platforms the remote's setting names"; a remote has no such setting. An
@@ -2509,7 +2508,7 @@ R-VSX-018. Built: `MirrorPlan` of [mirror.go](../../../internal/formats/vsx/mirr
 
 ### Q-VSX-69 · A pattern is expanded by the upstream's search of its literal prefix
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Open VSX lists no extension IDs but by its search (`api/-/search`, at most 100 hits a page [V-doc]); a mirror's include may hold
@@ -2527,7 +2526,7 @@ unit `TestR_VSX_018_TheMirrorNamesLiteralIDsThenThePatternsSearch`.
 
 ### Q-VSX-70 · A key the remote stores has its No key signatures checked again
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-8 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: a `.vsix` stored while its key could not be read reads **No key** in the store (Q-VSX-66); pure Ed25519 keeps no digest for the
@@ -2548,7 +2547,7 @@ trust step, so only a check with the content decides it again (H-4580).
 
 ### Q-VSX-71 · The setup's snippets: each editor's own place, the token line first, the GUI editors by the Extensions view
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: R-VSX-024 names each editor's place. code-server's `EXTENSIONS_GALLERY` is one JSON value; a public repository's setup drops
@@ -2566,7 +2565,7 @@ every line that holds the token's reference. Kiro, Devin Desktop and Theia have 
 
 ### Q-VSX-72 · The readme and the icon are read out of the stored `.vsix` by ranged reads
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: a `.vsix` holds the readme and the icon its manifest names; it may be 256 MiB (Q-VSX-28). A local repository has no upstream to
@@ -2584,7 +2583,7 @@ ask for them.
 
 ### Q-VSX-73 · The readme stays in the artifacts part until the gallery's routes ask the wiki check
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the page's README (R-API-029) is gated by the repository's wiki level ([authorization.md](../authorization.md) R-AUTHZ-034),
@@ -2606,7 +2605,7 @@ unit `TestR_VSX_008_TheReadmeIsReadByWhoReadsTheWiki`.
 
 ### Q-VSX-74 · A deprecated extension is shown with the page's own words
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Open VSX deprecates a whole extension and names a replacement by the address of its page; it gives no message.
@@ -2622,7 +2621,7 @@ banner of [package-version-view.html](../../../web/src/app/views/packages/packag
 
 ### Q-VSX-76 · The mirror's Versions per package says what 0 means here
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: `0` keeps the newest version alone for this format (Q-VSX-68), all for the others; the field's hint said "0 means all".
@@ -2637,7 +2636,7 @@ Context: `0` keeps the newest version alone for this format (Q-VSX-68), all for 
 
 ### Q-VSX-77 · The members' decisions are asked of the remote that holds the version; the blocks are its rules
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: R-VSX-021 lists each member of a pack and each dependency with its decision; the page offers "Block this publisher" and "Block
@@ -2656,7 +2655,7 @@ this extension".
 
 ### Q-VSX-78 · Each platform's file names its signature in words of the registry
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: a stored `.vsix` is signed by Open VSX, not by its publisher. A file whose only signature is a registry's must not read "no
@@ -2675,7 +2674,7 @@ The word for a file without one is **No signature** since Q-VSX-102.
 
 ### Q-VSX-79 · code-server's release archive on Debian slim is the e2e set's client image
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the plan measured `codercom/code-server:4.151.0` at 1.02 GB unpacked on `linux/arm64` [V-run] and left the build from the release
@@ -2692,7 +2691,7 @@ R-VSX-026. Built: [test/e2e/vsxclients](../../../test/e2e/vsxclients/Dockerfile)
 
 ### Q-VSX-80 · The e2e set blocks a publisher by a delivery rule and keeps the release age's default
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: case one shows that code-server does not install a blocked publisher's extension (R-VSX-021); the remote's minimum release age
@@ -2708,7 +2707,7 @@ is 7 days in the field (Q-VSX-19).
 
 ### Q-VSX-81 · The scheme of Open VSX's signature starts no vsx leg
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-10 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the leg selector's word rule takes every file of a shared package whose name holds `vsx` as a word; the store's check of
@@ -2724,7 +2723,7 @@ Context: the leg selector's word rule takes every file of a shared package whose
 
 ### Q-VSX-85 · A stored `.vsix`'s row keeps what the file says of itself
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-11 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: a local has no document of an upstream. Its answers name the extension's display name, texts, links, categories and tags, and
@@ -2746,7 +2745,7 @@ links at 2,048, the categories and tags at 100 each. **Applied in the spec:** R-
 
 ### Q-VSX-86 · What the wiki level holds back: the readme on every route, asked once per extension
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-11 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the readme leaves a repository as a listed file, as the gallery's asset, below `file/` and as a member of the `.vsix` through
@@ -2763,7 +2762,7 @@ spec:** R-VSX-008, R-AUTHZ-034. Built: `wikiReadable` and `readmeMember` of [loc
 
 ### Q-VSX-87 · A local version's documents are the members its manifest names
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-11 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: a remote passes on the files its upstream made of a `.vsix`; a local has the `.vsix` alone.
@@ -2778,7 +2777,7 @@ Context: a remote passes on the files its upstream made of a `.vsix`; a local ha
 
 ### Q-VSX-88 · A local's search counts and pages what the caller may read
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-11 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: a gallery's search answers a page and the number of all hits. Name patterns and an endpoint's view can hide some of them.
@@ -2793,7 +2792,7 @@ Context: a gallery's search answers a page and the number of all hits. Name patt
 
 ### Q-VSX-93 · A remote member's part of the merge is what the remote itself lists
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the engine hands the format each remote member's document `api/<ns>/<ext>`. It names one version whole and the others by address;
@@ -2809,7 +2808,7 @@ the pages of versions are further documents.
 
 ### Q-VSX-94 · A version's other files come from the member the merge names
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 | Option | For | Against |
@@ -2822,7 +2821,7 @@ the owner objects.
 
 ### Q-VSX-95 · A version the merge does not list says why
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 | Option | For | Against |
@@ -2836,7 +2835,7 @@ the owner objects.
 
 ### Q-VSX-96 · What a search through a virtual asks of a remote's upstream
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Q-VSX-31 has the search ask the remote members past the local hits. A search sends the reader's words to the upstream.
@@ -2851,7 +2850,7 @@ Context: Q-VSX-31 has the search ask the remote members past the local hits. A s
 
 ### Q-VSX-97 · The virtual's control manifest asks the plan of each blocked name
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Q-VSX-32 lists what every remote member "the virtual would ask" blocks. `KeepsAway`, which R-VSX-033 named, answers yes for a
@@ -2868,7 +2867,7 @@ integration `vsxvirtual` (`rules_test.go`).
 
 ### Q-VSX-98 · The size limit is decided as the write it precedes
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-12 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: a write to a virtual repository is decided on its deploy target by the kind of its route. `api/-/size-limit` was a computed read
@@ -2885,7 +2884,7 @@ virtual without a target answered `403` in place of `405`.
 
 ### Q-VSX-101 · ovsx's publish is a step of ovsx's tab, with a token of its own
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: R-VSX-034 named a tab **ovsx publish**. The setup page has one tab per client and the steps Configure, Install and Publish in it
@@ -2905,7 +2904,7 @@ A virtual without a deploy target has no Publish. Who may read its configuration
 
 ### Q-VSX-102 · A file no registry signed reads "No signature"
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: Q-VSX-78 and R-VSX-034 said **Not signed**; the signature badge of every format, the tab **Signatures** and the status badge say
@@ -2924,7 +2923,7 @@ says both ways a file comes to have none: its upstream lists none, or it was upl
 
 ### Q-VSX-103 · The version's block names the uploader and the member from the signature report
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the page of a version is a project's, not a repository's: its table **Repositories** lists every holder the caller may read, a
@@ -2945,7 +2944,7 @@ To a caller who is not told who uploaded, **Origin** reads "Uploaded" (Q-SIG-224
 
 ### Q-VSX-104 · A refused upload says what to do, and the server's sentence names what
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects.
 
 Context: the publish route answers Open VSX's shape, `{"error", "code"}` (R-VSX-011), which the screens did not read as a refusal with a
@@ -2963,7 +2962,7 @@ A bound's refusal (`payload_too_large`) of any upload now says that the server's
 
 ### Q-VSX-105 · ovsx's exchange is the CI exchange, bound to the extension in the repository of its path
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-TRUST — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects.
 
 Context: ovsx 1.5.0 posts a CI job's ID token to `api/-/trusted-publishing/token` below the registry URL (R-VSX-027) and publishes to the
@@ -2985,7 +2984,7 @@ Q-HA-72. Built: [trusted_publishing.go](../../../internal/formats/vsx/trusted_pu
 
 Status: **Superseded** on 2026-12-22 by [Q-VSX-110](#q-vsx-110--apiversion-is-one-constant-answer-for-every-repository-and-every-caller) and
 [Q-VSX-111](#q-vsx-111--the-setup-names-the-audience-and-apiversion-names-none): `api/version` is one constant answer and names no
-audience. Was: **Decided by the development agent** on 2026-12-21 in building package VSX-TRUST.
+audience. Was: **Decided by the development agent** on 2026-12-21.
 
 Context: ovsx asks its ID token for `trustedPublishingAudience` of `api/version`, which it reads without a credential, else for the
 registry URL [V-doc]. A CI issuer allows `server.base_url` and `npm:<host>` by default (R-CI-001); the registry URL is neither.
@@ -3000,7 +2999,7 @@ registry URL [V-doc]. A CI issuer allows `server.base_url` and `npm:<host>` by d
 
 ### Q-VSX-107 · No setting of the format's own for trusted publishing
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-TRUST — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects.
 
 Context: npm has `npm.trusted_publishing.enabled` and `token_ttl` (R-NPM-022), from before the exchange's own lifetime applied to a
@@ -3015,7 +3014,7 @@ package-bound token.
 
 ### Q-VSX-108 · The setup names the pipeline's publish without a token as a second way, with the audience
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-TRUST — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects.
 
 Context: R-UI-067: the plain path first, details on demand. ovsx's tab has the step **Publish** with a token (Q-VSX-101).
@@ -3033,7 +3032,7 @@ Context: R-UI-067: the plain path first, details on demand. ovsx's tab has the s
 
 ### Q-VSX-109 · The connection test's probe is the registry's search, so the stage Credential judges the credential
 
-Status: **Decided by the development agent** on 2026-12-22 in building package VSX-CRED — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: `ProbePath` `api/-/search?size=1` in [remote.go](../../../internal/formats/vsx/remote.go), `ProbeHint` and
 `probeRegistry` of [probe_hint.go](../../../internal/formats/vsx/probe_hint.go), a query in a probe path (`probeURL` of
 [probe.go](../../../internal/proxy/upstream/probe.go)); unit `TestR_VSX_017_TheHintsNameAMistypedAddress`,
@@ -3055,7 +3054,7 @@ refused credential is the stage Credential's.
 
 ### Q-VSX-110 · `api/version` is one constant answer for every repository and every caller
 
-Status: **Decided by the development agent** on 2026-12-22 in building package VSX-TOKENURL — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `routeVersion` of [routes.go](../../../internal/formats/vsx/routes.go) with `versionAnswer` of
 [restquery.go](../../../internal/formats/vsx/restquery.go); unit `TestR_VSX_027_TheVersionIsOneConstantAnswerThatTakesTheTokenInTheHeader`,
 integration `vsxlocal` and `vsxvirtual` (`publish_test.go`). [ADR-912](../../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused).
@@ -3077,7 +3076,7 @@ R-REPO-003, Q-REPO-725. Supersedes Q-VSX-106 with Q-VSX-111.
 
 ### Q-VSX-111 · The setup names the audience, and `api/version` names none
 
-Status: **Decided by the development agent** on 2026-12-22 in building package VSX-TOKENURL — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `SetupData.CIAudience` and the snippets of [setup.go](../../../internal/formats/vsx/setup.go), unchanged;
 integration `vsxlocal` (`trusted_test.go`). [ADR-912](../../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused).
 
@@ -3095,7 +3094,7 @@ URL is neither. The constant `api/version` (Q-VSX-110) can name no audience.
 
 ### Q-VSX-112 · A token in the query of a VS Code extension request is refused
 
-Status: **Decided by the development agent** on 2026-12-22 in building package VSX-TOKENURL — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `QueryCredential` of [format.go](../../../internal/formats/vsx/format.go), read by
 `Dispatcher.QueryCredentialRefused` of [dispatcher.go](../../../internal/api/dispatch/dispatcher.go) and refused in
 [stage.go](../../../internal/auth/stage.go); unit `TestR_AUTH_001_ACredentialInTheQueryIsRefusedBeforeAnyIsRead`,
@@ -3137,7 +3136,7 @@ it learned.
 
 ### Q-VSX-114 · Open VSX's pre-release flag makes a version a pre-release everywhere
 
-Status: **Decided by the development agent** on 2026-12-22 in building package PRE-MARK — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `prereleaseFlag` of [view.go](../../../internal/formats/vsx/view.go) declared in
 [format.go](../../../internal/formats/vsx/format.go), `joinVersion` of [hooks.go](../../../internal/formats/vsx/hooks.go) and the copy of
 [copy.go](../../../internal/formats/vsx/copy.go) hand it in `NewVersion.Prerelease`
@@ -3157,7 +3156,7 @@ without pre-releases took it (H-4607, now closed). The editors offer such a vers
 
 ### Q-VSX-115 · The `.vsix` that creates a version decides its flag
 
-Status: **Decided by the development agent** on 2026-12-22 in building package PRE-MARK — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: `commitPublish` and `commitFill` of [hooks.go](../../../internal/formats/vsx/hooks.go).
 
 Context: Quader keeps one row per version, Open VSX one per version and platform; each `.vsix` carries its own flag.
@@ -3171,7 +3170,7 @@ Context: Quader keeps one row per version, Open VSX one per version and platform
 
 ### Q-VSX-116 · The exposure's versions wait for a decision point that reads the stored flag
 
-Status: **Decided by the development agent** on 2026-12-22 in building package PRE-MARK — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands
 until the owner objects. Built: the refusal of `PrereleaseFlag` beside `Exposure.Versions` in
 [catalog.go](../../../internal/formats/catalog/catalog.go). Test: `TestR_REPO_003_RegisterRefusesAMalformedEntry`.
 
@@ -3188,12 +3187,12 @@ have, under a rule without pre-releases.
 
 ### Q-VSX-118 · A `.vsix` unpacks to the `package.json` Quader checked
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-VSX-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the
 owner objects. Built: `open`, `unpacksAsNamed`, `readPackage` and `readManifest` of [vsix.go](../../../internal/formats/vsx/vsix/vsix.go).
 
 Context: the editor takes who an extension is from the unpacked `package.json`. A later entry under another spelling replaced it there
 (Client behaviour), and `Publisher` after `publisher` won in Quader's reading alone, so a file could pass as one publisher's and run as
-another's (SR-058, SR-238).
+another's.
 
 | Option | For | Against |
 |---|---|---|
@@ -3219,10 +3218,10 @@ the names cost at most 6.4 ms. The largest `package.json` among them holds 1.07 
 
 ### Q-VSX-119 · A search and a query take an offset of at most 2,147,483,647
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-VSX-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the
 owner objects. Built: `maxOffset` of [restquery.go](../../../internal/formats/vsx/restquery.go).
 
-Context: `offset` had no upper bound, and its sum with `size` overflowed near the largest integer: `500` and a stack in the log (SR-199).
+Context: `offset` had no upper bound, and its sum with `size` overflowed near the largest integer: `500` and a stack in the log.
 
 | Option | For | Against |
 |---|---|---|
@@ -3234,11 +3233,11 @@ Context: `offset` had no upper bound, and its sum with `size` overflowed near th
 
 ### Q-VSX-780 · A page of an upstream's versions holds at most the 100 entries asked for
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRL-VSXPAGE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands until the
 owner objects. Built: `readPage` of [documents.go](../../../internal/formats/vsx/documents.go).
 
 Context: a remote asks for 100 entries a page and took any number. An entry of three bytes is an object of about 500 in memory, and each
-entry is a statement of the page's transaction, so one answer within the byte bound could take a replica's memory (SR-232).
+entry is a statement of the page's transaction, so one answer within the byte bound could take a replica's memory.
 
 | Option | For | Against |
 |---|---|---|
@@ -3252,7 +3251,7 @@ names, and one named twice makes the page unreadable. What one entry holds in it
 
 ### Q-VSX-1690 · A search with a word that is a protected extension ID is not sent
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-SEARCHGUARD-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: the search guard (R-CUR-002) was asked only through a virtual repository (Q-VSX-96), and only for the whole text. The two
@@ -3274,7 +3273,7 @@ virtual repository the member adds nothing.
 
 ### Q-VSX-2800 · A window that reaches the end counts the hits it lists
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-CARGOTOTAL-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: through a virtual repository `TotalCount` and `totalSize` were the sum of the members' counts, also of the hits the page leaves out:
@@ -3293,7 +3292,7 @@ by `TestR_VSX_031_ASearchIsOneWindowOverTheMembers` (unit).
 
 ### Q-VSX-4430 · A `package.json` of a `.vsix` may hold 4 MiB
 
-Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-RATIO-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: `package.json` and the manifest were held to 1 MiB each. An extension's commands, menus and settings stand in its `package.json`:
@@ -3317,7 +3316,7 @@ charged to the replica's memory guard before it is read (Q-ARCH-1080): without r
 
 ### Q-VSX-9660 · A remote's upstream keys say who may sign, and the preset carries Open VSX's
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-35) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
 Context: the check of R-VSX-015 took the key from the upstream it checks, so an upstream that is taken over signs with a key of its own.
@@ -3343,7 +3342,7 @@ A URL that leaves the preset takes its key out of the form, and a create with th
 
 ### Q-VSX-9661 · A redirect leads only to the upstream's host and its extra hosts
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-35) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. Supersedes [Q-VSX-48](#q-vsx-48--the-redirect-to-the-content-host-follows-the-platforms-rule-for-every-remote).
 
 Context: a remote followed a redirect to any host the egress rules admit, so an upstream could have Quader ask a host nobody named.
@@ -3365,7 +3364,7 @@ host among the remote's further hosts; the refusal and the connection test name 
 
 ### Q-VSX-9662 · The release age has exceptions by exact extension ID
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-35) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
 Context: a fix that an organization needs at once was reached only by lowering the release age for the whole repository.
@@ -3383,7 +3382,7 @@ by `TestR_VSX_022_AYoungVersionIsNotListedNotFetchedAndAnswers404` (unit).
 
 ### Q-VSX-9663 · The connection test reads the signing key and offers it
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-35) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
 Context: a remote whose keys do not fit its registry passes a test that asks only documents, and then refuses every download.
@@ -3402,7 +3401,7 @@ Context: a remote whose keys do not fit its registry passes a test that asks onl
 
 ### Q-VSX-16920 · A replica keeps the zip directories of the `.vsix` files read last
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-62) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: a web resource, a local version's document and an extension's page each read members of a stored `.vsix`. Each read the zip
@@ -3424,7 +3423,7 @@ checks and the delivery rules; the cache decides nothing. A member's bytes are h
 
 ### Q-VSX-16930 · The list of an extension's versions is a page of the kept versions, without aliases
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-62) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 Context: `ovsx get -v <range>` asks `api/{ns}/{ext}/versions` where no key of `allVersions` satisfies the range [V-doc]. The shape is Open
@@ -3444,7 +3443,7 @@ VSX's `VersionsJson` as known when this was built [I]; it was not compared with 
 
 ### Q-VSX-31060 · A remote without a copy answers no file inside a `.vsix` it does not hold
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-PASSTHROUGH-2) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands until
 the owner objects. R-VSX-008, R-VSX-014. Built: `storedVSIX` and `storesNone` of [assets.go](../../../internal/formats/vsx/assets.go). Tests:
 `TestR_VSX_008_ARemoteWithoutACopyReadsNoMemberOfAVSIX`, kit check 32 in `TestR_VSX_001_Conformance` (unit).
 

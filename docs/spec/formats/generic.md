@@ -1214,7 +1214,7 @@ Priority: **P1** · Covers: PKG-GENERIC-002, PKG-GENERIC-011
   direction, from a generic repository into a format repository, is refused with `422 not_a_package`:
   a copy reads no byte, so the format cannot inspect the file; its own client publishes it
   ([storage.md](../storage.md#q-stor-751--a-copy-into-a-formats-repository-takes-only-that-formats-items) Q-STOR-751).
-  Built (package M8-P3): `copyMode` of [files/copy.go](../../../internal/files/copy.go).
+  Built: `copyMode` of [files/copy.go](../../../internal/files/copy.go).
 - The repository selector of the copy and move dialog offers local repositories whose format is
   `generic` or the item's own.
 
@@ -1927,7 +1927,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 ### Q-GENERIC-30 · A write through the virtual is the deploy target's write
 
-Status: **Decided by the development agent** on 2026-12-12 — R-REPO-021 and R-STOR-007 decide it. Built (package GN-P3, `writtenTo` of
+Status: **Decided by the development agent** on 2026-12-12 — R-REPO-021 and R-STOR-007 decide it. Built (`writtenTo` of
 [deploy.go](../../../internal/files/deploy.go)).
 
 The target may be a local repository of any format among the members, and the write is its `/files/` write in full. **Applied in the spec:**
@@ -2146,7 +2146,7 @@ exchange, not a fetch: it neither fails the question nor moves the circuit. **Ap
 
 ### Q-GENERIC-52 · A latest-version lookup makes at most 100 listings
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRL-SLOWREADS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects. Built: `lister` of [generic_latest.go](../../../internal/api/v1/generic_latest.go). Test:
 `TestR_GENERIC_012_ALookupMakesAtMostAHundredListings`.
 
@@ -2270,7 +2270,7 @@ row.
 
 ### Q-GENERIC-21220 · The ending of a checksum file is not counted into the bounds of a path
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-CHECKSUMNAME-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until
 the owner objects. **Built:** `CleanPath` of [path.go](../../../internal/repository/path.go), `Parse` of
 [layout.go](../../../internal/formats/maven2/layout/layout.go), `checksumFile` of
 [checksum.go](../../../internal/formats/generic/checksum.go). Tests: `TestR_GENERIC_002_AChecksumFilesEndingIsNotCounted`,
@@ -2292,7 +2292,7 @@ R-GENERIC-002, R-GENERIC-025; [maven.md](maven.md) R-MVN-003.
 
 ### Q-GENERIC-31150 · The preset of the Flutter SDK's downloads allows the SDK's folders alone
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-FLUTTERRULES-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until the
 owner objects.
 
 Context: the preset's address is the root of a storage that holds the public files of many others (Q-GENERIC-11750), and the SDK reads two
@@ -2319,7 +2319,7 @@ Q-UI-114460.
 
 ### Q-GENERIC-42390 · A gate asks for the signatures of a file at any path
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-SIGFETCHLONGPATH-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects.
 
 Context: the target of the job `signature-fetch` holds the path of the file and its digest (Q-GENERIC-3801), and a path has up to 2,048
@@ -2338,7 +2338,7 @@ spec:** R-GENERIC-023, H-3233; [signatures.md](../signatures.md) R-SIG-067.
 
 ### Q-GENERIC-41830 · An upstream that takes no `HEAD` is asked with a `GET` whose body is not read
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-GENERICHEADREDIRECT-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects. **Built:** `fetcher.ask` of [question.go](../../../internal/proxy/question.go).
 
 Context: the question of a name is a `HEAD` (Q-GENERIC-42), and an upstream may take none.
@@ -2365,7 +2365,7 @@ again; a path that answers neither method says nothing of the others. A `GET`'s 
 
 ### Q-GENERIC-41840 · The handler tells the host of a download it refuses itself
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-GENERIC502ROW-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. **Built:** `serveFile` of [routes.go](../../../internal/formats/generic/routes.go), `Engine.DownloadRefused` of
 [failure.go](../../../internal/proxy/failure.go).
 
@@ -2384,7 +2384,7 @@ R-ARCH-008.
 
 ### Q-GENERIC-41860 · A delivery rule or a readable member says that a repository serves the Flutter SDK
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-GENERICGUIDEKEEP-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects. **Built:** `servesFlutter` of [setup.go](../../../internal/formats/generic/setup.go), `setupMembers` of
 [setup_facts.go](../../../internal/api/v1/setup_facts.go).
 

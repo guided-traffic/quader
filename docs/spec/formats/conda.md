@@ -1246,7 +1246,7 @@ Acceptance criteria:
 ### R-CONDA-11570 · The link scripts a package runs are named on its version's page and shown as text
 Priority: **P1** · Covers: quader-only
 
-Built (2026-12-31, package SRF-INSTALLSCRIPTS-5): [condapkg/scripts.go](../../../internal/formats/conda/condapkg/scripts.go) (which files are
+Built: [condapkg/scripts.go](../../../internal/formats/conda/condapkg/scripts.go) (which files are
 link scripts, the lists of files, the pass over the payload), [scripts.go](../../../internal/formats/conda/scripts.go) (the commit, the copy,
 the files' labels), [formatdata/conda/scripts.go](../../../internal/formatdata/conda/scripts.go) (the job `conda-link-scripts`), Conda's words in
 [script-words.ts](../../../web/src/app/views/packages/script-words.ts). The text's rules, the rows, the operation and the page's rows are the
@@ -2135,7 +2135,7 @@ Context: kit check 24 asks whether a remote's lists keep a version the remote ho
 
 ### Q-CONDA-47 · A remote's indexes are filtered for a caller by name, from the caller's read scope
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `remoteFilter` of [filter.go](../../../internal/formats/conda/filter.go), `filterIndex` and the three handlers of
 [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), `classicKeep`, `filteredShard` and `shardReadable` of
 [delivery.go](../../../internal/formats/conda/delivery.go). Test: `TestR_CONDA_015_ACallersFilterOverARemotesIndex` (unit), integration
@@ -2156,7 +2156,7 @@ name is in the channel. The validators of the filtered indexes are Q-CONDA-36150
 
 ### Q-CONDA-48 · The connection test's hint has four codes and names Anaconda's terms only on a refusal
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `ProbeHint` of [probe_hint.go](../../../internal/formats/conda/probe_hint.go), the four sentences of
 [connection-test-words.ts](../../../web/src/app/shared/ui/connection-test-words.ts). Test: `TestR_CONDA_016_TheConnectionTestsHint` (unit).
 
@@ -2173,7 +2173,7 @@ Format (R-UI-288), and the owner's rule is that a one-click preset passes its ow
 
 ### Q-CONDA-49 · The shadowing check reads the indexes a remote stores and is always known
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `ServesName` of [shadow.go](../../../internal/formats/conda/shadow.go), `RemoteIndexes` and `OpenDocument` of the data
 port ([store.go](../../../internal/formatdata/conda/store.go)), the query `CondaRemoteIndexes`. Test:
 `TestR_CONDA_016_TheShadowingCheckReadsTheStoredIndexes` (unit), integration `condaremote`.
@@ -2192,7 +2192,7 @@ may be unknown and queue a fill (R-DEB-023).
 
 ### Q-CONDA-50 · Anaconda's terms are the version of 15 July 2025
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `anacondaTerms` of [presets.go](../../../internal/formats/conda/presets.go).
 
 Context: R-REPO-062 has a confirmation name the version of the terms it accepts, so that new terms ask again. Anaconda's terms of service
@@ -2208,7 +2208,7 @@ carry their date (Q-CONDA-13 read them on 2026-12-17).
 
 ### Q-CONDA-51 · A virtual's choice of each name is kept in the replica's memory and asked again of the claims
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-10) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `virtualView` and `vchoice.valid` of [virtual.go](../../../internal/formats/conda/virtual.go). Since
 [Q-CONDA-28090](#q-conda-28090--a-virtuals-choice-is-bounded-in-names-charged-while-it-is-made-and-kept-within-the-readings-budget) the
 choice is kept in the replica's reading cache, bounded in bytes in place of names. Since
@@ -2228,7 +2228,7 @@ the member each name is taken from and whether the subdir lists it. The claims t
 
 ### Q-CONDA-52 · A virtual's classic index is merged at the request until the built index replaces it
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-10) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `handleVirtualRepodata` of [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go).
 
 Context: R-CONDA-018 builds a virtual's classic index by a job (Q-CONDA-15), package CONDA-9; CONDA-10 lands before it. conda before
@@ -2245,7 +2245,7 @@ and since GAP-53b its merge is kept within the cache's bound (Q-CONDA-60750).
 
 ### Q-CONDA-53 · A caller's narrower read hides a chosen name and brings no other member's in
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-10) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `vview.reads` of [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go).
 
 Context: a caller may read a member only for some names (R-AUTHZ-005); the member's own indexes show such a caller its names alone
@@ -2260,7 +2260,7 @@ Context: a caller may read a member only for some names (R-AUTHZ-005); the membe
 
 ### Q-CONDA-54 · One job per repository builds the subdirs its requests named
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `IndexJobArgs`, `RequestBuild` and `Reindex` of [build.go](../../../internal/formatdata/conda/build.go).
 
 Context: R-CONDA-018 named the key `index:<repository id>:<subdir>`; R-REPO-016 runs a reindex on `index:<repository id>` and promises that
@@ -2275,7 +2275,7 @@ a reindex and an automatic build of one repository never run at the same time.
 
 ### Q-CONDA-55 · A build is a blob named by a transient row, not an item
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: migration `00305_conda_builds.sql`, `PutBuild` of [build.go](../../../internal/formatdata/conda/build.go).
 
 Context: R-CONDA-018 stored the build through the publication port (Q-STOR-182). That port publishes into a local or a virtual
@@ -2290,7 +2290,7 @@ repository and refuses a remote, whose own build R-CONDA-018 asks for too.
 
 ### Q-CONDA-56 · The build reads the members' stored states, never a caller's
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `readStates`, `fingerprint`, `storedHeld` and `virtualBuild` of
 [build.go](../../../internal/formats/conda/build.go), `condaBuildSource` of [wire_conda_index.go](../../../internal/app/wire_conda_index.go).
 
@@ -2306,7 +2306,7 @@ through its engine.
 
 ### Q-CONDA-57 · The build serves the callers of its members; any other request is merged
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `built`, `virtualBuilt` and `serveBuild` of [handlers_built.go](../../../internal/formats/conda/handlers_built.go).
 
 Context: a caller's plan drops a member the caller may not read (R-REPO-019 step 4); its choice can take a name from a later member.
@@ -2323,7 +2323,7 @@ whole. Q-CONDA-60750 says which merges are kept and with which `ETag`.
 
 ### Q-CONDA-59 · A match spec is read as conda's VersionSpec, and its python as PEP 440 per alternative
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Extended by Q-CONDA-52480. Built: [spec.go](../../../internal/formats/conda/version/spec.go),
 [dependencies.go](../../../internal/formats/conda/dependencies.go), `Runtimes` of
 [facts.go](../../../internal/formatdata/conda/facts.go).
@@ -2341,7 +2341,7 @@ Context: a dependency's range and a file's `python` are conda match specs; the e
 
 ### Q-CONDA-60 · The cleanup's line is the first three numbers after the epoch, and an epoch is a line of its own
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: [cleanup.go](../../../internal/formats/conda/cleanup.go), `Numbers` of
 [line.go](../../../internal/formats/conda/version/line.go); the kit's check 11.
 
@@ -2354,7 +2354,7 @@ owner objects. Built: [cleanup.go](../../../internal/formats/conda/cleanup.go), 
 
 ### Q-CONDA-61 · pixi's credential is the same `.netrc` line, and the publish by curl is a snippet of each client
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. It narrows Q-CONDA-16's "pixi's store" for the setup. Built: [setup.go](../../../internal/formats/conda/setup.go).
 
 Context: pixi reads `.netrc` as conda and mamba do and sent its Basic before any challenge [V-run]; `pixi auth login <host> --token
@@ -2370,7 +2370,7 @@ Context: pixi reads `.netrc` as conda and mamba do and sent its Basic before any
 
 ### Q-CONDA-62 · about.json's facts are the version's attributes; its dependencies are the union of its files' depends
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Which file's facts the version has, and where each file's are kept: Q-CONDA-52490. Built: `declareVersion` of
 [hooks.go](../../../internal/formats/conda/hooks.go), `attributesOf` and `describe` of
 [view.go](../../../internal/formats/conda/view.go), `Dependencies` and `PutVersionFacts` of
@@ -2390,7 +2390,7 @@ is none, and `constrains` name none: they bound a package another dependency bri
 
 ### Q-CONDA-63 · channel_alias is the repository's address cut by the template function `formatbase`
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-11) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `formatBase` of [setup.go](../../../internal/formats/setup.go), unit
 `TestR_CONDA_021_TheFormatBaseOfARepositorysAddress`.
 
@@ -2406,7 +2406,7 @@ name it since Q-CONDA-73; a template sees the repository's address and no other.
 
 ### Q-CONDA-64 · A version's files are a table of their own, and its depends a group per distinct list of its files
 
-Status: **Decided by the development agent** on 2026-12-18 (package CONDA-12) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. *Superseded in part on 2026-12-18* by [Q-CONDA-66](#q-conda-66--a-versions-depends-name-the-shared-entries-once-and-each-builds-own-after-them):
 the depends and constrains show the shared entries once; the table **Files** and the checksums stand. Built: `condaFileRows`, `condaDependencies` and `condaFileHashes` of
 [conda-facts.ts](../../../web/src/app/views/packages/conda-facts.ts), the conda table of
@@ -2427,7 +2427,7 @@ build for Python 3.11 needs another `python` than one for 3.12.
 
 ### Q-CONDA-66 · A version's depends name the shared entries once and each build's own after them
 
-Status: **Decided by the development agent** on 2026-12-18 (package FIX-4) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Supersedes the part of [Q-CONDA-64](#q-conda-64--a-versions-files-are-a-table-of-their-own-and-its-depends-a-group-per-distinct-list-of-its-files)
 about the depends and constrains. Built: `condaDependencies` of [conda-facts.ts](../../../web/src/app/views/packages/conda-facts.ts).
 Tests: `conda-facts.spec.ts` (web unit, 3 cases, under 0.1 s); the render `package-version-conda-details`.
@@ -2445,7 +2445,7 @@ another `python` show three groups of twelve, the eleven three times.
 
 ### Q-CONDA-65 · An unverified file carries a badge under its name
 
-Status: **Decided by the development agent** on 2026-12-18 (package CONDA-12) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: [conda-unverified-mark.ts](../../../web/src/app/views/packages/conda-unverified-mark.ts), the member `unverified` of a
 file of the view data (CONDA-11). Tests: `conda-facts.spec.ts`, `conda-unverified-mark.spec.ts`; the render `package-version-conda-unverified`, which marks a file of the
 profile's local version in the browser, since the profile's remote fetches nothing.
@@ -2459,7 +2459,7 @@ profile's local version in the browser, since the profile's remote fetches nothi
 
 ### Q-CONDA-68 · A caller whose read depends on the name fills a remote's indexes and shards when it may fill the remote anywhere
 
-Status: **Decided by the development agent** on 2026-12-18 (package CONDA-14, the owner's "H-4111 einplanen" of 2026-12-17) — selected from
+Status: **Decided by the development agent** on 2026-12-18 (the owner's "H-4111 einplanen" of 2026-12-17) — selected from
 the options below; it stands until the owner objects. Built: `remoteFilter` of [filter.go](../../../internal/formats/conda/filter.go),
 `formats.Request.WithRepositoryFill` of [route.go](../../../internal/formats/route.go), `populate.on` of
 [formathost/remote.go](../../../internal/formathost/remote.go). Tests:
@@ -2484,7 +2484,7 @@ name keeps the check of the path. **Applied in the spec:** R-CONDA-015; H-4111 c
 
 Status: **Superseded by [Q-CONDA-73](#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels)**
 (the development agent, 2026-12-18): the snippet of an installation whose presets are off names none, so case 3 runs it whole and holds
-that it names nothing of the project upstream. It was decided by the development agent on 2026-12-18 (package CONDA-13) — selected from
+that it names nothing of the project upstream. It was decided by the development agent on 2026-12-18 — selected from
 the options below.
 
 Context: mamba 2.9.0 loads the channel `mirrored_channels` names beside the repository's [V-run], and the snippet's names the preset
@@ -2502,7 +2502,7 @@ of one.
 
 ### Q-CONDA-72 · The e2e set publishes by the test's `PUT`, not by `curl` in the pod
 
-Status: **Decided by the development agent** on 2026-12-18 (package CONDA-13) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `publish` of [conda_test.go](../../../test/e2e/conda_test.go).
 
 Context: Miniforge's image has no `curl` [V-run]; none of the three clients publishes to a channel (Q-CONDA-4), and the publish snippet's
@@ -2548,7 +2548,7 @@ R-CONDA-016, R-CONDA-021, R-CONDA-025; H-4169 closed.
 
 ### Q-CONDA-74 · A virtual decides its members for a caller whose read depends on the name anywhere in each member
 
-Status: **Decided by the development agent** on 2026-12-18 (package CONDA-VN) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `Classify` of [routes.go](../../../internal/formats/conda/routes.go) marks an index and a shard
 (`formats.PathInfo.NameFiltered`, Q-CONDA-75), the engine decides a member of such a plan anywhere in it (`memberCoordinate` of
 [virtual/engine.go](../../../internal/virtual/engine.go), [authorization.md](../authorization.md) Q-AUTHZ-456), and `virtualView` of
@@ -2572,7 +2572,7 @@ anywhere too, so the member takes no part and its upstream is not asked. **Appli
 
 ### Q-CONDA-75 · The resolution explanation of an index or a shard decides the members as the request does
 
-Status: **Decided by the development agent** on 2026-12-18 (package CONDA-VN) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `NameFiltered` of `formats.PathInfo` ([route.go](../../../internal/formats/route.go)), set by `Classify` of
 [routes.go](../../../internal/formats/conda/routes.go) for each subdir's indexes and shards, read by the plan's descriptor
 (`descriptorOf` of [formathost/virtual.go](../../../internal/formathost/virtual.go)) and by the explanation's (`resolutionDescriptor` of
@@ -2595,12 +2595,12 @@ resolution explanation.
 
 ### Q-CONDA-76 · A file is refused when a member of its `index.json` would reach clients as something they read differently
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-CONDA-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the
 owner objects. It narrows Q-CONDA-27's accepted cost. Built: `ParseIndex` and `checkKinds` of
 [record.go](../../../internal/formats/conda/condapkg/record.go), on `untrusted.CompactJSON` (Q-ARCH-1593).
 
 Context: a member Quader did not know went byte for byte into the subdir's `repodata.json`, so whoever may deploy one name could make the
-index unreadable for all of them (SR-022): with one byte that is no UTF-8 in one record, conda, mamba and pixi install nothing from the
+index unreadable for all of them: with one byte that is no UTF-8 in one record, conda, mamba and pixi install nothing from the
 channel [V-run]. A typed member of the wrong kind takes that package's name from pixi alone [V-run].
 
 | Option | For | Against |
@@ -2615,11 +2615,11 @@ five preset channels is refused by it [V-live]. **Applied in the spec:** R-CONDA
 
 ### Q-CONDA-77 · A record whose members do not say what its file name says is left out and counted
 
-Status: **Decided by the development agent** on 2026-12-23 (package SRF-CONDA-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until the
 owner objects. Built: `recordIdentity` of [merge.go](../../../internal/formats/conda/repodata/merge.go).
 
 Context: which member a name comes from, a remote's rules and a caller's read are decided on a record's file name, and a client reads the
-record's members. The merge compared the name alone and read it without regard to letter case, the last of two (SR-023): a record with
+record's members. The merge compared the name alone and read it without regard to letter case, the last of two: a record with
 `"name":"a","Name":"b"` under a file name of `b` passed and was `a` to every client [V-run].
 
 | Option | For | Against |
@@ -2633,13 +2633,12 @@ bytes cannot be changed. **Applied in the spec:** R-CONDA-018.
 
 ### Q-CONDA-79 · A remote reads a changed classic index to its end before it stores it
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-CONDA-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: `checkClassic` of [remote.go](../../../internal/formats/conda/remote.go) over `Reader.CheckAddresses` of
 [address.go](../../../internal/formats/conda/repodata/address.go).
 
 Context: the check of Q-CONDA-43 stopped at the first `info`, read without regard to letter case and the last of two members. A second
-`info` behind the records, `base_url` named twice, or an empty `BASE_URL` beside it passed, and the stored bytes are what a client is sent
-(SR-057).
+`info` behind the records, `base_url` named twice, or an empty `BASE_URL` beside it passed, and the stored bytes are what a client is sent.
 
 | Option | For | Against |
 |---|---|---|
@@ -2655,7 +2654,7 @@ that names something else twice. `info` alone is read strictly, by exact names, 
 
 ### Q-CONDA-80 · `base_url`, `url` and `urls` are addresses at any depth of an index or a shard
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-CONDA-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: [address.go](../../../internal/formats/conda/repodata/address.go), `holdShard` of
 [remote_fill.go](../../../internal/formats/conda/remote_fill.go), `recordIdentity` of
 [merge.go](../../../internal/formats/conda/repodata/merge.go).
@@ -2676,7 +2675,7 @@ index. **Applied in the spec:** R-CONDA-012, R-CONDA-013, R-CONDA-018; H-4103.
 
 ### Q-CONDA-81 · The decoder of a `.conda`'s info member is charged to the replica's memory
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-CONDAZSTD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. Since 2027-01-01 the shared decoder charges it, option (c)
 ([Q-ARCH-219300](../architecture.md#q-arch-219300--a-decoder-charges-what-it-is-about-to-allocate-by-itself)). Built: `ZstdCompressed` of
 [tar_codec.go](../../../internal/formats/untrusted/tar_codec.go).
@@ -2697,7 +2696,7 @@ refusal of the file. A job is charged under a fetch's rule ([Q-ARCH-179560](../a
 
 ### Q-CONDA-82 · A `metadata.json` without a byte is read as format version 2
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-CONDAZSTD-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. It narrows Q-CONDA-25. Built: `checkMetadata` of [package.go](../../../internal/formats/conda/condapkg/package.go).
 
 Context: conda-package-handling before 1.8.0 added the file to the zip before it had flushed it. 126 of 171 files taken from Anaconda's
@@ -2713,7 +2712,7 @@ main channel hold it so [V-live].
 
 ### Q-CONDA-83 · No index Quader serves names another channel
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-CONDARELATIONS-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands
 until the owner objects. It amends Q-CONDA-8 and Q-CONDA-9. Built: `rewriteInfo` of
 [shards.go](../../../internal/formats/conda/repodata/shards.go), `FindRelations` of
 [relations.go](../../../internal/formats/conda/repodata/relations.go).
@@ -2738,7 +2737,7 @@ the spec:** R-CONDA-006, R-CONDA-012, R-CONDA-013; H-5001.
 
 ### Q-CONDA-84 · A classic index loses its channel relations while it is sent
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-CONDARELATIONS-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands
 until the owner objects. Built: `serveClassic` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), `writeCut` of
 [relations.go](../../../internal/formats/conda/relations.go).
 
@@ -2755,7 +2754,7 @@ R-CONDA-013.
 
 ### Q-CONDA-85 · A replica keeps which files a classic index lists
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRL-CONDACACHE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects. It is the counterpart of Q-CONDA-40 for an upstream without a shard index. Built: `classicRecord` and `listedFiles` of
 [classic_files.go](../../../internal/formats/conda/classic_files.go). The bound of all indexes and the reading per file of a large one are
 replaced by [Q-CONDA-28080](#q-conda-28080--what-a-kept-reading-of-a-conda-index-is-keyed-by-and-weighs) and
@@ -2793,7 +2792,7 @@ Measured on the development machine with Anaconda's `main` of 2026-12-24:
 
 ### Q-CONDA-86 · What `info/` holds is bounded as a pass that keeps nothing, in both forms
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-CONDAINFO-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. It amends the bounds of Q-CONDA-25 and Q-CONDA-26. Built: `readConda`, `infoMember` and `readTarBz2` of
 [package.go](../../../internal/formats/conda/condapkg/package.go), test `TestR_CONDA_004_ALargeInfoIsRead`.
 
@@ -2853,7 +2852,7 @@ and 9 MiB charged; 1 GiB in a `.tar.bz2` 9.6 s, as before. conda 26.9.4 installe
 
 ### Q-CONDA-87 · A remote passes on what its channel registers as detectors, and Quader writes none
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-CONDADETECT-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects. It answers what Q-CONDA-83 left open for one member. Built already: `rewriteInfo` of
 [shards.go](../../../internal/formats/conda/repodata/shards.go), `CopyWithout` of
 [relations.go](../../../internal/formats/conda/repodata/relations.go); pinned by `TestR_CONDA_012_TheUpstreamBasesAreRewritten` and
@@ -2881,7 +2880,7 @@ package that a rule or the caller's read hides. **Applied in the spec:** R-CONDA
 
 ### Q-CONDA-1590 · A local classic index is sent while it is written, and a virtual reads a local member's rows
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDARENDER-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. **Built:** [index_classic.go](../../../internal/formats/conda/index_classic.go) (`held`, `writeClassic`, `eachClassic`),
 `Rows` of [merge.go](../../../internal/formats/conda/repodata/merge.go), `ClassicPage` of
 [store.go](../../../internal/formatdata/conda/store.go).
@@ -2923,7 +2922,7 @@ those of conda-forge's noarch. A count kept per subdir would tell the publisher;
 
 ### Q-CONDA-1591 · A name whose shard Quader could not read back takes no further build
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDARENDER-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. **Built:** `WriteShardWithin` of [shards.go](../../../internal/formats/conda/repodata/shards.go), `writeShard` of
 [hooks.go](../../../internal/formats/conda/hooks.go), `nameFull` of [errors.go](../../../internal/formats/conda/errors.go).
 
@@ -2947,7 +2946,7 @@ made at the source already (`ItemsEvent.Replay`).
 
 ### Q-CONDA-4620 · What an uploaded package says of itself names no place for a file
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-CONDAPLACE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. It widens Q-CONDA-76's rule for `url` and `urls`. Built: `withoutAddresses` and `AddressMember` of
 [address.go](../../../internal/formats/conda/condapkg/address.go); the check of a remote's indexes asks the same function
 ([repodata/address.go](../../../internal/formats/conda/repodata/address.go)).
@@ -2987,7 +2986,7 @@ of a `.conda` is never opened (Q-CONDA-25).
 
 ### Q-CONDA-20050 · A commit's shard is charged before its transaction, and a streamed index's compressor before the status line
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-CONDASHARDCHARGE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands
 until the owner objects. **Built:** `chargeShard` of [upload.go](../../../internal/formats/conda/upload.go), `shardCharge` of
 [hooks.go](../../../internal/formats/conda/hooks.go), `streamRoom` of [index_classic.go](../../../internal/formats/conda/index_classic.go),
 `CompressorBytes` of [zstd.go](../../../internal/formats/conda/repodata/zstd.go).
@@ -3017,7 +3016,7 @@ is charged alike. **Choice:** (a). **Applied in the spec:** R-CONDA-008, R-CONDA
 
 ### Q-CONDA-20060 · The connection test reads the shard index and holds the places it names to the remote's hosts
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-SHARDHOST-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects. **Built:** [probe_stage.go](../../../internal/formats/conda/probe_stage.go); `ProbeAnswer.MayReach` is handed to a
 format's own stages too ([probe_own.go](../../../internal/proxy/upstream/probe_own.go)).
 
@@ -3036,7 +3035,7 @@ the index is charged to the memory guard before it is built (ADR-939): five time
 
 ### Q-CONDA-28080 · What a kept reading of a conda index is keyed by and weighs
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until
 the owner objects. It applies [Q-ARCH-72510](../architecture.md#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)
 to this format. **Built:** [readings.go](../../../internal/formats/conda/readings.go).
 
@@ -3061,7 +3060,7 @@ Every reading weighs 256 bytes for itself besides.
 **Choice:** (a). The repository is not part of a key, so the remotes of one channel share a reading. The read of a shard index is charged
 to the replica's memory guard before it is decoded, those of a classic index as they grow.
 
-`classic-names` (2026-12-31, package SRF-SHADOWCONFIGBATCH-1) serves the shadowing check, which asks name by name. One question for many
+`classic-names` (2026-12-31) serves the shadowing check, which asks name by name. One question for many
 names would change the contract and every format with a name server for what one index of one format needs. The reading holds at most as
 many names as a virtual repository's merge takes, 500,000; an index of more is scanned up to the name at every question.
 
@@ -3070,7 +3069,7 @@ many names as a virtual repository's merge takes, 500,000; an index of more is s
 
 ### Q-CONDA-28090 · A virtual's choice is bounded in names, charged while it is made and kept within the readings' budget
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1, SRF-CONDACHOICE-1) — selected from the options
+Status: **Decided by the development agent on 2026-12-28** — selected from the options
 below; it stands until the owner objects. **Built:** `choice`, `part` and `pick` of [virtual.go](../../../internal/formats/conda/virtual.go),
 `choosing` of [readings.go](../../../internal/formats/conda/readings.go).
 
@@ -3092,7 +3091,7 @@ charge. A choice above the budget is made for each request that needs it.
 
 ### Q-CONDA-28100 · A classic index past one reading is kept in parts
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-FORMATCACHE-1, GAP-96) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands
 until the owner objects. **Built:** `classicRecord`, `partOf` and `readListed` of
 [classic_files.go](../../../internal/formats/conda/classic_files.go).
 
@@ -3113,7 +3112,7 @@ passes the bound itself is read per file, as before (H-5015).
 
 ### Q-CONDA-36150 · A filtered index is kept under the caller's read set
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-53a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** `callerView` and `remoteFilter` of [filter.go](../../../internal/formats/conda/filter.go), `viewedIndex` of
 [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), [kept.go](../../../internal/formats/conda/kept.go), on
 [Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry).
@@ -3155,9 +3154,9 @@ A virtual repository's indexes are kept by the same table, under the caller's re
 
 ### Q-CONDA-44240 · What a filtered index needs of the upstream is fetched by each caller for itself
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-READSETVALIDATOR-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands
 until the owner objects. **Built:** `viewedIndex` of [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), `serve` of
-[kept.go](../../../internal/formats/conda/kept.go). The classic index follows the join's rule since 2026-12-29 (package SRF-READINGWAITER-1).
+[kept.go](../../../internal/formats/conda/kept.go). The classic index follows the join's rule since 2026-12-29.
 
 Context: callers of one read set share one filtering (Q-CONDA-36150). Under a rule that decides a version, the shard index it filters needs
 shards the remote may not have stored; a stored classic index whose object is lost is fetched again when it is opened. Whether a fetch is
@@ -3188,7 +3187,7 @@ shared rendering, which filters and merges (Q-CONDA-60750).
 
 ### Q-CONDA-36220 · A record of a classic index that does not read costs only itself
 
-Status: **Decided by the development agent on 2026-12-29** (package GAP-51b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner
 objects. **Built:** `Reader` of [repodata.go](../../../internal/formats/conda/repodata/repodata.go), `Unread` and `form` of
 [unread.go](../../../internal/formats/conda/repodata/unread.go), `Merge` of [merge.go](../../../internal/formats/conda/repodata/merge.go),
 `listedFiles` of [classic_files.go](../../../internal/formats/conda/classic_files.go), `logLeftOut` of
@@ -3231,7 +3230,7 @@ above 256 KiB.
 
 ### Q-CONDA-52480 · A match spec is read with its parentheses and its build, and a pattern's Python is what its versions start with
 
-Status: **Decided by the development agent on 2026-12-29** (package GAP-60) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner
 objects. It extends Q-CONDA-59. **Built:** `ParseSpec`, `cutBuild`, `Alternatives` and `PatternPrefix` of
 [spec.go](../../../internal/formats/conda/version/spec.go), `pythonNeeds` and `pep440Of` of
 [facts.go](../../../internal/formatdata/conda/facts.go).
@@ -3262,7 +3261,7 @@ The text of a dependency stays as the package writes it, on the screens too. The
 
 ### Q-CONDA-52490 · A version has the facts of its newest live file that has any, and each file's are kept with its record
 
-Status: **Decided by the development agent on 2026-12-29** (package GAP-60) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner
 objects. It settles for Q-CONDA-62 which file speaks for the version. **Built:** `declareVersion` of
 [hooks.go](../../../internal/formats/conda/hooks.go), `VersionFacts` of [facts.go](../../../internal/formatdata/conda/facts.go), the column
 `facts` of `conda_records` ([00399_conda_file_facts.sql](../../../internal/meta/postgres/migrations/00399_conda_file_facts.sql)).
@@ -3288,7 +3287,7 @@ links stayed on the page and in the search, and a restored file's did not come b
 
 ### Q-CONDA-36240 · A first publish asks the upstream for its subdir's index where the remote stored none
 
-Status: **Decided by the development agent** on 2026-12-29 (package GAP-20) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until the owner
 objects. Which subdirs are asked: Q-CONDA-8170. **Built:** `ServesName` and `NameIndexes` of [shadow.go](../../../internal/formats/conda/shadow.go).
 
 Context: by Q-CONDA-49 the shadowing check read stored indexes alone. A remote nobody had used yet answered "not served" for every name,
@@ -3315,7 +3314,7 @@ A channel whose index the remote refuses (H-4103) leaves the name open: a holder
 
 ### Q-CONDA-8170 · A name's first publish has `noarch`, the platforms Quader knows and its own subdir read
 
-Status: **Decided by the development agent** on 2026-12-29 (package GAP-20) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until the owner
 objects. **Built:** `checkedSubdirs` and `unreadSets` of [shadow.go](../../../internal/formats/conda/shadow.go). Which platforms, since the
 reading of public channels on 2026-12-31: [Q-CONDA-109760](#q-conda-109760--the-shadowing-check-compares-a-name-with-noarch-and-eleven-platforms).
 
@@ -3338,7 +3337,7 @@ a time within the check's 10 s; what a try fetched stays stored.
 
 ### Q-CONDA-8240 · An upstream's `401` or `403` for a subdir's indexes leaves a first publish undetermined
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-SHADOWDOUBT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until the
 owner objects. Superseded for `403` by [Q-REPO-153590](../repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream); `401` stays undetermined.
 
 Context: a name's first publish has `noarch`, the six platforms of the catalogue and its own subdir read (Q-CONDA-8170). A channel's host may
@@ -3384,7 +3383,7 @@ The decision is about what Quader sends by itself. The headers a person writes o
 
 ### Q-CONDA-69390 · A refused form of a subdir's index is passed over, and is missing only with a proof
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-INDEXFORMREFUSED-1), selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29, selected from the options below; it stands
 until the owner objects.
 
 Context: a subdir has up to three indexes, of which a channel needs one. A host may answer `403`, not `404`, for a path it does not have.
@@ -3435,7 +3434,7 @@ period (`metadataTtlSeconds`), then as the refusal; a package file not yet store
 
 ### Q-CONDA-60770 · A copy is an upload by another road: the files' rows are copied in the database, and its shards' memory is taken at once or not at all
 
-Status: **Decided by the development agent on 2026-12-29** (package GAP-60) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner
 objects. It supersedes Q-CONDA-38. **Built:** `OnItemsCopied` of [copy.go](../../../internal/formats/conda/copy.go), `CondaCopyRecords` of
 [conda.sql](../../../internal/meta/postgres/queries/conda.sql), `ChargeNow` of [workmem.go](../../../internal/workmem/workmem.go).
 
@@ -3474,7 +3473,7 @@ copy.
 
 ### Q-CONDA-87330 · A copy, a move, a deletion and a restore write each shard once, before the commit
 
-Status: **Decided by the development agent on 2026-12-29** (package SRF-CONDACOPYSHARDS-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands
 until the owner objects. **Built:** [pending.go](../../../internal/formats/conda/pending.go), `CondaRaiseRevision` of
 [conda.sql](../../../internal/meta/postgres/queries/conda.sql), `planVersions` of [items/copy.go](../../../internal/items/copy.go).
 
@@ -3517,7 +3516,7 @@ flowchart LR
 
 ### Q-CONDA-139330 · An upload raises the revision in its transaction's last step
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-CONDAFIRSTPUBLISH-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. **Built:** `commitFile` of [hooks.go](../../../internal/formats/conda/hooks.go), `fitsShard` and `noteShards` of
 [pending.go](../../../internal/formats/conda/pending.go).
 
@@ -3538,7 +3537,7 @@ The shard is within the charge the upload took before its transaction (Q-CONDA-2
 
 ### Q-CONDA-60790 · Four members of a record are checked by their content at the upload, and a form Quader does not read whole passes
 
-Status: **Decided by the development agent on 2026-12-29** (package GAP-95) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner
 objects. It narrows what Q-CONDA-76 leaves. **Built:** `CheckContents` of
 [contents.go](../../../internal/formats/conda/condapkg/contents.go), `readUpload` of [upload.go](../../../internal/formats/conda/upload.go).
 
@@ -3572,7 +3571,7 @@ the remote.
 
 ### Q-CONDA-60750 · A virtual's index is kept under the caller's reads of its members, and named by what the choice gives the caller
 
-Status: **Decided by the development agent on 2026-12-29** (package GAP-53b) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until the owner
 objects. **Built:** `vview.reads`, `readSet` and `serveMerged` of [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go),
 `vchoice.seen` and `vview.source` of [virtual.go](../../../internal/formats/conda/virtual.go), `namesRead` of
 [filter.go](../../../internal/formats/conda/filter.go), [kept.go](../../../internal/formats/conda/kept.go).
@@ -3629,7 +3628,7 @@ key.
 
 ### Q-CONDA-8280 · A caller whose read depends on the name gets a virtual's classic index merged, never the build filtered
 
-Status: **Decided by the development agent on 2026-12-29** (package SRF-CONDABUILTCHOICE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands
 until the owner objects. **Built:** `virtualBuilt` of [handlers_built.go](../../../internal/formats/conda/handlers_built.go),
 `handleVirtualRepodata` and `serveMerged` of [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go).
 
@@ -3659,7 +3658,7 @@ function of the name.
 
 ### Q-CONDA-78090 · A replica makes at most three filtered classic indexes at a time
 
-Status: **Decided by the development agent on 2026-12-30** (package SRF-CONDAMERGEPACE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands
 until the owner objects. **Built:** `maxMerges` and `holdInTurn` of [kept.go](../../../internal/formats/conda/kept.go), `heldFiltered` of
 [format.go](../../../internal/formats/conda/format.go), `boundKeptIndexes` of
 [wire_formats.go](../../../internal/app/wire_formats.go). Tests:
@@ -3683,7 +3682,7 @@ written and takes no turn either: after a first rendering has found it too large
 
 ### Q-CONDA-98880 · The names of a package's link scripts come from its list of files, their texts from a job
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-5) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `linkList` and `ReadLinkScripts` of
 [condapkg/scripts.go](../../../internal/formats/conda/condapkg/scripts.go), `LinkScriptsKind` of
 [formatdata/conda/scripts.go](../../../internal/formatdata/conda/scripts.go).
@@ -3702,7 +3701,7 @@ packages of conda-forge one has a link script, and the longest list has 2.5 MiB 
 
 ### Q-CONDA-98890 · A link script whose text is not there is named with the reason
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-5) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `Awaited`, `NotRead` and `Missing` of
 [scripttext.go](../../../internal/formats/scripttext/scripttext.go), the migration
 [00414](../../../internal/meta/postgres/migrations/00414_item_scripts_named.sql) and the two after it.
@@ -3717,7 +3716,7 @@ until the owner objects. **Built:** `Awaited`, `NotRead` and `Missing` of
 
 ### Q-CONDA-98900 · A file whose link scripts nothing read is pending, one without a list of its files is unread
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-5) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `linkList.scripts` of [condapkg/scripts.go](../../../internal/formats/conda/condapkg/scripts.go), `Describe` of
 [view.go](../../../internal/formats/conda/view.go).
 
@@ -3731,7 +3730,7 @@ until the owner objects. **Built:** `linkList.scripts` of [condapkg/scripts.go](
 
 ### Q-CONDA-98910 · The link scripts named are those a client runs, for the package itself and for another
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-5) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `runs` of [condapkg/scripts.go](../../../internal/formats/conda/condapkg/scripts.go).
 
 Context: a client looks for a script in the environment by the name of the package it installs or removes, whichever package brought the
@@ -3749,7 +3748,7 @@ from the package itself. `python-scripts/` of a package of the kind `noarch: pyt
 
 ### Q-CONDA-109730 · The filter of a caller who reads some packages reads the subdir in pages, of at most 500,000 names
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-CONDANAMESBOUND-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `callerFilter` of [filter.go](../../../internal/formats/conda/filter.go), `tooManyNamesToDecide` of
 [readings.go](../../../internal/formats/conda/readings.go), `CondaListingPage` of [conda.sql](../../../internal/meta/postgres/queries/conda.sql).
 
@@ -3772,7 +3771,7 @@ repository needs no filter and does not meet the bound.
 
 ### Q-CONDA-109740 · A record of a local repository is as deep as its shard is read, and its `depends` are match specs
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-CONDADEPTH-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects. **Built:** `CheckStored` of [contents.go](../../../internal/formats/conda/condapkg/contents.go), `readUpload` of
 [upload.go](../../../internal/formats/conda/upload.go), `checkCopied` of [copy.go](../../../internal/formats/conda/copy.go),
 `CondaCopiedRecords` of [conda.sql](../../../internal/meta/postgres/queries/conda.sql).
@@ -3794,7 +3793,7 @@ when it was stored.
 
 ### Q-CONDA-109750 · The connection test counts the records of a channel's classic index
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-CONDASKIPPEDSHOWN-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** [probe_classic.go](../../../internal/formats/conda/probe_classic.go).
 
 Context: a record of a classic index that does not read is left out alone and named in the log (Q-CONDA-36220). Who asks why a package is
@@ -3815,7 +3814,7 @@ arrived whole, the stage passes with the records read until then and says "at le
 
 ### Q-CONDA-109760 · The shadowing check compares a name with `noarch` and eleven platforms
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-CONDACHECKCLASSIC-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `checkedPlatforms` of [shadow.go](../../../internal/formats/conda/shadow.go), `besidePackages` of
 [name_servers.go](../../../internal/formathost/name_servers.go).
 
@@ -3847,7 +3846,7 @@ none of them. A configuration change keeps one end for everything it asks.
 
 ### Q-CONDA-111830 · A shard index is charged wherever it is read and wherever it is written
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-CONDAREADCHARGE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `readIndex`, `keepNames` and `packIndex` of [index.go](../../../internal/formats/conda/index.go),
 `rewriteIndex` and `readStoredIndex` of [remote.go](../../../internal/formats/conda/remote.go). Tests:
 `TestR_CONDA_010_WhatAShardIndexHoldsIsCharged`, `TestR_CONDA_010_AFilteredShardIndexHoldsTheLargerOfItsSteps`.
@@ -3878,7 +3877,7 @@ rendering several requests wait for it is the answer of each, since it is the re
 
 ### Q-CONDA-111840 · A filtered index sends its status with its first byte, and a storage that fails is not the upstream
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-CONDASTREAMSTATUS-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `filteredIndex.stream` of [kept.go](../../../internal/formats/conda/kept.go), `unreadIndex` and
 `classicReader` of [remote.go](../../../internal/formats/conda/remote.go), `Writer` of
 [repodata.go](../../../internal/formats/conda/repodata/repodata.go). Tests:
@@ -3901,7 +3900,7 @@ refusal; every other error is passed on as it came. A storage that does not answ
 
 ### Q-CONDA-125220 · A build reads its repository and the claims as they are stored when it runs
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-ROUTINGCURRENT-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `readRepo` of
 [build.go](../../../internal/formats/conda/build.go), `ReadCurrent` of [current.go](../../../internal/formats/indexbuild/current.go),
 `CatchUp` of [wire_index_source.go](../../../internal/app/wire_index_source.go). Test: unit `TestR_CONDA_018_ARunDecidesByTheClaimsItsBuildIsNamedAfter`.

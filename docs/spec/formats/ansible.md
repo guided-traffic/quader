@@ -607,7 +607,7 @@ Priority: **P1** · Covers: PKG-ANSIBLE-006
   package name and never changes stored bytes. A narrowed job of a restore or a copy that waits is upgraded to this whole one
   (Q-ANS-159). A remote or virtual repository answers `422 not_applicable` (R-REPO-016). The settings of a local one offer it to a holder
   of `manage` as **Rebuild all indexes** in the section **Indexes** ([api-and-ui.md](../api-and-ui.md) R-UI-291, Q-UI-2407).
-- **Copy and move** ([storage.md](../storage.md) R-STOR-019, R-STOR-119). Built (package M8-10): `OnItemsCopied` of
+- **Copy and move** ([storage.md](../storage.md) R-STOR-019, R-STOR-119). Built: `OnItemsCopied` of
   [copy.go](../../../internal/formats/ansible/copy.go). A version is its archive, at the same path in every class, so the platform's
   closure is the format's. The target stores it as its publish would, from the source's rows: the version row with `package.published`
   naming the source (`copiedFrom`), the posted signatures, a remote source's upstream signatures as posted ones
@@ -4785,8 +4785,7 @@ arguments to merge.
 
 ### Q-ANS-159 · A restore and a copy queue the reindex narrowed to what is missing
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(package M8-L1). Revises Q-ANS-155.
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built. Revises Q-ANS-155.
 
 Context: a restore leaves an archive without a version row; a copy from a remote leaves a version row without documentation (Q-ANS-157).
 Both queued the whole reindex, which reads every archive of the repository. The job queue upgrades a waiting job's arguments when a
@@ -4879,7 +4878,7 @@ without delivery rules and without a held version above it passes the upstream's
 
 ### Q-ANS-161 · Galaxy's PATCH of the collection document is R-API-085's deprecation, answered with the document
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-34, H-2163 closed) — selected from the options below. **Superseded in
+Status: **Decided by the development agent on 2026-12-14** (H-2163 closed) — selected from the options below. **Superseded in
 part** on 2026-12-26 by [Q-ANS-5393](#q-ans-5393--galaxys-patch-is-answered-with-a-task-that-is-completed): the answer is `202` with a completed
 task. **Built.** R-ANS-060.
 
@@ -4905,7 +4904,7 @@ the `PATCH` of `TestR_ANS_060_ACollectionIsDeprecatedThroughTheManagementAPIAndS
 
 ### Q-ANS-162 · The cache cleanup takes the rows a removed Galaxy document wrote, but what a cached archive needs
 
-Status: **Decided by the development agent on 2026-12-14** (package FC-47, [storage.md](../storage.md) H-3650 closed) — selected from the
+Status: **Decided by the development agent on 2026-12-14** ([storage.md](../storage.md) H-3650 closed) — selected from the
 options below; it stands until the owner objects. **Built.** [storage.md](../storage.md) R-STOR-045.
 
 Context: a remote's fill writes rows from six kinds of document; the cache cleanup removes a document whose use is older than the period
@@ -4936,7 +4935,7 @@ kit check 34, and the statements against PostgreSQL in `TestR_STOR_045_TheCleanu
 
 ### Q-ANS-163 · A remote's `docs-blob/` validator is its stored document's digest
 
-Status: **Decided by the development agent on 2026-12-14** (package SW-4) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. **Built.** R-ANS-035.
 
 Context: a remote's validator was computed from the rows parsed out of its stored document, so a revalidation read the document (up to
@@ -4958,7 +4957,7 @@ stored document's digest and read the body only for a full answer (`remoteReply`
 
 ### Q-ANS-164 · An archive address is checked by the rule the fetch applies
 
-Status: **Decided by the development agent on 2026-12-15** (package SW-10, [H-2471](../../security/ansible-remote.md#where-an-address-comes-from) closed) —
+Status: **Decided by the development agent on 2026-12-15** ([H-2471](../../security/ansible-remote.md#where-an-address-comes-from) closed) —
 selected from the options below; it stands until the owner objects. **Built.** R-ANS-017, R-ANS-035.
 
 Context: a version document names its archive (`download_url`) and its documentation (`href`). The format compared host names only, so an
@@ -4985,7 +4984,7 @@ outside the rule is not used and the address is derived. **Applied:** `collectio
 
 ### Q-ANS-165 · A role answer names no GitHub repository
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-121, by the owner's rule of 2026-12-15 that no client is sent on to
+Status: **Decided by the development agent on 2026-12-15** (by the owner's rule of 2026-12-15 that no client is sent on to
 a remote outside Quader) — selected from the options below; it stands until the owner objects. **Built.** R-ANS-020, R-ANS-056.
 
 Context: for a version without a `download_url` in the list it read, `ansible-galaxy` downloads the entry's `source`, else
@@ -5009,7 +5008,7 @@ of [remote_docs.go](../../../internal/formats/ansible/remote_docs.go), `renderRo
 
 ### Q-ANS-166 · A restore and a copy reindex their first versions in the request, after the commit
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-88) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects. **Built.** R-ANS-012.
 
 Context: a restore from the trash leaves an archive without its version row, and a copy from a remote a version without generated
@@ -5059,7 +5058,7 @@ documentation assertion of `TestR_ANS_012_AVersionCopiedFromARemoteTakesItsUpstr
 
 ### Q-ANS-160 · A copy from a remote holds its upstream's signatures as posted ones
 
-Status: **Decided by the development agent on 2026-12-14** (package M8-L3, H-3548 closed) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-14** (H-3548 closed) — selected from the options below; it stands
 until the owner objects. **Built.** R-ANS-012, R-ANS-013, [signatures.md](../signatures.md) R-SIG-031.
 
 Context: a remote's version document lists its upstream's `signatures[]`; the signature store attaches each at the document's path
@@ -5093,7 +5092,7 @@ one-time start included).
 
 ### Q-ANS-167 · An archive without documentation records an empty set that reads as none
 
-Status: **Decided by the development agent on 2026-12-15** (package LO-88) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects. **Built.** R-ANS-044, R-ANS-033.
 
 Context: an archive without a README, `docs/` files or content items got no row of `ansible_version_docs`, and the documentation step reads
@@ -5117,7 +5116,7 @@ its empty row of the current generator, a documentation step that reads no archi
 
 ### Q-ANS-168 · A caller whose grants name roles or collections reads a remote's API root, role lookup and role search
 
-Status: **Decided by the development agent on 2026-12-18** (package NAME-INDEX, [permissions.md](../../security/permissions.md) H-4174
+Status: **Decided by the development agent on 2026-12-18** ([permissions.md](../../security/permissions.md) H-4174
 narrowed) — selected from the options below; it stands until the owner objects. **Built.** R-ANS-003, R-ANS-020, R-ANS-056.
 
 Context: a remote's handlers authorized the read of `api-root.json`, `roles/lookup.json` and `roles/search`, paths in no package, which a
@@ -5147,7 +5146,7 @@ was not read in the client's source here.
 
 ### Q-ANS-169 · The tab Upstream names a role by its owner and name, and the rules keep its ID
 
-Status: **Decided by the development agent on 2026-12-19** (package LOOKUP-POLISH) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. It revises the "Against" of [Q-ANS-115](#q-ans-115--a-role-is-looked-up-in-the-tab-upstream-by-the-name-the-rules-see)
 (a). **Built:** `DisplayName` of `discover.PackageInfo` ([catalogue.go](../../../internal/mirror/discover/catalogue.go)), `roleByID` and
 `roleByName` of [catalogue_roles.go](../../../internal/formats/ansible/catalogue_roles.go), `displayName` of the answer
@@ -5172,7 +5171,7 @@ Tested by `TestR_CUR_007_ALookupOfARolesNameFindsTheRole`, `TestR_ANS_056_ARoleL
 
 ### Q-ANS-170 · The replay of a restore's clearing lifts the withholding of the bytes it names
 
-Status: **Superseded on 2026-12-22 by [Q-ANS-172](#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)** (package ANSIBLE-JOURNAL). It was decided the same day (package ANSIBLE-TOMB): the entry of a
+Status: **Superseded on 2026-12-22 by [Q-ANS-172](#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)**. It was decided the same day: the entry of a
 restore's clearing named the restored archive, and its replay deleted the tombstone and queued the narrowed reindex while those bytes were
 stored live. The archive now comes back by the platform's `artifact.restored`, whether the backup holds it live or in the trash, and both
 clearings carry one entry.
@@ -5185,8 +5184,7 @@ administrator's clearing left in the trash); the replay writes the row itself (i
 
 ### Q-ANS-171 · The replay of an administrator's clearing keeps the deleted bytes withheld
 
-Status: **Superseded on 2026-12-22 by [Q-ANS-172](#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)** (package ANSIBLE-JOURNAL), which took its option (c). It was decided the same day (package
-ANSIBLE-TOMB): the tombstone stayed while the restored database held the deleted bytes live, so a version published again after the
+Status: **Superseded on 2026-12-22 by [Q-ANS-172](#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers)**, which took its option (c). It was decided the same day: the tombstone stayed while the restored database held the deleted bytes live, so a version published again after the
 clearing stayed withheld (H-4700, closed by Q-ANS-172). What it protects stands: a clearing's replay keeps the tombstone of an archive
 that is live, which happens only where the deletion's own entry is missing or was refused.
 
@@ -5198,7 +5196,7 @@ archive into the trash, then delete the tombstone (the source's state exactly, b
 
 ### Q-ANS-172 · The archives of a deletion follow the platform's journal, and Ansible's events mirror the numbers
 
-Status: **Decided by the development agent on 2026-12-22** (package ANSIBLE-JOURNAL) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until
 the owner objects. Closes H-4700. **Built:** the descriptor of [format.go](../../../internal/formats/ansible/format.go) states no
 `RemovalJournal` and sets `StoredJournal` ([Q-ARCH-1523](../architecture.md#q-arch-1523--a-format-may-ask-the-platform-to-journal-each-stored-file));
 `replayVersionDeleted`, `replayTombstoneCleared`, `clearingOf` of [journal_replay.go](../../../internal/formatdata/ansible/journal_replay.go);
@@ -5285,7 +5283,7 @@ Status: **Decided by the development agent on 2026-12-23** — it stands until t
 
 **Choice:** (a).
 
-Amended on 2026-12-31 (package SRF-ANSMEM-1): the generator is given the context when it is made, for the charge of its memory alone; its loops
+Amended on 2026-12-31: the generator is given the context when it is made, for the charge of its memory alone; its loops
 do not ask it. What it holds is charged by `room` of [room.go](../../../internal/formats/ansible/docgen/room.go): the texts it keeps before they
 are read, the tree of a YAML text by its indicators (`yamlscan.TreeCost`) before it is built, a fragment of another collection by its values
 (`workmem.JSONCost`) before it is decoded. A tree is given back when it is shaped; that of a fragment kept for the next entry stays charged
@@ -5294,7 +5292,7 @@ stays charged until the request that stores it ends, in a reindex until the arch
 ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)). Not chosen: fragments kept as JSON and decoded at each merge, since thousands of
 entries may name one, and lower bounds, which would cost real collections their fragments.
 
-Amended on 2027-01-01 (package SRF-COLLECTIONROLEDOC-1): the argument specs of a role expand aliases, so their work is not in proportion to their
+Amended on 2027-01-01: the argument specs of a role expand aliases, so their work is not in proportion to their
 bytes; the copies of one pass are bounded together (`room.copied`), which restores it. The bound is ten files at the bound of one, so an archive
 of up to ten roles with argument specs never reaches it, and a role that shares an option by an alias copies a few nodes of it. The loops still
 ask no context.
@@ -5360,7 +5358,7 @@ the shared reader marks its bounds, so the downloads name the limit and its valu
 
 ### Q-ANS-179 · A role archive may start with the global header of git archive
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-TARGLOBAL-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `checkRoleArchive` of [remote_fill.go](../../../internal/formats/ansible/remote_fill.go). R-ANS-020.
 
 Context: GitHub's archive of a tag starts with a PAX global header. The check refused it, so no role of Ansible Galaxy could be installed
@@ -5376,7 +5374,7 @@ through a remote.
 
 ### Q-ANS-220 · What the database refuses in Ansible text is replaced before the text is measured
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-ROWTEXT-1, SR-124) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. **Built:** the places of the table. R-ANS-031, R-ANS-034, R-ANS-035, R-ANS-053, R-ANS-056.
 
 Context: PostgreSQL takes no U+0000. One in a role's README, a documentation file or `collection_info` failed the statement: the role could
@@ -5403,7 +5401,7 @@ and in an archive it is a warning (`docs_invalid_name`) and no item; so is a fil
 
 ### Q-ANS-250 · A name pattern is folded as the name it is compared with
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-PATTERNFOLD-1, SR-078) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. **Built:** `names.Normalize` of [names.go](../../../internal/formats/ansible/names.go), `namePattern` of
 [checks.go](../../../internal/formats/formattest/checks.go). R-ANS-002, R-AUTHZ-005, R-ARCH-010 check 10.
 
@@ -5419,7 +5417,7 @@ or a pin it then kept nothing away.
 
 ### Q-ANS-251 · The multipart body of a publish ends at twice the archive limit and 1 MiB
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-FORMS-1, SR-137) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. **Built:** `maxPublishForm`, `readPublish` and `discard` of
 [publish.go](../../../internal/formats/ansible/publish.go). Test: `TestR_ANS_008_AFormIsReadNoFurtherThanItsArchiveAllows` (unit). R-ANS-008.
 
@@ -5436,7 +5434,7 @@ line breaks of a base64 part counted toward nothing, so one request could be rea
 
 ### Q-ANS-1360 · A role lookup of a protected name is not sent
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-ANSROLELOOKUP-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
 Context: `role install` and `role info` look a role up by its owner and name. The lookup is a stored document and no query, so the search
@@ -5471,7 +5469,7 @@ virtual repository's own claims and pin rules count for both.
 
 ### Q-ANS-5390 · A removed archive takes the documentation no stored document stands for
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-13, H-900 closed) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** (H-900 closed) — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-043.
 
 Context: the cache cleanup removes a version's stored `docs-blob/` document and keeps its rows while the archive is cached (Q-ANS-162). When
@@ -5495,7 +5493,7 @@ holds every other row a remote keeps to the same rule.
 
 ### Q-ANS-5391 · The first member that holds the version ends the walk for its documentation
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-13, H-901 closed) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** (H-901 closed) — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-041, R-ANS-036.
 
 Context: two members can hold one version number with different archives. A member that held the version without documentation did not end the
@@ -5519,7 +5517,7 @@ fall-through of Q-ANS-74.
 
 ### Q-ANS-5392 · A replica builds four docs-blob answers at a time and charges them to the memory guard
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-13, H-2473 closed) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** (H-2473 closed) — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-035.
 
 Context: a full answer reads up to 16 MiB, renders it and holds the document until it is written; nothing counted how many did so at once. The
@@ -5548,7 +5546,7 @@ nothing but images exceeds. A remote's 304 takes neither a place nor a charge; a
 
 ### Q-ANS-5393 · Galaxy's PATCH is answered with a task that is completed
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-13, H-3596 closed) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** (H-3596 closed) — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-060.
 
 Context: pulp_ansible answers the `PATCH` of the collection document with `202 {"task": "<href>"}`, and galaxykit polls that address until the
@@ -5569,7 +5567,7 @@ Context: pulp_ansible answers the `PATCH` of the collection document with `202 {
 
 ### Q-ANS-5394 · The client images install every package by its hash
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-13, H-865 closed) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** (H-865 closed) — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-032.
 
 | Option | For | Against |
@@ -5583,7 +5581,7 @@ constraint. [check-pins.mjs](../../../test/e2e/ansibleclients/check-pins.mjs) fa
 
 ### Q-ANS-9940 · An entry takes over the fragments of other collections when it is read, from any repository its reader may read
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-99, H-891 closed) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** (H-891 closed) — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-063.
 
 Context: the owner decided on 2026-12-26 that a generated entry merges the fragments of the collections the installation holds and names the
@@ -5614,7 +5612,7 @@ ansible-core's). Supersedes the rejection of option (c) of Q-ANS-96.
 
 ### Q-ANS-14850 · What a remote keeps beside an archive goes with the last of what it was read from
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-ANSIBLELEFTOVER-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-018, R-ANS-056, R-ANS-060.
 
 Context: Q-ANS-5390 made the documentation and the digest leave with the last of archive and document. The rest stayed: the generic version of a
@@ -5644,7 +5642,7 @@ and `TestR_ANS_018_R_STOR_045_ARemovalBesideTheCleanupWaitsForItAndLeavesNoRow` 
 
 ### Q-ANS-20240 · The documentation's similar names come from the vocabulary, which its writer fills
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-67a) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `PutDocs`, `DocCandidates` and `SearchDocs` of [docs_store.go](../../../internal/formatdata/ansible/docs_store.go),
 `similarDocs` of [docs_search_api.go](../../../internal/api/v1/docs_search_api.go). Tests:
 `TestR_ANS_058_TheDocumentationIsSearchedAcrossCollections`, `TestR_ANS_058_TheDocumentationSearchCostsAFixedNumberOfStatements`.
@@ -5668,7 +5666,7 @@ stored before this is found by a similar name once it is built again.
 
 ### Q-ANS-19880 · What a role's archive says of it is kept in a row of the archive
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-100, H-2120 and H-2141 closed) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-26** (H-2120 and H-2141 closed) — selected from the options below; it
 stands until the owner objects. **Built.** R-ANS-018, R-ANS-020, R-ANS-044, R-ANS-052, R-ANS-056.
 
 Context: the owner decided on 2026-12-26 that a role's page shows its minimum Ansible version, its platforms, its licence and its entry points.
@@ -5694,7 +5692,7 @@ for a version with entry points. A fact past its bound is left out and never ref
 
 ### Q-ANS-30180 · A remote that allows roles by number looks up those roles alone
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-ROLERULES-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until the
 owner objects. **Built.** R-ANS-018, R-ANS-020, R-ANS-056.
 
 Context: a client looks a role up by its owner and name; a rule names it by the upstream's number (Q-ANS-36). In mode `onlyAllowed` a lookup
@@ -5728,7 +5726,7 @@ should leave only for a role the operator allowed.
 
 ### Q-ANS-40730 · The argument specs of a remote's roles are rows of their own, joined when the documentation is read
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-COLLECTIONROLEDOC-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built.** R-ANS-052, R-ANS-036, R-ANS-058.
 
 Context: a remote's documentation of a collection is the upstream's document, which has a role's README and no entry points; the argument
@@ -5751,7 +5749,7 @@ searches and the words of a Bastion's catalogue join it; the short description i
 
 ### Q-ANS-41580 · A role's id is the upstream's number, or the text of another Quader's virtual repository
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-ANSROLEUPSTREAM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-020, R-ANS-022.
 
 Context: a virtual repository serves a role under `<member tag>-<number>` (Q-ANS-19), and the upstream of a remote can be such a repository.
@@ -5780,7 +5778,7 @@ Context: a virtual repository serves a role under `<member tag>-<number>` (Q-ANS
 
 ### Q-ANS-55510 · A term of the search inside a version is matched by each of its words
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-ANSDOCSEARCHWORDS-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `termQueries` of [docs_store.go](../../../internal/formatdata/ansible/docs_store.go), `docEntryMatches` of
 [docs-model.ts](../../../web/src/app/views/packages/docs-model.ts). Tests: `TestR_ANS_036_ATermIsSearchedByItsWords`, the fixture of
 `TestR_BAS_124_TheBrowsersSearchOfAVersionIsTheMainInstallations`.
@@ -5800,7 +5798,7 @@ stands there as `listen` and `port`.
 
 ### Q-ANS-55520 · A role whose argument specs could not be read says so to every reader
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-ROLESPECSREFUSEDSHOWN-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built.** R-ANS-052, R-ANS-036, R-ANS-056.
 
 Context: a role's options are missing on its page where Quader could not read its argument specs, and a remote has nobody who published the role
@@ -5820,7 +5818,7 @@ a local one's included, whose document is then empty, and in `ansible_role_archi
 
 ### Q-ANS-56140 · A role's archive may lie on the upstream's own origin
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-ANSROLEORIGIN-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-020, R-ANS-022.
 
 Context: the public Galaxy names role archives on GitHub, another Quader on its own address. A collection's archive is taken from the

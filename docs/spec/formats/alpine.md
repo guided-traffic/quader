@@ -4,7 +4,7 @@ Status: specified on 2026-12-17; built are the readers and writers (APK-1), the 
 and virtual repositories (APK-2 to APK-5, APK-9), its setup and screens (APK-8), the advisories (APK-6), the package signatures (APK-7)
 and the e2e set (APK-10), the indexes an endpoint with exposure rules cuts (APK-EP). Every requirement names the package of
 [apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
-operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index) (packages RPM-1 and RPM-2), which this format uses (R-APK-009, R-APK-010). Facts marked
+operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index), which this format uses (R-APK-009, R-APK-010). Facts marked
 [V] were read in this repository's code at `9c2924ad3` (2026-12-17).
 
 This page specifies how Quader serves apk repositories: the format `apk` with the classes `local`, `remote` and `virtual`, for Alpine
@@ -101,7 +101,7 @@ the requirement names.
 ### R-APK-001 · The apk format and its descriptor
 Priority: **P2** · Covers: PKG-APK-001
 
-Built (2026-12-17, package APK-2): [format.go](../../../internal/formats/apk/format.go) (the descriptor of the class `local`, `Inspect`),
+Built: [format.go](../../../internal/formats/apk/format.go) (the descriptor of the class `local`, `Inspect`),
 [store.go](../../../internal/formats/apk/store.go) and [formatdata/apk](../../../internal/formatdata/apk/store.go) (the data port and its table
 `apk_packages`, Q-APK-25), [hooks.go](../../../internal/formats/apk/hooks.go) (`RemovalLocker`, `ItemsRestorer`), [view.go](../../../internal/formats/apk/view.go),
 [exposure.go](../../../internal/formats/apk/exposure.go). The class `remote` with `upstreamPresets`, `probePath`, the two TTLs,
@@ -151,7 +151,7 @@ Acceptance criteria:
 ### R-APK-002 · The repository URL, the layout and the routes
 Priority: **P2** · Covers: PKG-APK-002
 
-Built (2026-12-17, packages APK-2 and APK-3) for the local class: [routes.go](../../../internal/formats/apk/routes.go) (the layout, `Match`,
+Built for the local class: [routes.go](../../../internal/formats/apk/routes.go) (the layout, `Match`,
 `Classify`), [handlers.go](../../../internal/formats/apk/handlers.go), [index.go](../../../internal/formats/apk/index.go) (the indexes) and
 [handlers_keys.go](../../../internal/formats/apk/handlers_keys.go) (`-/keys/`); a remote's indexes with APK-4
 ([handlers_remote.go](../../../internal/formats/apk/handlers_remote.go)), a virtual repository's indexes and keys with APK-5
@@ -188,10 +188,10 @@ Acceptance criteria:
 ### R-APK-003 · What is read of a v2 package
 Priority: **P2** · Covers: PKG-APK-005
 
-Built (2026-12-17, package APK-1): [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go) (the one pass, the control tar, the data member's
+Built: [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go) (the one pass, the control tar, the data member's
 SHA-256), [members.go](../../../internal/formats/apk/apkfile/members.go) (the member boundaries and their hashes), [pkginfo.go](../../../internal/formats/apk/apkfile/pkginfo.go)
 (`.PKGINFO`), [signature.go](../../../internal/formats/apk/apkfile/signature.go) (the signature member, its check and its writing), [info.go](../../../internal/formats/apk/apkfile/info.go)
-(the fields, the identity). Built (2026-12-17, package APK-2): the row, the properties and the stream into the store, `publish` and
+(the fields, the identity). Built: the row, the properties and the stream into the store, `publish` and
 `properties` of [upload.go](../../../internal/formats/apk/upload.go) over the data port.
 
 A v2 `.apk` is read through the format's bounded reader (`untrusted`, R-ARCH-028) in one pass, without unpacking its data part:
@@ -235,10 +235,10 @@ Acceptance criteria:
 ### R-APK-004 · What is read of a v3 package
 Priority: **P2** · Covers: PKG-APK-001
 
-Built (2026-12-17, package APK-1): [adb/read.go](../../../internal/formats/apk/adb/read.go) (the file, its blocks and their bounds),
+Built: [adb/read.go](../../../internal/formats/apk/adb/read.go) (the file, its blocks and their bounds),
 [adb/adb.go](../../../internal/formats/apk/adb/adb.go) (the values and the schemas), [adb/decode.go](../../../internal/formats/apk/adb/decode.go) (`ReadPackage`: the package info, the
 scripts, the signature blocks), [adb/files.go](../../../internal/formats/apk/adb/files.go) (the `DATA` blocks against the file
-list). An array is read under the object's tag too, as OpenWrt writes it (Q-APK-19). Built (2026-12-17, package APK-2): the row, the
+list). An array is read under the object's tag too, as OpenWrt writes it (Q-APK-19). Built: the row, the
 properties and the stream into the store, as R-APK-003's.
 
 A v3 `.apk` (OpenWrt's, and what `apk mkpkg` writes) is an ADB file of the schema `pckg`:
@@ -275,7 +275,7 @@ Acceptance criteria:
 ### R-APK-005 · Names, versions and architectures
 Priority: **P2** · Covers: PKG-APK-001
 
-Built (2026-12-17, package APK-1): [version.go](../../../internal/formats/apk/version/version.go) (the grammar and the order),
+Built: [version.go](../../../internal/formats/apk/version/version.go) (the grammar and the order),
 [dependency.go](../../../internal/formats/apk/version/dependency.go) (a dependency `<name>[<op><version>]`, `!` for a conflict, and its v3 match bits),
 [info.go](../../../internal/formats/apk/apkfile/info.go) (names and architectures). A number of a version must fit 64 bits, as apk's must [V-docker].
 
@@ -303,7 +303,7 @@ Acceptance criteria:
 ### R-APK-006 · The two indexes of an architecture directory
 Priority: **P2** · Covers: PKG-APK-003
 
-Built (2026-12-17, package APK-3) for the local class: [dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go) renders both
+Built for the local class: [dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go) renders both
 indexes of a directory from its rows, [build.go](../../../internal/formatdata/apk/build.go) publishes them,
 [index.go](../../../internal/formats/apk/index.go) serves them. A directory of v3 packages only keeps a signed `APKINDEX.tar.gz` that lists
 nothing (Q-APK-32).
@@ -334,9 +334,9 @@ Acceptance criteria:
 ### R-APK-007 · The v2 index `APKINDEX.tar.gz`
 Priority: **P2** · Covers: PKG-APK-003
 
-Built (2026-12-17, package APK-1): [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go) writes the index member, the entries and the
+Built: [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go) writes the index member, the entries and the
 signature members, and reads an index for the remote in three steps: `Open`, `Verify`, `Decode` (R-APK-015, R-APK-016); an
-upstream's entry that does not read is left out, alone (Q-APK-8170). Built (2026-12-17, package APK-3): the generation from the rows ([dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go)) and the
+upstream's entry that does not read is left out, alone (Q-APK-8170). Built: the generation from the rows ([dirindex.go](../../../internal/formats/apk/dirindex/dirindex.go)) and the
 route; the description is always `<project>/<repository> <path>`, never the repository's own description (Q-APK-31).
 
 - **The index member** is a gzip of a tar of `DESCRIPTION` (`<project>/<repository> <path>`, cut to 160 bytes, Q-APK-31) and
@@ -394,14 +394,14 @@ Acceptance criteria:
 ### R-APK-009 · Index generation: the job, its delay, the recalculation
 Priority: **P2** · Covers: PKG-APK-004
 
-Built (2026-12-17, package APK-3) for the local class, on the shared frame of the index builds
+Built for the local class, on the shared frame of the index builds
 ([internal/formatdata/indexjob](../../../internal/formatdata/indexjob/frame.go), [repositories-and-proxy.md](../repositories-and-proxy.md)
 R-REPO-081): the job `apk-index` ([build.go](../../../internal/formatdata/apk/build.go), [index.go](../../../internal/formatdata/apk/index.go)),
 the table `apk_index_dirs` (migration 00300, Q-APK-30), the hooks that mark a directory ([hooks.go](../../../internal/formats/apk/hooks.go)),
 `apk.index_delay` and `apk.index_wait_max` ([configuration.md](../../developer/configuration.md)), the index state (R-API-090) whose unit is a
-directory, and the restore's fix-up `apk-index`. The withheld indexes after a restore (2026-12-22, package INDEX-WAIT):
+directory, and the restore's fix-up `apk-index`. The withheld indexes after a restore (2026-12-22):
 [servecheck.go](../../../internal/formats/apk/servecheck.go), unit `TestR_APK_009_AWithheldDirectoryServesNoIndex`, integration
-`TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed` (`apkvirtual`). A directory's size (2026-12-25, package SRF-APKROOTSUM-1):
+`TestR_APK_009_AfterARestoreNoIndexNamesAFileThatIsNotServed` (`apkvirtual`). A directory's size (2026-12-25):
 [dirindex/bounds.go](../../../internal/formats/apk/dirindex/bounds.go), [formatdata/apk/bounds.go](../../../internal/formatdata/apk/bounds.go),
 migration 00363.
 
@@ -458,9 +458,9 @@ Acceptance criteria:
 ### R-APK-010 · The repository's signing key
 Priority: **P2** · Covers: PKG-APK-006, PKG-APK-008
 
-Built (2026-12-17, package APK-3): the key kind `rsa` of the platform's custody ([rsa.go](../../../internal/repokeys/rsa.go),
+Built: the key kind `rsa` of the platform's custody ([rsa.go](../../../internal/repokeys/rsa.go),
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-080, Q-REPO-658), declared by the format with co-signing
-([format.go](../../../internal/formats/apk/format.go)). A virtual repository's key signs its merged indexes (R-APK-018, package APK-5).
+([format.go](../../../internal/formats/apk/format.go)). A virtual repository's key signs its merged indexes (R-APK-018).
 
 Every local and virtual repository has its own key, generated when the repository is created; there is no installation-wide key store to
 pick from (Q-APK-4). The key's custody (where the private key lives, sealed with the stored-secret key ring, R-ARCH-021; the states next,
@@ -489,7 +489,7 @@ Acceptance criteria:
 ### R-APK-011 · The public key file
 Priority: **P2** · Covers: PKG-APK-009
 
-Built (2026-12-17, packages APK-3, APK-4 and APK-5; the remote's code 2026-12-19, package SPEC-FOLLOW):
+Built (2026-12-17, packages APK-3, APK-4 and APK-5; the remote's code 2026-12-19):
 [handlers_keys.go](../../../internal/formats/apk/handlers_keys.go), the name by `RSAKeyName` ([rsa.go](../../../internal/repokeys/rsa.go)).
 
 - **The name** is `<repository key>-<the first 8 hex digits of the key id>.rsa.pub` (`alpine-local-1a2b3c4d.rsa.pub`), at most 81
@@ -515,7 +515,7 @@ Acceptance criteria:
 ### R-APK-012 · Key rotation: co-signed indexes
 Priority: **P2** · Covers: PKG-APK-006
 
-Built (2026-12-17, package APK-3): the format declares the rotation `co-sign`; every build signs with the custody's signers in their order
+Built: the format declares the rotation `co-sign`; every build signs with the custody's signers in their order
 ([build.go](../../../internal/formatdata/apk/build.go)), and a change of the keys raises every directory and builds at once (`KeysChanged`).
 
 apk has no channel through which a repository could hand clients a new key, so a new key reaches a client only when its file is copied
@@ -574,7 +574,7 @@ Acceptance criteria:
 ### R-APK-014 · Deleting a package
 Priority: **P2** · Covers: PKG-APK-012
 
-Built (2026-12-17, packages APK-2 and APK-3): [hooks.go](../../../internal/formats/apk/hooks.go) (`OnItemsRemoved` trashes or drops the
+Built: [hooks.go](../../../internal/formats/apk/hooks.go) (`OnItemsRemoved` trashes or drops the
 row and the version without a live file, `OnItemsRestored` brings the row back; both mark the directories, whose indexes drop and list
 the package again, R-APK-009).
 
@@ -594,7 +594,7 @@ Acceptance criteria:
 ### R-APK-015 · A remote passes Alpine's and OpenWrt's trees through
 Priority: **P2** · Covers: PKG-APK-011
 
-Built (2026-12-17, packages APK-4 and APK-9): [remote.go](../../../internal/formats/apk/remote.go) (the request,
+Built: [remote.go](../../../internal/formats/apk/remote.go) (the request,
 `PrepareFill`, `OnFill`, the package's lookup), [remote_fill.go](../../../internal/formats/apk/remote_fill.go) (the identity check and the
 commit), [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go) (the indexes and packages served), the rows of
 [00303_apk_remote.sql](../../../internal/meta/postgres/migrations/00303_apk_remote.sql) through
@@ -694,7 +694,7 @@ Acceptance criteria:
 ### R-APK-016 · Remote: the upstream keys
 Priority: **P2** · Covers: PKG-APK-011
 
-Built (2026-12-17, package APK-4): [settings.schema.json](../../../internal/formats/apk/settings.schema.json),
+Built: [settings.schema.json](../../../internal/formats/apk/settings.schema.json),
 [keys.go](../../../internal/formats/apk/adb/keys.go) (`ParsePublicKeys`), [validate_apk.go](../../../internal/repository/validate_apk.go)
 (the checks on save and `apk.upstreamKeyList`), `verifiedIndex` of [remote.go](../../../internal/formats/apk/remote.go) and `currentKeys`
 of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go).
@@ -748,7 +748,7 @@ Built: `TestR_APK_016_TheUpstreamKeysAreCheckedOnSave` (`adb`), `TestR_APK_016_A
 ### R-APK-017 · Remote: presets, the connection test, the probe, the mirror
 Priority: **P2** · Covers: PKG-APK-011
 
-Built (2026-12-17, packages APK-4 and APK-9): [presets.go](../../../internal/formats/apk/presets.go) and the
+Built: [presets.go](../../../internal/formats/apk/presets.go) and the
 leaves [alpinekeys](../../../internal/formats/apk/alpinekeys/alpinekeys.go) and [openwrtkeys](../../../internal/formats/apk/openwrtkeys/openwrtkeys.go), [remote_probe.go](../../../internal/formats/apk/remote_probe.go)
 (the stage Signature), [probe_directories.go](../../../internal/formats/apk/probe_directories.go) (the stage Directories), [catalogue.go](../../../internal/formats/apk/catalogue.go), [mirror.go](../../../internal/formats/apk/mirror.go).
 
@@ -826,7 +826,7 @@ in `TestR_CONDA_016_TheCatalogueAsksOnceForAStaleCopyBesideARefusedFolder` (unit
 ### R-APK-018 · Virtual: merged and re-signed indexes
 Priority: **P2** · Covers: PKG-APK-007
 
-Built (2026-12-17, package APK-5): [virtual.go](../../../internal/formats/apk/virtual.go) (the plan, the members' files, the kept merge, the
+Built: [virtual.go](../../../internal/formats/apk/virtual.go) (the plan, the members' files, the kept merge, the
 answer), [merge.go](../../../internal/formats/apk/merge.go) (the winners, the files written or signed again), `Resign` of
 [apkindex](../../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../../internal/formats/apk/adb/write.go). OpenWrt's
 `packages.adb` through a virtual repository is merged by the same code, as a family of its own (`TestR_APK_018_AnOpenWrtFeedIsMergedAlone`,
@@ -908,7 +908,7 @@ Acceptance criteria:
 ### R-APK-019 · Virtual: packages, claims and the deploy target
 Priority: **P2** · Covers: PKG-APK-007
 
-Built (2026-12-17, package APK-5): `serveVirtualPackage` of [virtual.go](../../../internal/formats/apk/virtual.go), the shadowing check's
+Built: `serveVirtualPackage` of [virtual.go](../../../internal/formats/apk/virtual.go), the shadowing check's
 `ServesName` of [remote_names.go](../../../internal/formats/apk/remote_names.go).
 
 - **A package** `<path>/<arch>/<file>` is served from the member whose entry the merge of its directory kept (R-APK-018), so its identity
@@ -987,7 +987,7 @@ Acceptance criteria:
 ### R-APK-020 · The clients
 Priority: **P2** · Covers: PKG-APK-001
 
-Built (2026-12-18, package APK-10): the e2e set `apk` ([apk_clients_test.go](../../../test/e2e/apk_clients_test.go), the client images of
+Built: the e2e set `apk` ([apk_clients_test.go](../../../test/e2e/apk_clients_test.go), the client images of
 [test/e2e/apkclients](../../../test/e2e/apkclients), [deploy/dev/apk-clients.yaml](../../../deploy/dev/apk-clients.yaml), the stub's process
 [test/apkstub/cmd/apkstub](../../../test/apkstub/cmd/apkstub/main.go)). Tests: `TestR_APK_020_ApkClients`, `TestR_APK_020_FiveClientCases`
 (e2e). Every row below was run against Quader on 2026-12-18 [V]; the images are the official ones, OpenWrt's of the node's architecture
@@ -1006,8 +1006,8 @@ Built (2026-12-18, package APK-10): the e2e set `apk` ([apk_clients_test.go](../
 ### R-APK-021 · Setup snippets and guide
 Priority: **P2** · Covers: PKG-APK-013
 
-Built (2026-12-17, package APK-8): [setup.go](../../../internal/formats/apk/setup.go) (the clients and their templates),
-[setup_dirs.go](../../../internal/formats/apk/setup_dirs.go) (the directories the lines name, 2026-12-28, package GAP-78),
+Built: [setup.go](../../../internal/formats/apk/setup.go) (the clients and their templates),
+[setup_dirs.go](../../../internal/formats/apk/setup_dirs.go) (the directories the lines name, 2026-12-28),
 [guide.go](../../../internal/formats/apk/guide.go) and [guide/](../../../internal/formats/apk/guide/) (the guide). Tests:
 `TestR_APK_021_TheSnippetsOfEveryClassAndClient`, `TestR_APK_021_TheLinesNameTheDirectoriesOfTheRepository` and
 `TestR_APK_021_ASetupNamesTheDirectoriesOfReadableMembersOnly` (unit), a subtest each of the integration tests of the local and the virtual
@@ -1082,7 +1082,7 @@ Acceptance criteria:
 ### R-APK-022 · The screens of an apk repository
 Priority: **P2** · Covers: PKG-APK-005
 
-Built (2026-12-17, package APK-8): `Describe` and `Find` of [view.go](../../../internal/formats/apk/view.go) over the rows
+Built: `Describe` and `Find` of [view.go](../../../internal/formats/apk/view.go) over the rows
 (`ApkViewRows`, `ApkFindVersions`), [apk-facts.ts](../../../web/src/app/views/packages/apk-facts.ts) (the facts, the relations, each file's
 checksums), the key panel's kind `rsa` ([repository-signing-keys.ts](../../../web/src/app/features/repositories/repository-signing-keys.ts),
 Q-UI-2365, Q-API-610), the index panel's directories with their package counts
@@ -1131,7 +1131,7 @@ By the owner's "simple by default" (R-UI-067):
 ### R-APK-11560 · The scripts a package runs as root are named on its version's page and shown as text
 Priority: **P1** · Covers: quader-only
 
-Built (2026-12-31, package SRF-INSTALLSCRIPTS-4): [apkfile/scripts.go](../../../internal/formats/apk/apkfile/scripts.go) (the names, the
+Built: [apkfile/scripts.go](../../../internal/formats/apk/apkfile/scripts.go) (the names, the
 order, what does not fit together), `readControl` of [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go) and `scripts` of
 [adb/decode.go](../../../internal/formats/apk/adb/decode.go) (the two readers), [scripts.go](../../../internal/formats/apk/scripts.go) (the
 files' labels), Alpine's words in [script-words.ts](../../../web/src/app/views/packages/script-words.ts). The text's rules, the rows, the
@@ -1181,12 +1181,11 @@ Acceptance criteria (unit unless another tier is named):
 ### R-APK-023 · Advisories from OSV's `Alpine`
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-18, package APK-6): [vuln.go](../../../internal/formats/apk/vuln.go) (the adapter),
+Built: [vuln.go](../../../internal/formats/apk/vuln.go) (the adapter),
 [advisorykey](../../../internal/formats/apk/advisorykey/advisorykey.go) (the key, the leaf both sides use),
 [keys_apk.go](../../../internal/vuln/evaluate/keys_apk.go) (`AlpineKeys`), [store/apk.go](../../../internal/vuln/store/apk.go) and
 [vuln_apk.sql](../../../internal/meta/postgres/queries/vuln_apk.sql) (the reads), the report's `no_release` of apk
-([release.go](../../../internal/vuln/report/release.go)), migration 00307 (an index row's origin, Q-APK-66). Extended (2026-12-26, package
-GAP-21a): a directory names a release only where Alpine's data has an entry of its branch (Q-APK-11840).
+([release.go](../../../internal/vuln/report/release.go)), migration 00307 (an index row's origin, Q-APK-66). Extended (2026-12-26): a directory names a release only where Alpine's data has an entry of its branch (Q-APK-11840).
 
 ```mermaid
 flowchart LR
@@ -1240,14 +1239,13 @@ Acceptance criteria:
 ### R-APK-024 · Signatures: a v2 package's signature, the indexes' keys, the gate
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-18, package APK-7): [signatures.go](../../../internal/formats/apk/signatures.go) (the declaration, `Detect`, `Gate`,
+Built: [signatures.go](../../../internal/formats/apk/signatures.go) (the declaration, `Detect`, `Gate`,
 `AttestationSubjects`), the scheme [apkrsa](../../../internal/signatures/scheme/apkrsa/apkrsa.go)
 ([Q-SIG-512](../signatures.md#q-sig-512--an-apk-packages-signature-is-checked-over-its-control-member-with-the-data-held-to-its-datahash)),
 the anchor `alpine-keys` of [release.go](../../../internal/signatures/shipped/release.go)
 ([Q-SIG-513](../signatures.md#q-sig-513--a-public-key-anchor-holds-up-to-32-keys)), the sentence of
 [signature-report.html](../../../web/src/app/views/signatures/signature-report.html). Gap:
-[H-4025](#h-4025--a-v2-package-is-held-to-a-sha-1-identity). Built (2026-12-18, package
-SIG-UK): a remote's `apk.upstreamKeys` among the keys of the check (`SignatureUpstreamKeys` of
+[H-4025](#h-4025--a-v2-package-is-held-to-a-sha-1-identity). Built: a remote's `apk.upstreamKeys` among the keys of the check (`SignatureUpstreamKeys` of
 [signature_trust.sql](../../../internal/meta/postgres/queries/signature_trust.sql), `pemKeys` of
 [settings_keys.go](../../../internal/signatures/store/settings_keys.go)); integration
 `TestR_SIG_006_ARemotesUpstreamKeysCheckOnlyItsOwnPackagesSignatures`.
@@ -1278,7 +1276,7 @@ Acceptance criteria:
 ### R-APK-025 · Exposure, cleanup, quotas, malware, the Bastion
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package APK-2; the cut 2026-12-18, package APK-EP): [exposure.go](../../../internal/formats/apk/exposure.go) (the
+Built (2026-12-17, package APK-2; the cut 2026-12-18): [exposure.go](../../../internal/formats/apk/exposure.go) (the
 dimensions, the ranges of apk's order), [exposed.go](../../../internal/formats/apk/exposed.go) (a local's cut, its key and its date),
 the view as a member's filter in [virtual.go](../../../internal/formats/apk/virtual.go). Cleanup, quotas, the malware gate and the
 Bastion's facts are the platform's and hold for the format through its descriptor (R-MAL-016's row). The advisories are APK-6's
@@ -1484,7 +1482,7 @@ an RSA-4096 `RSA256` and v3 signature are accepted by apk 2.14.13, 3.0.12 and Op
 
 **Choice:** (a). **Applied in the spec:** R-APK-007, R-APK-008, R-APK-010.
 
-**Weighed again on 2026-12-25 (SR-121)** against the rule that Quader signs with RSA only where the ecosystem forces it: it does here. The
+**Weighed again on 2026-12-25** against the rule that Quader signs with RSA only where the ecosystem forces it: it does here. The
 v2 index puts an RSA key into every Alpine repository, so (c) would not take RSA out of the repository; it would give the administrator two
 keys and two rotations and the client two key files. One key signs both indexes
 ([H-5062](../../security/repository-signing-keys.md#h-5062--an-alpine-repositorys-v3-index-is-signed-with-its-rsa-key)).
@@ -1762,7 +1760,7 @@ Context: Alpine's v3.25 index uses only the 17 letters of R-APK-007 [V-live]; an
 | (b) Unknown letters refused | Strict | A remote stops at the first new field |
 | (c) Unknown letters kept | Nothing lost | Nothing reads them |
 
-**Choice:** (a). **Applied in the spec:** R-APK-007. *Amended on 2026-12-23 (package SRF-APKIDX-1): the letters of a list, `D:`, `p:` and
+**Choice:** (a). **Applied in the spec:** R-APK-007. *Amended on 2026-12-23: the letters of a list, `D:`, `p:` and
 `i:`, may stand on several lines, which are one list.* Alpine's v3.25 `community/x86_64` splits a list of more than 32 KiB that way (`p:` of
 `ocaml-compiler-libs` on two lines, of `rocq` on three), and apk 3.0.12 lists all 532 and 1,184 provides of the two [V-docker]. Until then a
 remote refused that whole index.
@@ -1924,7 +1922,7 @@ downloads only and removes it from every answer Quader computes (R-ARCH-007).
 
 ### Q-APK-36 · A fetched package gets its row and its version as an upload's
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: the view, the version list and the exposure read `apk_packages` and the package's versions (R-APK-022, Q-APK-25); a remote's
 own rows are per index entry.
@@ -1939,7 +1937,7 @@ a package an upload would refuse for its entry holds what names the file.
 
 ### Q-APK-37 · A change of the keys verifies the stored indexes again
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: R-APK-016 asked that a change of `apk.upstreamKeys` expire every stored index. The shared cache has no hook of a settings change,
 and a key added beside the old ones should not cost a fetch.
@@ -1953,7 +1951,7 @@ and a key added beside the old ones should not cost a fetch.
 
 ### Q-APK-38 · A package no row names makes the remote read its directory's indexes
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: apk reads the index before a package, but a client with a stale index, or a probe, asks for a package the remote has no row of.
 
@@ -1966,7 +1964,7 @@ Context: apk reads the index before a package, but a client with a stale index, 
 
 ### Q-APK-39 · The upstream keys take RSA and ECDSA P-256 from the start
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: R-APK-016 named ECDSA P-256 or P-384; Q-APK-23 verifies RSA and P-256 only; the plan had ECDSA join with OpenWrt (APK-9).
 
@@ -1979,7 +1977,7 @@ Context: R-APK-016 named ECDSA P-256 or P-384; Q-APK-23 verifies RSA and P-256 o
 
 ### Q-APK-40 · A remote serves no key files
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -1990,7 +1988,7 @@ Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — s
 
 ### Q-APK-41 · A mirror reads the directories `apk.mirror.directories` names
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: an apk tree lists neither its directories nor its changes; include patterns name packages, not directories (R-REPO-050).
 
@@ -2005,7 +2003,7 @@ Context: an apk tree lists neither its directories nor its changes; include patt
 
 ### Q-APK-42 · An index that does not parse answers `upstream_error`
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -2017,7 +2015,7 @@ for a verified index of which no entry reads (Q-APK-8170). An index no key verif
 
 ### Q-APK-43 · The upstream catalogue reads the stored indexes
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: the format contract asks every remote with package names for a catalogue (remote-curation.md R-CUR-007); the plan named none.
 An apk upstream has no search and no package documents.
@@ -2033,7 +2031,7 @@ The hint `apkIndex` is an addition to the format contract: [ADR-697](../../decis
 
 ### Q-APK-44 · The connection test reads the probe's index within bounds of its own
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: a test runs while an administrator waits for it; a fill reads up to `MaxDocumentBytes` (64 MiB) and 64 MiB uncompressed (R-APK-015).
 
@@ -2048,7 +2046,7 @@ Context: a test runs while an administrator waits for it; a fill reads up to `Ma
 
 ### Q-APK-45 · A virtual merges on a request and keeps the merge in the replica's rendition cache, keyed by its inputs
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: R-APK-018 named a generated item keyed by its inputs, built by the platform's frame. The shared frame of the index builds
 (`indexjob`) builds a local's directories from its rows; a remote member's index changes when a request after its period fetches it, which
@@ -2064,7 +2062,7 @@ no job is told of, and what a member contributes depends on the caller (R-AUTHZ-
 
 ### Q-APK-46 · One member per name and version across both index files
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: a package file's path names its name and version, not the index a client read it from.
 
@@ -2077,7 +2075,7 @@ Context: a package file's path names its name and version, not the index a clien
 
 ### Q-APK-47 · A merged index is dated when it is made, a second after the previous one it replaced
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: apk asks with `If-Modified-Since` in whole seconds (Q-APK-33); a merge changes when a member's file, a claim, a pin rule, a pattern,
 a delivery rule or a key changes, and only the first of these has a time of its own.
@@ -2093,7 +2091,7 @@ database's, not the replica's. **Applied in the spec:** R-APK-018.
 
 ### Q-APK-48 · A virtual repository serves no `.adb.asc`
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -2104,7 +2102,7 @@ Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — s
 
 ### Q-APK-49 · For a caller who may not fill a remote member, its part lists what it stored
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: a caller without the right to fill a remote reads it from its cache alone (R-AUTHZ-008).
 
@@ -2117,7 +2115,7 @@ Context: a caller without the right to fill a remote reads it from its cache alo
 
 ### Q-APK-50 · The shadowing check of a first publish reads what a remote member stored
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: the check of R-REPO-048 asks a remote member whether it serves a name, through a package document or, where the format has
 none, its `NameServer`. apk has neither a document per package nor a list of a tree's directories. Without a `NameServer` the platform
@@ -2134,7 +2132,7 @@ member answered `503 shadow_check_unavailable` (found by `apkvirtual`).
 
 ### Q-APK-51 · A remote holds a fetched package to its file name and its index, not to its directory's name
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-9) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: a remote held a fetched package's architecture to its directory's last name, as an upload is (R-APK-013). OpenWrt's directories
 end in a feed (`base`), `packages` or a kernel's `kmods/<version>` [V-live], so every OpenWrt package was refused with
@@ -2150,7 +2148,7 @@ end in a feed (`base`), `packages` or a kernel's `kmods/<version>` [V-live], so 
 
 ### Q-APK-52 · A package no row names is looked up in `packages.adb` third
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-9) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: OpenWrt's feeds have one index, `packages.adb`; `APKINDEX.tar.gz` and `Packages.adb` answer `404` there [V-live]. A client reads
 the index before its packages, so the lookup of Q-APK-38 runs for a package asked first or for one newer than the stored index.
@@ -2165,7 +2163,7 @@ the index before its packages, so the lookup of Q-APK-38 runs for a package aske
 
 ### Q-APK-53 · The preset `openwrt` probes a release's index
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-9) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: the format's probe `latest-stable/main/x86_64/APKINDEX.tar.gz` is Alpine's; OpenWrt answers it `404`. A preset may name its own
 probe (R-REPO-062).
@@ -2179,7 +2177,7 @@ probe (R-REPO-062).
 
 ### Q-APK-56 · An origin is a keyword of the search, a description a text
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: the search of the screens (R-API-029) asks a format for the versions a keyword or a text finds beyond their names. An apk package
 names its source package (`origin`) and a one-line description (R-APK-003); both are columns of `apk_packages`.
@@ -2194,7 +2192,7 @@ names its source package (`origin`) and a one-line description (R-APK-003); both
 
 ### Q-APK-57 · The version page shows the relations as written, with no "Used by" and no version line
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: an apk dependency names a package, a shared object (`so:libssl.so.3`) or a command (`cmd:jq`), with an optional constraint, or
 a conflict (`!name`); any package of any repository may provide a shared object or a command. An apk version's leading numbers are the
@@ -2210,7 +2208,7 @@ upstream's free text (`tzdata-2024a-r0`, a date), as Debian's are.
 
 ### Q-APK-58 · apk's mark is Quader's own box with a lower-case `a`
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: a format whose owner's logo is not cleared shows Quader's own icon, a box with the format's letter (Q-UI-225). No permission for
 Alpine Linux's or OpenWrt's logo is recorded and neither lies in `web/public/formats/`; Ansible's icon shows `A`.
@@ -2225,7 +2223,7 @@ Alpine Linux's or OpenWrt's logo is recorded and neither lies in `web/public/for
 
 ### Q-APK-59 · The setup names the host's release, not the repository's directories
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: a repository line names the directory above the architecture directories (`<repo>v3.25/main`). The setup's data names the
 repository, not the directories it holds (`formats.SetupData`, R-API-030 [V]).
@@ -2240,7 +2238,7 @@ repository, not the directories it holds (`formats.SetupData`, R-API-030 [V]).
 
 ### Q-APK-60 · The token stays out of files others read and off the upload's command line
 
-Status: **Decided by the development agent** on 2026-12-17 (package APK-8) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: a process's arguments are readable by every user of the host (`/proc/<pid>/cmdline`); `/etc/apk/repositories` is mode 0644.
 
@@ -2254,7 +2252,7 @@ wget takes [V-docker], OpenWrt's in the URL as `uclient-fetch` takes it; whether
 
 ### Q-APK-61 · The official images unchanged, OpenWrt's of the node's architecture
 
-Status: **Decided by the development agent** on 2026-12-18 (package APK-10) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
 
 Context: OpenWrt publishes `openwrt/rootfs` per target: `x86-64-25.12.6` is `linux/amd64`, `armsr-armv8-25.12.6` declares
 `linux/aarch64_generic` and runs on arm64 [V-docker]. CI's kind nodes are amd64, a developer's may be arm64. Alpine's images are multi-platform.
@@ -2269,7 +2267,7 @@ Context: OpenWrt publishes `openwrt/rootfs` per target: `x86-64-25.12.6` is `lin
 
 ### Q-APK-62 · The OpenWrt case publishes a package made by `apk mkpkg`
 
-Status: **Decided by the development agent** on 2026-12-18 (package APK-10) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
 
 Context: case 5 installs an unsigned v3 package from the local repository. OpenWrt's apk 3.0.5 has no `mkpkg` [V-docker]; the committed
 `464xlat-13.apk` is `x86_64` and depends on packages the set does not serve.
@@ -2283,7 +2281,7 @@ Context: case 5 installs an unsigned v3 package from the local repository. OpenW
 
 ### Q-APK-65 · One ecosystem `Alpine`, the branch in the key; OpenWrt's remotes in none
 
-Status: **Decided by the development agent** on 2026-12-18 (package APK-6) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
 
 Context: OSV exports Alpine's records in one archive, `Alpine/all.zip`, every entry of a branch `Alpine:v3.2` to `Alpine:v3.25`, and has
 stopped exporting the prefixed ecosystems (`docs/data.md` of osv.dev, read 2026-12-18) [V-live]. A repository of Alpine's tree holds
@@ -2303,7 +2301,7 @@ is matched as one of the whole tree (Q-APK-11 named the path alone).
 
 ### Q-APK-66 · A remote miss reads the origin from the upstream index's rows
 
-Status: **Decided by the development agent** on 2026-12-18 (package APK-6) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
 
 Context: the check of a remote miss keys the version before it is fetched (R-VULN-015); Alpine's advisories name the source package, and a
 subpackage's name is not its origin (`libcrypto3` of `openssl`). `apk_remote_entries` kept the name, version and identity, not the
@@ -2318,7 +2316,7 @@ origin, which the index lists (`o:`).
 
 ### Q-APK-74 · An endpoint's indexes are cut at the request and signed through the data port
 
-Status: **Decided by the development agent** on 2026-12-18 (package APK-EP) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `serveExposedIndex`, `cutLocal` and `exposedKey` of [exposed.go](../../../internal/formats/apk/exposed.go), the cut
 kept through the rendition cache's `Load` ([architecture.md](../architecture.md) Q-ARCH-1360), the view as a member's filter (`keep`) in
 [virtual.go](../../../internal/formats/apk/virtual.go). Tests: `TestR_APK_025_AnEndpointWithRulesServesTheIndexesCutToWhatItExposes`
@@ -2348,7 +2346,7 @@ R-APK-025, H-4192; [endpoints.md](../endpoints.md) R-EP-018.
 
 ### Q-APK-75 · A remote is exposed whole or not at all
 
-Status: **Decided by the development agent** on 2026-12-18 (package APK-EP) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `Dimensions().Whole` of [exposure.go](../../../internal/formats/apk/exposure.go), the platform's `validateWhole`
 ([endpoints.md](../endpoints.md) Q-EP-115). Tests: the remote case of `TestR_APK_025_AnEndpointWithRulesServesTheIndexesCutToWhatItExposes`
 (unit).
@@ -2366,7 +2364,7 @@ Context: a remote passes its upstream's indexes, signed by keys Alpine's and Ope
 
 ### Q-APK-76 · Rules narrow versions and ranges in apk's order
 
-Status: **Decided by the development agent** on 2026-12-18 (package APK-EP) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Supersedes Q-APK-29. Built: `Dimensions` and `parseRange` of [exposure.go](../../../internal/formats/apk/exposure.go), the cut's
 view `exposedKeep` of [exposed.go](../../../internal/formats/apk/exposed.go). Tests: `TestR_APK_025_TheRangeOfARuleIsApksOrder` (unit),
 the conformance fixture's `Exposure` (kit checks 29 and 35).
@@ -2384,7 +2382,7 @@ the decision point, so the versions dimension costs nothing more than the cut al
 
 ### Q-APK-77 · The catalogue lists directories as its levels
 
-Status: **Decided by the development agent** on 2026-12-19 (package LOOKUP-ROOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects. Revises Q-APK-43's "no levels". Built: `openwrtDirs` of [presets.go](../../../internal/formats/apk/presets.go), `namedDirs` and `indexDirs` of
 [read_index.go](../../../internal/formats/apk/read_index.go), `Children` of [catalogue.go](../../../internal/formats/apk/catalogue.go),
 the query `ApkRemoteDirs`. Test: `TestR_CUR_007_AnApkMissNamesTheNextDirectoryNotRead`.
@@ -2403,7 +2401,7 @@ same directories (Q-APK-8190). What counts as a directory: Q-APK-8260. **Applied
 
 ### Q-APK-78 · A remote holds every package to its index whatever the checksum policy
 
-Status: **Decided by the development agent** on 2026-12-19 (package ANNOUNCE-DIGESTS) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until
 the owner objects. Built: the facts of `remoteFacts` in [remote.go](../../../internal/formats/apk/remote.go). Tests:
 `TestR_APK_015_NoChecksumPolicyButTheDefaultApplies` (unit), the kit's check 28
 ([architecture.md](../architecture.md#q-arch-1389--check-28-holds-a-format-that-admits-require-to-a-sha-256-for-each-planned-file)
@@ -2429,7 +2427,7 @@ read of the index after its period stores the new one. **Applied in the spec:** 
 
 ### Q-APK-79 · Indexes withheld after a restore answer 503, on which apk keeps its copy
 
-Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `ServeCheck` of [servecheck.go](../../../internal/formats/apk/servecheck.go) over
 [Q-ARCH-1534](../architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index). R-APK-009.
 
@@ -2453,7 +2451,7 @@ asks once, ignores `Retry-After` and prints no body.
 
 ### Q-APK-80 · A virtual repository refuses the merge of a directory a local member has withheld
 
-Status: **Decided by the development agent on 2026-12-22** (package INDEX-WAIT) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. **Built:** `handleVirtualIndex` of [virtual.go](../../../internal/formats/apk/virtual.go). R-APK-009, R-APK-018.
 
 Context: a virtual repository stores no index and merges its members' files on the request, so nothing of its own can be withheld.
@@ -2468,7 +2466,7 @@ Context: a virtual repository stores no index and merges its members' files on t
 
 ### Q-APK-81 · An upstream's index is verified before an entry of it is read
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-APKIDX-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `openIndex` and `decode` of [merge.go](../../../internal/formats/apk/merge.go), `verifiedIndex` of
 [remote.go](../../../internal/formats/apk/remote.go). R-APK-015, R-APK-016, R-APK-018.
 
@@ -2494,7 +2492,7 @@ of the keys now costs the first step alone. A local repository's own indexes, wh
 
 ### Q-APK-82 · What an index decodes to has a budget of 256 MiB, and an identity or a commit at most 64 bytes
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-APKIDX-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** [budget.go](../../../internal/formats/apk/apkfile/budget.go). R-APK-004, R-APK-015.
 
 Context: the size of a file says little about what it decodes to. A v3 index can name one value many times and declare a list longer than
@@ -2514,7 +2512,7 @@ commit of Alpine's and OpenWrt's indexes has 20 or 32. A decode past the budget 
 
 ### Q-APK-83 · What an index decodes to stays charged while its entries are used
 
-Status: **Decided by the development agent on 2026-12-23** (package SRF-APKIDX-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. **Built:** `PrepareFill` of [remote.go](../../../internal/formats/apk/remote.go), `render` of
 [virtual.go](../../../internal/formats/apk/virtual.go), `cutLocal` of [exposed.go](../../../internal/formats/apk/exposed.go). R-APK-015.
 
@@ -2530,7 +2528,7 @@ merge of a virtual repository and the cut of an endpoint went on to use the entr
 
 ### Q-APK-84 · An index whose `pkgname-spec` leaves its directory is refused
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-APKSPEC-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. **Built:** `checkPkgnameSpec` of [pkgname_spec.go](../../../internal/formats/apk/pkgname_spec.go), called by `decode` of
 [merge.go](../../../internal/formats/apk/merge.go), which every index passes before it is stored, merged or signed. R-APK-015, R-APK-018.
 
@@ -2553,7 +2551,7 @@ and edge's `testing`, both generations, and seven of OpenWrt 25.12.6, its preset
 
 ### Q-APK-120 · A package's descriptive text is cleaned where the package is read, a relation that is no text refuses it
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-ROWTEXT-1, SR-125) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. **Built:** `storable` of [upload.go](../../../internal/formats/apk/upload.go), called by `readPackage`, the one
 reader of an upload and of a remote's fill; for RPM `row` of [upload.go](../../../internal/formats/rpm/upload.go). R-APK-003, R-APK-004,
 R-RPM-005.
@@ -2578,7 +2576,7 @@ could not store.
 
 ### Q-APK-1590 · A local directory lists no more than Quader's readers take of one directory's index
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-APKROOTSUM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. **Built:** `Bounds`, `Entry` and `EntryFits` of [dirindex/bounds.go](../../../internal/formats/apk/dirindex/bounds.go),
 `EntrySize` of [apkindex](../../../internal/formats/apk/apkindex/apkindex.go) and [adb](../../../internal/formats/apk/adb/write.go), `check` and
 `publish` of [upload.go](../../../internal/formats/apk/upload.go). R-APK-009, R-APK-013, R-APK-014.
@@ -2611,7 +2609,7 @@ rule.
 
 ### Q-APK-1591 · The sums of a directory are written in the pre-commit step, a removal recounts
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-APKROOTSUM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. **Built:** `DirTakes`, `DirGains`, `DirsLose` and `count` of
 [formatdata/apk/bounds.go](../../../internal/formatdata/apk/bounds.go), `ApkAddToDirs` and `ApkRecountDirs`. R-APK-009.
 
@@ -2627,7 +2625,7 @@ write overtakes between the two ends whole with the `409` and can be repeated.
 
 ### Q-APK-1592 · Quader reads an index it wrote itself by its sizes, not by its compression ratio
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-APKROOTSUM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. **Built:** `readOwn` and `ownUnreadable` of [merge.go](../../../internal/formats/apk/merge.go). R-APK-018, R-APK-025.
 **Amended on 2026-12-26** by [Q-APK-16630](#q-apk-16630--an-index-is-read-by-its-sizes-whoever-wrote-it): an upstream's index has no ratio either.
 
@@ -2641,7 +2639,7 @@ the owner objects. **Built:** `readOwn` and `ownUnreadable` of [merge.go](../../
 
 ### Q-APK-1593 · A build reads one directory at a time
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-APKROOTSUM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. **Built:** `due` and `read` of [build.go](../../../internal/formatdata/apk/build.go). R-APK-009.
 
 | Option | For | Against |
@@ -2655,7 +2653,7 @@ names, so a change of the keys in between is built again.
 
 ### Q-APK-4660 · A long list stands on several lines of a v2 index, any other line above 127 KiB is refused at the upload
 
-Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-APK-1, SRF-APKLINE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. **Built:** `writeEntry` and `LongLine` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go), `LinesFit` of
 [dirindex/bounds.go](../../../internal/formats/apk/dirindex/bounds.go), `mergeFile` of [merge.go](../../../internal/formats/apk/merge.go). R-APK-007,
 R-APK-013, R-APK-018. Closes H-4937.
@@ -2677,7 +2675,7 @@ is written byte for byte as Alpine writes it, and none is refused; the longest l
 
 ### Q-APK-4661 · A merged `Packages.adb` past its format's bound is refused alone
 
-Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-APK-1, SRF-APKV3MERGE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. **Built:** `mergeDirectory` and `mergeTooLarge` of [merge.go](../../../internal/formats/apk/merge.go), `ErrTooLarge` of
 [adb/write.go](../../../internal/formats/apk/adb/write.go), `handleVirtualIndex` and `pack` of
 [virtual.go](../../../internal/formats/apk/virtual.go). R-APK-018. Amends H-5081.
@@ -2697,7 +2695,7 @@ takes 12.7 MB of it.
 
 ### Q-APK-4662 · The reader of `APKINDEX.tar.gz` holds the rules of the shared tar reader
 
-Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-APK-1, SRF-APKTAR-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. **Built:** `Open` and `Decode` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go), `Padding` of
 [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go). R-APK-003, R-APK-007, R-APK-015.
 
@@ -2724,7 +2722,7 @@ are read as before. The signature and the control part of a package are held to 
 
 ### Q-APK-4663 · The names in a v2 package's data member are not checked
 
-Status: **Decided by the development agent on 2026-12-25** (package BUNDLE-APK-1, SRF-APKDIGEST-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. **Built:** `dataDigest` of [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go), unchanged. R-APK-003. Opens
 H-5091.
 
@@ -2741,7 +2739,7 @@ stands later, or whose name an extension header gives, is not seen.
 
 ### Q-APK-8170 · An entry of an upstream's index that does not read costs only itself
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-51a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `Skipped` of [skipped.go](../../../internal/formats/apk/apkfile/skipped.go), `Decode` of
 [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go) and [decode.go](../../../internal/formats/apk/adb/decode.go), `mergeFile` of
 [merge.go](../../../internal/formats/apk/merge.go). R-APK-007, R-APK-008, R-APK-015, R-APK-018. Supersedes Q-APK-20.
@@ -2771,7 +2769,7 @@ not read is served from the next member that lists it.
 
 ### Q-APK-8190 · A name's first publish has the directories the remote names and its own read
 
-Status: **Decided by the development agent on 2026-12-29** (package SRF-APKSHADOWDIR-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until
 the owner objects. **Built:** `checkedDirs` of [remote_names.go](../../../internal/formats/apk/remote_names.go), `namedDirsOf` of
 [read_index.go](../../../internal/formats/apk/read_index.go). Tests: `TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead` (unit), the
 subtest of a first upload in `apkvirtual`.
@@ -2800,7 +2798,7 @@ and stay as the preset names them.
 
 ### Q-APK-8260 · A directory a remote names has one to seven segments, for the mirror, the lookup and the comparison alike
 
-Status: **Decided by the development agent on 2026-12-29** (package SRF-APKSHADOWDIR-2) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-29** — selected from the options below; it stands until
 the owner objects. **Built:** `indexDir`, `IndexLevel` and `namedDirsOf` of [read_index.go](../../../internal/formats/apk/read_index.go).
 Tests: `TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory`, `TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead` (unit).
 
@@ -2822,7 +2820,7 @@ list of named directories, `apk.directories` and `apk.mirror.directories` hold t
 
 ### Q-APK-11840 · A directory names a release only where Alpine's data has an entry of its branch
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-21a) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `Released` of [advisorykey.go](../../../internal/formats/apk/advisorykey/advisorykey.go), `apkBranches` of
 [release.go](../../../internal/vuln/report/release.go), `ReleasesWithEntries` of [api.go](../../../internal/vuln/store/api.go) with the
 statement `VulnReleasesWithEntries` of [vuln_api.sql](../../../internal/meta/postgres/queries/vuln_api.sql). R-APK-023, R-VULN-039, R-VULN-021.
@@ -2848,7 +2846,7 @@ for apk names both cases. A repository counts as not covered, by `no_release`, w
 
 ### Q-APK-11880 · A package whose index row names no origin is judged by its stored file before the first byte
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-21c) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `alpineMiss` of [keys_apk.go](../../../internal/vuln/evaluate/keys_apk.go) (`Provisional`), `GateMiss` of
 [enforce.go](../../../internal/vuln/enforce/enforce.go), `artifact` of [artifact.go](../../../internal/proxy/artifact.go), which holds the
 fill.
@@ -2869,7 +2867,7 @@ with nothing and holds nothing. **Applied in the spec:** R-APK-023, [vulnerabili
 
 ### Q-APK-16630 · An index is read by its sizes, whoever wrote it
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-APKREMOTERATIO-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `Open` and `bounded` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go), `OpenIndex` of
 [decode.go](../../../internal/formats/apk/adb/decode.go), `ReadLimits` of [dirindex/bounds.go](../../../internal/formats/apk/dirindex/bounds.go),
 `readFrame` of [merge.go](../../../internal/formats/apk/merge.go). R-APK-015, R-APK-018. Amends Q-APK-1592.
@@ -2890,7 +2888,7 @@ none left out [V, copies of 2026-12-23].
 
 ### Q-APK-16631 · A fetched package an upload would refuse for its entry is served and marked, and its texts are not kept
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-APKFILLINFO-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built:** `entry` and `named` of [upload.go](../../../internal/formats/apk/upload.go), `recorded` and `fetched` of
 [remote_fill.go](../../../internal/formats/apk/remote_fill.go). R-APK-013, R-APK-015, R-APK-022, R-APK-023. Narrows Q-APK-36.
 
@@ -2914,7 +2912,7 @@ its row until it is fetched again.
 
 ### Q-APK-22660 · A v3 package's data are held to the file list of its ADB block
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-15) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `fileList` of [files.go](../../../internal/formats/apk/adb/files.go). R-APK-004.
 
 Context: a v3 package's identity is the SHA-256 of its ADB block, which lists the files with their hashes. The reader did not compare the
@@ -2931,7 +2929,7 @@ bytes, plus 4,096.
 
 ### Q-APK-22661 · A stored index the new keys do not verify is fetched again before the answer
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-15) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `indexAgain` of [handlers_remote.go](../../../internal/formats/apk/handlers_remote.go), `RemoteFetcher.MetadataSince`
 ([ADR-925](../../decisions.md#adr-925--a-format-asks-for-a-document-the-upstream-was-asked-for-after-a-given-time)). R-APK-016, R-APK-018. Completes Q-APK-37.
 
@@ -2950,7 +2948,7 @@ upstream. An answer the keys refuse is not stored and is asked for again as any 
 
 ### Q-APK-29940 · A remote member fetches its index only for a caller who may read the index
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-63) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. **Built:** `packageMember` and `vmember.fetches` of [virtual.go](../../../internal/formats/apk/virtual.go). R-APK-019, R-AUTHZ-008.
 
 Context: a package file of a virtual repository is served from the member whose index entry the merge keeps. A caller whose grants name
@@ -2968,7 +2966,7 @@ is about what is fetched: the answer is the virtual repository's own `404`, and 
 
 ### Q-APK-37450 · The setup's lines name the directories the repository holds, a release by the host's
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-78) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** [setup_dirs.go](../../../internal/formats/apk/setup_dirs.go), the templates of
 [setup.go](../../../internal/formats/apk/setup.go), `setupUnits` of [setup_facts.go](../../../internal/api/v1/setup_facts.go).
 R-APK-021. Replaces the choice of Q-APK-59.
@@ -2990,7 +2988,7 @@ member's are the distribution's lines, which the snippet rewrites. No request na
 
 ### Q-APK-37451 · A version names a fact once where its files agree, else per file
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-78) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** `metadataOf` of [view.go](../../../internal/formats/apk/view.go),
 [apk-facts.ts](../../../web/src/app/views/packages/apk-facts.ts). R-APK-022.
 
@@ -3010,7 +3008,7 @@ commit that differs stands behind its file's checksums button (R-UI-283). The li
 
 ### Q-APK-37452 · A `noarch` package of a feed is recorded as `noarch`
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-78) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** `recordedAt` and `isFeed` of [remote_fill.go](../../../internal/formats/apk/remote_fill.go). R-APK-015. Amends the
 choice (a) of Q-APK-51.
 
@@ -3028,7 +3026,7 @@ neighbours of `x86_64`.
 
 ### Q-APK-45340 · What a v3 package decodes to is charged until its request ends
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-55) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** `ReadPackage` of [decode.go](../../../internal/formats/apk/adb/decode.go), `publish` of
 [upload.go](../../../internal/formats/apk/upload.go), `Inspect` of [format.go](../../../internal/formats/apk/format.go), `InspectFill` of
 [remote_fill.go](../../../internal/formats/apk/remote_fill.go). R-APK-004, R-APK-013, R-APK-015.
@@ -3049,7 +3047,7 @@ Context: the ADB block of a v3 package may take 64 MiB and its package info deco
 
 ### Q-APK-45341 · The copies of a merge are charged by their sizes, before they are made
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-55) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** `mergeDirectory` and `fileMerge` of [merge.go](../../../internal/formats/apk/merge.go), `render` and `release` of
 [virtual.go](../../../internal/formats/apk/virtual.go), `Buffer` of [buffer.go](../../../internal/formats/apk/apkfile/buffer.go), `WriteIndex`
 of [adb/write.go](../../../internal/formats/apk/adb/write.go), `Write` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go).
@@ -3073,7 +3071,7 @@ is charged the same way. The job that builds a local directory's indexes is char
 
 ### Q-APK-45390 · One table dates the merged and the cut indexes for every replica
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-52) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
 objects. **Built:** `serveDated` of [virtual.go](../../../internal/formats/apk/virtual.go), `docstamp.Of`
 ([docstamp.go](../../../internal/formats/docstamp/docstamp.go)), the table `document_stamps` (migration 00397). Amends Q-APK-47; closes the gap
 that each replica dated by its own clock.
@@ -3099,7 +3097,7 @@ R-APK-025, H-5185; [composer.md](composer.md) Q-COMPOSER-15390.
 
 ### Q-APK-53340 · A first publish asks the upstream for its directory's index where the remote stored none
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-20) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner objects.
 Which directories are asked: Q-APK-8190.
 
 Context: by Q-APK-50 the shadowing check read stored rows alone. A remote nobody had used yet answered "not served" for every name, and a
@@ -3121,7 +3119,7 @@ configuration asks as a publish of the first file the local member holds of each
 
 ### Q-APK-61900 · A refused index of a directory is passed over, and is missing only with a proof
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-INDEXFORMREFUSED-1); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-29; it stands until the owner objects.
 
 A directory's three indexes (Q-APK-38) are read by the rule of
 [Q-CONDA-69390](conda.md#q-conda-69390--a-refused-form-of-a-subdirs-index-is-passed-over-and-is-missing-only-with-a-proof), whose options
@@ -3166,7 +3164,7 @@ failure of its read.
 
 ### Q-APK-82790 · A package's scripts are read in the pass that reads the package
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-4) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `Package.Scripts` of [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go) and
 [adb/decode.go](../../../internal/formats/apk/adb/decode.go).
 
@@ -3179,7 +3177,7 @@ until the owner objects. **Built:** `Package.Scripts` of [apkfile.go](../../../i
 
 ### Q-APK-82800 · A script Quader cannot show refuses no package
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-4) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `ScriptSet` of [apkfile/scripts.go](../../../internal/formats/apk/apkfile/scripts.go).
 
 | Option | For | Against |
@@ -3191,7 +3189,7 @@ until the owner objects. **Built:** `ScriptSet` of [apkfile/scripts.go](../../..
 
 ### Q-APK-82810 · A file whose scripts nothing read is pending
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-4) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `Describe` of [view.go](../../../internal/formats/apk/view.go).
 
 | Option | For | Against |
@@ -3203,7 +3201,7 @@ until the owner objects. **Built:** `Describe` of [view.go](../../../internal/fo
 
 ### Q-APK-82820 · Only the scripts apk runs are named
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-INSTALLSCRIPTS-4) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** `ScriptOrder` of [apkfile/scripts.go](../../../internal/formats/apk/apkfile/scripts.go).
 
 Context: a control member may hold further entries whose names start with a dot, which are no scripts of the package [V].
@@ -3217,7 +3215,7 @@ Context: a control member may hold further entries whose names start with a dot,
 
 ### Q-APK-93760 · A signature's key name is no longer than a file name
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-APKV3CHARGE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `ParseSignatureName` of [signature.go](../../../internal/formats/apk/apkfile/signature.go). Test (unit):
 `TestR_APK_003_AKeysNameIsAFileName`. R-APK-003, R-APK-007.
 
@@ -3234,7 +3232,7 @@ refusal. A v3 signature names its key by an identifier of 16 bytes.
 
 ### Q-APK-93770 · A failed member answers for a package it could hold for the caller
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-APKMEMBERFAIL-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** `packageMember` and `vresult.failed` of [virtual.go](../../../internal/formats/apk/virtual.go). Tests (unit):
 `TestR_APK_019_AFailedMemberAnswersWhereNoOtherListsThePackage`, `TestR_APK_019_AFailedIndexKeepsNoOtherMemberFromServing`. R-APK-019,
 R-REPO-019 step 7.
@@ -3252,7 +3250,7 @@ Context: a package file is looked up in the merge of its directory, which leaves
 
 ### Q-APK-108070 · The directories of the tree and those a mirror keeps are two settings
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-APKDIRSETTING-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until
 the owner objects. **Built:** `directories` of [settings.schema.json](../../../internal/formats/apk/settings.schema.json), `namedDirsOf` of
 [read_index.go](../../../internal/formats/apk/read_index.go), `MirrorPlan` of [mirror.go](../../../internal/formats/apk/mirror.go),
 `validateAPKMirror` of [validate_apk.go](../../../internal/repository/validate_apk.go), `checkDelegatedAPKDirectories` of
@@ -3276,7 +3274,7 @@ the spec:** R-APK-017, R-APK-019; R-REPO-061.
 
 ### Q-APK-108080 · The connection test reads the tree's directories and offers likely ones
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-APKDIRSETTING-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until
 the owner objects. **Built:** `ProbePaths` and `ProbeStage` of
 [probe_directories.go](../../../internal/formats/apk/probe_directories.go), `ProbeHint` of
 [probe_hint.go](../../../internal/formats/apk/probe_hint.go), `formats.ProbeCandidates` asked by
