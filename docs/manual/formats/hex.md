@@ -10,18 +10,6 @@ Keep your Elixir and Erlang packages in a repository Mix and rebar3 resolve from
 
 A package is the `name` of its `mix.exs` (`acme_billing`), its version a SemVer version (`1.0.0-rc.1`).
 
-## What works today
-
-| Act | State |
-|---|---|
-| publish, deploy by path, the signed registry, `mix hex.retire`, `mix hex.info`, revert, delete, restore, copy, move | works |
-| `mix deps.get` with Hex 2.8.0, `rebar3 compile` with rebar3 3.28.1 | set up as documented; not tested against Quader yet |
-| a reader who may read some packages only: the others are not in the registry | works |
-| `mix hex.publish docs` and `mix hex.docs fetch` | works; Quader offers the tarball, not the pages |
-| a remote of hex.pm or another Hex repository, its **Test connection**, search and mirror | works |
-| a virtual repository and publishes through it; advisories, dependencies, cleanup rules, customer endpoints | works |
-| **Set up client**, **Upload package**, the pages of packages and releases | works |
-
 ## Create a repository
 
 **New Hex repository** asks the key. Its own RSA key signs every registry file it serves.
@@ -34,7 +22,7 @@ prints. Clients trust this key alone: a new key means setting every client up ag
 ## Point Mix at the repository
 
 **Set up client** on the repository's page writes these lines with its address and key. Mix takes the repository as its `hexpm`, so
-`mix.exs` needs no change; it sends the token without `Bearer`.
+`mix.exs` needs no change; it sends the token without `Bearer`. Mix with Hex 2.8.0 and rebar3 3.28.1 are tested.
 
 ![Set up client of a virtual Hex repository: the token in HEX_REPOS_KEY, then Mix's repository hexpm set to it](../shots/setup-hex.light.webp)
 

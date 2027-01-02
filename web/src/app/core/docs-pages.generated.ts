@@ -311,8 +311,7 @@ export interface DocPages {
     | 'publish-a-package'
     | 'retire-a-release'
     | 'search-and-mirror'
-    | 'test-the-connection'
-    | 'what-works-today';
+    | 'test-the-connection';
   'formats/files':
     | 'browse'
     | 'copy-and-move'
