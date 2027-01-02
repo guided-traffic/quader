@@ -497,7 +497,8 @@ sequenceDiagram
   a zip the go command would refuse and a `.mod` that is no `go.mod` answer `502` and store nothing. A zip with vendored packages, as the Go
   toolchain's, or with folder entries, and a fork's `.mod` and zip, whose `module` line names another module, are stored as they came.
 - **A zip streams** to the client that leads its fetch while it arrives; its rules and its `h1:` are read from the spooled whole before
-  the last 64 KiB go out, so that client's answer of a refused zip is cut and every request that waited gets the `502`. A `.mod` and a
+  the last 64 KiB go out, so that client's answer of a refused zip is cut and every request that waited gets the `502`. The go command
+  prints a cut answer as `stream error: … INTERNAL_ERROR` and no reason; of a zip too small to stream it prints the `502` with its detail. A `.mod` and a
   zip of at most 64 KiB are held until the check passed
   ([Q-GO-46](#q-go-46--a-remotes-zip-streams-and-is-checked-whole-before-its-last-64-kib)).
 - **The list a remote answers** is the upstream's list joined with the versions the remote holds that the upstream no longer lists

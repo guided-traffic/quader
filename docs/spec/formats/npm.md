@@ -1640,8 +1640,8 @@ Priority: **MVP** · Covers: PKG-NPM-038, PKG-NPM-062, RMT-022
   `remote.integrity.checksumPolicy` says, because clients would otherwise fail with `EINTEGRITY` on bytes Quader had cached
   for good; for that reason the policies `ignore` and `pass-through` are refused on an npm remote, 422 with
   the reason `not_for_kind` at `/remote/integrity/checksumPolicy` (`Facts.ChecksumAlwaysVerified`). A document that announces no digest at all is stored
-  and served under every policy but `require`, which refuses it with 502 `upstream_digest_missing`; `require` also refuses a
-  mismatch.
+  and served under every policy but `require`, which refuses it with 502 `upstream_digest_missing`, as it refuses one that announces
+  a SHA-1 alone; `require` also refuses a mismatch.
 - **The digest is the only check of a fill.** No archive rule of a publish (R-NPM-007 step 3) runs before a fetched tarball is stored and
   served as the upstream gave it ([Q-NPM-142](#q-npm-142--an-npm-remote-stores-an-upstreams-tarball-as-it-came)). `npm-remote-describe`
   reads it afterwards with the publish's reader; a refusal there changes nothing that is served (R-NPM-050).

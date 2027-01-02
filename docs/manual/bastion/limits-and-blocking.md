@@ -39,8 +39,9 @@ credential, the first request without one from each address to that repository c
 
 ## Anonymous clients and remote repositories
 
-An anonymous client never makes a remote repository fetch from its upstream: it gets what the remote holds, and a version nobody
-fetched answers `403 populate_not_permitted`. For new versions, make the remote a [mirror](../administer/remote-repositories.md#mirror) or give the clients a token.
+An anonymous client gets what a remote holds and never makes it fetch: an unfetched version answers
+`403 populate_not_permitted`, until five minutes after someone fetched it (`bastion.answers.period`).
+For new versions, make it a [mirror](../administer/remote-repositories.md#mirror) or give the clients a token.
 
 ## The throughput
 
