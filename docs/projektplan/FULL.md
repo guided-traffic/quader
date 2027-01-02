@@ -1,7 +1,7 @@
 # Quader · Full product plan after the beta
 
 **Status:** ⚪ not started · 🟡 in progress or partly done · 🟢 done
-**Last updated:** 2026-12-13
+**Last updated:** 2027-01-02
 
 Everything that goes beyond the beta release in [the roadmap](../coverage/roadmap.md): the beta phase, the remaining
 registry types, and platform features. Releases after the beta are cut by Semantic Release from the
@@ -22,10 +22,10 @@ repositories) before it counts as done.
 |---|---|---|
 | [A · Beta phase](#a--beta-phase) | Beta feedback, upgrade path, import tooling, user documentation | 🟡 |
 | [T · Terraform for provisioning Quader](#t--terraform-for-provisioning-quader-before-block-l) | **Before block L** (owner, 2026-12-10): Quader's Terraform provider and module, and the Terraform/OpenTofu registry they are installed from |🟢 |
-| [L · Local LLM models](#l--local-llm-models-first-after-the-beta-features) | **The first topic after the beta features** (owner, 2026-11-28): Hugging Face, Ollama, OCI model artifacts | 🟡 |
-| [B · Registries after the beta](#b--registries-after-the-beta-p1) | Ansible Galaxy first, then, after block L, generic, PyPI, Helm, OCI/Docker, Go, Maven | 🟡 |
+| [L · Local LLM models](#l--local-llm-models-first-after-the-beta-features) | **The first topic after the beta features** (owner, 2026-11-28): Hugging Face, Ollama, OCI model artifacts | 🟢 L1 to L4; L5 and L6 ⚪ |
+| [B · Registries after the beta](#b--registries-after-the-beta-p1) | Ansible Galaxy first, then, after block L, generic, PyPI, Helm, OCI/Docker, Go, Maven | 🟢 |
 | [C · Platform features](#c--platform-features-p1) | npm/NuGet completion, retention, search, webhooks, identity breadth, HA breadth, curation | 🟡 |
-| [D · Further registries](#d--further-registries-p2) | 37 more registry types | ⚪ |
+| [D · Further registries](#d--further-registries-p2) | The further registry types | 🟡 |
 | [E · Further platform work](#e--further-platform-work-p2) | Replication, query language, more storage back ends, … | ⚪ |
 | [F · Later](#f--later) | Federation, distribution, license scanning and SBOMs | ⚪ |
 | [G · Beyond the catalog](#g--beyond-the-catalog) | Signing and provenance, quotas, cache pre-warming, … | ⚪ |
@@ -36,7 +36,7 @@ repositories) before it counts as done.
 
 - ⚪ Beta feedback collected, triaged and worked off
 - ⚪ Upgrade path from the beta to the next releases tested (rolling upgrade, data kept)
-- 🟢 Import tooling: copy existing packages from the registries Quader replaces into Quader ([import.md](../spec/import.md), R-IMP-001 to R-IMP-009): `quader admin import` for npm, NuGet and Ansible Galaxy, with integration tests; the e2e rows are dropped (an imported version is a published version, RS-9 of [rest-plan.md](plans/rest-plan.md))
+- 🟢 Import tooling: copy existing packages from the registries Quader replaces into Quader ([import.md](../spec/import.md), R-IMP-001 to R-IMP-009): `quader admin import` for npm, NuGet and Ansible Galaxy, with integration tests; the e2e rows are dropped (an imported version is a published version)
 - 🟢 User documentation: getting started, client setup per registry, administration, backup and restore, operations runbook ([docs/manual](../manual/README.md))
 - ⚪ The release that closes the beta phase (cut by Semantic Release)
 
@@ -83,8 +83,8 @@ In the order of reach per unit of work:
   stored, Quader's permissions alone decide (Q-HF-15); Quader's own model check beside ClamAV (R-MAL-044); the model's pages with its
   commits, files and model card. Evidence: the integration area `huggingfaceremote`, the e2e set `huggingface` (`hf` and llama.cpp),
   the renders of the format. Ollama's view of the Hub is an Ollama remote's preset (L2, Q-HF-59); local and virtual repositories
-  and Xet are L3; datasets are the format's second repository type, planned in
-  [huggingface-datasets-plan.md](plans/huggingface-datasets-plan.md) (Q-HF-137).
+  and Xet are L3; datasets are the format's second repository type
+  (Q-HF-137).
 - 🟢 **L2 · Ollama, a format of its own on the platform's registry services** ([formats/ollama.md](../spec/formats/ollama.md),
   specified 2026-12-11, built 2026-12-12): local, remote and virtual repositories; the remote's presets
   `registry.ollama.ai` and Hugging Face's GGUF view (hf.co builds an Ollama `/v2/` from GGUF repositories on the fly, and Quader passes it
@@ -98,12 +98,11 @@ In the order of reach per unit of work:
   not public the Ollama server needs `HTTPS_PROXY` (the setup screen says so). Models of 40 to 400 GB: a push is bounded by the session
   bound L4 builds (150 GiB, R-STOR-117); a remote's fill above one part is staged in the object store, as L4 builds it (R-STOR-118).
 - 🟢 **L3 · Hugging Face, local and virtual** ([formats/huggingface.md](../spec/formats/huggingface.md) R-HF-020 to R-HF-039,
-  specified 2026-12-13, built 2026-12-14 by FC-11 to FC-20 and FC-44 to FC-46 of [formats-completion-plan.md](plans/formats-completion-plan.md)),
+  specified 2026-12-13, built 2026-12-14),
   to keep own fine-tunes: the upload API (preupload, the NDJSON commit, the LFS batch), the Xet write path, branches and tags,
   removal; the Xet read path of both classes lifts the 50 GB limit. Evidence: the integration areas `huggingfacelocal` and
   `huggingfacevirtual`, the e2e case `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual` (`hf upload` by
-  LFS and by Xet, a branch, a tag, a Xet download, a virtual), the renders of R-HF-037. Datasets are planned apart
-  ([huggingface-datasets-plan.md](plans/huggingface-datasets-plan.md)).
+  LFS and by Xet, a branch, a tag, a Xet download, a virtual), the renders of R-HF-037. Datasets are a row of [block D](#d--further-registries-p2).
 - 🟢 **L4 · OCI model artifacts in the existing OCI format, no new format** ([formats/oci.md, "Model
   artifacts"](../spec/formats/oci.md#model-artifacts), specified 2026-12-11, built 2026-12-12):
   Docker Model Runner's own packaging (`application/vnd.docker.ai.*`), CNCF ModelPack (`vnd.cncf.model.*`; `modctl`'s releases still
@@ -144,19 +143,19 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 Remote: proxy of the public Galaxy: pull-through of collections (paged version lists, the announced digest verified, the identity inside the archive checked) and of roles by translation from allowed hosts, the mirror of the collections the patterns select (Q-ANS-52); integration areas `ansibleremote` and `mirror`. 🟡 The Automation Hub's token exchange (Q-ANS-51), also for the mirror's listing, is tested against the stub realm only (H-842)
 - 🟢 Virtual: one endpoint for internal and public content: merged version lists, first match, publish through the deploy target, versions a path grant hides stay hidden through the virtual repository; integration area `ansiblevirtual`
 - 🟢 Authentication with Quader tokens: `ansible.cfg` with the token variable, `--token` with `--server`, Basic, and netrc for roles (R-ANS-006, Q-ANS-54); e2e row `Auth` on both clients
-- 🟢 Migration of the content of the existing Galaxy instance: `quader admin import ansible` for collections, integration-tested against the stub and run against the owner's galaxy_ng on 2026-11-11: the dry run, then the copy of its 3 collections and 7 versions into `test/galaxy` of the owner's installation (0 conflicts, 0 failures), and `ansible-galaxy` 2.21 installed two of them from there
+- 🟢 Migration of the content of an existing Galaxy instance: `quader admin import ansible` for collections, integration-tested against the stub and run once against a real galaxy_ng
 - 🟢 Integration tests: `ansiblelocal`, `ansibleremote`, `ansiblevirtual`, the mirror rows of `mirror`, the importer, the conformance kit for all three classes, against the counting stub `test/ansiblestub`
-- 🟢 E2E tests: the set `ansible` with ansible-core 2.17.14 and 2.21.6 (collection publish and install, `requirements.yml`, `role install`, digest refusal, pasted snippets, Valkey stopped, virtual and mirror rows) passed on kind on 2026-11-10, 67 tests and subtests, and the CI leg `e2e (ansible)` ran green on the push of 47f5df19 (Test and Release 42902356913). One name with versions in both a local and a remote member is not run with the real clients (H-868)
+- 🟢 E2E tests: the set `ansible` with ansible-core 2.17.14 and 2.21.6 (collection publish and install, `requirements.yml`, `role install`, digest refusal, pasted snippets, Valkey stopped, virtual and mirror rows). One name with versions in both a local and a remote member is not run with the real clients (H-868)
 - 🟢 Client setup instructions in the UI: the setup page offers `ansible-galaxy` with eight snippets, the guide per class, the repository screens with import tasks and tombstones; journey `20-ansible`
 
 ### F1 · Generic files: remote and virtual
-- 🟢 Spec page [formats/generic.md](../spec/formats/generic.md) extended (2026-12-12), the plan in [plans/generic-plan.md](plans/generic-plan.md)
+- 🟢 Spec page [formats/generic.md](../spec/formats/generic.md) extended (2026-12-12)
 - 🟢 Remote: proxy any HTTP file source; Virtual: one path over several repositories, members of every format (built on 2026-12-12)
 - 🟢 Integration tests: the areas `genericremote` and `genericvirtual`, the platform's cases in `files`, `virtual` and `repository`
 - 🟢 No e2e leg, decided on 2026-12-12 (Q-GENERIC-34): curl shows nothing on kind that the integration areas do not; a fill shared by many clients is the remote engine's, tested once for every format
 
 ### F2 · PyPI (Python)
-- 🟢 Spec page [formats/pypi.md](../spec/formats/pypi.md) (2026-12-12), the plan in [plans/pypi-plan.md](plans/pypi-plan.md)
+- 🟢 Spec page [formats/pypi.md](../spec/formats/pypi.md) (2026-12-12)
 - 🟢 Local, remote (pypi.org), virtual; simple index (HTML and JSON); attestations kept and served as provenance (PEP 740), npm's
   provenance held to its repository (built 2026-12-12, with **Published from** in the signature details)
 - 🟢 Clients: pip, Twine, Poetry, uv (`TestR_PYPI_019_FourClients`)
@@ -164,9 +163,9 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 E2E tests: install and publish with pip, Twine, Poetry and uv through local, remote and virtual repositories (the set `pypi`)
 
 ### F3 · Helm charts (index-based repositories)
-- 🟢 Spec page `formats/helm.md` (specified on 2026-12-12, [helm-plan.md](plans/helm-plan.md))
-- 🟢 Local, remote, virtual; merged `index.yaml`; provenance files; the screens, the setup and the guide (built 2026-12-12; HELM-10
-  open: a virtual's first push over an unread remote)
+- 🟢 Spec page `formats/helm.md` (specified on 2026-12-12)
+- 🟢 Local, remote, virtual; merged `index.yaml`; provenance files; the screens, the setup and the guide (built
+  2026-12-12)
 - 🟢 Integration tests (`helmlocal`, `helmremote`, `helmvirtual`)
 - 🟢 E2E tests: `helm repo add`, `helm cm-push`, `helm pull --verify` and `helm template` through local, remote and virtual repositories
   (the set `helm`; `helm push` of Helm itself speaks only OCI, which is F5's, and the install is `helm template`, Q-HELM-37)
@@ -176,42 +175,41 @@ this block (owner, 2026-11-28). The other orders follow the
 - 🟢 Registry API under `/v2/` (all four categories of the distribution specification, conformance suite v1.1.1), token service, chunked uploads across replicas
 - 🟢 Local, remote (Docker Hub and other registries; `pullThrough` and `mirror`), virtual; multi-architecture images; referrers; deletion and the sweep of unreferenced blobs; the Docker Engine mirror of a bound host
 - 🟢 Clients: Docker CLI with Buildx multi-platform push, Podman and Kubernetes pulls; ORAS (R-OCI-050); Cosign beyond referrers
-  (R-SIG-023 to R-SIG-027), a second signature by the tag scheme with `deploy` (R-OCI-055, OC-2); BuildKit registry caches of both
-  forms, kind `build-cache`, never scanned (R-OCI-053, OC-1 and OC-3)
-- 🟢 WebAssembly modules as OCI artifacts (the CNCF layout with `wkg`, wasm-to-oci's artifacts recognised: R-OCI-054, OC-3)
+  (R-SIG-023 to R-SIG-027), a second signature by the tag scheme with `deploy` (R-OCI-055); BuildKit registry caches of both
+  forms, kind `build-cache`, never scanned (R-OCI-053)
+- 🟢 WebAssembly modules as OCI artifacts (the CNCF layout with `wkg`, wasm-to-oci's artifacts recognised: R-OCI-054)
 - 🟢 Image vulnerability scanning: operating-system and language packages inside images (Trivy in client mode in a worker job), with the findings, report and blocking of beta phase 6 ([vulnerability-scanning.md](../spec/vulnerability-scanning.md#images))
 - 🟢 Integration tests (protocol over HTTP across three replicas, the counting stub registry, the conformance suite)
 - 🟢 E2E tests: push and pull with Docker and Podman through local, remote (both modes) and virtual repositories on several replicas, an upload interrupted by a drain (nightly set `oci-long`), a mirror pass on n replicas, the closing set `oci-closing` (Valkey stopped, Docker Hub read-only)
 - 🟢 Labels and layer history (R-OCI-040); tag caps settled by the owner's Q-STOR-643 (none; a cleanup rule's `keepNewest`)
-- 🟢 The exposure adapter (R-OCI-057, OC-6: tags by globs and ranges, a digest by what reaches it; a Bastion serves the format since
-  2026-11-22); foreign layers by media type only (Q-OCI-315, OC-1)
-- 🟢 A tag's earlier images (R-OCI-058, OC-7: listed on the tag's version page, pullable by digest while kept)
-- 🟢 Promotion as the platform's copy of a version (R-STOR-119, OC-P2, OC-8: with M8's
-  copy and move, the owner's answer of 2026-12-12; built in M8-P3 and M8-4 of [m8-plan.md](plans/m8-plan.md)); not offered: tag resolution by push time (Q-OCI-316) and labels as properties (Q-OCI-317)
+- 🟢 The exposure adapter (R-OCI-057: tags by globs and ranges, a digest by what reaches it; a Bastion serves the format since
+  2026-11-22); foreign layers by media type only (Q-OCI-315)
+- 🟢 A tag's earlier images (R-OCI-058: listed on the tag's version page, pullable by digest while kept)
+- 🟢 Promotion as the platform's copy of a version (R-STOR-119, with M8's copy and move, the owner's answer
+  of 2026-12-12); not offered: tag resolution by push time (Q-OCI-316) and labels as properties (Q-OCI-317)
 
 ### F5 · Helm charts stored as OCI artifacts
-- 🟢 Chart artifact type on top of F4: stored and shown read-only (R-OCI-042), its readers shared with Helm (OC-P1); its **Images** and
-  **Provenance**, the provenance checked as the publisher's signature, also of a remote's chart (R-OCI-060, OC-4, OC-9)
+- 🟢 Chart artifact type on top of F4: stored and shown read-only (R-OCI-042), its readers shared with Helm; its **Images** and
+  **Provenance**, the provenance checked as the publisher's signature, also of a remote's chart (R-OCI-060)
 - 🟢 Integration tests (the area `oci`)
-- 🟢 E2E tests: `helm push` and `helm install oci://…` through a virtual repository (one case in the set `oci`, OC-5)
+- 🟢 E2E tests: `helm push` and `helm install oci://…` through a virtual repository (one case in the set `oci`)
 
 ### F6 · Go modules
-- 🟢 Spec page `formats/go.md` (specified on 2026-12-13, [go-plan.md](plans/go-plan.md))
+- 🟢 Spec page `formats/go.md` (specified on 2026-12-13)
 - 🟢 Module proxy protocol (`@v/list`, `@latest`, `.info`, `.mod`, `.zip`); the local upload path (a module zip's `PUT`, `/files/`) and its
-  delete; the remote of proxy.golang.org with the checksum database relayed (R-GO-014); the virtual; the screens and the setup (GO-1 to
-  GO-11)
+  delete; the remote of proxy.golang.org with the checksum database relayed (R-GO-014); the virtual; the screens and the setup
 - 🟢 Integration tests (the areas `golocal`, `goremote`, `govirtual`)
-- 🟢 E2E tests: the set `go`, the go command through a local, a remote of the Go module proxy test upstream and a virtual over both (GO-10)
-- 🟢 An explicit path list for the leg in `.github/scripts/e2e-legs.sh` (GO-10)
+- 🟢 E2E tests: the set `go`, the go command through a local, a remote of the Go module proxy test upstream and a virtual over both
+- 🟢 An explicit path list for the leg in `.github/scripts/e2e-legs.sh`
 
 ### F7 · Maven (with Gradle basics)
-- 🟢 Spec page `formats/maven.md` (specified on 2026-12-13, [maven-plan.md](plans/maven-plan.md))
+- 🟢 Spec page `formats/maven.md` (specified on 2026-12-13)
 - 🟢 Releases and timestamped snapshots, `maven-metadata.xml` computed from the stored versions, checksum files; the Maven 2 layout only;
   the remote with Maven Central's presets and a mirror, the virtual, the exposure, the sweep of superseded snapshot builds, the screens
-  and the setup of Maven and Gradle (MVN-P1, MVN-1 to MVN-10); promotion and the copy built with M8 (R-MVN-025, R-MVN-011, M8-5 of [m8-plan.md](plans/m8-plan.md))
+  and the setup of Maven and Gradle ; promotion and the copy (R-MVN-025, R-MVN-011)
 - 🟢 Integration tests (the areas `mavenlocal`, `mavenremote`, `mavenvirtual`)
 - 🟢 E2E tests: the set `maven`, `mvn deploy` and resolution with Maven and Gradle through a local, a remote of the Maven repository test
-  upstream and a virtual over both (MVN-11)
+  upstream and a virtual over both
 
 ## C · Platform features (P1)
 
@@ -220,22 +218,22 @@ parallel.
 
 ### M6 · npm and NuGet completion
 - 🟢 `npm login` (web and legacy flows), `npm search`, deprecate, single-version documents
-- 🟡 npm audit forwarding to the upstream as an opt-in (Quader answers audits from its own advisory data from beta phase 6), external dependency rewrite, metadata recalculation, upload without the npm client (built) — open: R-NPM-034, R-NPM-035, planned in [formats-completion-plan.md](plans/formats-completion-plan.md)
+- 🟢 npm audit forwarding to the upstream as an opt-in, external dependency rewrite (R-NPM-034), metadata recalculation (R-NPM-035), upload without the npm client
 - 🟢 Further upstream registries with their own credentials
 - 🟢 NuGet autocomplete, symbol server and symbol proxy
-- 🟡 NuGet vulnerability information passed through from the upstream and in registrations (Quader's own `VulnerabilityInfo` ships in beta phase 6), embedded icon, license and README, metadata reindex — open: R-NUGET-023's `upstream` mode, R-VULN-032
+- 🟢 NuGet vulnerability information passed through from the upstream (R-NUGET-023) and in registrations (R-VULN-032), embedded icon, license and README, metadata reindex
 - ⚪ Revisit pnpm 11 and 12 unpublishing through a virtual repository (Q-NPM-49 point 5): whether a write through a virtual repository may accept the merge's _rev for packages only the deployment target holds
-- 🟡 Integration and e2e tests extended for every addition — for what is built
+- 🟢 Integration and e2e tests extended for every addition
 
 ### M7 · Storage lifecycle and retention
 - 🟢 Cleanup and retention policies with dry run
 - 🟢 Storage accounting and quotas
-- 🟡 Cleanup of unused cached remote content; trash can — open: the trash screens (M8-P5 of [m8-plan.md](plans/m8-plan.md)); the trash, its restore and its permanent removal are built (R-STOR-022, R-STOR-023)
+- 🟢 Cleanup of unused cached remote content; trash can with its restore, its permanent removal and its screens (R-STOR-022, R-STOR-023)
 
 ### M8 · Content operations and search
-- 🟡 Copy, move and properties on files and packages — open: `Register`'s requirement (M8-P6 of [m8-plan.md](plans/m8-plan.md)); every format's copier is built (M8-2 to M8-12); the API (R-STOR-019, R-API-027), the dialog (R-UI-013) and npm's, OCI's and NuGet's copiers are built
+- 🟢 Copy, move and properties on files and packages, for every format (R-STOR-019, R-API-027, R-UI-013)
 - 🟢 Checksum files, folder listings, chunked upload sessions
-- 🟡 Search API and search in the UI (R-API-028, R-UI-015) — open: the `property` filter
+- 🟢 Search API and search in the UI (R-API-028, R-UI-015)
 
 ### M9 · Automation and integration
 - ⚪ Webhooks with signed payloads, retries and delivery log
@@ -252,8 +250,8 @@ parallel.
 - 🟢 Further administrator roles: security administrator, repository and webhook administrators (the auditor is in the beta, owner 2026-11-02)
 - 🟢 Delegated administration: delegated policy and CI-mapping management (projects moved into the beta as [phase 5a](../coverage/roadmap.md#after-the-beta-p1), owner 2026-11-02)
 - 🟢 Token rotation and last-used tracking; browser login handoff for other command-line tools
-- 🟡 Further CI identity providers: GitHub Actions and generic OIDC issuers; CI setup snippets — open: a delegated mapping's snippet (R-CI-027)
-- 🟡 npm trusted publishing and provenance from CI — open: the token exchange (R-NPM-022)
+- 🟢 Further CI identity providers: GitHub Actions and generic OIDC issuers; CI setup snippets (R-CI-027)
+- 🟢 npm trusted publishing and provenance from CI (R-NPM-022)
 - ⚪ **To be discussed with the owner, not decided:** resolving a GitLab group's ID to the IDs of its subgroups, so a
   mapping can pin a whole group by immutable ID (GitLab's ID tokens carry only the direct namespace's ID, H-27, observed on
   GitLab 19.0.1). Parked by the owner on 2026-11-02, explicitly without confirming that it is built. His first thought:
@@ -283,32 +281,34 @@ all four columns green.
 
 | Registry | Spec page | Implementation | Integration tests | E2E tests |
 |---|---|---|---|---|
-| NuGet v2 (OData; also Chocolatey, PowerShell): a second protocol of the format `nuget` | 🟢 [formats/nuget.md](../spec/formats/nuget.md) R-NUGET-040 to R-NUGET-052, [nuget2-plan.md](plans/nuget2-plan.md) | 🟢 local, remote, virtual ([nuget.md](../developer/nuget.md)) | 🟢 `nuget` | 🟢 set `nuget` (PowerShell and Chocolatey), CI job `e2e-nuget` ([e2e.md](../developer/e2e.md#the-nuget-tests)) |
-| sbt (the Maven layout; a client of the format `maven`) | 🟢 [formats/maven.md](../spec/formats/maven.md) R-MVN-027 to R-MVN-031, [sbt-plan.md](plans/sbt-plan.md) | 🟢 local, remote, virtual of the format `maven` ([maven.md](../developer/maven.md)) | 🟢 `mavenlocal`, `mavenremote` | 🟢 sbt's case in the set `maven`, CI job `e2e-maven` ([e2e.md](../developer/e2e.md#the-maven-tests)) |
+| NuGet v2 (OData; also Chocolatey, PowerShell): a second protocol of the format `nuget` | 🟢 [formats/nuget.md](../spec/formats/nuget.md) R-NUGET-040 to R-NUGET-052 | 🟢 local, remote, virtual ([nuget.md](../developer/nuget.md)) | 🟢 `nuget` | 🟢 set `nuget` (PowerShell and Chocolatey), CI job `e2e-nuget` ([e2e.md](../developer/e2e.md#the-nuget-tests)) |
+| sbt (the Maven layout; a client of the format `maven`) | 🟢 [formats/maven.md](../spec/formats/maven.md) R-MVN-027 to R-MVN-031 | 🟢 local, remote, virtual of the format `maven` ([maven.md](../developer/maven.md)) | 🟢 `mavenlocal`, `mavenremote` | 🟢 sbt's case in the set `maven`, CI job `e2e-maven` ([e2e.md](../developer/e2e.md#the-maven-tests)) |
 | Gradle (rest), Ivy: later, by the owner's choice of 2026-12-18 | ⚪ | ⚪ | ⚪ | ⚪ |
 | Eclipse P2 (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | Model-serving containers, NVIDIA NIM (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
-| Cargo (Rust) | 🟢 [formats/cargo.md](../spec/formats/cargo.md), [cargo-plan.md](plans/cargo-plan.md) | 🟢 local, remote, virtual ([cargo.md](../developer/cargo.md)); not built: R-CARGO-015's removal of a leading `sparse+` | 🟢 `cargolocal`, `cargoremote`, `cargovirtual` | 🟢 set `cargo`, CI job `e2e-cargo` ([e2e.md](../developer/e2e.md#the-cargo-tests)) |
-| RubyGems | 🟢 [formats/rubygems.md](../spec/formats/rubygems.md), [rubygems-plan.md](plans/rubygems-plan.md) | 🟢 local, remote, virtual ([rubygems.md](../developer/rubygems.md)) | 🟢 `rubygemslocal`, `rubygemsremote`, `rubygemsvirtual` | 🟢 set `rubygems`, CI job `e2e-rubygems` ([e2e.md](../developer/e2e.md#the-rubygems-tests)) |
-| Terraform / OpenTofu registry (modules, providers): moved to [block T](#t--terraform-for-provisioning-quader-before-block-l) | 🟡 | ⚪ | ⚪ | ⚪ |
-| PHP Composer | 🟢 [formats/composer.md](../spec/formats/composer.md), [composer-plan.md](plans/composer-plan.md) | 🟢 local, remote, virtual ([composer.md](../developer/composer.md)) | 🟢 `composerlocal`, `composerremote`, `composervirtual` | 🟢 set `composer`, CI job `e2e-composer` ([e2e.md](../developer/e2e.md#the-composer-tests)) |
-| Conan (C/C++) | 🟡 [formats/conan.md](../spec/formats/conan.md), [conan-plan.md](plans/conan-plan.md) | ⚪ | ⚪ | ⚪ |
-| Conda | 🟢 [formats/conda.md](../spec/formats/conda.md), [conda-plan.md](plans/conda-plan.md) | 🟢 local, remote, virtual ([conda.md](../developer/conda.md)) | 🟢 `condalocal`, `condaremote`, `condavirtual` | 🟢 set `conda`, CI job `e2e-conda` ([e2e.md](../developer/e2e.md#the-conda-tests)) |
-| Dart / Flutter pub | 🟢 [formats/pub.md](../spec/formats/pub.md), [pub-plan.md](plans/pub-plan.md) | 🟡 local, remote, virtual ([pub.md](../developer/pub.md)); open: PUB-10, PUB-11 | 🟢 `publocal`, `pubremote`, `pubvirtual` | ⚪ |
-| Hex (Elixir) | 🟢 [formats/hex.md](../spec/formats/hex.md), [hex-plan.md](plans/hex-plan.md) | ⚪ | ⚪ | ⚪ |
+| Cargo (Rust) | 🟢 [formats/cargo.md](../spec/formats/cargo.md) | 🟢 local, remote, virtual ([cargo.md](../developer/cargo.md)); not built: R-CARGO-015's removal of a leading `sparse+` | 🟢 `cargolocal`, `cargoremote`, `cargovirtual` | 🟢 set `cargo`, CI job `e2e-cargo` ([e2e.md](../developer/e2e.md#the-cargo-tests)) |
+| RubyGems | 🟢 [formats/rubygems.md](../spec/formats/rubygems.md) | 🟢 local, remote, virtual ([rubygems.md](../developer/rubygems.md)) | 🟢 `rubygemslocal`, `rubygemsremote`, `rubygemsvirtual` | 🟢 set `rubygems`, CI job `e2e-rubygems` ([e2e.md](../developer/e2e.md#the-rubygems-tests)) |
+| Terraform / OpenTofu registry (modules, providers): moved to [block T](#t--terraform-for-provisioning-quader-before-block-l) | 🟢 | 🟢 | 🟢 | 🟢 |
+| PHP Composer | 🟢 [formats/composer.md](../spec/formats/composer.md) | 🟢 local, remote, virtual ([composer.md](../developer/composer.md)) | 🟢 `composerlocal`, `composerremote`, `composervirtual` | 🟢 set `composer`, CI job `e2e-composer` ([e2e.md](../developer/e2e.md#the-composer-tests)) |
+| Conan (C/C++) | 🟢 [formats/conan.md](../spec/formats/conan.md) | 🟢 local, remote, virtual ([conan.md](../developer/conan.md)) | 🟢 `conanlocal`, `conanremote`, `conanvirtual` | 🟢 set `conan`, CI job `e2e-conan` |
+| Conda | 🟢 [formats/conda.md](../spec/formats/conda.md) | 🟢 local, remote, virtual ([conda.md](../developer/conda.md)) | 🟢 `condalocal`, `condaremote`, `condavirtual` | 🟢 set `conda`, CI job `e2e-conda` ([e2e.md](../developer/e2e.md#the-conda-tests)) |
+| Dart / Flutter pub | 🟢 [formats/pub.md](../spec/formats/pub.md) | 🟢 local, remote, virtual ([pub.md](../developer/pub.md)) | 🟢 `publocal`, `pubremote`, `pubvirtual` | 🟢 set `pub`, CI job `e2e-pub` |
+| Hex (Elixir) | 🟢 [formats/hex.md](../spec/formats/hex.md) | 🟢 local, remote, virtual ([hex.md](../developer/hex.md)) | 🟢 `hexlocal`, `hexremote`, `hexvirtual` | 🟢 set `hex`, CI job `e2e-hex` |
 | Swift: later, by the owner's choice of 2026-12-18 (no central public registry to proxy) | ⚪ | ⚪ | ⚪ | ⚪ |
-| CRAN (R) | 🟢 [formats/cran.md](../spec/formats/cran.md), [cran-plan.md](plans/cran-plan.md) | ⚪ | ⚪ | ⚪ |
+| CRAN (R) | 🟢 [formats/cran.md](../spec/formats/cran.md) | 🟢 local, remote, virtual ([cran.md](../developer/cran.md)) | 🟢 `cranlocal`, `cranremote`, `cranvirtual` | 🟢 set `cran`, CI job `e2e-cran` |
 | LuaRocks | ⚪ | ⚪ | ⚪ | ⚪ |
 | Puppet | ⚪ | ⚪ | ⚪ | ⚪ |
 | Chef | ⚪ | ⚪ | ⚪ | ⚪ |
 | CocoaPods | ⚪ | ⚪ | ⚪ | ⚪ |
 | Bower | ⚪ | ⚪ | ⚪ | ⚪ |
 | Debian / APT repositories (Debian and Ubuntu; apt, apt-get) | 🟢 [formats/debian.md](../spec/formats/debian.md) | 🟢 local, remote (`pullThrough`, `mirror`), virtual ([deb.md](../developer/deb.md)) | 🟢 `deblocal`, `debkeys`, `debremote`, `debvirtual`, the Debian files of `mirror`, `querybudget`, `postgres`, `itempublish`; the conformance kit with no skip | 🟢 set `deb`, CI job `e2e-deb` ([e2e.md](../developer/e2e.md#the-debian-tests)) |
-| RPM | 🟢 [formats/rpm.md](../spec/formats/rpm.md), [rpm-plan.md](plans/rpm-plan.md) | 🟢 local, remote, virtual ([rpm.md](../developer/rpm.md)) | 🟢 `rpmlocal`, `rpmremote`, `rpmvirtual` | 🟢 set `rpm`, CI job `e2e-rpm` ([e2e.md](../developer/e2e.md#the-rpm-tests)) |
-| Alpine Linux and OpenWrt (apk) | 🟢 [formats/alpine.md](../spec/formats/alpine.md), [apk-plan.md](plans/apk-plan.md) | 🟢 local, remote, virtual ([apk.md](../developer/apk.md)) | 🟢 `apklocal`, `apkremote`, `apkvirtual` | 🟢 set `apk`, CI job `e2e-apk` ([e2e.md](../developer/e2e.md#the-apk-tests)) |
+| RPM | 🟢 [formats/rpm.md](../spec/formats/rpm.md) | 🟢 local, remote, virtual ([rpm.md](../developer/rpm.md)) | 🟢 `rpmlocal`, `rpmremote`, `rpmvirtual` | 🟢 set `rpm`, CI job `e2e-rpm` ([e2e.md](../developer/e2e.md#the-rpm-tests)) |
+| Alpine Linux and OpenWrt (apk) | 🟢 [formats/alpine.md](../spec/formats/alpine.md) | 🟢 local, remote, virtual ([apk.md](../developer/apk.md)) | 🟢 `apklocal`, `apkremote`, `apkvirtual` | 🟢 set `apk`, CI job `e2e-apk` ([e2e.md](../developer/e2e.md#the-apk-tests)) |
 | Opkg (Yocto's ipk feeds; OpenWrt moved to apk with 25.12, so the owner's list of 2026-12-17 took Cargo in its place) | ⚪ | ⚪ | ⚪ | ⚪ |
-| Hugging Face datasets (the Hub API of [block L](#l--local-llm-models-first-after-the-beta-features), the format's second repository type) | 🟡 [formats/huggingface.md](../spec/formats/huggingface.md) R-HF-040 to R-HF-051, [huggingface-datasets-plan.md](plans/huggingface-datasets-plan.md) | ⚪ | ⚪ | ⚪ |
-| VS Code compatible extension galleries (remote, local, virtual; VSCodium, code-server, Kiro, Devin Desktop, Theia; not VS Code itself, not Cursor) | 🟢 [formats/vsx.md](../spec/formats/vsx.md), [vsx-plan.md](plans/vsx-plan.md) | ⚪ | ⚪ | ⚪ |
+| Hugging Face datasets (the Hub API of [block L](#l--local-llm-models-first-after-the-beta-features), the format's second repository type) | 🟢 [formats/huggingface.md](../spec/formats/huggingface.md) R-HF-040 to R-HF-051 | 🟢 local, remote, virtual ([huggingface.md](../developer/huggingface.md)) | 🟢 `huggingfacelocal`, `huggingfaceremote`, `huggingfacevirtual` | 🟢 set `huggingface`, CI job `e2e-huggingface` |
+| VS Code compatible extension galleries (VSCodium, code-server, Kiro, Devin Desktop, Theia; not VS Code itself, not Cursor) | 🟢 [formats/vsx.md](../spec/formats/vsx.md) | 🟢 local, remote, virtual ([vsx.md](../developer/vsx.md)) | 🟢 `vsxlocal`, `vsxremote`, `vsxvirtual` | 🟢 set `vsx`, CI job `e2e-vsx` |
+| Models from civitai.com and civitai.red (remote), planned: [civitai-plan.md](plans/civitai-plan.md) | ⚪ | ⚪ | ⚪ | ⚪ |
+| Microsoft updates for isolated Windows Servers, planned, on the owner's word alone: [w42-plan.md](plans/w42-plan.md) | ⚪ | ⚪ | ⚪ | ⚪ |
 | JetBrains IDE plugins (remote) | ⚪ | ⚪ | ⚪ | ⚪ |
 | AI agent plugins (Claude Code, Cursor, Codex, VS Code) | ⚪ | ⚪ | ⚪ | ⚪ |
 | AI agent packages (APM) | ⚪ | ⚪ | ⚪ | ⚪ |
@@ -323,12 +323,7 @@ all four columns green.
   `deb.upstreamKeys` and never store an older one; the mirror of named suites, components and architectures; virtual repositories that
   merge verified member releases and re-sign; vulnerability matching by the source package in the release of a suite's codename
   (Q-DEB-149); the screens with **Upload package**, the setup and the guides; clients Debian 13 and 12, Ubuntu 24.04 and 22.04.
-  Evidence: [deb.md](../developer/deb.md#what-is-built-and-what-is-not). Stays: local source packages, snapshots, debug-symbol and
-  installer packages, `dput`, translations and `Contents` for local and virtual repositories, mirrors of flat archives, `Valid-Until` on
-  Quader's own releases, keys in a key service, copy and move, exposure rules and nested virtual
-  repositories (debian.md, Deferred; a Bastion serves the format since 2026-11-22, by the owner's decision that a
-  Bastion serves every format); the nightly set `deb-long`, the Debian pass beside clients and under a drain in the e2e sets, a build
-  trigger on a change of claims (H-725) and the metric `quader_deb_remote_parse_total`.
+  Evidence: [deb.md](../developer/deb.md#what-is-built-and-what-is-not). What is not built stands there too.
 
 ## E · Further platform work (P2)
 
