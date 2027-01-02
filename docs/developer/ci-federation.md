@@ -906,7 +906,7 @@ project or groups).
 
 | File | Responsibility |
 |---|---|
-| [delegations.go](../../internal/ci/delegations.go) | `Delegation`, `DelegationInput`, the interface `Delegations` (implemented by `MappingService`, wired in `ciAPI` of [wire_ci.go](../../internal/app/wire_ci.go)), the CRUD of a delegation with its events `ci.delegation.*`, the cascade of a delete, `DelegationsOf` (the admission and `/authz/me`), and the mapping operations of a delegation's tier (`…Delegated`) |
+| [delegations.go](../../internal/ci/delegations.go) | `Delegation`, `DelegationInput`, the interface `Delegations` (implemented by `MappingService`, wired in `ciAPI` of [wire_ci.go](../../internal/app/wire_ci.go)), the CRUD of a delegation with its events `ci.delegation.*`, the longest record of one (`delegationBytes`, half an event, Q-CI-22310), the cascade of a delete, `DelegationsOf` (the admission and `/authz/me`), and the mapping operations of a delegation's tier (`…Delegated`) |
 | [claims/delegation.go](../../internal/ci/claims/delegation.go) | `Bounds`, `CheckDelegated` (every violation with its pointer, reason `outside_delegation`), `BoundsWiden` |
 | [mappings_write.go](../../internal/ci/mappings_write.go) | `tierRef.delegation`; `check` reads the delegation `FOR SHARE` (`delegationShareTx`), refuses policies and groups first, fills the delegation's lifetime, runs the rules of every mapping (`checkRules`), then `CheckDelegated`; the tier's quota is a project's (`checkProjectQuota`) |
 | [policy_guard.go](../../internal/ci/policy_guard.go) | `delegatedNamed`: a policy write whose entry names a delegated mapping is `422 principal_not_allowed` |

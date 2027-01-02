@@ -20519,10 +20519,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-129 questions on [spec/ci-federation.md](spec/ci-federation.md).
+130 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 129 questions</summary>
+<summary>Q-CI: 130 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20655,6 +20655,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-850](spec/ci-federation.md#q-ci-850--a-leaf-that-ignores-case-pins-nothing) | A leaf that ignores case pins nothing | Decided by the development agent on 2026-12-24 | (a). | — |
 | [Q-CI-7080](spec/ci-federation.md#q-ci-7080--the-usage-of-an-issuance-counts-the-audited-requests-and-says-so) | The usage of an issuance counts the audited requests and says so | Decided by the development agent on 2026-12-27 | (a) Count the audited requests under that name. | — |
 | [Q-CI-22090](spec/ci-federation.md#q-ci-22090--the-repository-of-a-ci-identity-has-one-bound-wherever-it-is-named) | The repository of a CI identity has one bound wherever it is named | Decided by the development agent on 2027-01-01 | (a). | — |
+| [Q-CI-22310](spec/ci-federation.md#q-ci-22310--the-lists-of-a-delegation-are-bounded-together) | The lists of a delegation are bounded together | Decided by the development agent on 2027-01-02 | the save measures the delegation as its event writes it, and as the scrubber of the audit log leaves it where that is longer, and takes at most 522,240 bytes: half of an event less 4 KiB for the rest of it. | — |
 
 </details>
 

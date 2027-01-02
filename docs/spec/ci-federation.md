@@ -2609,6 +2609,9 @@ covers:
     [authorization.md](authorization.md) R-AUTHZ-004);
   - the maximum actions (a subset of `read`, `annotate`, `deploy`, `overwrite`, `delete`; `manage` is `422 action_not_allowed`);
   - a maximum TTL, which a delegated mapping that names none takes (Q-CI-95).
+
+  The lists have a longest length together, 522,240 bytes of the delegation as JSON: `422` at `/allowedRepositoryIds`
+  ([Q-CI-22310](#q-ci-22310--the-lists-of-a-delegation-are-bounded-together)).
 - The delegate manages mappings in the delegation's own tier through the same mapping API, with
   `?tier=delegation:<id>`. The shared authorization step admits it there (`ciDelegation: query.tier`, Q-CI-94): a caller whose user
   or one of whose groups is the delegate, through a session or a token with `admin: true`; without the parameter, or on another
@@ -7256,6 +7259,23 @@ because its documents are written without the escapes JSON does not need.
 [00441](../../internal/meta/postgres/migrations/00441_ci_repository_bytes.sql). Tests: `TestR_CI_015_APackageIsBoundToTheProjectThatFirstPublishesIt`,
 `TestR_LIM_011_ACIProjectsIDInARuleHasTheFormOfACITokens`, `TestR_REPO_023_TheLargestClaimFitsAnEvent`,
 `TestR_CI_023_ADelegationNamesEveryRepositoryTheExchangeTakes`.
+
+### Q-CI-22310 · The lists of a delegation are bounded together
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-DELEGATIONAUDIT-1); it stands until the owner objects.
+
+Context: a change of a delegation writes one audit event with the whole record before and after (R-CI-023), and the details of an event have at
+most 1 MiB ([Q-REPO-5220](repositories-and-proxy.md#q-repo-5220--a-change-of-claims-is-recorded-whatever-its-size-in-as-many-events-as-it-needs)).
+
+**Choice:** the save measures the delegation as its event writes it, and as the scrubber of the audit log leaves it where that is longer, and
+takes at most 522,240 bytes: half of an event less 4 KiB for the rest of it. A longer one is `422` at `/allowedRepositoryIds`, "The lists of a
+delegation are too long together." The record before a change was held to the same bound, so a later change and the deletion always fit.
+
+**Reason:** the text of an ID decides how long it is in JSON, so a bound on each list alone is either too low for the URLs and UUIDs a CI system
+sends or too high for the event. 256 repository IDs of 1,024 letters beside 256 tenant IDs of 256 fit.
+
+**Applied in the spec:** R-CI-023. Code: `delegationBytes` of [delegations.go](../../internal/ci/delegations.go). Test:
+`TestR_CI_023_TheListsOfADelegationFitItsAuditEvent`.
 
 ## What this does not cover
 

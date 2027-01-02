@@ -16177,3 +16177,11 @@ With 25 formats the same, but for the kit's milliseconds for each.
 | Integration, `repokeys` | `TestR_REPO_080_APresetHasItsKeyOnceItIsSwitchedOn`: three RSA keys, one reconcile | 12.6 s on a loaded host, 3.5 s of it the two cases, the rest its stack, replica and reconcile | rows | at most 13 s in the shard of `repokeys` |
 
 With 25 formats the same: the key is the custody's, and one preset shows it.
+
+## 1097. What the bound of a delegation's lists adds (SRF-DELEGATIONAUDIT-1, 2027-01-02)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/ci` | `TestR_CI_023_TheListsOfADelegationFitItsAuditEvent` | 0.1 s | five inputs of at most 400 KB, events of at most 4 MB in memory | none measurable |
+
+With 25 formats the same.

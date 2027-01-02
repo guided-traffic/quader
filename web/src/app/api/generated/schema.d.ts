@@ -5297,6 +5297,7 @@ export interface paths {
          *     `allowedRepositoryIds` or `allowedTenantIds` (the IDs of the issuer profile's repository and tenant claims,
          *     R-CI-031), grants inline only, on repositories `allowedRepositories` covers and with `allowedActions`, and within
          *     `maxTtlSeconds`; anything else answers `403 outside_delegation`. `manage` is never allowed (`422 action_not_allowed`).
+         *     The lists have a longest length together, 510 KiB as JSON, beside the bound of each: `422` at `/allowedRepositoryIds`.
          */
         post: operations["createCiDelegation"];
         delete?: never;
@@ -5328,7 +5329,7 @@ export interface paths {
          * @description Replaces the full representation under `If-Match` (R-CI-002's concurrency): the bounds are lists replaced whole, so a
          *     stale `PUT` must not restore an ID or a repository another administrator removed. A change that does not only widen
          *     is refused with `409 mappings_outside_delegation` while a mapping of the delegation's tier would fall outside the new
-         *     bounds; the problem lists them in `mappings`.
+         *     bounds; the problem lists them in `mappings`. Lists that are too long together are refused as on a create.
          */
         put: operations["replaceCiDelegation"];
         post?: never;

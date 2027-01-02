@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -181,10 +182,26 @@ const (
 	maxDelegationIDs       = 256
 	maxDelegationSelectors = 256
 	maxDelegationTenantID  = 256
+	// maxDelegationRecord is the most bytes a delegation takes as its audit events carry it: an event holds the record before and after a
+	// change, beside a few hundred bytes of its own (Q-CI-22310).
+	maxDelegationRecord = (audit.MaxDocument - 4096) / 2
 )
 
-// delegationFields are the violations of a delegation input that need no database: the delegate's reference, the lists,
-// the actions, the lifetime and the description.
+// delegationBytes is the length of a delegation's record in its audit events, as written or as the scrubber leaves it, whichever is longer.
+func delegationBytes(in DelegationInput) int {
+	record := mustJSON(recordOfDelegation(&Delegation{
+		Delegate: in.Delegate, AllowedRepositoryIDs: in.AllowedRepositoryIDs, AllowedTenantIDs: in.AllowedTenantIDs,
+		AllowedRepositories: in.AllowedRepositories, AllowedActions: in.AllowedActions, MaxTTLSeconds: in.MaxTTLSeconds, Description: in.Description,
+	}))
+	n := len(record)
+	if kept, err := observability.ScrubJSON(record); err == nil {
+		n = max(n, len(kept))
+	}
+	return n
+}
+
+// delegationFields are the violations of a delegation input that need no database: the delegate's reference, the lists
+// and their length together, the actions, the lifetime and the description.
 func (s *MappingService) delegationFields(in DelegationInput) []errs.FieldError {
 	var fe []errs.FieldError
 	if ref, err := authz.ParseRef(in.Delegate); err != nil || (ref.Kind != principal.KindUser && ref.Kind != principal.KindGroup) {
@@ -246,6 +263,9 @@ func (s *MappingService) delegationFields(in DelegationInput) []errs.FieldError 
 	}
 	if utf8.RuneCountInString(in.Description) > maxDescription {
 		fe = append(fe, errs.AtMost("/description", 1024, errs.UnitCharacters))
+	}
+	if len(fe) == 0 && delegationBytes(in) > maxDelegationRecord {
+		fe = append(fe, errs.AtMost("/allowedRepositoryIds", maxDelegationRecord, errs.UnitBytes).Saying("The lists of a delegation are too long together."))
 	}
 	return fe
 }
