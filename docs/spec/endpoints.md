@@ -1,14 +1,9 @@
 # Endpoints
 
-Status: built. The M0 parts are implemented: listeners and identification by listener, the host set with `421`, the
-surface per listener, TLS per endpoint, the chart rendering, and the metrics, logs and spans that carry the endpoint. The M1
-parts are implemented: the credential rules per endpoint, endpoint-bound tokens, exposure rules as the ceiling of the
-decision point, the rate-limit class, the management API of R-EP-016 and the screen of R-EP-017.
-Metadata filtering and the cache-fill policy (R-EP-018, R-EP-019) are implemented with npm. The client certificate as a credential (R-EP-010
-item 5, `auth.client_certificates`) and the chart's `ingress.tlsPassthrough` (R-EP-008, Q-EP-96) are implemented for the ClamAV
-installations ([formats/clamav.md](formats/clamav.md) R-CLAMAV-010). The journal replay of R-EP-020 is
-implemented: the handler and the comparator in `internal/authz/journal_replay_exposure.go`, run by the replayer of the revocation
-journal.
+Status: built. The client certificate as a credential (R-EP-010 item 5, `auth.client_certificates`) and the chart's
+`ingress.tlsPassthrough` (R-EP-008, Q-EP-96) serve the ClamAV installations ([formats/clamav.md](formats/clamav.md) R-CLAMAV-010).
+The journal replay of R-EP-020 is the handler and the comparator in `internal/authz/journal_replay_exposure.go`, run by the replayer of
+the revocation journal.
 
 This page specifies endpoints: the named network entry points through which clients reach Quader,
 and what each of them may serve. It covers:
@@ -464,7 +459,7 @@ An endpoint serves only the route families of its `surface`:
   (R-EP-003), and the settings page names the address of the first further endpoint that serves `scim`.
 - The npm exchange routes belong to `ci_exchange`, not to `packages`, so an endpoint can serve npm
   packages without accepting identity-provider tokens on any route.
-- **The role narrows the surface** (phase 6a, built; [architecture.md](architecture.md) R-ARCH-001,
+- **The role narrows the surface** ([architecture.md](architecture.md) R-ARCH-001,
   Q-ARCH-298). A process registers on each endpoint the families of its surface that its role serves: `api` the families
   `ui`, `api`, `ci_exchange` and `scim`, `packages` the families `packages` and `files`, `web` and `all` every family. One route
   needs two: npm's exchange below a registry URL is registered where the configured surface holds `ci_exchange` and the role
@@ -529,8 +524,7 @@ This section is normative for every format page.
 ### R-EP-006 · Host-root binding: the reserved mechanism
 Priority: **MVP** · Covers: quader-only
 
-Status: **Built** (the binding in the MVP; the declared bound paths, the dispatch per format and their route-table check in package TF-1
-of the Terraform registry). R-EP-007 lists its consumers; Terraform's discovery document is its format's.
+Status: **Built**. R-EP-007 lists its consumers; Terraform's discovery document is its format's.
 
 ```mermaid
 flowchart LR
@@ -599,7 +593,7 @@ R-EP-006 and through nothing else.
   `registry-mirrors: ["https://mirror.example.com"]` pulls through R. The token challenge's realm
   is built from the response base URL of that host.
 - **OCI subdomain mode: not offered.** A repository is addressed by its project and its key
-  (INV-6), and one host label of a wildcard host cannot carry both; the label binding is gone
+  (INV-6), and one host label of a wildcard host cannot carry both
   ([Q-EP-76](#q-ep-76--a-host-root-binds-a-repository-by-project-and-key-and-the-label-binding-goes)).
   An image name without the repository segment is served through a bound host per repository (the
   Docker Engine mirror above). The OCI format page decides again when it wants a subdomain mode
@@ -625,7 +619,7 @@ Acceptance criteria (when the formats exist):
 ### R-EP-022 · The `/v2/` of a host bound to a repository of a format that declares it
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-12, package OL-P1 of the Ollama plan): the fact and its rules in [bound.go](../../internal/formats/catalog/bound.go) and
+Built: the fact and its rules in [bound.go](../../internal/formats/catalog/bound.go) and
 `checkBoundRegistry` of [formats.go](../../internal/formats/formats.go), `Dispatcher.RegistryBinding` and the match in
 [registry_target.go](../../internal/api/dispatch/registry_target.go), the fixture `testformat.Registry`
 ([registry.go](../../internal/formats/formattest/testformat/registry.go)); the links in `protocolBase` of
@@ -679,7 +673,7 @@ The chart renders each entry of `endpoints` into `quader.yaml` and into the Kube
 carry its traffic. The default endpoint keeps the objects of [ha-and-helm.md](ha-and-helm.md)
 R-HA-037 and R-HA-038 (the role Services `<fullname>-api` and `<fullname>-packages`, `ingress.*`, `gateway.*`).
 
-**The role of an endpoint's pods** (phase 6a, built in the chart; Q-EP-70, Q-EP-71). An endpoint is served by the
+**The role of an endpoint's pods** (Q-EP-70, Q-EP-71). An endpoint is served by the
 roles whose families its surface holds: `packages` for `packages` and `files`, `api` for `api`, `ci_exchange` and `scim` (`ui` is
 never on a further endpoint). Without a pool, the endpoint's port opens on the main Deployment of each of those roles; with
 `pool.enabled`, on a pool of each of them. An endpoint whose surface holds families of both roles is split by path at its
@@ -711,7 +705,7 @@ endpoints: {}                             # default (proposed): only the default
 #      clientCrlSecret: ""                # default: no revocation list is read; example quader-customer-crl, or the Secret of clientCaSecret (key ca.crl)
 #    pool:
 #      enabled: false                     # default (proposed): served by the main Deployments of the roles its surface holds (Q-EP-3, Q-EP-70)
-#      replicaCount: 2                    # default (proposed) when enabled; every key of the role's values may be overridden here, merged key by key over the values of each pool's role (api or packages; web before phase 6a) ([Q-EP-16](#q-ep-16--rendering-of-the-endpoint-map-and-of-the-pool-values))
+#      replicaCount: 2                    # default (proposed) when enabled; every key of the role's values may be overridden here, merged key by key over the values of each pool's role (api or packages) ([Q-EP-16](#q-ep-16--rendering-of-the-endpoint-map-and-of-the-pool-values))
 #    service:
 #      type: ClusterIP                    # default (proposed): ClusterIP | LoadBalancer | NodePort
 #      annotations: {}                    # default (proposed)
@@ -733,18 +727,18 @@ endpoints: {}                             # default (proposed): only the default
 |---|---|---|
 | Configuration | `server.endpoints.<name>` in `quader.yaml`; chart-managed ([ha-and-helm.md](ha-and-helm.md) R-HA-030) | per entry |
 | Service | `<fullname>-ep-<name>`, one port `<port>` with `appProtocol: https` under `tls.enabled`, `sessionAffinity: None`, selecting the pods of the role that serves the surface's `packages` and `files` families, or of `api` when the surface holds neither; and `<fullname>-api-ep-<name>` the same way for the `api` pods when the surface holds families of both roles (Q-EP-71) | per further endpoint |
-| Deployment, PodDisruptionBudget, HorizontalPodAutoscaler | `<fullname>-packages-ep-<name>` with `--role packages` and `<fullname>-api-ep-<name>` with `--role api`, one per role the surface holds, each with `QUADER_POOL_NAME=ep-<name>` and pod label `quader/pool: ep-<name>`; the rendered `pool` of the endpoint is `ep-<name>` (before phase 6a: one `<fullname>-web-ep-<name>` with `--role web`) | `pool.enabled` |
+| Deployment, PodDisruptionBudget, HorizontalPodAutoscaler | `<fullname>-packages-ep-<name>` with `--role packages` and `<fullname>-api-ep-<name>` with `--role api`, one per role the surface holds, each with `QUADER_POOL_NAME=ep-<name>` and pod label `quader/pool: ep-<name>`; the rendered `pool` of the endpoint is `ep-<name>` | `pool.enabled` |
 | Ingress | `<fullname>-ep-<name>`: `ingressClassName`, one rule per host of the endpoint (the base URL's host, every exact host, the wildcard host) with the paths of [ha-and-helm.md](ha-and-helm.md) R-HA-037's table whose families the surface holds, each `pathType: Prefix` to the Service of its role on `<port>` (path `/` to the one Service when the surface lies within one role), over TLS as R-HA-063 wires it, with the endpoint's own `ingress.backendTLS` keys overriding the global block key by key ([Q-EP-17](#q-ep-17--backend-tls-of-a-further-endpoints-ingress)), and the `tls` entries | `ingress.enabled` |
 | HTTPRoute, BackendTLSPolicy | `<fullname>-ep-<name>`: `parentRefs`, `hostnames` with the same hosts (a wildcard as a leading `*.` label), the same path rules as `PathPrefix` matches; a BackendTLSPolicy per Service it names | `gateway.enabled` |
-| NetworkPolicy | none of its own: the rule for `<port>`, from `networkPolicy.from` only, is part of the policy of every Deployment that opens the port ([ha-and-helm.md](ha-and-helm.md) R-HA-042, Q-HA-76; before phase 6a a policy `<fullname>-ep-<name>`) | `networkPolicy.enabled` |
+| NetworkPolicy | none of its own: the rule for `<port>`, from `networkPolicy.from` only, is part of the policy of every Deployment that opens the port ([ha-and-helm.md](ha-and-helm.md) R-HA-042, Q-HA-76) | `networkPolicy.enabled` |
 | Secret mounts | `tls.existingSecret` and each of `extraSecrets` at `/var/run/secrets/quader/endpoints/<name>/<n>/` (keys `tls.crt`, `tls.key`), rendered as `tls.certificates`; `clientCaSecret` (`ca.crt`) as `tls.client_ca_file` and `clientCrlSecret` (`ca.crl`, at `…/<name>/client-crl/`) as `tls.client_crl_file`, each mounted as a volume of its own (no `subPath`), so a changed Secret reaches the reloader | per entry that names them |
 
 - **Pods and ports.** The pods that serve an endpoint (the main Deployments of the roles its surface holds, or the
   endpoint's pools) get its container port; no other pod listens on it (R-EP-002). An endpoint pool follows
   the rules of a pool of its role in R-HA-062: at least two replicas with `highAvailability.enforce`,
   spreading, a disruption budget, the drain rule of R-HA-059, its ingress policy, and a share of the connection budget
-  of R-HA-016; a surface with families of both roles therefore costs two pools. Endpoint pools are MVP; the path pools of
-  R-HA-062 come with phase 6a, and their names may not start with `ep-`.
+  of R-HA-016; a surface with families of both roles therefore costs two pools. The names of the
+  path pools of R-HA-062 may not start with `ep-`.
 - **Default endpoint hosts.** When at least one further endpoint is configured, the chart renders
   `server.endpoints.default.hosts` from the hosts of `config.server.base_url` and
   `config.server.additional_base_urls`, unless `endpoints.default.hosts` is set. Traffic that an
@@ -986,7 +980,7 @@ Priority: **P2** · Covers: quader-only
 Built: the form in [downloadgrant](../../internal/auth/downloadgrant/grant.go), the stage's source in
 [grant.go](../../internal/auth/grant.go) with `token.Service.CheckID`, `formats.Route.DownloadGrant` and its check in `Register`,
 `Host.DownloadGrants()` ([formathost/grants.go](../../internal/formathost/grants.go)), `Dispatcher.DownloadGrantRoute` and the scrubber's
-fixed rule (ADR-340). No format declares it yet; the Terraform format's file routes will (R-TF-005, R-TF-007).
+fixed rule (ADR-340). Terraform's file routes (R-TF-005, R-TF-007) and Hugging Face's xorb route declare it.
 
 Some clients send their credential to a registry's API and never to the URLs its answers name: Terraform and OpenTofu fetch a module
 archive, a provider zip, its `SHA256SUMS` and its signature without one ([formats/terraform.md](formats/terraform.md) R-TF-009). On
@@ -1053,7 +1047,7 @@ Acceptance criteria:
 ### R-EP-023 · A grant for a registry token's request, with a route's own life
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-12, package OL-P3 of the Ollama plan): the two fields and their rules in [route.go](../../internal/formats/route.go) and
+Built: the two fields and their rules in [route.go](../../internal/formats/route.go) and
 `checkDownloadGrant` of [formats.go](../../internal/formats/formats.go), the minting in
 [formathost/grants.go](../../internal/formathost/grants.go), the route's life in `Signer.Mint`
 ([downloadgrant](../../internal/auth/downloadgrant/grant.go)), an Ollama key's grant in [grant.go](../../internal/auth/grant.go) and the
@@ -1098,7 +1092,7 @@ Priority: **MVP** · Covers: quader-only
 - **A rule** belongs to one endpoint and one repository, named by its qualified name
   `<projectKey>/<repoKey>` and stored by ID (Q-EP-8), and narrows by these dimensions. The name is an
   instance context of [authorization.md](authorization.md) R-AUTHZ-004 that admits exactly one
-  repository: a bare key, a pattern or a class answers `422` `invalid_pattern`. Because the rule holds
+  repository: a bare key, a pattern or a class answers `422` `validation_failed` with the reason `pattern`. Because the rule holds
   the ID, it follows a repository moved to another project
   ([repositories-and-proxy.md](repositories-and-proxy.md#r-repo-060--move-a-repository-to-another-project))
   and reads back with its new address.
@@ -1107,7 +1101,7 @@ Priority: **MVP** · Covers: quader-only
 |---|---|---|
 | `packages` | include and exclude name globs of R-AUTHZ-005 (the one matcher of [storage.md](storage.md) Q-STOR-9), with the format's case rule | unrestricted |
 | `paths` | include and exclude path patterns of R-AUTHZ-005 | unrestricted |
-| `versions` | include and exclude name globs over the normalized version (Q-STOR-9), and `range`: one version range in the format's native syntax (npm: `>=2.0.0 <4`; NuGet: `[2.0,4.0)`), validated by the format (R-EP-018). A literal entry not in the form the format asks about, its canonical form unless it declares another (NuGet `2.1` for `2.1.0`; Cargo's keeps the build metadata, [Q-CARGO-13020](formats/cargo.md#q-cargo-13020--a-rule-names-a-version-with-its-build-metadata)) and an upper-case pattern of a format whose canonical form is lower case answer `422 invalid_pattern` (Q-EP-69) | unrestricted, no range |
+| `versions` | include and exclude name globs over the normalized version (Q-STOR-9), and `range`: one version range in the format's native syntax (npm: `>=2.0.0 <4`; NuGet: `[2.0,4.0)`), validated by the format (R-EP-018). A literal entry not in the form the format asks about, its canonical form unless it declares another (NuGet `2.1` for `2.1.0`; Cargo's keeps the build metadata, [Q-CARGO-13020](formats/cargo.md#q-cargo-13020--a-rule-names-a-version-with-its-build-metadata)) and an upper-case pattern of a format whose canonical form is lower case answer `422 validation_failed` with the reason `pattern` (Q-EP-69) | unrestricted, no range |
 | `prereleases` | `true` exposes pre-release versions (a SemVer pre-release identifier; NuGet's pre-release label). A format without the versions dimension takes only `false`, which refuses no version there ([Q-EP-117](#q-ep-117--a-rule-of-a-format-without-the-versions-dimension-refuses-no-version)) | `false` |
 | `distTags` | include and exclude globs over tag names, for formats with tags (npm) | every tag |
 | `enabled` | `false` makes the rule admit nothing | `true` |
@@ -1123,7 +1117,7 @@ Priority: **MVP** · Covers: quader-only
     canonical path, and for a package, its versions and its tags in the format's document view and in check-exposure the
     path of the package's document (npm `<name>`, NuGet `<id>/index.json`). A version is judged on that path, as its
     package, and by the `versions` dimension; a path pattern the format places inside a package is refused at the save
-    with 422 `invalid_pattern` ([authorization.md](authorization.md) Q-AUTHZ-255). An item that names a package and no
+    with 422 `validation_failed` and the reason `pattern` ([authorization.md](authorization.md) Q-AUTHZ-255). An item that names a package and no
     path fails a rule with path patterns ([authorization.md](authorization.md) Q-AUTHZ-250, Q-AUTHZ-251). On a format whose
     packages have no path (the ClamAV definitions) a path pattern that restricts is refused the same way, with the repository named
     on the entry; the editor offers no paths for such a repository and says why ([authorization.md](authorization.md) Q-AUTHZ-343).
@@ -2269,7 +2263,7 @@ rule being edited, before it is saved.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Stored rules, packages and versions only | As written | Smallest | Nothing to check for the only format of M1; the preview shows the saved state, not the edit |
+| (a) Stored rules, packages and versions only | As written | Smallest | Nothing to check for a format without packages; the preview shows the saved state, not the edit |
 | (b) `paths` for the path dimension, and an optional draft `rule` evaluated in place of the stored rule of its name (or in addition) | The check answers for paths too; the draft is validated like a write and stored nowhere | The preview shows what the edit will do, with the same matcher the decision point uses; generic repositories can be checked | A larger request body |
 | (c) A separate preview operation for drafts | Two operations | The stored-rule check stays as written | Two operations with one matcher; the UI calls both |
 
@@ -2286,12 +2280,11 @@ the check slow enough to need its own limits.
 ### Q-EP-20 · How the endpoint of a request reaches the decision point
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-Decided as (c) in M1 and rewritten here in place when the context was replaced by the subject (WP2.0).
 
 Context: the exposure ceiling of an endpoint binds every decision of a request (R-EP-013), `Readable` of a listing takes no
 coordinate, and every content route would have to fill a field. A route that forgets it would decide without the ceiling:
-exposure would fail open. M1 chose the request context (c). Work that decides inside goroutines and on contexts the request does
-not own is coming: a collapsed fetch (R-ARCH-033), where the single-flight leader runs on a detached context for followers that
+exposure would fail open. Work decides inside goroutines and on contexts the request does
+not own: a collapsed fetch (R-ARCH-033), where the single-flight leader runs on a detached context for followers that
 arrived on different endpoints, and a fan-out over the members of a virtual repository and the probes of the shadowing check
 (R-REPO-048). The subject is passed explicitly to every decision; the context is not.
 
@@ -2299,12 +2292,11 @@ arrived on different endpoints, and a fan-out over the members of a virtual repo
 |---|---|---|---|
 | (a) Each caller sets `Coordinate.Endpoint` | As the pseudo-code first read | Explicit | Fails open where a caller forgets it; `Readable` needs a new parameter |
 | (b) The subject carries the endpoint | `Subject.Endpoint`, set by the one conversion `edge.SubjectFrom` from the listener's endpoint; every decision reads `sub.Endpoint` | The ceiling travels with the decision, whatever the context; a decision on a detached context, a flight leader and a fan-out probe keep it; one conversion | A subject built by hand has none; this is closed by the architecture test, which names a `Subject` built or edited outside `internal/authz` and `internal/api/edge` |
-| (c) The chain puts the endpoint into the request context; the decision point reads it there | `authz.WithEndpoint`, set at stage 7 | A caller can neither forget it nor pick another endpoint's | A decision on another context than the request's has no ceiling (H-166 as it stood) |
+| (c) The chain puts the endpoint into the request context; the decision point reads it there | `authz.WithEndpoint`, set at stage 7 | A caller can neither forget it nor pick another endpoint's | A decision on another context than the request's has no ceiling |
 
 **Choice:** (b). `authz.Subject` has the field `Endpoint string`, the name of the endpoint whose listener accepted the request
 (R-EP-002). The field is a name, not a copy of the endpoint's policy: the exposure mode and the cache-fill policy of the
-endpoint stay in the configuration, the one source, and the decision point resolves them per name. `Coordinate.Endpoint`,
-`WithEndpoint`, `EndpointOf` and the context key are deleted, and stage 7 no longer touches the decision point. The audit column
+endpoint stay in the configuration, the one source, and the decision point resolves them per name. The audit column
 `endpoint` of a decision event is the subject's; the exposure-rule service records the endpoint of the acting subject, because the
 audit recorder fills the column from nothing but the event (`audit.Source` has no endpoint). The architecture test
 (`CheckSubjectConstruction`, R-EP-013) refuses a composite literal, `new`, a variable without a value and an assignment to a field
@@ -2462,7 +2454,7 @@ E1.14 variant that needs an endpoint without `api`, which would be (b).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: a format's filter takes an `ExposureView` (the contract's `FilterDocument` method of M2 was removed by Q-ARCH-257), and R-EP-018 says the view answers from the compiled rules of one endpoint and
+Context: a format's filter takes an `ExposureView`, and R-EP-018 says the view answers from the compiled rules of one endpoint and
 one addressed repository. A format imports neither `authz` nor the index (R-ARCH-008), and the exposure fingerprint that keys the
 rendition and the validator is already computed by the dispatcher from the request's index (`EndpointFacts.ExposureFingerprint`).
 
@@ -2498,25 +2490,18 @@ failure when no other member had the item (R-REPO-019 step 7) or a member's docu
 | (b) Collapse every member failure into one `502 upstream_failed` | One answer for every failure | Reveals the least | Loses `Retry-After` of a `503 upstream_assumed_offline` and the timeout status, so clients retry at the wrong pace |
 | (c) Remove member keys from the detail by text replacement | Keep the detail, cut the names | Most detail kept | Misses a key that appears in another form (a URL, a host) and mangles words that contain a key; a string filter is not a boundary |
 
-**Choice:** (a), applied by the virtual engine at the exit of `Artifact` and `Metadata` when the subject carries the mode (`Subject.ExposureRules`); a `NotFound` of a
-member is the engine's one `404`, so a hidden and a missing item stay byte-identical (R-EP-013). On an endpoint without rules the error
-is unchanged, because there the members are the caller's to see (R-REPO-019). The headers kept no longer include `Cache-Status`,
+**Choice:** (a), applied by `formats.ServeRoute` to a virtual repository's route on an endpoint with rules, and by the virtual engine
+and the files address, which does not pass that boundary. The wording is one function, `errs.AsAddressed`; asked twice, it is the same. A
+`NotFound` of a member is the engine's one `404`, so a hidden and a missing item stay byte-identical (R-EP-013). On an endpoint without rules the error
+is unchanged, because there the members are the caller's to see (R-REPO-019). The headers kept do not include `Cache-Status`,
 which the format boundary drops on an endpoint with rules (Q-EP-60).
 
-**Rationale:** The boundary is the engine that combines members, so the rule is applied once, where every member error passes, and not
-in each format. The development agent would revisit this if customers need to tell an upstream failure from a Quader failure on a
+The wording keeps the extension members a caller of a Bastion reads ([bastion.md](bastion.md) R-BAS-114). The refusal is recorded for the
+member. `403 endpoint_read_only` keeps its sentence: it is said of every write and names no repository. A `4xx` is logged at debug level
+alone, so the boundary logs what it replaced at level `info`: the administrator reads there what was answered, in the member's own words.
+
+**Rationale:** the boundary is where every route's error passes, so the rule is applied once and not in each format. The development agent would revisit this if customers need to tell an upstream failure from a Quader failure on a
 rules endpoint, which the code still does, or if the code itself becomes sensitive (then (b)).
-
-**Amended 2026-12-30**: the wording is one function, `errs.AsAddressed`, which the engine, the walks of OCI,
-Hex, Hugging Face and Ollama and the files address ask, for a member's refusal by its delivery rules as for its failure. The refusal is
-recorded for the member as before.
-
-**Amended 2026-12-30**: the rule is applied by `formats.ServeRoute`, as Q-EP-60's. Formats that walk their members
-themselves had to ask for the wording one by one, and most did not. The engine and the files address, which does not pass the boundary,
-keep their call; asked twice, the wording is the same. The wording keeps the extension members a caller of a Bastion reads
-([bastion.md](bastion.md) R-BAS-114), and `403 endpoint_read_only` keeps its sentence: it is said of every write and names no
-repository. A `4xx` is logged at debug level alone, so the boundary logs what it replaced at level `info`: the administrator reads there
-what was answered, in the member's own words.
 
 **Applied in the spec:** R-EP-018 ("Only the addressed repository is named"). Code: `AsAddressed` of
 [member.go](../../internal/errs/member.go), `addressedAnswer` of [addressed.go](../../internal/formats/addressed.go),
@@ -2650,8 +2635,8 @@ merge of their versions and tags in the order of the resolution, R-REPO-048), or
 
 **Applied in the spec:** R-EP-016 (the `check-exposure` row and bullet), Q-EP-19. Code: `internal/authz/exposure_service.go`
 (`Check`, `StoredPackages`), `internal/formats/view.go` (`ViewAdapter.Stored`), `internal/formats/npm/view.go` (`Stored`),
-`internal/formatdata/npm/view.go` (`ViewStored`), `internal/formathost/view.go` (the bridge; `internal/app/stored_packages.go` is gone, Q-ARCH-253).
-Amended by Q-EP-66 (the read filter) and Q-EP-67 (what is listed).
+`internal/formatdata/npm/view.go` (`ViewStored`), `internal/formathost/view.go` (the bridge).
+The read filter is Q-EP-66's; what is listed, Q-EP-67's.
 
 ### Q-EP-64 · Pattern matching in the decision path allocates nothing, and a literal lead refuses before any state is built
 
@@ -2751,7 +2736,7 @@ contract named ("the order they arrived") was not the one a remote repository re
 development agent would revisit this when a rule needs a verdict for the oldest versions, then with a paged listing.
 
 **Applied in the spec:** R-EP-016 (the `check-exposure` bullet), Q-EP-61. Code: `NPMViewStoredLocal` and `NPMViewStoredRemote`,
-`ExposureService.Check`, `formats.ViewAdapter.Stored` (`StoredQuery.Limit`). Amended by Q-EP-66 and Q-EP-67.
+`ExposureService.Check`, `formats.ViewAdapter.Stored` (`StoredQuery.Limit`). See Q-EP-66 and Q-EP-67.
 
 ### Q-EP-66 · A check reads the caller's unaudited read scope, decides no version the request named, and judges a cut before it filters
 
@@ -2817,9 +2802,9 @@ Context: `compileRule` compiles the `versions` include and exclude lists as name
 |---|---|---|---|
 | (a) Literal comparison with the form the format passes alone | The manual and the spec say which form that is | No new contract; npm and NuGet behave the same way | An exclude in another spelling exposes the version |
 | (b) A format hook that folds a version pattern | `catalog.Versioning` gains an optional method; the engine folds patterns and versions with it | The administrator's spelling does not matter | A contract addition after the freeze of Q-ARCH-256 to 262; the folding of a glob is not the folding of a version (`2.*`) |
-| (c) A refusal when an entry is not in the canonical form (chosen since 2026-11-29) | A literal entry whose canonical form (the format's `VersionCanon`, R-CUR-006) differs is refused `422 invalid_pattern` with that form named; a pattern with an upper-case letter is refused where the canonical form is lower case | The writer learns at once; no entry silently hides nothing | A glob in another spelling (`2.1.*` for `2.1.0.*`) stays the writer's |
+| (c) A refusal when an entry is not in the canonical form (chosen) | A literal entry whose canonical form (the format's `VersionCanon`, R-CUR-006) differs is refused `422 validation_failed` with the reason `pattern` and that form named; a pattern with an upper-case letter is refused where the canonical form is lower case | The writer learns at once; no entry silently hides nothing | A glob in another spelling (`2.1.*` for `2.1.0.*`) stays the writer's |
 
-**Choice:** (c), with (a)'s literal comparison kept. It was (a) until `VersionCanon` existed: (c) then needed a contract addition.
+**Choice:** (c), with (a)'s literal comparison kept.
 
 **Rationale:** the comparison stays one letter-by-letter match in the hot path; the refusal at the rule's write uses the canonical form every
 format with the class remote already declares. A format that asks in another form declares it (`ExposureDimensions.VersionCanon`: Cargo,
@@ -2885,9 +2870,8 @@ Context: a repository is addressed inside its project, and its key is unique onl
 ([Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)).
 R-EP-006 bound hosts to repositories by key in two ways: `host_roots` maps an exact host to a repository key, and
 `wildcard_root: label` binds every host that `wildcard_host` matches to the repository whose key equals the host label. A
-repository key alone no longer names a repository. Nothing reads the binding today: no format uses a host root
-(R-EP-006, [Q-EP-6](#q-ep-6--how-far-wildcard-hosts-and-host-root-bindings-go)), so `endpoint.RootRepository` has no
-consumer, and its first consumers are P1 (R-EP-007). A host label is one DNS label, and a wildcard certificate covers one
+repository key alone names no repository. No format read the label binding when this was decided
+(R-EP-006, [Q-EP-6](#q-ep-6--how-far-wildcard-hosts-and-host-root-bindings-go)). A host label is one DNS label, and a wildcard certificate covers one
 label (RFC 6125 §6.4.3), so the label of a wildcard host has room for one name, not for a project and a key.
 
 | Option | What it means | For | Against |
@@ -2901,10 +2885,10 @@ label (RFC 6125 §6.4.3), so the label of a wildcard host has room for one name,
 whether the repository exists is decided per request, and a configuration that sets `wildcard_root` stops startup as an
 unknown key.
 
-**Rationale:** the qualified name is how every instance context names a repository now, and a binding is an instance
+**Rationale:** the qualified name is how every instance context names a repository, and a binding is an instance
 context: the endpoint belongs to the installation, not to a project. The only consumer of the label binding was the OCI
 subdomain mode, a P1 format option; keeping a mechanism for it whose key rules no longer fit, without anything that reads
-it, is cost without use. The development agent would revisit this when the OCI format (P1) is specified and its
+it, is cost without use. The development agent would revisit this when OCI's
 subdomain mode is wanted: then (c) is the candidate, with the key restrictions it needs stated by the OCI format page.
 
 **Applied in the spec:** R-EP-001 (the configuration: no `wildcard_root`, the `host_roots` example; the chart values of
@@ -3022,8 +3006,7 @@ names packages and folders, a pattern inside a package is refused at the save (o
 formats' own classification), and the view judges a version on the document's path and by the `versions` dimension. The text
 below is the record.
 
-Context: finding F-83 (H-646 in [endpoints-and-exposure.md](../security/endpoints-and-exposure.md), reproduced by
-`TestR_EP_018_AVersionPathRuleHidesTheVersionFromNPMDocuments` before the change). Q-AUTHZ-251 judged a package's versions on
+Context: Q-AUTHZ-251 judged a package's versions on
 the package document's path, so a rule with `paths.exclude: ["tool/-/tool-2.0.0.tgz"]` refused the tarball on the endpoint while
 the package document listed 2.0.0 with `latest` at it, `tool/2.0.0` answered 200, and check-exposure reported 2.0.0 exposed.
 
@@ -3192,8 +3175,8 @@ root and nothing for the others), and the dispatcher's `BoundRepository` reads a
 
 **Choice:** (a).
 
-**Applied in the spec:** R-EP-006; [formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-3; [bastion.md](bastion.md) Q-BAS-562, revisited by Q-BAS-563.
-Built in package TF-1 ([ADR-339](../decisions.md#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host)):
+**Applied in the spec:** R-EP-006; [formats/terraform.md](formats/terraform.md) R-TF-002, Q-TF-3; [bastion.md](bastion.md) Q-BAS-562, Q-BAS-563.
+Built ([ADR-339](../decisions.md#adr-339--the-format-contract-gains-the-bound-paths-a-format-serves-at-the-root-of-a-bound-host)):
 `catalog.Facts.BoundPaths` and `BoundPrefixes` of [bound.go](../../internal/formats/catalog/bound.go), `BoundRepository(r, f)` and the
 bound paths of [dispatch/bound.go](../../internal/api/dispatch/bound.go), the call of `httpserver.CheckRouter` in
 [app.go](../../internal/app/app.go).
@@ -3393,8 +3376,8 @@ server:
 ### Q-EP-113 · An endpoint that names no page answers without the link and offers no browser login
 
 Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
-owner objects. **Amended on 2026-12-26 by [Q-AUTH-3980](identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)**:
-a browser login also needs that the endpoint takes the token it mints, and starts without a credential wherever it is offered.
+owner objects. A browser login also needs that the endpoint takes the token it mints, and starts without a credential wherever it is
+offered ([Q-AUTH-3980](identity-and-authentication.md#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)).
 
 | Option | For | Against |
 |---|---|---|
@@ -3489,12 +3472,11 @@ compiler of [rows_compiled.go](../../internal/authz/rows_compiled.go) reads unch
 `R-EP-012 a rule of a format without the versions dimension refuses no version` of `TestR_EP_012_RuleMatching`, the apk-like and
 ClamAV-like rules of `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` (the compiled rows answer as the decision point),
 `TestR_EP_013_ARepositorysExposureDecidesAsTheDecisionPoint` (unit, `internal/authz`, microseconds);
-`TestR_CLAMAV_008_ARuleForTheRepositoryServesEveryDatabase` (the format's kit, milliseconds, containers of hundreds of bytes). apk
-declares the versions dimension since 2026-12-18 ([formats/alpine.md](formats/alpine.md) Q-APK-76), so the choice holds for ClamAV
-alone now.
+`TestR_CLAMAV_008_ARuleForTheRepositoryServesEveryDatabase` (the format's kit, milliseconds, containers of hundreds of bytes).
+The choice holds for ClamAV alone: apk declares the versions dimension ([formats/alpine.md](formats/alpine.md) Q-APK-76).
 
 Context: `prereleases` defaults to `false`, and a format without the versions dimension refuses `true` with `422`
-`dimension_not_supported` (R-EP-012). The compiled rule counted the default as a version constraint that such a format has no versioning
+`validation_failed` and the reason `not_for_kind` (R-EP-012). The compiled rule counted the default as a version constraint that such a format has no versioning
 to judge, so every coordinate with a version was refused: an apk package's file, every ClamAV database and its signature, although the rule
 named them.
 
@@ -4018,8 +4000,8 @@ listener closed on its pods, but its process holds the same credentials as every
 a flaw reachable through the external endpoint (request parsing, format code, H-1) reaches internal
 data as from any other request. No reduced-privilege role exists for endpoint pools. The pair of an
 endpoint pool is its kind's (`api` or `packages`), shared with that kind's main Deployment, and no pod
-holds the pair of another kind (Q-HA-345). The cut into roles (phase 6a, built;
-Q-EP-70, [ha-and-helm.md](ha-and-helm.md) Q-HA-79) narrows the subject for package endpoints: their pods are of role
+holds the pair of another kind (Q-HA-345). The cut into roles
+(Q-EP-70, [ha-and-helm.md](ha-and-helm.md) Q-HA-79) narrows the subject for package endpoints: their pods are of role
 `packages`, which mounts no OIDC client secret and no local administrator password and evaluates no session; the credentials listed
 above stay ([architecture.md](architecture.md) H-517). What makes it real: an exploitable flaw in a code path that the
 endpoint's surface exposes.

@@ -1,21 +1,7 @@
 # Curating a remote repository
 
-Status: specified on 2026-11-23; its contracts (the tables, the types, the codes, the events, the keys) are built, the delivery rules (R-CUR-001
-to R-CUR-006, R-CUR-017, package R2) are built in the places [Q-CUR-42](#q-cur-42--the-places-the-rules-decide-as-built-kit-check-23-oci-and-debian-in-the-kit)
-names, the downloads ahead with their queue (R-CUR-010 to R-CUR-013, package R4), the examination, the requests and the retention
-(R-CUR-014 to R-CUR-016, package R2b, with what [Q-CUR-140](#q-cur-140--an-examination-row-names-the-files-its-runs-stored-a-discard-removes-what-belongs-to-the-version-alone)
-to [Q-CUR-148](#q-cur-148--every-persons-ask-is-recorded-the-last-asker-who-withdraws-ends-an-entry-no-client-was-refused) decide), the upstream catalogue
-(R-CUR-007 to R-CUR-009, package R3, with Debian's search of [Q-CUR-62](#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait)),
-and the screens (R-CUR-018): the tab strip and the tab **Downloads** (package R5a), the tab **Upstream** and the
-settings' section **Delivery** (package R5b, [Q-CUR-150](#q-cur-150--the-strip-holds-the-content-upstream-and-downloads-for-every-signed-in-reader-the-strip-counts-the-open-requests-itself) to
-[Q-CUR-155](#q-cur-155--the-catalogues-own-states-are-sentences-of-the-screen-the-upstreams-own-sentences-stand-as-the-upstream-wrote-them)),
-and the end-to-end case of each format, the journey of the tab Upstream and the manual's page (package R6,
-[Q-CUR-160](#q-cur-160--an-oci-referrers-tag-is-no-version-it-follows-its-subject) to
-[Q-CUR-163](#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view));
-since 2026-12-10 also Debian's long descriptions in the search, **Read the index** and the gauge `quader_remote_delivery_requests_open`
-([Q-CUR-269](#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5)
-to [Q-CUR-271](#q-cur-271--the-gauge-of-open-requests-is-set-by-the-dispatch-task-with-the-queues-gauges)). The owner asked for it on 2026-11-23 (task T-24),
-at 12:38:
+Status: built. The places where the delivery rules decide are named in [Q-CUR-42](#q-cur-42--the-places-the-rules-decide-as-built-kit-check-23-oci-and-debian-in-the-kit).
+The owner asked for it on 2026-11-23, at 12:38:
 
 > In Repositories, die Remote sind, fehlt mir dafür ein Reiter um das Remote zu durchsuchen. Manche Varianten von
 > remote-Repositories lassen sich ggf. nicht duchsuchen, dass musst du dann vom Repository-Kind abhängig machen. Hier will ich also
@@ -184,8 +170,8 @@ Priority: **P1** · Covers: quader-only
   pattern is a `section` rule with `block`; an include list is the mode `onlyAllowed` with a `section` rule with `allow` per pattern.
   The two lists are no second mechanism beside the rules (Q-CUR-4). Local and virtual repositories keep their patterns as R-REPO-005
   says.
-- **No migration** carries a stored remote's patterns into rules (the stage's rule, [CLAUDE.md](../../CLAUDE.md)): a remote that held
-  patterns before this change delivers everything until its rules are set. Its stored lists are read by nothing: neither the snapshot
+- **No migration** carries a stored remote's patterns into rules (the stage's rule, [CLAUDE.md](../../CLAUDE.md)): a remote that holds
+  patterns delivers everything until its rules are set. Its stored lists are read by nothing: neither the snapshot
   nor its document holds them, so an update of it is not refused for them and the next write stores the section without them
   ([Q-CUR-45](#q-cur-45--a-remotes-stored-patterns-are-not-read-into-its-document-either), `TestR_CUR_002_AStoredRemotesPatternsAreNotRead`).
   A mirror whose bound were those patterns does not run until it has a bound of its own
@@ -218,7 +204,7 @@ Priority: **P1** · Covers: quader-only
   virtual repository its own include and exclude patterns, and those of every virtual repository on the member's chain, decide such a name
   as well, in the member's names (R-REPO-005): a list names nothing the same repository refuses
   ([Q-CUR-18710](#q-cur-18710--a-virtual-repositorys-own-patterns-decide-its-lists-and-its-search-words)).
-- **The mirror's scope** is `remote.mirror.include` (R-CUR-017), no longer the include patterns.
+- **The mirror's scope** is `remote.mirror.include` (R-CUR-017), not the include patterns.
 
 Acceptance criteria:
 
@@ -1098,7 +1084,7 @@ Priority: **P1** · Covers: RMT-027
   bullet; Q-CUR-27).
 - **Whose budget** ([usage-and-limits.md](usage-and-limits.md) R-LIM-037, Q-LIM-19):
   - one version started by a person, and the examination a request starts (R-CUR-015), are charged to that person (a probe's background download
-    is the system's since 2026-12-04, counted in the remote's ceiling of its caller's class): step 9a decides at the `POST` for the person's budget key and the remote's ceiling of the person's class, and the charge
+    is the system's, counted in the remote's ceiling of its caller's class): step 9a decides at the `POST` for the person's budget key and the remote's ceiling of the person's class, and the charge
     travels to the worker as a `limits.Ticket`; a refusal by 9a answers `429` with the limits' problem and queues nothing;
   - every version of a package, a section, and the version an allow starts are system work in the sense of Q-LIM-19: recorded under the
     subject `system` with the person named in the row and the usage store's `startedBy`, charged to no ceiling, and bounded by the
@@ -1732,7 +1718,7 @@ CREATE INDEX remote_examinations_age ON remote_examinations (fetched_at);
   the package rows link to it, each kept when the format classifies it as a file of that package and version. A file its examination
   recorded that belongs to the package and to no version (an image's manifest and layers, named by digest) goes with it when the format
   says only the examination fetched it: for OCI, a manifest no remaining tag entry of the name reaches and no manifest that stays lists,
-  a layer only such manifests reference, neither downloaded by a client (H-1842 closed on 2026-12-05, the data port's
+  a layer only such manifests reference, neither downloaded by a client (the data port's
   `ExaminationLeftovers`). The answer is `{"versions", "files"}`.
 - **Removal after a time without a decision:** the task `remote-examination-cleanup` (daily, `0 4 * * *`, R-OPS-019) removes the stored
   files of every version whose examination row is older than the repository's `remote.delivery.examinedRetentionDays` (30 by default, 1
@@ -1844,7 +1830,7 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     not allowed in this repository. Its versions at the upstream are shown to those who decide what it delivers; you can request it.",
     with **Request** and no version table)
     ([Q-CUR-281](#q-cur-281--the-explicit-act-passes-the-guard-and-the-notes-are-codes), [api-and-ui.md](api-and-ui.md) Q-UI-2142).
-  - **As built (R5b).** The line about the mode with **Change** (to `…/settings#delivery`, which opens the section **Delivery**) for
+  - **As built.** The line about the mode with **Change** (to `…/settings#delivery`, which opens the section **Delivery**) for
     those who may set the configuration, and **Rules** with the count as a badge for those who may read the rules. The requests panel
     under it ([Q-CUR-153](#q-cur-153--the-requests-panel-answers-by-a-rows-menu-and-dialogs-the-rule-list-is-a-dialog-that-adds-sub-sections)).
     One field for the search and the lookup: **Search** and **Look up by exact name** where the upstream answers a search (by itself or
@@ -1912,7 +1898,7 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
   - **A remote that passes artifacts through** ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-044) queues nothing: a
     download ahead, a bulk and a sync answer `422 not_applicable`, a probe and a request start no row, and a row that waited when the
     setting changed ends skipped ([Q-REPO-596](repositories-and-proxy.md#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead)).
-  - **As built (R5a).** One muted sentence says what the tab lists. The head: **All** and the four states as pressed buttons with their
+  - **As built.** One muted sentence says what the tab lists. The head: **All** and the four states as pressed buttons with their
     counts, **Failure** as a select of the fifteen classes, and at the row's end **Retry all failed** and **Pause automatic refresh**;
     the address carries `state`, `failure` (the class) and `bulk`
     ([Q-CUR-131](#q-cur-131--the-tabs-filters-are-the-states-as-pressed-buttons-with-their-counts-and-failure-as-a-select-in-the-address)),
@@ -1988,7 +1974,7 @@ style guide's; every screen is rendered in both schemes, wide and narrow, with r
     ([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)).
 - **The settings page** (R-UI-087): a closed section **Delivery** (details on demand, R-UI-067) with the mode as two radio choices and
   their sentences, **Fetch for examination when someone asks** (on), **Remove what was examined and not allowed after [30] days**; for a
-  mirror, `remote.mirror.include` joins the section Mirror as **Mirror only these packages**. As built (R5b): the section stands after **Mirror** on
+  mirror, `remote.mirror.include` joins the section Mirror as **Mirror only these packages**. As built: the section stands after **Mirror** on
   every remote but a system repository, saves `remote.delivery` alone with the page's `ETag`, and links the tab **Upstream** for the
   rules ([Q-CUR-154](#q-cur-154--the-section-delivery-saves-remotedelivery-alone-and-leads-to-the-rules-on-the-tab-upstream)).
 - **German texts** follow the glossary (`web/src/locale/GLOSSARY.md`), without "du": `freigeben` renders exposure and, since
@@ -2454,7 +2440,7 @@ Acceptance criteria:
 ### R-CUR-027 · Downloads kept in sync
 Priority: **P1** · Covers: RMT-027
 
-The owner's task of 2026-11-25 (working paper W-28): "Wir brauchen einen Weg um einen Regelmäßigen sync einzurichten und dass auch mit
+The owner's task of 2026-11-25: "Wir brauchen einen Weg um einen Regelmäßigen sync einzurichten und dass auch mit
 bestimmten Versionen." and "es muss auch möglich sein, einen sync einzuschalten bei dem wir regelmäßig und automatisch erneut
 syncronisieren aber auch hier wieder.. ggf. AB einer bestimmten Version, oder bis zu einer bestimmten Version."
 
@@ -2930,7 +2916,7 @@ Decided by the owner on 2026-12-20, after a model's download failed on Quader's 
   more than the 10,000 it reads. Another attempt ends the same." It never says "the upstream answered with an error" of a refusal of
   Quader's.
 
-Status: built in part by DL-WHY-1 on 2026-12-21: the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry`, `bound`, `received` and `expected`, the engine's record of each answer of an attempt ([attemptlog.go](../../internal/proxy/attemptlog.go)), `errs.WithBound` found through the cause chain, `upstream_body_short`, every row of the table but the formats' bounds, the census of the codes (36 on 2026-12-21), the retry decision of a run and of a bulk's expansion, Quader's sentence by side. An answer a format refused while it was read (no success read whole) takes the class of its status; a client's pre-emption is Quader's own ([Q-CUR-94100](#q-cur-94100--a-download-quader-held-back-itself-says-so)) and no attempt ([Q-CUR-94110](#q-cur-94110--a-run-that-waited-for-its-turn-is-no-attempt-and-a-running-one-says-until-when-it-waits)). The formats' bounds and wrappers built by DL-WHY-4 on 2026-12-21: Ollama (a model's layers, a list's children, a manifest's bytes, the cause kept through `manifestRefused`), OCI (a manifest's descriptors and bytes, a document's bytes, a tags list's entries, a token's bytes, an index a mirror takes), Debian (a release document's bytes), Go (a `go.mod`'s and a module zip's bytes, the cause kept in `refusal`), PyPI (a provenance's bytes), generic (a name's bytes and redirects), Ansible (a role document held for the rewrite), Terraform (the lines of a SHA256SUMS, its signature's bytes, the cause kept in `archiveError` and `docsError`) Helm (an `index.yaml`'s bytes and versions), VS Code extensions (a JSON document's, a `.sha256`'s and a key's bytes, a `.vsix`'s two members, a `.sigzip`'s members, an extension's pages past 5,000 versions and platforms, the cause kept through `upstreamMismatch` and `signatureInvalid`) and, at its landing, CRAN (an index's bytes, entries, field names and cells, a document's bytes, an `archive.rds`'s bytes, items and depth, the cause kept through `archiveRefused`) and the Hex package tarball's reader (the tarball's bytes, its members' declared and own bytes, a term's levels in `metadata.config`, the bytes, entries, entry names and ratio of `contents.tar.gz`); each value is the count where it is known, else where the reader stopped ([Q-CUR-317](#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not)). Kit check 28 holds that other bytes of a fetched file are refused as `integrity` ([Q-ARCH-1450](architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity)). Not marked, by reason: conda's merge bounds, which no download reads (an index build and a virtual listing); a bound of a client's upload (Hex's and VS Code extensions' publishes mark theirs, with keys of the same list); and a code that is already class `bound` (`item_too_large`, `catalogue_answer_too_large`). Every bound of the shared readers of `internal/formats/untrusted` carries its key since SRF-BOUNDKEYS-1 (2026-12-31, [Q-CUR-56420](#q-cur-56420--a-reader-names-the-bound-it-means-and-the-last-word-of-a-key-is-its-unit)); their counts of a document's lines, of a JSON document's values and of a list's entries carry `upstream_document_lines`, `upstream_document_values` and `upstream_list_entries` since 2026-12-23, and so do Conan's manifest and CRAN's checksum lists, a PyPI page's files, a Terraform version list's versions and the values of an Ansible role document; the size of a PyPI page and of a Terraform document carries `upstream_document_bytes`. Since DL-WHY-9 (2026-12-21) a bound carries a key of [bounds.go](../../internal/errs/bounds.go) in place of its English words (42 keys; [Q-CUR-330](#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)). Since SRF-BOUNDSENTENCE-1 (2026-12-30) every bound of an archive's reader, the limits on a file's size and every raise of `upstream_item_too_large` carry one, and a key says who raises it ([Q-CUR-27530](#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)).
+Status: built: the classes `upstream_invalid` and `configuration`, the step `parse`, the members `side`, `retry`, `bound`, `received` and `expected`, the engine's record of each answer of an attempt ([attemptlog.go](../../internal/proxy/attemptlog.go)), `errs.WithBound` found through the cause chain, `upstream_body_short`, every row of the table, the census of the codes, the retry decision of a run and of a bulk's expansion, Quader's sentence by side. An answer a format refused while it was read (no success read whole) takes the class of its status; a client's pre-emption is Quader's own ([Q-CUR-94100](#q-cur-94100--a-download-quader-held-back-itself-says-so)) and no attempt ([Q-CUR-94110](#q-cur-94110--a-run-that-waited-for-its-turn-is-no-attempt-and-a-running-one-says-until-when-it-waits)). The formats' bounds and wrappers: Ollama (a model's layers, a list's children, a manifest's bytes, the cause kept through `manifestRefused`), OCI (a manifest's descriptors and bytes, a document's bytes, a tags list's entries, a token's bytes, an index a mirror takes), Debian (a release document's bytes), Go (a `go.mod`'s and a module zip's bytes, the cause kept in `refusal`), PyPI (a provenance's bytes), generic (a name's bytes and redirects), Ansible (a role document held for the rewrite), Terraform (the lines of a SHA256SUMS, its signature's bytes, the cause kept in `archiveError` and `docsError`), Helm (an `index.yaml`'s bytes and versions), VS Code extensions (a JSON document's, a `.sha256`'s and a key's bytes, a `.vsix`'s two members, a `.sigzip`'s members, an extension's pages past 5,000 versions and platforms, the cause kept through `upstreamMismatch` and `signatureInvalid`) and CRAN (an index's bytes, entries, field names and cells, a document's bytes, an `archive.rds`'s bytes, items and depth, the cause kept through `archiveRefused`) and the Hex package tarball's reader (the tarball's bytes, its members' declared and own bytes, a term's levels in `metadata.config`, the bytes, entries, entry names and ratio of `contents.tar.gz`); each value is the count where it is known, else where the reader stopped ([Q-CUR-317](#q-cur-317--a-bounds-value-is-the-count-where-it-is-known-and-where-the-reader-stopped-where-it-is-not)). Kit check 28 holds that other bytes of a fetched file are refused as `integrity` ([Q-ARCH-1450](architecture.md#q-arch-1450--kit-check-28-holds-a-refusal-of-other-bytes-to-the-class-integrity)). Not marked, by reason: conda's merge bounds, which no download reads (an index build and a virtual listing); a bound of a client's upload (Hex's and VS Code extensions' publishes mark theirs, with keys of the same list); and a code that is already class `bound` (`item_too_large`, `catalogue_answer_too_large`). Every bound of the shared readers of `internal/formats/untrusted` carries its key ([Q-CUR-56420](#q-cur-56420--a-reader-names-the-bound-it-means-and-the-last-word-of-a-key-is-its-unit)); their counts of a document's lines, of a JSON document's values and of a list's entries carry `upstream_document_lines`, `upstream_document_values` and `upstream_list_entries`, and so do Conan's manifest and CRAN's checksum lists, a PyPI page's files, a Terraform version list's versions and the values of an Ansible role document; the size of a PyPI page and of a Terraform document carries `upstream_document_bytes`. A bound carries a key of [bounds.go](../../internal/errs/bounds.go) in place of its English words ([Q-CUR-330](#q-cur-330--a-bound-is-named-by-a-key-of-a-closed-list-and-worded-by-the-screen)). Every bound of an archive's reader, the limits on a file's size and every raise of `upstream_item_too_large` carry one, and a key says who raises it ([Q-CUR-27530](#q-cur-27530--a-failed-download-names-a-remedy-only-where-its-bound-says-who-raises-it)).
 
 Acceptance criteria:
 
@@ -2940,7 +2926,7 @@ Acceptance criteria:
   counts; a bound wrapped twice is `bound` with its key, limit and value.
 - Unit (`internal/proxy`, `TestR_CUR_034_EveryUpstreamCodeHasItsClass`, about 1 s, the syntax trees of `internal/formats`, `internal/proxy`,
   `internal/formathost`, `internal/hopmark` and `internal/outbound`): every code raised there with the kind `UpstreamFailed` or
-  `UpstreamTimeout` has a row of `classOf` (35 codes on 2026-12-20).
+  `UpstreamTimeout` has a row of `classOf`.
 - Unit (`internal/remotecuration/queue`, `TestR_CUR_034_TheRetryDecision`, milliseconds, the memory store and a fixed clock): each class's
   decision and reason; `download_timeout` with and without progress; the end at `max_attempts` says `attempts_spent`.
   `TestR_CUR_011_ARunThatWaitedForItsTurnIsNoAttempt`: six runs that end in such a wait count none of the row's attempts and hold no other
@@ -2997,7 +2983,7 @@ What R-UI-299 shows and R-CUR-036 answers is kept with the row
   code as its reason and its exchange, the rest not reached; where every file was already stored, `transfer`, `verify` and `store` are
   `skipped`.
 
-Status: built by DL-WHY-2 and DL-WHY-3 on 2026-12-21: `exchanges` from the attempt's record (the plan's last answer and the failing
+Status: built: `exchanges` from the attempt's record (the plan's last answer and the failing
 file's; a client's fetch has its file's), `trace` and `job`, `earlier` carried by the settle and by a client failure's write, the 8 KiB
 bound ([Failure.Fit](../../internal/remotecuration/contracts.go)), the excerpt of a success the format refused, every URL's query in an
 excerpt cut. A client's fetch whose document the format refuses is recorded as its failure. The stages are composed by
@@ -3018,7 +3004,7 @@ Acceptance criteria:
 - Integration (area `npm`, the step "R-CUR-035 the attempt's details" of `TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries`, about 0.3 s
   more, no new stub): the `503` row keeps the exchange, a trace ID of 32 hex digits (the first attempt's the `X-Request-Id` of the request
   that started it) and `earlier` after the second attempt; a client's document the format refuses is its row's `upstream_invalid` with
-  the exchange and the request's trace. The step reads them from the row's `GET` (DL-WHY-3): the stub answers the package's document
+  the exchange and the request's trace. The step reads them from the row's `GET`: the stub answers the package's document
   `503`, so the `plan` failed with the plan's exchange; the client's row skips the `plan` and its `verify` failed.
 
 ### R-CUR-036 · The details through the API, and who reads which
@@ -3055,14 +3041,14 @@ Priority: **P1** · Covers: quader-only
 - `api/openapi.yaml`: `RemoteDownloadFailure` gains the members, the enums gain `upstream_invalid`, `configuration` and `parse`; the
   schemas `RemoteDownloadStage`, `RemoteDownloadExchange`, `RemoteDownloadAttempt`, `RemoteDownloadRetry` and `RemoteDownloadBound`.
 
-Status: built by DL-WHY-3 on 2026-12-21: `failureView` of [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)
+Status: built: `failureView` of [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go)
 answers every failure, `downloadDetail` the row's whole with its stages, `previewFailure` a preview's
 ([Q-CUR-321](#q-cur-321--a-clients-earlier-attempts-are-answered-as-kept-with-their-times),
 [Q-CUR-322](#q-cur-322--a-previews-failure-draws-the-limits-line)). The preview's refusal is `502` (`504` for a timeout) with the
-extension `failure`; the document declares both since DL-WHY-9
-([Q-CUR-334](#q-cur-334--the-previews-timeout-is-a-504-the-document-declares)). Since DL-WHY-8 (2026-12-21) the addresses follow the configuration's consumer view: `failureReader` of the same file
+extension `failure`; the document declares both
+([Q-CUR-334](#q-cur-334--the-previews-timeout-is-a-504-the-document-declares)). The addresses follow the configuration's consumer view: `failureReader` of the same file
 decides them per caller, `withheldDetail` composes the sentence again where it named a withheld host
-([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)). Since DL-WHY-9 (2026-12-21) the
+([Q-CUR-325](#q-cur-325--the-address-a-failure-names-follows-the-configurations-consumer-view)). The
 version row (`versionFailed` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go)) and the top bar's list
 (`finishedFailure` and `panelReaders` of [upstream_downloads_api.go](../../internal/api/v1/upstream_downloads_api.go)) answer the
 failure through `failureView`; the overview keeps a unit's failure as `upstream_download.failure` (`jsonb`, migration 00331), the
@@ -3083,80 +3069,6 @@ Acceptance criteria:
   with its address to an auditor and without it, its host left out of `detail`, to a reader of `content:metadata-read` alone.
 - Unit (`internal/api/v1`, `TestR_CUR_009_AnUnknownLevelNamesTheUpstream`, microseconds): a preset's name to every reader, an internal
   host to a holder of `manage` and to a reader of the configuration, `null` to any other reader.
-
-## Changes to other pages
-
-Made in the same change as this page, each named in a decision block below or on its page:
-
-- [README.md](README.md): the page table; INV-11 (a remote fetches ahead also what a person starts through the management API and what
-  a request starts for examination).
-- [repositories-and-proxy.md](repositories-and-proxy.md): R-REPO-005 (a remote has no patterns), R-REPO-019 step 7 and the
-  explanation's reasons (`not-allowed`), R-REPO-024 (`remote.delivery`, "nothing else is fetched ahead"), R-REPO-025 (step 5a), R-REPO-050
-  and R-REPO-051 (`remote.mirror.include`), R-REPO-052 (the bound), R-REPO-061 (the parts `rules` and `deliveryMode`), R-REPO-065 (the
-  row and the tab; `queue_full`; the metric), R-REPO-069 and R-REPO-070 (a well-known repository's rules are the administrator's; the
-  system repository `scanner-trivy` is declared with a product rule instead of an include pattern), and notes in Q-REPO-193, Q-REPO-361,
-  Q-REPO-363 and Q-REPO-365.
-- [architecture.md](architecture.md): R-ARCH-010 (the contract version 11, the refusal of a remote format without a catalogue, kit checks
-  21 and 22).
-- [authorization.md](authorization.md): R-AUTHZ-006 (`manage` on a remote also sets delivery rules, decides requests and starts
-  downloads ahead), R-AUTHZ-008 (a download ahead is an explicit act and populates as the system for the person).
-- [api-and-ui.md](api-and-ui.md): R-UI-052 (tabs on a remote), R-API-081 (a stored version the rules do not deliver is listed and
-  marked), R-API-015 (a download ahead is a queue row, not a job of its starter).
-- [operations-and-observability.md](operations-and-observability.md): R-OPS-019 (the two tasks).
-- [usage-and-limits.md](usage-and-limits.md): R-LIM-037 (a person's download ahead and a request's examination), Q-LIM-19 (a bulk is
-  system work).
-- [vulnerability-scanning.md](vulnerability-scanning.md): R-VULN-015 (a fill without a client is no refused download), Q-VULN-22 (its
-  revisit).
-- [signatures.md](signatures.md): R-SIG-069 (the fourth check and its place).
-- [bastion.md](bastion.md): R-BAS-015 (the new journaled event).
-- [operations-and-observability.md](operations-and-observability.md) R-OPS-049 (2026-11-24, T-26): a row's run hands its id, origin,
-  version and starter to the engine, so that the overview of downloads from upstreams names the row and its starter.
-- R-CUR-028 (2026-11-26, W-30 G2): the catalogue tables of R-NPM-049, R-NUGET-035, R-ANS-047 and R-DEB-036 gain the row
-  Documentation and R-OCI-038 a paragraph; [api-and-ui.md](api-and-ui.md) records Q-UI-1340; ADR-291 in
-  [decisions.md](../decisions.md); [architecture.md](architecture.md) R-ARCH-008 names `discover.Documented` and `formats.UnreachedHost`.
-- R-CUR-029 (2026-12-13): R-CUR-007 (`guide`, `sites`), R-CUR-009 (the answer `422 validation_failed`), R-CUR-018 (the links and the
-  disclosure); ADR-475 in [decisions.md](../decisions.md); [architecture.md](architecture.md) R-ARCH-008 names `formats.NameShapeError`;
-  [terraform.md](formats/terraform.md) R-TF-016, [maven.md](formats/maven.md) R-MVN-015, [pypi.md](formats/pypi.md),
-  [ollama.md](formats/ollama.md), [oci.md](formats/oci.md) R-OCI-038 and [go.md](formats/go.md) R-GO-013 name the forms their lookup takes;
-  [../security/remote-curation.md](../security/remote-curation.md) H-3484.
-- Q-CUR-278 and Q-CUR-279 (2026-12-14): R-CUR-002, R-CUR-008, R-CUR-009 (`note` of a level), R-CUR-029.
-- Q-CUR-280 and Q-CUR-281 (2026-12-15): R-CUR-002, R-CUR-005, R-CUR-008 (the lookup's row), R-CUR-009 (the codes of `note`, a reader's
-  lookup), R-CUR-018 (the sentences); [api-and-ui.md](api-and-ui.md) Q-UI-2142; [../security/remote-curation.md](../security/remote-curation.md)
-  closes H-1721 and H-3669 and records H-3688.
-- Q-CUR-282 (2026-12-15): R-CUR-008 (the ask's row), R-CUR-015 (asking, the examination, the allow's check);
-  [../security/remote-curation.md](../security/remote-curation.md) closes H-3688 and records H-3700.
-- Q-CUR-283 (2026-12-15): R-CUR-012 (the rows of a request's examination), R-CUR-014 (the listing), R-CUR-015 (the examination is the
-  deciders'); [api-and-ui.md](api-and-ui.md) R-API-081 and Q-UI-2152; [../security/remote-curation.md](../security/remote-curation.md)
-  closes H-3700 and records H-3701.
-- Q-CUR-284 (2026-12-15): R-CUR-015 (the codes of `examinationRefused`, the findings lists' row), R-CUR-018 (the sentence);
-  [api-and-ui.md](api-and-ui.md) R-UI-214 and Q-UI-2154; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019 and
-  Q-VULN-374; [../security/remote-curation.md](../security/remote-curation.md) narrows H-3701.
-- [Q-MAL-178](malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)
-  (2026-12-24): R-CUR-015 (the row of the malware finds and the signatures' lists).
-- R-CUR-034 to R-CUR-036 (2026-12-20, plan DL-WHY): R-CUR-011 (the classes, the step `parse`, the retries), R-CUR-012 (the row's
-  failure), R-CUR-018 (the failure's cell and the opened row); [api-and-ui.md](api-and-ui.md) R-UI-299, Q-UI-2460 and Q-UI-2461;
-  [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-086 and Q-REPO-696; [operations-and-observability.md](operations-and-observability.md)
-  R-OPS-018 and Q-OPS-500; ADR-845 in [decisions.md](../decisions.md); [../security/remote-curation.md](../security/remote-curation.md)
-  records H-4480 to H-4482, [../security/mirror.md](../security/mirror.md) and [../security/data-and-secret-flow.md](../security/data-and-secret-flow.md)
-  the failure of a mirror's package.
-- Q-CUR-325 (2026-12-21, DL-WHY-8): R-CUR-012, R-CUR-018 and R-CUR-036 (the addresses follow the consumer view);
-  [../security/remote-curation.md](../security/remote-curation.md) closes H-4480 and records H-4583.
-- Q-CUR-330 to Q-CUR-332 and Q-CUR-334 (2026-12-21, DL-WHY-9): R-CUR-009 (`failed`, `unknown.upstream`), R-CUR-034 (the bound's key),
-  R-CUR-036; [api-and-ui.md](api-and-ui.md) R-UI-299 and Q-UI-2505; [operations-and-observability.md](operations-and-observability.md)
-  R-OPS-051 and R-OPS-052 (the unit's failure); [../security/remote-curation.md](../security/remote-curation.md) closes H-4583.
-- Q-CUR-46470 (2026-12-30): R-CUR-034 (a reader's refusal, a moved path, an integrity check's answer) and the words of `content_refused` and
-  `upstream_moved`; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040.
-- Q-CUR-108150 (2027-01-01): R-CUR-015 (the rows of the files view, the findings and the malware finds); [formats/oci.md](formats/oci.md)
-  R-OCI-038, [formats/ollama.md](formats/ollama.md) R-OLL-016.
-- [Q-VULN-79610](vulnerability-scanning.md#q-vuln-79610--the-last-failure-of-the-image-scans-names-no-image-its-repository-keeps-from-the-caller)
-  (2027-01-01): R-CUR-015 (the row of the image scanning's page).
-- The format pages: R-NPM-037, R-NPM-049, R-NUGET-016, R-NUGET-035, R-OCI-017, R-OCI-038, R-DEB-036, R-ANS-017, R-ANS-047, and the
-  sections "Mirror discovery" and the mirror settings (R-OCI-026, R-DEB-024, R-ANS-021), whose include patterns become
-  `remote.mirror.include`.
-- The security pages: [remote-curation.md](../security/remote-curation.md) (new), and sections of
-  [remote-repositories.md](../security/remote-repositories.md), [egress.md](../security/egress.md),
-  [repository-model.md](../security/repository-model.md), [delegated-administration.md](../security/delegated-administration.md),
-  [data-and-secret-flow.md](../security/data-and-secret-flow.md) and [usage-and-limits.md](../security/usage-and-limits.md).
 
 ## Deferred
 
@@ -3508,16 +3420,16 @@ Q-REPO-363 (notes).
 
 ### Q-CUR-19 · A client's failed fetch is a row of the queue, aggregated and bounded
 
-Status: **Decided by the development agent; revised on 2026-11-26 by the owner's rule of that day (W31)** — selected from the options below;
+Status: **Decided by the development agent, by the owner's rule of 2026-11-26** — selected from the options below;
 it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A row of origin `client` per repository and download (the file's name and version), updated at most once a minute per replica, 1,000 per repository (chosen) | R-CUR-011 | "Why did my pull fail" is answered on the same tab, once per image or version, and its retry is a download ahead | A write on failures; an image's row has no version |
-| (a′) As (a), a row per file (the choice until 2026-11-26) | A row per layer | The file is the row's key | One failing pull of an image wrote a row per layer, and "Downloads · 7 failed" counted layers |
+| (a′) As (a), a row per file | A row per layer | The file is the row's key | One failing pull of an image wrote a row per layer, and "Downloads · 7 failed" counted layers |
 | (b) Not recorded | The circuit's last failure and the log | No write | The tab shows what persons started only |
 
-**Choice:** (a), revised on 2026-11-26 from a row per file by the owner's rule of that day: "Alle Downloads sind überall in Quader zu
+**Choice:** (a), by the owner's rule of 2026-11-26: "Alle Downloads sind überall in Quader zu
 logischen Einheiten zusammen zu fassen. Bei OCI-images ist es das Image selbst mit allem was dazu gehört." The failure keeps the file
 it names. **Rationale:** the tab and its label count what a person asked for. The development agent would revisit the throttle if a
 failing upstream's writes show in the database's load.
@@ -3845,8 +3757,7 @@ catalogue's (R-ARCH-010).
 - R-CUR-004: the refusal through a Bastion (`TestR_CUR_004_ARuleRefusalReachesTheClientThroughABastionAndIsNotKept`, unit,
   `internal/bastion/engine`); it found that a Bastion kept the refusal for its answer period, which Q-CUR-44 ends.
 
-**Built since** by R5a, R5b and R6: the screens of the rules (R-CUR-018, "As built") and the manual's sentences about them
-([remote-repositories.md](../manual/administer/remote-repositories.md)). The forms of a remote offer no include and exclude patterns, and the
+The screens of the rules are R-CUR-018's ("As built"). The forms of a remote offer no include and exclude patterns, and the
 mirror's form has **Mirror only these packages**.
 
 **Rationale:** each detail keeps one answer per question. The development agent would revisit the treatment of a stored document of a
@@ -3924,7 +3835,7 @@ The development agent would revisit it if a remote's old lists were wanted as a 
 ### Q-CUR-130 · Until the catalogue's screens land, the strip holds the content and Downloads, and a visitor sees none
 
 Status: **Superseded by [Q-CUR-150](#q-cur-150--the-strip-holds-the-content-upstream-and-downloads-for-every-signed-in-reader-the-strip-counts-the-open-requests-itself)** with the tab Upstream (R5b); it was
-decided by the development agent while building the tab strip and the tab Downloads (R5a).
+decided by the development agent while building the tab strip and the tab Downloads.
 
 Context: R-CUR-018 gives a remote's page three tabs, and the tab **Upstream** (search, levels, rules, requests) is R5b's, which needs the
 catalogue (R3) and the rules' screens. The specification says how **Upstream** looks once built, not before. The queue's API answers a
@@ -3943,7 +3854,7 @@ that takes room without being the screen's job. The development agent would revi
 
 ### Q-CUR-131 · The tab's filters are the states as pressed buttons with their counts, and Failure as a select, in the address
 
-Status: **Decided by the development agent** — selected from the options below while building the tab Downloads (R5a); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the tab Downloads; it stands until the
 owner objects.
 
 Context: R-CUR-018 asks for "the counts by state as filters" and "the filter **Failure** by class". The head of other lists is
@@ -3964,7 +3875,7 @@ and the screen sends it as the API's `class`. **Rationale:** the development age
 
 ### Q-CUR-132 · A row offers Retry or Cancel by its state to whom the API lets change it, and a bulk's line stands over its rows
 
-Status: **Decided by the development agent** — selected from the options below while building the tab Downloads (R5a); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the tab Downloads; it stands until the
 owner objects.
 
 Context: R-CUR-005 lets the person who started a row, the holders of `manage` and the administrator retry or cancel it, and a row a probe
@@ -3986,7 +3897,7 @@ a bulk that failed before its first row was reached from nowhere.
 
 ### Q-CUR-133 · The tab reads the queue again while the repository has a row that waits or runs, keeping what is shown
 
-Status: **Decided by the development agent** — selected from the options below while building the tab Downloads (R5a); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the tab Downloads; it stands until the
 owner objects.
 
 Context: R-CUR-018 refreshes the tab every 5 s "while something waits or runs", with **Pause automatic refresh**. The jobs list starts its
@@ -4027,7 +3938,7 @@ development agent would revisit it if a reader asks for the values to be hidden 
 
 ### Q-CUR-150 · The strip holds the content, Upstream and Downloads for every signed-in reader; the strip counts the open requests itself
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); it
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream; it
 stands until the owner objects. It replaces Q-CUR-130.
 
 Context: R-CUR-018 gives the label **Upstream** the count of open requests for those who may set rules. The API counts them in the
@@ -4049,7 +3960,7 @@ entries of a repository exceed a page often.
 
 ### Q-CUR-151 · One field searches and looks up; the address holds the query; the levels are a breadcrumb and links
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); it
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream; it
 stands until the owner objects.
 
 Context: R-CUR-018 wants a search where the upstream answers one, the lookup by exact name where only that works (said plainly), and in
@@ -4070,13 +3981,13 @@ at a level and beside the field of a root that lists nothing (Q-CUR-270).
 
 **Choice:** (a). **Rationale:** the development agent would revisit (b) if a format's lookup takes more than a name.
 
-**Applied in the spec:** R-CUR-018 (the tab Upstream, "As built (R5b)"). Code:
+**Applied in the spec:** R-CUR-018 (the tab Upstream, "As built"). Code:
 [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts).
 
 ### Q-CUR-152 · A version's acts are a word for a reader and a menu for those who decide; the rule is a column, the verdicts a word or a link
 
 Status: **Superseded by [Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands) (W-28, 2026-11-25).** Decided by the
-development agent on 2026-11-24 — selected from the options below while building the tab Upstream (R5b); it
+development agent on 2026-11-24 — selected from the options below while building the tab Upstream; it
 stands until the owner objects.
 
 Context: R-CUR-018's drawing shows a version's acts as buttons side by side ([Allow][Discard]). R-UI-163 gives a row with one action its
@@ -4092,17 +4003,17 @@ stored version's verdicts are its version page's (Q-CUR-61), an unstored one's v
 | (c) The rule under the state's badge | One column fewer | Narrower | The cell's first line is no longer the badge's (the layout check `row-offset`, R-UI-172) |
 
 **Choice:** (a). The package's acts stand as buttons in the opened package's head, which is no row. **Rationale:** the development agent
-would revisit the verdicts' link (Q-CUR-61 (b)) if a decider needs the badges in the list itself. **Revised on 2026-11-24**
+would revisit the verdicts' link (Q-CUR-61 (b)) if a decider needs the badges in the list itself. The list's columns are narrower
 ([Q-CUR-157](#q-cur-157--a-packages-versions-are-three-columns-the-facts-under-the-version-the-rule-under-the-delivery-the-verdicts-under-the-cache)):
 the rule that decided stands under the delivery's badge and the verdicts under the cache's state, not in columns of their own, so
-that the list is a table at 1,024 px; the badge stays its cell's first line, which was (c)'s objection.
+that the list is a table at 1,024 px; the badge stays its cell's first line.
 
-**Applied in the spec:** R-CUR-018 (the tab Upstream, "As built (R5b)"). Code:
+**Applied in the spec:** R-CUR-018 (the tab Upstream, "As built"). Code:
 [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts).
 
 ### Q-CUR-153 · The requests panel answers by a row's menu and dialogs; the rule list is a dialog that adds sub-sections
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); it
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream; it
 stands until the owner objects.
 
 Context: R-CUR-018 sets the requests apart with **Allow** and **Decline**; R-CUR-015's allow takes `as` and `downloadEveryVersion`, a decline
@@ -4124,7 +4035,7 @@ version's are (Q-CUR-146).
 
 ### Q-CUR-154 · The section Delivery saves `remote.delivery` alone and leads to the rules on the tab Upstream
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the settings' section (R5b);
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the settings' section;
 it stands until the owner objects.
 
 Context: R-CUR-018 puts the mode, **Fetch for examination when someone asks** and the days of the retention into a closed section
@@ -4143,7 +4054,7 @@ are `manage`'s. The page's other sections save through the form's model (`settin
 
 ### Q-CUR-155 · The catalogue's own states are sentences of the screen; the upstream's own sentences stand as the upstream wrote them
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream (R5b); it
+Status: **Decided by the development agent on 2026-11-24** — selected from the options below while building the tab Upstream; it
 stands until the owner objects.
 
 Context: R-CUR-018 names the sentences of the upstream down ("until 10:42"), the budget used up ("try again in 40 s"), a document too
@@ -4208,18 +4119,18 @@ may stack.
 | (b) The verdicts and the rule behind the row's menu | Three columns | As narrow | A reader has no menu (Q-CUR-152), and a verdict is a fact, not an act |
 | (c) Published and size hidden below 64 rem of the list's width (`narrow` columns) | Seven columns at 1,440 px | Nothing changes where there is room | Published and size are gone at 1,024 px, and the rule and the verdict still need their room |
 
-**Choice:** (a). The verdict "None known" became "No known vulnerability": under the cache's state it no longer has a column's name that
+**Choice:** (a). The verdict is worded "No known vulnerability": under the cache's state it does not have a column's name that
 says what is known. The layout check `row-offset` measured a cell whose badge has a line of text under it on that text, 16 px under the
 row's line; a control on a line of its own above the cell's text is now the cell's first line (the fixture in
 [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts)), which was Q-CUR-152 (c)'s objection. **Rationale:** the facts a
 person reads per version stay in the row, and the render run holds the form at 1,024 px with the screens' `tables` (`stacked` finding).
-The development agent would revisit (c) if a person asks to sort or scan by the published time. **Revised by
-[Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands) (W-28, 2026-11-25):** no action column; the switch stands under
+The development agent would revisit (c) if a person asks to sort or scan by the published time. There is
+no action column ([Q-CUR-201](#q-cur-201--a-versions-acts-stand-where-their-state-stands)); the switch stands under
 **Delivery** beside the badge, the cache's one act under **Cache** on its state's line, a reader's **Request** under **Delivery**.
-**Revised by [Q-CUR-305](#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end) (the owner, 2026-12-20):** the
-size is a column of its own, no longer a line under the version.
+The size is a column of its own
+([Q-CUR-305](#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end), the owner, 2026-12-20).
 
-**Applied in the spec:** R-CUR-018 (the tab Upstream, "As built (R5b)"); Q-CUR-152 (the rule's and the verdicts' columns). Code:
+**Applied in the spec:** R-CUR-018 (the tab Upstream, "As built"); Q-CUR-152 (the rule's and the verdicts' columns). Code:
 [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts),
 [upstream-package.html](../../web/src/app/features/repositories/upstream/upstream-package.html),
 [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts) `verdictText`; the check in
@@ -4677,8 +4588,8 @@ from every neighbour of its address.
 a generic host and an OCI registry answer R-REPO-054's rate limits alike, and the queue's run is the same for each, so no format has a
 case of its own. A bulk's expansion asks nothing while the limit holds and holds it when it meets one. **Rationale:** the limit is shared by
 everything behind the installation's address (the CI job of 2026-11-25), a refused request can count against it at some registries, and a
-limit says nothing about the version, so neither the neighbours, the places nor the attempts should pay for it. Since 2026-11-28 a mirror
-pass shares the hold (Q-CUR-173, revisited).
+limit says nothing about the version, so neither the neighbours, the places nor the attempts should pay for it. A mirror
+pass shares the hold (Q-CUR-173).
 
 **Applied in the spec:** R-CUR-011 ("An upstream's rate limit", "Retries"), R-CUR-012 (`limit`), R-CUR-018. Code:
 [limit.go](../../internal/remotecuration/queue/limit.go), `Finish`, `fill` and `limitAfter` in
@@ -4879,7 +4790,7 @@ badge on the row of the version it names…` ([remote-upstream.spec.ts](../../we
 
 ### Q-CUR-190 · A package's bulk takes a range of versions by two bounds in the format's own order
 
-Status: **Decided by the development agent** (2026-11-25, working paper W-28, package 3) — selected from the options below; it stands until the
+Status: **Decided by the development agent** (2026-11-25) — selected from the options below; it stands until the
 owner objects. It answers the owner's words "Es muss möglich sein, nur einfach alle versionen herunterzuladen, sondern alle
 Versionen ab einer bestimmten Version" and "ggf. AB einer bestimmten Version, oder bis zu einer bestimmten Version".
 
@@ -4986,7 +4897,7 @@ state `download-preview-range-refused` ([repositories.states.spec.ts](../../web/
 
 ### Q-CUR-240 · A sync is a stored bulk the dispatch starts again
 
-Status: **Decided by the owner on 2026-11-25** (working paper W-28, d3 = a).
+Status: **Decided by the owner on 2026-11-25** (d3 = a).
 
 Context: the owner asked for a regular, automatic sync of a package, from a version or up to one. The download queue already expands a
 bulk with a range (R-CUR-010, Q-CUR-190) and runs its rows; the mirror (R-CUR-017) keeps a whole scope current with a pass engine of its
@@ -5004,7 +4915,7 @@ own, in the mode `mirror` only, configured by `repositories:write-config`.
 
 ### Q-CUR-241 · The holders of manage set up syncs, at most 100 per repository
 
-Status: **Decided by the owner on 2026-11-25** (working paper W-28, d4 = a).
+Status: **Decided by the owner on 2026-11-25** (d4 = a).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5016,7 +4927,7 @@ Status: **Decided by the owner on 2026-11-25** (working paper W-28, d4 = a).
 
 ### Q-CUR-242 · One interval per repository; a run starts at its time or once its previous run ended
 
-Status: **Decided by the development agent** in working paper W-28; the owner did not object to it on 2026-11-25 (one interval per
+Status: **Decided by the development agent**; the owner did not object to it on 2026-11-25 (one interval per
 repository). The default of an hour and what an overlap does are the development agent's (2026-11-25).
 
 Context: a run of a large section can outlast the interval; a slow upstream or its limit holds rows for hours. The mirror's interval
@@ -5036,7 +4947,7 @@ one repository needs a package hourly and another daily. **Applied in the spec:*
 
 ### Q-CUR-243 · A sync stores only what the rules deliver
 
-Status: **Decided by the development agent** in working paper W-28; the owner did not object to it on 2026-11-25. It revises Q-CUR-147 for
+Status: **Decided by the development agent**; the owner did not object to it on 2026-11-25. It revises Q-CUR-147 for
 the origin `sync`.
 
 Context: a row of the queue stores whatever the rules say, for examination (R-CUR-014, Q-CUR-147). A sync repeats without a person
@@ -5072,7 +4983,7 @@ Code: `SyncRepositories.Fixed` (`syncRepositories` in [wire_remote_downloads.go]
 
 ### Q-CUR-245 · A moved tag is fetched again; the earlier image stays
 
-Status: **Decided by the development agent** in working paper W-28; the owner did not object to "a sync removes nothing" on 2026-11-25.
+Status: **Decided by the development agent**; the owner did not object to "a sync removes nothing" on 2026-11-25.
 
 Context: a tag's row revalidates the tag with a `HEAD` and compares its digest (`oci/remote_revalidate.go`); a moved tag names a manifest
 the cache does not hold.
@@ -5112,8 +5023,8 @@ Status: **Decided by the development agent** (2026-11-25) — selected from the 
 
 ### Q-CUR-248 · One sync per subject
 
-Status: **Decided by the development agent** (2026-11-25) — it stands until the owner objects. Its first half, that a sync is not edited,
-was replaced by the owner on 2026-12-20 ([Q-CUR-303](#q-cur-303--a-sync-is-edited-in-the-dialog-that-set-it-up)).
+Status: **Decided by the development agent** (2026-11-25) — it stands until the owner objects. A sync is edited in the dialog that
+set it up ([Q-CUR-303](#q-cur-303--a-sync-is-edited-in-the-dialog-that-set-it-up)).
 
 **Choice:** one sync per level and subject (`remote_download_syncs_subject`); a second answers `409 already_synced` with the first, and
 the preview says so before.
@@ -5538,7 +5449,7 @@ guard's answer never says the upstream lacks a name: a lookup nothing holds is t
 R-CUR-009. Code: `pkg`, `stored` and `Readme` of [the engine](../../internal/remotecuration/catalogue/catalogue.go), `hidden` and
 `hiddenPackage` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go).
 
-**Amended on 2026-12-19**: a lookup the format answers under another name than the one typed (a Galaxy role
+A lookup the format answers under another name than the one typed (a Galaxy role
 typed as `geerlingguy.docker`, stored as `role/10923`, Q-CUR-293) is checked again under the name the answer stores, so a reader in
 `onlyAllowed` sees no version of a package the rules do not deliver by that name
 (`TestR_CUR_009_ALookupHidesWhatTheRulesDoNotDeliverUnderTheNameTheAnswerStores`, unit, milliseconds). The check before the lookup
@@ -5750,7 +5661,7 @@ took 268 ms and allocated 124 MB, measured on 2026-12-18.
 | (b) Parse the whole index on each lookup | Simple | 124 MB per lookup |
 | (c) Store the rows from the catalogue's read | Fast afterwards | The catalogue stores nothing (R-CUR-008, Q-CUR-13) |
 
-**Choice:** (a). The search over a fresh remote still found nothing until a client read the index (H-4259, closed by Q-CUR-296).
+**Choice:** (a). The search over a fresh remote still found nothing until a client read the index (Q-CUR-296 reads the index).
 **Applied in the spec:** R-CUR-007; [formats/helm.md](formats/helm.md) R-HELM-014.
 
 ### Q-CUR-290 · An XML document declared US-ASCII is read when its bytes are ASCII
@@ -6128,7 +6039,7 @@ Context: after a download failed, its row said **Not stored**, as if nobody had 
 | (b) Every failed download the queue keeps | Nothing is missed | A version stored and evicted since reads as failed for as long as its row is kept |
 | (c) **Not stored** as before | Nothing to build | The row hides what the person needs |
 
-**Choice:** (a). The column **Cache** says **Failed** and why in the sentence the tab **Downloads** says of the row (since DL-WHY-9 from
+**Choice:** (a). The column **Cache** says **Failed** and why in the sentence the tab **Downloads** says of the row (from
 the same facts, [Q-CUR-331](#q-cur-331--the-version-row-and-the-top-bar-answer-a-failure-as-the-queues-list-does)), a link to the
 package's rows on **Downloads**, which hold the whole cause; the download button stays and tries again. A reader sees no failure of a download a request started, as on
 **Downloads**. **Applied in the spec:** R-CUR-009, R-CUR-018. Tested by `TestR_CUR_024_AFailedDownloadIsToldForADay` (unit, microseconds),
@@ -6173,7 +6084,7 @@ outgrows a quarter of `cache_bytes`: [H-4272](../security/remote-curation.md#h-4
 
 ### Q-CUR-200 · A switch shows the decision and writes a rule only where it departs from what is inherited
 
-Status: **Decided by the owner on 2026-11-25 (working paper W-28, d1 = b)**, the development agent's favourite of three.
+Status: **Decided by the owner on 2026-11-25 (d1 = b)**, the development agent's favourite of three.
 
 Context: the owner wants to switch a package and a version between allowed and blocked, and asked what happens when the delivery mode
 is changed later (W-28). A switch can store the state it shows, or only the exceptions of the mode; the mode then decides everything no
@@ -6191,7 +6102,7 @@ rule names, and a change of the mode changes what such a package delivers.
 
 ### Q-CUR-201 · A version's acts stand where their state stands
 
-Status: **Decided by the owner on 2026-11-25** (working paper W-28), his words about the three buttons at an opened package: "einfach
+Status: **Decided by the owner on 2026-11-25**, his words about the three buttons at an opened package: "einfach
 hingeknallt, sieht scheiße aus"; "diese Toggel gehört separiert vom Download-Button. Lass uns mal versuchen diesen Toggel auf die Rechte
 Seite zu bringen und einzelne Versionen brauchen dann natürlich auch den Toggel […] Das drei-punkt-menü bei einzelnen Versionen lösen wir
 dazu auf."
@@ -6325,7 +6236,7 @@ Status: **Decided by the development agent on 2026-11-25** — selected from the
 
 ### Q-CUR-220 · A range is one optional pair of bounds of a package's allow
 
-Status: **Decided by the owner on 2026-11-25 (working paper W-28, d2 = a)**, the development agent's favourite of three.
+Status: **Decided by the owner on 2026-11-25 (d2 = a)**, the development agent's favourite of three.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6372,7 +6283,7 @@ Status: **Decided by the development agent on 2026-11-25** — selected from the
 
 ### Q-CUR-223 · A string that is no version is outside every range
 
-Status: **Decided by the owner on 2026-11-25 (working paper W-28, d5 = a)**, the development agent's favourite of three.
+Status: **Decided by the owner on 2026-11-25 (d5 = a)**, the development agent's favourite of three.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6478,7 +6389,7 @@ version rules. **Applied in the spec:** R-CUR-026; [formats/oci.md](formats/oci.
 
 ### Q-CUR-80 · A download of one version runs before the catalogue: the call that names its files is a contract interface of its own
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the download queue; it stands until the
 owner objects.
 
 Context: R-CUR-011's run starts from the row's probe, else from the format's `Catalogue.VersionProbe` (Q-CUR-109), and a bulk is
@@ -6504,7 +6415,7 @@ R-ARCH-008 (the contract block); [../developer/remote-curation.md](../developer/
 
 ### Q-CUR-81 · The step of a failure is the exchange's where an exchange failed
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the download queue; it stands until the
 owner objects.
 
 Context: R-CUR-011 lists `plan` (reading the documents that name the files) beside the steps of one exchange (`resolve`, `connect`,
@@ -6525,7 +6436,7 @@ status, the excerpt, the Retry-After) and `proxy.Describe` maps any error of a f
 
 ### Q-CUR-82 · The bound of running rows holds across replicas by the repository's row lock
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the download queue; it stands until the
 owner objects.
 
 Context: R-CUR-011 starts rows at an insert, at the end of another row's run and in the dispatch task, on any replica, at most
@@ -6544,7 +6455,7 @@ start one.
 
 ### Q-CUR-83 · A probe without a version is a row named by its file; a run that reaches its timeout is a bound
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the download queue; it stands until the
 owner objects.
 
 Context: `remote_download_one_active` keeps one waiting or running row per repository, name and version, and an OCI blob's HEAD names a
@@ -6564,7 +6475,7 @@ by default.
 
 ### Q-CUR-84 · A client's failed fetch is recorded on the fetch's own failure, once per flight
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the download queue; it stands until the
 owner objects.
 
 Context: Q-CUR-19 records a client's failed fetch as a row of origin `client`, at most once per repository and download per replica and
@@ -6579,14 +6490,14 @@ collapsed waiter that receives the leader's result.
 
 **Choice:** (a). **Rationale:** the development agent would revisit it if the tab must show a format's refusal of an upstream document.
 
-**Revised on 2026-12-24** by [Q-REPO-745](repositories-and-proxy.md#q-repo-745--a-clients-fetch-that-quader-refuses-is-a-failed-download):
-the tab must (R-UI-299), and every refusal of what the upstream sent is recorded where the fetch refuses it. One write per flight stays.
+**What else is recorded** ([Q-REPO-745](repositories-and-proxy.md#q-repo-745--a-clients-fetch-that-quader-refuses-is-a-failed-download)):
+the tab must show such a refusal (R-UI-299), so every refusal of what the upstream sent is recorded where the fetch refuses it. One write per flight stays.
 
 **Applied in the spec:** R-CUR-011 ("A client's failed fetch").
 
 ### Q-CUR-85 · The usage store records a bulk under `system`; the person is the row's and the event's
 
-Status: **Decided by the development agent** — selected from the options below while building the download queue (R4); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the download queue; it stands until the
 owner objects.
 
 Context: R-CUR-010 records a bulk "under the subject `system` with the person named in the row and the usage store's `startedBy`". The
@@ -6605,7 +6516,7 @@ revisit it if an administrator needs the usage overview to name who caused syste
 
 ### Q-CUR-140 · An examination row names the files its runs stored; a discard removes what belongs to the version alone
 
-Status: **Decided by the development agent** — selected from the options below while building the requests and the examination (R2b);
+Status: **Decided by the development agent** — selected from the options below while building the requests and the examination;
 it stands until the owner objects.
 
 Context: a discard and the retention task remove "the stored files of a version" (R-CUR-016) for every format with a remote class. The
@@ -6614,17 +6525,17 @@ a cached document), and its manifests and layers are named by digest and shared 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The examination row records the paths a run stored or found (`files`, at most 2,000); a removal takes those and the items the package rows link to the version, each kept when the format's `Classify` names that package and version (chosen) | A column, no new method of the format contract | Constant cost per format: nothing per format; no upstream call at a discard; a file shared by digest (an image's manifest, its layers) classifies to no version and is never taken from a sibling | An image's manifests and layers fetched for examination stay after the discard (H-1842, closed by the revision below) |
+| (a) The examination row records the paths a run stored or found (`files`, at most 20,000); a removal takes those and the items the package rows link to the version, each kept when the format's `Classify` names that package and version (chosen) | A column, no new method of the format contract | Constant cost per format: nothing per format; no upstream call at a discard; a file shared by digest (an image's manifest, its layers) classifies to no version and is never taken from a sibling | An image's manifests and layers fetched for examination stay after the discard (below) |
 | (b) A method of the format contract that names a stored version's files | Each format answers | Exact per format | Five implementations, a contract version, the kit's check; OCI cannot tell a layer of one tag from a shared one without reading every manifest |
 | (c) Plan the version again at the discard (`VersionProbe`, `ProbeContent`) | The run's own plan | No column | An upstream call at every discard and every retention run; a discard fails while the upstream is down |
 
 **Choice:** (a). **Rationale:** the development agent would revisit it when R-STOR-045 removes unused files, which takes the shared layers
 no tag needs any more.
 
-**Revised on 2026-12-20**: at most 20,000 paths, two whole downloads of the bound of
+The bound is two whole downloads of
 [Q-REPO-363](repositories-and-proxy.md#q-repo-363--what-bounds-one-background-download) (migration 00326).
 
-**Revisited on 2026-12-05 (W-82, H-1842):** what was fetched for an examination and never delivered was never cache a process consumed, so
+**What belongs to no version:** what was fetched for an examination and never delivered was never cache a process consumed, so
 D11 does not keep it, and R-STOR-045 leaves a remote without a period alone. (a) stays for the files of a version; beside it the retention
 collects the recorded files that belong to the package and to no version and asks the format which of them only the examination fetched,
 through an optional method of the data port (`ExaminationLeftovers` of the OCI port, wired in `internal/app/wire_delivery_requests.go`;
@@ -6637,7 +6548,7 @@ Test: `TestH_1842_ADiscardTakesWhatOnlyTheExaminationFetched` (`test/integration
 
 ### Q-CUR-141 · The newest versions of a package are named by a bulk of the request or of the allow
 
-Status: **Decided by the development agent** — selected from the options below while building the requests (R2b); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the requests; it stands until the
 owner objects.
 
 Context: a request for a package examines its newest versions that are no prereleases, and an allow of a package without
@@ -6662,7 +6573,7 @@ the catalogue's; naming the version at the ask stays the revisit above.
 
 ### Q-CUR-142 · A write that widens the rules removes the examination rows it comes to deliver; the task catches the rest
 
-Status: **Decided by the development agent** — selected from the options below while building the examination (R2b); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the examination; it stands until the
 owner objects.
 
 Context: an examination row goes "when the rules come to deliver the version" (R-CUR-016). A rule's subject can be narrower or wider than
@@ -6681,7 +6592,7 @@ written by the repository service, which knows nothing of examinations.
 
 ### Q-CUR-143 · A decline discards what its own examination stored and cancels what it still fetches
 
-Status: **Decided by the development agent** — selected from the options below while building the requests (R2b); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the requests; it stands until the
 owner objects.
 
 Context: a decline with `discard` discards "what was stored for its examination" (R-CUR-015). A package's entry is one subject among others:
@@ -6698,7 +6609,7 @@ a version of the same package may be examined for another entry, or have been fe
 
 ### Q-CUR-144 · The replay of a discard makes the rows due and queues the retention task; it removes nothing itself
 
-Status: **Decided by the development agent** — selected from the options below while building the retention (R2b); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the retention; it stands until the
 owner objects.
 
 Context: a restore replays `remote.examination.discarded` so that content discarded after the restore point does not come back
@@ -6720,7 +6631,7 @@ before anything goes.
 
 ### Q-CUR-145 · Until the catalogue is wired, an ask is not checked against the upstream
 
-Status: **Decided by the development agent** — selected from the options below while building the requests (R2b), before the catalogue
+Status: **Decided by the development agent** — selected from the options below while building the requests, before the catalogue
 (R3) lands; it stands until the owner objects.
 
 Context: the subject of an ask is checked by the catalogue's lookup, so a typo cannot become a request (`404 catalogue_not_found`,
@@ -6741,7 +6652,7 @@ cannot be asked answers the catalogue's error (`catalogueLookup` in [wire_upstre
 
 ### Q-CUR-146 · The list names the versions an entry's examination stored; their verdicts are the stored versions'
 
-Status: **Decided by the development agent** — selected from the options below while building the requests' list (R2b); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the requests' list; it stands until the
 owner objects.
 
 Context: the list of R-CUR-015 carried a member `verdicts`. The verdicts of a stored version (vulnerability findings, the malware verdict,
@@ -6759,7 +6670,7 @@ visibility.
 
 ### Q-CUR-147 · The mirror's admission asks the rules for a pass, never for a row of the queue
 
-Status: **Decided by the development agent** while building the examination (R2b): a defect of how R2 and R4 met; it stands until the
+Status: **Decided by the development agent** while building the examination: a defect of how R2 and R4 met; it stands until the
 owner objects.
 
 Context: the admission of a background fill (`MirrorHost.admitted`) asked the delivery rules for every fill, so a row of the download queue
@@ -6776,7 +6687,7 @@ rules"). It was found by the examination's integration case.
 
 ### Q-CUR-148 · Every person's ask is recorded; the last asker who withdraws ends an entry no client was refused
 
-Status: **Decided by the development agent** — selected from the options below while building the requests (R2b); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the requests; it stands until the
 owner objects.
 
 Context: R-CUR-019 names `remote.request.created` and `remote.request.withdrawn`; R-CUR-015 names the state `withdrawn` and says that an
@@ -6793,7 +6704,7 @@ entry with no asker and no refusal is removed after `request_retention`.
 
 ### Q-CUR-60 · The catalogue's upstream is lent by the mirror host, which the roles of the management API now build
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the catalogue; it stands until the
 owner objects.
 
 Context: R-CUR-008 wants every catalogue request to go through the repository's upstream client with its egress rules, credential policy,
@@ -6817,7 +6728,7 @@ development agent would revisit (b) if the background engine's memory shows on `
 
 ### Q-CUR-61 · A row's stored state is what the repository holds; the stored version's verdicts stay the version view's
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the catalogue; it stands until the
 owner objects.
 
 Context: R-CUR-009 lists `stored` (`none`, `partial`, `whole`, for OCI the platforms held) and the stored version's gate verdicts (malware,
@@ -6836,11 +6747,11 @@ can open it. The development agent would revisit (b) when R5b's screen needs the
 
 ### Q-CUR-62 · Debian searches the name, Provides and the short description; the long descriptions and "Read the index" wait
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
-owner objects. **Since built** (2026-12-10, the rest of T-24): the long descriptions are searched, from `Translation-en` and from a
+Status: **Decided by the development agent** — selected from the options below while building the catalogue; it stands until the
+owner objects. The long descriptions are searched as well, from `Translation-en` and from a
 `Packages` record's own lines ([Q-CUR-269](#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5)),
 and **Read the index** is a row of the queue ([Q-CUR-270](#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run));
-the choice below described the catalogue of R3 until then.
+the text below is the choice before those two.
 
 Context: R-DEB-036 searches the long descriptions of `i18n/Translation-en` too, parsed as an index of their own, and offers **Read the
 index**, a queue row that downloads a suite's release and indexes. Both change what the remote's parse and its queue run walk: every place
@@ -6849,19 +6760,18 @@ repository's merge), and the merge reads the same list for paragraphs.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The parse keeps `provides`, the short description and `description_md5`; the search matches the name, Provides and the short description; the long descriptions and **Read the index** are not built in R3 (chosen) | What `apt search` finds in a `Packages` file | No change of what the merge and the housekeeping walk | A word only a long description holds is not found; a suite no client read is not searchable |
+| (a) The parse keeps `provides`, the short description and `description_md5`; the search matches the name, Provides and the short description; the long descriptions and **Read the index** come on their own (chosen) | What `apt search` finds in a `Packages` file | No change of what the merge and the housekeeping walk | A word only a long description holds is not found; a suite no client read is not searchable |
 | (b) Parse `Translation-en` and add **Read the index** now | All of R-DEB-036 | Complete | A change of four enqueue paths and the queue run in the same package as five catalogues |
 
-**Choice:** (a). `deb_remote_entries.description_md5` is stored, so the long descriptions join by it when their parse lands.
+**Choice:** (a). `deb_remote_entries.description_md5` is stored, so the long descriptions join by it.
 
-**Rationale:** the catalogue answers for every format now; the two parts change the remote's parse and queue, which are tested by their
-own areas. The development agent would revisit it with R5b, whose Debian screen offers **Read the index**.
+**Rationale:** the two parts change the remote's parse and queue, which are tested by their own areas.
 
 **Applied in the spec:** [formats/debian.md](formats/debian.md) R-DEB-036 (as built); the status of this page.
 
 ### Q-CUR-63 · The levels a repository has: a registry's catalog is a root of packages; a namespace or a project is entered by name
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the catalogue; it stands until the
 owner objects.
 
 Context: `CatalogueCaps.Levels` names the kinds of levels above a package. An OCI registry without a preset lists its images at its root
@@ -6882,7 +6792,7 @@ if a second registry kind needs it.
 
 ### Q-CUR-64 · A document is read whole up to the bound; a cursor travels base64url; the preview and the bulk read larger pages
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the catalogue; it stands until the
 owner objects.
 
 Context: R-CUR-008 says a document is at most `proxy.catalogue.max_document_bytes` and parsed as a stream. The engine's request reads a
@@ -6900,7 +6810,7 @@ development agent would revisit (b) when such answers are frequent.
 
 ### Q-CUR-65 · A bulk and a preview read the catalogue; a preview is one page of the bulk's bound
 
-Status: **Decided by the development agent** — selected from the options below while building the catalogue (R3); it stands until the
+Status: **Decided by the development agent** — selected from the options below while building the catalogue; it stands until the
 owner objects.
 
 Context: R4 expanded a package's bulk through the format's mirror plan (Q-CUR-80) and answered a section `400 catalogue_not_offered`;
@@ -7234,7 +7144,7 @@ a failure withholds that host from the same reader (Q-CUR-325).
 Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
-Context: the preview of a download answers `504` with the extension `failure` where the upstream's versions timed out (DL-WHY-3), and
+Context: the preview of a download answers `504` with the extension `failure` where the upstream's versions timed out, and
 `api/openapi.yaml` declared `502` alone.
 
 | Option | For | Against |
@@ -7475,8 +7385,8 @@ Code: `withheld` of [query.go](../../internal/formathost/query.go), [searchguard
 ### Q-CUR-2660 · An exact name is kept from a member only where it is protected itself
 
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
-the owner objects. Amended by [Q-CUR-18710](#q-cur-18710--a-virtual-repositorys-own-patterns-decide-its-lists-and-its-search-words): the patterns are
-asked before `KeepsAway`'s shortcut.
+the owner objects. The patterns are asked before `KeepsAway`'s shortcut
+([Q-CUR-18710](#q-cur-18710--a-virtual-repositorys-own-patterns-decide-its-lists-and-its-search-words)).
 
 Context: `Resolver.KeepsAway` answers for a typed word, so it also keeps the stem of a protected prefix: with a claim of `acme-*` the word
 `acme` stays here, since a person may type it on the way to `acme-core`. The formats asked the same question about exact names, the hits of
