@@ -176,11 +176,11 @@ expression; with a negated bracket of separators it read every row, 370 ms for `
 (every visible version, then the text per package, H-1683).
 
 **The ways of the similar rung, measured on the same rows** (`QUADER_TEST_MEASURE_ALTERNATIVES=1`, SQL beside the product, the median of three
-`EXPLAIN ANALYZE`): the trigram index over the names (the first build) took 0.29 to 1.77 s for the typos `pluginn`, `plugn`, `pluign`,
+`EXPLAIN ANALYZE`): the trigram index over the names took 0.29 to 1.77 s for the typos `pluginn`, `plugn`, `pluign`,
 `plugen`, `setpu`, `dockr`; a GiST index read nearest first (`<<<->`, the 51 nearest, then the threshold) 0.5 to 2.3 s, a 139 MB index
-built in 26 s, a file row's write 48 % dearer; the vocabulary 0.1 to 30 ms for those words once each word was planned as a constant
-(2.1 s and 3.8 s while one statement looked the names up per word through a lateral join, planned without its word). The vocabulary
-was built.
+built in 26 s, a file row's write 48 % dearer; the vocabulary 0.1 to 30 ms for those words where each word is planned as a constant
+(2.1 s and 3.8 s where one statement looks the names up per word through a lateral join, planned without its word). The product
+uses the vocabulary.
 
 ### The words one edit away, measured
 

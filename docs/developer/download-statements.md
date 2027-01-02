@@ -22,7 +22,7 @@ request's ID, not assumed. This page is how the one statement is built, what rea
 | Debian package file, `InRelease`, `Packages.gz` at its plain path and by its hash, local repository | — | 1 | 1 |
 
 The two `.nupkg` rows of a virtual repository are the measurement of [Q-ARCH-290](../spec/architecture.md#q-arch-290--what-does-a-download-of-a-file-of-a-virtual-repository-cost-in-statements);
-the test no longer counts them. A virtual repository's tiers are the same for every format (each is its member's one lookup with the facts of the
+the test does not count them. A virtual repository's tiers are the same for every format (each is its member's one lookup with the facts of the
 member's format), so npm's two virtual rows hold the walk, and NuGet keeps its local and its remote row, where its own facts are read.
 Every format's rows run in the test's one installation: Debian's on a replica of the role `all` beside it, whose job builds the suite's
 indexes while the other formats' rows are filled and counted; Debian's rows come last (`uploadDeb`,
@@ -45,14 +45,14 @@ ran with that request's context, read by the answer's `X-Request-Id`. A statemen
 `system_state` twice), a run of the scheduler or of a task (the orphan sweep of a replica of the role `all`) and a batched writer carry no request ID and
 never fall into the count, however loaded the host. A test of many identical requests (`perRequestAs`) counts a name as a statement of every request
 when it ran in nine requests of ten (`RequestTransactions.PerRequest`): a name of fewer is a cache entry that expired in one of them. The count of the
-vulnerability scanning's downloads ([querycount_test.go](../../test/integration/vulnblock/querycount_test.go)) counts the same way since 2026-11-23;
-no test reads the database's log any more.
+vulnerability scanning's downloads ([querycount_test.go](../../test/integration/vulnblock/querycount_test.go)) counts the same way;
+no test reads the database's log.
 
 The count is not the cost. What one statement costs the server was measured on 2026-12-15 on an integration stack of its own with
 `pg_stat_statements` (300 sequential and 1,200 concurrent `GET`s of four npm tarballs of about 200 bytes, with a token and anonymous; host
 load 14 to 53 on 20 cores, [Q-HA-565](../spec/ha-and-helm.md#q-ha-565--the-item-lookup-of-a-download-runs-on-a-plan-each-server-connection-keeps)):
 
-| Per download | Planned for each download (before) | `live_item`, planned once per server connection |
+| Per download | A statement planned for each download | `live_item`, planned once per server connection |
 |---|---|---|
 | The lookup's statement time (plan + run) | 1.4–2.6 ms, 1.3–2.5 ms of it planning | 0.45–1.2 ms, planning 0.05 ms |
 | The PostgreSQL container's CPU, less its idle rate | 2.1–7.3 ms | 0.7–1.7 ms direct, 1.6–4.7 ms through PgBouncer |
@@ -81,10 +81,9 @@ statement sent by itself only with that in mind.
 `GetLiveItem` is the item lookup of every download route: the call of the PL/pgSQL function `live_item`
 ([00280_live_item.sql](../../internal/meta/postgres/migrations/00280_live_item.sql)), whose Go side
 ([q/live_item.go](../../internal/meta/postgres/q/live_item.go)) is written by hand because sqlc reads no column of a function that returns a
-table. Besides the item, the blob digests and the blocking finding it reads, by parameter, what the route needs and a separate statement
-used to read:
+table. Besides the item, the blob digests and the blocking finding it reads, by parameter, what the route needs, so that no second statement reads it:
 
-| Parameter of `GetLiveItem` | Set from | Reads | Replaces |
+| Parameter of `GetLiveItem` | Set from | Reads | Spares |
 |---|---|---|---|
 | `facts_kind`, `facts_package`, `facts_version` | `items.RepoRef.Facts` (a `servefacts.Key`) | `npm_local`: the tombstone; `nuget_local`: the version row (stored, listed) and the tombstone; `npm_remote`: the facts of the remote version, the state of the package document's cache entry and `serveRemovedVersions` | `NPMTombstoned`, `NuGetServeState`, `NPMRemoteTarballFacts` |
 | `entry_probe`, `entry_variant` | `items.RepoRef.Entry` (an `items.EntryProbe`) | whether the artifact's cache entry exists at the item's path (`Item.EntryStored`) | `ProxyEntryGet` of a hit |
@@ -108,24 +107,24 @@ it was read for) and `Item.EntryStored`.
   [Debian](../../internal/formats/deb/servecheck.go), [RPM](../../internal/formats/rpm/servecheck.go) and
   [Alpine](../../internal/formats/apk/servecheck.go), the last three with the shared key of an index's unit (`indexhold.Key`). The zero key reads nothing.
 * `ServeCheck` computes the same key and uses `ItemRef.Facts` only when `Facts.For(key)` holds. A caller that did not pass the key (a fake, a route not listed above) makes the check
-  ask the data port as before, so a route cannot serve on facts read for another version.
+  ask the data port, so a route cannot serve on facts read for another version.
 * The facts live as long as the item of one request. Nothing is kept between requests ([R-ARCH-032](../spec/architecture.md#r-arch-032--no-state-between-requests-on-one-replica-inv-18)): a tombstone or a removal mark
   written on any replica applies to the next lookup of every other, and a loss of Valkey's data changes nothing.
 
 ### The remote hit
 
 `proxy.Engine.lookupHit` ([artifact.go](../../internal/proxy/artifact.go)) is the hit: `GetLiveItem` with the entry probe and the key. An item whose entry exists is a hit; an item without an entry is a
-miss; with no item the engine asks `ProxyEntryGet` once, to tell a miss from an entry whose item is gone (404, as before), and when it finds the entry it reads the item once more: a fill on another replica can have committed between the two statements, and the 404 of an entry without its item is for an item that is still missing after the entry was seen (`TestHitRace_ALookupBeforeACommitAndAnEntryAfterItIsServed`; the first version answered 404 to the clients that raced a fill, which failed the collapse legs of the end-to-end suites). The artifact entries are never marked gone (`remote_cache_entries`
+miss; with no item the engine asks `ProxyEntryGet` once, to tell a miss from an entry whose item is gone (404), and when it finds the entry it reads the item once more: a fill on another replica can have committed between the two statements, and the 404 of an entry without its item is for an item that is still missing after the entry was seen (`TestHitRace_ALookupBeforeACommitAndAnEntryAfterItIsServed`). The artifact entries are never marked gone (`remote_cache_entries`
 has the check `kind = 'metadata' OR upstream_gone_at IS NULL`), and a gone document is served as stored (R-REPO-029), so `entry_stored` reads no mark.
 
-The format's artifact gate (`BeforeArtifact`) used to run before the engine and read the facts itself. `formathost.remote.Artifact` now calls `Engine.Cached` first, hands the facts of that read to
-the gate (`RemoteCaps.Gate`, `formats.FactsGate.BeforeArtifactWith`; `RemoteFetcher.GateWith` for a remote member of a virtual repository), and passes the item to the engine as `proxy.Request.Hit`, so the
+`formathost.remote.Artifact` calls `Engine.Cached` first, hands the facts of that read to
+the format's artifact gate (`RemoteCaps.Gate`, `formats.FactsGate.BeforeArtifactWith`; `RemoteFetcher.GateWith` for a remote member of a virtual repository), and passes the item to the engine as `proxy.Request.Hit`, so the
 engine reads neither the entry nor the item again. The gate of a cached artifact returns the facts the serve check is to use: those of the
 lookup, or, when it revalidated (npm with `serveRemovedVersions` false), those it read again after the revalidation, so a withdrawal the
 revalidation brought is never served from facts read before it. If the gate asked the upstream after the lookup (the revalidation sets
 `Facts.Refreshed`), the item, its entry and the scanning's verdict are older than the answer: the hit is dropped and read again
 (`formathost.remote.Artifact` clears `Request.Hit`; the virtual tier calls `Cached` again), so a version that became blocked, or an item
-removed, while the conditional request ran is refused (`TestR_VULN_015_AVersionBlockedDuringARevalidationIsRefused`). Facts are stamped with their key only when `GetLiveItem` reports the kind it evaluated (`fact_kind`); a kind without a branch in the statement is read by the check itself. A miss takes the old road: the gate reads the facts itself, the engine fetches, and `serveStored` reads the item again with the key.
+removed, while the conditional request ran is refused (`TestR_VULN_015_AVersionBlockedDuringARevalidationIsRefused`). Facts are stamped with their key only when `GetLiveItem` reports the kind it evaluated (`fact_kind`); a kind without a branch in the statement is read by the check itself. On a miss the gate reads the facts itself, the engine fetches, and `serveStored` reads the item again with the key.
 
 ## Adding a format's rows to the lookup
 

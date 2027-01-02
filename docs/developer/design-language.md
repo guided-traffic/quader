@@ -77,7 +77,7 @@ The values of Cold, the theme the UI had before Warm ([Themes](#themes)); every 
 | Heading | `#18171d` | `#ffffff` | `#18171d` | `#ffffff` | `--quader-heading` |
 | Muted text | `#626168` | `#bfbfc3` | `#626168` | `#bfbfc3` | 6.1:1 and 9.7:1 |
 | Confirm button | `#1f75cb`, white text | `#63a6e9`, `#18171d` text | `#1f75cb` | `#63a6e9` | `--quader-accent-fill`; 4.7:1 and 6.9:1; hover `#2f68b4` / `#9dc7f1` |
-| Accent as text, focus ring | `#1f75cb` | `#63a6e9` | `#2f68b4` | `#66a8ea` | `--quader-accent`, moved in its hue: `#1f75cb` is 4.0:1 on a filled field (light), `#63a6e9` 4.49:1 (dark); now 4.7:1 and 4.6:1 |
+| Accent as text, focus ring | `#1f75cb` | `#63a6e9` | `#2f68b4` | `#66a8ea` | `--quader-accent`, moved in its hue, because `#1f75cb` is 4.0:1 on a filled field (light) and `#63a6e9` 4.49:1 (dark); 4.7:1 and 4.6:1 |
 | Link | `#2f5ca0` | `#9dc7f1` | `#2f5ca0` | `#9dc7f1` | `--quader-link`; 6.6:1 and 10.1:1 |
 | Default button | white, `#bfbfc3` hairline | `#89888d` at 40 %, no hairline | as measured | as measured | `--quader-btn-default-*`; the Admin button on the frame: 11.6:1 and 7.0:1 |
 | Selection fills | `#e9f3fc` | `#1d283e` | `#e9f3fc` | `#1d283e` | `--quader-accent-container`: the reference's info fill |
@@ -85,14 +85,13 @@ The values of Cold, the theme the UI had before Warm ([Themes](#themes)); every 
 | Entry under the pointer | `#050506` at 6 % | `#ffffff` at 8 % | as measured | as measured | `--quader-nav-hover`, also the top bar's quiet buttons |
 | Search field in the top bar | white, hairline `#050506` at 24 % | `#ffffff` at 8 %, hairline `#ffffff` at 16 % | white, outline `#858489` | as measured, outline `#737278` | `--quader-search-*`, 10 px round; the reference's hairlines are 1.7:1 against the frame, Quader's outline 3.1:1 and 3.1:1 (WCAG 1.4.11) |
 | Positive, warning, error status | `#2f7549`, `#995715`, `#c02f12` | `#52b87a`, `#d99530`, `#f6806d` | as measured | as measured | `--quader-status-ok`, `-warn`, `-bad`: the reference's text colours for success, warning and danger |
-| Data: teal | `#347da0` | `#347da0` | `#347da0` | `#5cb3d6` | `--quader-chart-usage`, the series of the usage screens (Q-UI-88's teal); the violet of the reference is no token since the trend takes the severity scale (Q-UI-860) |
+| Data: teal | `#347da0` | `#347da0` | `#347da0` | `#5cb3d6` | `--quader-chart-usage`, the series of the usage screens (Q-UI-88's teal); the violet of the reference is no token: the trend takes the severity scale (Q-UI-860) |
 
-Since Q-UI-127 the top bar and the side bar share one fill; the panel's fill and rounded corners set the content off from
+The top bar and the side bar share one fill (Q-UI-127); the panel's fill and rounded corners set the content off from
 the frame instead of a step between the two bars.
 
 No component library supplies a palette: every colour a style reads is a token of
-[_tokens.scss](../../web/src/styles/_tokens.scss) (Q-UI-126). The error and the banner colours that Angular Material's
-generated palette used to provide are literal `light-dark()` pairs there, with the values the screens had; the toast and the
+[_tokens.scss](../../web/src/styles/_tokens.scss) (Q-UI-126). The error and the banner colours are literal `light-dark()` pairs there; the toast and the
 tooltip share the reference's strong feedback grey, one value in both schemes (Q-UI-1063, Q-UI-1065).
 
 ## Themes
@@ -262,9 +261,7 @@ In the dark scheme the deep Critical band is lit only by its edge: at 390 px a b
 ## The two-pane browser
 
 The Documentation tab of an Ansible collection ([Q-UI-241](../spec/api-and-ui.md#q-ui-241--the-documentation-tab-is-the-file-browsers-two-panes-a-tree-with-a-search-field-and-the-page))
-is the one screen built from two panes; a screen that browses a hierarchy beside its details takes the same pattern. The file browser
-that introduced it ([Q-UI-98](../spec/api-and-ui.md#q-ui-98--the-file-browser-is-two-panes-with-a-toolbar-and-a-details-header)) went with
-[ADR-203](../decisions.md#adr-203--browse-goes-a-repositorys-files-live-on-its-page): a repository's files are pages of the repository.
+is the one screen built from two panes; a screen that browses a hierarchy beside its details takes the same pattern.
 Its styles are the global partial [_browse.scss](../../web/src/styles/_browse.scss).
 
 - Two flat bordered surfaces (`--quader-surface-raised`, the hairline border, the 6 px radius) side by side. The tree pane is
@@ -285,11 +282,10 @@ Its styles are the global partial [_browse.scss](../../web/src/styles/_browse.sc
 
 ## Controls
 
-Since 2026-11-06 the controls are Quader's own, not Angular Material's
-([Q-UI-126](../spec/api-and-ui.md#q-ui-126--quaders-own-controls-in-place-of-angular-material)): the owner asked for the
-design language of a sign-in page he showed, flat controls with the labels above the fields. They are plain HTML elements
+The controls are Quader's own, not Angular Material's
+([Q-UI-126](../spec/api-and-ui.md#q-ui-126--quaders-own-controls-in-place-of-angular-material)): flat controls with the labels above the fields. They are plain HTML elements
 with the classes of [_controls.scss](../../web/src/styles/_controls.scss), and the composite widgets take their behaviour
-from the CDK and `@angular/aria`. The move is finished: `@angular/material` is no dependency of the web UI any more, and
+from the CDK and `@angular/aria`. `@angular/material` is no dependency of the web UI, and
 no screen carries a Material control or a `--mat-sys-*` token. Their measures and colours are the reference's (Q-UI-128):
 the confirm button, the default button with its grey fill, the quiet one in the text colour, all 32 px and 6 px round
 with the label at weight 400; a tab's label is in the text colour at 14 px, the current one at weight 600 over a 2 px line
@@ -381,7 +377,7 @@ and `favicon.ico`, written by the same run; only the Bastion's build (`bastion-g
 and it skips the main installation's favicon of `web/public`
 ([Q-UI-1617](../spec/api-and-ui.md#q-ui-1617--every-mark-a-visitor-of-a-bastion-sees-is-the-bastions-tower)). The wordmark as paths and the
 generated ICO are what [Q-UI-145](../spec/api-and-ui.md#q-ui-145--the-logos-wordmark-as-paths-from-inter-bold-and-a-reduced-mark-as-the-favicon)
-chose; its reduced lane mark is gone with ADR-199.
+chose.
 
 In the app, `<quader-mark>` ([shared/brand/quader-mark.ts](../../web/src/app/shared/brand/quader-mark.ts)) draws the mark
 inline from `shared/brand/mark-geometry.ts`, which the same run of the script writes (formatted with the repository's
@@ -653,7 +649,7 @@ on it today.
   reference's "GitLab Sans" is built on an earlier Inter. Glyph differences between the two versions were not compared.
 - The values of Q-UI-128 come from the reference's admin dashboard and its user list; its forms and dialogs were not
   measured. The reference limits its content to a centred column of 1280 px; Quader's content runs the panel's full width,
-  by the owner's choice of 2026-11-06 for now. Links differ on purpose: the reference underlines none, Quader underlines
+  by the owner's choice of 2026-11-06. Links differ on purpose: the reference underlines none, Quader underlines
   links in running text and, in tables and key-value lists, only under the pointer and on focus (Q-UI-128, R-UI-044).
 - The reference's icons are its own line icons; Quader's are Material Icons in the outlined variant (owner, 2026-11-06),
   close to them but not the same drawings. The format logos (Q-UI-225) were checked in Chrome on a static page with the
@@ -663,7 +659,7 @@ on it today.
 - The vulnerability trend and the usage screens' history are the charts. The trend takes the severity scale (its fills as bands, its
   marks as edges, [The severity scale](#the-severity-scale)); the usage takes `--quader-chart-usage`. Another chart takes a token of
   its own, never a severity's colour for something that is no severity, and adds its pairs to `palette.spec.ts`.
-- The dialogs, tabs, checkboxes, menus and tooltips are Quader's own since Q-UI-126 was finished; their measures follow the
+- The dialogs, tabs, checkboxes, menus and tooltips are Quader's own (Q-UI-126); their measures follow the
   reference's modal and tab strip as far as the development agent measured them, and no screen of the owner has confirmed
   their look yet (the walkthrough does).
 - Warm keeps Cold's severity scale but for High's dark mark ([The severity scale](#the-severity-scale)). High's fill, `#c9302a`, is

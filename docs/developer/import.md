@@ -1,6 +1,6 @@
 # Import tooling
 
-Status: built (2026-11-10) for npm, NuGet and Ansible Galaxy collections. Specified on [import.md](../spec/import.md) (R-IMP-001 to R-IMP-009, Q-IMP-1 to Q-IMP-9, Q-IMP-50, Q-IMP-5040);
+The import exists for npm, NuGet and Ansible Galaxy collections. It is specified on [import.md](../spec/import.md) (R-IMP-001 to R-IMP-009, Q-IMP-1 to Q-IMP-9, Q-IMP-50, Q-IMP-5040);
 the operator's page is [manual/administer/import.md](../manual/administer/import.md), the security perspective is
 [security/import.md](../security/import.md).
 

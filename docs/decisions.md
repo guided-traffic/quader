@@ -14864,7 +14864,7 @@ rules of a format with package names, although the format cuts them to the endpo
 reason, and `Documents bool`, that every path of the format without a package is a document the format cuts to the view or one that names
 no package. `Register` copies both into `catalog.Exposure` and refuses a class the format does not support or an empty reason; the
 catalog refuses either on a format that is not exposable. The exposure service refuses a rule that narrows a repository of a whole class
-with `422` `dimension_not_supported` at each dimension, the journal's replay holds such a rule invalid, and the ceiling decides a path
+with `422` `validation_failed`, the reason `not_for_kind`, at each dimension, the journal's replay holds such a rule invalid, and the ceiling decides a path
 without a package of a format with `Documents` as a coordinate of the repository (`itemOf`), in the decision and in its explanation.
 
 **Consequences.** `internal/formats/testdata/contract.txt` records the four fields. RPM declares both; no other format changes, and no

@@ -9,7 +9,7 @@ and [queries/claims.sql](../../internal/meta/postgres/queries/claims.sql), the h
 metadata, the shadowing check, the explanation API) is the virtual engine of [R-REPO-019](../spec/repositories-and-proxy.md)
 and R-REPO-020, in [internal/virtual](../../internal/virtual/); its sections start at [The virtual engine](#the-virtual-engine).
 
-What exists today: the model and its validation, the routing and the claim index, the auto claim of a first publish, the
+What the two packages hold: the model and its validation, the routing and the claim index, the auto claim of a first publish, the
 claims API, the detach of R-REPO-013, the grant index reading the members from their rows, and the engine: the plan, the
 tiers of an artifact, the merged-metadata cache, the shadowing check, the deploy target and the explanation API, the binding of the
 proxy engine to the engine's `Remotes` seam ([below](#binding-the-proxy-engine)), and npm as the first format with package names and a
@@ -51,7 +51,7 @@ The member editor of the UI (R-UI-022, a tab of the repository screen) patches `
   form of the format's name rule.
 - **The grant index reads the same rows**: `authz.Snapshot.VirtualMembers` and `DeployTargets` are read in the snapshot of the
   index build (`AuthzBuildVirtualMembers`, `AuthzBuildDeployTargets`), so `members` and `deployTarget` of a `repoInfo` come from
-  there and no longer from the document. Each member is named with its own project (`member_project`), so a member of `upstream`
+  there and not from the document. Each member is named with its own project (`member_project`), so a member of `upstream`
   is `upstream/<key>` in the index as in the snapshot: the scope lift of Q-AUTHZ-163 (`Index.reaches`), the anonymous rule 6
   (`publicThroughout`), a listing through the virtual repository (`addressedReaches`) and a Bastion's reach follow it
   ([permissions.md](../security/permissions.md#a-well-known-member-read-through-a-teams-virtual-repository)).

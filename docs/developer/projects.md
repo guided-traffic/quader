@@ -7,7 +7,7 @@ Q-AUTHZ-206 to Q-AUTHZ-209 and Q-AUTHZ-360, the development agent's Q-AUTHZ-214 
 the contract of the authorization engine's and the project service's side; the management API's handlers and declarations are in
 [http-api.md](http-api.md), the security view in [security/delegated-administration.md](../security/delegated-administration.md).
 
-Status: built in the engine and the project service: the members with their roles and the role in the decision path, the selector
+The engine and the project service hold the members with their roles and the role in the decision path, the selector
 contexts, the stored names of project policies, the member writes, the move of a repository. The rules of an Owner's
 remote repositories are applied by the repository service to a `Restricted` caller, which the management API sets
 (`writeCaller` in [repositories_api.go](../../internal/api/v1/repositories_api.go)).

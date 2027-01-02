@@ -2937,7 +2937,7 @@ Q-UI-1531, Q-UI-1532) above the finds. The renders answer the controller and the
 
 The section **Download links** of **Admin area › Settings › Storage** (R-UI-200, [download-links-section.ts](../../web/src/app/features/settings/storage/download-links-section.ts))
 and a repository's section **Download links** (R-UI-201, [repository-download-links.ts](../../web/src/app/features/repositories/repository-download-links.ts));
-the files, the decisions and the tests are on [download-links.md](download-links.md#package-3-as-built). The page names the formats its
+the files, the decisions and the tests are on [download-links.md](download-links.md#the-operations-and-the-screens). The page names the formats its
 switch reaches from the `routes` of its answer and their display names from `GET /api/v1/formats`, so a format that declares later needs no
 change of the page. The section reads `getDownloadLinkSwitch` once per page load through `DownloadLinksSwitchStore` and stands on every
 repository but a system one, usable while the installation's switch is off and disabled with its reason only where not every client of

@@ -249,9 +249,8 @@ of the 36; "Used by" is `GET …/versions/1.0.0/dependents` with the version's o
 | reads both repositories (10,000 dependents) | 64.8 ms, 77.9 ms | 171.4 ms, 189.2 ms | 33.8 ms, 65.0 ms |
 | reads the first only (5,000 dependents, 5,000 hidden) | 60.9 ms, 100.5 ms | 155.2 ms, 175.2 ms | 34.0 ms, 39.0 ms |
 
-The list without the filter took 269 to 288 ms on 2026-11-26: since `b0fba5f1d` (2026-11-28) a list in the order of the name without a
-filter on versions walks the page's names in `packages_name_bytes` (migration 00162) and reads the versions of those alone, instead of
-aggregating every visible version first (the `walk` above).
+A list in the order of the name without a filter on versions walks the page's names in `packages_name_bytes` (migration 00162) and reads the
+versions of those alone (the `walk` above).
 
 The statements alone (`EXPLAIN ANALYZE`, median of the three runs):
 
@@ -261,9 +260,8 @@ The statements alone (`EXPLAIN ANALYZE`, median of the three runs):
 | reads the first only | 122.9 ms | 23.6 ms | 34.9 ms | 1.8 ms |
 
 The marks' statement reads the versions of the 50 shown dependents (the one with 300 versions among them) and parses each distinct range
-once. Before the list was planned for its values when it carries ids (Q-API-459), the same list took 1.5 s from the sixth request on (the
-cached generic plan compared every row with every id), and a hashed join tried in its place ran into the statement timeout under the
-generic plan.
+once. The list is planned for its values when it carries ids (Q-API-459): a cached generic plan compares every row with every id and takes
+1.5 s, and a hashed join runs into the statement timeout under it.
 
 ## The list by content (Q-API-432)
 
@@ -453,26 +451,26 @@ after a publish of `left-pad@1.0.0` into `npm-team`. As `erin`, who reads both r
 and runs other builders beside it; the load average stands beside each set. The numbers of a remote image with 100,000 tags are in
 [oci.md](oci.md#the-listing-of-a-remote-with-very-many-tags-h-829-measured).
 
-| Request (`GET`) | Before (03:05, load 19 to 22) | After Q-API-429 (03:52, load 11 to 16) |
-|---|---|---|
-| `/api/v1/packages?limit=50&repository=it/npm-local` (the package list) | 663 ms | 190 ms |
-| `/api/v1/packages?limit=50&sort=-updatedAt` | 630 ms | 189 ms |
-| `/api/v1/packages/{id}` (the package) | 594 ms | 152 ms |
-| `/api/v1/packages/{id}/versions?limit=50` (first page, one holder) | 27 ms | 23 ms |
-| the same with the cursor of the 50,000th version | 24 ms | 24 ms |
-| `…&sort=version`, `…&sort=-version` | 404 ms, 387 ms | 29 ms, 27 ms |
-| `…&sort=version`, two holders | 376 ms | 27 ms |
-| `…&limit=50`, two holders (order of publication, `sortedPage`) | 157 ms | 211 ms (unchanged code; load) |
-| `/api/v1/packages/{id}/versions/0.50.1` (one version) | 24 ms | 23 ms |
+| Request (`GET`) | Time (03:52, load 11 to 16) |
+|---|---|
+| `/api/v1/packages?limit=50&repository=it/npm-local` (the package list) | 190 ms |
+| `/api/v1/packages?limit=50&sort=-updatedAt` | 189 ms |
+| `/api/v1/packages/{id}` (the package) | 152 ms |
+| `/api/v1/packages/{id}/versions?limit=50` (first page, one holder) | 23 ms |
+| the same with the cursor of the 50,000th version | 24 ms |
+| `…&sort=version`, `…&sort=-version` | 29 ms, 27 ms |
+| `…&sort=version`, two holders | 27 ms |
+| `…&limit=50`, two holders (order of publication, `sortedPage`) | 157 to 211 ms |
+| `/api/v1/packages/{id}/versions/0.50.1` (one version) | 23 ms |
 
-The plans of `PackageViewList` (`EXPLAIN (ANALYZE, BUFFERS)` with JIT off, as the service runs it): before, 441 ms, of which about 200 ms were the
-downloads' subplan once per version of the scope (100,004 loops) and 146 ms the sort for `count(DISTINCT version)` (an external merge of 8.8 MB);
-after, 236 ms, the sort for the count still the most of it, and the downloads a join that reads the statistics of the page's packages. The
-package list's `PackageViewVersionNames` (61 ms and every version to the service) is replaced by `PackageViewLatest`, which reads at most two
-version rows of a package (the bound `TestR_API_010_APageOfVersionsReadsNoVersionPastItsLimit` holds; 0.1 ms for a remote image's latest tag).
-The version list in the order of the versions reads 51 rows a page (`PackageViewVersionKeyDesc`) instead of every name and a sort in the service.
-What is left is H-1683: the count over every visible version of the scope, and a package several repositories hold in the order of publication.
-The count is read for the page's packages alone in the order of the name since 2026-11-28 (next section).
+What makes it so (Q-API-429):
+
+- The downloads of the package list are a join that reads the statistics of the page's packages, never a subplan per version.
+- `PackageViewLatest` reads at most two version rows of a package (the bound `TestR_API_010_APageOfVersionsReadsNoVersionPastItsLimit` holds;
+  0.1 ms for a remote image's latest tag).
+- The version list in the order of the versions reads 51 rows a page (`PackageViewVersionKeyDesc`).
+- A list in the order of the name counts the versions of the page's packages alone (next section). Every other order counts every visible version
+  of the scope, and a package several repositories hold is read whole in the order of publication (H-1683).
 
 ## The package list and the suggestions with 50,000 packages (H-1683), measured
 
@@ -482,37 +480,31 @@ first words; no blobs, no format rows), `ANALYZE` after each step. The median of
 with a policy on the repository answered within a few milliseconds of it. The statements' times are the medians of the replica's own runs (a
 query tracer on its pool). The machine runs other builders beside it.
 
-| Request (`GET`) | 1,000 before, after | 10,000 before, after | 50,000 before, after |
+| Request (`GET`) | 1,000 | 10,000 | 50,000 |
 |---|---|---|---|
-| `/api/v1/packages?limit=50` (the list without a text, sorted by name) | 28 ms, 31 ms | 66 ms, 31 ms | 153 ms, 28 ms |
-| the same, its second page | 24 ms, 26 ms | 67 ms, 26 ms | 162 ms, 33 ms |
-| `…&sort=-name` | 24 ms, 26 ms | 62 ms, 31 ms | 160 ms, 34 ms |
-| `…&sort=-updatedAt` (not changed: the order is the aggregate) | 24 ms, 25 ms | 60 ms, 42 ms | 165 ms, 124 ms |
-| `/api/v1/search/suggestions?q=react&kind=package&limit=5` (7,143 names start with it) | 11 ms, 11 ms | 19 ms, 13 ms | 132 ms, 12 ms |
-| the same with `q=plugin` (a word of every name; statement B) | 17 ms, 12 ms | 35 ms, 12 ms | 122 ms, 14 ms |
-| the same with `q=zzz` (no name) | 11 ms, 12 ms | 9 ms, 11 ms | 110 ms, 11 ms |
-| the same with `q=react-plugin-7` (no name starts with it; B with three words, 161 matches) | 13 ms, 14 ms | 18 ms, 13 ms | 139 ms, 20 ms |
-| `…?q=react&kind=repository,package,project,documentation&limit=5` (the top bar) | 14 ms, 13 ms | 21 ms, 13 ms | 130 ms, 16 ms |
+| `/api/v1/packages?limit=50` (the list without a text, sorted by name) | 31 ms | 31 ms | 28 ms |
+| the same, its second page | 26 ms | 26 ms | 33 ms |
+| `…&sort=-name` | 26 ms | 31 ms | 34 ms |
+| `…&sort=-updatedAt` (the order is the aggregate) | 25 ms | 42 ms | 124 ms |
+| `/api/v1/search/suggestions?q=react&kind=package&limit=5` (7,143 names start with it) | 11 ms | 13 ms | 12 ms |
+| the same with `q=plugin` (a word of every name; statement B) | 12 ms | 12 ms | 14 ms |
+| the same with `q=zzz` (no name) | 12 ms | 11 ms | 11 ms |
+| the same with `q=react-plugin-7` (no name starts with it; B with three words, 161 matches) | 14 ms | 13 ms | 20 ms |
+| `…?q=react&kind=repository,package,project,documentation&limit=5` (the top bar) | 13 ms | 13 ms | 16 ms |
 
-The causes, read from the plans (`EXPLAIN (ANALYZE, BUFFERS)` of the statements with the values the replica sent):
+What the statements read (`EXPLAIN (ANALYZE, BUFFERS)` with the values the replica sent):
 
-- **The list** (`PackageViewList` 86 ms of 153 at 50,000): `vis` read every visible version of the scope, `grouped` sorted them for
-  `count(DISTINCT version)` (an external merge of 3.4 MB) and aggregated all 50,000 packages, and `page` took the first 51 by a top-N sort
-  over them; `holders` read every package once more, by a hash join (no index of collation `C` served the page's names; it reads
-  `packages_name_bytes` now). Now the walk reads about 65 package rows and their version checks, `vis` the versions of 51 names: 6 ms at every size.
-- **`PackageViewLatest`** (41 ms at 50,000, for the list and for the deprecation mark of the suggestions): its package rows were chosen by
-  `concat_ws(chr(31), format, name) = ANY(…)`, which no index serves, so every package of the scope was read and compared with every entry.
-  Now the names are taken out of the list and found in `packages_repo_id_name_key`: 1.2 ms at every size.
-- **Statements A and B of the suggestions** (90 to 100 ms at 50,000, whatever the text): the check of a served version, an `EXISTS` over the
-  view `package_version_listing`, was flattened into a semi-join; the planner took the distinct package ids of every version (it estimated
-  200 for the view's `UNION ALL`) and looked each package up by its id before the text's filter, so A and B read every version and every
-  package. With `OFFSET 0` the check stays one per candidate: A 1.5 to 2.4 ms, B 1.7 to 9.6 ms (B reads every package whose words match,
-  in a bitmap, and sorts them: `react-plugin-7` matches 161 of 50,000, a plan of 1 ms under `EXPLAIN`; the replica's median was 9.6 ms, not
-  read further).
+- **The list** (`PackageViewList`, 6 ms at every size): the walk reads about 65 package rows and their version checks by `packages_name_bytes`,
+  and `vis` the versions of 51 names.
+- **`PackageViewLatest`** (1.2 ms at every size): the names are taken out of the list and found in `packages_repo_id_name_key`. A comparison of
+  `concat_ws(chr(31), format, name)` would be served by no index and read every package of the scope.
+- **Statements A and B of the suggestions** (A 1.5 to 2.4 ms, B 1.7 to 9.6 ms at 50,000): the check of a served version, an `EXISTS` over the view
+  `package_version_listing`, carries `OFFSET 0`, so it stays one per candidate. Without it the planner flattens the check into a semi-join and
+  reads every version and every package. B reads every package whose words match, in a bitmap, and sorts them (`react-plugin-7` matches 161 of 50,000).
 - **B for a word of nearly every name** reads the index of the names in order and stops at 200 candidates when the statistics know the word:
   with the first measurement's names, seven words and a number, PostgreSQL kept too few words in `most_common_elems` and estimated every
   prefix query at 2 % of the table, and B read and sorted all 50,000 matches (76 ms). With 300 more words in the names the estimate of
-  `'plugin':*` is the whole table and B walks `packages_name_lower` (since 00172 `packages_name_fold`) and reads 201 rows (2.5 ms). The names of a public registry have many thousand words.
+  `'plugin':*` is the whole table and B walks `packages_name_fold` (00172) and reads 201 rows (2.5 ms). The names of a public registry have many thousand words.
 
 `sort=createdAt`, `sort=updatedAt`, `sort=relevance` and the filters that are decided on a package's versions (`q`, `keyword`, `deprecated`,
 `signed`, `dependsOn`, `createdFrom`, `createdTo`) and a name prefix (`namespace`) still aggregate every visible version of the scope, and so does

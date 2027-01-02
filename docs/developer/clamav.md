@@ -147,16 +147,15 @@ most once a day per machine.
 
 ## Measured on a kind cluster
 
-A measurement, not a test (R-CLAMAV-009, Q-CLAMAV-7), made once on 2026-11-21 by the development agent before the change went to the
-owner's installation: the dev profile of [e2e.md](e2e.md) (`deploy/dev/up.sh`, a cluster of four kind nodes of its own, the release
+A measurement, not a test (R-CLAMAV-009, Q-CLAMAV-7), made once on 2026-11-21 by the development agent: the dev profile of [e2e.md](e2e.md) (`deploy/dev/up.sh`, a cluster of four kind nodes of its own, the release
 image of the change, `config.malware.enabled: true`, everything else the profile's), on a developer machine shared with other work,
 the pinned ClamAV 1.5.5 image, ClamAV's real network. The cluster was deleted afterwards.
 
 | Step | What was seen | Numbers |
 |---|---|---|
-| The updater starts | `quader-malware-updater-freshclam` 2/2 ready; `packages` was not listening yet in the updater's first second, and that first build asked the scan listener once, so the seed wrote the marker at once (no set was in use anyway). The change now asks again every 2 s within the seed's 60 s; the restart below ran that build | ready 5 s after the container started |
+| The updater starts | `quader-malware-updater-freshclam` 2/2 ready. While the scan listener does not answer yet, the seed asks again every 2 s within its 60 s | ready 5 s after the container started |
 | `freshclam` fetches from ClamAV's network | `daily.cvd` 28190, `main.cvd` 63, `bytecode.cvd` 339 whole, each with its `.cvd.sign` (ClamAV's network serves them) | 4 s for about 113 MB |
-| The worker's first run | came before `freshclam` had finished: "no signature database is in use yet; the task waits", nothing recorded (Q-MAL-98); the next run was the schedule's, up to 30 minutes later, so the import now asks again every 30 seconds while no set is in use (Q-MAL-104, built after this measurement) | 3 s too early |
+| The worker's first run | came before `freshclam` had finished: "no signature database is in use yet; the task waits", nothing recorded (Q-MAL-98); the import asks again every 30 seconds while no set is in use (Q-MAL-104) | 3 s too early |
 | The import (a worker restarted, so its run at start) | the set `main-63.daily-28190.bytecode-339` recorded from `upstream/clamav`; all three containers `signature_verified` against ClamAV's key, the computed MD5 equal to the header's, the members read (11, 24 and 86), the three detached signatures stored (9,078 bytes, 1 signature each), all three marked `in_use` | 6 files, 113 MB |
 | The scanners | both `malware-scanner-clamav` pods loaded the set; after a later rollout one loaded it 10.4 s after its start | — |
 | The updater restarted (a rollout) | seeded from the set in use: 6 files in 0.5 s; `freshclam` then found all three "up-to-date" and fetched nothing from ClamAV's network | — |
@@ -167,12 +166,12 @@ Seen on the way: the first client request was answered `421`, because the dev pr
 name was none of them (`endpoints.default.hosts` gained it); `freshclam` counts a `421` as a failed attempt, no cool-down. The second
 run's `206` and not `304` is the rule of R-CLAMAV-004: the item changed after the build time the client sends.
 
-Not measured here: a token in the client's URL, the plain download into a `clamd`, the owner's installation, and a newer daily arriving
+Not measured here: a token in the client's URL, the plain download into a `clamd`, and a newer daily arriving
 while the updater runs (the cluster lived about 15 minutes).
 
 ### The client certificates
 
-A second measurement, not a test (R-CLAMAV-010), made once on 2026-11-21 by the development agent before the change landed: the dev
+A second measurement, not a test (R-CLAMAV-010), made once on 2026-11-21 by the development agent: the dev
 profile on a cluster of its own (`QUADER_DEV_CLUSTER=quader-clamcert`, the image of the change under a tag of its own), with
 `config.malware.enabled: true` and a further endpoint `clamav` (`port: 8445`, `exposure: all`, `auth.clientCertificates: true`, its pair
 from the dev CA's Issuer, `clientCaSecret` holding a CA made for the measurement with `openssl`), reached through its own Service
@@ -198,8 +197,8 @@ The records: the request log's line of a certificate subject `{"endpoint":"clama
 "client_cert_issuer":"CN=Example Device CA","limits_subject":"certificate:CN=scan-01.example.com,O=Example","limits_rule":"builtin:technical_token",
 "remote_addr":"10.244.1.1"}`; the usage store's row `certificate | CN=scan-01.example.com,O=Example | 65fef6…0f1b | 18 requests | 112,832,785
 bytes`; each refused handshake one `WARN` line `http: TLS handshake error from <address>: EOF` with `"listener":"client:clamav"` and
-nothing else (H-1180; the counter by reason came on 2026-12-26). Not measured: a passthrough through HAProxy Ingress (the chart's rendering is the chart test's), an expired
-certificate with a real client (the integration case covers it), the owner's installation.
+nothing else (H-1180). Not measured: a passthrough through HAProxy Ingress (the chart's rendering is the chart test's), an expired
+certificate with a real client (the integration case covers it).
 
 ## The switch of the clients
 

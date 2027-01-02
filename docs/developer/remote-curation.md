@@ -11,7 +11,7 @@ R-OCI-038, R-DEB-036, R-ANS-047); the security view is [security/remote-curation
   stores nothing (R-CUR-008), a rule fetches nothing.
 - **The rule is a delivery gate, not a pattern** (Q-CUR-6). It is asked at three places: before a fill (`internal/proxy`, step 5a of
   R-REPO-025), at the serve point as the fourth check of `gate.Serve` ([serve.go](../../internal/signatures/gate/serve.go)), and in the
-  format's document filters, which already filter for an endpoint's exposure (R-EP-018). A remote has no patterns any more (R-CUR-002).
+  format's document filters, which already filter for an endpoint's exposure (R-EP-018). A remote has no patterns (R-CUR-002).
 - **The probe's background download becomes a row** (R-CUR-013): the decision of [probe.go](../../internal/formathost/probe.go) inserts a
   row instead of a job, and [background_download.go](../../internal/formathost/background_download.go)'s run is the run of every row.
 - **Every scan starts at the item store's commit** ([wire_formats.go](../../internal/app/wire_formats.go)), so an examination needs no new
@@ -122,14 +122,12 @@ Tests: unit, the engine with a fake format and upstream (about 1 s); kit check 2
 few kilobytes in each format's fixture); integration, `TestR_CUR_008_…` and `TestR_CUR_009_…` (npm stub with a search route, about 5 s)
 and the Debian search (`TestR_DEB_036_…`, about 3 s). What a leg gains: the unit job about 1 s, the shards about 8 s.
 
-**As built** (2026-11-24, [Q-CUR-60](../spec/remote-curation.md#q-cur-60--the-catalogues-upstream-is-lent-by-the-mirror-host-which-the-roles-of-the-management-api-now-build)
-to [Q-CUR-65](../spec/remote-curation.md#q-cur-65--a-bulk-and-a-preview-read-the-catalogue-a-preview-is-one-page-of-the-bulks-bound); what is
-not built is [Q-CUR-61](../spec/remote-curation.md#q-cur-61--a-rows-stored-state-is-what-the-repository-holds-the-stored-versions-verdicts-stay-the-version-views)'s
-verdicts in the row. Debian's long descriptions and **Read the index**, which
-[Q-CUR-62](../spec/remote-curation.md#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait)
-left, are built since 2026-12-10:
+The decisions are [Q-CUR-60](../spec/remote-curation.md#q-cur-60--the-catalogues-upstream-is-lent-by-the-mirror-host-which-the-roles-of-the-management-api-now-build)
+to [Q-CUR-65](../spec/remote-curation.md#q-cur-65--a-bulk-and-a-preview-read-the-catalogue-a-preview-is-one-page-of-the-bulks-bound); for Debian's long
+descriptions and **Read the index** also
 [Q-CUR-269](../spec/remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5)
-and [Q-CUR-270](../spec/remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run)):
+and [Q-CUR-270](../spec/remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run). The
+verdicts of a stored version are not in a row, by [Q-CUR-61](../spec/remote-curation.md#q-cur-61--a-rows-stored-state-is-what-the-repository-holds-the-stored-versions-verdicts-stay-the-version-views).
 
 | File or directory | What |
 |---|---|
@@ -149,7 +147,7 @@ and [Q-CUR-270](../spec/remote-curation.md#q-cur-270--read-the-index-is-a-row-of
 | [discover/about.go](../../internal/mirror/discover/about.go), `Engine.Readme` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go), [upstream_readme_api.go](../../internal/api/v1/upstream_readme_api.go) | R-CUR-028: the facts of the newest version on `PackageInfo.About` (bounded by `CutAbout`, links by `WebAddress`), the optional call `discover.Documented.Readme` that `npm`, `nuget`, `ansible` and `huggingface` implement (`catalogue_about.go`, `catalogue_readme.go`, `catalogue_card.go`), a README the lookup hands over (`PackageInfo.Readme`, npm) kept by `keepReadme`; `GET …/upstream/readme` after the wiki question (`mayReadUpstreamWiki`) and the upstream's limit (`upstreamLimitHolds`); `formats.UnreachedHost` for an address the lent upstream refused |
 | [upstream-docs.ts](../../web/src/app/features/repositories/upstream/upstream-docs.ts) | the facts line, the README (24 rem, **Show the whole README**; folded in a row), the dependencies folded, and the states (none, unreachable, limited, failed) of R-CUR-028 (Q-UI-1340) |
 | [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go) | the preview's counts (`preview`) and a section's start (`sectionOffered`) |
-| [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go) | the engine of the process, the limiters `catalogue.repository` and `catalogue.person`, the lender over the area `mirror-engine`, now built on `api` and `web` too ([steps.go](../../internal/app/steps.go)) |
+| [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go) | the engine of the process, the limiters `catalogue.repository` and `catalogue.person`, the lender over the area `mirror-engine`, built on `api` and `web` too ([steps.go](../../internal/app/steps.go)) |
 
 Tests and what they cost (each run once):
 
@@ -291,7 +289,7 @@ charges the parse through its context (`workmem.Charge`) and returns the form an
 | `TestR_CUR_008_ADiscoveryRequestCarriesTheValidatorsOfAKeptDocument` (`internal/proxy`) | unit | about 10 ms | a loopback listener, a few bytes |
 | `TestR_CUR_008_AHelmRemoteThatStoresNoIndexKeepsTheUpstreamsIndex`; `TestR_HELM_014_TheSearchFindsChartsByTheWordsOfTheIndex` over both sources (`internal/formats/helm`) | unit | milliseconds | `testdata/prometheus-community-index.yaml`, 10 KB captured 2026-12-19; the test's index of 900 bytes |
 | `TestR_CUR_008_ACatalogueReadResolvesTheDiscoveryDocumentFromTheKeeper` (`internal/formathost`), `TestR_COMPOSER_018_TheCatalogueReadsPackagesJSONOnce` (`internal/formats/composer`) | unit | milliseconds | documents under 1 KB |
-| the subtest "R-CUR-008 the lookups and the search …" of `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (area `helmremote`) | integration | about 2.2 s, 2.1 s of it the period | two charts of about 300 bytes; the stub's index now sends an `ETag` and answers `304` |
+| the subtest "R-CUR-008 the lookups and the search …" of `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (area `helmremote`) | integration | about 2.2 s, 2.1 s of it the period | two charts of about 300 bytes; the stub's index sends an `ETag` and answers `304` |
 
 What a leg gains: the unit job a few tens of milliseconds; the `helmremote` shard about 2.2 s.
 
@@ -388,7 +386,7 @@ only where its plan reads rows of its own store, as Debian's does.
 
 ### What an attempt keeps
 
-Built on 2026-12-21 (R-CUR-035 but the stages, R-OPS-018's job runs; Q-CUR-319, Q-CUR-320, Q-OPS-501, Q-OPS-502). No migration: the
+R-CUR-035 but the stages, and R-OPS-018's job runs (Q-CUR-319, Q-CUR-320, Q-OPS-501, Q-OPS-502). The
 row's `failure` is jsonb and carries it.
 
 ```mermaid
@@ -423,7 +421,7 @@ What a leg gains: the unit job about 20 ms, the `npm` shard about 0.05 s.
 
 ### The details through the API
 
-Built on 2026-12-21 (R-CUR-036, R-CUR-035's stages; Q-CUR-321 to Q-CUR-324). A cancelled run keeps the row's failure (`settle`,
+R-CUR-036 and R-CUR-035's stages (Q-CUR-321 to Q-CUR-324). A cancelled run keeps the row's failure (`settle`,
 Q-CUR-323).
 
 | Answer | `failure` holds |
