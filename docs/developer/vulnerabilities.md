@@ -1,66 +1,56 @@
-# Vulnerability scanning: contracts
+# Vulnerability scanning
 
-Status: the vulnerability scanning of beta phase 6 (M4b) is built and integrated: the contracts below (the shared types and packages, the ports, the format contract's addition, the
-schema, the configuration, the capability, the errors, the audit events, the metrics, the OpenAPI document) are implemented by the seven work packages A to G (the sections
-[A](#a--advisory-data-r-vuln-003-to-r-vuln-008-the-sync-half-of-r-vuln-024-r-vuln-026-and-r-vuln-027) to [G](#g--operations)), the UI binds the API, and the integration tier runs the whole
-flow with no fake behind a port ([test/integration/vulnflow](../../test/integration/vulnflow)). The end-to-end tier is built too ([H](#h--end-to-end-r-vuln-029)):
-the browser journeys and the client runs (`npm audit`, `pnpm audit`, `yarn npm audit`, `dotnet restore`) in the set `vuln`, the drain of a
-node during a full sync, the failure suite and the restore drill in the set `vuln-long`, and the performance scenarios of R-VULN-028 in the
-nightly job `vuln-perf` ([performance.yml](../../.github/workflows/performance.yml)). The package formats with the vulnerability adapter
-and their ecosystems are in [format-capabilities.md](format-capabilities.md#vulnerabilities); three have a section below
-([Debian: keys instead of names](#debian-keys-instead-of-names-q-deb-149), [RPM: an ecosystem per repository](#rpm-an-ecosystem-per-repository-adr-714),
-[apk: the branch in the key](#apk-the-branch-in-the-key-q-apk-65)), Composer, pub, CRAN and Hex one in their pages ([composer.md](composer.md#the-advisories),
-[pub.md](pub.md#advisories-the-view-data-dependencies-and-exposure), [cran.md](cran.md#what-screens-and-scanners-know), [hex.md](hex.md#what-screens-scanners-and-endpoints-know)); the repositories of every other format
-show `not_covered`, and generic repositories are never evaluated (R-VULN-001). Container images are scanned by what they hold, in the pods of the unit `vuln-scanner-grype` (or `vuln-scanner-trivy` where the
-installation chose Trivy, [Grype, the default tool](#grype-the-default-tool-r-vuln-057-r-vuln-058))
-([Container images](#container-images-r-vuln-033-to-r-vuln-037-r-vuln-041-to-r-vuln-043-r-vuln-048-r-vuln-049), R-VULN-033 to
-R-VULN-037, R-VULN-041 to R-VULN-046, R-VULN-048, R-VULN-049), and a version's grade with its count of fixable findings is built
-([R-VULN-038 to R-VULN-040](#the-grade-of-a-version-r-vuln-038-r-vuln-039)).
-The specification is [spec/vulnerability-scanning.md](../spec/vulnerability-scanning.md) (R-VULN-030 is P1 and not built; R-VULN-031 and R-VULN-032 are built), the
-roadmap entry [M4b](../coverage/roadmap.md#m4b--vulnerability-scanning), the beta plan's phase 6. The decisions
-behind the contracts are [Q-VULN-23 to Q-VULN-27](../spec/vulnerability-scanning.md#q-vuln-23--the-package-layout-of-the-scanning-and-the-leaf-move-of-the-untrusted-content-limits)
+The specification is [spec/vulnerability-scanning.md](../spec/vulnerability-scanning.md), the security view
+[security/vulnerability-scanning.md](../security/vulnerability-scanning.md). The decisions behind the package layout and the ports are
+[Q-VULN-23 to Q-VULN-27](../spec/vulnerability-scanning.md#q-vuln-23--the-package-layout-of-the-scanning-and-the-leaf-move-of-the-untrusted-content-limits)
 and [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter).
 
-The page was the contract between the eight work packages that built the scanning in parallel, each in a git worktree of its own, and is now their record, in the shape of
-[ci-federation.md](ci-federation.md).
+- **Which formats.** The formats with the vulnerability adapter and their ecosystems are in [format-capabilities.md](format-capabilities.md#vulnerabilities).
+  Three have a section below ([Debian](#debian-keys-instead-of-names-q-deb-149), [RPM](#rpm-an-ecosystem-per-repository-adr-714),
+  [apk](#apk-the-branch-in-the-key-q-apk-65)); Composer, pub, CRAN and Hex have one in their pages ([composer.md](composer.md#the-advisories),
+  [pub.md](pub.md#advisories-the-view-data-dependencies-and-exposure), [cran.md](cran.md#what-screens-and-scanners-know), [hex.md](hex.md#what-screens-scanners-and-endpoints-know)).
+  The repositories of every other format show `not_covered`, and generic repositories are never evaluated (R-VULN-001).
+- **Container images** are scanned by what they hold, in the pods of the unit `vuln-scanner-grype`, or `vuln-scanner-trivy` where the installation chose
+  Trivy ([Container images](#container-images-r-vuln-033-to-r-vuln-037-r-vuln-041-to-r-vuln-043-r-vuln-048-r-vuln-049)).
+- **Tests.** The integration tier runs the whole flow with no fake behind a port ([test/integration/vulnflow](../../test/integration/vulnflow)); the
+  end-to-end tier is [below](#end-to-end-r-vuln-029); the performance scenarios of R-VULN-028 run in the job `vuln-perf` of
+  [performance.yml](../../.github/workflows/performance.yml).
 
 ## What has to be in your head
 
 - **Quader matches identities, not bytes.** A stored version is a row (repository, ecosystem, normalized name, normalized version); a finding says that
   one canonical advisory affects it; no blob is read (R-VULN-001). Advisory data is the OSV archive of each served ecosystem mirrored into PostgreSQL;
   findings are rows too, and changes of either are re-evaluated by jobs that read their work from tables, not from job arguments (Q-VULN-18).
-- **Leaves below, a vocabulary root, machinery above.** The pure parts are leaves with no I/O (`advisory`, `match`, `osv`, `metrics`; and
-  `internal/formats/untrusted`, moved to the leaf layer). [internal/vuln](../../internal/vuln) is the shared domain vocabulary (statuses, the
+- **Leaves below, a vocabulary root, machinery above.** The pure parts are leaves with no I/O (`advisory`, `match`, `osv`, `metrics`,
+  `internal/formats/untrusted`). [internal/vuln](../../internal/vuln) is the shared domain vocabulary (statuses, the
   repository member, the policy and the verdict, the ports, the job names) and imports no other domain package, so that `internal/repository` can decode
-  its member and every work package can import it; its ports speak ids, keys and names, never a `repository.Repository` or an `items` type (Q-VULN-23).
+  its member and every part of the scanning can import it; its ports speak ids, keys and names, never a `repository.Repository` or an `items` type (Q-VULN-23).
 - **The format contract grows by one optional interface** ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter)):
-  `formats.VulnerabilityAdapter` (npm and NuGet implement it), found by `CapabilitiesOf`; and one Host service, `Host.Vulnerabilities()`,
+  `formats.VulnerabilityAdapter`, found by `CapabilitiesOf`; and one Host service, `Host.Vulnerabilities()`,
   through which a format's audit route reads the scanning's data. The scanning's domain never imports the contract: `match.Adapter` has the same method set
   and the adapter is taken by structural typing.
 - **The block check is one query.** A download keeps the one-query budget: the verdict is read in the item lookup with the repository's policy as
   parameters, and applied by `vuln.Verdict` (R-VULN-015). Everything else that is per request answers from a per-replica copy (`States`) or the claim index.
 - **PostgreSQL decides, a cache accelerates.** The advisory tables are transient in backups, the findings are data (R-VULN-026). Until the first complete
   import of an ecosystem no evaluation resolves a finding (R-VULN-011), so a restore keeps its blocks.
-- **Every file has one owner.** The tables below name it. A change to a file in the last section is a contract change: say so in the review.
-- **No attribution, no vendor names** in anything the work packages write; the decider of design questions is "the development agent".
 
 ## The contracts
 
 ### Packages and layers
 
-| Package | Layer | Owner | Content |
-|---|---|---|---|
-| [internal/vuln/advisory](../../internal/vuln/advisory) | leaf | contract | `Advisory`, `Affected`, `Range`, `Event` (JSON as OSV writes it), `Severity` with `Rank` (critical 5, high 4, medium 3, low 2, none 1, unknown 0), `Kind`, `SeveritySource`, `CVSS`, `DataState`; `SourceOf(id)` (R-VULN-003), `URLOf` (the advisory URL rule of R-VULN-017, used by the NuGet page too), `NPMAuditID` and `NPMAuditIDs` (Q-VULN-17: the first 53 bits of SHA-256 of `npm:<id>`, a collision takes `npm:<id>:1`) |
-| [internal/vuln/match](../../internal/vuln/match) | leaf | contract (`match.go`), B (`affects.go`) | `Adapter` (the method set of `formats.VulnerabilityAdapter`), `Result`, `MatcherVersion`; `Affects(a, entry, version)`: the OSV algorithm over the format's order, a listed version included (`listed.go`, Q-VULN-2530); `Prepare` and `PrepareAll` for many versions of one name |
-| `internal/vuln/osv` | leaf | A | OSV record decode, validation and normalization (R-VULN-006), aliases and the canonical identifier, severity with `github.com/pandatix/go-cvss` (R-VULN-007), the KEV catalog decode (R-VULN-008); imports `advisory`, `match`, `formats/untrusted`, `errs` |
-| [internal/vuln/metrics](../../internal/vuln/metrics) | leaf | contract | the names, label values and collectors of R-VULN-024 (`New`), the five gauge descriptors (`GaugeDescs`) |
-| [internal/formats/untrusted](../../internal/formats/untrusted) | leaf | as before | moved from the edge layer to the leaf layer; it imports only `errs` (Q-VULN-23) |
-| [internal/vuln](../../internal/vuln) | domain | contract | `Status` and `CheckTransition`, `DismissalReason`, `ResolvedReason`, `Change`, `BlockReason`, `Evaluation`, `Trigger`; `Settings` (the repository member), `Policy`, `PolicyFor`, `BlockRow`, `Block`, `Verdict`; the ports `States`, `Evaluator`, `Advisories`; the job kinds, tasks and `SyncArgs` ([jobs.go](../../internal/vuln/jobs.go)); the cache names and `DataChange` ([coordination.go](../../internal/vuln/coordination.go)) |
-| [internal/vuln/store](../../internal/vuln/store) | domain | all, one file each | three kinds of content. The sqlc wrappers of the `vuln_*` tables, one file per query file ([sync.go](../../internal/vuln/store/sync.go), [evaluate.go](../../internal/vuln/store/evaluate.go), [enforce.go](../../internal/vuln/store/enforce.go), [audits.go](../../internal/vuln/store/audits.go), [api.go](../../internal/vuln/store/api.go), [ops.go](../../internal/vuln/store/ops.go); [convention](#queries)). The page cache of the NuGet vulnerability page, `Pages` over the registered cache `vuln_nuget_page` ([audits_pages.go](../../internal/vuln/store/audits_pages.go)). The database gauge source of R-VULN-024 ([gauges.go](../../internal/vuln/store/gauges.go)). It is a domain package, not a repository of tables only |
-| `internal/vuln/sync` | domain | A | the sync jobs online and offline, KEV, the runtimes' end-of-life data (`eol.go`), the source state, the guards, the checkpoint, `States` |
-| `internal/vuln/runtimeeol` | leaf | W-43 | the verdict on the runtimes package versions declare and the reader of the end-of-life data (R-VULN-038, R-VULN-056); imports `formats/npm/semver`, `formats/ansible/version`, `formats/untrusted`, `hashicorp/go-version` |
-| `internal/vuln/evaluate` | domain | B | the commit-hook and remote-miss evaluation, `vuln-evaluate`, `vuln-rescan`, the lifecycle, claimed-name matches, the retention task |
-| `internal/vuln/triage`, `internal/vuln/report` | domain | E | status changes and their events; the list, detail, summary, trend, export, advisory and sources queries, narrowed by permission |
+| Package | Layer | Content |
+|---|---|---|
+| [internal/vuln/advisory](../../internal/vuln/advisory) | leaf | `Advisory`, `Affected`, `Range`, `Event` (JSON as OSV writes it), `Severity` with `Rank` (critical 5, high 4, medium 3, low 2, none 1, unknown 0), `Kind`, `SeveritySource`, `CVSS`, `DataState`; `SourceOf(id)` (R-VULN-003), `URLOf` (the advisory URL rule of R-VULN-017, used by the NuGet page too), `NPMAuditID` and `NPMAuditIDs` (Q-VULN-17: the first 53 bits of SHA-256 of `npm:<id>`, a collision takes `npm:<id>:1`) |
+| [internal/vuln/match](../../internal/vuln/match) | leaf | `Adapter` (the method set of `formats.VulnerabilityAdapter`), `Result`, `MatcherVersion`; `Affects(a, entry, version)`: the OSV algorithm over the format's order, a listed version included (`listed.go`, Q-VULN-2530); `Prepare` and `PrepareAll` for many versions of one name |
+| `internal/vuln/osv` | leaf | OSV record decode, validation and normalization (R-VULN-006), aliases and the canonical identifier, severity with `github.com/pandatix/go-cvss` (R-VULN-007), the KEV catalog decode (R-VULN-008); imports `advisory`, `match`, `formats/untrusted`, `errs` |
+| [internal/vuln/metrics](../../internal/vuln/metrics) | leaf | the names, label values and collectors of R-VULN-024 (`New`), the five gauge descriptors (`GaugeDescs`) |
+| [internal/formats/untrusted](../../internal/formats/untrusted) | leaf | the limits of untrusted content; it imports only `errs` (Q-VULN-23) |
+| [internal/vuln](../../internal/vuln) | domain | `Status` and `CheckTransition`, `DismissalReason`, `ResolvedReason`, `Change`, `BlockReason`, `Evaluation`, `Trigger`; `Settings` (the repository member), `Policy`, `PolicyFor`, `BlockRow`, `Block`, `Verdict`; the ports `States`, `Evaluator`, `Advisories`; the job kinds, tasks and `SyncArgs` ([jobs.go](../../internal/vuln/jobs.go)); the cache names and `DataChange` ([coordination.go](../../internal/vuln/coordination.go)) |
+| [internal/vuln/store](../../internal/vuln/store) | domain | three kinds of content. The sqlc wrappers of the `vuln_*` tables, one file per query file ([sync.go](../../internal/vuln/store/sync.go), [evaluate.go](../../internal/vuln/store/evaluate.go), [enforce.go](../../internal/vuln/store/enforce.go), [audits.go](../../internal/vuln/store/audits.go), [api.go](../../internal/vuln/store/api.go), [ops.go](../../internal/vuln/store/ops.go); [convention](#queries)). The page cache of the NuGet vulnerability page, `Pages` over the registered cache `vuln_nuget_page` ([audits_pages.go](../../internal/vuln/store/audits_pages.go)). The database gauge source of R-VULN-024 ([gauges.go](../../internal/vuln/store/gauges.go)). It is a domain package, not a repository of tables only |
+| `internal/vuln/sync` | domain | the sync jobs online and offline, KEV, the runtimes' end-of-life data (`eol.go`), the source state, the guards, the checkpoint, `States` |
+| `internal/vuln/runtimeeol` | leaf | the verdict on the runtimes package versions declare and the reader of the end-of-life data (R-VULN-038, R-VULN-056); imports `formats/npm/semver`, `formats/ansible/version`, `formats/untrusted`, `hashicorp/go-version` |
+| `internal/vuln/evaluate` | domain | the commit-hook and remote-miss evaluation, `vuln-evaluate`, `vuln-rescan`, the lifecycle, claimed-name matches, the retention task |
+| `internal/vuln/triage`, `internal/vuln/report` | domain | status changes and their events; the list, detail, summary, trend, export, advisory and sources queries, narrowed by permission |
 
 The architecture test ([layers.go](../../internal/archtest/layers.go)) holds the layers; [imports.go](../../internal/archtest/imports.go) lets a format package import
 `internal/vuln/advisory` and `internal/vuln/match` and no other package of the scanning.
@@ -72,14 +62,14 @@ replica that has not wired the scanning, and every consumer reads it that way.
 
 | Port | Implemented by | Consumed by | Contract |
 |---|---|---|---|
-| `States` | A (`sync/states.go`) | the Host, C (the block check), D, G | `State(ecosystem) DataState{Complete, Stale, SyncedAt, Epoch}` from the per-replica cache `vuln_source_state` (area `vuln_data`, safety TTL 60 s); no query per call; an unknown ecosystem is the zero value (not complete) |
-| `Evaluator` | B (`evaluate`) | the item store's commit hook, C (remote miss) | `OnVersionCommitted(ctx, tx, CommittedVersion{RepoID, Format, ItemID, Trigger})` in the commit transaction after the format's `OnCommit` linked the item to its version (the version is the item's `items.version_id`); `VersionsRemoving(ctx, tx, versionIDs) (after, error)` before the format's `OnItemsRemoved`, `after` behind it; `EvaluateMiss(ctx, Miss{RepoKey, Format, Name, Version, Path}) (Block, error)` before a fetch, reading the repository's snapshot itself; `Path` is empty for the upstream catalogue |
-| `Advisories` | D (`store.Audits`) | the Host, hence the formats | `ForNames` (one query, non-withdrawn), `All` (the NuGet page) |
-| `InternalNames` | B (`evaluate.AuditRule`, a `ClaimRule` with the copies) | the Host, hence the formats | `InternalNames(ctx, format, repo, names)` (the claims rule of R-VULN-010 for an audit through `repo`, from the claim index and the snapshot), `ReachKey` (the ids of the holders that audit reaches, for the NuGet page's key), `HeldCopies` (the versions copied from an upstream that the local repositories serving the names hold, in the order of serving; the Host keeps those the caller reads and calls it `UpstreamVersions`, Q-VULN-41130). Wired also while the scanning is off: NuGet's mode `upstream` asks it |
+| `States` | `sync/states.go` | the Host, the block check, the audits, the gauges | `State(ecosystem) DataState{Complete, Stale, SyncedAt, Epoch}` from the per-replica cache `vuln_source_state` (area `vuln_data`, safety TTL 60 s); no query per call; an unknown ecosystem is the zero value (not complete) |
+| `Evaluator` | `evaluate` | the item store's commit hook, the remote miss | `OnVersionCommitted(ctx, tx, CommittedVersion{RepoID, Format, ItemID, Trigger})` in the commit transaction after the format's `OnCommit` linked the item to its version (the version is the item's `items.version_id`); `VersionsRemoving(ctx, tx, versionIDs) (after, error)` before the format's `OnItemsRemoved`, `after` behind it; `EvaluateMiss(ctx, Miss{RepoKey, Format, Name, Version, Path}) (Block, error)` before a fetch, reading the repository's snapshot itself; `Path` is empty for the upstream catalogue |
+| `Advisories` | `store.Audits` | the Host, hence the formats | `ForNames` (one query, non-withdrawn), `All` (the NuGet page) |
+| `InternalNames` | `evaluate.AuditRule` (a `ClaimRule` with the copies) | the Host, hence the formats | `InternalNames(ctx, format, repo, names)` (the claims rule of R-VULN-010 for an audit through `repo`, from the claim index and the snapshot), `ReachKey` (the ids of the holders that audit reaches, for the NuGet page's key), `HeldCopies` (the versions copied from an upstream that the local repositories serving the names hold, in the order of serving; the Host keeps those the caller reads and calls it `UpstreamVersions`, Q-VULN-41130). Wired also while the scanning is off: NuGet's mode `upstream` asks it |
 
-The seam of the commit hook is `items.Hooks`: B writes a decorator (`evaluate.Hooks(inner, evaluator)`) and enables it in `vulnArea.hooks`, which `wireFormats` already calls.
+The seam of the commit hook is `items.Hooks`: the decorator `evaluate.Hooks(inner, evaluator)`, which `vulnArea.hooks` puts in and `wireFormats` calls.
 The seam of the repository's settings change is `repository.Hooks.OnUpdated(ctx, tx, caller, before, after)`: `after.VulnerabilitySettings()` and `before.VulnerabilitySettings()`
-(with `Settings.RescanInputsDiffer`) and the upstream URL tell B whether to enqueue a `vuln-rescan` in the same transaction (R-VULN-002).
+(with `Settings.RescanInputsDiffer`) and the upstream URL tell the evaluation whether to enqueue a `vuln-rescan` in the same transaction (R-VULN-002).
 
 ### The download policy
 
@@ -210,19 +200,19 @@ Tests: `TestR_APK_023_…` and `TestR_VULN_009_ApkRangesAreEvaluatedInApksOrder`
 
 | File | What |
 |---|---|
-| [00035_vulnerabilities.sql](../../internal/meta/postgres/migrations/00035_vulnerabilities.sql) | the eight tables exactly as the spec page has them (`vuln_source_state`, `vuln_advisory`, `vuln_affected`, `vuln_pending_evaluation`, `vuln_kev`, `vuln_claimed_match`, `vuln_finding`, `vuln_finding_event`), plus `vuln_advisory.cwe_ids` and the quoted column `"references"` (Q-VULN-24), and the epoch row of `vuln_data` |
+| [00035_vulnerabilities.sql](../../internal/meta/postgres/migrations/00035_vulnerabilities.sql) | the eight tables as the spec page has them (`vuln_source_state`, `vuln_advisory`, `vuln_affected`, `vuln_pending_evaluation`, `vuln_kev`, `vuln_claimed_match`, `vuln_finding`, `vuln_finding_event`), plus `vuln_advisory.cwe_ids` and the quoted column `"references"` (Q-VULN-24), and the epoch row of `vuln_data` |
 | [00036_vulnerabilities_packages_name.sql](../../internal/meta/postgres/migrations/00036_vulnerabilities_packages_name.sql) | `CREATE INDEX CONCURRENTLY packages_name ON packages (name)`, a step of its own (R-HA-018, Q-VULN-24) |
-| [00038_vulnerability_sync_fixes.sql](../../internal/meta/postgres/migrations/00038_vulnerability_sync_fixes.sql) | the sync's fixes (Q-VULN-62, Q-VULN-63): the table `vuln_sync_touched`, the nullable `vuln_advisory.own_*` columns (a record's own severity) and `vuln_source_state.adapter_version`; all additive |
+| [00038_vulnerability_sync_fixes.sql](../../internal/meta/postgres/migrations/00038_vulnerability_sync_fixes.sql) | (Q-VULN-62, Q-VULN-63) the table `vuln_sync_touched`, the nullable `vuln_advisory.own_*` columns (a record's own severity) and `vuln_source_state.adapter_version` |
 | [tables_vuln.go](../../internal/meta/postgres/tables_vuln.go) | export classes (`vuln_finding` and `vuln_finding_event` data, the other six transient; `vuln_sync_touched` of the sync is transient too, in tables_vuln_sync.go) and the revision column `vuln_finding.revision`; the package `meta/postgres` is linked by every binary, so [cmd/quader/registry.go](../../cmd/quader/registry.go) needs no line |
 
 Tested by [TestVulnMigration](../../test/integration/postgres/vuln_test.go) (classes, steps, the seeded area, the constraints, the cascade).
 
 #### Queries
 
-One sqlc file per work package in [internal/meta/postgres/queries](../../internal/meta/postgres/queries), so that no two packages edit one file:
-`vuln_sync.sql` (A), `vuln_evaluate.sql` (B), `vuln_enforce.sql` (C), `vuln_audits.sql` (D), `vuln_api.sql` (E: triage and report), `vuln_ops.sql` (G). The wrappers are
+One sqlc file per part in [internal/meta/postgres/queries](../../internal/meta/postgres/queries):
+`vuln_sync.sql` (the sync), `vuln_evaluate.sql` (the evaluation), `vuln_enforce.sql` (the block), `vuln_audits.sql` (the audits), `vuln_api.sql` (triage and report), `vuln_ops.sql` (gauges and facts). The wrappers are
 `internal/vuln/store/<package>.go`. Plain Go types only (no `pgtype`): COALESCE nullable columns. Run `make generate` and commit the generated `q/vuln_*.sql.go`.
-The change to `GetLiveItem` of [files.sql](../../internal/meta/postgres/queries/files.sql) (the lateral join) is C's, a contract change of a shared file.
+The lateral join of the block check is in `GetLiveItem` of [files.sql](../../internal/meta/postgres/queries/files.sql).
 
 ### API
 
@@ -234,19 +224,19 @@ statuses and answers the public state of a check (`Scope.forCaller`, `publicVers
 `settings:read`; the claimed-name matches `repositories:read-config`; the rescan is `manage` on the repository. The repository document has the member `vulnerabilities`
 (`VulnerabilitySettings`), `GET /system/info` the block `vulnerabilityData` (`VulnerabilityDataFacts`, not required), and `TaskRunRequest` documents `acceptShrink`.
 
-| Operation | Path | Package |
-|---|---|---|
-| `listVulnerabilityFindings`, `exportVulnerabilityFindings` | `GET /vulnerabilities/findings`, `…/findings/export` | E |
-| `getVulnerabilityFinding`, `updateVulnerabilityFinding` (merge patch, `If-Match`), `setVulnerabilityFindingsStatus` | `…/findings/{id}`, `POST …/findings/set-status` | E |
-| `getVulnerabilityAdvisory` | `GET /vulnerabilities/advisories/{ecosystem}/{id}` | E |
-| `getVulnerabilitySummary`, `getVulnerabilityTrend` | `GET /vulnerabilities/summary`, `…/trend` | E |
-| `listVulnerabilitySources`, `listClaimedNameMatches` | `GET /vulnerabilities/sources`, `…/claimed-name-matches` | E |
-| `getVulnerabilityDatabase` | `GET /vulnerabilities/database`, public: today's database of the image scanning (R-VULN-052), `Service.TodaysDatabase` over `VulnImageDBGet` | E |
-| `getPackageVersionVulnerabilities`, `getPackageVulnerabilities` | `GET /packages/{packageId}/versions/{version}/vulnerabilities`, `…/{packageId}/vulnerabilities` | E |
-| `rescanRepositoryVulnerabilities` | `POST /projects/{projectKey}/repositories/{repoKey}/vulnerabilities/rescan` (`202` with the job, `409`) | E (the job: B) |
-| `vulnerabilityData` of `getSystemInfo` | `Facts` of [handlers.go](../../internal/api/v1/handlers.go) | G |
+| Operation | Path |
+|---|---|
+| `listVulnerabilityFindings`, `exportVulnerabilityFindings` | `GET /vulnerabilities/findings`, `…/findings/export` |
+| `getVulnerabilityFinding`, `updateVulnerabilityFinding` (merge patch, `If-Match`), `setVulnerabilityFindingsStatus` | `…/findings/{id}`, `POST …/findings/set-status` |
+| `getVulnerabilityAdvisory` | `GET /vulnerabilities/advisories/{ecosystem}/{id}` |
+| `getVulnerabilitySummary`, `getVulnerabilityTrend` | `GET /vulnerabilities/summary`, `…/trend` |
+| `listVulnerabilitySources`, `listClaimedNameMatches` | `GET /vulnerabilities/sources`, `…/claimed-name-matches` |
+| `getVulnerabilityDatabase` | `GET /vulnerabilities/database`, public: today's database of the image scanning (R-VULN-052), `Service.TodaysDatabase` over `VulnImageDBGet` |
+| `getPackageVersionVulnerabilities`, `getPackageVulnerabilities` | `GET /packages/{packageId}/versions/{version}/vulnerabilities`, `…/{packageId}/vulnerabilities` |
+| `rescanRepositoryVulnerabilities` | `POST /projects/{projectKey}/repositories/{repoKey}/vulnerabilities/rescan` (`202` with the job, `409`) |
+| `vulnerabilityData` of `getSystemInfo` | `Facts` of [handlers.go](../../internal/api/v1/handlers.go) |
 
-The generated interface is implemented by the `vulnerabilities*_api.go` files of [internal/api/v1](../../internal/api/v1) (they replaced the 503 stubs of Q-VULN-25); a replica that has not wired the scanning still answers 503 (`VulnServices` zero). The filters of the list are the document's query parameters, the sorts its `sort` enum; the permission narrowing in SQL is E's design.
+The generated interface is implemented by the `vulnerabilities*_api.go` files of [internal/api/v1](../../internal/api/v1); a replica that has not wired the scanning still answers 503 (`VulnServices` zero). The filters of the list are the document's query parameters, the sorts its `sort` enum; the permission is narrowed in SQL.
 
 ### The grade of a version (R-VULN-038, R-VULN-039)
 
@@ -259,7 +249,7 @@ A version is shown as a grade, S to E or N/A, as the owner's cogpit grades an im
 | [versions.go](../../internal/vuln/report/versions.go) | `Version` sets `RepositoryVersion.Grade` per repository from `versionCounts` (the counts, not the listed findings, which stop at 1,000 per repository); an anonymous caller's through `versionVia` and the cache, `VersionNow` never through it (a badge's read, and a request marked with `caller.WithKeptAnswer`, whose answer the Bastions' catalogue keeps); `Package` answers `VersionGrades` through `grades` |
 | [anonymous_cache.go](../../internal/vuln/report/anonymous_cache.go) | The cache `vuln_anonymous_version_report` (Q-VULN-302): `anonymousKey` (the snapshot's revision, the version, the holders with `w` for one read whole), `load` (a key not kept is computed once for every concurrent caller, under `cache.Cache.Load`'s fill rule), `weighVersions` (the byte estimate of the 32 MiB bound), 10 s (`AnonymousVersionsTTL`); `Snapshot` reads the revision before the repositories |
 | `queries/vuln_api.sql` | `VulnGradeHolders` (the readable repositories that hold `(name, version)` pairs, from `package_version_listing`, so a remote OCI tag counts) and `VulnGradeCounts` (open findings per repository, version and severity, and `fixable`, the ones with `fix_available`, Q-VULN-160); both take the pairs as two parallel arrays and the scope predicate of the other statements |
-| `queries/vuln_image.sql` | `VulnImageGradeCounts` (a tag counts its manifest's and its index's children's findings, and the fixable ones among them) and `VulnImageGradeScans` (the manifests of many tags with state, OS and `os_eosl`, and the database and the analyser's version of each scan, R-VULN-051); they replaced `VulnImageTagCounts`, as the two above replaced `VulnPackageCounts` and `VulnPackageListCounts`. `VulnImageScanned` records `tool_version` (the analyser's version the detection's answer stated, `Detection.Analyser`) and `db_built_at` (the source row's watermark of the scan's digest, read in the statement, Q-VULN-292; migration 00154) |
+| `queries/vuln_image.sql` | `VulnImageGradeCounts` (a tag counts its manifest's and its index's children's findings, and the fixable ones among them) and `VulnImageGradeScans` (the manifests of many tags with state, OS and `os_eosl`, and the database and the analyser's version of each scan, R-VULN-051). `VulnImageScanned` records `tool_version` (the analyser's version the detection's answer stated, `Detection.Analyser`) and `db_built_at` (the source row's watermark of the scan's digest, read in the statement, Q-VULN-292; migration 00154) |
 | [vulnerabilities_views_api.go](../../internal/api/v1/vulnerabilities_views_api.go), [packages_api.go](../../internal/api/v1/packages_api.go) | `toGrade` maps `report.VersionGrade` to `VulnerabilityGrade`; `addVulnerabilityGrades` adds `vulnerabilityGrade` to a page of `GET /packages` with `include=vulnerabilities`, and leaves it out for an anonymous caller or on any failure |
 | [web/src/app/shared/vulnerability/](../../web/src/app/shared/vulnerability/) | The shield, `<quader-grade>`, the severity bar and the card ([ui-style-guide.md](ui-style-guide.md#vulnerability-grade)); `grade-words.ts` words and orders a grade; `grade-details.ts` is the card of a grade's details (R-VULN-051), which `<quader-grade>` and the card open on hover, focus and tap, with today's database from `VulnerabilityDatabaseStore` ([core/vulnerability-database.ts](../../web/src/app/core/vulnerability-database.ts), R-VULN-052) |
 
@@ -383,13 +373,13 @@ name, across pages; a narrowed reader; a package not graded yet; a finding of an
 
 | Where | What |
 |---|---|
-| [config/vulnerabilities.go](../../internal/config/vulnerabilities.go) | the section `vulnerabilities` exactly as R-VULN-025 with its defaults and `doc` tags, `EffectiveEcosystems()`, `VulnerabilityEcosystems()` (the fixed list `npm`, `NuGet`; A reads the format registry through the catalog when it can, and then deletes the list); refusals: `max_shrink` outside 0 to 1, an ecosystem without an adapter, `mode: repository` without `repository`, a base URL that is not https (the key is named), `epss` other than `off`. The four tasks are in the default of `maintenance.tasks` ([maintenance.go](../../internal/config/maintenance.go)), and [vuln.TaskDefaults](../../internal/vuln/jobs.go) holds the same schedules (a test holds them equal). The three sync kinds are on the queue `vuln` (`vuln.QueueVuln`, one slot, `jobs.workers.vuln`), `vuln-evaluate` and `vuln-rescan` on `default`, `vuln-findings-retention` on `maintenance` (Q-ARCH-296) |
-| [cluster/areas.go](../../internal/cluster/areas.go) | the change area `vuln_data` (owner R-VULN-027, payload `vuln.DataChange{ecosystem, epoch}`, version 1); the caches `vuln_source_state` (A, safety TTL 60 s) and `vuln_nuget_page` (D) are registered by their owners, their names are `vuln.CacheSourceState` and `vuln.CacheNuGetPage` |
+| [config/vulnerabilities.go](../../internal/config/vulnerabilities.go) | the section `vulnerabilities` exactly as R-VULN-025 with its defaults and `doc` tags, `EffectiveEcosystems()`, `VulnerabilityEcosystems()` (the fixed list of the OSV ecosystems of the formats with an adapter; a test of the composition root fails when a registered one is not in it, Q-VULN-34); refusals: `max_shrink` outside 0 to 1, an ecosystem without an adapter, `mode: repository` without `repository`, a base URL that is not https (the key is named). The four tasks are in the default of `maintenance.tasks` ([maintenance.go](../../internal/config/maintenance.go)), and [vuln.TaskDefaults](../../internal/vuln/jobs.go) holds the same schedules (a test holds them equal). The three sync kinds are on the queue `vuln` (`vuln.QueueVuln`, one slot, `jobs.workers.vuln`), `vuln-evaluate` and `vuln-rescan` on `default`, `vuln-findings-retention` on `maintenance` (Q-ARCH-296) |
+| [cluster/areas.go](../../internal/cluster/areas.go) | the change area `vuln_data` (owner R-VULN-027, payload `vuln.DataChange{ecosystem, epoch}`, version 1); the caches `vuln_source_state` (safety TTL 60 s) and `vuln_nuget_page` are registered by their owners, their names are `vuln.CacheSourceState` and `vuln.CacheNuGetPage` |
 | [app/wire_vuln.go](../../internal/app/wire_vuln.go) and its parts | the step `wireVuln` (area `vuln`, every role, listed after `ci`); see [Composition root](#composition-root) |
 | [audit/events_vuln.go](../../internal/audit/events_vuln.go) | the six events of R-VULN-024 with schemas (`vulnerability.finding.status_changed`, `.reopened`, `vulnerability.download_blocked`, `.claimed_name_match`, `.source.failed`, `.source.imported`) and `vulnerability.advisory.kind_changed` of Q-VULN-61; the two finding events carry the journal flag with an optional entry, written when a change sets a block, and the feed of [bastionmain/feed.go](../../internal/bastionmain/feed.go) maps that entry to a `content` entry (Q-VULN-48, R-BAS-015) |
 | [errs/codes.go](../../internal/errs/codes.go) | `>>> M4b vulnerabilities`: `vulnerability_blocked`, `vulnerability_data_missing`, `vulnerability_data_unavailable`, `finding_not_confirmed`, `finding_resolved`, `status_not_settable`, `export_too_large`, `vulnerability_weakening_refused` (Q-VULN-69), and the codes of a failed sync run `archive_too_large`, `archive_digest_mismatch`, `archive_limit`, `too_many_invalid_records`, `shrink_refused`, `mirror_repository_invalid`, and of a run that ended before its sync `sync_lease_lost`, `sync_panicked`, `sync_cancelled`, `sync_interrupted` (Q-VULN-80) (`egress_denied` and the upstream codes exist) |
 | [authz](../../internal/authz/authz.go) | the capability `vulnerabilities:triage` for `admin`, `auditor` and `security-admin`, a system scope item ([vulnerabilities_triage_test.go](../../internal/authz/vulnerabilities_triage_test.go) pins the role sets; Q-VULN-27) |
-| [observability/labels.go](../../internal/observability/labels.go), [vuln/metrics](../../internal/vuln/metrics/metrics.go) | the allowed labels gain `ecosystem` and `severity`; the twelve families of R-VULN-024 are defined once, the counters by `metrics.New`, the five gauges read from PostgreSQL by `GaugeDescs` (registered by G as a database gauge source, aggregated with max) |
+| [observability/labels.go](../../internal/observability/labels.go), [vuln/metrics](../../internal/vuln/metrics/metrics.go) | the allowed labels gain `ecosystem` and `severity`; the twelve families of R-VULN-024 are defined once, the counters by `metrics.New`, the five gauges read from PostgreSQL by `GaugeDescs` (a database gauge source, aggregated with max) |
 
 ## Composition root
 
@@ -415,29 +405,9 @@ ecosystem that every concurrent caller joins (single flight); a caller waits at 
 retried within one second. The last state is a row of the per-replica state table of R-ARCH-032 (Q-VULN-72, H-501). The enforcement reads it only when it decides
 ([enforce.go](../../internal/vuln/enforce/enforce.go) `verdict`): `onMissingData: block` and no blocking finding.
 
-## Work packages
+## The parts
 
-| Package | Builds | Files it owns |
-|---|---|---|
-| **S** test advisory source | the HTTPS double of R-VULN-029: fixture archives, change files, single records, the KEV catalog, the runtimes' end-of-life data (`EOLPath`, `SetEOL`), `ETag`, `304`, a `Range` switch and the faults | `test/osvstub/**`, `deploy/dev/osvstub.yaml`, the switch in `deploy/dev/e2e.sh` |
-| **A** advisory data | R-VULN-003 to R-VULN-008, the validation of R-VULN-025 against the registry; `States` | `internal/vuln/osv/**`, `internal/vuln/sync/**`, `internal/vuln/store/sync.go`, `queries/vuln_sync.sql`, `wire_vuln_sync.go`, the manual page of the sources |
-| **B** matching and findings | R-VULN-009 to R-VULN-014: the adapters, the corpus, the evaluation, the lifecycle, claimed-name matches, the retention; the `Evaluator` | `internal/vuln/match/affects.go` and its tests and `testdata`, `internal/vuln/evaluate/**`, `internal/vuln/store/evaluate.go`, `queries/vuln_evaluate.sql`, `internal/formats/npm/vuln.go`, `internal/formats/nuget/vuln.go`, the `WP-B` blocks of `wire_vuln.go`, the repository hook for the rescan |
-| **C** enforcement | R-VULN-015, R-VULN-016: the lateral join, `items.Live` with `VulnBlock`, the verdict in `formathost` and `files`, the refusal in the formats' shapes, the remote miss | `queries/vuln_enforce.sql`, `GetLiveItem` of `queries/files.sql`, `internal/items` (the lookup), `internal/files` and `internal/formathost` (the verdict after `ServeCheck`), the refusal renderers of `internal/formats/npm/errors.go` and `internal/formats/nuget/errors.go`, `internal/proxy` and its caller (the miss), `wireFiles` and `wireProxyEngine` (they take `vulnArea`) |
-| **D** client audits | R-VULN-017, R-VULN-018: npm's `local` audit mode, NuGet's `VulnerabilityInfo` page and the cache `vuln_nuget_page`; the `Advisories` port | `queries/vuln_audits.sql`, `internal/vuln/store/audits.go`, `internal/formats/npm/handlers_audit.go`, the NuGet vulnerability handlers and documents, the `WP-D` block of `wire_vuln.go` |
-| **E** API and triage | R-VULN-013, R-VULN-019 to R-VULN-021 | `internal/vuln/triage/**`, `internal/vuln/report/**`, `queries/vuln_api.sql`, `internal/vuln/store/api.go`, `internal/api/v1/vuln_api.go` (replaces the stubs), the journal flag of the two finding events |
-| **F** UI | R-VULN-022, R-VULN-023 | `web/**` (the section, the package tab, the repository form) |
-| **G** operations | R-VULN-024, R-VULN-026 to R-VULN-028, the chart and the security pages | `queries/vuln_ops.sql`, the gauges and the `vulnerabilityData` facts, `deploy/helm/**` (the alerts, the spool check), `docs/security/` pages, the manual pages of operations |
-| **H** end-to-end | R-VULN-029's integration and e2e tiers | `test/integration/vuln/**`, `test/e2e/**` (the scanning's tests) |
-
-Order: S, A and B in parallel first (B tests against fixtures until A's data exists), then C and D (both need B's adapters), E after B, F after E's document (it already has the types), G
-throughout, H last. A and B meet at `advisory`, `match` and the tables; C at the policy and `Verdict`; D at `Advisories`; E at `report` over C's `blocked` rule (`Policy.BlockReasonOf`).
-
-### Per-package sections
-
-Each work package adds its section here, in the shape of [ci-federation.md](ci-federation.md): Files, what the others rely on, contract changes, tests. Numbers it may use: Q-VULN 28 to 29 (S), 30 to 34 (A), 35 to 39 (B), 40 to 43 (C),
-44 to 47 (D), 48 to 51 (E), 52 to 54 (F), 55 to 58 (G), 59 to 60 (H), 72 to 73 (the contract, the enforcement path and the wiring of the fix wave); H-numbers 477 to 479 (A), 480 to 482 (B), 483 to 485 (C), 486 to 487 (D), 488 to 489 (E), 490 (F), 491 to 493 (G), 494 (H), 501 (the data state).
-
-### A · Advisory data (R-VULN-003 to R-VULN-008, the sync half of R-VULN-024, R-VULN-026 and R-VULN-027)
+### Advisory data (R-VULN-003 to R-VULN-008, the sync half of R-VULN-024, R-VULN-026 and R-VULN-027)
 
 Files: [internal/vuln/osv](../../internal/vuln/osv) (record decode, validation, severity, the KEV catalog), [internal/vuln/sync](../../internal/vuln/sync) (the three sync jobs online and
 offline, the guards, the checkpoint, `States`), [internal/vuln/store/sync.go](../../internal/vuln/store/sync.go) over [queries/vuln_sync.sql](../../internal/meta/postgres/queries/vuln_sync.sql),
@@ -466,13 +436,65 @@ How a run is built, in the order the code runs it:
 | Groups | [group.go](../../internal/vuln/sync/group.go) `finishGroups`, `recomputeGroups`, `writeGroup` | Names are read page by page from the table; one transaction per chunk writes the canonical identifiers (`canonicalOfRows`: never a withdrawn record while another exists), each record's decided severity from the `own_*` values of the group, the queue, and the audit event of a kind change (`recordKindChange`, not on the first import) |
 | End | [finish.go](../../internal/vuln/sync/finish.go) | The final transaction saves the state with the adapter version and clears the ecosystem's touched names |
 
-**Tests of the bounds of one entry.** Unit: [formats/untrusted/zip_entry_test.go](../../internal/formats/untrusted/zip_entry_test.go) (`CheckEntry` and `ReadEntry` agree, the declared-size cap, the overflow-safe ratio), [sync/archive_test.go](../../internal/vuln/sync/archive_test.go) (in-memory archives: size and ratio rejections, the name-derived identifier, a damaged entry, the log cap of 100, the problem details, the checkpoint identity), [sync/large_test.go](../../internal/vuln/sync/large_test.go) and [sync/records_test.go](../../internal/vuln/sync/records_test.go) (a record above the size, in the archive and fetched), [osv/stream_test.go](../../internal/vuln/osv/stream_test.go) (what a stream keeps, against `Decode` of the same record). Integration: [record_bounds_test.go](../../test/integration/vulnsync/record_bounds_test.go) builds the archive of the owner's job with `osvstub.Stub.Pad` (`MAL-2026-1234` at 1,148,610 bytes, two records at 560,000, 200 ordinary ones): applied under `max_record_size=1MiB` as under the default of 8 MiB; `Stub.Change` and `Stub.ListVersions` make the record that is rejected and the one that loses versions; the ratio case, the incremental case and the problem details of a truncated, an invalid and a shrinking archive.
+**Tests of the bounds of one entry.** Unit: [formats/untrusted/zip_entry_test.go](../../internal/formats/untrusted/zip_entry_test.go) (`CheckEntry` and `ReadEntry` agree, the declared-size cap, the overflow-safe ratio), [sync/archive_test.go](../../internal/vuln/sync/archive_test.go) (in-memory archives: size and ratio rejections, the name-derived identifier, a damaged entry, the log cap of 100, the problem details, the checkpoint identity), [sync/large_test.go](../../internal/vuln/sync/large_test.go) and [sync/records_test.go](../../internal/vuln/sync/records_test.go) (a record above the size, in the archive and fetched), [osv/stream_test.go](../../internal/vuln/osv/stream_test.go) (what a stream keeps, against `Decode` of the same record). Integration: [record_bounds_test.go](../../test/integration/vulnsync/record_bounds_test.go) builds the archive with `osvstub.Stub.Pad` (`MAL-2026-1234` at 1,148,610 bytes, two records at 560,000, 200 ordinary ones): applied under `max_record_size=1MiB` as under the default of 8 MiB; `Stub.Change` and `Stub.ListVersions` make the record that is rejected and the one that loses versions; the ratio case, the incremental case and the problem details of a truncated, an invalid and a shrinking archive.
 
-**A statement timeout in the sync.** The job's `error` and the log carry `database_timeout: ... canceling statement due to statement timeout ... [statement: <sqlc query name>]` (the pool's tracer, [stmttag.go](../../internal/meta/postgres/stmttag.go)); the problem a client sees does not. To reproduce a failure of the nightly performance run (F-57) start a throwaway PostgreSQL of the image pinned as `INTEGRATION_POSTGRES_IMAGE` in [tools/versions.env](../../tools/versions.env) with the settings of [compose.yaml](../../test/integration/compose.yaml) and `-c log_min_duration_statement=200 -c shared_preload_libraries=auto_explain -c auto_explain.log_min_duration=500 -c auto_explain.log_analyze=on -c auto_explain.log_buffers=on`, point `QUADER_TEST_PG_DSN` of a copy of `.dev/integration/env` at it and run `TestR_VULN_028_PerformanceRun` (V-1 alone: `-run 'TestR_VULN_028_PerformanceRun/V-1'`). The database of the run is new, so no ANALYZE has seen it; `autovacuum=off` keeps it so, and `pg_stat_activity` names a statement that does not end. The CPU limit of the container did not matter (V-1 took 51 s with one CPU and 57 s with four): the test process is the bottleneck of a healthy import, a plan is the cause of an unhealthy one.
+**A statement timeout in the sync.** The job's `error` and the log carry `database_timeout: ... canceling statement due to statement timeout ... [statement: <sqlc query name>]` (the pool's tracer, [stmttag.go](../../internal/meta/postgres/stmttag.go)); the problem a client sees does not. To reproduce a failure of the nightly performance run start a throwaway PostgreSQL of the image pinned as `INTEGRATION_POSTGRES_IMAGE` in [tools/versions.env](../../tools/versions.env) with the settings of [compose.yaml](../../test/integration/compose.yaml) and `-c log_min_duration_statement=200 -c shared_preload_libraries=auto_explain -c auto_explain.log_min_duration=500 -c auto_explain.log_analyze=on -c auto_explain.log_buffers=on`, point `QUADER_TEST_PG_DSN` of a copy of `.dev/integration/env` at it and run `TestR_VULN_028_PerformanceRun` (V-1 alone: `-run 'TestR_VULN_028_PerformanceRun/V-1'`). The database of the run is new, so no ANALYZE has seen it; `autovacuum=off` keeps it so, and `pg_stat_activity` names a statement that does not end. The CPU limit of the container did not matter (V-1 took 51 s with one CPU and 57 s with four): the test process is the bottleneck of a healthy import, a plan is the cause of an unhealthy one.
 
 `vuln_pending_evaluation.enqueued_at` takes the time of the statement on every queueing (`VulnPendingAdd`), because the evaluation deletes a row only while it still holds the time it read. The columns `severity*`, `cvss_*` of `vuln_advisory` stay what every reader reads; a new reader of a record's own decision reads `own_*`.
 
-### B · Matching and findings
+| File | What it holds |
+|---|---|
+| [osv/record.go](../../internal/vuln/osv/record.go) | `Decode`: one OSV record to a `Record` (R-VULN-006): the identifier, `modified` and schema rules, the cut and cleaned texts, the reference filter, aliases, the upstream CVEs (`Record.Upstream`, not a field of the frozen `advisory.Advisory`; `related` is not read, Q-VULN-391), kind, the affected entries normalized by the format's `match.Adapter` (a refused name dropped and counted, a range the format cannot parse stored and counted `Unevaluable`, at most one limit per range: `oneLimit`, Q-VULN-500), `every_version`, `fixed`, the digest of the bytes; every failure wraps `ErrRejected` |
+| [osv/stream.go](../../internal/vuln/osv/stream.go) | `DecodeStream`: a record too long to be held whole, read token by token into a reduced record that `Decode` then reads, so both ways apply one set of rules; a member `Decode` starts to read is added to the reducer too (Q-VULN-16500) |
+| [osv/severity.go](../../internal/vuln/osv/severity.go) | `ScoreVector` over `github.com/pandatix/go-cvss` (2.0, 3.0, 3.1, 4.0, the rating scale of the vector's version), `DecideOwn` (rules 1, 2, 4, 5 of R-VULN-007), `Decide` (rule 3, the alias records) |
+| [osv/kev.go](../../internal/vuln/osv/kev.go) | `DecodeKEV`: the catalog (R-VULN-008), refused whole when a rule fails |
+| [store/sync.go](../../internal/vuln/store/sync.go) | the wrappers of [queries/vuln_sync.sql](../../internal/meta/postgres/queries/vuln_sync.sql): the state row (`Ensure`, `Get`, `Lock`, `Attempt`, which returns the `attempted_at` it wrote, `Save`, `Failure`, `Cancelled`, `BumpEpoch`), a batch (`Stored`, `Upsert` as two jsonb documents, `AddPending`, `Delete`), the alias groups (`GroupRows`, `SetCanonical`, `SetSeverity`), the catalog (`ReplaceKEV`; `KEVCandidates`, which looks each listed CVE up in the primary key and the GIN indexes of `aliases` and `upstream` and reads the flagged records by their partial index, Q-VULN-392; `ApplyKEV`, over the group's identifiers, aliases and upstream CVEs), `Orphans`, `Analyze` (Q-VULN-96) |
+| [sync/service.go](../../internal/vuln/sync/service.go) | `Service` and its `Options` (database, change log, cache registry, outbound client, spool, job queue, recorder, `Mirror`, adapters read at run time), `Params` (`acceptShrink`, the principal), the `Run` interface (`*jobs.Run` satisfies it), `Result` |
+| [sync/run.go](../../internal/vuln/sync/run.go) | `RunOSV`: every ecosystem in turn, a failing one not stopping the others; `syncOne` picks the mode and full or incremental; `incremental` |
+| [sync/fetch.go](../../internal/vuln/sync/fetch.go) | the requests: the conditional archive download through the spool, `googMD5` over every `x-goog-hash` line, the change file in ranges of 64 KiB (a `200` read from its start), a record, a document; the mapping of a transport error to `egress_denied`, `upstream_timeout`, `upstream_unreachable` |
+| [sync/archive.go](../../internal/vuln/sync/archive.go) | the two passes of a full sync (`scanArchive`, `applyArchive`), the bounds of one entry, the guards and their details, the checkpoint and its identity, `writeChunk`, the deletion, `finishGroups` |
+| [sync/reject.go](../../internal/vuln/sync/reject.go) | `rejection`, `rejectLog` (the capped WARN log of rejected records), `entryID`, the cutting and escaping of names |
+| [sync/records.go](../../internal/vuln/sync/records.go) | `fetchApply`: eight parallel record fetches, validation, the rejection log, the skip of an unchanged record, one transaction |
+| [sync/group.go](../../internal/vuln/sync/group.go) | alias groups: the closure over `aliases` (never `upstream`, Q-VULN-392), union-find, `canonicalOf`, the severity of the canonical row, the known-exploited flags; a round of the closure (`GroupRows`, up to 2,000 names, `VulnAdvisoryGroupRows`) probes the primary key and the `vuln_advisory_aliases` index once per name through a `LATERAL` over `unnest(names)`, and the index has no GIN pending list (00041), so that the import's inserts do not slow the lookups (Q-VULN-90, Q-VULN-91, Q-VULN-94; tested by `TestR_VULN_028_TheGroupRowsRoundReadsTheIndexesOnly`). **Plans of the import.** A statement of the sync that starts with an ecosystem is planned on a sample that, in the first minutes of an installation, knows NuGet only (the advisory source is synced NuGet first, the autovacuum looks a minute in): `ecosystem = 'npm'` is then one row and the index without the identifier ties with the primary key. The statements `VulnAdvisoryStored`, `VulnAdvisoryGroupRows`, `VulnKEVApply` and `VulnAdvisoryOrphans` therefore reach a row only by the primary key (a `LATERAL` per identifier, a scalar subquery per record, `ANY(ARRAY(...))` for the update), the column `ecosystem` of the four tables the sync fills has no statistics (00042, Q-VULN-97), and a run that wrote 10,000 records or more runs `ANALYZE` on them after its last batch, best effort (`analyzeAfterImport` in [sync/archive.go](../../internal/vuln/sync/archive.go), Q-VULN-96). A new statement of the sync that filters by ecosystem and a list of names gets a case in [unanalyzed_test.go](../../test/integration/vulnsync/unanalyzed_test.go) (`eachImport`: three states of a first import, custom and generic plan; the statement timeout of the test ends a plan that would not end). A statement timeout names its statement in the log (`database_timeout: ... [statement: VulnAdvisoryOrphans]`, [stmttag.go](../../internal/meta/postgres/stmttag.go)); the client-facing problem carries the fixed text only. |
+| [sync/finish.go](../../internal/vuln/sync/finish.go) | the final transaction of a run (`finishFull`, `finishIncremental`, `finishUnchanged`): state, watermark, epoch, `vuln_data` notification, the request of the full evaluation, `vuln-evaluate`, the import event |
+| [sync/failure.go](../../internal/vuln/sync/failure.go) | the failure record (`last_error`, the hourly `vulnerability.source.failed`), written only while the row carries the run's `attempted_at`; `recordEnd` and `interrupted` for a run whose context ended (`sync_lease_lost`, `sync_cancelled`, which leaves `failures` as they are, `sync_interrupted`); `guarded`, which records a panic of one ecosystem's sync (`sync_panicked`) and panics on to the worker (Q-VULN-80) |
+| [sync/lost.go](../../internal/vuln/sync/lost.go) | `WorkerLost`, the hook `KindSpec.Reaped` of the seven sync kinds: `worker_lost` on the first ecosystem the job's checkpoint does not list as done; `attemptedAt` in `last_error` tells an ecosystem whose failure the run recorded itself (Q-VULN-16510) |
+| [sync/kev.go](../../internal/vuln/sync/kev.go), [sync/mirror.go](../../internal/vuln/sync/mirror.go) | `RunKEV`; mode `repository` (`Mirror`, `RepositoryMirror` over the repository reader and the item store, `fullMirror`) |
+| [sync/eol.go](../../internal/vuln/sync/eol.go) | `RunEOL`, the runtimes' end-of-life data (R-VULN-056): `If-None-Match` or `eol/products-full.json` of the mirror, `runtimeeol.Decode`, `markEnded` on every run ([The end of life of a runtime](#the-end-of-life-of-a-runtime-r-vuln-038-r-vuln-056)) |
+| [sync/states.go](../../internal/vuln/sync/states.go) | `States`: the cache `vuln_source_state` on the area `vuln_data` (safety TTL 60 s), read once per change, the last state kept when the database cannot be read, `Stale` from `stale_after` at call time |
+| [app/wire_vuln_sync.go](../../internal/app/wire_vuln_sync.go) | the wiring: the outbound client of purpose `vuln_source`, the adapters from the catalog, the ecosystem check, the three kinds and tasks, `App.VulnSync()` |
+
+**What the others rely on**
+
+- A rejected record keeps the row it has: a full sync names the identifier of a rejected entry by the entry's name and neither updates nor deletes that row, and an incremental run only ever upserts (Q-VULN-117). Tests: `TestR_VULN_004_ARejectedEntryIsKnownByItsName`, `TestR_VULN_004_TheMeasuredArchiveCompletesWithOneRejectedRecord`.
+- `vuln.States` answers from the replica's cache, with no query per call. `Complete` is the state `complete` of a finished full import; `Epoch` is `vuln_source_state.data_epoch`, raised by every run that wrote
+  or deleted records, by the first complete import and by a known-exploited change.
+- `vuln_advisory` holds one row per published identifier; `canonical_id` is the alias group's canonical identifier (R-VULN-006) and is the identifier a finding carries; the canonical row carries the group's decided
+  severity and its known-exploited flag and date; `upstream` the record's upstream CVEs, read by the flag, the EPSS score and the filter `advisory`, never by the groups (00309). `vuln_affected` has one row per surviving affected entry, `ord` its position among them, `ranges` as published (the matcher normalizes event versions),
+  `versions` and `fixed` normalized by the format.
+- `vuln_pending_evaluation` holds every record a run wrote, every record a full sync deleted, every record whose known-exploited flag changed, and, when a group's canonical identifier or severity changed, the
+  identifiers of the group and the old canonical identifier. The evaluation reads advisory rows for the identifiers it finds there; a deleted record has no row left, its findings are the way to its versions.
+- `vuln_source_state.full_evaluation_requested_at` is set in the transaction of the first complete import and of a raised `match.MatcherVersion`, and `vuln-evaluate` is enqueued in the same transaction; the
+  sync never clears it. The kind `vuln-evaluate` is registered in every build, so an enqueue that finds it unknown is a wiring error and fails the run.
+- A run that fails leaves the data as it was: `last_error` is a problem object with `at`, `eventAt` and `attemptedAt` (the attempt that failed; the API leaves it out), `failures` counts consecutive failures. A run that its context ended (other than by a drain) or whose handler panicked fails too, on the ecosystem it was syncing; a cancel records `sync_cancelled` without raising `failures` (Q-VULN-80). A run whose worker died is recorded by the reaper's hook (Q-VULN-16510). The metrics are `quader_vuln_sync_runs_total` and
+  `quader_vuln_sync_records_total`; the gauges of R-VULN-024 read the same columns.
+- The package's goroutines: the eight record fetches of an incremental run end with the batch; nothing outlives a run.
+
+**Tests**
+
+| Test | What it pins |
+|---|---|
+| [osv_test.go](../../internal/vuln/osv/osv_test.go) | the example vectors of the CVSS 3.1 and 4.0 specifications and their scores (R-VULN-007), the severity rules and the alias rule, every rule of R-VULN-006 (identifier, times, schema version, cut and cleaned texts, references, aliases, affected entries, the unevaluable ranges, limits), the catalog (R-VULN-008) |
+| [sync_test.go](../../internal/vuln/sync/sync_test.go) | the canonical identifier, alias groups, `googMD5` over two lines, `Content-Range`, the change file's rows and parts, the state cache (one read per change, stale, last state kept), the problem object, and the problem of a run that ended before its sync (lease lost, cancelled, interrupted, panicked without its value) |
+| [vulnsync](../../test/integration/vulnsync) | every criterion of R-VULN-003 to R-VULN-008 that the integration tier reaches, against [test/osvstub](../../test/osvstub) with a worker and a web replica: the requests of the first and the second run, three changed records, the source without `Range`, the change file in parts, the turn to a full sync, the guards and the override, the digest mismatch, the archive too large, `egress_denied` and the failure record, a run that loses its lease, panics or is cancelled and what it records, a run that lost its lease to a newer one (`ended_test.go`), one OSV sync at a time, the sources off, mode `repository` (the upload, the same bytes again, the shrunken archive, the catalog, the repository that is not generic), the records of R-VULN-006, the severities of R-VULN-007, the catalog flag of R-VULN-008, the matcher version of R-VULN-011, a web replica following the worker (R-VULN-027), the release of a job and its resumption |
+
+Not reachable in the integration tier, and why: the drain of a node ("`queued` again with `attempt` unchanged, another worker completes it", R-VULN-004) is the end-to-end tier's; the test releases the job with
+`jobs.ErrReleased` and resumes it with a run handle that keeps the checkpoint, which is what the job table does, and `Service.SetBatchHook` is the seam. The advisory detail naming
+"OpenSSF malicious-packages, Apache-2.0" (R-VULN-003) is the API's (tested in vulnapi); `advisory.SourceOf` is pinned by the contract tests. The finding that returns to `needs_triage` with the event `reopened`
+(R-VULN-008) is the evaluation's (tested in vulnfindings). The alert `QuaderVulnerabilitySyncFailing` and the readiness of the replicas (R-VULN-024) are in the chart tests.
+The worker of the package's tests has no worker on the default queue (`QUADER_JOBS_WORKERS_DEFAULT=0`): the `vuln-evaluate` job stays queued, which is what the tests read; the evaluation that consumes it is run by vulnfindings, vulnrestore and vulnflow.
+
+### Matching and findings
 
 Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (the OSV algorithm over a format's order), [internal/formats/npm/vuln.go](../../internal/formats/npm/vuln.go) and
 [internal/formats/nuget/vuln.go](../../internal/formats/nuget/vuln.go) (the adapters), [internal/vuln/evaluate](../../internal/vuln/evaluate) (`engine.go` the evaluation of names and versions,
@@ -484,14 +506,14 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
   names. It prepares the entries of a name once with `match.PrepareAll` (`nameAdvisories.prepare`, [below](#the-cost-of-a-name)), groups entries by canonical identifier (Q-VULN-35), and applies the lifecycle: insert, re-detect, reopen, refresh (`advisory_changed`), re-key, resolve. It resolves only
   when the ecosystem's data is complete (the commit path reads `States`, the jobs read PostgreSQL).
 - <a id="the-cost-of-a-name"></a>**The cost of a name.** The entries of a name share one sorted order of the versions they list, built at the first version that an entry with a
-  list holds neither by its text nor in a range (Q-VULN-2530). Measured once on 2026-12-26, best of three on a busy `darwin/arm64` machine, before and after that change:
+  list holds neither by its text nor in a range (Q-VULN-2530). Measured once on 2026-12-26, best of three on a busy `darwin/arm64` machine:
 
   | Case | Maven | Composer | PyPI |
   |---|---|---|---|
-  | One entry listing 10,000 versions, 5,000 stored ones listed by their text | 31 ms, now 30 ms | 39 ms, now 40 ms | 39 ms, now 39 ms |
-  | The same, none listed by its text | 83 ms, now 183 ms | 96 ms, now 491 ms | 94 ms, now 491 ms |
-  | 400 advisories listing 150 versions each, one stored version (a publish) | 0.3 ms, now 2.6 ms | 1.9 ms, now 6.5 ms | 2.1 ms, now 6.5 ms |
-  | The same, 500 stored versions (a job) | 166 ms, now 133 ms | 1.13 s, now 0.70 s | 1.20 s, now 0.71 s |
+  | One entry listing 10,000 versions, 5,000 stored ones listed by their text | 30 ms | 40 ms | 39 ms |
+  | The same, none listed by its text | 183 ms | 491 ms | 491 ms |
+  | 400 advisories listing 150 versions each, one stored version (a publish) | 2.6 ms | 6.5 ms | 6.5 ms |
+  | The same, 500 stored versions (a job) | 133 ms | 0.70 s | 0.71 s |
 
 - **The commit hook costs one round trip** (Q-VULN-82, Q-VULN-384). `Service.OnVersionCommitted` sends one `store.Eval.Pipeline` (`commitReads.steps`): the repository row, the item's version, the findings of the item's package, the state row, the affected entries of the item's package (`VulnFindingsOfRepoItem`, `VulnAffectedForItem`, `VulnClaimHoldersForItem` are the by-name statements with the package taken from `items.version_id`), one claim lookup per format of the ecosystem and `VulnClaimedMatchesForItem`, which inserts the claimed-name matches when a claim may make the name internal. The pipeline sends the statements of its steps as one pgx batch on the commit's transaction (`q.Pipeline`, [pipeline.go](../../internal/meta/postgres/q/pipeline.go)); the affected entries go to `run.affected`, the claims to `txClaims.prime`, the insert's answer to `run.claimed`. `run.recordClaimed` applies the claims rule and keeps the insert when it agrees (`claimedWrite.agrees`); a second round trip only prunes a stale match, or removes the inserted rows (`VulnDeleteClaimedMatches`) when the rule decides otherwise, as the evaluation does when it ends before the rule (scanning off, a companion file). The claims are the name's exact one and the manual ones, by an index each (Q-VULN-24480, [database.md](database.md#the-claims-that-can-cover-one-name-00396)). The insert's condition must stay wider than the rule (the prefilter of `VulnClaimHolders`, the pending auto claims of the transaction), never narrower: a name the rule makes internal and the insert passed over costs the second round trip. A statement added to the hook goes into the round it depends on, and a statement that needs another's answer is a second round: `TestR_VULN_011_TheCommitEvaluationCostsAFixedNumberOfStatements` counts the statements (7) and the round trips (1), `TestR_VULN_010_TheClaimedNameMatchesWrittenWithTheReadsAreTheRulesDecision` the matches, events and round trips of a first publish, a stale match and a name the rule does not cover, and `TestR_VULN_011_PipelineAnswersLikeTheStatementsOneByOne` compares the by-item statements with the by-name ones. `TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip` counts the round trip for whole publish requests, in the two shapes of V-4 (Q-VULN-41210).
 - **Hooks.** `evaluate.Hooks(inner, evaluator)` runs the evaluation after the format's `OnCommit` (a companion file of a version, not its lead item, is skipped, except a file a copy brought out of a remote into a version without an open finding: `joinsOwn`). Where a copy marks a stored version `fetched`, the pipeline's first statement raises the revision of the version's open findings (`packages.TakeMarkedFetched`, `VulnRaiseOpenFindings`, [Q-VULN-15570](../spec/vulnerability-scanning.md#q-vuln-15570--a-job-resolves-a-finding-only-while-its-version-holds-the-files-it-read-fetched-or-not)); any other copy runs the statements of a publish. It reads the findings of a removal's versions, resolved ones too, before the format's
@@ -543,7 +565,7 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
   the single-version run skips for a name that is not internal); `TestR_VULN_011_TheCommitEvaluationCostsAFixedNumberOfStatements` counts them with `postgres.WithQueryTracer`.
 - **The commit takes no second connection.** The commit holds a pool connection, and concurrent commits that wait for one row lock hold the others, so nothing the hook reads may load through the pool: not the
   repository snapshot, not the claim index, not the state cache (`TestR_NUGET_006_ConcurrentPushesOfOneVersion`, `TestR_VULN_011_TenPublishesOfOneVersionWithDifferentBuildsDoNotStarveTheCommit`). The hook reads the repository row
-  (`viewInTx`), the data state and the claims in its transaction. The claims come from `txClaims` ([txclaims.go](../../internal/vuln/evaluate/txclaims.go)), a `HolderIndex` over `Eval.ClaimHolders` (the claims of the format's
+  (`viewOfInputs`), the data state and the claims in its transaction. The claims come from `txClaims` ([txclaims.go](../../internal/vuln/evaluate/txclaims.go)), a `HolderIndex` over `Eval.ClaimHolders` (the claims of the format's
   local repositories that can cover the name, with the holder's document and whether it shares a virtual repository with the committed version's, one statement per name) matched by `repository.MatchClaims` (the order and pattern semantics of the claim index); `ClaimRule` stays the one rule
   (Q-VULN-70) and takes the holder from the index instead of the snapshot. The jobs keep the replica's index: a worker's batch does not wait on a row lock.
 - **Queue and rescan.** `vuln-evaluate` reads and deletes only the queued advisories of the ecosystems the build has an adapter for; `vuln-rescan`'s checkpoint carries the repository and its inputs
@@ -557,7 +579,7 @@ Tests: unit ([evaluate_test.go](../../internal/vuln/evaluate/evaluate_test.go), 
 ([test/integration/vulnfindings](../../test/integration/vulnfindings), [remote_vuln_test.go](../../test/integration/npm/remote_vuln_test.go)). Not reachable in this tier: the object-store GET counters (the
 evaluation reads no blob; the test versions have none), the restore hook (no trash can), the metric of a failed audit.
 
-### C · Enforcement
+### Enforcement
 
 The download block of [R-VULN-015](../spec/vulnerability-scanning.md#r-vuln-015--download-blocking) and [R-VULN-016](../spec/vulnerability-scanning.md#r-vuln-016--refusals-in-the-protocols-shapes).
 Decisions: [Q-VULN-40 to Q-VULN-43](../spec/vulnerability-scanning.md#q-vuln-40--the-download-policy-rides-in-the-item-lookups-repository-reference-and-the-block-is-read-by-that-one-statement).
@@ -574,14 +596,14 @@ with `block_malicious` as a parameter, and returns `items.version_id` and the ro
 | Where | File | What |
 |---|---|---|
 | the lookup | [read.go](../../internal/items/read.go), [item.go](../../internal/items/item.go), [items.go](../../internal/items/items.go) | `RepoRef.Vuln`, `Item.VersionID/Block/Policy` |
-| the format routes, the remote hit, the cache view, every virtual tier | [formathost/enforce.go](../../internal/formathost/enforce.go), [ingest.go](../../internal/formathost/ingest.go) | `Host.liveRef` (policy by the item's own repository key, through `Options.Repos`), `Host.refuseBlocked` in `itemStore.Serve` after `ServeCheck`; a `403` is no tier miss, so the virtual walk ends |
+| the format routes, the remote hit, the cache view, every virtual tier | [formathost/enforce.go](../../internal/formathost/enforce.go), [ingest.go](../../internal/formathost/ingest.go) | `Host.liveRef` (policy by the item's own repository key, through `Options.Repos`), `Host.serveChecks` in `itemStore.Serve` after `ServeCheck`, which decides the malware gate, the block and the gate of signatures together; a `403` is no tier miss, so the virtual walk ends |
 | `/files/` | [files/download.go](../../internal/files/download.go) | `Service.Stat`, after `ServeCheck` |
 | the remote engine | [proxy/artifact.go](../../internal/proxy/artifact.go) | `Engine.liveRef` for `serveStored` and `Cached`; the miss gate `Enforcer.GateMiss` between `mayFill` and the HEAD or the fetch |
 | the decision and the refusal | [vuln/enforce](../../internal/vuln/enforce/enforce.go) | `PolicyOf`, `Decide`, `Refuse`, `GateMiss`; the text, the extensions `advisory` and `findingId`, `Cache-Control: no-store`, the metric, the audit event with its one-minute dedup in the replica's memory |
 | the name and the mark `fetched` of a refused version | [vuln/store/enforce.go](../../internal/vuln/store/enforce.go), [queries/vuln_enforce.sql](../../internal/meta/postgres/queries/vuln_enforce.sql) | `VersionNames`, read when a download is refused (and kept for a minute), never on a served one |
 | the wiring | [app/wire_vuln.go](../../internal/app/wire_vuln.go) (the enforcer, built last), `wireFiles`, `wireProxyEngine`, `wireFormatHost` | `vulnArea.enforcer`; the three consumers take the area |
 
-**The missing-data rule is scoped by the repository (C6, Q-VULN-75).** `Enforcer.PolicyOf` fills `vuln.Policy.Covered` through `enforce.Options.Covered`,
+**The missing-data rule is scoped by the repository (Q-VULN-75).** `Enforcer.PolicyOf` fills `vuln.Policy.Covered` through `enforce.Options.Covered`,
 which [app/wire_vuln.go](../../internal/app/wire_vuln.go) wires to `evaluate.RepositoryCovered` ([scope.go](../../internal/vuln/evaluate/scope.go): the
 repository-level part of `scopeOf`, no query), and `Enforcer.verdict` applies `onMissingData: block` to a covered policy only, so a remote with a non-public
 upstream is served on the miss and on the stored download alike. A policy built by hand must set `Covered`. What the installation does not
@@ -605,20 +627,13 @@ error already, so the npm body, the NuGet line and the problem details of R-VULN
 **What the others rely on.** `vulnArea.enforcer` (nil-safe: a nil `*Enforcer` resolves no policy and refuses nothing); `items.Item.Block` and
 `Item.VersionID` for any reader of the lookup; `enforce.Enforcer.GateMiss` for a further remote path that fetches an artifact. The API's `blocked`
 and `blockReason` use `Policy.BlockReasonOf`, which `Verdict` uses too. The enforcer resolves a repository as unscanned unless the replica has a
-`States` (`sync.States`) and the repository's format has the adapter (npm and NuGet).
-
-**Contract changes.** (1) `GetLiveItem` of `files.sql` (the lateral join, `version_id`; its parameters and row type changed, so the generated
-`files.sql.go` did too); (2) `items.RepoRef` gains `Vuln` and `items.Item` gains `VersionID`, `Block` and `Policy` (the lookup's contract, not a
-file of the list above); (3) `app.Options.Vuln` (`app.VulnOverride`) replaces the `States` and `Evaluator` ports in tests, and the
-integration harness passes it (`testenv.ReplicaOptions.Vuln`); (4) `wireFiles`, `wireProxyEngine` take `vulnArea`, `formathost.Options` gains
-`Enforce` and `Repos`, `files.Options` and `proxy.Options` gain `Enforce`; (5) `wireVuln` builds the enforcer last, over the ports above.
+`States` (`sync.States`) and the repository's format has the adapter.
 
 **The query budget.** R-ARCH-027 budgets one query for a local download and one for a remote hit, and a download meets it
 ([download-statements.md](download-statements.md)). The scanning adds none:
 [querycount_test.go](../../test/integration/vulnblock/querycount_test.go) counts the statements a download runs
 by its request ID (`testenv.RequestTransactions`, Q-ARCH-700), on a replica that scans and one that does not, in one database, and requires the same statements per download and
-one `GetLiveItem`. Before the serve check's rows joined the item lookup a local download ran `GetLiveItem` and the format's serve check (2 statements) and a remote hit `ProxyEntryGet`,
-`GetLiveItem` and `NPMRemoteTarballFacts` twice (4), with the scanning or without it; the item lookup now reads the serve check's rows and the cache entry too.
+one `GetLiveItem`. The item lookup reads the serve check's rows and the cache entry too.
 
 **Tests.** Unit: [enforce_test.go](../../internal/vuln/enforce/enforce_test.go) (the verdict, the text, the dedup, the report mode, the miss
 gate). Integration, in [test/integration/vulnblock](../../test/integration/vulnblock/) (`make test-integration`; findings inserted directly, the
@@ -627,10 +642,10 @@ gate). Integration, in [test/integration/vulnblock](../../test/integration/vulnb
 report mode, the dedup, the installation switch, the dismissal on a second replica (with Valkey), and the statement counts. Every format's
 answer to both refusals in its declared error shape is check 17 of the conformance kit
 ([formats.md](formats.md#conformance-kit), `TestR_VULN_016_KitCheck17RefusalsOfTheVulnerabilityBlock`). Not reached at this
-tier: the client runs (`npm install`, `npm ci`, `dotnet restore -v n`) and a NuGet remote repository, which are the end-to-end wave's; the
+tier: the client runs (`npm install`, `npm ci`, `dotnet restore -v n`) and a NuGet remote repository, which the end-to-end tier runs; the
 text on an endpoint with exposure rules is not asserted.
 
-### D · Client audits (R-VULN-017, R-VULN-018)
+### Client audits (R-VULN-017, R-VULN-018)
 
 What a client's audit reads of the scanning: npm's `local` mode of the bulk endpoint and NuGet's `VulnerabilityInfo/6.7.0`. Decisions:
 [Q-VULN-44 to Q-VULN-47](../spec/vulnerability-scanning.md#q-vuln-44--how-the-format-learns-the-installations-default-for-the-audit-modes-and-what-an-explicit-mode-means-on-a-class);
@@ -642,7 +657,48 @@ the security view is [security/vulnerability-scanning.md](../security/vulnerabil
 | bounds of the local audit | `checkLocalBounds`: 500 versions per name, 200,000 in all, `413 npm_too_large`; `match.Prepare` normalizes and sorts the ranges of an entry once; `store.Audits.ForNames` reads through the runner's read-only `Read` with a cap of `store.MaxAuditRows` entries; the context is checked in `renderLocalAudit` ([Q-VULN-71](../spec/vulnerability-scanning.md)) |
 | NuGet on a hidden view | `vulnRefusedOn` ([vuln_documents.go](../../internal/formats/nuget/vuln_documents.go)): the cache view and an endpoint with exposure rules neither list nor serve the resource |
 
-### E · API and triage
+| File | What it holds |
+|---|---|
+| [queries/vuln_audits.sql](../../internal/meta/postgres/queries/vuln_audits.sql) | `AuditAdvisoriesForNames` (one query for a body of names, over `vuln_affected_name`) and `AuditAllAdvisories`; one row per affected entry, times as epoch microseconds, so that no driver type leaves the store |
+| [vuln/store/audits.go](../../internal/vuln/store/audits.go) | `Audits` implements `vuln.Advisories`: `ForNames` (per name, the advisories with that name's entries) and `All` |
+| [vuln/store/audits_pages.go](../../internal/vuln/store/audits_pages.go) | `Pages`, the cache `vuln_nuget_page`: `Key(ecosystem)` (the data epoch and the applied epochs of `claims` and `repo_config`), `Page(ctx, key, render)` over `cache.Cache.Load` (the fill rule of R-ARCH-018); areas `vuln_data`, `claims`, `repo_config`; 32 MiB of pages (`PagesMaxBytes`, one page per set of reached holders and, where a caller reads copies under their claims that an advisory affects, per set of those copies), safety TTL 15 minutes. The Host's `PageKey` puts `ReachKey` behind `Key` |
+| [app/wire_vuln_audits.go](../../internal/app/wire_vuln_audits.go) | `wireAudits`: `vulnArea.names` is `evaluate.AuditRule`, also while the scanning is off, over the claim index (`Routing.ClaimsFor`) and the snapshot; `vulnArea.hostPorts()` |
+| [npm/handlers_audit.go](../../internal/formats/npm/handlers_audit.go) | the dispatch by mode and the count of every answer (`quader_vuln_audit_requests_total`); the forwarder reads the effective mode |
+| [npm/handlers_audit_local.go](../../internal/formats/npm/handlers_audit_local.go) | mode resolution (`auditModeOf`), the local handler, the answer's members, the notice |
+| [npm/handlers_audit_ranges.go](../../internal/formats/npm/handlers_audit_ranges.go) | `vulnerable_versions` text with the `\|\| =V` completion; the matcher is asked through `vulnAdapter` |
+| [nuget/vuln_documents.go](../../internal/formats/nuget/vuln_documents.go) | the two documents, the mode (`vulnInfoModeOf`), the listing flag of the service index, the ETags, the page rendering and the NuGet intervals |
+| `npm/settings*.go`, `settings.schema.json`; `nuget/settings*.go`, `settings.schema.json`; `nuget/index.go` | `npm.audit.mode` (`local`, `forward`, `disabled`; Q-ARCH-341) on every class; `nuget.vulnerabilityInfo` (`local`, `off`) on every class, `upstream` on remote and virtual (R-NUGET-023, [vuln_upstream.go](../../internal/formats/nuget/vuln_upstream.go)); the index entry and the ETag input |
+| [test/integration/vulnaudit](../../test/integration/vulnaudit) | the HTTP tier: rows inserted directly, two replicas, claims and epochs published as a writer does |
+
+**The mode of an audit.** A repository document that sets the mode is read; a document that leaves it out takes the installation's default, which a
+format learns through two Host switches (`Enabled`, `LocalByDefault`; the composition root wires the advisories, and so `Enabled`, only while
+`vulnerabilities.enabled` is `true`). `auditModeOf` (npm) and `vulnInfoModeOf` (NuGet) are the two places that resolve it; both are pure functions of
+the document, the class and the Host, and the table test of `TestR_VULN_017_TheDefaultMode` pins every cell.
+
+**The npm answer.** Body bounds are the forward's (`readAuditBody`); the data state is checked after the body (so a 413 is still a 413), then the names
+are split into internal (withheld, never read, but for the requested versions `UpstreamVersions` names: `requestedCopies`) and the rest, whose advisories come from one `ForNames`. An advisory is listed when `match.Affects` finds one
+requested version in one of its entries; its `vulnerable_versions` is the ranges as node-semver text plus `|| =V` for each affected version that the
+text, evaluated without pre-release inclusion, does not match. Ids are assigned over the whole answer (`NPMAuditIDs`). Everything is a function of
+the stored rows and the request, so two replicas answer the same bytes.
+
+**The NuGet documents.** Both are `Computed` routes (the page differs between callers in the copies of claimed names alone). The index ETag covers the feed the `@id`
+names and the data state (epoch, time of the last sync); the page ETag and cache key cover the render version, the data epoch and `PageKey`, which names the claim
+holders the repository reaches, so two repositories share a page exactly when they withhold the same names. `localVulnPage` reads the page of
+that key first, whose first line lists the claimed names with an advisory; only where there is one does it ask `UpstreamVersions`, and a set that is not
+empty joins the key and the ETag as a digest (`copiesKey`, Q-VULN-41140). The service index lists
+the resource while the mode is `local` and the data is complete, and its ETag covers that flag, so that a client's cached index gains the entry.
+The audits and the evaluation share `evaluate.ClaimRule`; the audits ask it through the audited repository.
+
+**Tests.** Unit: `handlers_audit_local_test.go` (npm: rendering, ids, ranges and the completion, severities, the withheld names and the notice, the 503, the
+501 cases, the default table), `vuln_documents_test.go` (NuGet: the listing, both documents, the cache, the ETags, the 304), `vulnerability_audit_test.go` (the
+Host's switches), `wire_vuln_audits_test.go` (the internal-name rule). Integration: `test/integration/vulnaudit` (R-VULN-017: every class, byte-identical on two
+replicas, the internal name and the notice, a claim that is added, the pre-release, the 503, the 501 cases including the cache view and the rules endpoint of
+R-EP-012, the scanning switched off, and `reference_test.go` (`TestR_VULN_017_TheReferenceLockfileMatchesThePublicAnswer`, E4b.5: the bulk body of the reference lockfile and a control body of real packages, posted gzipped to `npm-all`, `npm-local` and `npm-remote` after a `vuln-sync-osv` run from the test source's `reference` records; the GHSA identifiers and severities equal the public registry's answers recorded in [testdata/reference](../../test/osvstub/testdata/reference/README.md), and neither the test source nor the npm test upstream sees a request during the audits); R-VULN-018: the listing on every class, the documents, the 304, the ETag after an epoch change and after a claim, 404 and
+503). Not reached at this tier, and why: the client runs (`npm audit`, `pnpm audit`, `yarn npm audit`, `dotnet restore`, NU1903, NU1904,
+`NuGetAuditSuppress`, and `npm audit --json` itself on the reference lockfile: the integration test posts the same body the client builds) are the end-to-end tier's; the propagation bound of the page's ETag
+"with Valkey stopped" is shown here with the stack's Valkey unreachable (the replicas of the tests run without it) and a poll, not with a timed bound.
+
+### API and triage
 
 Files: [internal/vuln/report](../../internal/vuln/report) (the read side), [internal/vuln/triage](../../internal/vuln/triage) (the status changes,
 and in `journal_replay.go` the replay of a download block from the revocation journal: the finding by ID, then by identity, else created, in the shape both download gates read, Q-VULN-114, Q-VULN-131),
@@ -658,9 +714,9 @@ How it works:
 | one scope function | `report.evaluation` calls `evaluate.ScopeOf` ([scope.go](../../internal/vuln/evaluate/scope.go)) with `Options.Rule` (the `evaluate.ClaimRule` of the audits); `ClaimedMatches` asks `Claimant` of it for the holder ([Q-VULN-70](../spec/vulnerability-scanning.md)) |
 | one view of the source state | `store.ReadSources` is the one statement over `vuln_source_state`; `report.SourceViews` the one view, for `Sources`, the `vulnerabilityData` facts (`app/vuln_facts.go`) and the gauges |
 | the repository filter | `Snapshot.ExpandFor(caller, keys)` expands a virtual repository only when the caller reads it, by the package view's `Topology.ExpandFor` |
-| the project filter | `findingRepos` ([vulnerabilities_api.go](../../internal/api/v1/vulnerabilities_api.go)) turns `project` and `repository` into the physical repositories of the statement, as IDs (`findingRepoNames` is the name form; they intersect; an unknown or unreadable project is an empty set, never a 404); list, count, export, summary and trend share it |
+| the project filter | `findingRepos` ([vulnerabilities_api.go](../../internal/api/v1/vulnerabilities_api.go)) turns `project` and `repository` into the physical repositories of the statement, as IDs (they intersect; an unknown or unreadable project is an empty set, never a 404); list, count, export, summary and trend share it |
 | search by advisory | `advisory = '' OR f.id = ANY(ARRAY(the findings of the groups whose id is X or whose aliases or upstream CVEs contain X, through `vuln_finding_advisory`, UNION ALL the findings with canonical id X when no record is or aliases X, through `vuln_finding_advisory_key`))` ([Q-VULN-393](../spec/vulnerability-scanning.md#q-vuln-393--a-search-by-advisory-reads-the-ids-of-the-advisorys-findings-first-and-the-list-reads-them-by-the-primary-key)). The array is an initplan; `id = ANY` of it is a condition of the primary key, so every sort reads the advisory's findings and sorts them. The records the identifier names are a bitmap of `vuln_advisory_id` (00321), `vuln_advisory_aliases` and `vuln_advisory_upstream`; without the first the table was scanned twice per search. An `IN` under the `OR` stays a subplan tested on every row of the sort index's walk (Q-VULN-111's correction). `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` bounds the searches by advisory, package and prefix and the export's count of an advisory at 1,000 of 100,000 findings and 1,000 of 5,000 advisory records |
-| weakening a repository's member | `repository.Write.MayWeakenVulnerabilities` (set by `writeRepository` from `vulnerabilities:triage`) and `delegatedVulnerabilities` ([delegated.go](../../internal/repository/delegated.go)): `403 vulnerability_weakening_refused`; every weakening write adds `block: lifted` and `weakened` to `repository.updated` ([Q-VULN-69](../spec/vulnerability-scanning.md)) |
+| weakening a repository's member | `repository.Write.MayWeakenVulnerabilities` (set by `writeRepository` from `vulnerabilities:triage`) and `restrictedVulnerabilities` ([delegated.go](../../internal/repository/delegated.go)): `403 vulnerability_weakening_refused`; every weakening write adds `block: lifted` and `weakened` to `repository.updated` ([Q-VULN-69](../spec/vulnerability-scanning.md)) |
 | block of a finding | `vuln.Verdict` over `Repository.VulnerabilityPolicy`, in every mode (Q-VULN-49); a version's verdict adds `missing_data` |
 | `triage.Service.Apply` | locks the readable ids in id order, `vuln.CheckTransition`, history row, audit event with `block` set or lifted, journal entry on `set`; per-id results, one bulk id; the end of a dismissal (`Request.DismissedUntil`, `until` in the history and the event, R-VULN-031) |
 | `triage.Service.ExpireDismissals` | the task `vuln-dismissal-expiry`: the ended dismissals back to their earlier status, in the reopen's shape (R-VULN-031). The area builds one triage service (`vulnArea.triage`, `wire_vuln.go`) that the API and the task share |
@@ -668,21 +724,19 @@ How it works:
 | search by a CVE | `q` that is one CVE identifier (`cveOf` in [store/api.go](../../internal/vuln/store/api.go), any case, blanks trimmed) is passed as `q_cve`: `VulnSearchRecords` adds the records whose upstream contains it, through the GIN index of `upstream`; other text passes `''` ([Q-VULN-392](../spec/vulnerability-scanning.md#q-vuln-392--the-upstream-cves-are-a-column-of-the-record-written-at-import)) |
 | search by text | `readText` ([store/api.go](../../internal/vuln/store/api.go)) runs up to two statements before the list or the count ([Q-VULN-395](../spec/vulnerability-scanning.md#q-vuln-395--the-free-text-search-q-reads-the-records-and-then-the-findings-it-matches-through-trigram-indexes)). `VulnSearchRecords`: the records whose summary, identifier or an alias match `textfold.Pattern(q)`, through `vuln_advisory_text_trgm` ([00322](../../internal/meta/postgres/migrations/00322_vuln_text_search.sql)) and `q_trgm` (`trgmPattern`: the pattern without the Kelvin sign and the long s, which `vuln_trgm_fold` writes as `k` and `s`), at most `SearchRecords` + 1. `VulnSearchFindings`: the findings of the whole table that match the folded package name (`q_like`), the identifier (`q_trgm`) or those records (`q_ids`, `q_ecosystems`, `q_keys`), at most `SearchFindings` + 1. Up to 1,000 go to the statement as `q_found`, read by the primary key and sorted; more set `q_walk`, the parts as an `OR` the planner weighs against the walk. A text without three ASCII letters or digits in a row (`readsRecords`) or of more than 1,000 records keeps `q_each` as well: each finding the walk passes looks its record up by a scalar subquery, which PostgreSQL does not hash into a read of every record ([H-4378](../security/vulnerability-scanning.md#h-4378--a-search-text-without-three-ascii-letters-or-digits-in-a-row-or-matched-by-more-than-1000-advisory-records-tests-each-finding-of-the-scope)). `TestR_VULN_028_TheSearchesOfTheDashboardAtScale` bounds the rows of each `q` and of both statements |
 | export | `Count` against `export.max_rows` first (`422 export_too_large` before any byte), then keyset pages of 500; `csvSafe` of the audit export; the export sets `Filter.Upstream`, so the lateral `up` of `VulnFindingsList` reads each row's upstream CVEs for the column `upstream`, which a page of the list leaves empty |
-| rescan | enqueues `vuln-rescan` with `vuln.RescanArgs` under the dedup key `vuln.RescanKey`; `409` carries the running job; the kind is registered by work package B (`wire_vuln_eval.go`) |
-Contract changes of E: `VulnerabilityVersionBlockReason` (`missing_data`) for the version report; `detailsHtml` on the advisory and `repository` on the source item
-(Q-VULN-51); `vuln.RescanArgs` in `internal/vuln/jobs.go`; the journal flag with an optional entry on the two finding events and the two names in `audit` shared types
-(Q-VULN-48); the `vuln-api` step in `steps.go` and the `Vuln` option of the API. The integration tests that touch a block or an evaluation state run with the adapters of the formats and the evaluation of work package B (a repository's ecosystem comes from them).
+| rescan | enqueues `vuln-rescan` with `vuln.RescanArgs` under the dedup key `vuln.RescanKey`; `409` carries the running job; the kind is registered in `wire_vuln_eval.go` |
+The integration tests that touch a block or an evaluation state run with the adapters of the formats and the evaluation (a repository's ecosystem comes from them).
 Tests: `TestR_VULN_013_*`, `TestR_VULN_019_*`, `TestR_VULN_020_*`, `TestR_VULN_021_*` in `test/integration/vulnapi` (the `@team-a/*` narrowing in list, counts, trend and
 export, the auditor, the scoped service-account token, 412, the bulk results, the scatter paging with three replicas, the journal row). Not reached at this tier: the
 `403` of an auditor on the download (the file service's) and the browser journeys. The rescan's `202` and `409` (`TestR_VULN_011_RescanAnswers202ThenTheRunningJobWith409`) and the evaluation states
-(`TestR_VULN_001_TheEvaluationStatesOfAVersion`: `pending_data`, `evaluated`, `internal`, `not_covered`) run against the kind and the adapters of work package B; the findings of those tests are inserted by SQL, and the flow that has the
+(`TestR_VULN_001_TheEvaluationStatesOfAVersion`: `pending_data`, `evaluated`, `internal`, `not_covered`) run against the kind and the adapters; the findings of those tests are inserted by SQL, and the flow that has the
 evaluation write them is [vulnflow](../../test/integration/vulnflow).
 
 #### Repositories as IDs in the statements (R-VULN-028)
 
-The statements first compared `(project.key || '/' || repositories.key) = ANY($names)`. The planner cannot move that predicate to
-`vuln_finding.repo_id`: it is a filter on the join of findings, repositories and projects, evaluated for every finding that survives
-the join, and it estimates its selectivity with the default. Measured on a scratch database with the schema of this tree and 20
+The statements compare `vuln_finding.repo_id` with the IDs of the repositories and never `(project.key || '/' || repositories.key)` with names:
+the planner cannot move that predicate to `vuln_finding.repo_id`. It would be a filter on the join of findings, repositories and projects,
+evaluated for every finding that survives the join. Measured on a scratch database with 20
 projects with 25 repositories each (500), 9,000 packages, 100,000 package versions and 100,000 findings (the scale of R-VULN-028;
 PostgreSQL 18 of the integration stack, no parallel workers, best of 5 executions, milliseconds; the statements are the
 `base` filter of `VulnFindingsList` and the statements of the same names, with the arrays as constants):
@@ -709,38 +763,33 @@ PostgreSQL 18 of the integration stack, no parallel workers, best of 5 execution
 The name form scans all 80,000 open findings and applies the filter in the join (`Rows Removed by Join Filter: 75990` for the owner of
 25 repositories); the ID form reads the findings of the 25 repositories through the index that starts with `repo_id` and, for an admin,
 costs the same. No case is worse. The first page of the list stays far below the 300 ms of V-7 in both forms at this scale; the ID form
-is what keeps the narrow caller's cost proportional to what it may read. The topologies above the statements are keyed by the ID too ([Q-VULN-112](../spec/vulnerability-scanning.md)): `PackageViewCandidates`, `VulnScopeCandidates`, `VulnScopePackages` and `VulnPackageCandidates` return `repo_id` and no longer build the qualified text per row or join the project, and `report.build` / `view.Service.Scope` ask the decision point with `Topology.Name(id)`, a map lookup. `BastionVirtualClosure` keeps the names (0.3 ms: a handful of
+is what keeps the narrow caller's cost proportional to what it may read. The topologies above the statements are keyed by the ID too ([Q-VULN-112](../spec/vulnerability-scanning.md)): `PackageViewCandidates`, `VulnScopeCandidates`, `VulnScopePackages` and `VulnPackageCandidates` return `repo_id`, and `report.build` / `view.Service.Scope` ask the decision point with `Topology.Name(id)`, a map lookup. `BastionVirtualClosure` keeps the names (0.3 ms: a handful of
 names against 500 repositories, and the audit events it reads carry names). To reproduce, apply the migrations to an empty database, insert the projects, repositories, packages, versions and findings
 in the proportions above and run `EXPLAIN (ANALYZE, BUFFERS)` on the statement with each predicate.
 
-### F · The UI (R-VULN-022, R-VULN-023)
+### The UI (R-VULN-022, R-VULN-023)
 
 Q-VULN-52 to Q-VULN-54, H-490. The description of the screens, their files and specs is in [web-ui.md](web-ui.md#the-vulnerability-screens); the manual page is
 [user/vulnerabilities.md](../manual/security/vulnerabilities.md) (registered in [internal/manual/manual.go](../../internal/manual/manual.go) and in the contents of
 [docs/manual/README.md](../manual/README.md)); the security view is [security/vulnerability-scanning.md](../security/vulnerability-scanning.md).
 
 - **Files.** `web/src/app/features/vulnerabilities/**`, `web/src/app/api/vulnerabilities-api.ts` (and its spec, and the fake in `api/testing/fakes-vulnerabilities.ts`),
-  `core/http/problem-messages-vulnerability.ts`, `web/src/styles/_vulnerabilities.scss` and the severity tokens (`--quader-sev-*`, one scale with the bar since Q-UI-860), the tab, the badge column and the header of
+  `core/http/problem-messages-vulnerability.ts`, `web/src/styles/_vulnerabilities.scss` and the severity tokens (`--quader-sev-*`, one scale with the bar, Q-UI-860), the tab, the badge column and the header of
   `features/packages/package-detail.*`, the links of `features/repositories/repository-list.html` and `repository-detail.html`, the route, navigation, help topic and provider blocks marked
   `>>> M4b vulnerabilities`, the German targets in `web/src/locale/messages.de.xlf`, and `web/e2e/vuln/**`.
-- **What the others rely on.** The generated types of the contract commit (`schema.d.ts`, regenerated with `npm run generate:api`; the UI compiles against them). The UI reads only the
+- **What the others rely on.** The generated types (`schema.d.ts`, regenerated with `npm run generate:api`; the UI compiles against them). The UI reads only the
   API: no screen computes a count, a block or a status the API did not send. A replica that has not wired the scanning answers 503; the package page then shows no
   tab, no badge and no banner, and the report shows the error notice with its retry.
-- **Contract changes.** None to the document. Two small additions to shared web code: `ReadOptions.accept` of `ApiClient` (the export asks for `text/csv`), and the trend's tokens
-  with their pairs in `palette.spec.ts` (since Q-UI-860 the severity scale's `--quader-sev-*`). The manual page needed a line in `internal/manual/manual.go` (the contents are fixed there) and in `docs/manual/README.md`.
+- **Shared web code.** `ReadOptions.accept` of `ApiClient` (the export asks for `text/csv`), and the trend's tokens with their pairs in `palette.spec.ts` (`--quader-sev-*`).
 - **The security dashboard (Q-UI-130, Q-UI-165, R-UI-158, R-UI-159).** `/security` of the main area, under the side bar's second context title **Security audit** (after **Your work**, R-UI-168) for the holder of `content:metadata-read`, mounts the report, finding and advisory screens a second time through
   `security.routes.ts` and `VULN_CONTEXT` (links, the project as the link of each qualified repository name ([Q-UI-380](../spec/api-and-ui.md#q-ui-380--the-reports-list-fits-at-1440-px-the-project-is-the-link-of-the-qualified-name-and-fixed-in-gives-way-below-64-rem)), search); the `project` filter is the API's, a whole advisory identifier in the search is its `advisory` filter and any other text its `q`. Files: `vuln-context.ts`, `security.routes.ts`,
   `vulnerability-report.*`, `report-summary.ts`, `report-trend.ts`, the section in `core/navigation.ts`, the guard in `core/auth-guard.ts`, the topic in `core/help-topics.ts`, the
   manual page [user/security-dashboard.md](../manual/security/security-dashboard.md) (registered in `internal/manual/manual.go` and the contents of `docs/manual/README.md`), the integration tests
   `dashboard_test.go` and `search_scale_test.go` in `test/integration/vulnapi`, and the journey `web/e2e/vuln/16-security-dashboard.spec.ts`. Description in [web-ui.md](web-ui.md#the-vulnerability-screens).
-- **Left to the e2e wave.** Running `web/e2e/vuln/15-vulnerabilities.spec.ts` in the scatter profile with the test advisory source and `QUADER_E2E_VULN=1` (and the Go harness that
-  sets it), the acceptance criterion "the same journey across three `web` replicas with random distribution" (the journey asserts two replicas answered), and the browser tier's axe
-  run of the German dark scheme on the vulnerability screens against a real backend (it was run against a mocked API, see web-ui.md).
 
-### G · Operations
+### Operations
 
-R-VULN-024 (the gauges, the alerts, the facts), R-VULN-026 (the restore), R-VULN-027 (nothing built: the page is documentation, the
-state is the other packages'), R-VULN-028 (the performance run) and the chart's part of R-VULN-025. Decisions:
+R-VULN-024 (the gauges, the alerts, the facts), R-VULN-026 (the restore), R-VULN-028 (the performance run) and the chart's part of R-VULN-025. Decisions:
 [Q-VULN-55 to Q-VULN-58](../spec/vulnerability-scanning.md#q-vuln-55--the-alerts-are-scoped-to-the-releases-namespace-and-the-stale-threshold-is-vulnerabilitiesstale_after);
 gaps: H-491 and H-492 on [the security page](../security/vulnerability-scanning.md).
 
@@ -749,7 +798,7 @@ gaps: H-491 and H-492 on [the security page](../security/vulnerability-scanning.
 
 | File | Responsibility |
 |---|---|
-| [queries/vuln_ops.sql](../../internal/meta/postgres/queries/vuln_ops.sql) | three read statements: `VulnOpsSourceStates` (the rows of `vuln_source_state`, `synced_at` as epoch seconds, 0 and `has_synced` false for none), `VulnOpsFindingCounts`, `VulnOpsClaimedMatchCounts` |
+| [queries/vuln_ops.sql](../../internal/meta/postgres/queries/vuln_ops.sql) | two read statements: `VulnOpsFindingCounts`, `VulnOpsClaimedMatchCounts` |
 | [store/ops.go](../../internal/vuln/store/ops.go) | `SourceStates`, `FindingCounts`, `ClaimedMatchCounts` over a `Database` (a retrying `Read`, which `*postgres.DB` implements) |
 | [store/gauges.go](../../internal/vuln/store/gauges.go) | `GaugeSource(db, expected, ecosystems)`: the `observability.GaugeSource` `vuln` over `vmetrics.GaugeDescs()`; `ExpectedSources(config)`; `gaugeMetrics`, the pure part |
 | [app/wire_vuln.go](../../internal/app/wire_vuln.go), step 6 of `wireVuln` | `DBGauges().Add(store.GaugeSource(in.db, ...))` on every role, so every replica reports them and the aggregation is `max` |
@@ -761,15 +810,15 @@ gaps: H-491 and H-492 on [the security page](../security/vulnerability-scanning.
 
 **What the others rely on.** The gauge source is registered once per replica in `wireVuln` and reads the configuration captured at start
 (`vcfg`), so a changed `vulnerabilities` section needs a restart like the rest of the configuration. The gauges and the facts read
-`vuln_source_state` only through `store.SourceStates`; E's sources operation reads the same table and should agree with the facts on
+`vuln_source_state` only through `store.SourceStates`; The sources operation reads the same table and agrees with the facts on
 `state`, `syncedAt` and `failures`. The facts' `stale` is `now - synced_at > stale_after` with the replica's clock, as `DataState.Stale`
-is; it does not read A's cache, because the system information is a rare, bounded read and must not depend on the cache's `SafetyTTL`.
+is; it does not read the cache of the data state, because the system information is a rare, bounded read and must not depend on the cache's `SafetyTTL`.
 
 **Gauges.** Zero-filling (Q-VULN-56) is what makes `QuaderVulnerabilityDataStale` fire for a restored installation: the gauge carries
 `source`/`ecosystem` for every configured source, 0 without a row. If the sync were to create the row of every configured
 source at start-up, nothing would change: the value of a row without `synced_at` is 0 as well.
 
-**Blocks the evaluation sets are journaled (F-74).** `vuln.NewBlockEntry` ([block_entry.go](../../internal/vuln/block_entry.go)) is the one builder of the
+**Blocks the evaluation sets are journaled.** `vuln.NewBlockEntry` ([block_entry.go](../../internal/vuln/block_entry.go)) is the one builder of the
 entry `{finding, repositoryId, repository, ecosystem, package, version, advisory, kind, severity, block: "set"}`; the triage (`triage.record`), the
 reopen and the changes of [evaluate/blocks.go](../../internal/vuln/evaluate/blocks.go) all call it, and `readBlockEntry` in
 [triage/journal_replay.go](../../internal/vuln/triage/journal_replay.go) reads every member strictly. In `evaluate`, `recordBlockSet` writes
@@ -788,7 +837,7 @@ entry's repository is checked against `catalog.Default()`.
 | `TestR_VULN_012_AMaliciousDetectionIsJournaledInItsTransaction`, `..._AnAdvisoryThatTurnsMaliciousIsJournaled`, `..._AMergeThatSetsABlockIsJournaled`, `..._ARedetectionThatSetsABlockIsJournaled` ([vulnfindings](../../test/integration/vulnfindings/journal_blocks_test.go)) | one outbox row and one audit event per change, none in a rolled-back transaction, none with `blockMalicious` off or in the mode report |
 | `TestR_VULN_026_TheEntryOfEveryEvaluationProducerReplaysItsBlock` | the entries the producers wrote bring their findings back after the findings are deleted |
 | `TestR_VULN_026_AnEvaluationBlockIsReplayedBeforeTheFirstSync` (vulnfindings and [backup](../../test/integration/backup/journal_vuln_replay_test.go)) | the created shapes, the 403 of a replayed stored version, the miss of a version that is not stored, the forged entry, the second replay |
-| `TestR_VULN_013_AReplayedBlockOfAnEvictedVersionKeepsTheShapeTheMissReads` | the correction of Q-VULN-114: the replay leaves the evicted shape alone |
+| `TestR_VULN_013_AReplayedBlockOfAnEvictedVersionKeepsTheShapeTheMissReads` | Q-VULN-114: the replay leaves the evicted shape alone |
 | `TestR_VULN_012_ACommitBeforeTheFirstSyncAfterARestoreRedetectsAnEvictedBlock`, `TestR_VULN_015_AMissAfterAPlatformRestoreCountsAnEvictedBlockUntilTheNextSync`, `TestR_VULN_015_TheStateRowSaysWhetherTheEcosystemSyncedSinceTheRestore` | Q-VULN-132 at the commit, at the miss and in the state row |
 | `TestR_VULN_026_TheFirstSyncAfterTheRestoreReconcilesReplayedBlocks` ([vulnrestore](../../test/integration/vulnrestore/replayed_blocks_test.go)) | a block whose advisory affects the version stays, a forged one resolves after the first complete sync and its version downloads again |
 
@@ -802,8 +851,8 @@ history of every finding keeps its first events (an evaluation may add events, n
 | Test | Needs |
 |---|---|
 | `TestR_VULN_026_TheStateARestoreLeaves`: the classes of the thirteen tables, exported or not, the emulated state | nothing beyond the stack |
-| `TestR_VULN_026_FailSafeBeforeTheFirstSync`: the facts say `empty`, the gauges show the source at 0 and the findings by status; the 403 answers and the 200 of the dismissed version; an evaluation job on a pending advisory that is not in `vuln_advisory` resolves nothing | the block check (C) for the downloads; the job kind `vuln-evaluate` and the fail-safe of R-VULN-011 (B) for the evaluation, which is inserted into `job` directly because the kind has no task |
-| `TestR_VULN_026_AfterTheSyncAndTheFullEvaluation`: the task `vuln-sync-osv` imports from the in-process test source, the full evaluation follows (`full_evaluation_requested_at` cleared, a succeeded `vuln-evaluate` job), the statuses and histories are as before, three findings, the downloads answer as before | the sync and the task (A), the full evaluation after the first complete import (B), the block check (C) |
+| `TestR_VULN_026_FailSafeBeforeTheFirstSync`: the facts say `empty`, the gauges show the source at 0 and the findings by status; the 403 answers and the 200 of the dismissed version; an evaluation job on a pending advisory that is not in `vuln_advisory` resolves nothing | the block check for the downloads; the job kind `vuln-evaluate` and the fail-safe of R-VULN-011 for the evaluation, which is inserted into `job` directly because the kind has no task |
+| `TestR_VULN_026_AfterTheSyncAndTheFullEvaluation`: the task `vuln-sync-osv` imports from the in-process test source, the full evaluation follows (`full_evaluation_requested_at` cleared, a succeeded `vuln-evaluate` job), the statuses and histories are as before, three findings, the downloads answer as before | the sync and the task, the full evaluation after the first complete import, the block check |
 | `TestR_VULN_024_DatabaseGauges`, `TestR_VULN_024_GaugesWithoutAnyRow`: the values follow the rows on two replicas, `/readyz` stays 200 with a source that failed three times, the zero series | nothing beyond the stack |
 
 The tests run against the whole scanning (the sync from the in-process test source, the evaluation, the enforcement). They
@@ -837,7 +886,7 @@ page runs exactly the two statements of Q-VULN-81 (`VulnScopePackages`, `VulnFin
 not decide on it, the withheld read of Q-VULN-374 (`DeliveryRequestsPendingNames`, `DeliveryRequestsExamined`), so a regression of the path shows before a runner's load does. To compare a change, run both versions in one process and alternate
 request by request; the stack is shared and a load average above 20 moves absolute numbers by a factor of two or more.
 
-**Reading a slow V-7 on a runner** (F-121; added 2026-11-23). The notes of V-7a and V-7b in `perf-vuln.json` name the five slowest
+**Reading a slow V-7 on a runner.** The notes of V-7a and V-7b in `perf-vuln.json` name the five slowest
 requests of each list: the time, the start in UTC, the `X-Request-Id`, the CPU stall of the job's cgroup while the request ran
 (`/sys/fs/cgroup/cpu.pressure`, else `/proc/pressure/cpu`, `some total` in microseconds; `-1` where the kernel reports none) and the
 garbage-collection cycles of the process that completed meanwhile (the replicas run in the test's process). The note of V-7a also holds
@@ -846,107 +895,12 @@ last autovacuum and autoanalyze. A slow request with a stall of about its own ti
 collection; one inside the window of an autoanalyze that the two snapshots bracket, the autovacuum of the 100,000 inserted rows. The same
 lines are in the `go test -json` stream (`test-vuln-perf.json`); both files are in the artifact `vuln-perf`.
 
-| [queries/vuln_audits.sql](../../internal/meta/postgres/queries/vuln_audits.sql) | `AuditAdvisoriesForNames` (one query for a body of names, over `vuln_affected_name`) and `AuditAllAdvisories`; one row per affected entry, times as epoch microseconds, so that no driver type leaves the store |
-| [vuln/store/audits.go](../../internal/vuln/store/audits.go) | `Audits` implements `vuln.Advisories`: `ForNames` (per name, the advisories with that name's entries) and `All` |
-| [vuln/store/audits_pages.go](../../internal/vuln/store/audits_pages.go) | `Pages`, the cache `vuln_nuget_page`: `Key(ecosystem)` (the data epoch and the applied epochs of `claims` and `repo_config`), `Page(ctx, key, render)` over `cache.Cache.Load` (the fill rule of R-ARCH-018); areas `vuln_data`, `claims`, `repo_config`; 32 MiB of pages (`PagesMaxBytes`, one page per set of reached holders and, where a caller reads copies under their claims that an advisory affects, per set of those copies), safety TTL 15 minutes. The Host's `PageKey` puts `ReachKey` behind `Key` |
-| [app/wire_vuln_audits.go](../../internal/app/wire_vuln_audits.go) | `wireAudits`, called from the `WP-D` block: `vulnArea.names` is `evaluate.AuditRule`, also while the scanning is off, over the claim index (`Routing.ClaimsFor`) and the snapshot; `vulnArea.hostPorts()` |
-| [npm/handlers_audit.go](../../internal/formats/npm/handlers_audit.go) | the dispatch by mode and the count of every answer (`quader_vuln_audit_requests_total`); the forwarder reads the effective mode |
-| [npm/handlers_audit_local.go](../../internal/formats/npm/handlers_audit_local.go) | mode resolution (`auditModeOf`), the local handler, the answer's members, the notice |
-| [npm/handlers_audit_ranges.go](../../internal/formats/npm/handlers_audit_ranges.go) | `vulnerable_versions` text with the `\|\| =V` completion; `auditAdapter`, npm's face for the matcher |
-| [nuget/vuln_documents.go](../../internal/formats/nuget/vuln_documents.go) | the two documents, the mode (`vulnInfoModeOf`), the listing flag of the service index, the ETags, the page rendering and the NuGet intervals |
-| `npm/settings*.go`, `settings.schema.json`; `nuget/settings*.go`, `settings.schema.json`; `nuget/index.go` | `npm.audit.mode` (`local`, `forward`, `disabled`; Q-ARCH-341) on every class; `nuget.vulnerabilityInfo` (`local`, `off`) on every class, `upstream` on remote and virtual (R-NUGET-023, [vuln_upstream.go](../../internal/formats/nuget/vuln_upstream.go)); the index entry and the ETag input |
-| [test/integration/vulnaudit](../../test/integration/vulnaudit) | the HTTP tier: rows inserted directly, two replicas, claims and epochs published as a writer does |
-**The mode of an audit.** A repository document that sets the mode is read; a document that leaves it out takes the installation's default, which a
-format learns through two Host switches (`Enabled`, `LocalByDefault`; the composition root wires the advisories, and so `Enabled`, only while
-`vulnerabilities.enabled` is `true`). `auditModeOf` (npm) and `vulnInfoModeOf` (NuGet) are the two places that resolve it; both are pure functions of
-the document, the class and the Host, and the table test of `TestR_VULN_017_TheDefaultMode` pins every cell.
-**The npm answer.** Body bounds are the forward's (`readAuditBody`); the data state is checked after the body (so a 413 is still a 413), then the names
-are split into internal (withheld, never read, but for the requested versions `UpstreamVersions` names: `requestedCopies`) and the rest, whose advisories come from one `ForNames`. An advisory is listed when `match.Affects` finds one
-requested version in one of its entries; its `vulnerable_versions` is the ranges as node-semver text plus `|| =V` for each affected version that the
-text, evaluated without pre-release inclusion, does not match. Ids are assigned over the whole answer (`NPMAuditIDs`). Everything is a function of
-the stored rows and the request, so two replicas answer the same bytes.
-**The NuGet documents.** Both are `Computed` routes (the page differs between callers in the copies of claimed names alone). The index ETag covers the feed the `@id`
-names and the data state (epoch, time of the last sync); the page ETag and cache key cover the render version, the data epoch and `PageKey`, which names the claim
-holders the repository reaches, so two repositories share a page exactly when they withhold the same names. `localVulnPage` reads the page of
-that key first, whose first line lists the claimed names with an advisory; only where there is one does it ask `UpstreamVersions`, and a set that is not
-empty joins the key and the ETag as a digest (`copiesKey`, Q-VULN-41140). The service index lists
-the resource while the mode is `local` and the data is complete, and its ETag covers that flag, so that a client's cached index gains the entry.
-**What the other packages rely on.** `Advisories` is complete; B's matcher and adapters are used by the audit through `match.Affects` with
-an adapter of the audit's own (`auditAdapter`, below), which the development agent folds into the adapter of B (`internal/formats/npm/vuln.go`) at the
-merge. The audits and the evaluation share `evaluate.ClaimRule`; the audits ask it through the audited repository.
-**Contract changes**
-- `formats.VulnerabilityData` gains `Enabled()`, `LocalByDefault()`, `PageKey(ecosystem)` and `Page(ctx, key, render)` (Q-VULN-44, Q-VULN-45), with
-  [formathost/vulnerability.go](../../internal/formathost/vulnerability.go) (`VulnPorts.LocalDefault`, `VulnPorts.Pages`, `PageCache`), the spec block of
-  R-ARCH-008 and `internal/formats/testdata/contract.txt`.
-- `wireVuln` takes the repository and the virtual areas (`repo repositoryArea, vir virtualArea`), for the claim index and the snapshot; `vulnArea` gains
-  `pages` and `localAudits`; `wire_formats.go` hands `vz.hostPorts()` to the Host.
-- The NuGet route table gains `nuget.vulnerabilities.index` and `nuget.vulnerabilities.page`; `ServiceIndex` keeps its signature (the rendering with the
-  entry is `serviceIndexOf`), `indexETag` gains the listing flag.
-**Tests.** Unit: `handlers_audit_local_test.go` (npm: rendering, ids, ranges and the completion, severities, the withheld names and the notice, the 503, the
-501 cases, the default table), `vuln_documents_test.go` (NuGet: the listing, both documents, the cache, the ETags, the 304), `vulnerability_audit_test.go` (the
-Host's switches), `wire_vuln_audits_test.go` (the internal-name rule). Integration: `test/integration/vulnaudit` (R-VULN-017: every class, byte-identical on two
-replicas, the internal name and the notice, a claim that is added, the pre-release, the 503, the 501 cases including the cache view and the rules endpoint of
-R-EP-012, the scanning switched off, and `reference_test.go` (`TestR_VULN_017_TheReferenceLockfileMatchesThePublicAnswer`, E4b.5: the bulk body of the reference lockfile and a control body of real packages, posted gzipped to `npm-all`, `npm-local` and `npm-remote` after a `vuln-sync-osv` run from the test source's `reference` records; the GHSA identifiers and severities equal the public registry's answers recorded in [testdata/reference](../../test/osvstub/testdata/reference/README.md), and neither the test source nor the npm test upstream sees a request during the audits); R-VULN-018: the listing on every class, the documents, the 304, the ETag after an epoch change and after a claim, 404 and
-503). Not reached at this tier, and why: the client runs (`npm audit`, `pnpm audit`, `yarn npm audit`, `dotnet restore`, NU1903, NU1904,
-`NuGetAuditSuppress`, and `npm audit --json` itself on the reference lockfile: the integration test posts the same body the client builds) are the end-to-end tier's; the propagation bound of the page's ETag
-"with Valkey stopped" is shown here with the stack's Valkey unreachable (the replicas of the tests run without it) and a poll, not with a timed bound.
-
-| [osv/record.go](../../internal/vuln/osv/record.go) | `Decode`: one OSV record to a `Record` (R-VULN-006): the identifier, `modified` and schema rules, the cut and cleaned texts, the reference filter, aliases, the upstream CVEs (`Record.Upstream`, not a field of the frozen `advisory.Advisory`; `related` is not read, Q-VULN-391), kind, the affected entries normalized by the format's `match.Adapter` (a refused name dropped and counted, a range the format cannot parse stored and counted `Unevaluable`, at most one limit per range: `oneLimit`, Q-VULN-500), `every_version`, `fixed`, the digest of the bytes; every failure wraps `ErrRejected` |
-| [osv/stream.go](../../internal/vuln/osv/stream.go) | `DecodeStream`: a record too long to be held whole, read token by token into a reduced record that `Decode` then reads, so both ways apply one set of rules; a member `Decode` starts to read is added to the reducer too (Q-VULN-16500) |
-| [osv/severity.go](../../internal/vuln/osv/severity.go) | `ScoreVector` over `github.com/pandatix/go-cvss` (2.0, 3.0, 3.1, 4.0, the rating scale of the vector's version), `DecideOwn` (rules 1, 2, 4, 5 of R-VULN-007), `Decide` (rule 3, the alias records) |
-| [osv/kev.go](../../internal/vuln/osv/kev.go) | `DecodeKEV`: the catalog (R-VULN-008), refused whole when a rule fails |
-| [store/sync.go](../../internal/vuln/store/sync.go) | the wrappers of [queries/vuln_sync.sql](../../internal/meta/postgres/queries/vuln_sync.sql): the state row (`Ensure`, `Get`, `Lock`, `Attempt`, which returns the `attempted_at` it wrote, `Save`, `Failure`, `Cancelled`, `BumpEpoch`), a batch (`Stored`, `Upsert` as two jsonb documents, `AddPending`, `Delete`), the alias groups (`GroupRows`, `SetCanonical`, `SetSeverity`), the catalog (`ReplaceKEV`; `KEVCandidates`, which looks each listed CVE up in the primary key and the GIN indexes of `aliases` and `upstream` and reads the flagged records by their partial index, Q-VULN-392; `ApplyKEV`, over the group's identifiers, aliases and upstream CVEs), `Orphans`, `Analyze` (Q-VULN-96) |
-| [sync/service.go](../../internal/vuln/sync/service.go) | `Service` and its `Options` (database, change log, cache registry, outbound client, spool, job queue, recorder, `Mirror`, adapters read at run time), `Params` (`acceptShrink`, the principal), the `Run` interface (`*jobs.Run` satisfies it), `Result` |
-| [sync/run.go](../../internal/vuln/sync/run.go) | `RunOSV`: every ecosystem in turn, a failing one not stopping the others; `syncOne` picks the mode and full or incremental; `incremental` |
-| [sync/fetch.go](../../internal/vuln/sync/fetch.go) | the requests: the conditional archive download through the spool, `googMD5` over every `x-goog-hash` line, the change file in ranges of 64 KiB (a `200` read from its start), a record, a document; the mapping of a transport error to `egress_denied`, `upstream_timeout`, `upstream_unreachable` |
-| [sync/archive.go](../../internal/vuln/sync/archive.go) | the two passes of a full sync (`scanArchive`, `applyArchive`), the bounds of one entry, the guards and their details, the checkpoint and its identity, `writeChunk`, the deletion, `finishGroups` |
-| [sync/reject.go](../../internal/vuln/sync/reject.go) | `rejection`, `rejectLog` (the capped WARN log of rejected records), `entryID`, the cutting and escaping of names |
-| [sync/records.go](../../internal/vuln/sync/records.go) | `fetchApply`: eight parallel record fetches, validation, the rejection log, the skip of an unchanged record, one transaction |
-| [sync/group.go](../../internal/vuln/sync/group.go) | alias groups: the closure over `aliases` (never `upstream`, Q-VULN-392), union-find, `canonicalOf`, the severity of the canonical row, the known-exploited flags; a round of the closure (`GroupRows`, up to 2,000 names, `VulnAdvisoryGroupRows`) probes the primary key and the `vuln_advisory_aliases` index once per name through a `LATERAL` over `unnest(names)`, and the index has no GIN pending list (00041), so that the import's inserts do not slow the lookups (Q-VULN-90, Q-VULN-91, Q-VULN-94; tested by `TestR_VULN_028_TheGroupRowsRoundReadsTheIndexesOnly`). **Plans of the import.** A statement of the sync that starts with an ecosystem is planned on a sample that, in the first minutes of an installation, knows NuGet only (the advisory source is synced NuGet first, the autovacuum looks a minute in): `ecosystem = 'npm'` is then one row and the index without the identifier ties with the primary key. The statements `VulnAdvisoryStored`, `VulnAdvisoryGroupRows`, `VulnKEVApply` and `VulnAdvisoryOrphans` therefore reach a row only by the primary key (a `LATERAL` per identifier, a scalar subquery per record, `ANY(ARRAY(...))` for the update), the column `ecosystem` of the four tables the sync fills has no statistics (00042, Q-VULN-97), and a run that wrote 10,000 records or more runs `ANALYZE` on them after its last batch, best effort (`analyzeAfterImport` in [sync/archive.go](../../internal/vuln/sync/archive.go), Q-VULN-96). A new statement of the sync that filters by ecosystem and a list of names gets a case in [unanalyzed_test.go](../../test/integration/vulnsync/unanalyzed_test.go) (`eachImport`: three states of a first import, custom and generic plan; the statement timeout of the test ends a plan that would not end). A statement timeout names its statement in the log (`database_timeout: ... [statement: VulnAdvisoryOrphans]`, [stmttag.go](../../internal/meta/postgres/stmttag.go)); the client-facing problem carries the fixed text only. |
-| [sync/finish.go](../../internal/vuln/sync/finish.go) | the final transaction of a run (`finishFull`, `finishIncremental`, `finishUnchanged`): state, watermark, epoch, `vuln_data` notification, the request of the full evaluation, `vuln-evaluate`, the import event |
-| [sync/failure.go](../../internal/vuln/sync/failure.go) | the failure record (`last_error`, the hourly `vulnerability.source.failed`), written only while the row carries the run's `attempted_at`; `recordEnd` and `interrupted` for a run whose context ended (`sync_lease_lost`, `sync_cancelled`, which leaves `failures` as they are, `sync_interrupted`); `guarded`, which records a panic of one ecosystem's sync (`sync_panicked`) and panics on to the worker (Q-VULN-80) |
-| [sync/lost.go](../../internal/vuln/sync/lost.go) | `WorkerLost`, the hook `KindSpec.Reaped` of the seven sync kinds: `worker_lost` on the first ecosystem the job's checkpoint does not list as done; `attemptedAt` in `last_error` tells an ecosystem whose failure the run recorded itself (Q-VULN-16510) |
-| [sync/kev.go](../../internal/vuln/sync/kev.go), [sync/mirror.go](../../internal/vuln/sync/mirror.go) | `RunKEV`; mode `repository` (`Mirror`, `RepositoryMirror` over the repository reader and the item store, `fullMirror`) |
-| [sync/eol.go](../../internal/vuln/sync/eol.go) | `RunEOL`, the runtimes' end-of-life data (R-VULN-056): `If-None-Match` or `eol/products-full.json` of the mirror, `runtimeeol.Decode`, `markEnded` on every run ([The end of life of a runtime](#the-end-of-life-of-a-runtime-r-vuln-038-r-vuln-056)) |
-| [sync/states.go](../../internal/vuln/sync/states.go) | `States`: the cache `vuln_source_state` on the area `vuln_data` (safety TTL 60 s), read once per change, the last state kept when the database cannot be read, `Stale` from `stale_after` at call time |
-| [app/wire_vuln_sync.go](../../internal/app/wire_vuln_sync.go) | the wiring: the outbound client of purpose `vuln_source`, the adapters from the catalog, the ecosystem check, the three kinds and tasks, `App.VulnSync()` |
-**What the others rely on**
-- A rejected record keeps the row it has: a full sync names the identifier of a rejected entry by the entry's name and neither updates nor deletes that row, and an incremental run only ever upserts (Q-VULN-117). Tests: `TestR_VULN_004_ARejectedEntryIsKnownByItsName`, `TestR_VULN_004_TheMeasuredArchiveCompletesWithOneRejectedRecord`.
-- `vuln.States` answers from the replica's cache, with no query per call. `Complete` is the state `complete` of a finished full import; `Epoch` is `vuln_source_state.data_epoch`, raised by every run that wrote
-  or deleted records, by the first complete import and by a known-exploited change.
-- `vuln_advisory` holds one row per published identifier; `canonical_id` is the alias group's canonical identifier (R-VULN-006) and is the identifier a finding carries; the canonical row carries the group's decided
-  severity and its known-exploited flag and date; `upstream` the record's upstream CVEs, read by the flag, the EPSS score and the filter `advisory`, never by the groups (00309). `vuln_affected` has one row per surviving affected entry, `ord` its position among them, `ranges` as published (the matcher normalizes event versions),
-  `versions` and `fixed` normalized by the format.
-- `vuln_pending_evaluation` holds every record a run wrote, every record a full sync deleted, every record whose known-exploited flag changed, and, when a group's canonical identifier or severity changed, the
-  identifiers of the group and the old canonical identifier. The evaluation reads advisory rows for the identifiers it finds there; a deleted record has no row left, its findings are the way to its versions.
-- `vuln_source_state.full_evaluation_requested_at` is set in the transaction of the first complete import and of a raised `match.MatcherVersion`, and `vuln-evaluate` is enqueued in the same transaction; the
-  sync never clears it. The kind `vuln-evaluate` is registered in every build, so an enqueue that finds it unknown is a wiring error and fails the run.
-- A run that fails leaves the data as it was: `last_error` is a problem object with `at`, `eventAt` and `attemptedAt` (the attempt that failed; the API leaves it out), `failures` counts consecutive failures. A run that its context ended (other than by a drain) or whose handler panicked fails too, on the ecosystem it was syncing; a cancel records `sync_cancelled` without raising `failures` (Q-VULN-80). A run whose worker died is recorded by the reaper's hook (Q-VULN-16510). The metrics are `quader_vuln_sync_runs_total` and
-  `quader_vuln_sync_records_total`; the gauges of R-VULN-024 read the same columns.
-- The package's goroutines: the eight record fetches of an incremental run end with the batch; nothing outlives a run.
-| File | Change |
-| [formats/untrusted/zip.go](../../internal/formats/untrusted/zip.go) | `NewZipDeclared`: `NewZip` with limits used as given instead of tightened against the defaults (R-ARCH-028 asks a pass outside `Inspect` to declare its own finite bounds; the advisory archive needs 1,000,000 entries and 4 GiB), every bound required to be set; `NewZip` is unchanged |
-| [app/app.go](../../internal/app/app.go), [testenv/replica.go](../../test/integration/testenv/replica.go) | `app.Options.VulnAdapters` and `testenv.ReplicaOptions.VulnAdapters`: replace the adapters of the format registry; production passes nil. The tests of the sync run with adapters of their own, so they need no format |
-| [app/wire_vuln.go](../../internal/app/wire_vuln.go) | the field `sync *vsync.Service` of `vulnArea` (built on a role that runs jobs only), `wireVuln` and `registerVulnJobs`; the logic is in `wire_vuln_sync.go` |
-| [config/vulnerabilities.go](../../internal/config/vulnerabilities.go) | not changed: the fixed list stays (Q-VULN-34), the registry check is the composition root's, and a test of the composition root fails when a registered ecosystem is not in the list |
-| [manual](../manual/security/vulnerability-sources.md) | the page `vulnerability-sources`, in `internal/manual` and `docs/manual/README.md` |
-**Tests**
-| Test | What it pins |
-| [osv_test.go](../../internal/vuln/osv/osv_test.go) | the example vectors of the CVSS 3.1 and 4.0 specifications and their scores (R-VULN-007), the severity rules and the alias rule, every rule of R-VULN-006 (identifier, times, schema version, cut and cleaned texts, references, aliases, affected entries, the unevaluable ranges, limits), the catalog (R-VULN-008) |
-| [sync_test.go](../../internal/vuln/sync/sync_test.go) | the canonical identifier, alias groups, `googMD5` over two lines, `Content-Range`, the change file's rows and parts, the state cache (one read per change, stale, last state kept), the problem object, and the problem of a run that ended before its sync (lease lost, cancelled, interrupted, panicked without its value) |
-| [vulnsync](../../test/integration/vulnsync) | every criterion of R-VULN-003 to R-VULN-008 that the integration tier reaches, against [test/osvstub](../../test/osvstub) with a worker and a web replica: the requests of the first and the second run, three changed records, the source without `Range`, the change file in parts, the turn to a full sync, the guards and the override, the digest mismatch, the archive too large, `egress_denied` and the failure record, a run that loses its lease, panics or is cancelled and what it records, a run that lost its lease to a newer one (`ended_test.go`), one OSV sync at a time, the sources off, mode `repository` (the upload, the same bytes again, the shrunken archive, the catalog, the repository that is not generic), the records of R-VULN-006, the severities of R-VULN-007, the catalog flag of R-VULN-008, the matcher version of R-VULN-011, a web replica following the worker (R-VULN-027), the release of a job and its resumption |
-Not reachable in the integration tier, and why: the drain of a node ("`queued` again with `attempt` unchanged, another worker completes it", R-VULN-004) is the e2e wave's; the test releases the job with
-`jobs.ErrReleased` and resumes it with a run handle that keeps the checkpoint, which is what the job table does, and `Service.SetBatchHook` is the seam. The advisory detail naming
-"OpenSSF malicious-packages, Apache-2.0" (R-VULN-003) is the API's (tested in vulnapi); `advisory.SourceOf` is pinned by the contract tests. The finding that returns to `needs_triage` with the event `reopened`
-(R-VULN-008) is the evaluation's (tested in vulnfindings). The alert `QuaderVulnerabilitySyncFailing` and the readiness of the replicas (R-VULN-024) are work package G's, in the chart tests.
-The worker of the package's tests has no worker on the default queue (`QUADER_JOBS_WORKERS_DEFAULT=0`): the `vuln-evaluate` job stays queued, which is what the tests read; the evaluation that consumes it is run by vulnfindings, vulnrestore and vulnflow.
-
-### H · End to end (R-VULN-029)
+### End to end (R-VULN-029)
 
 The e2e tier is [test/e2e/vuln_*_test.go](../../test/e2e), the sets `vuln` and `vuln-long` of [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh), the profile `vuln` of
 [up.sh](../../deploy/dev/up.sh) with [values-vuln.yaml](../../deploy/dev/values-vuln.yaml), the browser journeys of [web/e2e/vuln](../../web/e2e/vuln) and the jobs `e2e-vuln` of Test and
 Release and of the nightly workflow; [e2e.md](e2e.md#the-vulnerability-tests) describes what it deploys, every test and how to run it. Decisions Q-VULN-59 and Q-VULN-60,
-gap H-494. Nothing in `internal` changed for it.
+gap H-494.
 
 
 ## Container images (R-VULN-033 to R-VULN-037, R-VULN-041 to R-VULN-043, R-VULN-048, R-VULN-049)
@@ -1104,7 +1058,7 @@ worker: keepAnalysis ── store.Images.PutSBOM (gzip as answered, the version,
 
 | Part | File | What it does |
 |---|---|---|
-| The role and its area | [wire_scanner.go](../../internal/app/wire_scanner.go), [roles.go](../../internal/app/roles.go), [steps.go](../../internal/app/steps.go) | The role builds the area `scanner` alone and the operations listener; the role `all` builds no scanner of any kind and opens no scan listener of its own (Q-ARCH-563). The unit's names (`unitVulnScannerTrivy`, `checkVulnScannerTrivy`): the log component, the listener's and the component's name `vuln-scanner-trivy`, the check `vulnScannerTrivy` (Q-HA-373, Q-OPS-221) |
+| The role and its area | [wire_scanner.go](../../internal/app/wire_scanner.go), [roles.go](../../internal/app/roles.go), [steps.go](../../internal/app/steps.go) | The role builds the area `scanner` alone and the operations listener; the role `all` builds no scanner of any kind and opens no scan listener of its own (Q-ARCH-563). The unit's names (`checkVulnScannerTrivy`): the log component, the listener's and the component's name `vuln-scanner-trivy`, the check `vulnScannerTrivy` (Q-HA-373, Q-OPS-221) |
 | The process | [cmd/quader/serve.go](../../cmd/quader/serve.go), [dumpable_linux.go](../../internal/vuln/scanner/dumpable_linux.go) | `quader serve --role scanner` makes the process not dumpable before anything else (`prctl(PR_SET_DUMPABLE, 0)`, Q-VULN-203, Q-VULN-211): the analysers it starts can neither attach to it nor open its memory. In the process entry and not the app, so that a scanner replica a test starts in its own process leaves the test's process as it is |
 | The scanner | [internal/vuln/scanner](../../internal/vuln/scanner/scanner.go), [detect.go](../../internal/vuln/scanner/detect.go) | The handlers of both calls (an analysis's body of 16 KiB decoded strictly; a detection's query of three values and its gzip body of at most 64 MiB, 256 MiB decoded), the slots both share (Q-VULN-204), the drain, the answers with `terminal`, the reaper of Q-ARCH-530 ([reaper.go](../../internal/vuln/scanner/reaper.go)), the metrics `quader_scanner_*`, `Database()` for the report |
 | The pull | [pull.go](../../internal/vuln/scanner/pull.go) | The manifest and the blobs by digest from the scan listener, the checks of R-VULN-036 on what it brings; `404` or `403` with `Quader-Error-Code: populate_not_permitted` is `layer_missing` (Q-VULN-180), every other `401`/`403` the refused token; a `404` with `Quader-Error-Code: repository_disabled` is answered `409 repository_disabled`, which the worker puts off a minute without an attempt (Q-VULN-226) |
@@ -1167,10 +1121,9 @@ loader (container database, kind trivy-db): every 5 s before its first database,
 | `422 spool_too_small` | `spool_too_small` | none | 1 hour |
 | an answer whose `Quader-Database` or `Quader-Analyser-Version` differs, no JSON, or a report that does not parse | `analyser_failed` | spent | the back-off |
 
-**The API the screens of the database per scanner pod read** (built on 2026-11-21: the badge per pod and the count of the ready pods
+**The API the screens of the database per scanner pod read** (the badge per pod and the count of the ready pods
 that do not hold the database in use on the System page and in **Advisory sources**, `podDatabase` and `databaseLag` in
-[scanner-model.ts](../../web/src/app/shared/scanner/scanner-model.ts), [api-and-ui.md](../spec/api-and-ui.md) Q-UI-915; no change of the
-API):
+[scanner-model.ts](../../web/src/app/shared/scanner/scanner-model.ts), [api-and-ui.md](../spec/api-and-ui.md) Q-UI-915):
 
 - `GET /api/v1/system/scanners` (`settings:read`): every row of the kind `trivy` carries `database: {version, builtAt}` once its pod's loader
   completed a database, `null` before. `version` is the 64 lower-case hexadecimal digits of the layer's digest of the **newest** database the
@@ -1178,8 +1131,8 @@ API):
   the older database in use, Q-VULN-213); `builtAt` is the build time in its `metadata.json` while `version` is the database in use (the
   source `trivy`'s digest, `vuln_source_state.etag` without its `sha256:`), and `null` for another database. So "Database of <builtAt>" is a
   pod on the database in use, "an older database" a pod whose `builtAt` is `null` with a `version`, "no database yet" a pod whose `database`
-  is `null` (R-OPS-048, Q-OPS-225). The kinds list answers `replicas: reporting | unverified | none`; `inProcess` is gone (Q-ARCH-563).
-- The database in use itself is the item of the source `trivy` in `GET /api/v1/vulnerabilities/sources` as before (R-VULN-045); its digest is
+  is `null` (R-OPS-048, Q-OPS-225). The kinds list answers `replicas: reporting | unverified | none` (Q-ARCH-563).
+- The database in use itself is the item of the source `trivy` in `GET /api/v1/vulnerabilities/sources` (R-VULN-045); its digest is
   `vuln_source_state.etag`. The scan listener's listing (`imagescan.DatabaseListing`: `digest`, `size`, `builtAt`) is internal to the
   pods and not part of the management API.
 - A pod that has not loaded the database in use answers detections `database_loading`; the worker's run waits 30 s and counts
@@ -1195,18 +1148,15 @@ first round of such a stretch and again only after a listing named one (`Loader.
 | The schema | [00099_vuln_image_detection.sql](../../internal/meta/postgres/migrations/00099_vuln_image_detection.sql), [vuln_image.sql](../../internal/meta/postgres/queries/vuln_image.sql), [cluster.sql](../../internal/meta/postgres/queries/cluster.sql) | The analyses stored before removed (Q-VULN-214); one analysis per digest with its version and packages; the order of `VulnImageDue`; a trivy row's database and build time |
 
 **Measured on the kind cluster** (2026-11-21, the set `vuln` on a cluster of this machine, the fixture database of 128 KiB; a measurement, not a
-test): the set passed (98 tests and subtests, `go test` 229.5 to 244.9 s, the last run on a new cluster with the code as committed) on an
-Apple M1 Ultra of 20 cores under a load of 12 to 80 from other builders' clusters, so every figure is an upper bound. The scanner's case
-took 4.8 to 11.6 s. Every loader held the fixture database 1.0 to 2.3 s after the task recorded it (a poll of 5 s before the first
+test): an Apple M1 Ultra of 20 cores under a load of 12 to 80 from other clusters, so every figure is an upper bound. The scanner's case took 4.8 to 11.6 s. Every loader held the fixture database 1.0 to 2.3 s after the task recorded it (a poll of 5 s before the first
 database), the analysis was stored 0.16 to 1.4 s after the task run, the detection 0.15 to 0.17 s after the analysis, and the rest is the
 wait for the pods' next report (one heartbeat at most). With the real database of that day (built 13:02 UTC, 1,809,780,879 bytes unpacked) each pod's loader loaded it 5.4 and
-5.6 s after its start. Before Q-VULN-212 the container `database` was killed by the kernel five times during that load, with 233,705,472
-bytes of dirty file pages and 22 MB of its own memory; with a flush every 32 MiB it loads without a restart. Its cgroup then sits at its
+5.6 s after its start. With a flush every 32 MiB (Q-VULN-212) the container `database` loads without a restart. Its cgroup then sits at its
 limit of 256 MiB, of which 25.9 MB are the process's own and the rest clean page cache that the kernel takes back, and 4 KiB stay dirty
 after the load. Both processes of a pod are not dumpable. A probe container of the same user (65532), started in each container's
 process namespace, could not read `/proc/1/environ` or `/proc/1/maps` of `quader`, whose files there are owned by root with mode 0400.
 It could read those of a `sleep` it started itself. `/metrics` of both containers answered 200 with the `process_*` series (57 to 61 MB
-resident while idle). Not measured: a detection against the real database in a pod (the planner measured 0.06 to 0.32 s per detection in
+resident while idle). Not measured: a detection against the real database in a pod (0.06 to 0.32 s per detection in
 containers, R-VULN-046), the worker's transaction that applies one, anything on amd64 or on the runners.
 
 ### Grype, the default tool (R-VULN-057, R-VULN-058)
@@ -1307,8 +1257,7 @@ in another pod); `make versions-check`; and the end-to-end case of the set `vuln
 code, the mounts, and the analyser version every image scanner reports, which only the copied binary can answer.
 
 **Measured on the kind cluster** (2026-11-21, a cluster of this machine, an Apple M1 Ultra of 20 cores, arm64, under a load of 30 to 80 from
-other builders, so every figure is an upper bound; a measurement, not a test). The release image is 83,309,810 bytes, 246,494,610 with the
-analyser before, and its file list (`docker create` and `docker export`) has `usr/local/bin/quader` alone. Two scanner pods on nodes that
+other builders, so every figure is an upper bound; a measurement, not a test). The release image is 83,309,810 bytes, and its file list (`docker create` and `docker export`) has `usr/local/bin/quader` alone. Two scanner pods on nodes that
 had never held the analyser's image, with the image scanning switched on in the default profile and the image of the pin from Docker Hub:
 
 | Step | Pod 1 | Pod 2 | From |
@@ -1339,9 +1288,9 @@ of an image the repository keeps from the caller the code, the attempts and the 
 [vulnerability-settings.ts](../../web/src/app/features/settings/vulnerability-settings.ts), reads it beside the sources, today's database
 and the scanners; [web-ui.md](web-ui.md) has its row.
 
-## Tests that pass now
+## The contract tests
 
-These contract tests carry their requirement IDs in comments or in names that say what they pin; the evidence of a requirement comes from the tests of its work package (Q-ROAD-5).
+These contract tests carry their requirement IDs in comments or in names that say what they pin (Q-ROAD-5).
 
 | Test | What it pins |
 |---|---|
@@ -1356,14 +1305,14 @@ These contract tests carry their requirement IDs in comments or in names that sa
 
 ## Contract files
 
-A work package that edits one of these has made a contract change: say so in the review and update this page.
+A change of one of these is a contract change: say so in the review and update this page.
 
 [internal/vuln](../../internal/vuln) (root), [internal/vuln/advisory](../../internal/vuln/advisory), [internal/vuln/match/match.go](../../internal/vuln/match/match.go),
 [internal/vuln/metrics](../../internal/vuln/metrics), [internal/formats/vulnerability.go](../../internal/formats/vulnerability.go), the Host and capability parts of
 [internal/formats/host.go](../../internal/formats/host.go) and [formats.go](../../internal/formats/formats.go), `internal/formats/testdata/contract.txt`,
 [catalog.go](../../internal/formats/catalog/catalog.go), [formathost/vulnerability.go](../../internal/formathost/vulnerability.go), the migrations 00035 and 00036,
-[tables_vuln.go](../../internal/meta/postgres/tables_vuln.go), [config/vulnerabilities.go](../../internal/config/vulnerabilities.go) (the keys and defaults; A changes only the ecosystem rule),
-[audit/events_vuln.go](../../internal/audit/events_vuln.go), the M4b block of [errs/codes.go](../../internal/errs/codes.go), the capability in `internal/authz`, the M4b blocks of
+[tables_vuln.go](../../internal/meta/postgres/tables_vuln.go), [config/vulnerabilities.go](../../internal/config/vulnerabilities.go) (the keys and defaults),
+[audit/events_vuln.go](../../internal/audit/events_vuln.go), the codes in [errs/codes.go](../../internal/errs/codes.go), the capability in `internal/authz`, the operations of
 [api/openapi.yaml](../../api/openapi.yaml), the layer rows of [archtest/layers.go](../../internal/archtest/layers.go) and the format allow-list of [archtest/imports.go](../../internal/archtest/imports.go),
 the member in [repository/document.go](../../internal/repository/document.go), `validate.go` and `repository.go`, the step list of [app/steps.go](../../internal/app/steps.go), and the structure
 (not the blocks) of [app/wire_vuln.go](../../internal/app/wire_vuln.go).
