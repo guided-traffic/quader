@@ -19,7 +19,8 @@ GH="${GH:-gh}"
 WORKFLOW="HA and Performance (nightly)"
 # The legs whose conditions are times under load: the latency and the vulnerability performance jobs, and every e2e set of an HA
 # scenario, a drain, a fault, a failover, a crash, a soak, a pooler or a long run (the sets' names of .github/workflows/performance.yml).
-LOAD='^(Latency|Vulnerability scanning performance|e2e \(([a-z0-9-]*-)?(ha|drain|faults|failover|crash|perf|soak|pooler|long)(-[a-z0-9-]*)?\))$'
+# A leg is "e2e (<set>)", and "e2e (<set>) / leg" where it calls the leg template.
+LOAD='^(Latency|Vulnerability scanning performance|e2e \(([a-z0-9-]*-)?(ha|drain|faults|failover|crash|perf|soak|pooler|long)(-[a-z0-9-]*)?\)( / leg)?)$'
 
 if ! command -v "$GH" >/dev/null 2>&1; then
   echo "nightly-load-guard: $GH is not installed; cannot tell whether the nightly's load legs run" >&2

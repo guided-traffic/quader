@@ -4700,7 +4700,7 @@ stopped, the read-only subset against `https://registry.npmjs.org`, and a fuzz r
 | (c) A tag or branch naming the phase | A `phase-*` tag starts the legs | Visible in the history | A second trigger in the workflow, a naming rule, and a tag that must be pushed before the run exists |
 | (d) A marker in the commit message | The legs run when the head commit says so | In the history | A commit message that decides what CI runs; squash merges lose it; a pull request run could carry it by accident |
 
-**Choice:** (a). The jobs are `e2e-npm` (its matrix gains the leg `npm-closing`) and `fuzz-npm` (three legs of 30
+**Choice:** (a). The jobs are `e2e-closing` (the leg `npm-closing`) and `fuzz-npm` (three legs of 30
 minutes: `FuzzKitMatch`, `FuzzInspect`, `FuzzMatch`), both in
 [release.yml](../../../.github/workflows/release.yml); the legs are the make targets
 `make e2e SET=npm-closing` and `make fuzz-npm`. A dispatch does not release (Semantic Release runs on `push`

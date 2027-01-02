@@ -1,7 +1,7 @@
 # One format's e2e leg on a kind cluster: the template every format's leg of Test and Release (e2e-<format>) and of the nightly
 # (format-<format>) calls, with the set of deploy/dev/e2e.sh it runs and the clients images it loads (Q-ARCH-1097,
-# docs/developer/releasing.md#a-formats-e2e-leg). The calling job keeps the leg's name e2e (<set>), its needs, its condition and its
-# matrix; this file is every step. GitHub names the called job "<caller> / leg", so a check reads "e2e (deb) / leg".
+# docs/developer/releasing.md#a-formats-e2e-leg). The calling job keeps the leg's name e2e (<set>), its needs and its condition
+# (and its matrix, where it runs several sets); this file is every step. GitHub names the called job "<caller> / leg", so a check reads "e2e (deb) / leg".
 #
 # The leg loads the Quader image of its run's job image (Q-ARCH-522) and the clients images the run's job client-images built
 # (Q-ARCH-638): it builds neither, but a set of clients images the cache has lost since that job (Q-ARCH-1529). A leg of
@@ -13,11 +13,11 @@ on:
   workflow_call:
     inputs:
       set:
-        description: The set of deploy/dev/e2e.sh the leg runs (the caller's matrix.set)
+        description: The set of deploy/dev/e2e.sh the leg runs
         type: string
         required: true
       port:
-        description: The edge port the kind cluster is created with (the caller's matrix.port)
+        description: The edge port the kind cluster is created with
         type: string
         required: true
       format:

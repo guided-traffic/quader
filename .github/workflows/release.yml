@@ -14,6 +14,10 @@
 # 2026-11-01); npm-ha-crash runs by hand (make e2e SET=npm-ha-crash).
 # A red long leg is recorded as an open finding and does not hold the release.
 #
+# Job names: GitHub evaluates a job's condition before it expands the job's matrix, and shows a skipped matrix job once, with its name
+# as written. So a job with a condition has no expression in its name: an e2e job of one set is e2e (<set>), and GitHub appends the
+# matrix's one value to the name of each leg that runs (docs/developer/releasing.md#the-names-of-the-jobs).
+#
 # Runners (owner, 2026-11-05): the kind legs push, access-long, npm, oci, deb and ansible run on the organisation's large runners
 # (runs-on: large); the kind legs that load the NuGet clients image (e2e-nuget, e2e-ci, e2e-bastion, e2e-vuln) need
 # more than the 30 GiB of Docker storage a large pod has and run on GitHub-hosted runners (runs-on: ubuntu-24.04);
@@ -2194,49 +2198,36 @@ jobs:
   # npm-ha and npm-ha-crash are E2.11 (Q-HA-67: drain variant A, the PostgreSQL-switchover and Valkey-failover scenarios
   # under the npm load, and the pod crash with three force-deletes). They left this job for performance.yml, which runs
   # npm-ha nightly and on dispatch (owner, 2026-11-01). The three-force-delete crash has no CI leg after that and is run
-  # by hand (make e2e SET=npm-ha-crash). A dispatch with closing=true (Q-NPM-46) replaces the matrix with the legs of the
-  # commit that closes the phase: npm-closing (the scenario list and the cold-cache install with Valkey stopped, and the
-  # read-only subset against the public registry) and npm-ha-closing (TestNPMHA, whose 5-minute Valkey outage under the npm
-  # load the nightly's npm-ha runs as well, the 20-minute pod crash and TestNPMPerf). The closing run also runs fuzz-npm, below.
+  # by hand (make e2e SET=npm-ha-crash). npm's closing sets are legs of the job e2e-closing, below.
   # The ports differ from the e2e job's (8080, 8086) so that the jobs can share a runner host.
   e2e-npm:
-    name: e2e (${{ matrix.set }})
+    name: e2e (npm)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.npm != 'false' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(inputs.closing && '[{"set":"npm","port":"8082"},{"set":"npm-closing","port":"8083"},{"set":"npm-ha-closing","port":"8084"}]' || '[{"set":"npm","port":"8082"}]') }}
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: npm
+      port: "8082"
       format: npm
       clients: npm
       journeys: true
-      timeout-minutes: ${{ startsWith(matrix.set, 'npm-ha') && 120 || 90 }}
-      test-timeout-minutes: ${{ startsWith(matrix.set, 'npm-ha') && 80 || 60 }}
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
   # The NuGet acceptance suite (R-NUGET-027, roadmap M3 E3.1 to E3.8) on a kind cluster: the .NET 10 SDK and nuget.exe on
   # Mono in the client pods, against the scatter profile and the counting NuGet test upstream (docs/developer/e2e.md#the-nuget-clients).
   # The leg nuget runs every TestNuGet... except the closing and HA names (Q-NUGET-34), the NuGet mirror (TestNuGetMirror...) among them, when the push changed
-  # NuGet's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-nuget of performance.yml). A dispatch with
-  # closing=true adds the leg nuget-closing (TestNuGetClosing...). The nightly leg nuget-ha is job e2e-nuget in performance.yml.
+  # NuGet's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-nuget of performance.yml). The set
+  # nuget-closing is a leg of the job e2e-closing, below. The nightly leg nuget-ha is job e2e-nuget in performance.yml.
   # The ports 8088 to 8090 are the first free ones of both workflows (Q-ARCH-277); the legs differ from the others in cluster name and port.
   e2e-nuget:
-    name: e2e (${{ matrix.set }})
+    name: e2e (nuget)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.nuget == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(inputs.closing && '[{"set":"nuget","port":"8088"},{"set":"nuget-closing","port":"8089"}]' || '[{"set":"nuget","port":"8088"}]') }}
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: nuget
+      port: "8088"
       format: nuget
       clients: nuget
       journeys: true
@@ -2247,22 +2238,18 @@ jobs:
   # >>> T16 e2e-oci
   # The OCI acceptance suite (R-OCI-035, T-16 WP11) on a kind cluster: the Docker Engine with Buildx and Podman in privileged client pods of the
   # namespace quader-e2e-clients (Q-OCI-21), against the scatter profile and the counting OCI test upstream (docs/developer/e2e.md#the-oci-tests).
-  # The leg oci runs every TestOCI... except the closing and long names, when the push changed OCI's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-oci of performance.yml). A dispatch with closing=true adds
-  # the leg oci-closing (TestOCIClosing...: Valkey stopped, the read-only subset against Docker Hub). The nightly leg oci-long is job e2e-oci in
+  # The leg oci runs every TestOCI... except the closing and long names, when the push changed OCI's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-oci of performance.yml). The set oci-closing
+  # is a leg of the job e2e-closing, below. The nightly leg oci-long is job e2e-oci in
   # performance.yml. The clients images are small (the Docker and Podman images, not the 2.3 GB of the NuGet clients), so the job runs on the large
   # class like the npm leg. The ports 8104 and 8105 are the first free ones of both workflows.
   e2e-oci:
-    name: e2e (${{ matrix.set }})
+    name: e2e (oci)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.oci == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(inputs.closing && '[{"set":"oci","port":"8104"},{"set":"oci-closing","port":"8105"}]' || '[{"set":"oci","port":"8104"}]') }}
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: oci
+      port: "8104"
       format: oci
       clients: oci
       bastion: true
@@ -2276,20 +2263,16 @@ jobs:
   # (docs/developer/e2e.md#the-debian-tests). The leg deb runs every TestDeb... and TestAPTClients (local, remote, mirror and virtual repositories,
   # an anonymous read, a wrong keyring, the rotation table, the flat root) when the push changed Debian's own paths (job e2e-scope), and on every
   # dispatch; the nightly runs it too (job format-deb of performance.yml). The client images are the four
-  # official images with curl and a forwarder, so the job runs on the large class like the other kind legs. A dispatch with closing=true adds the leg
-  # deb-closing (TestDebClosing...: Valkey stopped, the read-only check against deb.debian.org). The ports 8107 and 8108 are the first free ones of both workflows.
+  # official images with curl and a forwarder, so the job runs on the large class like the other kind legs. The set deb-closing is
+  # a leg of the job e2e-closing, below. The ports 8107 and 8108 are the first free ones of both workflows.
   e2e-deb:
-    name: e2e (${{ matrix.set }})
+    name: e2e (deb)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.deb == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(inputs.closing && '[{"set":"deb","port":"8107"},{"set":"deb-closing","port":"8108"}]' || '[{"set":"deb","port":"8107"}]') }}
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: deb
+      port: "8107"
       format: deb
       clients: apt
       journeys: true
@@ -2303,20 +2286,16 @@ jobs:
   # (docs/developer/e2e.md#the-ansible-tests). The leg ansible runs every TestAnsible... (local, remote and the credentials, a changed digest, the
   # pasted setup snippets, the browser journey of the collection documentation; the virtual and mirror rows are listed and wait for their classes)
   # when the push changed Ansible's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-ansible of
-  # performance.yml). A dispatch with closing=true adds the leg ansible-closing (TestAnsibleClosing: Valkey stopped). The job does not hold Semantic
+  # performance.yml). The set ansible-closing is a leg of the job e2e-closing, below. The job does not hold Semantic
   # Release back (CLAUDE.md, CI until the first stable release). The ports 8117 and 8118 are the first free ones of both workflows.
   e2e-ansible:
-    name: e2e (${{ matrix.set }})
+    name: e2e (ansible)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.ansible == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(inputs.closing && '[{"set":"ansible","port":"8117"},{"set":"ansible-closing","port":"8118"}]' || '[{"set":"ansible","port":"8117"}]') }}
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: ansible
+      port: "8117"
       format: ansible
       clients: ansible
       journeys: true
@@ -2332,19 +2311,13 @@ jobs:
   # performance.yml). The job does not hold Semantic Release back (CLAUDE.md, CI until the first stable release). Port 8121 is the first free
   # one of both workflows.
   e2e-terraform:
-    name: e2e (${{ matrix.set }})
+    name: e2e (terraform)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.terraform == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: terraform
-            port: "8121"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: terraform
+      port: "8121"
       format: terraform
       clients: terraform
     secrets:
@@ -2359,19 +2332,13 @@ jobs:
   # performance.yml). The job does not hold Semantic Release back (CLAUDE.md, CI until the first stable release). Port 8122 is the first free
   # one of both workflows.
   e2e-huggingface:
-    name: e2e (${{ matrix.set }})
+    name: e2e (huggingface)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.huggingface == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: huggingface
-            port: "8122"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: huggingface
+      port: "8122"
       format: huggingface
       clients: huggingface
     secrets:
@@ -2385,19 +2352,13 @@ jobs:
   # changed Ollama's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-ollama of performance.yml). The job
   # does not hold Semantic Release back (CLAUDE.md, CI until the first stable release). Port 8123 is the first free one of both workflows.
   e2e-ollama:
-    name: e2e (${{ matrix.set }})
+    name: e2e (ollama)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.ollama == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: ollama
-            port: "8123"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: ollama
+      port: "8123"
       format: ollama
       clients: ollama
     secrets:
@@ -2412,19 +2373,13 @@ jobs:
   # performance.yml). The job does not hold Semantic Release back (CLAUDE.md, CI until the first stable release). Port 8124 is the first free
   # one of both workflows.
   e2e-pypi:
-    name: e2e (${{ matrix.set }})
+    name: e2e (pypi)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.pypi == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: pypi
-            port: "8124"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: pypi
+      port: "8124"
       format: pypi
       clients: pypi
     secrets:
@@ -2439,19 +2394,13 @@ jobs:
   # job does not hold Semantic Release back (CLAUDE.md, CI until the first stable release). Port 8125 is the first free one of both
   # workflows.
   e2e-helm:
-    name: e2e (${{ matrix.set }})
+    name: e2e (helm)
     needs: [image, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.helm == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: helm
-            port: "8125"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: helm
+      port: "8125"
       format: helm
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
@@ -2464,19 +2413,13 @@ jobs:
   # e2e-scope), and on every dispatch; the nightly runs it too (job format-go of performance.yml). The job does not hold Semantic Release
   # back (CLAUDE.md, CI until the first stable release). Port 8126 is the first free one of both workflows.
   e2e-go:
-    name: e2e (${{ matrix.set }})
+    name: e2e (go)
     needs: [image, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.go == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: go
-            port: "8126"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: go
+      port: "8126"
       format: go
     secrets:
       DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
@@ -2490,19 +2433,13 @@ jobs:
   # format-maven of performance.yml). The job does not hold Semantic Release back (docs/developer/releasing.md, until the first stable release). Port
   # 8127 is the first free one of both workflows.
   e2e-maven:
-    name: e2e (${{ matrix.set }})
+    name: e2e (maven)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.maven == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: maven
-            port: "8127"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: maven
+      port: "8127"
       format: maven
       clients: maven
     secrets:
@@ -2517,19 +2454,13 @@ jobs:
   # format-rpm of performance.yml). The job does not hold Semantic Release back (docs/developer/releasing.md, until the first stable
   # release). Port 8128 is the first free one of both workflows.
   e2e-rpm:
-    name: e2e (${{ matrix.set }})
+    name: e2e (rpm)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.rpm == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: rpm
-            port: "8128"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: rpm
+      port: "8128"
       format: rpm
       clients: rpm
     secrets:
@@ -2543,19 +2474,13 @@ jobs:
   # push changed apk's own paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-apk of performance.yml). The job
   # does not hold Semantic Release back (docs/developer/releasing.md, until the first stable release). Port 8129 is free in both workflows.
   e2e-apk:
-    name: e2e (${{ matrix.set }})
+    name: e2e (apk)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.apk == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: apk
-            port: "8129"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: apk
+      port: "8129"
       format: apk
       clients: apk
     secrets:
@@ -2570,19 +2495,13 @@ jobs:
   # format-conda of performance.yml). The job does not hold Semantic Release back (docs/developer/releasing.md, until the first stable
   # release). Port 8130 is free in both workflows.
   e2e-conda:
-    name: e2e (${{ matrix.set }})
+    name: e2e (conda)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.conda == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: conda
-            port: "8130"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: conda
+      port: "8130"
       format: conda
       clients: conda
     secrets:
@@ -2597,19 +2516,13 @@ jobs:
   # The job does not hold Semantic Release back (docs/developer/releasing.md, until the first stable release). Port 8131 is free in both
   # workflows.
   e2e-cargo:
-    name: e2e (${{ matrix.set }})
+    name: e2e (cargo)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.cargo == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: cargo
-            port: "8131"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: cargo
+      port: "8131"
       format: cargo
       clients: cargo
     secrets:
@@ -2624,19 +2537,13 @@ jobs:
   # (job format-composer of performance.yml). The job does not hold Semantic Release back (docs/developer/releasing.md, until the first
   # stable release). Port 8132 is free in both workflows.
   e2e-composer:
-    name: e2e (${{ matrix.set }})
+    name: e2e (composer)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.composer == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: composer
-            port: "8132"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: composer
+      port: "8132"
       format: composer
       clients: composer
     secrets:
@@ -2651,19 +2558,13 @@ jobs:
   # performance.yml). The job does not hold Semantic Release back (docs/developer/releasing.md, until the first stable release). Port 8133
   # is free in both workflows.
   e2e-rubygems:
-    name: e2e (${{ matrix.set }})
+    name: e2e (rubygems)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.rubygems == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: rubygems
-            port: "8133"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: rubygems
+      port: "8133"
       format: rubygems
       clients: rubygems
     secrets:
@@ -2677,19 +2578,13 @@ jobs:
   # paths (job e2e-scope), and on every dispatch; the nightly runs it too (job format-pub of performance.yml). The job does not hold
   # Semantic Release back (docs/developer/releasing.md, until the first stable release). Port 8134 is free in both workflows.
   e2e-pub:
-    name: e2e (${{ matrix.set }})
+    name: e2e (pub)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.pub == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: pub
-            port: "8134"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: pub
+      port: "8134"
       format: pub
       clients: pub
     secrets:
@@ -2704,19 +2599,13 @@ jobs:
   # performance.yml). The job does not hold Semantic Release back (docs/developer/releasing.md, until the first stable release). Port 8135
   # is free in both workflows.
   e2e-conan:
-    name: e2e (${{ matrix.set }})
+    name: e2e (conan)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.conan == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: conan
-            port: "8135"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: conan
+      port: "8135"
       format: conan
       clients: conan
     secrets:
@@ -2731,19 +2620,13 @@ jobs:
   # format-cran of performance.yml). The job does not hold Semantic Release back (docs/developer/releasing.md, until the first stable
   # release). Port 8136 is free in both workflows.
   e2e-cran:
-    name: e2e (${{ matrix.set }})
+    name: e2e (cran)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.cran == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: cran
-            port: "8136"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: cran
+      port: "8136"
       format: cran
       clients: cran
     secrets:
@@ -2757,19 +2640,13 @@ jobs:
   # paths or its pins (job e2e-scope), and on every dispatch; the nightly runs it too (job format-vsx of performance.yml). The job does not
   # hold Semantic Release back (docs/developer/releasing.md, until the first stable release). Port 8137 is free in both workflows.
   e2e-vsx:
-    name: e2e (${{ matrix.set }})
+    name: e2e (vsx)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.vsx == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: vsx
-            port: "8137"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: vsx
+      port: "8137"
       format: vsx
       clients: vsx
     secrets:
@@ -2784,19 +2661,13 @@ jobs:
   # The job does not hold Semantic Release back (docs/developer/releasing.md, until the first stable release). Port 8138 is free in both
   # workflows.
   e2e-hex:
-    name: e2e (${{ matrix.set }})
+    name: e2e (hex)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.hex == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: hex
-            port: "8138"
     uses: ./.github/workflows/e2e-leg.yml
     with:
-      set: ${{ matrix.set }}
-      port: ${{ matrix.port }}
+      set: hex
+      port: "8138"
       format: hex
       clients: hex
     secrets:
@@ -2808,21 +2679,15 @@ jobs:
   # (docs/developer/e2e.md#the-ci-tests). The long legs (the drained node, Valkey stopped, the failover, the deleted pod, E4.7) are the
   # set ci-ha of job e2e-ci in performance.yml. Edge port 8091 is the first free one of both workflows.
   e2e-ci:
-    name: e2e (${{ matrix.set }})
+    name: e2e (ci)
     needs: [image, client-images]
     if: ${{ !cancelled() && needs.image.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: ci
-            port: "8091"
     env:
       QUADER_IMAGE: guidedtraffic/quader:dev
-      QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
-      QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
+      QUADER_DEV_CLUSTER: quader-ci-${{ github.run_id }}
+      QUADER_DEV_HTTP_PORT: "8091"
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
       # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
       # not build them again.
@@ -2938,15 +2803,15 @@ jobs:
         timeout-minutes: 25
         run: make dev-up
 
-      - name: make e2e SET=${{ matrix.set }}
+      - name: make e2e SET=ci
         timeout-minutes: 60
-        run: make e2e SET=${{ matrix.set }}
+        run: make e2e SET=ci
 
       - name: Upload the go test -json report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-ci-report-${{ matrix.set }}
+          name: e2e-ci-report-ci
           path: .out/test-e2e.json
           if-no-files-found: warn
           retention-days: 30
@@ -2956,7 +2821,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-ci-artifacts-${{ matrix.set }}
+          name: e2e-ci-artifacts-ci
           path: .out/e2e/
           if-no-files-found: warn
           retention-days: 14
@@ -2970,7 +2835,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-ci-cluster-state-${{ matrix.set }}
+          name: e2e-ci-cluster-state-ci
           path: .out/cluster-state/
           if-no-files-found: warn
           retention-days: 14
@@ -2988,22 +2853,16 @@ jobs:
   # drain, the flood and the anonymous flood) are the set bastion-long of job e2e-bastion in performance.yml, outside the release path
   # (owner, 2026-11-01). Edge port 8093 is the first free one of both workflows.
   e2e-bastion:
-    name: e2e (${{ matrix.set }})
+    name: e2e (bastion)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.bastion != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: bastion
-            port: "8093"
     env:
       QUADER_IMAGE: guidedtraffic/quader:dev
       QUADER_BASTION_IMAGE: guidedtraffic/quader-bastion:dev
-      QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
-      QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
+      QUADER_DEV_CLUSTER: quader-bastion-${{ github.run_id }}
+      QUADER_DEV_HTTP_PORT: "8093"
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
       # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
       # not build them again.
@@ -3145,15 +3004,15 @@ jobs:
         timeout-minutes: 25
         run: make dev-up
 
-      - name: make e2e SET=${{ matrix.set }}
+      - name: make e2e SET=bastion
         timeout-minutes: 60
-        run: make e2e SET=${{ matrix.set }}
+        run: make e2e SET=bastion
 
       - name: Upload the go test -json report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-bastion-report-${{ matrix.set }}
+          name: e2e-bastion-report-bastion
           path: .out/test-e2e.json
           if-no-files-found: warn
           retention-days: 30
@@ -3163,7 +3022,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-bastion-artifacts-${{ matrix.set }}
+          name: e2e-bastion-artifacts-bastion
           path: .out/e2e/
           if-no-files-found: warn
           retention-days: 14
@@ -3173,7 +3032,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-bastion-playwright-${{ matrix.set }}
+          name: e2e-bastion-playwright-bastion
           path: |
             .out/playwright/
             !.out/playwright/**/.playwright-artifacts-*/**
@@ -3189,7 +3048,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-bastion-cluster-state-${{ matrix.set }}
+          name: e2e-bastion-cluster-state-bastion
           path: .out/cluster-state/
           if-no-files-found: warn
           retention-days: 14
@@ -3206,21 +3065,15 @@ jobs:
   # failures, the restore drill) are the sets vuln-long and vuln-pooler of job e2e-vuln in performance.yml, outside the release path
   # (owner, 2026-11-01). Edge port 8095 is the first free one of both workflows.
   e2e-vuln:
-    name: e2e (${{ matrix.set }})
+    name: e2e (vuln)
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.vuln != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - set: vuln
-            port: "8095"
     env:
       QUADER_IMAGE: guidedtraffic/quader:dev
-      QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
-      QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
+      QUADER_DEV_CLUSTER: quader-vuln-${{ github.run_id }}
+      QUADER_DEV_HTTP_PORT: "8095"
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
       # them from the cache, or builds a set the cache has lost since (Q-ARCH-1529); deploy/dev/e2e.sh loads them into kind and does
       # not build them again.
@@ -3358,15 +3211,15 @@ jobs:
         timeout-minutes: 25
         run: make dev-up
 
-      - name: make e2e SET=${{ matrix.set }}
+      - name: make e2e SET=vuln
         timeout-minutes: 70
-        run: make e2e SET=${{ matrix.set }}
+        run: make e2e SET=vuln
 
       - name: Upload the go test -json report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-vuln-report-${{ matrix.set }}
+          name: e2e-vuln-report-vuln
           path: .out/test-e2e.json
           if-no-files-found: warn
           retention-days: 30
@@ -3376,7 +3229,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-vuln-artifacts-${{ matrix.set }}
+          name: e2e-vuln-artifacts-vuln
           path: .out/e2e/
           if-no-files-found: warn
           retention-days: 14
@@ -3386,7 +3239,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-vuln-playwright-${{ matrix.set }}
+          name: e2e-vuln-playwright-vuln
           path: |
             .out/playwright/
             !.out/playwright/**/.playwright-artifacts-*/**
@@ -3402,7 +3255,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-vuln-cluster-state-${{ matrix.set }}
+          name: e2e-vuln-cluster-state-vuln
           path: .out/cluster-state/
           if-no-files-found: warn
           retention-days: 14
@@ -3411,11 +3264,42 @@ jobs:
         if: always()
         run: make dev-down
 
+  # The formats' closing sets: what the full run on the commit that closes a phase adds to the formats' legs (dispatch with
+  # closing=true, Q-NPM-46).
+  # - npm-closing: the scenario list and the cold-cache install with Valkey stopped, and the read-only subset against the public registry.
+  # - npm-ha-closing: TestNPMHA with its 5-minute Valkey outage under the npm load, the 20-minute pod crash and TestNPMPerf.
+  # - nuget-closing, oci-closing, deb-closing, ansible-closing: TestNuGetClosing..., TestOCIClosing..., TestDebClosing... and
+  #   TestAnsibleClosing: Valkey stopped, and for NuGet, OCI and Debian the read-only subset against the public registry.
+  # One job for all of them, skipped on every other run. GitHub appends the matrix values to the name of a leg, so the matrix holds the
+  # set alone and every other input is looked up by it. The condition asks the decision for each of the five formats, as their own
+  # legs do; a dispatch answers true for every one.
+  e2e-closing:
+    name: e2e closing
+    needs: [image, client-images, e2e-scope]
+    if: ${{ !cancelled() && inputs.closing && needs.image.result == 'success' && needs.e2e-scope.outputs.npm != 'false' && needs.e2e-scope.outputs.nuget == 'true' && needs.e2e-scope.outputs.oci == 'true' && needs.e2e-scope.outputs.deb == 'true' && needs.e2e-scope.outputs.ansible == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [npm-closing, npm-ha-closing, nuget-closing, oci-closing, deb-closing, ansible-closing]
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ fromJSON('{"npm-closing":"8083","npm-ha-closing":"8084","nuget-closing":"8089","oci-closing":"8105","deb-closing":"8108","ansible-closing":"8118"}')[matrix.set] }}
+      format: ${{ fromJSON('{"npm-closing":"npm","npm-ha-closing":"npm","nuget-closing":"nuget","oci-closing":"oci","deb-closing":"deb","ansible-closing":"ansible"}')[matrix.set] }}
+      clients: ${{ fromJSON('{"npm-closing":"npm","npm-ha-closing":"npm","nuget-closing":"nuget","oci-closing":"oci","deb-closing":"apt","ansible-closing":"ansible"}')[matrix.set] }}
+      journeys: ${{ matrix.set != 'oci-closing' }}
+      bastion: ${{ matrix.set == 'oci-closing' }}
+      runs-on: ${{ matrix.set == 'nuget-closing' && 'ubuntu-24.04' || 'large' }}
+      timeout-minutes: ${{ matrix.set == 'npm-ha-closing' && 120 || 90 }}
+      test-timeout-minutes: ${{ matrix.set == 'npm-ha-closing' && 80 || 60 }}
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
   # The 30-minute fuzz run of npm's Match and Inspect (roadmap M2, E2.6), in the full run on the commit that closes the
   # phase only (dispatch with closing=true, Q-NPM-46). Three legs: Match and Inspect with the R-ARCH-028 limits checked
   # on every input, and the classifier's own Match fuzz. A crash fails the leg and uploads the input.
   fuzz-npm:
-    name: fuzz npm ${{ matrix.target }} (30 min)
+    name: fuzz npm, 30 min
     if: github.event_name == 'workflow_dispatch' && inputs.closing
     runs-on: self-hosted
     timeout-minutes: 50
@@ -3460,34 +3344,17 @@ jobs:
   # the commit that closes the phase only (dispatch with closing=true; Q-ARCH-278). One leg per target, the ten of NUGET_FUZZ_TARGETS
   # in the Makefile (the package below internal/), so the legs run side by side and a crash fails its own leg and uploads its input.
   fuzz-nuget:
-    name: fuzz nuget ${{ matrix.fuzz }} (30 min)
+    name: fuzz nuget, 30 min
     if: github.event_name == 'workflow_dispatch' && inputs.closing
     runs-on: self-hosted
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - pkg: formats/nuget/nupkg
-            fuzz: FuzzInspect
-          - pkg: formats/nuget/nuspec
-            fuzz: FuzzNuspec
-          - pkg: formats/nuget/version
-            fuzz: FuzzNormalize
-          - pkg: formats/nuget/version
-            fuzz: FuzzCompare
-          - pkg: formats/nuget/version
-            fuzz: FuzzRange
-          - pkg: formats/nuget/id
-            fuzz: FuzzID
-          - pkg: formats/nuget/odata
-            fuzz: FuzzQuery
-          - pkg: formats/nuget/odata
-            fuzz: FuzzReadFeed
-          - pkg: signatures/scheme/nugetcms
-            fuzz: FuzzSignatureP7s
-          - pkg: signatures/scheme/rawkey/pki
-            fuzz: FuzzDefinite
+        fuzz: [FuzzInspect, FuzzNuspec, FuzzNormalize, FuzzCompare, FuzzRange, FuzzID, FuzzQuery, FuzzReadFeed, FuzzSignatureP7s, FuzzDefinite]
+    env:
+      # The package of the target, below internal/.
+      FUZZ_PKG: ${{ fromJSON('{"FuzzInspect":"formats/nuget/nupkg","FuzzNuspec":"formats/nuget/nuspec","FuzzNormalize":"formats/nuget/version","FuzzCompare":"formats/nuget/version","FuzzRange":"formats/nuget/version","FuzzID":"formats/nuget/id","FuzzQuery":"formats/nuget/odata","FuzzReadFeed":"formats/nuget/odata","FuzzSignatureP7s":"signatures/scheme/nugetcms","FuzzDefinite":"signatures/scheme/rawkey/pki"}')[matrix.fuzz] }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -3508,7 +3375,7 @@ jobs:
         uses: ./.github/actions/build-tools
 
       - name: make fuzz-nuget
-        run: make fuzz-nuget NUGET_FUZZ_TARGETS="${{ matrix.pkg }}:${{ matrix.fuzz }}" NUGET_FUZZTIME=30m
+        run: make fuzz-nuget NUGET_FUZZ_TARGETS="${{ env.FUZZ_PKG }}:${{ matrix.fuzz }}" NUGET_FUZZTIME=30m
 
       - name: Upload the failing input
         if: failure()
@@ -3516,7 +3383,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: fuzz-nuget-${{ matrix.fuzz }}
-          path: internal/${{ matrix.pkg }}/testdata/fuzz/
+          path: internal/${{ env.FUZZ_PKG }}/testdata/fuzz/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -3644,7 +3511,7 @@ jobs:
   # failed image skips every leg, and each is then carried like a leg the change did not start.
   coverage-evidence:
     name: coverage evidence (implemented.txt)
-    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-helm, e2e-go, e2e-maven, e2e-rpm, e2e-apk, e2e-conda, e2e-cargo, e2e-composer, e2e-rubygems, e2e-pub, e2e-conan, e2e-cran, e2e-vsx, e2e-hex, e2e-ci, e2e-bastion, e2e-vuln]
+    needs: [unit, web, ui-layout-fixtures, integration, chart, e2e, e2e-npm, e2e-nuget, e2e-oci, e2e-deb, e2e-ansible, e2e-terraform, e2e-huggingface, e2e-ollama, e2e-pypi, e2e-helm, e2e-go, e2e-maven, e2e-rpm, e2e-apk, e2e-conda, e2e-cargo, e2e-composer, e2e-rubygems, e2e-pub, e2e-conan, e2e-cran, e2e-vsx, e2e-hex, e2e-closing, e2e-ci, e2e-bastion, e2e-vuln]
     if: ${{ !cancelled() && needs.unit.result == 'success' && needs.web.result == 'success' && needs.ui-layout-fixtures.result == 'success' && needs.integration.result == 'success' && needs.chart.result == 'success' }}
     runs-on: self-hosted
     timeout-minutes: 15

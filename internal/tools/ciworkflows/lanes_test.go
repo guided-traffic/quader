@@ -2,10 +2,7 @@ package ciworkflows
 
 import (
 	"slices"
-	"strings"
 	"testing"
-
-	"go.yaml.in/yaml/v3"
 )
 
 // nightlyMinutes are the minutes of each lane job of performance.yml, from its first leg's start to its last leg's end, rounded up.
@@ -37,24 +34,10 @@ var nightlyMinutes = map[string]int{
 // perfJobs run after the lanes, alone on the large class (Q-ARCH-325).
 var perfJobs = []string{"latency", "vuln-perf"}
 
-// hasALargeLeg: the job runs on the large class, or one row of its matrix does.
-func hasALargeLeg(j job) bool {
-	if j.RunsOn == "large" {
-		return true
-	}
-	if !strings.Contains(j.RunsOn, "matrix.runner") {
-		return false
-	}
-	var walk func(n *yaml.Node) bool
-	walk = func(n *yaml.Node) bool {
-		for i := 0; i+1 < len(n.Content); i++ {
-			if n.Kind == yaml.MappingNode && i%2 == 0 && n.Content[i].Value == "runner" && n.Content[i+1].Value == "large" {
-				return true
-			}
-		}
-		return slices.ContainsFunc(n.Content, walk)
-	}
-	return walk(&j.Strategy)
+// hasALargeLeg: the job runs on the large class, or one leg of its matrix does.
+func hasALargeLeg(t *testing.T, j job) bool {
+	t.Helper()
+	return slices.ContainsFunc(matrixLegs(t, j), func(leg job) bool { return leg.RunsOn == "large" })
 }
 
 // nightlyLanes are the chains of the nightly's lane jobs, each from its first job to its last (a lane job needs at most one other
@@ -62,7 +45,7 @@ func hasALargeLeg(j job) bool {
 func nightlyLanes(t *testing.T, w workflow) (lanes [][]string, lane []string) {
 	t.Helper()
 	for name, j := range w.Jobs {
-		if hasALargeLeg(j) && !slices.Contains(perfJobs, name) {
+		if hasALargeLeg(t, j) && !slices.Contains(perfJobs, name) {
 			lane = append(lane, name)
 		}
 	}

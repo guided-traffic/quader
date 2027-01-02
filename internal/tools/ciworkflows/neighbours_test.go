@@ -2,7 +2,6 @@ package ciworkflows
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -15,11 +14,7 @@ func TestEveryLargeLegOfTheNightlyRecordsItsNeighbours(t *testing.T) {
 	w := loadWorkflows(t)["performance.yml"]
 	legs := 0
 	for name, j := range w.Jobs {
-		large := j.RunsOn == "large"
-		if m := regexp.MustCompile(`^\$\{\{ matrix\.([A-Za-z0-9_-]+) \}\}$`).FindStringSubmatch(j.RunsOn); m != nil {
-			large = slices.Contains(matrixValues(j.Strategy, m[1]), "large")
-		}
-		if !large || name == "client-images" {
+		if !hasALargeLeg(t, j) || name == "client-images" {
 			continue
 		}
 		legs++

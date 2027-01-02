@@ -12249,7 +12249,10 @@ development agent did not use.
 **Revisit:** when a NuGet set needs its own image set or timeout that the matrix cannot express (then a job of its own, option (b)), or when the owner
 moves the NuGet closing legs to another workflow.
 
-**Applied in the spec:** none (CI wiring). Elsewhere: [release.yml](../../.github/workflows/release.yml) (job `e2e-nuget`, `semantic-release` needs),
+Since 2027-01-02 `nuget-closing` is a leg of the job `e2e-closing`, which runs the closing sets of every format, on the same port: a skipped job with a
+matrix shows its name's placeholder ([the names of the jobs](../developer/releasing.md#the-names-of-the-jobs)).
+
+**Applied in the spec:** none (CI wiring). Elsewhere: [release.yml](../../.github/workflows/release.yml) (jobs `e2e-nuget` and `e2e-closing`, `semantic-release` needs),
 [performance.yml](../../.github/workflows/performance.yml) (job `e2e-nuget`), [releasing.md](../developer/releasing.md#ci),
 [e2e.md](../developer/e2e.md#the-nuget-clients).
 
@@ -12274,11 +12277,11 @@ than any job of the workflow may run. The closing run has to fuzz the NuGet read
 | (c) Three legs as `fuzz-npm` has them, each sequential | Same as (b) with the sequence inside a leg | The shape of the npm job | The same budget problem: two targets of 30 minutes each in one leg, and six in all |
 | (d) The root package's `FuzzR_ARCH_028_Match` joins the run | A target of the root package | Covers the classifier of NuGet | `fuzz-nuget` takes `package:Target` pairs under `internal/formats/nuget/<pkg>`, which the root package is not |
 
-**Choice:** (a). The matrix names the same pairs as `NUGET_FUZZ_TARGETS` in the Makefile, each with its package below `internal/`, so the closing run
+**Choice:** (a). The job names the same pairs as `NUGET_FUZZ_TARGETS` in the Makefile, the target in its matrix and the package below `internal/` in `FUZZ_PKG`, so the closing run
 fuzzes what the local target fuzzes.
 
 **Rationale:** the wall clock stays at 30 minutes, and a finding is isolated to one leg with its input. The cost is a second copy of the list: a target
-added to `NUGET_FUZZ_TARGETS` is fuzzed in the closing run only when the matrix names it too.
+added to `NUGET_FUZZ_TARGETS` is fuzzed in the closing run only when the job names it too.
 
 **Revisit:** when the runner pool cannot hold the legs at once, or when the copy of the list drifts (then the workflow reads the list from the Makefile).
 Not decided here: whether the root package's match fuzz belongs to the closing run (option (d)).

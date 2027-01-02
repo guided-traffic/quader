@@ -3,6 +3,7 @@ package ciworkflows
 import (
 	"bufio"
 	"encoding/json"
+	"iter"
 	"os"
 	"path"
 	"path/filepath"
@@ -295,7 +296,7 @@ func clientsOfSets(t *testing.T) map[string][]string {
 	return out
 }
 
-// setsOfJob names the e2e sets a job runs: the set of each matrix row (a literal list or the JSON of a fromJSON expression) and
+// setsOfJob names the e2e sets a job runs: the sets of its matrix (one dimension, the rows of a list or the JSON of a fromJSON expression) and
 // any literal `make e2e SET=<set>`.
 func setsOfJob(j job) []string {
 	var text strings.Builder
@@ -322,7 +323,7 @@ func setsOfJob(j job) []string {
 			found[m[1]] = true
 		}
 	}
-	// A plain matrix: the value after a key "set".
+	// A plain matrix: the value, or the list of values, after a key "set".
 	var pairs func(n *yaml.Node)
 	pairs = func(n *yaml.Node) {
 		if n == nil {
@@ -330,7 +331,11 @@ func setsOfJob(j job) []string {
 		}
 		for i := 0; i+1 < len(n.Content); i++ {
 			if n.Kind == yaml.MappingNode && i%2 == 0 && n.Content[i].Value == "set" {
-				found[n.Content[i+1].Value] = true
+				for _, v := range append([]*yaml.Node{n.Content[i+1]}, n.Content[i+1].Content...) {
+					if v.Kind == yaml.ScalarNode {
+						found[v.Value] = true
+					}
+				}
 			}
 		}
 		for _, c := range n.Content {
@@ -346,26 +351,100 @@ func setsOfJob(j job) []string {
 	return out
 }
 
-// runnerKinds are the cache kinds of a job's runners: "ubuntu-24.04" for the GitHub-hosted runners, "self-hosted" for both
+var (
+	matrixExpression = regexp.MustCompile(`\$\{\{(?:[^}]|\}[^}])*\}\}`)
+	matrixValue      = regexp.MustCompile(`^matrix\.([\w-]+)$`)
+	matrixLookup     = regexp.MustCompile(`^fromJSON\('(\{[^']*\})'\)\[matrix\.([\w-]+)\]$`)
+	matrixChoice     = regexp.MustCompile(`^matrix\.([\w-]+) == '([^']*)' && '([^']*)' \|\| '([^']*)'$`)
+)
+
+// ofEntry is the text with the values of one matrix entry in the three forms the workflows take them: ${{ matrix.<key> }},
+// ${{ fromJSON('{...}')[matrix.<key>] }} and ${{ matrix.<key> == 'a' && 'b' || 'c' }}. Any other expression stays as it is.
+func ofEntry(text string, entry map[string]string) string {
+	return matrixExpression.ReplaceAllStringFunc(text, func(whole string) string {
+		e := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(whole, "${{"), "}}"))
+		if m := matrixValue.FindStringSubmatch(e); m != nil {
+			return entry[m[1]]
+		}
+		if m := matrixLookup.FindStringSubmatch(e); m != nil {
+			var table map[string]string
+			if json.Unmarshal([]byte(m[1]), &table) == nil {
+				return table[entry[m[2]]]
+			}
+		}
+		if m := matrixChoice.FindStringSubmatch(e); m != nil {
+			if entry[m[1]] == m[2] {
+				return m[3]
+			}
+			return m[4]
+		}
+		return whole
+	})
+}
+
+// matrixLegs are the jobs GitHub makes of a job with a literal matrix (an include list or one dimension): one per entry, with the
+// entry's values in the runner and the steps' inputs (ofEntry), and with that entry alone in its matrix. Any other job is its one leg.
+func matrixLegs(t *testing.T, j job) []job {
+	t.Helper()
+	var s struct {
+		Matrix map[string]yaml.Node `yaml:"matrix"`
+	}
+	if j.Strategy.Decode(&s) != nil || len(s.Matrix) != 1 {
+		return []job{j}
+	}
+	var entries []map[string]string
+	for key, values := range s.Matrix {
+		if key == "include" {
+			if values.Decode(&entries) != nil {
+				return []job{j}
+			}
+			continue
+		}
+		for _, v := range matrixValues(j.Strategy, key) {
+			entries = append(entries, map[string]string{key: v})
+		}
+	}
+	legs := make([]job, 0, len(entries))
+	for _, entry := range entries {
+		leg := j.clone()
+		leg.RunsOn = ofEntry(leg.RunsOn, entry)
+		if strings.Contains(leg.RunsOn, "matrix.") {
+			t.Fatalf("runs-on %q takes the matrix in a form ofEntry does not read", leg.RunsOn)
+		}
+		for _, st := range leg.Steps {
+			for k, v := range st.With {
+				st.With[k] = ofEntry(v, entry)
+			}
+		}
+		if err := leg.Strategy.Encode(map[string]any{"matrix": map[string]any{"include": []map[string]string{entry}}}); err != nil {
+			t.Fatal(err)
+		}
+		legs = append(legs, leg)
+	}
+	return legs
+}
+
+// legsOf yields the legs of every job of the workflow, each under its job's key.
+func legsOf(t *testing.T, w workflow) iter.Seq2[string, job] {
+	return func(yield func(string, job) bool) {
+		for name, j := range w.Jobs {
+			for _, leg := range matrixLegs(t, j) {
+				if !yield(name, leg) {
+					return
+				}
+			}
+		}
+	}
+}
+
+// runnerKind is the cache kind of a leg's runner: "ubuntu-24.04" for the GitHub-hosted runners, "self-hosted" for both
 // self-hosted classes (the same runner image). Both have zstd on PATH (the self-hosted runners in their image, Q-ARCH-1061),
-// so an entry is shared; a kind without zstd would write a gzip entry of its own, which is why the rows stay per kind. A runs-on
-// that is a matrix value gives the kinds of every value.
-func runnerKinds(j job) []string {
-	labels := []string{j.RunsOn}
-	if m := regexp.MustCompile(`^\$\{\{ matrix\.([A-Za-z0-9_-]+) \}\}$`).FindStringSubmatch(j.RunsOn); m != nil {
-		labels = matrixValues(j.Strategy, m[1])
+// so an entry is shared; a kind without zstd would write a gzip entry of its own, which is why the rows stay per kind.
+func runnerKind(leg job) string {
+	if strings.HasPrefix(leg.RunsOn, "ubuntu-") {
+		return "ubuntu-24.04"
 	}
-	var out []string
-	for _, l := range labels {
-		kind := "self-hosted"
-		if strings.HasPrefix(l, "ubuntu-") {
-			kind = "ubuntu-24.04"
-		}
-		if !slices.Contains(out, kind) {
-			out = append(out, kind)
-		}
-	}
-	return out
+	return "self-hosted"
 }
 
 // needsOf is the list of a job's needs.
@@ -421,7 +500,7 @@ func TestEveryLegThatUsesAClientsImageGetsItFromTheCache(t *testing.T) {
 	legs := 0
 	for file, w := range loadWorkflows(t) {
 		rows := builderRows(t, w)
-		for name, j := range w.Jobs {
+		for name, j := range legsOf(t, w) {
 			run := stepIndex(j, func(s step) bool { return strings.Contains(s.Run, "make e2e SET=") })
 			if run < 0 {
 				continue
@@ -451,10 +530,8 @@ func TestEveryLegThatUsesAClientsImageGetsItFromTheCache(t *testing.T) {
 				if j.Env[clientsImageSwitch] != "0" {
 					t.Errorf("%s: env %s is %q; it must be \"0\" so that deploy/dev/e2e.sh does not build the image again", where, clientsImageSwitch, j.Env[clientsImageSwitch])
 				}
-				for _, kind := range runnerKinds(j) {
-					if !slices.Contains(rows, c+" "+kind) {
-						t.Errorf("%s: the job client-images has no row %s on %s (rows %v)", where, c, kind, rows)
-					}
+				if kind := runnerKind(j); !slices.Contains(rows, c+" "+kind) {
+					t.Errorf("%s: the job client-images has no row %s on %s (rows %v)", where, c, kind, rows)
 				}
 			}
 		}
@@ -673,19 +750,6 @@ func TestTheKindLegsLoadTheQuaderImageOfTheRun(t *testing.T) {
 // oci, whose case TestOCI_R_BAS_051_ThroughABastion installs one (R-BAS-049, R-BAS-060).
 var bastionSets = []string{"bastion", "bastion-long", "oci"}
 
-// legSets are the values of `set` in a job's matrix, whether written as a list or as the JSON of a fromJSON expression.
-func legSets(j job) []string {
-	raw, err := yaml.Marshal(&j.Strategy)
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, m := range regexp.MustCompile(`(?:\bset: |"set":")([a-z-]+)`).FindAllStringSubmatch(string(raw), -1) {
-		out = append(out, m[1])
-	}
-	return out
-}
-
 // The Bastion runs its own image (R-BAS-001): the job image of each workflow builds it with make image-bastion beside the Quader
 // image and uploads it as the artifact quader-bastion-image; the kind legs whose sets install a Bastion load it through
 // .github/actions/quader-image with bastion: 'true' and name it as QUADER_BASTION_IMAGE, which deploy/dev/bastion.sh runs, and no
@@ -705,7 +769,7 @@ func TestTheBastionLegsLoadTheBastionImageOfTheRun(t *testing.T) {
 				continue
 			}
 			where := file + " job " + name
-			sets := legSets(j)
+			sets := setsOfJob(j)
 			wants := slices.ContainsFunc(sets, func(set string) bool { return slices.Contains(bastionSets, set) })
 			loads := j.Steps[at].With["bastion"] == "true"
 			switch {

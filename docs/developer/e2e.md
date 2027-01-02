@@ -1395,7 +1395,7 @@ restore the edge target with a `defer`.
 ### The closing run
 
 `SET=npm-closing` exports `QUADER_E2E_NPM_CLOSING=1` and runs `TestNPMClosing`; without the variable the test fails, so it cannot be absent from the closing run. The
-workflow adds this leg, and the three 30-minute fuzz legs of `make fuzz-npm`, when it is dispatched with `closing=true`.
+workflow adds this leg (job `e2e-closing`), and the three 30-minute fuzz legs of `make fuzz-npm`, when it is dispatched with `closing=true`.
 
 ### What the npm clients do
 
@@ -1431,7 +1431,7 @@ And these of the registry:
 
 ## Drain and failover under npm load
 
-`make e2e SET=npm-ha` (CI leg `e2e-npm (npm-ha)`, nightly and on dispatch; owner, 2026-11-01) and `SET=npm-ha-crash` (no CI leg; run by hand) are exit criterion
+`make e2e SET=npm-ha` (CI: leg `npm-ha` of the job `e2e-npm`, nightly and on dispatch; owner, 2026-11-01) and `SET=npm-ha-crash` (no CI leg; run by hand) are exit criterion
 E2.11 of the [roadmap](../coverage/roadmap.md) and the M2 part of work package WP2.8: variant A of
 [R-HA-059](../spec/ha-and-helm.md#r-ha-059--node-drain-without-outage)'s drain test and the PostgreSQL-switchover and Valkey-failover
 scenarios of [R-HA-052](../spec/ha-and-helm.md#r-ha-052--failure-injection-test-suite) in the first leg, its pod crash with three
@@ -1790,7 +1790,7 @@ was never shown.
 
 ## Drain and failover under NuGet load
 
-`make e2e SET=nuget-ha` (CI leg `e2e-nuget (nuget-ha)` of the nightly workflow, on dispatch and locally) runs `TestNuGetHA`: variant A of
+`make e2e SET=nuget-ha` (CI: leg `nuget-ha` of the job `e2e-nuget` of the nightly workflow, on dispatch and locally) runs `TestNuGetHA`: variant A of
 [R-HA-059](../spec/ha-and-helm.md#r-ha-059--node-drain-without-outage)'s drain test under the whole load of R-HA-059's table that the two
 clients make: the [npm part](#drain-and-failover-under-npm-load) and the NuGet part together. It is the phase-7 item "Node drain under npm and NuGet
 load with zero failed requests" ([Q-NUGET-73](../spec/formats/nuget.md#q-nuget-73--the-nuget-part-of-the-drain-test-moves-to-phase-7-with-the-other-long-legs)),
@@ -2365,7 +2365,7 @@ test/e2e/nugetclients/
   recreated another way; compare with `kubectl -n quader get secret quader-dev-ca -o jsonpath='{.data.ca\.crt}' | base64 -d`, or set
   `QUADER_DEV_CA_FILE`.
 - **CI.** The job `e2e-nuget` of [releasing.md](releasing.md#ci) runs the set `nuget` on a push or a pull request that changes NuGet's own
-  paths and on every dispatch (edge port 8088, cluster `quader-nuget-<run id>`), the set `nuget-closing` on a closing dispatch (port
+  paths and on every dispatch (edge port 8088, cluster `quader-nuget-<run id>`), the job `e2e-closing` the set `nuget-closing` on a closing dispatch (port
   8089); in [performance.yml](../../.github/workflows/performance.yml) the job `format-nuget` runs the set `nuget` nightly (port 8099) and
   the job `e2e-nuget` the set `nuget-ha` (port 8090). The job loads the clients image the job `client-images` of its run built
   or found in the cache ([The images of a CI leg](#the-images-of-a-ci-leg)) and sets `QUADER_E2E_CLIENTS_IMAGE_BUILD=0`, so the
@@ -3022,7 +3022,7 @@ another format's client meets a Bastion differently from the replays (R-BAS-060)
 make image VERSION=dev && make dev-up            # a cluster created before deploy/dev/kind.yaml set config_path of containerd: deploy/dev/down.sh, then make dev-up
 make e2e SET=oci-clients     # build the clients images, start the three pods, run TestOCIClients (the pods stay up)
 make e2e SET=oci             # every TestOCI... but the closing and long names; the counting OCI test upstream and three client pods (CI: job e2e-oci of Test and Release, when the push changes OCI's own paths; nightly job format-oci)
-make e2e SET=oci-closing     # TestOCIClosing, TestOCIClosingPublic and TestOCIClosingModels (CI: job e2e-oci of a closing=true dispatch)
+make e2e SET=oci-closing     # TestOCIClosing, TestOCIClosingPublic and TestOCIClosingModels (CI: job e2e-closing of a closing=true dispatch)
 make e2e SET=oci-long        # TestOCILong... (CI: job e2e-oci of the nightly workflow)
 make e2e SET=oci-clients-down  # remove the pods and their namespace
 make oci-clients-image       # only build the two images into the local Docker
@@ -3122,7 +3122,7 @@ The rotation table runs one client per cell in turn, not three pods: a cell repl
 make image VERSION=dev && make dev-up
 make e2e SET=apt-clients      # build the four client images, start the pods, run TestAPTClients (the pods stay up)
 make e2e SET=deb              # every TestDeb... and TestAPTClients; the counting Debian test upstream and four client pods (CI: job e2e-deb of Test and Release, when the push changes Debian's own paths; nightly job format-deb)
-make e2e SET=deb-closing      # TestDebClosing...: the additions of the closing run, Valkey stopped and the read-only check against deb.debian.org (CI: job e2e-deb of a closing=true dispatch; needs internet access)
+make e2e SET=deb-closing      # TestDebClosing...: the additions of the closing run, Valkey stopped and the read-only check against deb.debian.org (CI: job e2e-closing of a closing=true dispatch; needs internet access)
 make e2e SET=apt-clients-down # remove the pods and their namespace
 make apt-clients-image        # only build the four images into the local Docker
 ```

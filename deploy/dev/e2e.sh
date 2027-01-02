@@ -50,7 +50,7 @@
 #   e2e.sh nuget-clients-down  removes the NuGet client pods
 #   e2e.sh nuget        the NuGet acceptance tests (every TestNuGet... except TestNuGetClosing... and TestNuGetHA...), the counting
 #                       NuGet test upstream, three client pods and the Chocolatey client pod of the v2 cases; CI: job e2e-nuget
-#   e2e.sh nuget-closing  TestNuGetClosing...: the additions of the run that closes the phase (CI: job e2e-nuget, closing=true)
+#   e2e.sh nuget-closing  TestNuGetClosing...: the additions of the run that closes the phase (CI: job e2e-closing, closing=true)
 #   e2e.sh nuget-ha     TestNuGetHA...: drain variant A under the npm and NuGet load together, and the status of a NuGet mirror from every replica (R-REPO-058)
 #   e2e.sh drain-load-b, drain-load-c, drain-load-e  one variant of TestDrainLoad each (CI)
 #   e2e.sh drain-load   TestDrainLoad: drain variants B, C and E of R-HA-059 under that load, the long-transfer probes and R-STOR-046's gc-full (E5.9)
@@ -82,7 +82,7 @@
 #                       oci (the scatter profile with the main installation's side of the set's Bastion); login, push and pull through local, remote
 #                       (pull-through and mirror), virtual and bound-host repositories, multi-platform images, an image pull secret, the setup snippets,
 #                       an image through a Bastion (bastion.sh install oci); CI: job e2e-oci
-#   e2e.sh oci-closing  TestOCIClosing...: the additions of the run that closes the phase (CI: job e2e-oci, closing=true)
+#   e2e.sh oci-closing  TestOCIClosing...: the additions of the run that closes the phase (CI: job e2e-closing, closing=true)
 #   e2e.sh oci-long     TestOCILong...: a push whose upload is cut by the drain of a packages pod (R-OCI-011, R-HA-052) and the drain of the node of the process that runs an OCI
 #                       mirror's pass (R-REPO-058); nightly, dispatch, locally
 #   e2e.sh oci-clients  the smoke test of the OCI client pods (the pinned Docker Engine and Podman run, the CA is trusted, the registry answers);
@@ -92,7 +92,7 @@
 #                       (Debian 13, Debian 12, Ubuntu 24.04, Ubuntu 22.04, each a real APT in the namespace quader-e2e-apt); the scatter profile (three packages
 #                       replicas, two workers); apt-get update --error-on=any and apt-get install through local, remote, mirror and virtual repositories,
 #                       an anonymous read, a wrong keyring, the key rotation of R-DEB-017 and the flat root; CI: job e2e-deb
-#   e2e.sh deb-closing  TestDebClosing...: the additions of the run that closes the phase (CI: job e2e-deb, closing=true): uploads, update and install
+#   e2e.sh deb-closing  TestDebClosing...: the additions of the run that closes the phase (CI: job e2e-closing, closing=true): uploads, update and install
 #                       through local, remote and virtual repositories with Valkey stopped, and the read-only check against https://deb.debian.org/debian/
 #   e2e.sh apt-clients  the smoke test of the APT client pods (every image runs the release and the verifier its pin names, the CA is trusted, the
 #                       edge answers); builds the four images and starts the pods, which stay up
