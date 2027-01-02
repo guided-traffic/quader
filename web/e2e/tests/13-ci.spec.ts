@@ -1,10 +1,10 @@
-import { bobPassword, expect, expectAccessible, applyFilters, noPictures, openFilters, openSection, qualified, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique, watchCsp } from '../support';
+import { bobPassword, expect, expectAccessible, applyFilters, noPictures, openFilters, openSection, qualified, repositories, repositoryApi, signInLocal, signInWithKeycloak, test, ui, unique } from '../support';
 
 // R-UI-047 journey "ci" (R-UI-035, R-UI-036, R-CI-019, R-CI-020, Q-CI-26): against the real backend and the issuer double of
 // test/oidcstub, an administrator registers the double as a CI issuer (with the CA of its certificate), creates the reference
 // mapping of R-CI-028 in the editor, tests a claim set in the claim tester (a pasted ID token is decoded in the browser),
-// reads the issuance of an exchange and revokes it; an Owner of a project manages a mapping of its project. Every screen is
-// checked with axe in both colour schemes.
+// reads the issuance of an exchange and revokes it; in a journey of its own, an Owner of a project manages a mapping of its
+// project. Every screen is checked with axe in both colour schemes (expectAccessible waits for the colour transitions of the switch).
 //
 // TestE1_11Journeys mints the two ID tokens (a protected tag of acme/billing/invoice-api, as docs/spec/ci-federation.md writes
 // it) and passes them with the issuer URL: QUADER_E2E_OIDCSTUB_ISSUER, QUADER_E2E_CI_TOKEN_PASTE, QUADER_E2E_CI_TOKEN_EXCHANGE.
@@ -92,30 +92,15 @@ async function accessible(page: import('@playwright/test').Page, screen: string)
   await page.mouse.move(2, 2); // no field under the pointer: a hovered field has a darker background
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(600); // the colour transitions of the switch end before axe measures
     await expectAccessible(page, `${screen} (${scheme})`);
   }
   await page.emulateMedia({ colorScheme: 'light' });
 }
 
-test('R-UI-035 R-UI-036 R-CI-019 an administrator registers the issuer, creates the reference mapping, tests a claim set, reads and revokes an issuance; an Owner of a project manages a mapping of its project', async ({
+test('R-UI-035 R-UI-036 R-CI-019 an administrator registers the issuer, creates the reference mapping, tests a claim set, reads and revokes an issuance', async ({
   page,
-  browser,
-  admin,
   replicas,
 }) => {
-  // bob signs in first, so that he exists, and joins the group that will administer the project
-  const bobContext = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US' });
-  const bob = await bobContext.newPage();
-  const bobCsp = await watchCsp(bob);
-  await signInWithKeycloak(bob, 'bob', bobPassword);
-  const group = await admin.post('/api/v1/groups', { data: { name: projectGroup } });
-  expect(group.status(), await group.text()).toBe(201);
-  const member = await admin.patch(`/api/v1/groups/${projectGroup}/members`, {
-    data: { add: ['bob'] },
-  });
-  expect(member.ok(), await member.text()).toBeTruthy();
-
   await signInLocal(page);
 
   await test.step('the issuer list is empty, and the new issuer is registered with the CA of the double', async () => {
@@ -133,7 +118,6 @@ test('R-UI-035 R-UI-036 R-CI-019 an administrator registers the issuer, creates 
     await expect(page.getByLabel('Issuer URL')).toHaveValue(issuerUrl);
     await page.getByLabel('Name', { exact: true }).fill(issuerName);
     await page.getByLabel('Description').fill('browser journey: the issuer double');
-    // The project's Owner uses this issuer below: only an issuer available to projects is offered to one (R-CI-035).
     await page.getByRole('checkbox', { name: /^Available to projects/ }).check();
     await accessible(page, 'new CI issuer');
     await openSection(page.getByRole('button', { name: 'More settings' }));
@@ -288,88 +272,110 @@ test('R-UI-035 R-UI-036 R-CI-019 an administrator registers the issuer, creates 
     await accessible(page, 'issuances after the revocation');
   });
 
-  await test.step('an Owner manages a mapping of the project', async () => {
-    const created = await admin.post('/api/v1/projects', {
-      data: {
-        key: projectKey,
-        displayName: 'CI journey project',
-      },
-    });
-    expect(created.status(), await created.text()).toBe(201);
-    // The repository is created in the project (R-REPO-001); the group becomes its Owner (Q-AUTHZ-207).
-    const repo = await admin.post(repositories(projectKey), { data: { key: projectRepo, class: 'local', format: 'generic' } });
-    expect(repo.status(), await repo.text()).toBe(201);
-    const owner = await admin.put(`/api/v1/projects/${projectKey}/members/group%3A${projectGroup}`, { data: { role: 'owner' } });
-    expect(owner.ok(), await owner.text()).toBeTruthy();
-    // the grant reaches every replica within the bound of R-AUTHZ-028
-    await expect
-      .poll(
-        async () => {
-          const me = (await (await bob.request.get('/api/v1/authz/me')).json()) as {
-            projects?: { key: string }[];
-          };
-          return (me.projects ?? []).some((p) => p.key === projectKey);
-        },
-        { timeout: 30_000, intervals: [500] },
-      )
-      .toBe(true);
+  expect(replicas.size, 'the journey was scattered over the replicas').toBeGreaterThan(1);
+});
 
-    await bob.goto(`/ui/en/projects/${projectKey}/ci`);
-    await expect(bob.getByRole('heading', { name: 'CI identity', level: 1 })).toBeVisible();
-    await expect(bob.getByText('Not available yet')).toHaveCount(0);
-    await expect(bob.getByText('Issuers you can use')).toBeVisible();
-    await expect(bob.getByRole('rowheader', { name: issuerName })).toBeVisible();
-    await accessible(bob, 'project CI overview');
-
-    await bob.getByRole('link', { name: 'New mapping' }).click();
-    await expect(bob.getByRole('heading', { name: 'New mapping', level: 1 })).toBeVisible();
-    await bob.getByLabel('Issuer', { exact: true }).selectOption(issuerName);
-    await bob.getByLabel('Name', { exact: true }).fill(projectMapping);
-    await bob.getByLabel('Priority').fill('300');
-    await bob.getByRole('button', { name: 'JSON', exact: true }).click();
-    await bob.getByLabel('Condition as JSON').fill(
-      JSON.stringify({
-        all: [
-          { claim: 'project_id', equals: '1234' },
-          { claim: 'ref_protected', equals: true },
-        ],
-      }),
-    );
-    await bob.getByRole('button', { name: 'Add inline grant' }).click();
-    const grant = bob.getByRole('group', { name: /Inline grant 1|grant 1/i }).first();
-    await grant.getByRole('button', { name: projectRepo }).click();
-    await grant.getByLabel('Include').fill('journey-*');
-    await grant.getByRole('checkbox', { name: 'read' }).check();
-    await accessible(bob, 'new project mapping');
-    await bob.getByRole('button', { name: 'Create mapping' }).click();
-    await expect(bob).toHaveURL(new RegExp(`/projects/${projectKey}/ci/mappings/${projectMapping}(\\?|$)`));
-    await bob.goto(`/ui/en/projects/${projectKey}/ci`);
-    const mappingRow = bob.getByRole('row', { name: new RegExp(projectMapping) });
-    await expect(mappingRow).toBeVisible();
-    await accessible(bob, 'project CI overview with a mapping');
-
-    // the project's claim tester evaluates the project's tier
-    await bob.getByRole('link', { name: 'Test with claims' }).first().click();
-    await expect(bob.getByRole('heading', { name: 'Claim tester', level: 1 })).toBeVisible();
-    await bob.getByLabel('Issuer', { exact: true }).selectOption(issuerName);
-    await bob.getByLabel('Claims as JSON, or paste an ID token').fill(pasteToken);
-    await bob.getByRole('button', { name: 'Evaluate' }).click();
-    await expect(bob.getByText('Matched:')).toBeVisible();
-    await expect(bob.getByText(projectMapping).first()).toBeVisible();
-    await accessible(bob, 'project claim tester');
-
-    // delete it again
-    await bob.goto(`/ui/en/projects/${projectKey}/ci`);
-    // The writer's actions of a mapping are the row's menu (R-UI-163).
-    await bob.getByRole('button', { name: `Actions for ${projectMapping}`, exact: true }).click();
-    await bob.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-    const confirm = bob.getByRole('dialog');
-    await confirm.locator('#confirm-name').fill(projectMapping);
-    await confirm.getByRole('button', { name: 'Delete mapping' }).click();
-    await expect(bob.getByRole('row', { name: new RegExp(projectMapping) })).toHaveCount(0);
+test('R-UI-035 R-CI-009 an Owner of a project creates, tests and deletes a mapping of its project', async ({
+  page,
+  admin,
+  replicas,
+}) => {
+  // bob signs in first, so that he exists, and joins the group that will administer the project
+  await signInWithKeycloak(page, 'bob', bobPassword);
+  const group = await admin.post('/api/v1/groups', { data: { name: projectGroup } });
+  expect(group.status(), await group.text()).toBe(201);
+  const member = await admin.patch(`/api/v1/groups/${projectGroup}/members`, {
+    data: { add: ['bob'] },
   });
+  expect(member.ok(), await member.text()).toBeTruthy();
+
+  // The issuer is made through the API, so that this journey needs nothing of the one before. Only an issuer available to projects is
+  // offered to an Owner (R-CI-035).
+  await deleteIssuersOf(admin);
+  const issuer = await admin.post('/api/v1/ci/issuers', {
+    data: { name: issuerName, kind: 'gitlab', issuer: issuerUrl, caBundleRef: caRef, availableToProjects: true },
+  });
+  expect(issuer.status(), await issuer.text()).toBe(201);
+
+  const created = await admin.post('/api/v1/projects', {
+    data: {
+      key: projectKey,
+      displayName: 'CI journey project',
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  // The repository is created in the project (R-REPO-001); the group becomes its Owner (Q-AUTHZ-207).
+  const repo = await admin.post(repositories(projectKey), { data: { key: projectRepo, class: 'local', format: 'generic' } });
+  expect(repo.status(), await repo.text()).toBe(201);
+  const owner = await admin.put(`/api/v1/projects/${projectKey}/members/group%3A${projectGroup}`, { data: { role: 'owner' } });
+  expect(owner.ok(), await owner.text()).toBeTruthy();
+  // the grant reaches every replica within the bound of R-AUTHZ-028
+  await expect
+    .poll(
+      async () => {
+        const me = (await (await page.request.get('/api/v1/authz/me')).json()) as {
+          projects?: { key: string }[];
+        };
+        return (me.projects ?? []).some((p) => p.key === projectKey);
+      },
+      { timeout: 30_000, intervals: [500] },
+    )
+    .toBe(true);
+
+  await page.goto(`/ui/en/projects/${projectKey}/ci`);
+  await expect(page.getByRole('heading', { name: 'CI identity', level: 1 })).toBeVisible();
+  await expect(page.getByText('Not available yet')).toHaveCount(0);
+  await expect(page.getByText('Issuers you can use')).toBeVisible();
+  await expect(page.getByRole('rowheader', { name: issuerName })).toBeVisible();
+  await accessible(page, 'project CI overview');
+
+  await page.getByRole('link', { name: 'New mapping' }).click();
+  await expect(page.getByRole('heading', { name: 'New mapping', level: 1 })).toBeVisible();
+  await page.getByLabel('Issuer', { exact: true }).selectOption(issuerName);
+  await page.getByLabel('Name', { exact: true }).fill(projectMapping);
+  await page.getByLabel('Priority').fill('300');
+  await page.getByRole('button', { name: 'JSON', exact: true }).click();
+  await page.getByLabel('Condition as JSON').fill(
+    JSON.stringify({
+      all: [
+        { claim: 'project_id', equals: '1234' },
+        { claim: 'ref_protected', equals: true },
+      ],
+    }),
+  );
+  await page.getByRole('button', { name: 'Add inline grant' }).click();
+  const grant = page.getByRole('group', { name: /Inline grant 1|grant 1/i }).first();
+  await grant.getByRole('button', { name: projectRepo }).click();
+  await grant.getByLabel('Include').fill('journey-*');
+  await grant.getByRole('checkbox', { name: 'read' }).check();
+  await accessible(page, 'new project mapping');
+  await page.getByRole('button', { name: 'Create mapping' }).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${projectKey}/ci/mappings/${projectMapping}(\\?|$)`));
+  await page.goto(`/ui/en/projects/${projectKey}/ci`);
+  const mappingRow = page.getByRole('row', { name: new RegExp(projectMapping) });
+  await expect(mappingRow).toBeVisible();
+  await accessible(page, 'project CI overview with a mapping');
+
+  // the project's claim tester evaluates the project's tier
+  await page.getByRole('link', { name: 'Test with claims' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Claim tester', level: 1 })).toBeVisible();
+  await page.getByLabel('Issuer', { exact: true }).selectOption(issuerName);
+  await noPictures();
+  await page.getByLabel('Claims as JSON, or paste an ID token').fill(pasteToken);
+  await page.getByRole('button', { name: 'Evaluate' }).click();
+  await expect(page.getByText('Matched:')).toBeVisible();
+  await expect(page.getByText(projectMapping).first()).toBeVisible();
+  await accessible(page, 'project claim tester');
+
+  // delete it again
+  await page.goto(`/ui/en/projects/${projectKey}/ci`);
+  // The writer's actions of a mapping are the row's menu (R-UI-163).
+  await page.getByRole('button', { name: `Actions for ${projectMapping}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  const confirm = page.getByRole('dialog');
+  await confirm.locator('#confirm-name').fill(projectMapping);
+  await confirm.getByRole('button', { name: 'Delete mapping' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(projectMapping) })).toHaveCount(0);
 
   expect(replicas.size, 'the journey was scattered over the replicas').toBeGreaterThan(1);
-  expect(await bobCsp(), 'securitypolicyviolation events on the page of bob').toEqual([]);
-  await bobContext.close();
 });

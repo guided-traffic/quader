@@ -690,7 +690,7 @@ The reference pipeline of R-CI-028 with the real npm and .NET clients against th
 | What | Where |
 |---|---|
 | The set `ci` (every change: `TestCIPipeline`, `TestCITokens`, `TestCITasks`) and the set `ci-ha` (nightly: the drained node, Valkey stopped, the failover with `FLUSHALL`, the deleted pod) | [test/e2e/ci_*_test.go](../../test/e2e), [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh), the jobs `e2e-ci` of Test and Release (port 8091) and of HA and Performance (port 8092) |
-| The browser journey `13-ci` | [web/e2e/tests/13-ci.spec.ts](../../web/e2e/tests/13-ci.spec.ts), started by `TestE1_11Journeys` |
+| The browser journeys `13-ci` | [web/e2e/tests/13-ci.spec.ts](../../web/e2e/tests/13-ci.spec.ts), started by `TestE1_11Journeys` |
 | The double on kind, once per issuer (`STUB=oidcstub`, `oidcstub-single`), pinned to the control-plane node | [deploy/dev/oidcstub.yaml](../../deploy/dev/oidcstub.yaml) |
 | `curl` and `jq` in the client images, with exact apt pins | `tools/versions.env`, `test/e2e/clients`, `test/e2e/nugetclients` (Q-CI-45) |
 | `make dev-up` rolls the pods when the loaded image changed | [deploy/dev/up.sh](../../deploy/dev/up.sh) |

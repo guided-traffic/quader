@@ -2692,7 +2692,7 @@ How the pieces fit:
   [ci-delegations.ts](../../web/e2e/renders/ci-delegations.ts).
   Those of the grants that follow the job's subject are the screens `*-derived*`, walked by [ci-derived.ts](../../web/e2e/renders/ci-derived.ts),
   which answers in the browser what the seed cannot hold (the renders' only login provider is the sign-in server, not a CI system's).
-  The browser journey is [13-ci.spec.ts](../../web/e2e/tests/13-ci.spec.ts), against the real backend and the issuer double ([e2e.md](e2e.md#the-ci-tests)).
+  The browser journeys are in [13-ci.spec.ts](../../web/e2e/tests/13-ci.spec.ts), against the real backend and the issuer double ([e2e.md](e2e.md#the-ci-tests)).
 
 ## The Bastions screen
 
