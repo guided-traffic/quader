@@ -1,8 +1,8 @@
 # Usage and limits
 
-Status: specification of walk item W-26 (the owner's decisions of 2026-11-19); built. A Bastion as a place of the rules (W-34, the owner's
-decisions 24 to 28 of 2026-11-26, R-LIM-043 to R-LIM-046, Q-LIM-300 to Q-LIM-309) is specified in [A Bastion as a place](#a-bastion-as-a-place) and built on 2026-11-26 (W-34's packages E8, E9b and E12); it
-revises in place R-LIM-001, R-LIM-011, R-LIM-013, R-LIM-018, R-LIM-026, R-LIM-027, R-LIM-029, R-LIM-030 and the list Later, each with a
+Status: built (the owner's decisions of 2026-11-19). A Bastion as a place of the rules (the owner's
+decisions 24 to 28 of 2026-11-26, R-LIM-043 to R-LIM-046, Q-LIM-300 to Q-LIM-309) is specified in [A Bastion as a place](#a-bastion-as-a-place) and built; it
+extends in place R-LIM-001, R-LIM-011, R-LIM-013, R-LIM-018, R-LIM-026, R-LIM-027, R-LIM-029, R-LIM-030 and the list Later, each with a
 marked sentence of what the code does. The code is described in
 [docs/developer/usage-and-limits.md](../developer/usage-and-limits.md); what it does not do yet is named on
 [security/usage-and-limits.md](../security/usage-and-limits.md) and below.
@@ -21,7 +21,7 @@ every caller downloads. It covers:
   and the switch between Audit and Enforce;
 - the usage store behind the overview, its retention, who reads it, its API;
 - the rule of the format contract that makes every format, built and future, count by these figures;
-- the hook that the background downloads of W-25 use.
+- the hook that the background downloads use.
 
 The technical tokens on three levels, which decision 12 asks for, are identity: they are specified in
 [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-045 and R-AUTH-046 and
@@ -50,7 +50,7 @@ owner on 2026-11-19 for downloads; its storage quota part stays with [storage.md
 
 ## The owner's decisions
 
-The owner decided the model on 2026-11-19 in his working paper (walk item W-26 of the project plan). They are not reopened on this
+The owner decided the model on 2026-11-19 in his working paper. They are not reopened on this
 page; every decision block below that cites one of them builds on it.
 
 | # | Decision of the owner, 2026-11-19 | Where |
@@ -89,13 +89,13 @@ The owner decided five more questions on 2026-11-20, each for every format:
 | 22 | "Option B: Ein 429 zählt nicht zur Sperre": a `429` of a request figure is not a refused request and does not count toward `refusedPerHour`; a caller that keeps sending past its figure is held to the figure's rate, and the block of decision 19 stays what it was, a brake on the refusals R-LIM-008 names | R-LIM-008, R-LIM-025, [Q-LIM-58](#q-lim-58--a-429-of-a-request-figure-is-not-a-refused-request) |
 
 The owner decided one more question on 2026-11-26, for every format, after his rule of the same morning that a download is the
-unit a person asked for (an image with all its parts, an install), never a single file (W-31 of the project plan):
+unit a person asked for (an image with all its parts, an install), never a single file:
 
 | # | Decision of the owner, 2026-11-26, 10:27 | Where |
 |---|---|---|
 | 23 | "Option A, default darf aber großzügiger sein als 2, wir bauen hier enterprise software für große firmen": the limit of parallel downloads counts every transfer in progress, as before, and is named what it is, `parallelTransfers`, "parallel transfers", wherever a person or a client reads it, with what one pull or install costs; the built-in values are generous, sized for large companies | R-LIM-004, R-LIM-007, R-LIM-010, R-LIM-024, R-LIM-041, [Q-LIM-293](#q-lim-293--the-limit-counts-transfers-and-is-named-parallel-transfers), [Q-LIM-294](#q-lim-294--the-built-in-parallel-transfers-are-set-from-a-measurement-of-the-clients) |
 
-The owner decided five more on 2026-11-26 in his working paper of W-34 and W-35 (stored at 11:51), for a Bastion; the paper's ids are in
+The owner decided five more on 2026-11-26 in his working paper for a Bastion; the paper's ids are in
 brackets. They are specified and built ([A Bastion as a place](#a-bastion-as-a-place)):
 
 | # | Decision of the owner, 2026-11-26 | Where |
@@ -109,7 +109,7 @@ brackets. They are specified and built ([A Bastion as a place](#a-bastion-as-a-p
 The request figures of the built-in profiles are set from a measurement (Q-LIM-59), their parallel transfers from a measurement
 (Q-LIM-294), and their byte, upstream and refused figures from what the uses each profile promises cost, measured or documented per
 format (R-LIM-042, [Q-LIM-296](#q-lim-296--the-built-in-byte-upstream-and-refused-figures-hold-the-uses-each-profile-promises)): the development agent applied the owner's words of decision 23, said of the parallel figure, to
-every built-in figure that bounds normal use, and tells him so. No built-in figure is an estimate any more.
+every built-in figure that bounds normal use, and tells him so. No built-in figure is an estimate.
 
 ## Terms
 
@@ -277,7 +277,7 @@ Priority: **MVP** · Covers: BEYOND-030
   `invalid_figure`).
 - Every figure is an integer of at least 1, or empty (`null`) for unlimited. Bytes are bytes in the API; the UI shows decimal MB
   (10^6) and GB (10^9) as the owner's table does (R-UI-178).
-- Background downloads (W-25) are no figure of their own: they count against the uncached figures of the caller that triggered
+- Background downloads are no figure of their own: they count against the uncached figures of the caller that triggered
   them and against the remote's ceiling (R-LIM-037). The usage store counts them apart.
 
 ### R-LIM-005 · What a request is, and the border to the management API
@@ -310,7 +310,7 @@ Priority: **MVP** · Covers: BEYOND-030
   for the UI's download above. The CI exchange keeps R-CI-021, login and token validation R-AUTH-038.
 - **The package classes of R-API-016** change ([Q-LIM-3](#q-lim-3--protocol-paths-are-counted-by-the-figures-the-management-api-keeps-its-classes),
   [Q-LIM-4](#q-lim-4--in-audit-nothing-on-a-protocol-path-is-refused-or-slowed-the-package-classes-of-r-api-016-included)): the request figures of the profiles count every protocol path (`/v2/` and `/files/`
-  included), and the classes `package_read` and `package_anonymous` are gone. `package_write` counts what publishes: the unsafe methods
+  included). `package_write` counts what publishes: the unsafe methods
   on every protocol path, but for the token request and the requests of a route that is a step of an upload: a blob's upload, the files
   of a model before its commit, a Maven file's checksums and metadata
   ([Q-LIM-4170](#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload),
@@ -633,7 +633,7 @@ A profile is a named set of every figure of R-LIM-004. An empty figure is unlimi
 - A change of a profile takes effect on every replica within the propagation bound of the change area `limits`
   ([architecture.md](architecture.md) R-ARCH-018); counters keep running.
 
-Data model (migration of work package 2):
+Data model:
 
 ```sql
 CREATE TABLE limit_profile (
@@ -1176,7 +1176,7 @@ R-REPO-025 gains a step between 9 and 10:
   `429`, not the `503` of the lost copy.
 - A follower of a flight does not pass 9a: it pays cached bytes only (R-LIM-006). A request that becomes the leader of its own fetch
   after waiting passes 9a then.
-- Background requests (`proxy.PriorityBackground`) skip 9a; W-25's background download passes it for its triggering caller
+- Background requests (`proxy.PriorityBackground`) skip 9a; the background download of a probe passes it for its triggering caller
   (R-LIM-037).
 - The take returns the admitted request (`limits.Fetch`). The remote engine gives it back with `Fetch.NotSent` when it sends
   nothing after all:
@@ -1258,7 +1258,7 @@ Priority: **MVP** · Covers: BEYOND-030
   transfer of the budget key that asks first, on any replica: a transfer on another replica can get it and is not promised it. A transfer
   that leads a fetch hands its place on when the fetch has ended too. A transfer answered by a signed link or handed to a Bastion keeps
   its place until the flush that charges its size (R-LIM-040). The end of a transfer costs no round trip.
-- **The share of waiting downloads** (the owner's decision 21, F-163;
+- **The share of waiting downloads** (the owner's decision 21;
   [Q-LIM-60](#q-lim-60--waiting-downloads-hold-at-most-a-quarter-of-an-endpoints-request-slots)): on each replica, the downloads that
   wait hold at most a quarter of the request slots of the endpoint they came through (`server.max_in_flight`, or the endpoint's own
   `max_in_flight`, R-ARCH-005 step 4): 1,024 of the default 4,096, 256 of a further endpoint's 1,024. A download that would wait while
@@ -1321,7 +1321,7 @@ its bytes, and no lease can last as long as it does. What each figure does with 
 - **In `audit`** a link is issued wherever the conditions hold; nothing about it is refused, `Admit`'s would-limits are recorded as for a
   stream, and no would-limit of a pace is recorded, since `enforce` paces no link either.
 - **A system read** (R-LIM-001) is never a link ([storage.md](storage.md) R-STOR-070).
-- **As built** (2026-11-22, the links' package 2): the charge is `limits.Charge.ChargeLink` ([links.go](../../internal/limits/links.go)),
+- **In the code** the charge is `limits.Charge.ChargeLink` ([links.go](../../internal/limits/links.go)),
   called when the redirect is written ([download_links.go](../../internal/formathost/download_links.go)); the serve point reads no figure
   for its decision.
 
@@ -1586,7 +1586,7 @@ Priority: **MVP** · Covers: BEYOND-030
 (Owner, decision 8: single values 30 days, after that sums without a person.)
 
 - **What**: per subject, credential, place, repository that served, and time bucket: requests, refused requests, cached bytes,
-  uncached bytes, upstream requests, background downloads (W-25), and the limits it met per figure, as `limited` (Enforce) and
+  uncached bytes, upstream requests, background downloads, and the limits it met per figure, as `limited` (Enforce) and
   `would_limit` (Audit) counts. Each row also records the budget key's effective hour and day limits at the flush, so that the
   overview computes utilisation in SQL (R-LIM-034).
 - **Buckets** ([Q-LIM-20](#q-lim-20--buckets-of-five-minutes-for-a-day-of-an-hour-for-30-days-then-daily-sums-per-repository-and-caller-kind)):
@@ -1600,7 +1600,7 @@ Priority: **MVP** · Covers: BEYOND-030
 - **Scale** (an estimate for the reader, not a bound): 2,000 subjects active in an hour, each in three repositories, write 6,000
   hourly rows an hour (4.3 million in 30 days) and up to 72,000 five-minute rows an hour (1.7 million kept).
 
-Data model (migration of work package 2):
+Data model:
 
 ```sql
 CREATE TABLE usage_bucket (
@@ -1799,8 +1799,8 @@ R-AUTH-045 and R-AUTH-046.
 
 ## A Bastion as a place
 
-Specified on 2026-11-26 from the owner's decisions 24 to 28 (W-34; [bastion.md](bastion.md#limits-configuration-and-throughput-from-the-main-installation)
-holds the Bastion's side, R-BAS-093 to R-BAS-099). Built by E8 and E9b, the screens by E12: each requirement names its package of the build plan
+Specified on 2026-11-26 from the owner's decisions 24 to 28 ([bastion.md](bastion.md#limits-configuration-and-throughput-from-the-main-installation)
+holds the Bastion's side, R-BAS-093 to R-BAS-099). How it is built is in
 [developer/bastion-limits.md](../developer/bastion-limits.md). His task of 10:40: "Intern könnten die Limits deaktiviert sein und auf dem
 Bastion könnten sie deutlich eingeschränkt sein um Missbrauch der Registry über das offene Internet zu vermeiden oder zumindest
 abzuschwächen."
@@ -1828,7 +1828,7 @@ places keep deciding what the main installation serves, a forward of a Bastion i
 - **A change** of a rule of the place, or of a profile one of its rules names, writes `limits.assignment.*` with `place: bastion:<name>` and
   raises the registration's revision, which reaches the Bastion within about 3 s ([bastion.md](bastion.md) R-BAS-093).
 
-Data model (migration 00147 of package E8):
+Data model (migration 00147):
 
 ```sql
 ALTER TABLE limit_assignment
@@ -1952,7 +1952,7 @@ milliseconds) and `TestR_LIM_045_ABatchsUsageAndStateAreStored` (area `bastionre
 
 Acceptance criteria:
 
-- Unit (`internal/bastionmain`, part of E8's 1.5 s): a batch with three usage rows and one overflow row is written at the place
+- Unit (`internal/bastionmain`): a batch with three usage rows and one overflow row is written at the place
   `bastion:<id>` and the status replaces the replica's row; a key above the bound lands in the overflow row.
 - Integration (area `bastionreg`, part of its 3 s): a batch through the operation reaches `usage_bucket` and `bastion_status`.
 
@@ -1967,7 +1967,7 @@ The owner's choices (a) of [Q-LIM-300](#q-lim-300--a-preset-per-bastion-rules-on
   misses of one normal command of every client through a cold and through a warm Bastion (`npm ci` of 475 packages, `dotnet restore`,
   `docker` and `podman` pulls of a small image, of 1 GB and of 40 layers, `apt-get`, `ansible-galaxy`, `freshclam`, `curl`), with a third
   or more of room as Q-LIM-296 sizes the main installation's profiles. The request figures of "Bastion: anonymous" also hold a polite crawl
-  of W-35's web interface; that package measures how many requests a page view and a catalogue page take. No figure is unlimited
+  of the Bastion's web interface. No figure is unlimited
   ([Q-LIM-310](#q-lim-310--the-bastion-profiles-take-the-measurements-proposal-with-room-for-one-anonymous-restore-of-200-packages-at-once)).
   The rate is the bound of the requests: the hour is what the rate admits in an hour, and the anonymous burst is the flood protection's
   ([Q-LIM-60490](#q-lim-60490--the-hour-of-a-bastion-profile-is-what-its-rate-admits-in-an-hour-and-the-anonymous-burst-is-the-flood-protections)).
@@ -1995,7 +1995,7 @@ The owner's choices (a) of [Q-LIM-300](#q-lim-300--a-preset-per-bastion-rules-on
 | Partner network (`partnerNetwork`) | Anonymous | Standard | Technical | Unlimited | as Internet | Enforce |
 | Internal (`internal`) | Unlimited | Unlimited | Unlimited | Unlimited | as Internet | Enforce |
 
-  Unlimited still counts (R-LIM-010); Standard and Technical are W36's figures (Q-LIM-296).
+  Unlimited still counts (R-LIM-010); Standard and Technical have the figures of Q-LIM-296.
 - **Applying a preset** replaces the five kind rules' profiles and overrides, the flood figures and the mode; rules of single callers,
   groups and addresses stay. The registration's `preset` reads `custom` once a kind rule or a flood figure differs from its preset's
   ([Q-LIM-312](#q-lim-312--the-preset-a-registration-reads-is-derived-never-stored-as-custom)). An administrator applies one in one
@@ -2028,7 +2028,7 @@ Acceptance criteria:
   2,001 anonymous requests at once are all admitted.
 - Unit (`internal/cluster/kv`, the window a Valkey counts in, no data): the same loops are admitted at one every 12 s and 15 s, and cut at
   one every 10 s.
-- Integration (area `limits`, part of E8's 4 s): migration 00147 writes the two profiles and, for each registration, the Internet kind rules.
+- Integration (area `limits`): migration 00147 writes the two profiles and, for each registration, the Internet kind rules.
 
 ## API
 
@@ -2381,8 +2381,6 @@ The rule that holds every format, built and future, to these figures is part of 
   counted by the dispatcher's writer but neither admitted nor paced.
 - **Upstream exchanges** of a format for a client's request go through the remote engine or the upstream client `Host.Remote()`
   gives it, which counts them (R-LIM-006); a format opens no other outbound connection.
-- `formats.ContractVersion` rose to 6 with this page (a method changed meaning: `Host.Serve`), and every format moved in the same change; it
-  is at 7 since the probes of W-25 ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065, ADR-207).
 - **The contract test**: the format kit ([internal/formats/formattest](../../internal/formats/formattest)) gains a check that runs
   each example of each `Download` route of a format with a `GET` against a host whose admission refuses, and fails unless the
   answer is 429 in the format's shape with nothing of the body written (or 503, for a format that declares it for a rate limit: the ClamAV
@@ -2393,7 +2391,7 @@ The rule that holds every format, built and future, to these figures is part of 
 ### R-LIM-037 · The hook for background downloads
 Priority: **MVP** · Covers: BEYOND-030
 
-W-25 (a probe starts the download in the background) has its trigger, platforms and bounds in
+The download a probe starts in the background has its trigger, platforms and bounds in
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065; this page fixes who pays for a download ahead of a client. The
 caller pays for what it asked (the rule of #95: Quader's own overhead must not drive a client into a limit):
 
@@ -2595,7 +2593,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The figures count `/api/<format>/`, `/files/`, `/v2/`; `/api/v1/` keeps `read`, `write`, `anonymous` (chosen) | The border is the protocol | The owner's figures are about repositories; the UI's management traffic does not spend a download budget; F-155 closed | Two systems of limits, each on its own paths |
+| (a) The figures count `/api/<format>/`, `/files/`, `/v2/`; `/api/v1/` keeps `read`, `write`, `anonymous` (chosen) | The border is the protocol | The owner's figures are about repositories; the UI's management traffic does not spend a download budget | Two systems of limits, each on its own paths |
 | (b) The figures count every request | One system | — | A UI session's page loads spend the download budget; the management classes protect the API's cost per request, which a download profile does not express |
 | (c) The figures count downloads only | Only content | — | Metadata floods and upstream requests through documents stay unbounded |
 
@@ -2727,7 +2725,7 @@ would revisit this if users of bounded remotes meet 429s at expiry often.
 Status: **Decided by the owner (2026-11-19): (a)**, as the development agent had built it.
 
 Context: Q-STOR-12 keeps quota counters in PostgreSQL because a storage quota must survive a Valkey incident. The figures here are
-checked on every protocol request, and the brief of W-26 asks for the cost per request.
+checked on every protocol request, so the cost per request has to be known.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3095,8 +3093,8 @@ export reads the whole scope in one answer (up to 100,000 rows) and has no such 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-R-LIM-034 named the cursor `next`; R-API-010 names the cursor of every list `nextCursor`. **Choice:** `nextCursor` (the general rule);
-R-LIM-034 is corrected. The screens of work package 3 read either.
+The list of R-LIM-034 needs a name for its cursor, `next` or `nextCursor`; R-API-010 names the cursor of every list `nextCursor`. **Choice:** `nextCursor` (the general rule),
+which R-LIM-034 states.
 
 ### Q-LIM-47 · A delete of the limits honours If-Match when sent
 
@@ -3111,9 +3109,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-LIM-48 · The token request's request figures are counted once, after its handler
 
-Status: **Decided by the development agent** — it stands until the owner objects. Revised on 2026-12-26 by
-[Q-LIM-4171](#q-lim-4171--a-token-request-is-taken-for-the-caller-the-token-service-authenticated-and-can-be-refused-there):
-the handler takes the figures and can refuse; until then it only counted them, and the caller's next request met the full window.
+Status: **Decided by the development agent** — it stands until the owner objects. By
+[Q-LIM-4171](#q-lim-4171--a-token-request-is-taken-for-the-caller-the-token-service-authenticated-and-can-be-refused-there)
+the handler takes the figures and can refuse.
 
 **Choice:** Stage 7 checks the block of `/v2/_token` and defers its request windows (`limits.Charge.DeferRequestFigures`); the
 handler's `Retarget` takes them once: for the subject of a valid Quader token, for the address without a credential. A presented
@@ -3202,7 +3200,7 @@ Context: the detail and the explanation name a rule's profile by its key; the pr
 ### Q-LIM-54 · A background download carries the probe's charge to the worker as a ticket
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. How a
-background download is charged is R-LIM-037, decided before W-25 was built.
+background download is charged is R-LIM-037.
 
 Context: R-LIM-037 takes the decision on the probe's request and charges the download's uncached bytes to the probe's budget key at the
 flushes after they were read. The download is a job of the worker ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-361),
@@ -3447,7 +3445,7 @@ owner objects.
 Context: a download beyond the subject's `parallelTransfers` waits up to 10 s for a place (Q-LIM-14), holding its request slot of
 step 4 of the chain (R-ARCH-005). In the capacity test of R-ARCH-027 (`TestNPMPerf`, P-8: 1,000 requests a second of a 50 KiB tarball
 over 20 technical tokens, each with 50 parallel transfers) the waiting downloads held their slots while the replica shed every new
-request; the test passed only because its tokens were given the profile Unlimited (F-163; the nightly of 2026-11-19 answered 1,922
+request; the test passed only because its tokens were given the profile Unlimited (the nightly of 2026-11-19 answered 1,922
 requests 429 `too_many_parallel_transfers`). The slots are the endpoint's: `server.max_in_flight` (4,096) for the default endpoint, a
 further endpoint's own `max_in_flight` (1,024 by default).
 
@@ -3455,7 +3453,7 @@ Found while the capacity test ran without the exemption on 2026-11-20: the 429s 
 to 255 operations, and the flush of a replica that ended more downloads than that in one second failed as a whole: the ended
 downloads' leases stayed in Valkey for their full minute (`limits.parallel.lease`), so after 50 downloads a token got no place for a
 minute, and its waiting downloads could never get one. P-8 answered 1,000 requests 200 and then 27,885 429 (3,072 of them after the
-10 s wait, the rest at once because the waiting share was full). The bound is gone (R-LIM-017: the flush of a thousand ended downloads
+10 s wait, the rest at once because the waiting share was full). There is no such bound (R-LIM-017: the flush of a thousand ended downloads
 is one round trip, `TestR_LIM_017_AFlushOfAThousandEndedDownloadsIsOneRoundTrip`).
 
 | Option | What it means | For | Against |
@@ -3909,7 +3907,7 @@ holds a hundred pushes of an image on four platforms at once" ([api_test.go](../
 Status: **Decided by the owner on 2026-11-26, 10:27** (decision 23): "Option A, default darf aber großzügiger sein als 2, wir bauen hier
 enterprise software für große firmen". The names are the development agent's.
 
-Context: the owner's rule of the same morning (W-31): a download is the logical unit a person asked for, an image with all its parts,
+Context: the owner's rule of the same morning: a download is the logical unit a person asked for, an image with all its parts,
 never a single file. The figure `parallelDownloads` counted every transfer to a client in progress (R-LIM-024): a `docker pull` holds
 three leases at once, an npm install fifteen, a `dotnet restore` one per package. A profile's line "20 parallel" therefore read as twenty
 images at once, which it never was.
@@ -4079,8 +4077,7 @@ the order of the profiles and a finite value keep every figure a bound. The deve
 `quader_limits_decisions_total{outcome="limited"}` shows normal use meeting it, when a format's act costs more than R-LIM-042 says
 (H-2264), or when an installation's egress costs make a day's figure too generous for one caller.
 
-**Applied in the spec:** R-LIM-010, R-LIM-042, the introduction to the decisions; Q-LIM-59 and Q-LIM-294 point here; H-2262 is closed by
-this decision. Code: `BuiltinProfiles` in [model.go](../../internal/limits/model.go), migration
+**Applied in the spec:** R-LIM-010, R-LIM-042, the introduction to the decisions; Q-LIM-59 and Q-LIM-294 point here. Code: `BuiltinProfiles` in [model.go](../../internal/limits/model.go), migration
 [00143_limits_builtin_byte_figures.sql](../../internal/meta/postgres/migrations/00143_limits_builtin_byte_figures.sql). Tests:
 `TestR_LIM_042_TheBuiltInProfilesHoldTheUsesThePagePromises` and `TestR_LIM_042_TheBuiltInProfilesKeepTheirOrder` in
 [builtin_uses_test.go](../../internal/limits/builtin_uses_test.go) (unit, milliseconds, no data).
@@ -4180,7 +4177,7 @@ Context: R-LIM-013 resolves by the single caller, then the caller's groups, then
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The main installation names the applying rule's ID in the check answer and the marking; the Bastion resolves the address and kind rules from the place's table (chosen) | One member and one header; the table in the handshake | The groups never leave the main installation; an anonymous caller costs no request | A changed membership reaches the Bastion's charge with the caller's next answer, within the answer period (H-2284, closed by [Q-BAS-553](bastion.md#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once): the feed drops the answers a changed rule or a joined group concerns) |
+| (a) The main installation names the applying rule's ID in the check answer and the marking; the Bastion resolves the address and kind rules from the place's table (chosen) | One member and one header; the table in the handshake | The groups never leave the main installation; an anonymous caller costs no request | A changed membership reaches the Bastion's charge with the caller's next answer, within the answer period ([Q-BAS-553](bastion.md#q-bas-553--a-rule-created-or-deleted-at-a-bastions-place-and-a-joined-group-stale-the-answers-at-once): the feed drops the answers a changed rule or a joined group concerns) |
 | (b) The handshake carries every rule with its "who", the groups' members included | The Bastion resolves everything | No member in the check | Membership lists of the main installation in a DMZ |
 | (c) The Bastion asks per request | | Always current | A request to the main installation per hit, against Q-BAS-326 |
 
@@ -4257,17 +4254,17 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 was listed for his objection on the working paper ("Seitenaufrufe der GUI bekommen eine eigene Anfrage-Klasse je Adresse … und zählen nie
 als Miss").
 
-Context: W-35 adds pages at the Bastion; a first page view takes 8 to 12 requests (that plan's estimate), behind a corporate NAT many people
+Context: a Bastion serves pages; a first page view takes 8 to 12 requests (an estimate), behind a corporate NAT many people
 share an address, and a page never reaches the main installation.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A class `gui` of the flood protection per address, beside `anonymous` and `authenticated`, never a miss; its bytes counted as documents of the anonymous subject (chosen) | 20 requests a second with a burst of 100 per address until W-35 measures a page | A crawler and the package API do not share a budget; a page view never takes from the ceiling, the slots or the throughput | One more figure pair |
+| (a) A class `gui` of the flood protection per address, beside `anonymous` and `authenticated`, never a miss; its bytes counted as documents of the anonymous subject (chosen) | 20 requests a second with a burst of 100 per address | A crawler and the package API do not share a budget; a page view never takes from the ceiling, the slots or the throughput | One more figure pair |
 | (b) The anonymous class | | Nothing new | A burst of package clients and a reader of pages behind one NAT take from one budget |
 
-**Choice:** (a). **Applied in the spec:** R-LIM-046, [bastion.md](bastion.md) R-BAS-035, R-BAS-093, R-BAS-096. *Built at the Bastion on
-2026-11-26 (W34-E9a):* `guard.Page` with the limiter `bastion.requests_gui` and the configuration's `limits.flood.gui`; no route asks it until
-W-35's pages exist.
+**Choice:** (a). **Applied in the spec:** R-LIM-046, [bastion.md](bastion.md) R-BAS-035, R-BAS-093, R-BAS-096. Code:
+`guard.Page` with the limiter `bastion.requests_gui` and the configuration's `limits.flood.gui`, asked by the web interface's handler
+([gui.go](../../internal/bastion/gui/gui.go)).
 
 ### Q-LIM-308 · A Bastion's usage report is bounded per batch and folds the rest into an overflow row
 
@@ -4379,12 +4376,12 @@ selected from the options below.
 
 Context: R-LIM-037 charged a probe's background download to the probe's caller. #102 counted an OCI first pull of an image of two
 platforms through a remote: the download ahead of the platform the client did not pull cost the caller as much as its own, so R-LIM-042's
-price of a first pull doubled and Anonymous' promised uses no longer held (H-2264). The owner's W-25 bounds the download by the download
+price of a first pull doubled and Anonymous' promised uses no longer held (H-2264). The owner's rule bounds the download by the download
 limits.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The system pays; step 9a of the caller is checked and counts nothing (chosen) | `Charge.AdmitProbe`: a caller or a ceiling without room starts nothing, an admitted download is the system's, recorded at the remote | The caller pays for what it asked; the download limits still bound when it starts (W-25); R-LIM-042's prices hold as written | The download's exchanges count in no ceiling (H-2263) |
+| (a) The system pays; step 9a of the caller is checked and counts nothing (chosen) | `Charge.AdmitProbe`: a caller or a ceiling without room starts nothing, an admitted download is the system's, recorded at the remote | The caller pays for what it asked; the download limits still bound when it starts; R-LIM-042's prices hold as written | The download's exchanges count in no ceiling (H-2263) |
 | (b) The caller pays for its own platform, the system for the others | Split per file | Exact | The background download does not know which platform the client pulls, and races the client's own fetches |
 | (c) Keep the caller's charge, price it in the figures | Raise every profile's byte and upstream figures | Nothing changes in the code | A client is charged for content it never asked for, the rule of #95 |
 
@@ -4393,7 +4390,7 @@ person's. **Applied in the spec:** R-LIM-037, R-LIM-042, H-2263, H-2264; [reposi
 R-REPO-065. Code: `limits.Charge.AdmitProbe`, `formathost.remote.decide`. Tests: `TestR_LIM_037_AProbesBackgroundDownloadIsTheSystems`,
 `TestR_LIM_037_AFirstPullChargesTheCallerItsPlatformAndTheSystemTheOthers`.
 
-*Revised on 2026-12-04 by the owner's answer "b":* (a)'s cost, a download that counts in no ceiling, went to the owner as a question of its
+**The owner's answer of 2026-12-04, "b".** (a)'s cost, a download that counts in no ceiling, went to the owner as a question of its
 own: does a probe's download ahead count in the remote's ceiling of the caller's class? Options: (a) as decided, in no ceiling, and an
 administrator divides the upstream's allowance by the platforms of `oci.platforms`; (b) in the ceiling of the caller's class at the remote,
 not in the caller's own budget: the ceiling counts what the remote spends at the upstream, and the caller still pays only for what it asked; (c) a ceiling of the system's work per remote, a new figure. Recommended (b). **The owner's answer: "b".** The download's every
