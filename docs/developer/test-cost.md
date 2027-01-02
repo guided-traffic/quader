@@ -16724,3 +16724,13 @@ With 25 formats the same: no format is part of a sign-in.
 | Unit, `internal/packages/view` | `TestR_AUTHZ_016_AVirtualTheCallerDoesNotReadStandsForNothingInAFilter`: five places of the view, four names each | microseconds | four repositories in memory | none measurable |
 
 With 25 formats the same: the view reads the filter before any format is asked.
+
+## 1141. What the pages of a package withheld whole add (SRF-WITHHELDNAME-1, 2027-01-02)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/packages/view` | `TestR_CUR_015_ThePagesOfAPackageWithheldWholeHoldNoVersion`: two callers, deciding or not, four names | microseconds | two repositories in memory | none measurable |
+| Integration, `test/integration/npm` | a subtest of `TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined` reads ten addresses as two callers | below 1 s | two tiny versions more | below 1 s, the `npm` area only |
+| Integration, `test/integration/ociremote` | a subtest of `TestR_CUR_015_WhatOnlyAWaitingTagHoldsIsTheDecidersAlone` reads the images of the stored image with and without a cursor | below 1 s | nothing more | below 1 s, the `ociremote` area only |
+
+With 25 formats the same: the package view decides the name before any format is asked.

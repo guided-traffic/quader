@@ -21103,10 +21103,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CUR
 
-216 questions on [spec/remote-curation.md](spec/remote-curation.md).
+217 questions on [spec/remote-curation.md](spec/remote-curation.md).
 
 <details>
-<summary>Q-CUR: 216 questions</summary>
+<summary>Q-CUR: 217 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -21326,6 +21326,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CUR-94100](spec/remote-curation.md#q-cur-94100--a-download-quader-held-back-itself-says-so) | A download Quader held back itself says so | Decided by the development agent on 2027-01-01 | (a) `preempted` and `server_busy` are `internal`, `upstream_pause` is `circuit_open`, each with a sentence of its own | — |
 | [Q-CUR-94110](spec/remote-curation.md#q-cur-94110--a-run-that-waited-for-its-turn-is-no-attempt-and-a-running-one-says-until-when-it-waits) | A run that waited for its turn is no attempt, and a running one says until when it waits | Decided by the development agent on 2027-01-01 | (a) The run waits and its download says until when; a run that ends in such a wait leaves the row waiting, its attempt not counted | — |
 | [Q-CUR-108150](spec/remote-curation.md#q-cur-108150--of-an-image-with-a-request-what-no-delivered-tag-holds-is-withheld) | Of an image with a request, what no delivered tag holds is withheld | Decided by the development agent on 2027-01-01 | (a) Show what a delivered tag holds and withhold the rest, read from the reference tables | — |
+| [Q-CUR-123680](spec/remote-curation.md#q-cur-123680--a-package-withheld-whole-is-answered-like-a-missing-one) | A package withheld whole is answered like a missing one | Decided by the development agent on 2027-01-02 (package SRF-WITHHELDNAME-1) | (a). | — |
 
 </details>
 

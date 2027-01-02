@@ -359,7 +359,7 @@ sequenceDiagram
   | an entry (ask, list) | `examination`, `examined`, `examinationRefused` | `requestView` |
   | the queue | rows and bulks of origin `request`, their counts; a read, retry or cancel answers `404` | `hiddenOrigin`, `rowHidden`, `bulkHidden` |
   | the tab Upstream | the stored versions and verdicts, rows `queued` of origin `request` | `storedOf`, `packageRow` |
-  | the packages API, package page, embedded documents | the versions, and the package while none is delivered (a row filter) | `Scope.withhold` |
+  | the packages API, package page, embedded documents | the versions, and the package while none is delivered (a row filter; the pages of one package's versions by its name, [Q-CUR-123680](../spec/remote-curation.md#q-cur-123680--a-package-withheld-whole-is-answered-like-a-missing-one)) | `Scope.withhold`, `Scope.packageRead` |
   | the search field's suggestions | the same, by the versions' ids | `view.Suggest` (Q-API-632) |
   | the files view, its search, a download through the API, a checksum file | the files, of an image or a model also what no delivered tag holds, and a folder that holds nothing else (its first 200 files are read) | `files.keptFrom` |
   | the findings lists, detail, summary, trend, export, advisory page, version and package reports, the list's and a hit's grades, badges | the findings of a withheld version (of an image, the manifests no delivered tag holds), not listed and not counted | `report.withhold` (R-VULN-019, Q-VULN-374) |

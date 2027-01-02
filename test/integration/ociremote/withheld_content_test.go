@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/ocistub"
 )
@@ -18,7 +19,8 @@ import (
 // platforms with a signature, waits for a decision. The reader who asked sees in the files the manifests and layers 1.35 holds, also the
 // layer 1.36 shares with it, and nothing only 1.36 holds: no manifest, no platform's manifest, no layer, no signature, neither in a
 // listing nor by its path, by a download or in the malware view of the blob (remote-curation.md Q-CUR-283, Q-MAL-178). The decider sees
-// all of it throughout, and the reader after the allow. The stub's corpus: a dozen blobs of at most 8 KiB, one replica. About 3 s.
+// all of it throughout, and the reader after the allow. Once no tag is delivered and the reader asked again, the image's list by content
+// is a missing package's to the reader, behind a cursor too (Q-CUR-123680). The stub's corpus: a dozen blobs of at most 8 KiB, one replica. About 3 s.
 func TestR_CUR_015_WhatOnlyAWaitingTagHoldsIsTheDecidersAlone(t *testing.T) {
 	const only, image = "oci-only", "library/busybox"
 	e := newEnv(t, options{env: []string{"QUADER_JOBS_POLL_INTERVAL=200ms", "QUADER_MALWARE_ENABLED=true"}})
@@ -146,5 +148,33 @@ func TestR_CUR_015_WhatOnlyAWaitingTagHoldsIsTheDecidersAlone(t *testing.T) {
 		}
 		e.st.WaitDelivered(t, rep, e.admin, testenv.DefaultProject+"/"+only, image, "1.36", true)
 		testenv.WaitFor(t, "the allowed tag's files listed", 10*time.Second, func() bool { return slices.Equal(files(t, e.reader), all) })
+	})
+	t.Run("R-CUR-015 the images of an image none of whose tags is delivered are a missing one's to the reader, behind a cursor too", func(t *testing.T) {
+		e := e.at(t)
+		list := "/api/v1/packages/" + view.ID("oci", image) + "/versions?group=content&limit=1"
+		next, _ := e.st.Do(rep, http.MethodGet, list, e.reader, nil).JSON(t)["nextCursor"].(string)
+		if next == "" {
+			t.Fatal("the reader's list of the two allowed images has no second page")
+		}
+		rules, _ := e.st.Do(rep, http.MethodGet, api+"/delivery-rules", e.admin, nil).JSON(t)["items"].([]any)
+		for _, r := range rules {
+			if a := e.st.Do(rep, http.MethodDelete, api+"/delivery-rules/"+r.(map[string]any)["id"].(string), e.admin, nil); a.Status != http.StatusNoContent {
+				t.Fatalf("the rule's deletion: %d %s", a.Status, a.Body)
+			}
+		}
+		for _, tag := range []string{"1.35", "1.36"} {
+			e.st.WaitDelivered(t, rep, e.admin, testenv.DefaultProject+"/"+only, image, tag, false)
+		}
+		if a := e.st.Do(rep, http.MethodPost, api+"/delivery-requests", e.reader, map[string]any{"name": image, "version": "1.35"}); a.Status != http.StatusCreated {
+			t.Fatalf("the ask: %d %s", a.Status, a.Body)
+		}
+		for _, path := range []string{list, list + "&cursor=" + url.QueryEscape(next)} {
+			if a := e.st.Do(rep, http.MethodGet, path, e.reader, nil); a.Status != http.StatusNotFound {
+				t.Errorf("the reader's GET %s: %d %.300s, want the 404 of a missing package", path, a.Status, a.Body)
+			}
+			if a := e.st.Do(rep, http.MethodGet, path, e.admin, nil); a.Status != http.StatusOK {
+				t.Errorf("the decider's GET %s: %d %.300s", path, a.Status, a.Body)
+			}
+		}
 	})
 }

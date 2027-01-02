@@ -3,9 +3,14 @@ package view
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/rowfilter"
 )
 
@@ -58,5 +63,56 @@ func TestR_CUR_015_ThePackageViewWithholdsWhatAnExaminationStored(t *testing.T) 
 	typo.withhold(map[int64]rc.Withheld{1: rc.NewWithheld([]string{"@acme/typo"}, nil, deliver)})
 	if f := typo.readable[1]; f.Allows("@acme/typo", "") || !f.Allows("left-pad", "1.3.0") {
 		t.Error("a pending name the repository holds no delivered version of is not held back as a package, or more is")
+	}
+}
+
+// scopedReader reads the packages of a name prefix, compiled for the statements.
+type scopedReader struct {
+	allReadable
+	prefix string
+}
+
+func (r scopedReader) Shape(qname.Repo) authz.ReadShape { return authz.ReadRows }
+func (r scopedReader) MayRead(_ qname.Repo, pkg, _ string) bool {
+	return strings.HasPrefix(pkg, r.prefix)
+}
+
+func (r scopedReader) CompileRows(qname.Repo) (rowfilter.Repo, bool) {
+	return rowfilter.All().And([]rowfilter.Set{{NameInclude: "^" + r.prefix}}), true
+}
+
+// TestR_CUR_015_ThePagesOfAPackageWithheldWholeHoldNoVersion: the statements that page through the versions of one package (the version
+// list, the order of its page, its images) read nothing of a package withheld whole for a caller who does not decide the remote, and
+// every version for one who does; another package of the same remote, and the name in another repository, are read whole by both. A
+// caller who reads the repository in part is answered alike within that part. Unit, microseconds, no statement runs.
+func TestR_CUR_015_ThePagesOfAPackageWithheldWholeHoldNoVersion(t *testing.T) {
+	topo := NewTopology([]repository.Repository{repoOf("npm-a", repository.Local), repoOf("npm-remote", repository.Remote)})
+	local, remote := idOf(topo, "npm-a"), idOf(topo, "npm-remote")
+	s := &Service{examined: func(_ context.Context, ids []int64) (map[int64]rc.Withheld, error) {
+		out := map[int64]rc.Withheld{}
+		for _, id := range ids {
+			out[id] = rc.NewWithheld([]string{"acme-asked"}, nil, func(string, string) bool { return false })
+		}
+		return out, nil
+	}}
+	for who, rs := range map[string]authz.ReadScope{"whole": allReadable{}, "in part": scopedReader{prefix: "acme-"}} {
+		for _, decides := range []bool{false, true} {
+			sc, err := s.Scope(t.Context(), rs, topo, nil, ScopeRequest{Decides: func(int64) bool { return decides }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct {
+				repo int64
+				name string
+				want bool
+			}{
+				{remote, "acme-asked", decides}, {remote, "acme-kit", true}, {remote, "left-pad", who == "whole"}, {local, "acme-asked", true},
+			} {
+				k := keysetQueryOf(sc, q.PackageViewHoldersRow{RepoID: tc.repo}, tc.name, nil, VersionOrder{})
+				if got := k.whole || len(k.allowed) > 0 || string(k.readable) != "{}"; got != tc.want {
+					t.Errorf("reads %s, decides %v: %s of %s read %v, want %v", who, decides, tc.name, topo.Name(tc.repo), got, tc.want)
+				}
+			}
+		}
 	}
 }

@@ -1634,7 +1634,7 @@ CREATE INDEX remote_delivery_request_askers_principal ON remote_delivery_request
   | an entry (the ask's answer, the list) | `examination` null, `examined` `[]`, `examinationRefused` null in every state; the tab reads "Waiting for a decision" |
   | the queue (R-CUR-012) | rows and bulks of origin `request` neither listed nor counted; one of them read, retried or cancelled answers `404` |
   | the tab **Upstream** (R-CUR-009) | the stored versions and verdicts of a hit and of a lookup leave out what the examination stored; its rows are not `queued` |
-  | the packages API and the package page (R-API-081) | an examined version not listed; a package with no delivered version not found |
+  | the packages API and the package page (R-API-081) | an examined version not listed; a package with no delivered version not found: its page, its versions in every order and behind any cursor, and its images answer the `404` of a name that is not stored ([Q-CUR-123680](#q-cur-123680--a-package-withheld-whole-is-answered-like-a-missing-one)) |
   | the suggestions of the search field (R-API-061) | a package with no delivered version not suggested; another marked by its delivered versions |
   | the files view, its search, a download through the API (R-API-025, R-UI-010) | the examined files, and of an image or a model what no delivered tag holds, not listed and answered `404`; a folder that holds nothing else not listed |
   | the findings lists, their counts, badges and export, a search hit's grade ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-019) | a finding of a withheld version (of an image, of the manifests no delivered tag holds) neither listed nor counted; read alone it answers `404` |
@@ -8052,6 +8052,26 @@ their version. The repository's used bytes count what waits, for every reader:
 [H-3701](../security/remote-curation.md#h-3701--an-asker-learns-of-its-examination-through-what-the-examination-is-not).
 **Applied in the spec:** R-CUR-015; [formats/oci.md](formats/oci.md) R-OCI-038, [formats/ollama.md](formats/ollama.md) R-OLL-016,
 [malware-scanning.md](malware-scanning.md) Q-MAL-178, [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-374.
+
+### Q-CUR-123680 · A package withheld whole is answered like a missing one
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-WITHHELDNAME-1) — selected from the options below; it stands
+until the owner objects.
+
+Context: a package none of whose stored versions is delivered is the deciders' alone while its request waits
+([Q-CUR-283](#q-cur-283--a-requests-examination-tells-only-the-deciders-what-the-upstream-has)). Its page, its versions and its images
+are separate reads, and the last two take a cursor.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Every read of the package answers `404 package_not_found`, whatever its order, filter or cursor (chosen)** | One answer for a name that is withheld and a name that is not stored | An empty page behind a cursor asks once more whether the package has a version the caller sees |
+| (b) An empty list with `200` | No further question | The list of a name that is not stored is a `404`, so the two differ |
+
+**Choice:** (a). `Scope.packageRead` asks the examination of the scope, so one place decides the name for every page of its versions;
+`foundBehind` gives a page behind a cursor the answer of the first page. Who decides the remote sees the package with its versions,
+marked not delivered. **Applied in the spec:** R-CUR-015. Code: [service.go](../../internal/packages/view/service.go),
+[images.go](../../internal/packages/view/images.go). Tests: `TestR_CUR_015_ThePagesOfAPackageWithheldWholeHoldNoVersion`,
+`TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined`, `TestR_CUR_015_WhatOnlyAWaitingTagHoldsIsTheDecidersAlone`.
 
 ## What this does not cover
 

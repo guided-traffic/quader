@@ -75,6 +75,25 @@ func (r *renv) requestsList(rep *testenv.Replica, token, query string) []map[str
 	return page.Items
 }
 
+// versionCursors publishes two versions of a package as alice and returns the escaped cursor behind the first of them, one per sort.
+func (r *renv) versionCursors(rep *testenv.Replica, name string, sorts ...string) []string {
+	r.t.Helper()
+	for _, v := range []string{"1.0.0", "1.1.0"} {
+		r.publishTo(rep, rLocal, r.tokA, pkg{Name: name, Version: v})
+	}
+	id, _ := r.st.Do(rep, http.MethodGet, "/api/v1/packages/lookup?format=npm&name="+name, r.tokA, nil).JSON(r.t)["id"].(string)
+	out := make([]string, len(sorts))
+	for i, sort := range sorts {
+		a := r.st.Do(rep, http.MethodGet, "/api/v1/packages/"+id+"/versions?limit=1&sort="+sort, r.tokA, nil)
+		next, _ := a.JSON(r.t)["nextCursor"].(string)
+		if next == "" {
+			r.t.Fatalf("the versions of %s by %s: %d %s, want a next page", name, sort, a.Status, a.Body)
+		}
+		out[i] = url.QueryEscape(next)
+	}
+	return out
+}
+
 func entryOf(items []map[string]any, id string) map[string]any {
 	for _, it := range items {
 		if it["id"] == id {
@@ -220,11 +239,28 @@ func TestR_CUR_015_ARequestIsExaminedAllowedOrDeclined(t *testing.T) {
 			t.Errorf("alice's entry: %v, want open with no examination", e)
 		}
 		lookup := "/api/v1/packages/lookup?format=npm&name=" + url.QueryEscape(p.Name)
+		var id string
 		testenv.WaitFor(t, "the examined package in lead's packages API", 10*time.Second, func() bool {
-			return r.st.Do(rep, http.MethodGet, lookup, r.tokL, nil).Status == http.StatusOK
+			a := r.st.Do(rep, http.MethodGet, lookup, r.tokL, nil)
+			id, _ = a.JSON(t)["id"].(string)
+			return a.Status == http.StatusOK && id != ""
 		})
 		if a := r.st.Do(rep, http.MethodGet, lookup, r.tokA, nil); a.Status != http.StatusNotFound {
 			t.Errorf("alice's lookup of the examined package: %d %.300s, want 404", a.Status, a.Body)
+		}
+		cursors := r.versionCursors(rep, "two-versions", "-version", "-publishedAt") // of a package alice reads
+		at := "/api/v1/packages/" + id
+		for _, path := range []string{
+			at, at + "/versions", at + "/versions?sort=-publishedAt", at + "/versions?sort=version", at + "/versions?prerelease=false",
+			at + "/versions?limit=1&cursor=" + cursors[0], at + "/versions?limit=1&sort=-publishedAt&cursor=" + cursors[1],
+			at + "/versions/" + examinedVersion, at + "/vulnerabilities", at + "/versions/" + examinedVersion + "/vulnerabilities",
+		} {
+			if a := r.st.Do(rep, http.MethodGet, path, r.tokL, nil); a.Status != http.StatusOK {
+				t.Errorf("lead's GET %s: %d %.300s, want 200", path, a.Status, a.Body)
+			}
+			if a := r.st.Do(rep, http.MethodGet, path, r.tokA, nil); a.Status != http.StatusNotFound {
+				t.Errorf("alice's GET %s: %d %.300s, want the 404 of a missing package", path, a.Status, a.Body)
+			}
 		}
 	})
 	t.Run("R-CUR-015 lead's list shows the entry with alice and a client's refusal", func(t *testing.T) {

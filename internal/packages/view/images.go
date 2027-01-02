@@ -81,13 +81,14 @@ func (s *Service) Images(ctx context.Context, sc Scope, format, name string, f V
 	}
 	w, err := s.newWalk(sc, a, hs, name, withheld, f, only, true, after)
 	if err != nil {
-		return nil, nil, true, err
+		found, err := s.foundBehind(ctx, sc, a, hs, name, withheld, after, true, true, err)
+		return nil, nil, found, err
 	}
 	entries, next, err := s.imageWalk(ctx, w, hs, f, limit)
 	if err != nil {
 		return nil, nil, true, err
 	}
-	if len(entries) == 0 && after == nil && next == nil {
+	if len(entries) == 0 && next == nil {
 		any, err := s.anyVersion(ctx, sc, a, hs, name, withheld)
 		return []VersionSummary{}, nil, any, err
 	}

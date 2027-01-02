@@ -165,7 +165,8 @@ type Scope struct {
 	// path is the question of a file of a version by its path (authz.PathReader.MayReadPath); nil answers no.
 	path func(repo qname.Repo, pkg, version, path string) bool
 	// packageRead says whether the caller may read every version of a package of a repository the statements decide with a compiled
-	// filter without a version expression: the repository's patterns admit the name and the decision point allows the package.
+	// filter without a version expression: the repository's patterns admit the name, no examination withholds the package whole
+	// (Q-CUR-123680), no global claim refuses the name, and the decision point allows the package.
 	packageRead func(repoID int64, name string) bool
 	// through says which virtual repositories put a request for a name to a member (claimed.go); nil leaves none out.
 	through *Through
@@ -286,10 +287,14 @@ type ScopeRequest struct {
 // in.
 func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, virtualReadable []int64, r ScopeRequest) (Scope, error) {
 	sc := Scope{topo: topo, virtualReadable: map[int64]bool{}, wiki: rs.MayReadWiki, readable: rowfilter.Filter{}, uploaders: r.Uploaders}
-	var refused refusedIn
+	var (
+		examined map[int64]rc.Withheld
+		refused  refusedIn
+	)
 	sc.packageRead = func(id int64, name string) bool {
 		key := topo.Name(id)
-		return topo.Admits(id, name) && !refused.holds(id, name) && (rs.Shape(key) == authz.ReadAll || rs.MayRead(key, name, ""))
+		return topo.Admits(id, name) && !examined[id].Package(name) && !refused.holds(id, name) &&
+			(rs.Shape(key) == authz.ReadAll || rs.MayRead(key, name, ""))
 	}
 	if pr, ok := rs.(authz.PathReader); ok {
 		sc.path = pr.MayReadPath
@@ -322,7 +327,8 @@ func (s *Service) Scope(ctx context.Context, rs authz.ReadScope, topo Topology, 
 		}
 	}
 	read := append(append(slices.Clone(sc.whole), sc.compiled...), rowIDs...)
-	examined, err := s.examinedOf(ctx, topo, read, r.Decides)
+	var err error
+	examined, err = s.examinedOf(ctx, topo, read, r.Decides)
 	if err != nil {
 		return Scope{}, err
 	}
@@ -1496,7 +1502,7 @@ func (s *Service) Versions(ctx context.Context, sc Scope, format, name string, f
 	default:
 		page, found, err = s.sortedPage(ctx, sc, pa, format, name, withheld, f, only, o, after, limit)
 	}
-	if err != nil || !found {
+	if found, err = s.foundBehind(ctx, sc, pa, hs, name, withheld, after, len(page) == 0, found, err); err != nil || !found {
 		return nil, found, err
 	}
 	if len(page) == 0 {
@@ -1542,6 +1548,20 @@ func (s *Service) Versions(ctx context.Context, sc Scope, format, name string, f
 		return nil, true, err
 	}
 	return out, true, nil
+}
+
+// foundBehind is found and err of a page behind a cursor: an empty page, and a cursor nobody handed out, answer a package without a
+// version the caller may see as a missing one, as the first page does.
+func (s *Service) foundBehind(ctx context.Context, sc Scope, a Adapter, hs []q.PackageViewHoldersRow, name string, withheld []int64,
+	after []string, empty, found bool, err error,
+) (bool, error) {
+	if behind := IsBadCursor(err) || (err == nil && empty); after == nil || !behind {
+		return found, err
+	}
+	if seen, seenErr := s.anyVersion(ctx, sc, a, hs, name, withheld); seenErr != nil || !seen {
+		return false, seenErr
+	}
+	return found, err
 }
 
 // keyCursor reads the cursor values of the order of publication: the time and the version.
