@@ -1,6 +1,6 @@
 # File transfer: content isolation, hidden existence and the write path
 
-Status: the raw transfer of the generic local class and the items operations of milestone M1 are implemented
+Status: the raw transfer of the generic local class and the items operations are implemented
 ([internal/items](../../internal/items/) stores, [internal/files](../../internal/files/) decides over it,
 [internal/api/rawfiles](../../internal/api/rawfiles/) and [internal/api/edge](../../internal/api/edge/) serve; the developer view is
 [files.md](../developer/files.md) and [items.md](../developer/items.md)). This page describes the mechanisms of `/files/` and of the items operations that have a
@@ -92,11 +92,20 @@ items operations' shared authorization step decides the same coordinate. So a gr
 exposure rule's apply to a tarball as to its package, and a repository's name patterns hide a package under `/files/` as on the
 npm protocol (`TestR_AUTHZ_005_FilesDecideNpmItemsOnTheirPackage`, `TestR_REPO_005_NameExcludeOfAnNpmRepositoryUnderFiles`).
 
-A deploy through `/files/` into a repository whose format has a protocol of its own (every format but generic) is refused with
-`409 conflict`, file or folder alike, after the decision and before the body is read (`FilesSeam.RawDeploy`, Q-ARCH-223): nothing
-reaches such a repository beside its publish, so no raw folder can block the path of a version's tarball and no file can sit where
-no document lists it (`TestR_STOR_007_FilesRefusesRawDeploysIntoFormats` for the order before the body,
-`TestR_STOR_007_NoFormatWithAProtocolOfItsOwnTakesARawDeploy` for every registered format). A delete of such content is a change of every package whose files it removes:
+Nothing reaches a repository of a format with a protocol of its own (every format but generic) beside the format's publish, so no raw
+folder can block the path of a version's tarball and no file can sit where no document lists it. What a deploy through `/files/` does
+there depends on the format:
+
+- **The format takes it as its publish** (`formats.RawDeployer`: npm, PyPI, Maven, Helm, Go, Composer, Conda, CRAN, RubyGems, apk, pub and
+  Hex). The files handler hands the request to the format's handler, which runs the checks of its own upload route: the archive's name
+  and version, the ownership of the name, the immutability, the commit. A path the format does not give the file is refused (400 or
+  422), except by PyPI, which stores a distribution at its canonical path whatever the request names. A folder is refused too.
+- **Every other format** refuses it with `409 conflict`, after the decision and before the body is read (`FilesSeam.RawDeploy`,
+  Q-ARCH-223; `TestR_STOR_007_FilesRefusesRawDeploysIntoFormats` for the order before the body), file or folder alike, and names the
+  format's protocol address. A deploy by checksum and a file on the UI's content route are refused the same way in the formats of the
+  first group too (`TestR_STOR_007_NoFormatWithAProtocolOfItsOwnTakesARawDeploy` for every registered format).
+
+A delete of such content is a change of every package whose files it removes:
 the generic layer hands the removed files to `FilesSeam.CheckRemoval` in the transaction that removes them or queues their job, and
 the package ownership of R-AUTHZ-018 is asked for each package under its row lock; one refusal refuses the whole delete
 (Q-AUTHZ-161, see [permissions.md](permissions.md)).
@@ -463,8 +472,7 @@ many addresses.
 
 ### H-156 · A repository without a storage quota bounds a holder of deploy only by the size limits
 
-Component: admission of a deploy (R-STOR-004, R-STOR-029). Subject: the storage a principal with `deploy` can consume. Narrowed on
-2026-12-06 (#68): a repository's quota (`storage.quota`, set by the project's Owner) and its project's (set by an instance administrator)
+Component: admission of a deploy (R-STOR-004, R-STOR-029). Subject: the storage a principal with `deploy` can consume. Narrowed: a repository's quota (`storage.quota`, set by the project's Owner) and its project's (set by an instance administrator)
 refuse an upload with `507` before its body is read, in every format. What stays live: a quota is opt-in and none is set by default, so a
 repository and a project without one are bounded by `storage.upload.max_size` (and the repository's `storage.maxUploadSize`), by
 the spool budget of the replica and by nothing else; a body of unknown length (chunked, an upload session) is refused only once the quota
@@ -517,7 +525,7 @@ to it, whose stated dependencies differ from those in the archive; the target th
 ### H-3508 · A deleted file stays stored until the trash can's retention passed
 
 Component: the trash can (storage.md R-STOR-022). Subject: a file deleted because it must not be kept, such as a pushed
-credential or a file pulled for legal reasons. Live from M8-P1 in every local repository while the trash can is on (the default, 14 days):
+credential or a file pulled for legal reasons. Live in every local repository while the trash can is on (the default, 14 days):
 the delete hides the file from every read at once, but its row, its blob and its copies in the object store and in the backups stay until
 a collection run purges it after `retentionDays`, and `storage.gc.grace_period` after that the blob. A holder of `delete` or `manage` on
 the path removes the entry at once (`DELETE /api/v1/trash-can/items`, R-STOR-023), which queues its blob for the collection; that is a
