@@ -16009,3 +16009,14 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Integration, `rpmvirtual` | two requests in a subtest that is there | under 0.1 s | none | none measurable |
 
 With 25 formats the same: the version of a path without a list is RPM's.
+
+## 1083. What a version published after the feed was read adds (SRF-V2FRESHPIN-1, 2027-01-02)
+
+Measured on the first development machine (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/nuget` | `TestR_NUGET_045_AVersionTheHeldFeedDoesNotNameIsAskedOfTheUpstream`: two ways to ask, narrowed and not, the feed held and not | 0.02 s | the feed of three pages of section 1070 | none measurable |
+| Integration, `nuget` | six requests more in `TestR_NUGET_045_ARemoteOfAV2Upstream` | below 0.1 s | one tiny entry | none measurable |
+
+With 25 formats the same: the feed is NuGet's.

@@ -27,7 +27,8 @@ import (
 // and is stored once with the bytes the entry's SHA-512 names, served again through the v2 address; a package whose entry announces
 // another SHA-512 is refused with 502 and nothing is stored (Q-NUGET-224). A v2 search is passed through to the upstream's
 // Search(), one upstream request for a page the upstream answers whole and two for one past its cap of 40. A held version the
-// upstream withdraws is marked as no longer offered once the five pages are read again (R-REPO-079). One replica, about 500 entries
+// upstream withdraws is marked as no longer offered once the five pages are read again (R-REPO-079). A version published after that read
+// answers at once, and it and one nobody has cost the upstream one request each, however often they are asked (Q-NUGET-66240). One replica, about 500 entries
 // and two packages of a few hundred bytes; a few seconds.
 func TestR_NUGET_045_ARemoteOfAV2Upstream(t *testing.T) {
 	e := newRemoteEnv(t, remoteOptions{V2: true})
@@ -140,6 +141,22 @@ func TestR_NUGET_045_ARemoteOfAV2Upstream(t *testing.T) {
 	}
 	if gone("1.0.0") != 1 {
 		t.Errorf("the withdrawn held version is not marked as no longer offered")
+	}
+
+	// The feed is held within its period: a version it does not name is asked of the upstream once, the entry or its 404 kept.
+	if err := e.stub.Publish(nugetstub.ManyVersionsID, "1.200.0", nil); err != nil {
+		t.Fatal(err)
+	}
+	e.stub.Reset()
+	for version, want := range map[string]int{"1.200.0": 200, "9.9.9": 404} {
+		for range 3 {
+			if a := e.get(rep, rRemote, "v2/Packages(Id='"+nugetstub.ManyVersionsID+"',Version='"+version+"')"); a.Status != want {
+				t.Errorf("%s, which the held feed does not name: %d %.300s, want %d", version, a.Status, a.Body, want)
+			}
+		}
+	}
+	if c := e.stub.Counts(); c.V2Entries(id) != 2 || c.V2Feeds(id) != 0 {
+		t.Errorf("two versions the held feed does not name cost the upstream more than an entry each: %s", c.Summary())
 	}
 }
 

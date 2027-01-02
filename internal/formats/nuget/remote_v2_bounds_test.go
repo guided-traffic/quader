@@ -295,6 +295,72 @@ func TestR_NUGET_045_AFilterThatFixesOneVersionAsksForItsEntry(t *testing.T) {
 	}
 }
 
+// TestR_NUGET_045_AVersionTheHeldFeedDoesNotNameIsAskedOfTheUpstream: the upstream publishes a version after the remote read the ID's feed.
+// Two questions about it in a row have the same answer, that version, by Packages(Id,Version) and by a $filter, where delivery rules narrow
+// the ID and where nothing does, whether the whole feed was held before or is read by the first question; the upstream is asked for the
+// entry once. The digest of its package is the entry's. While the entry cannot be asked, the held feed's word stands: a version it does not
+// name is missing, and one the remote stores answers.
+func TestR_NUGET_045_AVersionTheHeldFeedDoesNotNameIsAskedOfTheUpstream(t *testing.T) {
+	const entry = "2.1.0.entry.xml"
+	sum := sha512.Sum512([]byte("the package 2.1.0"))
+	hash := map[string][]byte{"2.1.0": sum[:]}
+	roads := map[string]func(t *testing.T, h *formattest.Host) *formattest.Response{
+		"Packages(Id,Version)": func(t *testing.T, h *formattest.Host) *formattest.Response {
+			t.Helper()
+			return get(t, h, http.MethodGet, "v2/Packages(Id='Acme.Widgets',Version='2.1.0')")
+		},
+		"a $filter": func(t *testing.T, h *formattest.Host) *formattest.Response {
+			t.Helper()
+			return get(t, h, http.MethodGet, "v2/FindPackagesById()?id='Acme.Widgets'&$filter="+url.QueryEscape("Version eq '2.1.0'"))
+		},
+	}
+	narrowings := map[string][]rules.Rule{"nothing narrows": nil, "delivery rules": {blockVersion("acme.widgets", "2.0.0")}}
+	for narrowing, blocked := range narrowings {
+		for road, ask := range roads {
+			for _, held := range []bool{true, false} {
+				t.Run(fmt.Sprintf("%s, %s, the feed held: %t", narrowing, road, held), func(t *testing.T) {
+					h, r := longFeedHost(t, blocked...)
+					if held {
+						v2Query(t, h, "v2/FindPackagesById()", "id='Acme.Widgets'")
+					}
+					r.asked = nil
+					r.Docs[V2EntryPath("acme.widgets", "2.1.0")] = v2EntryDoc("Acme.Widgets", "2.1.0", hash, true, false)
+					for n := range 2 {
+						a := ask(t, h)
+						if a.Code != http.StatusOK {
+							t.Fatalf("question %d: %d %s", n+1, a.Code, a.Body.String())
+						}
+						if got := readV2(t, a.Body.Bytes()).entries; len(got) != 1 || got[0]["Version"] != "2.1.0" {
+							t.Errorf("question %d: %v, want 2.1.0", n+1, got)
+						}
+					}
+					if got := strings.Count(strings.Join(r.asked, " "), entry); got != 1 {
+						t.Errorf("asked the upstream %q, want the entry once", r.asked)
+					}
+				})
+			}
+		}
+	}
+
+	h, r := longFeedHost(t)
+	v2Query(t, h, "v2/FindPackagesById()", "id='Acme.Widgets'")
+	r.Docs[V2EntryPath("acme.widgets", "2.1.0")] = v2EntryDoc("Acme.Widgets", "2.1.0", hash, true, false)
+	if got, err := announced(t, h, "2.1.0"); err != nil || !slices.Equal(got, sum[:]) {
+		t.Errorf("announced %x, %v, want the entry's digest", got, err)
+	}
+	for stored, want := range map[bool]int{false: http.StatusNotFound, true: http.StatusOK} {
+		h, r, st, _ := entryCase(t)
+		if stored {
+			seedV2(t, h, st, v2Version{id: "Acme.Widgets", version: "2.1.0"})
+		}
+		v2Query(t, h, "v2/FindPackagesById()", "id='Acme.Widgets'")
+		r.Refused[V2EntryPath("acme.widgets", "2.1.0")] = errs.E(errs.Unavailable, errs.CodeUpstreamRateLimited, "Too many requests.")
+		if a := roads["Packages(Id,Version)"](t, h); a.Code != want {
+			t.Errorf("while the upstream limits requests, stored %t: %d %s, want %d", stored, a.Code, a.Body.String(), want)
+		}
+	}
+}
+
 // TestR_NUGET_041_OneVersionHasTheLatestFlagsTheListGivesIt: where an endpoint's exposure or the delivery rules narrow the ID's versions, the
 // entry of one version states the latest flags over the versions the request may see, as the list does, by Packages(Id,Version) and by a
 // $filter that fixes the version alike: its tags stay whole, and a version the feed does not name yet is answered. A version the upstream

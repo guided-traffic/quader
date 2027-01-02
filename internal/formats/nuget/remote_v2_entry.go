@@ -16,9 +16,10 @@ import (
 // A question about one version of a remote whose upstream speaks NuGet v2 (R-NUGET-045, Q-NUGET-66240): Packages(Id,Version), and the
 // SHA-512 of a package to fetch. It costs the upstream one request, whatever number of pages the ID's feed has.
 //
-//	pages held and fresh ──name it with the tags whole, or are the whole feed──► the answer, no request
+//	a page held and fresh names it with the tags whole ──► the answer, no request
 //	        └─► {id}/.v2/{version}.entry.xml ──► the answer
 //	                ├─any failure, and a fresh page names it with its tags shortened─► that page's entry
+//	                ├─any failure, and the whole feed is held and fresh─► no such version
 //	                └─no such entry, no such function─► the feed, page by page (v2Reader.feed)
 
 const v2EntrySuffix = ".entry.xml"
@@ -105,12 +106,10 @@ func entryOn(page *remote.V2Page, lowerID, ver string, b *remote.Budget) *v2Entr
 // has no such entry or no such function is followed by the feed; a rate limit, a refused credential or a failure of the server is not,
 // since the feed would meet the same upstream with more requests. A page held past its period answers then, within cache.maxStaleSeconds,
 // as every stale document does (R-REPO-029). With whole the answer is shown as the one version asked for: a page that shortened its tags
-// answers only where the upstream's entry cannot be had (Q-NUGET-81120).
+// answers only where the upstream's entry cannot be had (Q-NUGET-81120). A version the whole held feed does not name may be published
+// since: its entry is asked too, whose answer or 404 the remote keeps for its period, and where it cannot be had the held feed's word stands.
 func (r *v2Reader) entryFor(ctx context.Context, ver string, whole bool) (*v2Entry, error) {
 	held, doc, none := r.heldEntry(ctx, ver)
-	if none {
-		return nil, nil
-	}
 	current := held != nil && doc.Current()
 	if current && (!whole || !held.shortened) {
 		return held, nil
@@ -120,7 +119,7 @@ func (r *v2Reader) entryFor(ctx context.Context, ver string, whole bool) (*v2Ent
 		held.release()
 		return e, nil
 	}
-	if current {
+	if current || none {
 		return held, nil
 	}
 	if noV2Entry(err) {

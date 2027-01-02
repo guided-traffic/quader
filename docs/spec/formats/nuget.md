@@ -3646,7 +3646,9 @@ is not stored is answered as the upstream's failure.
   `FindPackagesById()` that names the ID and one version with `eq`) is answered from a page the
   remote holds within its period, else from the upstream's own entry of that version, `Packages(Id='<id>',Version='<version>')`, one
   request of at most 2 MiB. It is stored as `{lower_id}/.v2/<version>.entry.xml` with the periods of a page, and lists no versions for the
-  gone rule. An upstream that has no such entry is read by its feed; one that limits requests, refuses the credential or fails is not. The
+  gone rule. An upstream that has no such entry is read by its feed; one that limits requests, refuses the credential or fails is not. A
+  version the whole held feed does not name is asked by its entry too, so one published since answers at once; the entry or its 404 is kept
+  for its period, and where the entry cannot be had, the held feed's word stands. The
   two latest flags of such an answer are the upstream's, neither for a version only the remote still stores; where an exposure or the
   delivery rules narrow the ID's versions and the upstream states a flag as false, the flags are decided over the feed, as a list's are
   ([Q-NUGET-66240](#q-nuget-66240--one-version-of-a-v2-upstream-is-read-from-its-own-entry-the-feed-only-where-there-is-none)).
@@ -3751,7 +3753,8 @@ Acceptance criteria:
   the upstream serves and is admitted for one it does not (`TestR_NUGET_045_AV2UpstreamShadowsAFirstPush`, built); a v2
   `FindPackagesById` of 200 versions from the pages the v3 routes read, a v2 search passed through counting one upstream request and
   one past the stub's cap of 40 counting two, a held version the upstream withdraws marked as no longer offered once the five
-  pages are read again (`TestR_NUGET_045_ARemoteOfAV2Upstream`, built); a v2 read of a v3 upstream's ID, its
+  pages are read again, and a version published since and one nobody has, each asked of the upstream once
+  (`TestR_NUGET_045_ARemoteOfAV2Upstream`, built); a v2 read of a v3 upstream's ID, its
   package through the v2 address and a v2 search from what the remote holds, asking no v3 search
   (`TestR_NUGET_045_TheV2FeedOfARemoteOfAV3Upstream`, built).
 - Unit (`nuget`, `nuget/odata`, milliseconds, in-memory upstream, documents of a few KiB): an ID through the v2 feed of a remote of a v2
@@ -3759,7 +3762,8 @@ Acceptance criteria:
   `$filter` (`TestR_NUGET_045_AnIDThroughTheV2FeedOfARemoteOfAV2Upstream`); what one version asks of the upstream with the page held and
   not held, and after each kind of refusal (`TestR_NUGET_045_AFetchOfOnePackageAsksForItsEntryAlone`,
   `TestR_NUGET_045_APageHeldPastItsPeriodAnswersWhileTheUpstreamFails`), its answer with the upstream's flags and a hidden version asked
-  of nobody (`TestR_NUGET_045_OneVersionThroughTheV2FeedIsTheUpstreamsEntry`), the address and the fill of an entry
+  of nobody (`TestR_NUGET_045_OneVersionThroughTheV2FeedIsTheUpstreamsEntry`), a version published after the feed was read
+  (`TestR_NUGET_045_AVersionTheHeldFeedDoesNotNameIsAskedOfTheUpstream`), the address and the fill of an entry
   (`TestR_NUGET_045_AFetchedEntryIsTheOneAskedFor`); an ID of a remote of a v3 upstream
   (`TestR_NUGET_045_AnIDThroughTheV2FeedOfARemoteOfAV3Upstream`); the search passed through with the paging hidden
   (`TestR_NUGET_045_AV2SearchOfARemoteIsPassedThroughWithItsPagingHidden`), the entries the caller may not see kept away and a withheld
@@ -9247,6 +9251,13 @@ nobody. A virtual repository's merge reads its members' feeds (R-NUGET-047).
 upstream states as false is decided over the feed, of the versions the request may see (R-NUGET-041). Such a question costs the feed
 beside the entry, and fails where the feed cannot be read; one about a version the upstream states as the latest by both flags costs the
 entry alone. Test: `TestR_NUGET_041_OneVersionHasTheLatestFlagsTheListGivesIt` (unit).
+
+*Amended on 2027-01-02 (SRF-V2FRESHPIN-1):* a version that no page of a feed held whole and within its period names is asked of the upstream
+by its entry, since it may be published after the feed was read. The entry is kept for `cache.metadataTtlSeconds` and its `404` for
+`cache.notFoundTtlSeconds` (R-REPO-028), so a version nobody has costs one request a period, and the feed is not read again for it. Where the
+entry cannot be had (a rate limit, a failure, a caller who may not fill), the answer is the held feed's: no such version, or the one the
+remote stores. Tests: `TestR_NUGET_045_AVersionTheHeldFeedDoesNotNameIsAskedOfTheUpstream` (unit),
+`TestR_NUGET_045_ARemoteOfAV2Upstream` (integration).
 
 **Applied in the spec:** R-NUGET-045.
 

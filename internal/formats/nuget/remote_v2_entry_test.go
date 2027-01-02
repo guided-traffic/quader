@@ -192,7 +192,8 @@ func TestR_NUGET_045_APageHeldPastItsPeriodAnswersWhileTheUpstreamFails(t *testi
 
 // TestR_NUGET_045_OneVersionThroughTheV2FeedIsTheUpstreamsEntry: Packages(Id,Version) of a remote of a v2 upstream is answered from the
 // upstream's entry of the version, one request, with the latest flags the upstream states; a version the remote stores and the upstream
-// has no entry of states neither; a version the whole held feed does not name is 404 without a request.
+// has no entry of states neither; a version neither the whole held feed nor the upstream names is 404 after
+// the question for its entry alone.
 func TestR_NUGET_045_OneVersionThroughTheV2FeedIsTheUpstreamsEntry(t *testing.T) {
 	ask := func(t *testing.T, h *formattest.Host, version string) (*formattest.Response, map[string]string) {
 		t.Helper()
@@ -240,8 +241,8 @@ func TestR_NUGET_045_OneVersionThroughTheV2FeedIsTheUpstreamsEntry(t *testing.T)
 		for n := range 3 {
 			r.held[V2PagePath("acme.widgets", n)] = true
 		}
-		if a, _ := ask(t, h, "9.9.9"); a.Code != http.StatusNotFound || len(r.asked) != 0 {
-			t.Errorf("9.9.9: %d, asked %q, want 404 and nothing", a.Code, r.asked)
+		if a, _ := ask(t, h, "9.9.9"); a.Code != http.StatusNotFound || strings.Join(r.asked, " ") != "9.9.9.entry.xml" {
+			t.Errorf("9.9.9: %d, asked %q, want 404 and its entry alone", a.Code, r.asked)
 		}
 	})
 	t.Run("a version the endpoint hides", func(t *testing.T) {
