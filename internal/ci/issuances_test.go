@@ -24,7 +24,10 @@ func TestR_CI_019_AProjectsRecordShowsItsOwnMappingsOnly(t *testing.T) {
 		RequestedScope:     "read:npm-internal deploy:npm-web", GrantedScope: "read:npm-internal deploy:npm-web read:npm-acme",
 		JTI: "jti-1", ActorID: "7", ActorLogin: "alice", ClientIP: "192.0.2.7", UserAgent: "curl/8",
 		Claims: map[string]any{"project_id": "4711", "job_id": "77", "ref": "main", "user_id": "7", "user_login": "alice", "jti": "jti-1", "runner_id": 3.0},
-	}, ProjectTier("web"))
+	}, ProjectTier("web"), claims.Roles{
+		RepositoryID: claims.ClaimRef{"project_id"}, JobID: claims.ClaimRef{"job_id"}, Ref: claims.ClaimRef{"ref"},
+		ActorID: claims.ClaimRef{"user_id"}, ActorLogin: claims.ClaimRef{"user_login"}, Extra: []string{"runner_id"},
+	})
 	if !slices.Equal(is.MappingNames, []string{"web-publish"}) || !slices.Equal(is.MappingIDs, []string{"m2"}) ||
 		len(is.Grants.Contributions) != 1 || is.Grants.Mappings[0] != "ci:gitlab-main/web-publish" || is.Grants.RepositoryID != "4711" {
 		t.Fatalf("narrowed %+v", is)
@@ -166,7 +169,7 @@ func TestR_CI_024_ARecordNamesItsClaimGroupsUserAndAccounts(t *testing.T) {
 	if want := []IssuancePrincipal{{ID: "sa-1", Name: "deployer"}, {ID: "sa-gone"}}; !slices.Equal(is.Derived.ServiceAccounts, want) {
 		t.Errorf("service accounts %+v", is.Derived.ServiceAccounts)
 	}
-	web := onlyProject(Issuance{Grants: f, Derived: derivedOf(f)}, ProjectTier("web"))
+	web := onlyProject(Issuance{Grants: f, Derived: derivedOf(f)}, ProjectTier("web"), claims.Roles{})
 	if !web.Derived.TriggeringUserBound || web.Derived.TriggeringUser != nil || web.Derived.ServiceAccounts != nil {
 		t.Errorf("the project's view %+v", web.Derived)
 	}

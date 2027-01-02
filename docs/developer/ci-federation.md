@@ -505,7 +505,7 @@ and the events of a revocation), [Q-CI-39](../spec/ci-federation.md#q-ci-39--a-r
 | [authz/index.go](../../internal/authz/index.go), [decide.go](../../internal/authz/decide.go), [visible.go](../../internal/authz/visible.go) | `Index.groupNames` (a group's name for a claim's display), `grant.project`; `evalState.isCI` and `ci`; the CI branch of `allowedAction` and `readShape` |
 | [auth/token/cit.go](../../internal/auth/token/cit.go) | `IssueCITx`, `checkCIT`, `decodeCIContext` (with `claims.DecodeFrozen`), `RecordCIRevoked` (at most 1,000 IDs per event, the journal entry), `recordCIRevoked` (called by `revokeTree`: causes `single` and `self`) |
 | [ci/revoke.go](../../internal/ci/revoke.go) | `TokenRevoker`: `RevokeMappingTx` (ends the mapping's contribution in every token that carries it, revokes a token left without another live one, passes an ended owner's token on, Q-CI-70), `RevokeIssuerTx`, `RevokeMatching` (422 without `issuer` or a filter, 404 for an unknown issuer) |
-| [ci/issuances.go](../../internal/ci/issuances.go) | `IssuanceStore`: `List`, `ListForProject` (found through the bundle's contributions, shown with the project's mappings only and without the scope strings, the person and the client, `onlyProject`, Q-CI-52), `Get` with the usage summary, `CleanupReplay` (waits for `config.CIMaxClockSkewSeconds` past `exp`, not the issuer's own skew, Q-CI-250), `RetainIssuances` (single-statement batches of 1,000), `ActiveTokens`, `IssuanceSortKey` |
+| [ci/issuances.go](../../internal/ci/issuances.go) | `IssuanceStore`: `List`, `ListForProject` (found through the bundle's contributions, shown with the project's mappings only and without the scope strings, the person and the client, `onlyProject`, Q-CI-52; its claims by `Roles.ProjectView` of the issuer's profile, Q-CI-37750), `Get` with the usage summary, `CleanupReplay` (waits for `config.CIMaxClockSkewSeconds` past `exp`, not the issuer's own skew, Q-CI-250), `RetainIssuances` (single-statement batches of 1,000), `ActiveTokens`, `IssuanceSortKey` |
 | [ci_issuances_api.go](../../internal/api/v1/ci_issuances_api.go), [ci_project_api.go](../../internal/api/v1/ci_project_api.go) | the three issuance operations and `listProjectCiIssuances`; `issuanceBody` renders `state` and `active` from the database's value |
 | [queries/ci_issuances.sql](../../internal/meta/postgres/queries/ci_issuances.sql) | the statements above; `OwnershipOwners` of [ownership.sql](../../internal/meta/postgres/queries/ownership.sql) joins the issuer's name |
 | [app/wire_ci.go](../../internal/app/wire_ci.go), [migrate_declared.go](../../internal/app/migrate_declared.go) | the revoker and the issuance service replace their stubs, also in `quader migrate`; `App.CIRevoker`, `App.CITokenIssuer` for the integration tests |
@@ -643,7 +643,7 @@ token issued before the restore contributes through a restored mapping.
 
 The profiles of R-CI-031 to R-CI-034: GitHub Actions and Bitbucket Pipelines as named kinds, every other CI system a `generic`
 issuer with a recipe, the normalised identity, the write rule of R-CI-032, and the removal of the withdrawn job-token code
-(R-CI-022). A further CI system is one profile, one fixture and its case in the fixture test; no code path.
+(R-CI-022). A further CI system is one profile, one fixture and its case in the fixture test; no code path. A claim beside its roles' goes into `Job` when it names the job (a project sees it, Q-CI-37750), into `Extra` when it names the runner.
 
 ```mermaid
 flowchart LR

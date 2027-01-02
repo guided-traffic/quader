@@ -18465,7 +18465,7 @@ export interface components {
             actorId?: string | null;
             actorLogin?: string | null;
             workflow?: string | null;
-            /** @description The allowlisted claim snapshot. */
+            /** @description The allowlisted claim snapshot; in a project's list the claims that name the job (Q-CI-37750). */
             claims: {
                 [key: string]: unknown;
             };
@@ -18836,6 +18836,9 @@ export interface components {
                 /** @description Values of the event claim whose job runs code a fork may control under the base's identity (`pull_request_target`); a token with one gets no token (R-CI-012). */
                 forkEvents?: string[];
                 mutable?: string[];
+                /** @description Further claims that name the job or its code; an issuance record keeps them and a project sees them (R-CI-020). */
+                job?: string[];
+                /** @description Further claims about the runner; an issuance record keeps them for the administrator alone (R-CI-020). */
                 extra?: string[];
             };
             pinClaims: string[];

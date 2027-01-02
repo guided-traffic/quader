@@ -42232,7 +42232,7 @@ components:
         actorId: {type: [string, "null"]}
         actorLogin: {type: [string, "null"]}
         workflow: {type: [string, "null"]}
-        claims: {type: object, additionalProperties: true, description: The allowlisted claim snapshot.}
+        claims: {type: object, additionalProperties: true, description: The allowlisted claim snapshot; in a project's list the claims that name the job (Q-CI-37750).}
         grants: {type: object, additionalProperties: true, description: "The frozen use-time bundle (version 6): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and what it derived from the job's subject (R-CI-024)."}
         groups:
           type: array
@@ -42597,7 +42597,8 @@ components:
             fork: {type: array, items: {type: string}, description: "Claims that name a project; two that differ mark a fork's pipeline, which gets no token (R-CI-012)."}
             forkEvents: {type: array, items: {type: string}, description: "Values of the event claim whose job runs code a fork may control under the base's identity (`pull_request_target`); a token with one gets no token (R-CI-012)."}
             mutable: {type: array, items: {type: string}}
-            extra: {type: array, items: {type: string}}
+            job: {type: array, items: {type: string}, description: "Further claims that name the job or its code; an issuance record keeps them and a project sees them (R-CI-020)."}
+            extra: {type: array, items: {type: string}, description: "Further claims about the runner; an issuance record keeps them for the administrator alone (R-CI-020)."}
         pinClaims: {type: array, items: {type: string}}
         requiredClaims: {type: array, items: {type: string}}
         singleUseSubjectTokens: {type: boolean}

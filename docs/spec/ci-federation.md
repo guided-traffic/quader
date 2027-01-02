@@ -2095,8 +2095,8 @@ project manages the mappings of its project's tier through the project routes, w
 enabled ones available to projects, and a create, a replace or a dry run on another answers 422 `issuer_not_available` (R-CI-035);
 a mapping kept on an issuer withdrawn from projects reads `suspended: true`. The record of that list
 shows the project's mappings only: the names, IDs and contributions of the other tiers are left out, and so are `grantedScope` and
-`requestedScope` (they list every tier's items), `jti`, `userId`, `userLogin`, `clientIp`, `userAgent` and the claims `user_id`,
-`user_login`, `jti`, `runner_id` and `runner_environment` of the snapshot; the job's identity, the times and the state stay (Q-CI-52).
+`requestedScope` (they list every tier's items), `jti`, `userId`, `userLogin`, `clientIp` and `userAgent`. Of the claim snapshot stay the
+claims that name the job, by the roles of the issuer's profile ([Q-CI-37750](#q-ci-37750--a-project-sees-the-claims-that-name-the-job-by-the-roles-of-the-ci-system)); the job's identity, the times and the state stay (Q-CI-52).
 The step admits the holder of the capability or a Maintainer or Owner of the path's project (`projectRole: maintainer`, in force for
 the credential: an Owner through a token without `admin: true` counts as a Maintainer); a project the caller is no member of answers 404,
 a Developer or a Reader 403 ([api-and-ui.md](api-and-ui.md) R-API-008). The bounds of a project mapping, on top of every rule of R-CI-010
@@ -2234,7 +2234,7 @@ token and what that token did.
   R-CI-031 (`repository_id`, `run_id`, `job_id`, `sha`, `ref`, …). The request carries no free-form run metadata that a caller
   could set, which replaces the purpose of CIOIDC-023 with values that can be trusted.
 - The issuance record stores an allowlisted claim snapshot: the registered claims (`iss`, `aud`, `exp`, `iat`, `nbf`, `jti`,
-  `sub`), every claim a role of the profile reads, its fork claims and its extra list; GitLab's `user_email` and
+  `sub`), every claim a role of the profile reads, its fork claims and its lists of further claims (`Job`, which a project sees too, and `Extra`, the runner's); GitLab's `user_email` and
   `user_identities` are in none of them.
 
 **Data model**
@@ -5588,8 +5588,8 @@ For the project view of a record the options were: (d) keep the scope strings an
 the expiry because it went with its mapping, and has no `revokedAt`. A project administrator's view of a record keeps the
 mappings, the contributions and the identity of the job its mapping matched (GitLab project, pipeline, job,
 ref, sha, environment, pipeline source, the times and the state), and leaves out `grantedScope`, `requestedScope`, `jti`,
-`userId`, `userLogin`, `clientIp`, `userAgent` and, from the claim snapshot, `user_id`, `user_login`, `jti`, `runner_id` and
-`runner_environment`. `grantedScope` stays a required string of the representation (a nullable member would break the clients of the released contract) and is empty in that view; `requestedScope` is absent as it is for a record without one.
+`userId`, `userLogin`, `clientIp`, `userAgent` and, from the claim snapshot, every claim that does not name the job (which ones stay:
+[Q-CI-37750](#q-ci-37750--a-project-sees-the-claims-that-name-the-job-by-the-roles-of-the-ci-system)). `grantedScope` stays a required string of the representation (a nullable member would break the clients of the released contract) and is empty in that view; `requestedScope` is absent as it is for a record without one.
 
 **Rationale:** the filter and the column read the same computed value, so they cannot disagree again. The scope strings are the
 result of the evaluation over every contributing tier and carry no per-tier part to rebuild (the read-only bound of derived grants and the intersection with the
@@ -7276,6 +7276,36 @@ sends or too high for the event. 256 repository IDs of 1,024 letters beside 256 
 
 **Applied in the spec:** R-CI-023. Code: `delegationBytes` of [delegations.go](../../internal/ci/delegations.go). Test:
 `TestR_CI_023_TheListsOfADelegationFitItsAuditEvent`.
+
+### Q-CI-37750 · A project sees the claims that name the job, by the roles of the CI system
+
+Status: **Decided by the development agent** on 2027-01-02 (SRF-ISSUANCEVIEW-1) — selected from the options below; it stands until the
+owner objects. **Built.** R-CI-019, R-CI-020. Q-CI-52 stands: who ran a job and on what is the system administrators' business.
+
+Context: each CI system names the claims of its tokens its own way, and some nest them. The record keeps an allowlisted snapshot (R-CI-020).
+
+| Option | For | Against |
+|---|---|---|
+| (a) The view keeps the registered claims without `jti` and the claims the issuer's profile says name the job: its roles but the actor's, the fork claims, and the list `Job`; of a nested claim the members a role reads (chosen) | One rule for every CI system; a claim nobody has named is left out | A profile says of each further claim which list it is in |
+| (b) A list of names the view leaves out | One list | It has to know every system's names |
+
+**Choice:** (a). An issuer whose profile is unknown shows the registered claims alone. The administrator's record and the audit log keep the
+whole snapshot.
+
+| CI system | Beside the roles' claims a project sees | For the administrator alone |
+|---|---|---|
+| GitLab | the group's and the job project's IDs and paths, `source_project_path`, `ref_path`, `environment_protected`, `environment_action`, `deployment_tier`, `project_visibility` | `user_id`, `user_login`, `runner_id`, `runner_environment` |
+| GitHub | `repository_owner`, `enterprise`, `enterprise_id`, `repository_visibility`, `run_number`, `run_attempt`, `workflow`, `job_workflow_ref`, `head_ref`, `base_ref` | `actor`, `actor_id`, `runner_environment` |
+| Forgejo | `repository_owner`, `run_number`, `run_attempt`, `workflow`, `base_ref` | `actor`, `actor_id` |
+| CircleCI | `ssh-rerun`, `context-ids`, `config-source`, `config-ref` | |
+| Buildkite | `organization_slug`, `build_number`, `build_tag`, `step_key` | `agent_id`, `runner_environment` |
+| Microsoft Entra | `azp`, `idtyp`, `ver` | |
+| Kubernetes | of `kubernetes.io` the namespace and the service account's UID | the other members of `kubernetes.io` |
+
+**Applied in the spec:** R-CI-019, R-CI-020, Q-CI-52, [ci-federation.md](../security/ci-federation.md). Code: `ProjectView` of
+[roles.go](../../internal/ci/claims/roles.go), the lists of [table.go](../../internal/ci/profile/table.go), `onlyProject` of
+[issuances.go](../../internal/ci/issuances.go), `CiIssuerRoles` of [ci_issuers.sql](../../internal/meta/postgres/queries/ci_issuers.sql).
+Test: `TestR_CI_019_AProjectSeesTheClaimsThatNameTheJob` (unit, milliseconds, the profiles' fixtures).
 
 ## What this does not cover
 

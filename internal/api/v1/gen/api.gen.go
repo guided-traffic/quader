@@ -18995,7 +18995,7 @@ type CiIssuance struct {
 	ActorId    *string `json:"actorId,omitempty"`
 	ActorLogin *string `json:"actorLogin,omitempty"`
 
-	// Claims The allowlisted claim snapshot.
+	// Claims The allowlisted claim snapshot; in a project's list the claims that name the job (Q-CI-37750).
 	Claims   map[string]interface{} `json:"claims"`
 	ClientIp *string                `json:"clientIp,omitempty"`
 
@@ -19633,7 +19633,9 @@ type CiProfile struct {
 
 		// Event A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
 		Event *CiClaimPath `json:"event,omitempty"`
-		Extra *[]string    `json:"extra,omitempty"`
+
+		// Extra Further claims about the runner; an issuance record keeps them for the administrator alone (R-CI-020).
+		Extra *[]string `json:"extra,omitempty"`
 
 		// Fork Claims that name a project; two that differ mark a fork's pipeline, which gets no token (R-CI-012).
 		Fork *[]string `json:"fork,omitempty"`
@@ -19643,6 +19645,9 @@ type CiProfile struct {
 
 		// Identity The claims a write pins where the token names no repository or branch (R-CI-032).
 		Identity *[]CiClaimPath `json:"identity,omitempty"`
+
+		// Job Further claims that name the job or its code; an issuance record keeps them and a project sees them (R-CI-020).
+		Job *[]string `json:"job,omitempty"`
 
 		// JobId A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
 		JobId   *CiClaimPath `json:"jobId,omitempty"`

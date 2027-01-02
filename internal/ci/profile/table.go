@@ -18,11 +18,11 @@ func gitlab() Profile {
 			Event: ref("pipeline_source"), Workflow: ref("ci_config_ref_uri"), SHA: ref("sha"),
 			Fork:    []string{"project_id", "job_project_id", "source_project_id"},
 			Mutable: []string{"user_login", "user_email"},
-			Extra: []string{
+			Job: []string{
 				"namespace_path", "job_project_id", "job_project_path", "job_namespace_id", "job_namespace_path",
-				"source_project_path", "ref_path", "environment_protected", "deployment_tier", "environment_action", "runner_id",
-				"runner_environment", "project_visibility",
+				"source_project_path", "ref_path", "environment_protected", "deployment_tier", "environment_action", "project_visibility",
 			},
+			Extra: []string{"runner_id", "runner_environment"},
 		},
 		PinClaims: []string{"project_id", "namespace_id", "job_project_id", "job_namespace_id"},
 		// job_project_id is required so the fork guard can compare it with project_id (R-CI-012, Q-CI-109): a GitLab before
@@ -69,10 +69,11 @@ func github() Profile {
 			// pull_request_target runs with the base repository's identity while it may check out a fork's code (Q-CI-110).
 			ForkEvents: []string{"pull_request_target"},
 			Mutable:    []string{"actor"},
-			Extra: []string{
+			Job: []string{
 				"repository_owner", "enterprise", "enterprise_id", "repository_visibility", "run_number", "run_attempt",
-				"workflow", "job_workflow_ref", "head_ref", "base_ref", "runner_environment",
+				"workflow", "job_workflow_ref", "head_ref", "base_ref",
 			},
+			Extra: []string{"runner_environment"},
 		},
 		PinClaims: []string{"repository_id", "repository_owner_id", "enterprise_id"},
 		RequiredClaims: []string{
@@ -140,7 +141,7 @@ func forgejo() Profile {
 			// As on GitHub (Q-CI-110).
 			ForkEvents: []string{"pull_request_target"},
 			Mutable:    []string{"actor"},
-			Extra:      []string{"repository_owner", "run_number", "run_attempt", "workflow", "base_ref"},
+			Job:        []string{"repository_owner", "run_number", "run_attempt", "workflow", "base_ref"},
 		},
 		PinClaims:      []string{"repository_id", "repository_owner_id"},
 		RequiredClaims: []string{"iss", "aud", "exp", "iat", "sub", "repository_id", "repository_owner_id", "ref", "ref_type", "event_name"},
@@ -183,7 +184,7 @@ func circleci() Profile {
 			TenantID: ref("oidc.circleci.com/org-id"), RepositoryID: ref("oidc.circleci.com/project-id"),
 			RepositoryPath: ref("oidc.circleci.com/checkout-source"), Ref: ref("oidc.circleci.com/checkout-ref"),
 			RunID: ref("oidc.circleci.com/pipeline-id"), JobID: ref("oidc.circleci.com/job-id"), Workflow: ref("oidc.circleci.com/workflow-id"),
-			Extra: []string{"oidc.circleci.com/ssh-rerun", "oidc.circleci.com/context-ids", "oidc.circleci.com/config-source", "oidc.circleci.com/config-ref"},
+			Job: []string{"oidc.circleci.com/ssh-rerun", "oidc.circleci.com/context-ids", "oidc.circleci.com/config-source", "oidc.circleci.com/config-ref"},
 		},
 		PinClaims:      []string{"oidc.circleci.com/project-id", "oidc.circleci.com/org-id"},
 		RequiredClaims: []string{"iss", "aud", "exp", "iat", "sub", "oidc.circleci.com/org-id", "oidc.circleci.com/project-id"},
@@ -205,7 +206,8 @@ func buildkite() Profile {
 		Roles: claims.Roles{
 			TenantID: ref("organization_id"), RepositoryID: ref("pipeline_id"), RepositoryPath: ref("pipeline_slug"),
 			Ref: ref("build_branch"), RunID: ref("build_id"), JobID: ref("job_id"), Event: ref("build_source"), SHA: ref("build_commit"),
-			Extra: []string{"organization_slug", "build_number", "build_tag", "step_key", "agent_id", "runner_environment"},
+			Job:   []string{"organization_slug", "build_number", "build_tag", "step_key"},
+			Extra: []string{"agent_id", "runner_environment"},
 		},
 		PinClaims:      []string{"pipeline_id", "organization_id"},
 		RequiredClaims: []string{"iss", "aud", "exp", "iat", "sub", "jti", "organization_id", "pipeline_id", "build_branch"},
@@ -226,7 +228,7 @@ func entra() Profile {
 		Hosts: []Host{{ID: "login.microsoftonline.com", Template: "https://login.microsoftonline.com/{tenant}/v2.0", Param: "tenant"}},
 		Roles: claims.Roles{
 			TenantID: ref("tid"), RepositoryID: ref("oid"), Identity: []claims.ClaimRef{ref("oid")},
-			Extra: []string{"azp", "idtyp", "ver"},
+			Job: []string{"azp", "idtyp", "ver"},
 		},
 		PinClaims:        []string{"oid", "azp", "tid"},
 		RequiredClaims:   []string{"iss", "aud", "exp", "iat", "sub", "tid", "oid", "azp"},

@@ -70,7 +70,10 @@ type Roles struct {
 	ForkEvents []string `json:"forkEvents,omitempty"`
 	// Mutable are claims a user of the CI system can change; a condition on one is warned (R-CI-010).
 	Mutable []string `json:"mutable,omitempty"`
-	// Extra are further top-level claims the issuance record keeps beside the roles' (R-CI-020).
+	// Job are further top-level claims that name the job or its code: the issuance record keeps them (R-CI-020), and a project sees them
+	// (Q-CI-37750).
+	Job []string `json:"job,omitempty"`
+	// Extra are further top-level claims the issuance record keeps for the administrator alone: the runner's.
 	Extra []string `json:"extra,omitempty"`
 }
 
@@ -154,7 +157,7 @@ func (r Roles) ForkPipeline(c Claims) bool {
 func standardClaims() []string { return []string{"iss", "aud", "exp", "iat", "nbf", "jti", "sub"} }
 
 // SnapshotNames are the top-level claims the issuance record keeps (R-CI-020): the registered claims, every role's
-// claim, the fork claims and the profile's extra list. A claim outside it is dropped, so the record cannot grow
+// claim, the fork claims and the profile's lists Job and Extra. A claim outside it is dropped, so the record cannot grow
 // without bound from a hostile token.
 func (r Roles) SnapshotNames() []string {
 	out := standardClaims()
@@ -163,22 +166,21 @@ func (r Roles) SnapshotNames() []string {
 			out = append(out, name)
 		}
 	}
-	for _, ref := range []ClaimRef{
-		r.TenantID, r.RepositoryID, r.RepositoryPath, r.Ref, r.RefType, r.Protection, r.Environment,
-		r.RunID, r.JobID, r.ActorID, r.ActorLogin, r.Event, r.Workflow, r.SHA,
-	} {
+	for _, ref := range append(r.jobRefs(), r.ActorID, r.ActorLogin) {
 		add(ref.Top())
 	}
-	for _, ref := range r.Identity {
-		add(ref.Top())
-	}
-	for _, name := range r.Fork {
-		add(name)
-	}
-	for _, name := range r.Extra {
+	for _, name := range slices.Concat(r.Fork, r.Job, r.Extra) {
 		add(name)
 	}
 	return out
+}
+
+// jobRefs are the references of the roles that name the job: every role but the actor's.
+func (r Roles) jobRefs() []ClaimRef {
+	return append([]ClaimRef{
+		r.TenantID, r.RepositoryID, r.RepositoryPath, r.Ref, r.RefType, r.Protection, r.Environment,
+		r.RunID, r.JobID, r.Event, r.Workflow, r.SHA,
+	}, r.Identity...)
 }
 
 // Snapshot returns the claim snapshot an issuance record stores (R-CI-020): the claims of SnapshotNames, each value
@@ -189,6 +191,43 @@ func (r Roles) Snapshot(c Claims) map[string]any {
 	for _, name := range names {
 		if v, ok := c[name]; ok {
 			out[name] = v
+		}
+	}
+	return out
+}
+
+// ProjectView returns what a project sees of a claim snapshot (Q-CI-37750): the registered claims without the token's ID, the claims of
+// the roles that name the job, the fork claims and the list Job; of a nested claim only the member a role reads. A claim none of them names
+// is left out. The snapshot is not changed.
+func (r Roles) ProjectView(snapshot map[string]any) map[string]any {
+	c, out := Claims(snapshot), map[string]any{}
+	keep := func(path ClaimRef) {
+		v, ok := c[path.Top()]
+		if len(path) > 1 {
+			v, ok = c.lookup(path[0], path[1:])
+		}
+		if !ok {
+			return
+		}
+		at := out
+		for _, member := range path[:len(path)-1] {
+			in, isObject := at[member].(map[string]any)
+			if !isObject {
+				in = map[string]any{}
+				at[member] = in
+			}
+			at = in
+		}
+		at[path[len(path)-1]] = v
+	}
+	for _, name := range slices.Concat(standardClaims(), r.Fork, r.Job) {
+		if name != "jti" {
+			keep(ClaimRef{name})
+		}
+	}
+	for _, ref := range r.jobRefs() {
+		if !ref.IsZero() && ref.Top() != "jti" {
+			keep(ref)
 		}
 	}
 	return out

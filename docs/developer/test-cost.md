@@ -16769,3 +16769,13 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Unit, `internal/app`, `internal/bastionmain` | `TestR_MAL_019_AReplicaServesOnceItHasReadTheSwitch`, `TestR_LIM_013_AReplicaServesOnceItHasReadTheLimits`, `TestR_BAS_133_AReplicaServesOnceItHasReadTheRegistrations` | below 0.05 s | none | none measurable |
 
 With 25 formats the same: no format is part of it.
+
+## 1145. What a project's view of a CI token's claims adds (SRF-ISSUANCEVIEW-1, 2027-01-02)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/ci` | `TestR_CI_019_AProjectSeesTheClaimsThatNameTheJob` | milliseconds | the fixtures of the profiles | none measurable |
+
+With 25 formats the same: a CI system adds one line, a format nothing.

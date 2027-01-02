@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/profile"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -161,6 +162,7 @@ func (s *IssuanceStore) ListForProject(ctx context.Context, project string, f Is
 		return IssuancePage{}, err
 	}
 	var rows []q.CiIssuanceListForProjectRow
+	var issuers []q.CiIssuerRolesRow
 	err = s.o.DB.Read(ctx, func(db q.DBTX) error {
 		qs := q.New(db)
 		ids, err := qs.CiProjectIDByKey(ctx, project)
@@ -171,34 +173,42 @@ func (s *IssuanceStore) ListForProject(ctx context.Context, project string, f Is
 			ProjectID: ids[0], Issuer: f.Issuer, JobID: f.JobID, Active: activeArg(f.Active),
 			AfterUs: after.us, AfterID: after.id, MaxRows: limitArg(f.Limit),
 		})
+		if err != nil {
+			return err
+		}
+		var of []string
+		for _, r := range rows {
+			if !slices.Contains(of, r.IssuerID) {
+				of = append(of, r.IssuerID)
+			}
+		}
+		issuers, err = qs.CiIssuerRoles(ctx, of)
 		return err
 	})
 	if err != nil {
 		return IssuancePage{}, err
 	}
+	roles := make(map[string]claims.Roles, len(issuers))
+	for _, i := range issuers {
+		roles[i.ID] = profile.Of(i.Kind, i.Recipe, i.ProtectionClaim, i.RepositoryClaim, i.RefClaim, i.EnvironmentClaim).Roles
+	}
 	out := IssuancePage{Items: make([]Issuance, 0, len(rows))}
 	for _, r := range rows {
-		out.Items = append(out.Items, onlyProject(issuanceOf(q.CiIssuanceListRow(r)), ProjectTier(project)))
+		// An issuer without a profile has no role, and its records show the registered claims alone.
+		out.Items = append(out.Items, onlyProject(issuanceOf(q.CiIssuanceListRow(r)), ProjectTier(project), roles[r.IssuerID]))
 	}
 	// A project's contributions list no group (claims.Frozen.Check), so this reads nothing; it keeps the record's shape one.
 	return out, s.nameGroups(ctx, out.Items)
 }
 
-// projectHiddenClaims are the claims of the snapshot a project's view leaves out (Q-CI-52): the person who started the
-// pipeline, the token ID of the subject token and the runner. A project's mapping matched the job, so the job's
-// identity (project, pipeline, job, ref, sha, environment, source) stays; who ran it and on what is the system
-// administrators' business. A function, not a package variable, so no caller can change the list (R-ARCH-032).
-func projectHiddenClaims() []string {
-	return []string{"user_id", "user_login", "user_email", "actor", "actor_id", "jti", "runner_id", "runner_environment"}
-}
-
 // onlyProject narrows a record to the contributions of one tier (Q-CI-26, Q-CI-52). The mapping names and IDs, the
 // grants bundle follows the kept contributions. The two scope strings are left out: they
 // list the items of every tier and cannot be rebuilt from one tier's contributions (the kept inline grants show what
-// the project's mapping gave). The person, the subject token's ID and the client are left out of the record and of the
-// claim snapshot; so are the triggering user a kept contribution is bound to and the ignored claim groups (Q-CI-107): the record
+// the project's mapping gave). The person, the subject token's ID and the client are left out of the record. Of the claim snapshot stay the
+// claims that name the job, by the roles of the issuer's profile (claims.Roles.ProjectView, Q-CI-37750): who ran the job and on what is the
+// system administrators' business. Left out as well are the triggering user a kept contribution is bound to and the ignored claim groups (Q-CI-107): the record
 // says only whether a kept contribution is bound (Derived.TriggeringUserBound).
-func onlyProject(is Issuance, tier string) Issuance {
+func onlyProject(is Issuance, tier string, roles claims.Roles) Issuance {
 	var keep claims.Frozen
 	keep.Version, keep.Issuer, keep.IssuerID, keep.PublicIssuer = is.Grants.Version, is.Grants.Issuer, is.Grants.IssuerID, is.Grants.PublicIssuer
 	keep.RepositoryID, keep.RepositoryPath = is.Grants.RepositoryID, is.Grants.RepositoryPath
@@ -216,13 +226,7 @@ func onlyProject(is Issuance, tier string) Issuance {
 	is.Grants = keep
 	is.GrantedScope, is.RequestedScope = "", ""
 	is.JTI, is.ActorID, is.ActorLogin, is.ClientIP, is.UserAgent = "", "", "", "", ""
-	narrowed := make(map[string]any, len(is.Claims))
-	for name, v := range is.Claims {
-		if !slices.Contains(projectHiddenClaims(), name) {
-			narrowed[name] = v
-		}
-	}
-	is.Claims = narrowed
+	is.Claims = roles.ProjectView(is.Claims)
 	return is
 }
 

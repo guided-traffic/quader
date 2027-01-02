@@ -52,6 +52,11 @@ SELECT i.id::text AS id, i.name, i.kind, i.issuer, COALESCE(i.discovery_url, '')
   FROM ci_issuers i
  WHERE i.issuer = sqlc.arg(issuer)::text;
 
+-- name: CiIssuerRoles :many
+-- What the profile of an issuer is made of (R-CI-031), for the issuers a page of issuance records names.
+SELECT id::text AS id, kind, COALESCE(recipe, '')::text AS recipe, protection_claim, repository_claim, ref_claim, environment_claim
+  FROM ci_issuers WHERE id = ANY(sqlc.arg(ids)::text[]::uuid[]);
+
 -- name: CiIssuerLock :many
 -- Serialises the writers of one issuer (R-CI-002): an issuer write and every write of its mappings
 -- take this lock first. No row back means the issuer does not exist.

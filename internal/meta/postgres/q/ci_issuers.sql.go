@@ -825,6 +825,50 @@ func (q *Queries) CiIssuerMappingCount(ctx context.Context, id string) ([]int64,
 	return items, nil
 }
 
+const ciIssuerRoles = `-- name: CiIssuerRoles :many
+SELECT id::text AS id, kind, COALESCE(recipe, '')::text AS recipe, protection_claim, repository_claim, ref_claim, environment_claim
+  FROM ci_issuers WHERE id = ANY($1::text[]::uuid[])
+`
+
+type CiIssuerRolesRow struct {
+	ID               string
+	Kind             string
+	Recipe           string
+	ProtectionClaim  []string
+	RepositoryClaim  []string
+	RefClaim         []string
+	EnvironmentClaim []string
+}
+
+// What the profile of an issuer is made of (R-CI-031), for the issuers a page of issuance records names.
+func (q *Queries) CiIssuerRoles(ctx context.Context, ids []string) ([]CiIssuerRolesRow, error) {
+	rows, err := q.db.Query(ctx, ciIssuerRoles, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiIssuerRolesRow{}
+	for rows.Next() {
+		var i CiIssuerRolesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Recipe,
+			&i.ProtectionClaim,
+			&i.RepositoryClaim,
+			&i.RefClaim,
+			&i.EnvironmentClaim,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ciIssuerUpdate = `-- name: CiIssuerUpdate :many
 UPDATE ci_issuers
    SET kind = $1::text, issuer = $2::text,
