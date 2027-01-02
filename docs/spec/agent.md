@@ -1,11 +1,10 @@
 # The agent: a chat that prepares, and the manual's search
 
-Status: specified on 2026-12-16. Built: the manual's index and search (AG-3: R-AGENT-016 to R-AGENT-018), the docs-search pod (AG-4:
-R-AGENT-019), the public endpoint with its limits (AG-5: R-AGENT-021 to R-AGENT-023), the server half of the chat (AG-7: R-AGENT-001
-to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020), the tool registry (AG-8: R-AGENT-004, R-AGENT-005, R-AGENT-010
-to R-AGENT-012), the panel (AG-9: R-AGENT-008, R-AGENT-013, R-AGENT-015), who may use it and what each user used (AG-10: R-AGENT-001,
-R-AGENT-002, R-AGENT-009), the view each turn answers in with the panel for visitors (AG-11: R-AGENT-002, R-AGENT-013) and every
-form's fill (AG-12: R-AGENT-011, R-AGENT-014); the plan
+Status: specified on 2026-12-16. Built: the manual's index and search (R-AGENT-016 to R-AGENT-018), the docs-search pod (R-AGENT-019), the public endpoint with its limits (R-AGENT-021 to R-AGENT-023), the server half of the chat (R-AGENT-001
+to R-AGENT-003, R-AGENT-006, R-AGENT-007, R-AGENT-009, R-AGENT-020), the tool registry (R-AGENT-004, R-AGENT-005, R-AGENT-010
+to R-AGENT-012), the panel (R-AGENT-008, R-AGENT-013, R-AGENT-015), who may use it and what each user used (R-AGENT-001,
+R-AGENT-002, R-AGENT-009), the view each turn answers in with the panel for visitors (R-AGENT-002, R-AGENT-013) and every
+form's fill (R-AGENT-011, R-AGENT-014); the plan
 ([agent-plan.md](../projektplan/plans/agent-plan.md)) is built whole, and each requirement names its package. Q-AGENT-1 to Q-AGENT-13
 are the owner's decisions of 2026-12-14, Q-AGENT-14 is decided by the measurement AG-1, Q-AGENT-15 to Q-AGENT-36, Q-AGENT-39 to
 Q-AGENT-43, Q-AGENT-45, Q-AGENT-47 to Q-AGENT-50, Q-AGENT-53 to Q-AGENT-56, Q-AGENT-58 to Q-AGENT-61 and Q-AGENT-65 are the development agent's.
@@ -360,7 +359,7 @@ Priority: **P1** · Covers: quader-only
 Built: `agentReader` of [agent_api.go](../../internal/api/v1/agent_api.go) serves a read tool's `GET` through the
 server's own router with the turn's request context, so the operation's `x-quader-permission` decides as for the session; a path
 argument is escaped as one segment. Tests: the subtests `R-AGENT-006` of `TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession`.
-A visitor's turn (AG-10) reads with the anonymous caller's request context: the subtest `R-AGENT-002` of
+A visitor's turn reads with the anonymous caller's request context: the subtest `R-AGENT-002` of
 `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed`.
 
 - A read tool calls its operation in process, through the same authorization as an API request of the turn's session, at the time
@@ -670,7 +669,7 @@ Acceptance criteria:
 ### R-AGENT-016 · Each release builds the manual's index
 Priority: **P1** · Covers: quader-only
 
-**Built** (AG-3): `Split` of [chunk.go](../../internal/docssearch/chunk.go), `Build` of [store.go](../../internal/docssearch/store.go),
+**Built**: `Split` of [chunk.go](../../internal/docssearch/chunk.go), `Build` of [store.go](../../internal/docssearch/store.go),
 the mode `index` of [cmd/quader-docs-search](../../cmd/quader-docs-search/index.go), the Containerfile's stages `docs-search-index` and
 `docs-search-postgres`, `make docs-search-index`, the job `docs-search` of [build.yml](../../.github/workflows/build.yml); the nightly's
 check of the index build on amd64, the job `docs-search-index` of [performance.yml](../../.github/workflows/performance.yml)
@@ -719,7 +718,7 @@ Acceptance criteria:
 ### R-AGENT-017 · The embedding model the release ships
 Priority: **P1** · Covers: quader-only
 
-**Built** (AG-3): [granite.go](../../internal/docssearch/granite/granite.go) with its pins
+**Built**: [granite.go](../../internal/docssearch/granite/granite.go) with its pins
 [model.sums](../../internal/docssearch/granite/model.sums), `Open` of [search.go](../../internal/docssearch/search.go), the
 Containerfile's stages `docs-search-model`, `docs-search-build` and `docs-search`, the checks `CheckDocsSearchImports` and
 `CheckDocsSearchStatic` of [internal/archtest](../../internal/archtest/docssearch.go), `make versions-check`
@@ -727,7 +726,7 @@ Containerfile's stages `docs-search-model`, `docs-search-build` and `docs-search
 [spdx.go](../../internal/docssearch/granite/spdx.go), [tools/model-spdx](../../tools/model-spdx/main.go)) in the image, read into its SBOM
 by the generator of [tools/sbom-generator](../../tools/sbom-generator/scan.sh) and checked by
 [package.sh](../../tools/sbom-generator/package.sh) with [model-refs.sh](../../tools/sbom-generator/model-refs.sh); the model's name,
-revision and licence in the manual (AG-4, [operate/docs-search.md](../manual/operate/docs-search.md)).
+revision and licence in the manual ([operate/docs-search.md](../manual/operate/docs-search.md)).
 
 - One model embeds the manual at release time and each query at search time, in the binary `quader-docs-search` (the container
   `docs-search` of R-AGENT-019); the model's files and the vectors are pinned together per release
@@ -782,7 +781,7 @@ Acceptance criteria:
 ### R-AGENT-018 · The search: vector and exact-name ranks fused, `search_docs` and `read_page`
 Priority: **P1** · Covers: quader-only
 
-**Built** (AG-3): [search.go](../../internal/docssearch/search.go), [fuse.go](../../internal/docssearch/fuse.go),
+**Built**: [search.go](../../internal/docssearch/search.go), [fuse.go](../../internal/docssearch/fuse.go),
 [tools.go](../../internal/docssearch/tools.go); the measurement [hack/docs-search-eval](../../hack/docs-search-eval/README.md). The MCP
 endpoint that offers the two tools is R-AGENT-021.
 
@@ -816,7 +815,7 @@ Acceptance criteria:
 ### R-AGENT-019 · The docs-search pod: its own Deployment, two containers, read-only
 Priority: **P1** · Covers: quader-only
 
-**Built** (AG-4): the chart [deploy/helm/quader/charts/quader-docs-search](../../deploy/helm/quader/charts/quader-docs-search/Chart.yaml) with its
+**Built**: the chart [deploy/helm/quader/charts/quader-docs-search](../../deploy/helm/quader/charts/quader-docs-search/Chart.yaml) with its
 [values.schema.json](../../deploy/helm/quader/charts/quader-docs-search/values.schema.json), Quader's chart through the subchart `docsSearch`
 ([_docs_search.tpl](../../deploy/helm/quader/templates/_docs_search.tpl)), `PoolConfig` of
 [search.go](../../internal/docssearch/search.go), the release's job `release-helm-gh` and
@@ -903,7 +902,7 @@ Acceptance criteria:
 ### R-AGENT-021 · The public endpoint: MCP over streamable HTTP, stateless, anonymous
 Priority: **P1** · Covers: quader-only
 
-**Built** (AG-5): `NewEndpoint` of [endpoint.go](../../internal/docssearch/endpoint.go), served by `serve` of
+**Built**: `NewEndpoint` of [endpoint.go](../../internal/docssearch/endpoint.go), served by `serve` of
 [cmd/quader-docs-search](../../cmd/quader-docs-search/serve.go) on its search listener; the Ingress
 [ingress-mcp.yaml](../../deploy/helm/quader-docs/templates/ingress-mcp.yaml) and the rule of
 [httproute.yaml](../../deploy/helm/quader-docs/templates/httproute.yaml) of the chart `quader-docs`. The central deployment is AG-6.
@@ -935,7 +934,7 @@ Acceptance criteria:
 ### R-AGENT-022 · The public endpoint's limits, and what it keeps of a caller
 Priority: **P1** · Covers: quader-only
 
-**Built** (AG-5): [limit.go](../../internal/docssearch/limit.go) (`Limiter`, `ClientAddress`), the gate and the counters of
+**Built**: [limit.go](../../internal/docssearch/limit.go) (`Limiter`, `ClientAddress`), the gate and the counters of
 [endpoint.go](../../internal/docssearch/endpoint.go), the request log of [log.go](../../internal/docssearch/log.go); the flags of `serve`
 ([serve.go](../../cmd/quader-docs-search/serve.go)) and its `/metrics` on the ops listener.
 
@@ -976,7 +975,7 @@ Acceptance criteria:
 ### R-AGENT-023 · `llms.txt` at the site's root
 Priority: **P1** · Covers: quader-only
 
-**Built** (AG-5): `llmsTxt` of [docsite.go](../../internal/docsite/docsite.go), the flag `--mcp-url` of
+**Built**: `llmsTxt` of [docsite.go](../../internal/docsite/docsite.go), the flag `--mcp-url` of
 [cmd/quader-docs](../../cmd/quader-docs/main.go), which the chart sets to `/mcp` of the site's origin when `mcp.service` is set.
 
 - `quader-docs` serves `llms.txt` at the root of its base path (`/llms.txt` with the default `/`), built with the manual in the form of
@@ -997,7 +996,7 @@ runs against the stub.
 | Tier | What | Run time, data |
 |---|---|---|
 | Unit | the loop against the stub, the registry and its completeness, the splitter, the fusion, the limiter, `llms.txt`; the view in words before the last question, names and never ids or hashes, every parameter of the registry a name or left out, the cut at 4 KiB | milliseconds, bytes (the view's six tests about 0.02 s, 6 KiB for the cut); the registry's tests over `api/openapi.yaml` and the templates about 2 s, the web's about 1 s (built); the splitter's test of the release's manual about 0.3 s |
-| Web unit | the panel, the stream's reader, the history and its sign-out, the marks, the view without secrets, the Markdown; the fill of the form of a new repository and of the dialog of a new project; the trail, the button by allowed and the deny list, the visitor's panel that stores nothing, the keys' hint on the line of **Send** | about 0.5 s, bytes (built: 19 tests; AG-11 adds 6) |
+| Web unit | the panel, the stream's reader, the history and its sign-out, the marks, the view without secrets, the Markdown; the fill of the form of a new repository and of the dialog of a new project; the trail, the button by allowed and the deny list, the visitor's panel that stores nothing, the keys' hint on the line of **Send** | about 0.5 s, bytes (19 tests; AG-11 adds 6) |
 | Integration `agent` | the setting, rights, secrets, history, limit, one turn at a time across replicas, the round trip, the docs tool, who may use it, a visitor's turn, the usage read; the view the stub sees, the same for a repository the user may not read as for one that does not exist; a status that names nothing of the endpoint | about 8 s, kilobytes (built: four tests, one replica of `web`, one of `api` for the usage read, a pool of the test's own as a second replica, a stub endpoint and an MCP stub) |
 | Unit | the model's SPDX document from `model.sums`, and the release job's `model-refs.sh` against it | tens of milliseconds, bytes |
 | Unit (`ciworkflows`) | the stage `docs-search-source` copies every package of the three programs' closure for linux/amd64 and linux/arm64; the indexer is built without the commit and the date | 0.8 s (two `go list -deps`), no data |
@@ -1026,7 +1025,7 @@ nachvollziehen können", "es muss möglich sein den Agent Chat für alle User fr
 spezifische User zu konkretisieren", "es müssen auch anonyme user freigegeben oder gesperrt werden können, damit sie sich beim
 einrichten von public repos unterstützen lassen können", "der Agent muss wissen wohin der Nutzer gerade Navigiert hat und muss
 daduech in der Lage seine eine Nutzerfrage im aktuellen Kontext zu beantworten". The owner reversed Q-AGENT-60 and decided Q-AGENT-72
-on 2026-12-17 (AG-13).
+on 2026-12-17.
 
 ### Q-AGENT-1 · A chat in Quader's UI on the administrator's model endpoint; quader-docs gets no chat
 
@@ -1653,10 +1652,10 @@ Quader's outbound client does not trust by itself.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The key `ca.crt` of the pod's own TLS Secret (`docsSearch.tls.caKey`), mounted into Quader's pods and named by `agent.docs_search_ca_file`, which only the docs search's client reads (chosen) | trust limited to this one address; cert-manager writes `ca.crt` beside the pair for a CA or Vault issuer, so nothing is copied and a renewed CA arrives by itself; the pod mounts the one key, never `tls.key` | the key is read by the agent's client (AG-7); an issuer that writes no `ca.crt` needs `caKey` empty and a certificate the system roots verify |
+| (a) The key `ca.crt` of the pod's own TLS Secret (`docsSearch.tls.caKey`), mounted into Quader's pods and named by `agent.docs_search_ca_file`, which only the docs search's client reads (chosen) | trust limited to this one address; cert-manager writes `ca.crt` beside the pair for a CA or Vault issuer, so nothing is copied and a renewed CA arrives by itself; the pod mounts the one key, never `tls.key` | the key is read by the agent's client; an issuer that writes no `ca.crt` needs `caKey` empty and a certificate the system roots verify |
 | (b) `docsSearch.enabled` requires `trustedCA`, which the operator fills with the issuer's CA | no code | `trustedCA` is trusted by every outbound TLS connection (upstreams, OIDC issuers, GitLab, webhooks; R-HA-043), so a cluster CA meant for the docs search would vouch for an upstream as well |
 | (c) The issuer's own CA Secret | the CA at its source | for a `ClusterIssuer` it lies in cert-manager's namespace, out of reach of the release, and it holds the CA's private key |
-| (d) Plain HTTP inside the cluster | nothing to trust | the search's queries carry what a user asks, readable on the node's network; the agent's rule for the address (AG-7) allows HTTP only to loopback |
+| (d) Plain HTTP inside the cluster | nothing to trust | the search's queries carry what a user asks, readable on the node's network; the agent's rule for the address allows HTTP only to loopback |
 
 **Choice:** (a). The render refuses `docsSearch.tls.enabled: false` and a `config.agent.docs_search_url` or
 `config.agent.docs_search_ca_file` of the operator's own while `docsSearch.enabled`.

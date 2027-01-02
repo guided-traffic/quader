@@ -121,8 +121,8 @@ file path `/files/…` (R-API-025). Package-manager protocol endpoints are not i
 their ecosystem's specification. The document is served at `/api/v1/openapi.json` (INV-6) and
 `/api/v1/openapi.yaml` without authentication; it holds no instance data except
 `servers[0].url`, which is the public base URL. The YAML is the document as the binary embeds it with that value replaced, the
-JSON is rendered by the first request and kept; a replica holds the table of operations it reads at run time, never the parsed
-document (17 MB of live heap until 2026-12-01, R-ARCH-005). The "public, documented endpoints" of INV-17 are
+JSON is rendered by the first request and kept; a replica holds the table of operations it reads at run time, never the parsed document
+(R-ARCH-005). The "public, documented endpoints" of INV-17 are
 exactly the operations in this document plus the browser sign-in flow under `/auth/` (Q-API-4).
 
 Every operation MUST declare:
@@ -459,15 +459,13 @@ Acceptance criteria:
   not exist.
 - A token carrying `identities:read` can `GET /api/v1/users` and gets 403 on
   `POST /api/v1/users/{username}/disable`.
-- The table of every operation on [api-operations.md](../developer/api-operations.md) (the root README's until 2026-11-30) lists each
+- The table of every operation on [api-operations.md](../developer/api-operations.md) lists each
   operation of `api/openapi.yaml` once, under its first tag, with its `operationId`, a permission column that begins with its
   declaration in the table's words, and "recent sign-in" and `x-quader-owner-rights` exactly where the document declares them; the
   rest of a row is written by hand (`TestR_API_008_TheOperationsTableListsEveryOperationWithItsPermission`, unit,
   [operations_table_test.go](../../internal/api/v1/operations_table_test.go)). The table is checked, not generated: its rows say what
-  the document does not declare (filters, the answer's codes, the body), which a generator would drop. On 2026-11-27 it missed 169 of
-  436 operations and named a permission for the two reads of a project that are public. No other table of the page lists an operation
-  of the management API: the section "System API" had a second one that missed rows and named an anonymous read of the scanners the
-  bridge does not open; its rows are the table's since 2026-11-27 (`TestR_API_008_NoOtherTableOfThePageListsAnOperation`).
+  the document does not declare (filters, the answer's codes, the body), which a generator would drop. No other table of the page lists an operation of the management API
+  (`TestR_API_008_NoOtherTableOfThePageListsAnOperation`).
 
 ### R-API-009 · Errors as problem details
 Priority: **MVP** · Covers: API-001, ADMAPI-002
@@ -967,7 +965,7 @@ token validation and token revocation are R-AUTH-038 in
 R-CI-021 in [ci-federation.md](ci-federation.md); the class a further endpoint applies to every
 request on it, package protocols included, is R-EP-015 in [endpoints.md](endpoints.md).
 
-**The border** (owner's decisions of 2026-11-19, W-26; [Q-API-344](#q-api-344--the-management-api-keeps-its-classes-on-the-protocol-paths-only-package_write-stays-in-enforce)).
+**The border** (owner's decisions of 2026-11-19; [Q-API-344](#q-api-344--the-management-api-keeps-its-classes-on-the-protocol-paths-only-package_write-stays-in-enforce)).
 Requests on the protocol paths, `/api/<format>/…`, `/files/…` and everything below `/v2/`, are counted by the figures of
 [usage-and-limits.md](usage-and-limits.md): per subject (a user with all its sessions and personal tokens, a technical token, a CI
 project, an anonymous address), per place, with profiles, ceilings and the mode `audit` or `enforce`. In `audit` nothing on a
@@ -990,7 +988,7 @@ protocol path is refused or slowed by a request limit ([Q-LIM-4](usage-and-limit
   model's its commit and the few requests that prepare it, a Maven file one: the token request and the requests of a route that is a step of an upload are counted by the request
   figures only ([Q-LIM-34980](usage-and-limits.md#q-lim-34980--the-route-says-that-it-is-a-step-of-an-upload-not-the-path)).
   `/files/` is not limited by `read`, `write` and
-  `anonymous`. In mode `audit` finding F-155 is open: a protocol path has no request limit there (H-1015 of
+  `anonymous`. In mode `audit` a protocol path has no request limit (H-1015 of
   [docs/security/usage-and-limits.md](../security/usage-and-limits.md)).
 - `package_write` is keyed by the subject of R-LIM-001: a personal access token has no bucket of its own; it shares its user's. A
   registry token is its underlying token's subject.
@@ -1204,7 +1202,7 @@ Acceptance criteria:
 - A handler that waits past its bound answers `503 handler_timeout`; an exempt stream and the audit export run past it
   (`TestR_API_017_ASlowHandlerIsCutOffAtItsBound`).
 
-Built: the compression and the bound in package RS-15: `Compress` of [compress.go](../../internal/httpserver/compress.go), `Bound` of
+Built: the compression and the bound: `Compress` of [compress.go](../../internal/httpserver/compress.go), `Bound` of
 [bound.go](../../internal/httpserver/bound.go), placed by `AnswerStage` of [answer_marks.go](../../internal/api/v1/answer_marks.go)
 inside the chain's stage 7, which reads `x-quader-secret` and `x-quader-duration` into `Operation.SecretAnswer` and
 `Operation.Duration`.
@@ -1732,7 +1730,7 @@ Acceptance criteria:
 ### R-API-026 · Deploy by checksum and item properties
 Priority: **P1** · Covers: API-007, API-009, API-010, API-011, API-014
 
-Built: the deploy by checksum in package RS-12 ([storage.md](storage.md) R-STOR-008, the header `Quader-Deploy-By-Checksum` of `deployFile`
+Built: the deploy by checksum ([storage.md](storage.md) R-STOR-008, the header `Quader-Deploy-By-Checksum` of `deployFile`
 in the OpenAPI document), the property search as R-API-028's `property`.
 
 Owned by [storage.md](storage.md):
@@ -1834,7 +1832,7 @@ stored copy, in the repository that holds it. A remote repository's files are fo
   row the caller may not read carries the row's id sealed (HMAC), never its name (as a folder's listing, R-STOR-017). Data model and
   indexes: migration `00214_file_search.sql` ([storage.md](storage.md#r-stor-003--postgresql-schema-for-repositories-items-packages-blobs-references-and-properties)).
 
-Measured (2026-12-14, RS-29, `EXPLAIN (ANALYZE, BUFFERS)` of the name order's statement for `property` alone, a page of 51, on the
+Measured (2026-12-14, `EXPLAIN (ANALYZE, BUFFERS)` of the name order's statement for `property` alone, a page of 51, on the
 integration stack under the load of other builds; two generic repositories of tiny files, the search in one; each file with
 `build.number`, `targets=linux` and `qa.status`, `passed` on one file in 50). The pairs are read by `item_properties_lookup`; the files
 they name by `items_pkey`, as an array ([file_search.sql](../../internal/meta/postgres/queries/file_search.sql)). With `IN`, the plan
@@ -2344,8 +2342,8 @@ Acceptance criteria:
 ### R-API-065 · When a client last downloaded a version
 Priority: **P1** · Covers: quader-only
 
-The owner's walk of 2026-11-18 (W-7): a version's row says when it was published and when it was last fetched; the owner's
-objection of 2026-11-19 (W-24): every cell of the row is true, in every format and class
+The owner's walk of 2026-11-18: a version's row says when it was published and when it was last fetched; the owner's
+objection of 2026-11-19: every cell of the row is true, in every format and class
 ([Q-API-295](#q-api-295--a-versions-last-download-and-its-downloads-are-the-fetches-of-it-by-the-formats-rule-read-with-the-version-rows)).
 
 - `lastDownloadedAt` of an entry of `GET /api/v1/packages/{packageId}/versions` and of the version details is the latest time a
@@ -2370,7 +2368,7 @@ Acceptance criteria:
 ### R-API-079 · What a fetch of a version is, in every format and class
 Priority: **P1** · Covers: quader-only
 
-The owner's decision of 2026-11-19 (W-24): **Last download** of a version is the time a client last fetched that version through the
+The owner's decision of 2026-11-19: **Last download** of a version is the time a client last fetched that version through the
 repository, and **Downloads** counts those fetches, for every format and class. A decision taken at one format holds for every
 format ([Q-API-340](#q-api-340--the-format-contract-declares-what-a-fetch-of-a-version-is)).
 
@@ -2440,7 +2438,7 @@ Acceptance criteria:
 ### R-API-080 · A size that is not known is not a number
 Priority: **P1** · Covers: quader-only
 
-The owner's objection of 2026-11-19 (W-24): an image listed with **0 B** whose platforms were never fetched
+The owner's objection of 2026-11-19: an image listed with **0 B** whose platforms were never fetched
 ([Q-API-341](#q-api-341--sizebytes-is-null-when-the-size-is-not-known-and-sizepartial-marks-a-size-of-the-parts-held)).
 
 - `sizeBytes` of a version, in the version list and in the details, is `null` when the size is not known, never 0 in its place;
@@ -2467,7 +2465,7 @@ Acceptance criteria:
 ### R-API-081 · A remote repository lists what was fetched through it
 Priority: **P1** · Covers: quader-only
 
-The owner's decision of 2026-11-19 (W-24, "Option A"): a remote repository lists what was fetched through it, and every cell of such
+The owner's decision of 2026-11-19 ("Option A"): a remote repository lists what was fetched through it, and every cell of such
 a row is true ([Q-API-343](#q-api-343--a-remote-lists-a-version-once-a-client-fetched-it-or-a-mirror-pass-stored-it)).
 
 - A remote repository lists a version once a client fetched it through the repository, the background download a probe started
@@ -2935,7 +2933,7 @@ answers 401.
 ### R-API-077 · The principal lookup of a project answers what a member's row shows
 Priority: **MVP** · Covers: quader-only
 
-The owner's W-12 (2026-11-18): a person is chosen from a search that shows the people it found, each with the avatar, the name and
+The owner (2026-11-18): a person is chosen from a search that shows the people it found, each with the avatar, the name and
 the username (R-UI-150). Inside a project the search is the lookup of
 [Q-AUTHZ-182](authorization.md#q-authz-182--how-a-project-administrator-finds-the-users-and-groups-it-names),
 `GET /api/v1/projects/{projectKey}/principals?q=&kind=&limit=`, which its Owner, a delegated manager of one of its policies ([authorization.md](authorization.md) R-AUTHZ-025) and a holder of `identities:read` call; it keeps its
@@ -3004,7 +3002,7 @@ user's `displayName` and `avatarUrl`, and the answer of a write carries none of 
 ### R-API-082 · The operations of usage, limits and technical tokens
 Priority: **MVP** · Covers: BEYOND-030
 
-The owner's decisions of 2026-11-19 (W-26). The bodies are specified on [usage-and-limits.md](usage-and-limits.md) R-LIM-031 to
+The owner's decisions of 2026-11-19. The bodies are specified on [usage-and-limits.md](usage-and-limits.md) R-LIM-031 to
 R-LIM-035 and [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-045 and R-AUTH-046, field by field with an
 example; `api/openapi.yaml` is written from them. Every operation of a project or a repository declares `project: path.projectKey`
 and `projectRole: owner` besides its capability (R-API-008, R-AUTHZ-026), so an Owner of the project is admitted where the column
@@ -3134,7 +3132,7 @@ Priority: **P1** · Covers: PKG-NPM-020
 
 The owner's rules (2026-11-19 and 2026-11-25): what is decided at one format holds for every format that has the same thing, and metadata
 that is there is used and shown. npm, NuGet and Ansible Galaxy each have a deprecation; only npm's reached a screen, and only its version's
-page (W-30, G4). One state, one look, one operation
+page. One state, one look, one operation
 ([Q-API-440](#q-api-440--deprecation-is-a-member-of-the-views-summary-and-the-format-decides-the-write),
 [ADR-286](../decisions.md#adr-286--deprecation-is-one-state-of-the-format-contract-set-through-one-management-operation-and-decided-by-the-format)):
 
@@ -3146,7 +3144,7 @@ page (W-30, G4). One state, one look, one operation
 | OCI | an image: none in the format. A Helm chart: that version, without a message, when its `Chart.yaml` says `deprecated: true` | the chart's facts of `oci_manifests.config_facts` (formats/oci.md R-OCI-042), a stored tag's and a remote's cached tag's ([Q-API-444](#q-api-444--a-helm-charts-deprecation-is-one-bit-of-its-configuration-every-reader-of-the-version-sees)) | pushing the chart; the operation below refuses it | `deprecated: true` of the `Chart.yaml` in the chart's config blob | `helm install` and `helm upgrade` print `WARNING: This chart is deprecated`; `helm lint`, `helm search` and `helm pull` say nothing |
 | Helm | one chart version, without a message, when its `Chart.yaml` says `deprecated: true` or it is set below | the flag `deprecated` of the version's facts in `helm_versions.chart` ([formats/helm.md](formats/helm.md#q-helm-32--the-platforms-deprecation-is-the-flag-deprecated-of-the-facts-the-index-writes)) | pushing the chart; the operation below, with `version` and nothing else (a message is refused with `422`); a `Chart.yaml`'s cannot be cleared | `deprecated: true` of the version's entry in `index.yaml` | `helm install` and `helm upgrade` print `WARNING: This chart is deprecated` for a `Chart.yaml` that says it, which they read from the archive; the flag set below is in the index alone, which no install reads (inferred) |
 | Go | the whole module, with the text of its `Deprecated:` comment (at most 1,024 characters) | the `go.mod` facts of the module's newest version the caller may read, kept in the version's attributes ([formats/go.md](formats/go.md) R-GO-009, Q-GO-29) | publishing a version whose `go.mod` says it; the operation below answers `422 not_applicable` | the `// Deprecated:` comment of the `module` line in every version's `.mod` | `go get` and `go list -m -u` name the module deprecated with its text (inferred from the Go Modules Reference); it is built as any other |
-| Composer | the whole package, every version of it, with an optional package to use instead and no message | `composer_abandoned`: a local package's set below ([formats/composer.md](formats/composer.md) R-COMPOSER-012, Q-COMPOSER-16); a remote's from its upstream's entries (COMPOSER-4) | the operation below, without `version`, `message`, `reasons` or a range (each `422`) | `abandoned` (`true`, or the package to use instead) in every version's entry of both documents | Composer prints `Package <name> is abandoned, you should avoid using it. Use <other> instead.` at an install (`Installer.php` of Composer 2.11.4) and `composer audit` fails on it by default |
+| Composer | the whole package, every version of it, with an optional package to use instead and no message | `composer_abandoned`: a local package's set below ([formats/composer.md](formats/composer.md) R-COMPOSER-012, Q-COMPOSER-16); a remote's from its upstream's entries | the operation below, without `version`, `message`, `reasons` or a range (each `422`) | `abandoned` (`true`, or the package to use instead) in every version's entry of both documents | Composer prints `Package <name> is abandoned, you should avoid using it. Use <other> instead.` at an install (`Installer.php` of Composer 2.11.4) and `composer audit` fails on it by default |
 | Dart and Flutter (pub) | the whole package, every version of it, with an optional package that replaces it and no message | `pub_packages.discontinued` and `replaced_by`: a local package's set below, a remote's from its upstream's listing at each fill ([formats/pub.md](formats/pub.md) R-PUB-012, Q-PUB-13) | the operation below, without `version`, `message`, `reasons` or a range (each `422`) | `isDiscontinued` and `replacedBy` of the package's listing | `dart pub` warns of a discontinued package with its replacement at a resolution (`hosted.dart`) |
 | Debian | none: a transitional package says it in its description, a convention | — | — | — | — |
 | generic files, ClamAV definitions | none | — | — | — | — |
@@ -3157,8 +3155,8 @@ are shown, each with its own word.
 
 A **yanked** version is neither (PEP 592, [Q-UI-2016](#q-ui-2016--a-yanked-version-is-a-state-of-its-own-marked-yanked-with-its-reason-and-set-in-the-versions-menu);
 **built**: the state and the operation ([yank_api.go](../../internal/api/v1/yank_api.go)), the mark, the banner and the act
-([yank-dialog.ts](../../web/src/app/features/packages/yank-dialog.ts)); PyPI's versions are yanked since PY-3 of
-[pypi-plan.md](../projektplan/plans/pypi-plan.md)): it is found and shown, its files stay downloadable, and a client installs it only for an exact pin and prints its reason. It is a state of its own,
+([yank-dialog.ts](../../web/src/app/features/packages/yank-dialog.ts)): it is
+found and shown, its files stay downloadable, and a client installs it only for an exact pin and prints its reason. It is a state of its own,
 held per version with a reason of at most 512 characters by a format that yanks (`Yanker`, [architecture.md](architecture.md)
 Q-ARCH-1178): PyPI's ([formats/pypi.md](formats/pypi.md) R-PYPI-012), Cargo's, RubyGems', pub's, whose retraction is the yank
 ([formats/pub.md](formats/pub.md) R-PUB-012), and Hex's, whose retirement is ([formats/hex.md](formats/hex.md) R-HEX-014). A Go version retracted
@@ -3256,7 +3254,7 @@ Priority: **P1** · Covers: quader-only
 
 The owner's rules (2026-11-25): metadata that is there is used and shown, and what holds for one format holds for every format that has
 the same thing. Galaxy ("Used by" and the search filter `dependency`), nuget.org ("Used By") and npmjs.com ("Dependents") show who depends on
-a package; Quader stores every version's dependencies and showed them one way only (W-30, G5).
+a package; Quader stores every version's dependencies and showed them one way only.
 
 **What is kept** ([Q-API-455](#q-api-455--who-depends-on-what-is-one-side-table-written-where-a-versions-facts-are-written)): one row of
 `package_dependencies` (migration 00139) per name a stored version depends on, with the range it asks for as written and the kind its format
@@ -3737,7 +3735,7 @@ elsewhere; it is read into `Operation.Part`, as `x-quader-maintenance` is read i
   ([Q-SIG-2251](signatures.md#q-sig-2251--a-format-gives-a-member-that-names-who-uploaded-a-second-time-without-the-name)). Unit:
   `TestR_API_058_AMemberThatNamesWhoUploadedIsReplacedForAnOutsideCaller`.
 - Today's operations with `x-quader-part: wiki`: `getPackageVersionReadme`; the documentation operations of
-  [formats/ansible.md](formats/ansible.md) (T-19) join with their requirement.
+  [formats/ansible.md](formats/ansible.md) join with their requirement.
 - A test walks the document and fails when an operation whose response schema holds a README or a documentation body lacks
   the extension (`TestR_API_058_WikiOperationsAreMarked`).
 
@@ -3750,7 +3748,7 @@ Acceptance criteria:
 ### R-API-060 · One operation answers the suggestions of the search field
 Priority: **MVP** · Covers: quader-only
 
-The owner's task T-22 (2026-11-12): one search field with live suggestions for every caller (R-UI-095 to R-UI-099).
+The owner's task (2026-11-12): one search field with live suggestions for every caller (R-UI-095 to R-UI-099).
 `GET /api/v1/search/suggestions` answers, in one request, the best matches of a text for each kind the field shows
 ([Q-API-270](#q-api-270--one-operation-answers-the-suggestions-and-the-results-page-reads-the-three-lists)):
 
@@ -4950,7 +4948,7 @@ Priority: **MVP** · Covers: UI-001, UI-004
   and the client setup opens from its repository (R-UI-120). The sections are the routes of R-UI-003. Inside the admin area, the single entries
   (dashboard, upstream registries (R-UI-187), endpoints, Bastions) come first (projects and repositories are no entries of it: an
   administrator finds them where everyone does, in the main area,
-  [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held), the owner's T-25), and related screens are grouped under folding headings: identity (users, groups,
+  [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held)), and related screens are grouped under folding headings: identity (users, groups,
   service accounts, tokens, CI identity), access (permission policies, system roles), system (system status, audit
   log, advisory sources) and, last, settings (General, then Authentication, then Malware scanning while the malware scanning is on, then
   Signatures, the trust anchors and Quader's signing identity ([signatures.md](signatures.md) R-SIG-036 and R-SIG-056), then Storage (R-UI-262);
@@ -5215,7 +5213,7 @@ The flow and its security properties are owned by
   - `session_expired`: the browser sent the cookie of a session that has ended; this answer leaves it, so it cannot undo a sign-in
     in another tab ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-001, Q-AUTH-410). The UI navigates to
     `/login?returnTo=<current route>&ended=1` whatever `publicContent` says: the person believes they are signed in and is told,
-    instead of running on silently as a visitor without their private projects (owner, 2026-11-19, W-21).
+    instead of running on silently as a visitor without their private projects (owner, 2026-11-19).
   - any other code (no session cookie): while `publicContent` is false the UI navigates to `/login?returnTo=<current route>`;
     while it is true (from `login-options`), the application runs anonymously with a "Sign in" button (R-UI-057).
 - `ended=1` makes the sign-in screen show the fixed notice "Your session has ended. Sign in again to continue where you left
@@ -5227,7 +5225,7 @@ The flow and its security properties are owned by
 - `/login` renders only from `GET /api/v1/auth/login-options`: one button per provider, each
   navigating (full page) to the provider's `startUrl` with `return_to` set to the UI route under the path of the page's
   resolved base (`document.baseURI`, so a relative `<base href>` counts as the browser resolves it): `/ui/en/…` and `/ui/de/…` in
-  the builds per locale, `/ui/…` on the development server (UI-A-49). With
+  the builds per locale, `/ui/…` on the development server. With
   `autoRedirect` set, the page navigates at once unless the URL carries `?auto_sign_in=false`, or carries `ended=1` while
   `publicContent` is true, where the person chooses between signing in and continuing without (Q-UI-712). The
   local administrator form appears when `localLogin` is true or the URL carries `?auto_sign_in=false`, and
@@ -5414,8 +5412,8 @@ Priority: **MVP** · Covers: UI-008, ART-048
   the server's (R-API-029).
 - **A table at 1,024 px** (the owner's "Paketliste bei 1024 px: Option e", 2026-12-05,
   [Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)): the format has no column of its own but stands after
-  the name, the time no column **Updated** but stands under the version, as a version's size stands under it in the table of versions
-  (H-2173), and the cells keep 12 px each side. The same holds for every list of packages: the search's packages (R-UI-098), a name's
+  the name, the time no column **Updated** but stands under the version, as a version's size stands under it in the table of versions,
+  and the cells keep 12 px each side. The same holds for every list of packages: the search's packages (R-UI-098), a name's
   page (R-UI-220), a repository's images and packages (R-UI-052) and the Bastion's lists (R-UI-223); the filter by format stays.
 - Paging with an explicit "Load more" button; no infinite scroll.
 - Tabs: all packages; recently opened (last 10 opened, browser storage keyed by user, Q-UI-323); saved views
@@ -5434,7 +5432,7 @@ Acceptance criteria:
 ### R-UI-007 · A package's page
 Priority: **MVP** · Covers: UI-009, ART-049
 
-The owner's walk of 2026-11-18 (W-7): a package's page is its versions. A version has a page of its own (R-UI-111).
+The owner's walk of 2026-11-18: a package's page is its versions. A version has a page of its own (R-UI-111).
 
 - `/packages/{format}/{name…}` resolves through `GET /api/v1/packages/lookup`; the name keeps its slash
   as a path separator (`/packages/npm/@team-a/ui`) and is one breadcrumb step (Q-UI-73).
@@ -5584,9 +5582,9 @@ Acceptance criteria:
 ### R-UI-009 · Install command panel
 Priority: **MVP** · Covers: UI-010
 
-*Revised on 2026-11-25 (the owner, W-30, [Q-UI-1240](#q-ui-1240--the-panel-of-a-versions-commands-is-a-tab-per-client-and-set-up-client-at-the-rows-end),
-[Q-UI-1241](#q-ui-1241--a-versions-page-has-its-command-behind-the-verbs-button-in-its-head-the-box-is-gone)):* the panel is the
-panel of the verb's button (R-UI-052, [client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts)), in a
+The panel is the panel of the verb's button
+([Q-UI-1240](#q-ui-1240--the-panel-of-a-versions-commands-is-a-tab-per-client-and-set-up-client-at-the-rows-end),
+[Q-UI-1241](#q-ui-1241--a-versions-page-has-its-command-behind-the-verbs-button-in-its-head-the-box-is-gone); R-UI-052, [client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts)), in a
 repository's list and in the head of the version's page; no box of a command stands on any page.
 
 - A tab per client of the format (Docker | Podman; npm | pnpm | Yarn Berry | Yarn Classic; .NET CLI | NuGet CLI | Visual Studio; curl | wget |
@@ -5785,7 +5783,7 @@ own and no tree across the repositories of a project.
   files** narrows the loaded entries and says so while more are to load.
 - An unlisted repository ([formats/generic.md](formats/generic.md) R-GENERIC-018) answers a caller who reads it only by its level
   `404` for every listing. Its folder then shows no filter and, in place of the list, the calm sentence "This repository lists no
-  files. A file opens by its address, which its publisher shares." (*added on 2026-12-01*; `folder-view.ts`, the render
+  files. A file opens by its address, which its publisher shares." (`folder-view.ts`, the render
   `repository-generic-unlisted`). A member lists it as any repository.
 - A file's page ([Q-UI-514](#q-ui-514--a-files-page-is-its-name-download-its-address-and-its-facts-the-rest-is-details)): the file's
   name with its icon is the last segment of its path, and **Download** (through the content route, R-API-025) and, for a holder of
@@ -6131,7 +6129,7 @@ and [search-model.ts](../../web/src/app/features/search/search-model.ts); nothin
 - **Rows**, a folder's columns with where each file is (R-UI-010, R-UI-098): **Name** (the file's icon and name; under it its folder
   as a link, "show in its folder", its size, and `· <package> <version>` as a link to the version where the file belongs to one),
   **Where** (`<project>/<repository>`, each part a link), **Malware scan** (R-UI-255), **Last change** (relative, the reader's form of
-  the time as its title, R-UI-250) and the row's act: the terminal sign (H-2173) with the file's download address and the clients'
+  the time as its title, R-UI-250) and the row's act: the terminal sign with the file's download address and the clients'
   commands that fetch it by its path, the same in every row whatever the format (R-GENERIC-017, R-API-025), none in a system repository
   (Q-UI-898) and none for a file of a disabled repository, whose **Where** carries the badge **Disabled** with why as its tooltip
   (`disabled` of the hit, [Q-UI-2139](#q-ui-2139--a-file-hit-of-a-disabled-repository-is-marked-and-offers-no-address-or-command)). The size stands under the name, not in a column, and the cells keep 12 px each side, so that the hits stay a table at
@@ -6177,7 +6175,7 @@ Priority: **MVP** · Covers: UI-021, UI-022, UI-023
   **Download**, through a Blob URL that is revoked right after the click; a command is a terminal window with the copy button. The copy button copies the snippet
   unchanged.
 - For npm, the Publish step also holds the GitLab CI snippet in its two labelled variants (R-UI-017), for who may publish.
-- *Amended on 2026-11-27 (W-41's D2):* where the repository is distributed through a Bastion that has an address and is not disabled,
+- Where the repository is distributed through a Bastion that has an address and is not disabled,
   the select **Install from** stands beside the client, for every reader: this installation or a Bastion's deployment, whose snippets
   are then rendered on that deployment's address ([R-UI-271](#r-ui-271--a-repository-says-where-it-is-distributed),
   [Q-UI-1656](#q-ui-1656--set-up-client-offers-the-distributing-bastions-beside-the-client)). **More options** holds only the token.
@@ -7025,7 +7023,7 @@ Priority: **MVP** · Covers: UI-053, AUTHN-039, AUTHN-040
   one, as the admin area's does (R-UI-002): one block titled **User settings**, an entry per category, the current one marked; below
   1024 px it is the drawer. The trail reads "User settings / <category>", the area a name without a link; the way back to the main area
   is the top bar's mark, as from the admin area. Each page has the shared page header; **Create token** and **End all other sessions**
-  are the header's actions (Q-UI-307, UI-A-20). There are no tabs.
+  are the header's actions (Q-UI-307). There are no tabs.
 
   | Entry | Address | The page |
   |---|---|---|
@@ -7234,12 +7232,12 @@ Priority: **P1** · Covers: STOR-032, STOR-033
 
 The owner's decision of 2026-11-22 ([storage.md](storage.md) R-STOR-014): one switch of the installation in the admin area, off by
 default, the minimum size, the link's life and the public host behind a disclosure. Built on 2026-11-23 (package 3 of
-[developer/download-links.md](../developer/download-links.md#work-packages)), moved into the page of R-UI-262 on 2026-11-26:
+[developer/download-links.md](../developer/download-links.md#work-packages)), in the page of R-UI-262:
 [download-links-section.ts](../../web/src/app/features/settings/storage/download-links-section.ts).
 
 - **Where** ([Q-UI-950](#q-ui-950--the-switch-is-the-first-section-of-the-storage-settings-page)). `/admin/settings/storage`, the page of
-  R-UI-034, the fifth of the group **Settings** after **Signatures**; its title **Storage**. Since 2026-11-26 the page is R-UI-262's page
-  of the stored content, and this section is its last, unchanged in content
+  R-UI-034, the fifth of the group **Settings** after **Signatures**; its title **Storage**. It is R-UI-262's page
+  of the stored content, and this section is its last
   ([Q-UI-1590](#q-ui-1590--the-section-download-links-moves-unchanged)); R-UI-034's section **Trash** stands after **Capacity** (R-UI-014),
   its section **Offline** after **Trash**. The holder of `settings:read` sees it, the holder of
   `settings:write` changes it; every other caller has no entry.
@@ -7272,8 +7270,7 @@ default, the minimum size, the link's life and the public host behind a disclosu
      encrypted connection; a Bastion whose direct reads from the object store are on reads each file there with a link and that file's
      key.", and under it stand its sentence of `encrypted` and the sentence of each of its `handoverReasons`, why a Bastion cannot read it
      ([Q-UI-958](#q-ui-958--an-encrypted-connection-has-its-address-and-its-test-link-for-a-bastion-and-says-what-it-serves-today);
-     *changed on 2026-11-23 by package 5 of the handover: before, an encrypted connection had no field and its sentence stood after the
-     fields*; *changed again the same day by package 4, the data keys*,
+
      [Q-UI-990](#q-ui-990--with-the-data-keys-handed-an-encrypted-connections-field-says-how-a-bastion-reads-it-and-why-it-cannot)). Then **Downloads that can go by link**: "Only downloads whose clients all check the bytes against a
      digest themselves; every other download is delivered by Quader.", and per route of `routes` the format's display name and the route.
   5. **Save changes**, sending only the changed members as a merge patch with `If-Match`; a field left as the connection's endpoint, or
@@ -7298,8 +7295,7 @@ default, the minimum size, the link's life and the public host behind a disclosu
   endpoint where the field is empty, and shows under the button: the link **Open test link** (a new tab), the command in an address field
   with its copy button, and "Valid for 60 seconds. When your network reaches the object store, the file quader-link-test.txt reads 'Quader
   download link test: this link works.' Run the command on a machine of your clients or of a Bastion's network to test that network.",
-  for an encrypted connection "… Run the command on a machine of a Bastion's network to test that network." (Q-UI-958; *the sentence
-  named the clients alone before 2026-11-23*). An address that is no
+  for an encrypted connection "… Run the command on a machine of a Bastion's network to test that network." (Q-UI-958). An address that is no
   `https` origin, or one the server refuses, shows its error at the field; a `409` stands as a notice under the button; nothing is saved.
   The Bastions screen links to the page with the fragment `details`, which opens **Details** ([bastion.md](bastion.md) R-BAS-071).
 - **The other texts**, English and German:
@@ -7717,7 +7713,7 @@ INV-12 makes roles, drains and Valkey MVP and INV-19 the backup job (Q-UI-7).
 - **Replicas by role** (Q-UI-7, Q-UI-107). One group per role in the order `api`, `packages`, `worker`, taken from the replica's `roles`
   (Q-ARCH-341); a replica of the development role `web` forms a group `web` while it is live; a replica with roles
   `["all"]` of the development role forms a group `all`, and while one is live it serves every role (R-HA-001), so a group
-  `api`, `packages` or `worker` without a replica of its own is left out with its warnings (UI-A-45); within a group, one sub-group per pool of R-HA-062 and per
+  `api`, `packages` or `worker` without a replica of its own is left out with its warnings; within a group, one sub-group per pool of R-HA-062 and per
   endpoint pool, each with its own counts and drain safety,
   headed with the role's `live`, `ready` and `degraded` counts from `replicas.roles` of
   `/system/info`, each listing its replicas with name, node, version, state (`starting`, `ready`,
@@ -8018,7 +8014,7 @@ Priority: **MVP** · Covers: quader-only
 - **The group Bastions** under the level and the wiki's fold, while a Bastion allows the project: the Bastions that distribute the
   repository, saved with the same **Save changes** (R-UI-271,
   [Q-UI-1645](#q-ui-1645--the-bastions-of-a-repository-are-a-group-of-its-section-visibility-saved-with-the-level)).
-- **Unlisted** (*added on 2026-12-01*, [formats/generic.md](formats/generic.md) R-GENERIC-018). For a format whose clients read no
+- **Unlisted** ([formats/generic.md](formats/generic.md) R-GENERIC-018). For a format whose clients read no
   listing (`unlistable: true` in `GET /api/v1/formats`, the generic format) the box **Unlisted** stands under the level while it is
   Internal or Public, saved with the same **Save changes**. What it does is behind its help sign ("Whoever reads the repository by its
   visibility level opens a file only by its exact address and sees no list of files, here or at a Bastion."); its weakness is the one
@@ -8049,7 +8045,7 @@ Built as Q-UI-231, Q-UI-236, Q-UI-237, Q-UI-770 to Q-UI-773: [repository-visibil
 ### R-UI-140 · The restricted visibility levels in the general settings
 Priority: **MVP** · Covers: quader-only
 
-The owner's requirement W-11 (2026-11-18): the two settings he named, **default project visibility** and **restricted visibility
+The owner (2026-11-18): the two settings he named, **default project visibility** and **restricted visibility
 levels**, are set in **Admin area › Settings › General › Visibility** ([authorization.md](authorization.md) R-AUTHZ-037,
 R-API-075).
 
@@ -8184,8 +8180,7 @@ the model gives the screens:
   bar, and no list of a project's content is narrowed by a stored choice.
 - Start page: the project (its mark, its display name and its key under it, R-UI-102), description, the visibility, the caller's
   role (for a member), the number of repositories (those the caller reads, [Q-STOR-545](storage.md#q-stor-545--a-projects-figures-count-the-repositories-the-caller-reads)) and of members (the dash for a caller who may not list them, [authorization.md](authorization.md) R-AUTHZ-026); the head's search by key or name, the choice **Visibility** where the projects have more than one level ([Q-UI-51530](#q-ui-51530--the-projects-list-has-a-choice-of-the-visibility-where-its-levels-differ)), and **Your projects** (R-UI-100).
-  It is the one list of projects: the admin area has none (the owner's T-25,
-  [Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held)). Every reader, an
+  It is the one list of projects: the admin area has none ([Q-UI-1040](#q-ui-1040--projects-and-repositories-leave-the-admin-area-the-main-area-holds-what-they-held)). Every reader, an
   anonymous visitor included, sees the column **Size** at the row's end, always (the owner, 2026-12-03: "Die größe aller Artefakte
   zusammen für ein projekt fehlt"): the gross size of the project's repositories the caller reads (`logicalBytes`,
   [R-STOR-049](storage.md#r-stor-049--the-storage-of-a-project), counted by the API per caller,
@@ -8368,7 +8363,7 @@ specific criteria:
 | 1.3.1 Info and relationships | Data tables are `<table>` with `<th scope>`; landmarks; one `h1` per screen, no skipped heading levels |
 | 1.4.1 Use of color; 1.4.3 and 1.4.11 contrast | Status, decision and diff marks carry icon and text; contrast verified for both schemes of both themes (`palette.spec.ts`, R-UI-293), on every screen by the render check `contrast` ([Q-UI-2147](#q-ui-2147--the-render-check-contrast-measures-every-text-and-icon-against-what-it-is-painted-on-in-both-schemes)) |
 | 1.4.10 Reflow | Usable at 320 CSS px; a list stacks its rows where its columns do not fit (R-UI-174); a code block and a document's table scroll sideways inside their own region |
-| 1.4.13 Content on hover or focus | Tooltips are dismissible, hoverable and persistent: a bubble the keyboard's focus opened stays until the focus leaves or Escape, also when the pointer passes over the element or the bubble and leaves (changed on 2026-12-22: the pointer leaving hid it, and a render's picture lost it); no information exists only in a tooltip |
+| 1.4.13 Content on hover or focus | Tooltips are dismissible, hoverable and persistent: a bubble the keyboard's focus opened stays until the focus leaves or Escape, also when the pointer passes over the element or the bubble and leaves; no information exists only in a tooltip |
 | 2.1.1 Keyboard | Tree, member editor, reordering, file selection ("Choose files" button) and action menus work by keyboard |
 | 2.1.4 Character key shortcuts | Single-key shortcuts (`/`, R-UI-095) are on by default and turned off in the profile (`keyboardShortcuts`, R-API-021); they never act while the focus is in a text field ([Q-UI-401](#q-ui-401--slash-focuses-the-field-and-is-on-by-default-the-preference-turns-it-off)) |
 | 2.2.1 Timing adjustable; 2.2.2 Pause | Session expiry warning (R-UI-002); auto-refresh can be paused (R-UI-038) |
@@ -8783,13 +8778,13 @@ Acceptance criteria: the tests above exist and run in `make web-test`; the journ
 ### R-UI-065 · One read-only address field with a joined copy button for every client address
 Priority: **MVP** · Covers: quader-only
 
-The owner's task of 2026-11-11 (T-20): the column **Client address** of the repository list cut the address with an ellipsis
+The owner's task of 2026-11-11: the column **Client address** of the repository list cut the address with an ellipsis
 (`https://quader.teams.…`), so it could not be read. Every address that Quader shows for a client to put into its
 configuration looks like the field **Clone with SSH** of the owner's GitLab: the whole address in a read-only, bordered field
 in a monospace font, with the copy button joined to the field's right edge. It is one shared component,
 `<quader-address-field>` ([ui-style-guide.md](../developer/ui-style-guide.md#address-field)); no screen draws its own
 `<code>` plus copy button for a client address. The development agent decided what the owner did not say (Q-UI-272 to Q-UI-274);
-the widths are Q-UI-300 and Q-UI-301 since the owner's task of 2026-11-12 (T-21), which replaced Q-UI-270 and Q-UI-271 after
+the widths are Q-UI-300 and Q-UI-301 since the owner's task of 2026-11-12, which replaced Q-UI-270 and Q-UI-271 after
 the list showed a field of a different width in every row and scrolled sideways.
 
 - **The field.** A read-only `<input type="text">` holding the address, 32 px high, the text in `--quader-font-mono` at 0.875rem,
@@ -8848,8 +8843,8 @@ Each screen shows its client addresses through `<quader-address-field>` (R-UI-06
 | Repository list (R-UI-020), `/projects/{project}/repositories` and `/repositories` | No field: the row's **Set up client** opens the repository's page Set up client, where the address stands with the snippets that use it ([Q-UI-426](#q-ui-426--a-projects-repository-list-has-no-client-address-its-row-offers-set-up-client), Q-UI-1042) | The search results (`/search`) have neither a field nor Set up client (Q-UI-430) |
 | Repository settings (R-UI-087), the settings view and the consumer view | No address ([R-UI-169](#r-ui-169--a-repositorys-address-stands-in-a-field-on-set-up-client-only)) | The address stands on Set up client |
 | Repository content page (R-UI-052) | No field in the header, whose **Set up client** leads to the address (Q-UI-664); **Details**: each further address with its label | Q-UI-320: the address for downloads by path is not on Set up client |
-| Start page (R-UI-166) and the side bar's **Recently opened** (R-UI-167) | No address | The owner's rule of W-20 |
-| Set up client (R-UI-120) | The page header: the repository's address on this installation, or on the Bastion chosen under **More options** | The address has its context: the snippets that use it (W-4 of the owner's walk of 2026-11-18) |
+| Start page (R-UI-166) and the side bar's **Recently opened** (R-UI-167) | No address | The owner's rule of 2026-11-18 |
+| Set up client (R-UI-120) | The page header: the repository's address on this installation, or on the Bastion chosen under **More options** | The address has its context: the snippets that use it (the owner's walk of 2026-11-18) |
 | Endpoint page, the address of an exposure rule | No field: the row's copy button, whose name and tooltip carry the address ([Q-UI-331](#q-ui-331--an-endpoints-rules-are-the-shared-data-table-and-a-rules-client-address-is-the-rows-copy-button)) | The administrator manages the rules; the address is handed out with the button |
 
 Not in scope: the text of a guide (server-rendered HTML, where an address is prose in `<code>`), the snippets and commands of
@@ -8867,7 +8862,7 @@ Acceptance criteria:
 ### R-UI-067 · Three kinds of user: the plain user, the power user and the administrator
 Priority: **MVP** · Covers: quader-only
 
-The owner's task T-21 of 2026-11-12: "Easy access to the product for simple users. Optional details for power users and
+The owner's task of 2026-11-12: "Easy access to the product for simple users. Optional details for power users and
 admins." The UI serves three kinds of user. A kind is not a role of its own: it is read from the roles and capabilities the
 caller already has (R-AUTHZ-010, R-AUTHZ-026, `GET /api/v1/authz/me` of R-UI-005), per project
 ([Q-UI-310](#q-ui-310--the-kind-of-user-is-read-from-the-roles-in-force-per-project-and-is-no-role-of-its-own)):
@@ -8907,8 +8902,8 @@ the guides) the highest kind of the caller's memberships counts.
   step; a remote's connection is tested where its upstream is entered; a default is a field's value, a field is as wide as its
   input, a title names the format, and a field shows an error only after it was touched or on submit, in words and never as a
   pattern (the shared text and select fields hold the rule for every form: an error waits until the field was left once or a
-  submit of its form was attempted, UI-A-42). The creation flow and the
-  repository settings are planned on T-18's tree (T-21, "Creating and configuring a repository") and are not decided on this page;
+  submit of its form was attempted). The creation flow and the
+  repository settings ("Creating and configuring a repository") are not decided on this page;
   their defects are in the audit.
 
 This page specifies the kinds and the decisions; the screens follow them in the fix waves of the audit of 2026-11-12,
@@ -9219,8 +9214,7 @@ The settings page follows the style guide's settings pages: one column of at mos
   repository's project and format, and a save leaves a member equal to it unwritten; the client keeps no copy of these defaults.
   A caller the server refuses them to sees the stored members only.
 - A caller who may not change the repository sees the fields read-only and no save. A caller without `repositories:read-config` sees
-  the reduced view of R-REPO-010, and under its facts the panels of the settings whose acts the API lets that caller do (*added on
-  2026-12-03*; H-766 of [repository-signing-keys.md](../security/repository-signing-keys.md) closed). `manage` is asked by a permission check of the page; an act
+  the reduced view of R-REPO-010, and under its facts the panels of the settings whose acts the API lets that caller do . `manage` is asked by a permission check of the page; an act
   that needs it is offered to whoever may save the settings or holds `manage`, in either view.
 
   | Panel in the settings | The API's right | Consumer view |
@@ -9230,7 +9224,7 @@ The settings page follows the style guide's settings pages: one column of at mos
   | **Mirror** status with **Run a pass now** (a remote that can mirror) | read-config, `manage` or Owner (status); write-config, `manage` or Owner (run) | With `manage`, while the status read says `mode: mirror`: the reduced view carries no mode, and the status is a read the API already answers that caller. **Pause**, **Resume** and the settings stay with editors |
   | **Import tasks** (Ansible local and virtual) | `read` | Every reader |
   | **Names** (a local repository of a format with claims) | `read` (the claims; a reservation's owners with `manage` or the configuration, [Q-API-629](repositories-and-proxy.md#q-api-629--for-whom-a-prefix-is-reserved-is-configuration)); `manage` (the write), `repositories:write-config` while a claim applies in every virtual repository | With `manage` (a Maintainer) |
-- **Names** (*added on 2026-12-06*, the owner's #32-D1 "Option A",
+- **Names** (the owner's #32-D1 "Option A",
   [Q-UI-1730](#q-ui-1730--a-repositorys-names-are-a-closed-section-of-its-settings-one-row-per-claim)): after **Access details**, on a
   local repository whose format has claims (`pinsAndClaims`: npm, NuGet, OCI, Ansible Galaxy, Debian and every later one that declares
   it; never generic). It reads `GET …/claims` when first opened and again every 30 s while open (R-UI-213), with the spinner's
@@ -9283,8 +9277,7 @@ Priority: **P1** · Covers: STOR-032
 
 Built on 2026-11-23 (package 3): [repository-download-links.ts](../../web/src/app/features/repositories/repository-download-links.ts).
 
-- **Where** ([Q-UI-955](#q-ui-955--the-repositorys-opt-out-is-a-closed-section-shown-only-where-a-link-can-happen), changed by
-  [Q-UI-956](#q-ui-956--the-repositorys-section-stands-on-every-repository-disabled-with-its-reason-where-it-cannot-act)): a closed section
+- **Where** ([Q-UI-955](#q-ui-955--the-repositorys-opt-out-is-a-closed-section-shown-only-where-a-link-can-happen), [Q-UI-956](#q-ui-956--the-repositorys-section-stands-on-every-repository-disabled-with-its-reason-where-it-cannot-act)): a closed section
   **Download links** of the repository's settings page (R-UI-087), after **Signatures**; never part of a creation form, not even of its
   advanced settings. It stands on every repository but a system repository, of every format and class.
 - **What it holds:** the checkbox **Downloads of this repository may go by signed links of the object store**, checked by default
@@ -9329,7 +9322,7 @@ Priority: **MVP** · Covers: UI-031
   requirement or decision ID.
 - The form shows a schema's title, description and value labels in the reader's language, like every hand-written text (R-UI-045):
   each is a unit `format-setting.<format>.<path>.<field>` whose English is the schema's text, generated from the schemas, and whose
-  German is written in `messages.de.xlf` (Q-UI-79, amended 2026-12-03).
+  German is written in `messages.de.xlf` (Q-UI-79).
 - A format setting's description says what the setting does for the user and when to change it, in one or two sentences of plain
   words: no HTTP status, no error code, no configuration key or member name, no `null`, and a limit in words ("1 to 300 seconds,
   written like 30s"). The wording of the specification stays with the format's page of the specification and the member's
@@ -9358,7 +9351,7 @@ Acceptance criteria:
 ### R-UI-090 · The grade shield
 Priority: **P1** · Covers: quader-only
 
-The owner's task of 2026-11-12 (T-21): "Vulnerabilities shall be shown as we realised it in cogpit." A version's grade
+The owner's task of 2026-11-12: "Vulnerabilities shall be shown as we realised it in cogpit." A version's grade
 ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-038) is drawn as cogpit draws an image's: a crest with its letter.
 `<quader-grade-shield>` ([grade-shield.ts](../../web/src/app/shared/vulnerability/grade-shield.ts)) is the one drawing of it; no
 screen draws its own.
@@ -9413,18 +9406,16 @@ Priority: **P1** · Covers: quader-only
   `image` (the format is OCI), for the rule of S. A state an administrator must repair ("No scanner", "No database", "No advisory data",
   "Scan failed") stands in the warning's colour, in a list, on the version's line and on its card; a state that passes or was chosen
   stays neutral, by the one rule of both scans ([Q-UI-1214](#q-ui-1214--a-scans-state-is-a-warning-where-an-administrator-must-repair-something-and-neutral-otherwise)).
-  **Revised on 2026-11-18 (owner, walk objection W-9): beside its shield the letter is not written a second time.** The shield
-  carries the letter; the text beside it is the count that decides ("13 Critical", "OS end of life", "no known vulnerabilities",
-  "not scanned"), in a list, on a version's row and facts line, and on the card. A screen reader still hears "Grade E · 13
-  Critical": the letter and its separator are in the text, hidden from sight. Where no shield stands (a tooltip, the order of a
+  **Beside its shield the letter is not written a second time** (the owner's walk of 2026-11-18). The shield
+  carries the letter; the text beside it, in every list and on a version's page, is the statement of R-UI-112, the total and the
+  fixable findings (R-UI-143, Q-UI-556). The deciding count ("13 Critical") and the rule are the details' and the card's. A screen
+  reader still hears "Grade E · 1,145 vulnerabilities · 112 fixable": the letter and its separator are in the text, hidden from sight. Where no shield stands (a tooltip, the order of a
   sort) the text keeps its letter. The shield is centred on the line it stands in, whatever that line's height, and adds
   nothing to it; in a table cell a badge is too, so that the text of every cell of a row stands on one line (Q-UI-308).
-- **Revised on 2026-11-18 (R-UI-143, Q-UI-556):** beside the shield, in every list and on a version's page, the text is the
-  statement of R-UI-112, the total and the fixable findings; the deciding count ("13 Critical") and the rule are the details' and
-  the card's.
 - `<quader-grade>` ([grade.ts](../../web/src/app/shared/vulnerability/grade.ts)) is the shield of 20 px and the text on one line,
-  for a list cell, a header and a tab. **Revised on 2026-11-27 (W-36 P7, [Q-UI-1535](#q-ui-1535--the-grade-is-the-button-of-its-details-with-the-malware-marks-card)):**
-  the statement is a button whose details open on hover, focus and tap (`quaderDetailPopover`, R-UI-256), so a keyboard reaches them;
+  for a list cell, a header and a tab. The statement is a
+  button whose details open on hover, focus and tap (`quaderDetailPopover`, R-UI-256,
+  [Q-UI-1535](#q-ui-1535--the-grade-is-the-button-of-its-details-with-the-malware-marks-card)), so a keyboard reaches them;
   the text stays its accessible name, and the rule with every count, "More than 5 Critical: 13 Critical · 160 High · 113 Medium · 16
   Low · 843 Unknown", and "OS end of life" when it is, its accessible description. **The details** (`<quader-grade-details>`,
   [grade-details.ts](../../web/src/app/shared/vulnerability/grade-details.ts), [Q-UI-1537](#q-ui-1537--what-a-grades-details-say)) say
@@ -9456,7 +9447,7 @@ Acceptance criteria:
 - Unit (Vitest, about 1 s, `grade-details.spec.ts`): the details open on the keyboard's focus and close on Escape; an image's lines under
   today's database, under one six days older and with a stale one; a package's advisories and sources without a read of today's database;
   N/A with a code; a Bastion without the read; the version page's link to the findings.
-- Renders (W-36 P7): the screens `grade-details-versions`, `grade-details-image` and `grade-details-package`, the details opened by a tap
+- Renders: the screens `grade-details-versions`, `grade-details-image` and `grade-details-package`, the details opened by a tap
   and by the keyboard, in both schemes, at 390, 1,024 and 1,440 px, in English and German.
 
 ### R-UI-092 · The severity bar
@@ -9558,8 +9549,7 @@ their severity (R-VULN-022). The list shows the grade; the bar and the facts are
 - A caller who gets no grades (an installation that does not scan, Q-VULN-158) sees no grade column, no card and no header grade,
   not a column of dashes ([Q-UI-377](#q-ui-377--a-list-without-grades-has-no-grade-column)). A visitor without a session gets the grades
   of what the public levels admit and sees every place of this table (R-UI-224), the versions of an opened item of a repository's
-  content included ([Q-UI-1631](#q-ui-1631--an-opened-items-versions-show-their-grades-to-a-reader-without-a-session); built by W-40's P4a
-  on 2026-11-27).
+  content included ([Q-UI-1631](#q-ui-1631--an-opened-items-versions-show-their-grades-to-a-reader-without-a-session)).
 - **A sort by grade follows the job.** It reads the stored grade
   ([Q-UI-373](#q-ui-373--the-list-sorts-by-a-stored-grade-on-the-server-over-the-whole-list)):
   a package whose newest version, findings or scan changed keeps its old place until `vuln-grade` ran, about 5 s after the write, while
@@ -9568,8 +9558,8 @@ their severity (R-VULN-022). The list shows the grade; the bar and the facts are
   Packages: "Wieso sehe ich im Bastion die Vulnerabilities nicht mehr? … Im Allgemeinen sollen auf der Übersichtsseite immer die
   Vulnerabilities und Malware-Analyse der neusten veröffentlichten Version stehen"): every list of packages, at the main installation
   and at a Bastion, shows both: the two columns **Vulnerabilities** and **Malware scan** where the list has the room for them, and one
-  column **Security**, the grade over the malware scan's word (R-UI-255), where it has not (the owner's "#114: Option e" of 2026-12-04,
-  H-2173, and his "a" of 2026-12-06, [Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)).
+  column **Security**, the grade over the malware scan's word (R-UI-255), where it has not (the owner's "Option e" of 2026-12-04 and his
+  "a" of 2026-12-06, [Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)).
   The list decides by its own room, before it stacks (R-UI-174). Both forms sort by the grade, and each column's help says what it means
   for every row, **Security**'s for both lines (`securityColumns` of [security-cell.ts](../../web/src/app/shared/vulnerability/security-cell.ts),
   `gradeColumn` of [grade-words.ts](../../web/src/app/shared/vulnerability/grade-words.ts)). A list with grades and no malware states
@@ -9598,7 +9588,7 @@ Acceptance criteria:
 ### R-UI-095 · One search field in the top bar for every caller
 Priority: **MVP** · Covers: quader-only
 
-The owner's task T-22 (2026-11-12): "A sensible search, with suggestions and everything." The top bar's field (R-UI-002) is the one
+The owner's task (2026-11-12): "A sensible search, with suggestions and everything." The top bar's field (R-UI-002) is the one
 search of the UI.
 
 - **Who gets it.** Every signed-in caller, whatever its roles, and an anonymous caller while the UI runs without a session, which it
@@ -9840,7 +9830,7 @@ Acceptance criteria:
 ### R-UI-100 · The head of every list: the search by name, Filters and the filters that are set
 Priority: **MVP** · Covers: quader-only
 
-The owner's walk of 2026-11-18 (W-6): a name was three steps
+The owner's walk of 2026-11-18: a name was three steps
 away (**Filters**, the section **Name or description**, **Search**), and what was filtered was not visible while the panel was
 closed. Every list screen has one row above its table, built by one component, `<quader-list-head>`
 ([list-head.ts](../../web/src/app/shared/ui/list-head.ts)):
@@ -9884,7 +9874,7 @@ Acceptance criteria:
 ### R-UI-101 · The filters open in a drawer over the page
 Priority: **MVP** · Covers: quader-only
 
-The owner (W-6): the panel beside the list was "extremely ugly"; the list was rebuilt narrower when it opened. **Filters** opens a
+The owner: the panel beside the list was "extremely ugly"; the list was rebuilt narrower when it opened. **Filters** opens a
 drawer that slides in from the right over the page ([Q-UI-420](#q-ui-420--the-filters-of-a-list-open-in-a-drawer-from-the-right-over-the-page),
 [ADR-200](../decisions.md#adr-200--a-lists-filters-open-in-a-drawer-the-apps-one-pattern-for-content-over-the-page)); the list
 behind it keeps its width and its columns. One behaviour at every width.
@@ -9912,7 +9902,7 @@ Acceptance criteria:
 ### R-UI-102 · A project has its mark wherever it is listed, and an icon before a name stays on the name's first line
 Priority: **MVP** · Covers: quader-only
 
-The owner (W-1, W-3, 2026-11-18): the search's suggestions and the project switcher showed a project with its letter mark, the
+The owner (2026-11-18): the search's suggestions and the project switcher showed a project with its letter mark, the
 project tables showed the name alone; and a long repository key broke away from its visibility icon, which stood alone on the first
 line.
 
@@ -9978,7 +9968,7 @@ Acceptance criteria:
 ### R-UI-110 · A package's versions as one table
 Priority: **MVP** · Covers: quader-only
 
-The owner's walk of 2026-11-18 (W-7): "a click on a package shows its versions as a table", one row per version; the standard
+The owner's walk of 2026-11-18: "a click on a package shows its versions as a table", one row per version; the standard
 case is a user who looks for one version of a dependency, or for the vulnerabilities of that version. What a row carries is the
 owner's reference screen's; its look is Quader's own.
 
@@ -9989,7 +9979,7 @@ owner's reference screen's; its look is Quader's own.
   the table, the README of the latest version below it and the details are the same at either address.
 - The table holds every version the reader may read (`GET …/versions?sort=-version`, read once, every page), with the grades of
   the package report (`GET …/vulnerabilities`, R-VULN-039) and the distribution tags of the latest version's details. **For an image a row
-  is an image, not a tag** (the owner's word of 2026-11-25, which changes his word of W-7 "one row per version" for OCI,
+  is an image, not a tag** (the owner's word of 2026-11-25, which changes his word "one row per version" for OCI,
   [Q-UI-1130](#q-ui-1130--an-image-is-one-row-with-its-tags-on-the-opened-item-and-on-the-packages-page)): `group=content`, the leading tag
   as the version with every other tag of the image muted after it ("+ more" where the answer has more than 100, its tooltip saying how to
   find them), the signature badge on the row; the column is headed **Tag**, the field **Filter tags** also matches the other tags, those
@@ -10047,12 +10037,12 @@ Acceptance criteria:
 - Rendered (rule 11): the package pages of npm (`@acme/ui-kit`, the many-version `chart-render-kit` filtered and sorted by grade,
   `image-convert-tools`, the longest name), the image `portal/web`, the NuGet, Debian and Ansible packages of the seed, as plain
   user, power user and administrator; the image `tools/agent` of the remote `platform/image-cache`, whose tags show a known size, a
-  partial one and one that is not known (W-24).
+  partial one and one that is not known.
 
 ### R-UI-111 · A version has a page of its own
 Priority: **MVP** · Covers: UI-009, ART-049
 
-The owner's walk of 2026-11-18 (W-7): "a version has a page of its own with an address of its own": the grade card, the findings,
+The owner's walk of 2026-11-18: "a version has a page of its own with an address of its own": the grade card, the findings,
 the install command, the files and the metadata of that one version. It can be linked and sent, and the list of findings has the
 page's width. Not chosen by the owner: a row that opens inside the table, and a drawer.
 
@@ -10113,11 +10103,10 @@ Acceptance criteria:
 ### R-UI-112 · A version's vulnerabilities in one statement
 Priority: **MVP** · Covers: quader-only
 
-The owner's walk of 2026-11-18 (W-7): the row of a version shows its grade, the total of its findings and how many of them have a
-fix. The page that opened before said **Vulnerabilities (1145)** in its tab and **E · 13 Critical** beside the version: two
-numbers whose relation the reader had to know.
+The owner's walk of 2026-11-18: the row of a version shows its grade, the total of its findings and how many of them have a
+fix. One statement says both, so no second number stands beside it whose relation the reader has to know.
 
-- `<quader-grade>` (R-UI-143; `<quader-version-grade>` until 2026-11-18) shows the shield, which carries the letter, and "1,145
+- `<quader-grade>` (R-UI-143) shows the shield, which carries the letter, and "1,145
   vulnerabilities · 112 fixable" (the sum of `open` and `fixable` of the
   grade, R-VULN-040), "no vulnerabilities" for S, the state with its subject for N/A ("Vulnerabilities not scanned"; the owner's "Option
   A" of 2026-12-06, Q-UI-1708); its tooltip names the rule of the letter and every count. The
@@ -10134,7 +10123,7 @@ Acceptance criteria:
 ### R-UI-120 · Set up client is one page of a repository
 Priority: **MVP** · Covers: quader-only
 
-The owner's walk of 2026-11-18 (W-2): the guides and the client setup become one page with a context; a guide opens from a
+The owner's walk of 2026-11-18: the guides and the client setup become one page with a context; a guide opens from a
 repository, where the format, the class and the repository are known, and asks for none of them
 ([ADR-202](../decisions.md#adr-202--the-client-setup-and-the-guide-are-one-page-of-a-repository)).
 
@@ -10162,7 +10151,7 @@ Acceptance criteria:
 ### R-UI-121 · The job first, the explanation after
 Priority: **MVP** · Covers: quader-only
 
-The owner chose the design on 2026-11-20 (W-27, [Q-UI-800](#q-ui-800--set-up-client-takes-variant-a-snippets-are-windows-the-page-has-pictures-and-less-text)):
+The owner chose the design on 2026-11-20 ([Q-UI-800](#q-ui-800--set-up-client-takes-variant-a-snippets-are-windows-the-page-has-pictures-and-less-text)):
 "Variante A ist am besten und gefällt mir."
 
 - The page reads from top to bottom: the header (R-UI-120), with a picture of the flow at its right end where the content is at
@@ -10241,7 +10230,7 @@ Priority: **MVP** · Covers: quader-only
   the snippets**, a password field with a reveal toggle; the value is checked in the browser for its prefix, length, alphabet and
   CRC-32 (INV-8, R-AUTH-022), the check that failed is named, only a value that passes is written into the snippets, and it is
   sent nowhere. Until one passes, the snippets show `{{token}}` and a note says so; a token written in stays marked where it
-  stands. *Amended on 2026-11-27 (W-41's D2):* **Install from** is no longer in **More options**: it stands beside **Client**
+  stands. **Install from** stands beside **Client**
   (R-UI-016, R-UI-271, [Q-UI-1656](#q-ui-1656--set-up-client-offers-the-distributing-bastions-beside-the-client)), so a signed-out
   visitor gets no **More options**.
 - Secrets (R-UI-043): the created and the pasted token live in signals of the page only; another repository or another client
@@ -10337,7 +10326,7 @@ Priority: **MVP** · Covers: quader-only
 - One label, **Set up client**, and one target: the repository's page of R-UI-120, where the client address stands (R-UI-169). It
   stands in the repository's header, first of its actions (not for a disabled repository; once on the page, also when the
   repository is empty, R-UI-144), in the rows of a project's
-  list of repositories (W-4), in the install panel of a version (with the
+  list of repositories, in the install panel of a version (with the
   panel's client as `?client=`) and in the rows of the repositories behind a format's tile (R-UI-124). The repository's settings
   have no section that points to it (the development agent, 2026-11-18): the repository's own page carries it in its header.
 - One look per place ([Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)): the default button (`btn-default`) on a page and in a header; in a row of a table the
@@ -10552,7 +10541,7 @@ Acceptance criteria:
 ### R-UI-150 · A principal is chosen from a search that shows the people it found
 Priority: **MVP** · Covers: quader-only
 
-The owner's W-12 (2026-11-18, at **System roles**, where a role was bound by typing `user:name`, `group:name` or `sa:name`): "a person
+The owner (2026-11-18, at **System roles**, where a role was bound by typing `user:name`, `group:name` or `sa:name`): "a person
 is chosen through a person search that shows the possible people, everywhere a person search plays a role". His reference is the
 member field of his GitLab: one types "Swa", and under the field a row shows the avatar, the full name and under it the username of
 the match ([Q-UI-580](#q-ui-580--one-shared-field-names-a-principal-everywhere-and-nobody-types-a-reference)).
@@ -10632,7 +10621,8 @@ Acceptance criteria: unit (`groups.spec.ts`) — a user's row has the avatar and
 ### R-UI-152 · Every place that names a principal uses the field
 Priority: **MVP** · Covers: quader-only
 
-The places of the UI that name a user, a group or a service account, as the builder of W-12 found them on 2026-11-18
+The places of the UI that name a user, a group or a service account, as they were found on 2026-11-18
+
 ([Q-UI-584](#q-ui-584--a-filter-by-person-keeps-the-reference-in-the-field-and-sends-what-its-api-takes)):
 
 | Place | Kinds | Choices | Source | What it sends |
@@ -10661,7 +10651,7 @@ placeholder with `user:`, `group:` or `sa:` (`principal-syntax-rule.mjs`, run by
 ### R-UI-158 · The security dashboard is the auditor's page, under Your work
 Priority: **MVP** · Covers: quader-only
 
-The owner's walk of 2026-11-18 (W-17): "beim Security
+The owner's walk of 2026-11-18: "beim Security
 dashboard handelt es sich nicht um ein Admin Feature, sondern um ein Auditor-Feature. Für Auditoren oder Administratoren gehört es
 unter Your Work als zweite Kategorie "Security Audit", darunter dann Security Dashboard. Sichtbar nur für Instanz-Auditoren und
 Instanz-Administratoren."
@@ -10712,7 +10702,7 @@ Acceptance criteria:
 ### R-UI-159 · The security dashboard has one filter: the head of its list
 Priority: **MVP** · Covers: quader-only
 
-The owner's walk of 2026-11-18 (W-17): above the counts the page had a form of its own (**Advisory ID**, **Package starts with**,
+The owner's walk of 2026-11-18: above the counts the page had a form of its own (**Advisory ID**, **Package starts with**,
 **Project key**, **Search**, with example texts in the fields) that set filters of the list far below it, which has its own head.
 The owner chose, from three options (one filter at the list's head; the form as the scope of the whole page; the form moved down to
 the list), the first ("Option A").
@@ -10747,7 +10737,7 @@ Acceptance criteria:
 ### R-UI-163 · A row with one action names it, a row with several has a menu
 Priority: **MVP** · Covers: quader-only
 
-The owner's decision of 2026-11-18 (W-18, [Q-UI-640](#q-ui-640--a-row-with-one-action-names-it-a-row-with-several-has-a-menu)):
+The owner's decision of 2026-11-18 ([Q-UI-640](#q-ui-640--a-row-with-one-action-names-it-a-row-with-several-has-a-menu)):
 the practice of most lists is the rule of every list and every table of the app, in the main area and the admin area.
 
 - **One action** of a row is its word as a quiet button (`btn btn-tertiary`), with the row's name for assistive technology
@@ -10759,7 +10749,7 @@ the practice of most lists is the rule of every list and every table of the app,
   tooltip, [Q-UI-642](#q-ui-642--a-copy-button-stays-the-copy-icon-also-where-it-is-a-rows-one-action)), or **Set up client**
   in its quiet word form in a project's repository list ([Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)).
   The menu may offer the same action again.
-- **A switch and the act of a state stand in the cell of that state** (the owner's working paper W-28 of 2026-11-25,
+- **A switch and the act of a state stand in the cell of that state** (the owner, 2026-11-25,
   [Q-CUR-201](remote-curation.md#q-cur-201--a-versions-acts-stand-where-their-state-stands)): a list whose rows set a state by a switch
   shows the switch in that state's cell beside its badge, and an act that changes what one cell shows stands in that cell as its one
   word (the cache's **Discard**; a reader's **Request** under the delivery). Such a row has no menu, and no cell holds two words. An
@@ -10794,7 +10784,7 @@ Acceptance criteria:
 ### R-UI-164 · System status, Jobs and Backups are the tabs of one page
 Priority: **MVP** · Covers: quader-only
 
-The owner's decision of 2026-11-18 (W-19, [Q-UI-650](#q-ui-650--jobs-and-backups-are-tabs-of-system-status)): the jobs and the
+The owner's decision of 2026-11-18 ([Q-UI-650](#q-ui-650--jobs-and-backups-are-tabs-of-system-status)): the jobs and the
 backups were reached only through two text links at the end of the long status screen, and the side bar marked **System
 status** on both.
 
@@ -10833,7 +10823,7 @@ Acceptance criteria:
 ### R-UI-165 · The dashboard shows the state of the backup
 Priority: **MVP** · Covers: quader-only
 
-Added by the development agent to W-19, for the owner to object ([Q-UI-654](#q-ui-654--the-dashboard-shows-the-state-of-the-backup)):
+Proposed by the development agent ([Q-UI-654](#q-ui-654--the-dashboard-shows-the-state-of-the-backup)):
 a missing or overdue backup is seen on the first screen of the admin area, without opening the backups.
 
 - The dashboard's card **Operations** has the row **Last backup**: the time of the last success in the list's form ("3 hours
@@ -10857,7 +10847,7 @@ Acceptance criteria:
 ### R-UI-166 · The start page is the list of projects
 Priority: **MVP** · Covers: quader-only
 
-The owner's walk of 2026-11-18 (W-20), at the start
+The owner's walk of 2026-11-18, at the start
 page as the auditor: "Unter projects macht "recently opened" irgendwie keinen Sinn, sieht nicht aus. […] Unter projects will der
 Nutzer eher "neues" finden oder Artefakte erkunden."
 
@@ -10881,7 +10871,7 @@ Acceptance criteria:
 ### R-UI-167 · Recently opened is a folding group of the side bar of Your work
 Priority: **MVP** · Covers: quader-only
 
-The owner's decision of 2026-11-18 (W-20, [Q-UI-660](#q-ui-660--recently-opened-is-a-folding-group-of-your-work-with-the-last-five-repositories)):
+The owner's decision of 2026-11-18 ([Q-UI-660](#q-ui-660--recently-opened-is-a-folding-group-of-your-work-with-the-last-five-repositories)):
 "Lass uns lieber "recently opened" im side-menu zentral anbieten, falls jemand das tatsächlich nochmal nachschlagen will."
 
 - **Place.** The home side bar (the main area outside a project, R-UI-002) ends its block **Your work** with the folding group
@@ -10938,12 +10928,12 @@ Acceptance criteria:
 ### R-UI-168 · A side bar is made of titled blocks; Security audit is the second title of Your work's side bar
 Priority: **MVP** · Covers: quader-only
 
-The owner's correction of 2026-11-18 (W-17): "Security-Audit hatte ich eigentlich als weiteren context-title erwartet."
+The owner's correction of 2026-11-18: "Security-Audit hatte ich eigentlich als weiteren context-title erwartet."
 
 - **The model** ([Q-UI-663](#q-ui-663--a-side-bar-is-a-list-of-titled-blocks)). A side bar (`NavArea`) is a list of titled blocks
   (`NavSection`: an id, a context title and its entries, items and folding groups). The home side bar has two: **Your work**
   (Projects, Repositories (Q-UI-1040), Guides, and the group **Recently opened** of R-UI-167) and **Security audit** (**Security dashboard**,
-  **Malware**, **Signatures** and, since 2026-12-04, **Audit log**, R-UI-037). The admin area
+  **Malware**, **Signatures** and **Audit log**, R-UI-037). The admin area
   has one, **Admin area**; a project's side bar has one, whose title is the project switcher. A block without an entry for the
   caller is left out with its title; an area without a block is left out.
 - **The look.** Every context title is the same element in the same place: a `<p class="context-title">`, small (11 px), upper-case,
@@ -10974,7 +10964,7 @@ Acceptance criteria:
 ### R-UI-169 · A repository's address stands in a field on Set up client only
 Priority: **MVP** · Covers: quader-only
 
-The owner's walk of 2026-11-18 (W-20): "Vor allem diese langen Adressfelder sind außerhalb von Set up client irgendwie sinnlos."
+The owner's walk of 2026-11-18: "Vor allem diese langen Adressfelder sind außerhalb von Set up client irgendwie sinnlos."
 The address a client needs has its context on the page Set up client (R-UI-120): the snippets that use it.
 
 - **Set up client** (`…/repositories/<key>/setup` and the guides of a class) shows the client address in its header's field
@@ -11001,7 +10991,7 @@ Acceptance criteria:
 ### R-UI-170 · An icon stands on the line of its label, and the renders find one that does not
 Priority: **MVP** · Covers: quader-only
 
-The owner's walk of 2026-11-18 (W-5, about W-3: "Can you not see something like this yourself?"): a repository's visibility icon
+The owner's walk of 2026-11-18: "Can you not see something like this yourself?" A repository's visibility icon
 stood alone on the first line of its row and the key started on the second, and the render of that row had been looked at and
 passed. The same defect was the jobs' state ("check_circle" above "Succeeded") before Q-UI-560.
 
@@ -11030,8 +11020,7 @@ one such unit: whole where its column has the room, cut with an ellipsis only wh
 at every hyphen, a finding of 2026-11-30; `.ellipsis` then cut a name of 63 characters at 24 beside the room for all of it). A token's
 hint under its name (`qdr_sat_BfSE`) in every list of tokens (a person's, a service account's, Tokens of the admin area, a caller's usage)
 is one too: on one line, cut with an ellipsis at its edge only where its line is narrower, its whole hint the title (`.token-hint`,
-[Q-UI-1902](#q-ui-1902--a-tokens-hint-stays-on-one-line-cut-with-an-ellipsis-where-its-line-is-narrower)); as a value of running text it
-stood as "qdr_sat_" / "BfSE" beside the token's actions at 390 px until 2026-12-10. The toggle of an inline fold is a button, so its label stays on one line
+[Q-UI-1902](#q-ui-1902--a-tokens-hint-stays-on-one-line-cut-with-an-ellipsis-where-its-line-is-narrower)). The toggle of an inline fold is a button, so its label stays on one line
 too; only the toggle that is a section's heading wraps as the heading does (Q-UI-810), and so does the toggle of a script's row, whose name is the
 package's own (a trigger's, with the packages or folders it watches, R-RPM-8530, R-APK-11560; a link script's path, R-CONDA-11570). A control's words (a chip's, a button's, a
 link's, an option's) are cut by an ellipsis only where they are a name or a value longer than the control's room, whose whole text the
@@ -11097,8 +11086,8 @@ Acceptance criteria:
 - The render run's report names no `broken` finding (the check `broken` of [layout.ts](../../web/e2e/renders/layout.ts)), no
   `heading-broken` finding (a heading broken between two letters of a word), no `separator-start` finding and no `label-cut` finding (a
   chip's or a button's words cut by an ellipsis without their whole text in a title or a tooltip, or a filter chip's name cut).
-- Fixtures (`layout-checks.spec.ts`, three engines, the app's stylesheet): the audit log's chip squeezed into 96 px by the rule as it was
-  before 2026-12-19 ("Outco…", its whole text the tooltip) is found; the stylesheet's squeezed chip with its name whole and its value cut
+- Fixtures (`layout-checks.spec.ts`, three engines, the app's stylesheet): the audit log's chip squeezed into 96 px by a rule that cuts
+  its name ("Outco…", its whole text the tooltip) is found; the stylesheet's squeezed chip with its name whole and its value cut
   passes; in a room narrower than its name and its button the name gives up room and is found; a button's version cut without a title
   is found, with a title or a tooltip's description it passes (`R-UI-171 a filter chip's name cut by an ellipsis …`, `R-UI-171 a
   button's words cut by an ellipsis …`).
@@ -11168,7 +11157,7 @@ Priority: **MVP** · Covers: quader-only
   below the window's end, and a package's 33 versions had 900 px of empty page under them (the check `empty-scroll`).
 - A short text in a table's cell (a summary, a count with its unit) stands on one line where the other columns have the room for it
   and no row uses that room: a column whose width was set wider than every value of it gives the room back (the check `cramped`,
-  [Q-UI-1060](#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets-blind-spots-and-what-stays-to-the-eye); W-5's grade
+  [Q-UI-1060](#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets-blind-spots-and-what-stays-to-the-eye); a grade's
   "3 findings ·" over "0 fixable" at 1,024 px). The data table does so by itself: a declared least width (`TableColumn.width`) holds
   no more than the column's widest value, in a table of a group the widest of every table's, unless a column prefers the room or the
   column shows times; the repositories of the project upstream kept 12 rem for **Project** beside "prometheus-community Off" in two
@@ -11178,7 +11167,7 @@ Priority: **MVP** · Covers: quader-only
   the list of every project's repositories at 1,100 and 1,280 px; `widths` of a screen in
   [screens.ts](../../web/e2e/renders/screens.ts)).
 - An overlay (a dialog, a drawer, a menu, a tooltip, a list that opens under its field) stands inside the window, and what it holds
-  stands inside it: W-12's person-search list, 24 rem wide in a drawer of 21 rem, stood past the drawer's edge. From 1,024 px no region
+  stands inside it: the person search's list, 24 rem wide in a drawer of 21 rem, stood past the drawer's edge. From 1,024 px no region
   of an overlay scrolls sideways either (a table wider than its dialog). A state with an open overlay is rendered and measured in the
   window a person has, not in one grown to the page's length
   ([Q-UI-1171](#q-ui-1171--a-state-with-an-open-overlay-is-pictured-and-measured-in-the-window-a-person-has)).
@@ -11194,7 +11183,7 @@ Acceptance criteria:
 - Fixtures (`layout-checks.spec.ts`, Chromium, Firefox and WebKit): the list 24 rem wide in a drawer of 21 rem is found, the list as
   wide as its field passes; a menu of 160 px at x 300 in a window of 390 px is found, flipped to x 214 it passes; a table of 900 px in a
   dialog's body is found at 1,024 px and, as a data table that does not stack, at 390 px (Q-UI-2191), a code block that scrolls a long
-  command there is allowed as in a page; the line of facts as it was before 2026-11-19 is found with its second line cut, the app's
+  command there is allowed as in a page; a line of facts whose second line is cut is found, the app's
   stylesheet passes; a text cut with an ellipsis or in a region that scrolls is not `cut`'s, the same text cut bare is. A panel that
   scrolls sideways names the `nowrap` line that pushes it, not a tab strip's last tab or a span a box clips, though both reach further,
   and names a span placed `absolute` out of a box that clips it (`R-UI-173 the panel that scrolls sideways names what pushes it, not an
@@ -11267,8 +11256,8 @@ renders, 2026-11-18).
   A field stands at the same place in every card. The column of names is never narrower than the longest word of the names, so a name
   wraps between its words and never inside one, and a list inside a stacked list (a package's versions opened under its card) measures
   its own names ([Q-UI-1068](#q-ui-1068--a-stacked-rows-column-name-wraps-between-its-words-never-inside-one)). The name wraps also where its
-  value keeps one line (a number with its unit): run over its value, "From the upstream in the last hour" of **By place** (R-UI-242) stood on
-  its figures at 390 px until 2026-11-27. Every name stands on its value's first line; a value of two lines grows downwards
+  value keeps one line (a number with its unit), so "From the upstream in the last hour" of **By place** (R-UI-242) never runs over its
+  figures at 390 px. Every name stands on its value's first line; a value of two lines grows downwards
   ([Q-UI-762](#q-ui-762--the-cells-of-a-stacked-rows-line-stand-on-one-baseline)), a link of two lines too: a stacked cell's link stands on
   the line's top ([Q-UI-1900](#q-ui-1900--a-stacked-cells-link-stands-on-the-lines-top-so-its-first-line-is-the-names)). A meter takes a line
   of its own: its column's name, the bar and its figure on one line, the state under the bar
@@ -11356,7 +11345,7 @@ Acceptance criteria:
 ### R-UI-175 · A control or an icon beside a text stands on the middle of that text's first line
 Priority: **MVP** · Covers: quader-only
 
-The owner's walk of 2026-11-19 (W-23), with a picture of the images of a public remote: "Wieso ist denn wieder nur das Icon am
+The owner's walk of 2026-11-19, with a picture of the images of a public remote: "Wieso ist denn wieder nur das Icon am
 Anfang mittig und die Schrift ist wieder nicht richtig ausgerichtet." The button that opens a row stood 8 px below the line of the
 image's name beside it and made the row 65 px high where its text needed 49; the check `icon-apart` passed it, because the
 button and the name shared some height. The owner had objected to this class of defect before (R-UI-170, R-UI-172).
@@ -11405,8 +11394,7 @@ Acceptance criteria:
 ### R-UI-176 · The checks of a control's line are proven on their own pages, and the render set shows every row with a control
 Priority: **MVP** · Covers: quader-only
 
-A check that cannot fail on the defect it names guards nothing: the run after W-5 had no finding while the owner's row stood in
-its pictures.
+A check that cannot fail on the defect it names guards nothing.
 
 - The render checks measure R-UI-175 in every picture: `off-line` (a control or an icon beside its text, off its middle),
   `icon-apart` (one that shares no height with its line), `row-offset` (a table's row; R-UI-172), `joined` (a button joined to
@@ -11446,13 +11434,12 @@ Acceptance criteria:
 - A full render run names no layout finding.
 - A screen of the render run fails on a console warning of Angular's or `@angular/aria`'s own development checks (an `NG0…` code,
   aria's `Violations found on element` with the violations after it), as on a console error; other warnings are no failure. They name
-  template mistakes no unit test sees: the tabs' aria warnings stood on every screen with tabs until B-1126c and were found by reading a
-  log ([render.spec.ts](../../web/e2e/renders/render.spec.ts), `watch`).
+  template mistakes no unit test sees: a tab's aria warning stands in the log alone ([render.spec.ts](../../web/e2e/renders/render.spec.ts), `watch`).
 
 ### R-UI-177 · Download limits in the admin area
 Priority: **MVP** · Covers: BEYOND-030
 
-The owner's decisions of 2026-11-19 (W-26; [usage-and-limits.md](usage-and-limits.md)). The admin area's side bar gains two entries
+The owner's decisions of 2026-11-19 ([usage-and-limits.md](usage-and-limits.md)). The admin area's side bar gains two entries
 after **Tokens**, in its group Identity ([Q-UI-730](#q-ui-730--the-admin-area-has-two-entries-usage-and-download-limits),
 [Q-UI-750](#q-ui-750--the-admin-areas-two-entries-stand-in-identity-after-tokens-the-projects-usage-in-access-after-service-accounts)): **Usage** (`/admin/usage`, R-UI-183)
 for holders of `usage:read`, and **Download limits** (`/admin/limits`) for holders of `limits:read`. A caller without either sees
@@ -11982,8 +11969,8 @@ Priority: **MVP** · Covers: quader-only
      names the endpoint's address, the note on the CA; the token and the certificate behind its disclosure **Authenticate**; the plain
      download behind **Without freshclam**). Every line, file and script of the setup is the command of a client as every panel of
      commands shows it (`<quader-client-command>`, Q-UI-1240): one line a field with its joined copy button, several the snippet's window
-     with one copy button, whole as on Set up client; each as wide as the section, so the copy buttons end on one line. No address stands in a field of its own (*revised on 2026-12-03*: the owner's rule
-     of W-20, an address field outside Set up client is pointless). The fold **Visibility** says what each level needs, one muted line under each choice: Public "Every ClamAV that reaches
+     with one copy button, whole as on Set up client; each as wide as the section, so the copy buttons end on one line. No address stands
+     in a field of its own (the owner's rule: an address field outside Set up client is pointless). The fold **Visibility** says what each level needs, one muted line under each choice: Public "Every ClamAV that reaches
      this address updates, without credentials."; Internal "A ClamAV authenticates with a token in its address, which freshclam writes
      into its log, or with a client certificate."; Private "Only tokens of members. Client certificates are not admitted." While an endpoint
      admits client certificates (the item's `clients.certificateAddresses`, [formats/clamav.md](formats/clamav.md) R-CLAMAV-010), its
@@ -12380,8 +12367,7 @@ with presets of two formats and the empty state):
 ### R-UI-196 · The object-store connections on the tab Storage of System status
 Priority: **P1** · Covers: quader-only
 
-**Moved to [R-UI-263](#r-ui-263--the-sections-connections-and-availability)** on 2026-11-26 (W-37,
-[ADR-316](../decisions.md#adr-316--one-page-for-the-stored-content-the-tab-storage-of-system-status-goes)): the owner named Admin area ›
+**Moved to [R-UI-263](#r-ui-263--the-sections-connections-and-availability)** on 2026-11-26 ([ADR-316](../decisions.md#adr-316--one-page-for-the-stored-content-the-tab-storage-of-system-status-goes)): the owner named Admin area ›
 Settings › Storage as the place of the stored content, and the tab `/admin/system/storage` with its route is gone. What it showed (a row per
 connection with its state in words, its fold of non-secret settings and capabilities, the blobs no connection holds whole with **Check
 again**) is the section **Connections** and a closed section of **Availability** of R-UI-262's page; its line over the table that named
@@ -12391,7 +12377,7 @@ the acts **Count now** and **Run the reconciliation now**. Its decisions Q-UI-93
 ### R-UI-197 · The object store on the dashboard, one line per connection
 Priority: **P1** · Covers: quader-only
 
-**Rewritten as [R-UI-266](#r-ui-266--the-dashboards-card-storage-is-the-pages-summary)** on 2026-11-26 (W-37, Q-UI-1589): the card
+**Rewritten as [R-UI-266](#r-ui-266--the-dashboards-card-storage-is-the-pages-summary)** on 2026-11-26 (Q-UI-1589): the card
 **Object store** with one line per connection became the card **Storage** with the summary of Settings › Storage; the instance bar's words
 for the storage ("A storage connection is unreachable", "No storage connection is reachable") stay and read the storage overview.
 Its decision Q-UI-934 stays the record of the card's lines.
@@ -12399,11 +12385,11 @@ Its decision Q-UI-934 stays the record of the card's lines.
 ### R-UI-210 · The Downloads button in the top bar
 Priority: **P1** · Covers: quader-only
 
-The owner, 2026-11-24, 08:20 (task T-26; his picture of a desktop application's download panel, taken as the pattern only): a button with
+The owner, 2026-11-24, 08:20 (his picture of a desktop application's download panel, taken as the pattern only): a button with
 a download icon at the top right opens the downloads. What a download from an upstream is, and the API behind the button, are
 [operations-and-observability.md](operations-and-observability.md) R-OPS-049 to R-OPS-052.
 
-*Built* (T-26 package B): [upstream-downloads-button.ts](../../web/src/app/shared/upstream-downloads/upstream-downloads-button.ts) in
+*Built*: [upstream-downloads-button.ts](../../web/src/app/shared/upstream-downloads/upstream-downloads-button.ts) in
 [app.html](../../web/src/app/app.html), the client [upstream-downloads-api.ts](../../web/src/app/api/upstream-downloads-api.ts), the window's
 visibility [page-visibility.ts](../../web/src/app/core/page-visibility.ts).
 
@@ -12434,7 +12420,7 @@ while it is hidden, and at once when it is seen again; a failed read keeps the c
 ### R-UI-211 · The Downloads panel: what runs
 Priority: **P1** · Covers: quader-only
 
-*Built* (T-26 package B): [upstream-downloads-panel.ts](../../web/src/app/shared/upstream-downloads/upstream-downloads-panel.ts) with its
+*Built*: [upstream-downloads-panel.ts](../../web/src/app/shared/upstream-downloads/upstream-downloads-panel.ts) with its
 template, its words in [download-words.ts](../../web/src/app/shared/upstream-downloads/download-words.ts), what a row names in
 [download-subject.ts](../../web/src/app/shared/upstream-downloads/download-subject.ts), the drawer's input `width`
 ([drawer.ts](../../web/src/app/shared/ui/drawer.ts)), the times in [duration-text.ts](../../web/src/app/shared/duration-text.ts).
@@ -12509,7 +12495,7 @@ download** clears it.
 ### R-UI-212 · The Downloads panel: what finished, and Hide all
 Priority: **P1** · Covers: quader-only
 
-*Built* (T-26 package B): the same files as R-UI-211; the manual's section
+*Built*: the same files as R-UI-211; the manual's section
 [Downloads from upstreams](../manual/operate/monitor.md#downloads-from-upstreams).
 
 - **The section Finished (n)**, under Running, newest first, at most 100. Each row:
@@ -12571,8 +12557,8 @@ shows state the server changes without the viewer's own act reads it again by it
     again when something new starts;
     the existing fast reads keep their own (a job 2 s, the jobs list and a mirror pass 5 s, a Debian suite's build 3 s); those
     keep the rule of the window too: a job's progress (`JobProgress`) and the tab Downloads (R-CUR-018) read nothing while the
-    window is hidden and read at once when it is seen again (both read on in a hidden window until 2026-11-25: the tab Downloads
-    24 reads a minute with a running queue, a running job 30);
+    window is hidden and read at once when it is seen again (read on, the tab Downloads would send 24 reads a minute with a running queue,
+    a running job 30);
   - **30 s** (`LIVE_SLOW_MS`) for a list that a client's push or pull, a scan, the queue or another person's act changes (among them
     the search's results, the tab shown, R-UI-098): a list of
     events or findings others write never waits longer (the audit log, the security dashboard's findings, Q-UI-1216);
@@ -12709,9 +12695,9 @@ server knows, it sends as a code with its parameters
   `lang="en"` and not translated, for whoever has to report it.
 - **What stays as it came.** What a person typed (descriptions, notes, reasons of a release or a block, a banner's message), what an
   upstream wrote (a package's description, an advisory's summary), names and identifiers, and the texts that are English by decision
-  and marked `lang="en"`: a format's guide (Q-UI-86); a format's settings schema is translated (Q-UI-79, amended 2026-12-03). What a person
+  and marked `lang="en"`: a format's guide (Q-UI-86); a format's settings schema is translated (Q-UI-79). What a person
   or an upstream wrote is marked `translate="no"` (a package's description in its page's header, an upstream's hit and package, a
-  request's note and a decline's reason; since the German pass of 2026-11-25 also a repository's description in its page's header,
+  request's note and a decline's reason; also a repository's description in its page's header,
   a package's description in a repository's list, the descriptions of a project, a repository and a package among the search's
   hits and in the project list, a download limit profile's description, an advisory's summary among the findings, and a
   package's README), so that the German pass tells it from a server's sentence. The built-in project's description is the UI's own
@@ -12746,7 +12732,7 @@ server knows, it sends as a code with its parameters
   | Security dashboard, **Trend** | `VulnerabilityTrend.basis` (`report.TrendBasis`) | the field is gone; the screen's sentence (R-VULN-021) |
   | Tab **Upstream**, the preview of a download ahead | `RemoteDownloadPreview.note` (`preview` of `remote_downloads_api.go`, five sentences) | a code of five, said by the screen (`previewNoteText`) |
   | A repository's settings, a save's warnings; **Set visibility**; the upstream registries' toasts | `RepositoryWarning.detail` (`internal/repository`, `WarningCodes`) | `code` is an enum, said by the screen (`repositoryWarningText`) |
-  | A remote's **Test connection**; an upstream registry's test | `UpstreamTestResult.error.message` (`internal/proxy/upstream`) | since CT-2 a stage's `reason` said by the screen (`reasonText` of `connection-test-words.ts`, Q-UI-2245); its `detail` folded |
+  | A remote's **Test connection**; an upstream registry's test | `UpstreamTestResult.error.message` (`internal/proxy/upstream`) | a stage's `reason` said by the screen (`reasonText` of `connection-test-words.ts`, Q-UI-2245); its `detail` folded |
   | A CI mapping's save, **Test with claims** | `CiWarning.detail` (`internal/ci/claims`, ten codes) | `code` is an enum with `names`, said by the screen (`ciWarningText`) |
   | **Test with claims**, the result and the mappings looked at | `CiEvaluateResult.failure`/`detail`, `CiTraceEntry.detail` (`internal/ci`) | the failure said by the screen (`ciFailureText`); the detail and the reason folded |
   | A CI issuer's **Keys** and the issuers' list | `CiKeyStatus.lastError` (`FetchError.Error`: class, status, host) | the class and the status said by the screen (`ciKeyErrorText`); the line folded on **Keys** |
@@ -12758,7 +12744,7 @@ server knows, it sends as a code with its parameters
   | A version's signatures, a file's signatures | `SignatureEntry.detail` (a verifier's note) | inside the entry's **Technical details** as **Verifier's note** |
   | **System status**, Valkey: the replica's row and the card | `ValkeyView.reason` (the client's free text, which names addresses and replies) | the new `reasonCode` (the nine codes `/readyz?verbose=1` shows) said by the screen (`valkeyReasonText`); the text folded in the replica's row |
   | Tab **Downloads**, a failed row and a failed bulk | `RemoteDownloadFailure.detail` | said from the code by the download queue (Q-CUR-169); the sentence folded by the same component |
-  | Tab **Upstream**, the deciders' requests | `DeliveryRequest.examinationRefused` (`internal/remotecuration/requests`, an English sentence until 2026-12-15) | a code of five, said by the screen (`examinationRefusalText`, [Q-UI-2154](#q-ui-2154--the-deciders-queue-says-per-code-why-a-request-was-not-examined)) |
+  | Tab **Upstream**, the deciders' requests | `DeliveryRequest.examinationRefused` (`internal/remotecuration/requests`) | a code of five, said by the screen (`examinationRefusalText`, [Q-UI-2154](#q-ui-2154--the-deciders-queue-says-per-code-why-a-request-was-not-examined)) |
   | An Ansible Galaxy import's log | `AnsibleImportTask.messages[].message` | a log as the Galaxy import API answers it to `ansible-galaxy`, kept and marked English (`lang="en"`) |
 
 - **Held.** A lint rule refuses a template that interpolates a member the API gives to its English sentences (`detail`, `basis`,
@@ -13142,7 +13128,7 @@ regelmäßig vorhanden ist, soll auch bei uns umgesetzt werden. Schau zum Beispi
 - **Deep links** keep their query and fragment on every address: the package's own address with `?tab=documentation&doc=module/<name>#parameter-<path>`
   shows that page of the newest version at that anchor; `…@{version}` with the same opens that version; `…/-/versions` keeps `q`, `sort`
   and a fragment.
-- **At a Bastion** (*amended on 2026-11-26 by W-35's P11*, R-UI-232, [bastion.md](bastion.md) R-BAS-126): the same addresses and the
+- **At a Bastion** (R-UI-232, [bastion.md](bastion.md) R-BAS-126): the same addresses and the
   documentation first while the Bastion's switch `docs` is on; while it is off the package's address stays the newest version's page,
   which opens on its first tab that is no documentation.
 
@@ -13296,8 +13282,7 @@ Priority: **MVP** · Covers: quader-only
 
 The same owner's rule, for the table of a package's versions (R-UI-110). What the table gains stands under a cell it has
 ([Q-UI-1318](#q-ui-1318--a-versions-downloads-and-an-images-digest-stand-under-a-cell-the-table-has)), so it adds no width; the table
-stands from 1,024 px beside the side bar
-(H-2173, closed by the owner's #114: Option e, Q-UI-1666).
+stands from 1,024 px beside the side bar (Q-UI-1666).
 
 - **Downloads**: in every format's table, under **Last download**, "410 downloads": `downloadCount` of each version (R-API-079), which
   the list carries already.
@@ -13319,7 +13304,7 @@ Acceptance criteria:
 ### R-UI-223 · The reading parts of the package screens are views without a session and without acts
 Priority: **P1** · Covers: quader-only
 
-The owner, 2026-11-26 (W-35, his g3): the Bastion's web interface for anonymous visitors is a second, small Angular application built
+The owner, 2026-11-26 (his g3): the Bastion's web interface for anonymous visitors is a second, small Angular application built
 from the same components as the main installation's screens, so that an image's page at the Bastion and at the main installation are one
 piece of code and stay the same; it has no session, no sign-in, no dialog that changes anything and no call of the main installation's
 API. The reading parts of the package screens are therefore views that such an application composes, and nothing a user of the main
@@ -13330,7 +13315,7 @@ installation sees changes.
   an image's facts and layers, a version's facts, metadata, files, signatures, Debian contents, the ClamAV definitions, the clients'
   commands, Used by, the README), `vulnerabilities/` (the tab Vulnerabilities and a version's findings), `signatures/` (the badge,
   the report, the gate's decision and their words), `files/` (a repository's folder, a file, and the path of either with a file's
-  Download; W-35's P9d) and `repositories/` (a repository's list of images or packages, an opened item's versions, the ClamAV databases
+  Download) and `repositories/` (a repository's list of images or packages, an opened item's versions, the ClamAV databases
   and the words of each format's content, [Q-UI-1630](#q-ui-1630--a-repositorys-lists-are-views)). What is the same in every format is one view; what a format shows differently stays that format's part of it.
 - **Reads.** A view reads through abstract classes of `web/src/app/api/`: `PackageReads`, `VulnerabilityReads`, `SignatureReads`,
   `ClientSetupReads` and `FileReads` (a folder's entries and an item, [Q-UI-1454](#q-ui-1454--the-files-views-read-a-folder-and-an-item-through-filereads-a-files-commands-stay-the-client-set-ups)).
@@ -13357,13 +13342,14 @@ installation sees changes.
 What the views still reach through `core/` and `shared/` (the format catalogue, the switch of the system repositories, the memory of an
 opened section, the words of a limit's refusal, whether they may name a repository: `REPOSITORIES_SHOWN`, true unless a Bastion hides its
 repositories, [Q-UI-1632](#q-ui-1632--the-views-learn-whether-they-may-name-a-repository-from-one-token)) are injectables an application binds itself; that the second application's bundle holds
-no session and no write is the import-graph check of its build (W-35 P9), not this rule's. *Built by W-35's P9 on 2026-11-26 (R-UI-228):*
+no session and no write is the import-graph check of its build, not this rule's. *Built:*
+
 `FormatCatalog` and `SystemClients` are abstract and bound in `provideViewReads`, the memory asks `MEMORY_OWNER`, and the helpers the views
-take from API modules live in `api/refs.ts`; the check is `bastion-bundle-rule.mjs` over the Bastion's metafile. *Built by W-35's P9d on
-2026-11-26:* the views of a repository's files, [folder-view.ts](../../web/src/app/views/files/folder-view.ts),
+take from API modules live in `api/refs.ts`; the check is `bastion-bundle-rule.mjs` over the Bastion's metafile (R-UI-228). The
+views of a repository's files, [folder-view.ts](../../web/src/app/views/files/folder-view.ts),
 [file-view.ts](../../web/src/app/views/files/file-view.ts) and [files-head.ts](../../web/src/app/views/files/files-head.ts), read through
 [file-reads.ts](../../web/src/app/api/file-reads.ts); the main installation's `repository-files.ts`, `repository-file.ts` and
-`repository-content.html` compose them with their acts. *Built by W-40's P4a on 2026-11-27:* a repository's lists,
+`repository-content.html` compose them with their acts. So do a repository's lists,
 [repository-items.ts](../../web/src/app/views/repositories/repository-items.ts),
 [repository-item-versions.ts](../../web/src/app/views/repositories/repository-item-versions.ts),
 [clamav-databases.ts](../../web/src/app/views/repositories/clamav-databases.ts) and
@@ -13427,23 +13413,23 @@ Acceptance criteria:
 ### R-UI-240 · A Bastion's card: its limits, its throughput and its state
 Priority: **MVP** · Covers: quader-only
 
-The screen of the owner's decisions of 2026-11-26 on a Bastion (W-34; [bastion.md](bastion.md) R-BAS-093, R-BAS-097,
+The screen of the owner's decisions of 2026-11-26 on a Bastion ([bastion.md](bastion.md) R-BAS-093, R-BAS-097,
 [usage-and-limits.md](usage-and-limits.md) R-LIM-044, R-LIM-046): a Bastion is configured on its card at the main installation
 ([bastion.md](bastion.md#q-bas-323--a-bastion-is-configured-on-its-card-at-the-main-installation) Q-BAS-323). Simple by default, details on
 demand ([Q-UI-1480](#q-ui-1480--a-bastions-card-shows-the-preset-the-mode-and-the-throughput-everything-else-is-behind-details)).
 
-*Rewritten on 2026-11-27 (W-39, the owner: "Überall massig Text Slop. Info-Texte zu Settings gehören als Hover hinter ein kleines
+*Rewritten on 2026-11-27 (the owner: "Überall massig Text Slop. Info-Texte zu Settings gehören als Hover hinter ein kleines
 Info-Zeichen", "sortiere neu", "Haupt-Settings"):* the card reads top to bottom
 ([Q-UI-1620](#q-ui-1620--a-bastions-card-reads-head-main-settings-limits-details-replicas-tokens)):
 
-*Rewritten on 2026-11-27 (W-41's C1, the owner: "Die aktuelle komplette Übersicht über artifacts sollte sich einklappen lassen. Im Kopf
+*Rewritten on 2026-11-27 (the owner: "Die aktuelle komplette Übersicht über artifacts sollte sich einklappen lassen. Im Kopf
 dieser Karte sollte der Name des Bastion stehen, … gefolgt von der Ingress-Domain des Bastion in einem Grau", "Es muss eine Möglichkeit
 geben, … den Bastion sekundenschnell zu deaktivieren", "Ich weiß nicht wie du es schaffst, dass jede Seite immer so gnadenlos überladen
 aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold to their head, and the head says the Bastion's state.
 
 - **The fold** ([Q-UI-1640](#q-ui-1640--a-bastions-card-folds-to-its-head-the-viewers-choice-is-kept-in-the-browser),
   [Q-UI-1665](#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside)): each card folds to its head with
-  the chevron before the name. *Changed on 2026-11-28 (the owner: "Diese Karten bitte default zugeklappt."):* every card starts folded,
+  the chevron before the name. Every card starts folded (the owner: "Diese Karten bitte default zugeklappt."),
   one Bastion or several, warning or not. The viewer's choice is kept per Bastion in the browser and wins; a live read and a change into a
   warning keep it, and the screen never folds or opens a card by itself. A Bastion just created opens, since its next step, the token, is
   inside it.
@@ -13474,10 +13460,10 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   Bastion's own acts: **Disable…** (its dialog asks **Soft**, "No new requests. Downloads that have started finish.", or **Hard**, "No new
   requests, and running downloads are cut.", [bastion.md](bastion.md) R-BAS-133), or while disabled **Enable** (the primary act) and,
   while a soft disable drains, **Disable hard…** naming the downloads it cuts; then **Delete**, which a declared registration offers
-  unavailable with its reason as its tooltip (R-UI-270). The token's acts are not the head's. *Amended on 2026-11-28 (B-1128f,
-  Q-UI-1641):* above the narrow layout the acts stand at the right of the head's first line on every card, and what does not fit wraps
+  unavailable with its reason as its tooltip (R-UI-270). The token's acts are not the head's. Above the narrow layout
+  (Q-UI-1641) the acts stand at the right of the head's first line on every card, and what does not fit wraps
   in the left part (name, hosts, state, the warning's mark, **Helm configuration**) onto further lines under the name, never under the
-  acts; in the narrow layout (390 px) the acts take a line of their own under the title, as before. Under the head, only when there is
+  acts; in the narrow layout (390 px) the acts take a line of their own under the title. Under the head, only when there is
   one, also while folded: an act's refusal, and the token shown once.
 - **Under the head**, folding with the card: the description, one muted line; **Created** is the last line of **Details**.
 - **Signs** ([bastion.md](bastion.md#r-bas-9350--the-main-installation-notices-what-no-bastion-does) R-BAS-9350,
@@ -13495,11 +13481,11 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   figure and a reserve. A reader without `endpoints:write` sees the blocks and no act.
 - **Main settings**, rows of name and control ([Q-UI-1621](#q-ui-1621--a-bastions-main-settings-are-rows-of-name-and-control-a-reader-reads-the-word),
   `<quader-setting>` of R-UI-267), each with its help behind the info sign after its name: **Web interface** and **Documentation**
-  (W-35's switches, [bastion.md](bastion.md) R-BAS-102, in the card's plain view by
+  ([bastion.md](bastion.md) R-BAS-102, in the card's plain view by
   [Q-UI-1616](#q-ui-1616--a-bastions-web-interface-is-a-section-of-the-cards-plain-view-not-a-detail-of-its-limits)), then **Direct
   reads from the object store** (R-BAS-071). Visible stays, one muted line under the control, while a connection is encrypted: that the
   direct reads hand the Bastion each file's key (R-UI-267's "what leaves for the DMZ"). What a public remote's page lists through the web
-  interface is the row's help since W-41: the act that sends a remote's cache out through a Bastion is its repository's choice. After the
+  interface is the row's help: the act that sends a remote's cache out through a Bastion is its repository's choice. After the
   web interface's switch its word and the time of the last build ("Built 3 minutes ago"), "Not built yet", or "Built once the Bastion
   has made contact" while no replica made contact.
 - **Limits** (`h3`): first the section's warnings, then the rows **Preset** (a segmented control **Internet**, **Partner network**,
@@ -13508,12 +13494,13 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   as a segmented control of its two states, the one in force selected, whose other state opens the dialog of R-UI-182 for this
   Bastion, after recent authentication, [Q-UI-1664](#q-ui-1664--a-bastions-mode-is-a-segmented-control-of-its-two-states-the-other-one-opens-the-dialog)), **Maximum
   throughput** (a number field as wide as five digits, its row's name its `<label>`, "MB/s" after it, holding the registration's figure,
-  200 by default, [bastion.md](bastion.md) Q-BAS-455, emptied "Unlimited", with **Save** on its line (since 2026-11-28; **Save changes** did not fit beside it at 1,024 px in German); under it the meter of the throughput
+  200 by default, [bastion.md](bastion.md) Q-BAS-455, emptied "Unlimited", with **Save** on its line (**Save changes** does not fit beside it at 1,024 px in German); under it the meter of the throughput
   against it, warning and danger colours, never green) and **Now** (from the replicas' reported status of the last 5 minutes, R-LIM-045,
   live with R-UI-213's `live()`: "Cache 14.0 of 20.0 GB · 97 % hits · 9.0 GB protected", the read rate "41 MB/s from the main
   installation" only where no maximum is set, and "4 callers limited · 1 address blocked" linking to R-UI-241's **Blocks**, one line of
-  parts that breaks between two parts and never inside one (W-41), or "No report in the last 5 minutes"). *Changed on 2026-12-30
-  ([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments)):* a figure says whose it is, and one that each replica holds alone is never added up. Under the figures one sentence says whose the
+  parts that breaks between two parts and never inside one, or "No report in the last 5 minutes").
+  A figure says whose it is
+  ([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments)), and one that each replica holds alone is never added up. Under the figures one sentence says whose the
   state is, on every card, also with one replica:
 
   | The replicas that run | The sentence under **Now** |
@@ -13572,17 +13559,17 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   hours but not in the last 5 minutes beside a current one). Different base URLs are no warning: they are a pair of deployments. Inside,
   the table **Replica** (the address it connected from and "Version 0.42.0" under its name) and **Last contact** (when it was last heard),
   its rows grouped by deployment under a row "pkgs-eu.example.com · 2 replicas" where there are several. Without a contact, "No replica
-  has made contact yet." in the section's place. *Amended on 2026-11-28 ([bastion.md](bastion.md) R-BAS-137,
-  [Q-UI-1667](#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused)):*
-  how the replicas count their limits stood at the end of this line; since 2026-12-30 **Now** says it, once. *Amended on 2026-11-28
-  ([bastion.md](bastion.md) R-BAS-138, [Q-UI-1668](#q-ui-1668--a-pairs-card-says-that-each-deployment-holds-its-share-of-the-limits)):*
-  a pair's line says the share each deployment holds, "2 addresses · each holds half of the ceiling, slots and throughput · last contact
+  has made contact yet." in the section's place. How the replicas count their limits stands in **Now**, once ([bastion.md](bastion.md) R-BAS-137,
+  [Q-UI-1667](#q-ui-1667--a-bastions-card-says-in-its-replicas-line-whether-its-limits-are-shared-and-warns-when-its-valkey-is-unreachable-or-refused)).
+  In a pair ([bastion.md](bastion.md) R-BAS-138, [Q-UI-1668](#q-ui-1668--a-pairs-card-says-that-each-deployment-holds-its-share-of-the-limits))
+  the line says the share each deployment holds, "2 addresses · each holds half of the ceiling, slots and throughput · last contact
   …", "1/3" for three, counted from the deployments heard within 3 minutes as the main installation counts them; the help of **Maximum
   throughput** says that several deployments divide it, the slots and the anonymous ceiling equally. The figures shown stay the
-  registration's. *Changed on 2026-12-30 ([bastion.md](bastion.md) [Q-BAS-78240](bastion.md#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)):* the count, its tooltip
-  "2 replicas run now", the table, the counts of the groups, the figures of **Now** and every warning and offer of the card leave out the
-  replicas that were replaced. The server says which those are; the browser computes nothing of it. *Extended on 2026-12-30
-  ([Q-UI-85440](#q-ui-85440--replicas-lists-what-runs-with-how-a-replica-is-out-of-step-the-earlier-ones-stand-behind-one-closed-line)):*
+  registration's. The count, its tooltip
+  "2 replicas run now", the table, the counts of the groups, the figures of **Now** and every warning and offer of the card leave out the replicas that were replaced
+  ([Q-BAS-78240](bastion.md#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)). The server says
+  which those are; the browser computes nothing of it. More of the section
+  ([Q-UI-85440](#q-ui-85440--replicas-lists-what-runs-with-how-a-replica-is-out-of-step-the-earlier-ones-stand-behind-one-closed-line)):
   - **The warnings** also name, counted: a silent replica ("1 of 3 replicas not heard for 12 minutes.", for as long as it is silent), one
     with an older configuration ("1 of 3 replicas has an older configuration."), and a deployment that runs fewer replicas than it should
     ("1 of 2 replicas runs."; an autoscaled one, whose total nobody knows, "1 replica runs, at least 2 should."; the host before it where
@@ -13618,10 +13605,11 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   network." ([Q-UI-1627](#q-ui-1627--the-bastions-pages-paragraph-becomes-the-headers-one-sentence)), and **New Bastion**. It reads the
   list every few seconds while a card is **Disabling** or **Disable not confirmed** (the badge turns to **Disabled** about a second after the
   last download), every minute otherwise.
-- **What a healthy card shows** (W-41's count): opened, with no help pinned and no section open, the head, the description, the three main
+- **What a healthy card shows**: opened, with no help pinned and no section open, the head, the description, the three main
   settings, the heading **Limits** and its four rows with the meter, and the closed sections **Projects**, **Details**, **Replicas** and
   **Tokens**, one line each; every sentence that explains stands behind a sign or a tooltip.
-- **Help behind the sign** (R-UI-267): what each row, group and list does; the help texts are those of W-39's plan, section 2.7. A
+- **Help behind the sign** (R-UI-267): what each row, group and list does. A
+
   sentence that only explains a setting is never a paragraph of the card.
 - **The warnings**, one line each in the warning colour with its icon, under what they concern
   ([Q-UI-1624](#q-ui-1624--every-warning-of-a-bastions-card-is-one-line-under-what-it-concerns)): under the row **Web interface** why
@@ -13630,7 +13618,7 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   configuration." with the base URL of the newest contact, "Not built: the Bastion reported no base URL."), under the pair of rows of
   the web interface, so the two switches stand together; at the same place what the web interface does not show up to date, with the list
   behind **Which, and why** (below); under the row of the direct reads one line per connection whose files still come through the main installation, with the link
-  to the storage settings (*since 2026-12-03* one per connection with what the replicas read, a failure as a warning, [bastion.md](bastion.md)
+  to the storage settings (one per connection with what the replicas read, a failure as a warning, [bastion.md](bastion.md)
   R-BAS-071); at the head of **Limits** the edge ("The ingress refuses more than 60 requests a second per address, below this
   Bastion's flood figures.") and R-UI-243's.
 - **What the web interface does not show up to date** ([Q-BAS-182335](bastion.md#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all)):
@@ -13652,9 +13640,9 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   said "No replica has made contact for 11 minutes." beside **Connected**, with it behind it counted a report of 12 minutes ago as the
   state now beside **Contact lost**.
 
-*Amended on 2026-11-28 (B-1128e, the owner on the card `artifacts`: "Das hier müsstest du auch nochmal neu anordnen. Sieht nicht schön
-aus so durcheinander", and on the orange line of a catalogue a restart loses: "keine Handlungsempfehlung, sondern … ein Hinweis, der in die
-Doku gehört"):* the card reads as one form
+*Order of the card* (the owner on the card `artifacts`: "Das hier müsstest du auch nochmal neu anordnen. Sieht nicht schön
+aus so durcheinander", and on the orange line of a catalogue a restart loses: "keine Handlungsempfehlung, sondern … ein Hinweis, der in
+die Doku gehört"): the card reads as one form
 ([Q-UI-1662](#q-ui-1662--a-bastions-card-reads-as-one-form-one-label-column-the-web-interfaces-two-rows-together-every-control-on-one-line)):
 one column of names, 21 rem, in which no label of the card wraps at 1,024 and 1,440 px in English and German, every control starting on one
 line; **Web interface** and **Documentation** next to each other, the web interface's warnings under the pair; **Preset** and **Mode** the
@@ -13663,13 +13651,13 @@ Q-UI-1664); **Maximum throughput**'s field, unit and **Save** on one line and th
 replica's catalogue does not survive a restart during an outage is the manual's, not a line of the card
 ([Q-UI-1661](#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual)).
 
-*Built on 2026-11-28 (B-1128e):* `--quader-setting-label` of [_tokens.scss](../../web/src/styles/_tokens.scss); the order and the
+*Built:* `--quader-setting-label` of [_tokens.scss](../../web/src/styles/_tokens.scss); the order and the
 baseline of [bastion-switches.ts](../../web/src/app/features/bastions/bastion-switches.ts), which no longer reads `catalogueKept`, nor does
 `cardWarns` of [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts); the two segmented controls and the meter's
 `--quader-meter-bar` in [bastion-limits.ts](../../web/src/app/features/bastions/bastion-limits.ts); `.segmented` of
 [_controls.scss](../../web/src/styles/_controls.scss).
 
-*Built (package E12, 2026-11-26; W-39 P2, 2026-11-27)*: the rows **Web interface** and **Documentation** are
+*Built*: the rows **Web interface** and **Documentation** are
 `<quader-bastion-switches>` ([bastion-switches.ts](../../web/src/app/features/bastions/bastion-switches.ts), what the builder says
 worded by `catalogueNote` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts)), the row of the direct reads
 `<quader-bastion-handover>` ([bastion-handover.ts](../../web/src/app/features/bastions/bastion-handover.ts)), in that order in the
@@ -13698,7 +13686,7 @@ open state a `linkedSignal` of the warning that only a change into it sets true;
 (`[details-end]` of `<quader-bastion-limits>`); the page's sentence is the header's `description`
 ([bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts)). English and German.
 
-*Built on 2026-11-27 (W-41's C1):* the fold, the head and the token's acts in
+*Built:* the fold, the head and the token's acts in
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts): the fold's button around the chevron and the name inside the
 `h2`, the region named by the name alone, the body a `.collapse-region` of the style guide; its open state a `linkedSignal` of
 `cardWarns` ([bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts)), first the viewer's choice of `BastionFold`
@@ -13715,7 +13703,7 @@ of [bastion-limits.ts](../../web/src/app/features/bastions/bastion-limits.ts)); 
 list passes `single` and reads fast while a card is disabling or unconfirmed, and opens a card just created
 ([bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts)).
 
-*Built on 2026-11-27 (W-41's C2):* **Projects** is `<quader-bastion-projects>` of
+*Built:* **Projects** is `<quader-bastion-projects>` of
 [bastion-projects.ts](../../web/src/app/features/bastions/bastion-projects.ts), projected into `<quader-bastion-limits>` before
 **Details** (`[before-details]`), with `limit` ten (`CARD_PROJECTS`) on the card and none on the page `BastionProjectsPage` (route
 `:name/projects` of [bastions.routes.ts](../../web/src/app/features/bastions/bastions.routes.ts)); its section is the shared
@@ -13751,7 +13739,7 @@ Acceptance criteria:
   unit cases; the sections closed and one line while healthy, a warning that opens its section by itself and a live read that does not
   close what the viewer opened, with axe; the silent and the disabled Bastion and two base URLs; a token within 30 days named with one
   time, the declared one by the screen's name.
-- Vitest, W-41's C1 (about 1 s more), changed by B-1128f (Q-UI-1665): "Several Bastions, each a card that folds (R-UI-240)", six cases
+- Vitest (about 1 s more, Q-UI-1665): "Several Bastions, each a card that folds (R-UI-240)", six cases
   (every card folded at first, one Bastion or several, warning or not, the head whole while folded, no mark on a healthy head nor for a
   warning the badge says, axe; the viewer's choice kept per Bastion and winning, kept by a live read and by a change into a warning, whose
   words then stand in the head; the head's mark of a card whose only warning is inside (a token about to expire), "+1" with the tooltip
@@ -13782,13 +13770,13 @@ Acceptance criteria:
   contact beside two replicas;
   `admin-bastions-states` in English and German, light and dark, at the three widths: five Bastions folded but the unconfirmed one, the
   healthy pair `artifacts` opened, the dialog **Disable…**, and a declared registration's **Delete** with its reason pinned.
-- Vitest, W-41's C2 ([bastion-projects.spec.ts](../../web/src/app/features/bastions/bastion-projects.spec.ts), "A Bastion's projects on
+- Vitest ([bastion-projects.spec.ts](../../web/src/app/features/bastions/bastion-projects.spec.ts), "A Bastion's projects on
   its card and its page (R-UI-240, R-BAS-134)", seven cases, about 2.7 s with three axe passes, a dozen rows at most but the page's sixty of a few bytes): the
   section's line with its count and help, the line without a project, its place before **Details**, axe; a row's mark, name, key, the
   first five keys and "and 2 more", "None yet", when and by whom; **Allow a project** through the search and **Allow**, the field emptied
   and the listed project no longer offered; **Remove** with its dialog; eleven projects show ten and "All 11 projects" to the page; the
   page with its header, fifty rows, **Load more**, the filter asked of the server, axe; a reader's list without acts and the plain line.
-- Rendered (rule 11), W-41's C2: `admin-bastions-projects` (the section opened with two projects and empty, and the search of **Allow a
+- Rendered (rule 11): `admin-bastions-projects` (the section opened with two projects and empty, and the search of **Allow a
   project**) and `admin-bastion-projects` (the page with twelve), English and German, light and dark, at 1,440, 1,024 and 390 px.
 - The card's clock (Q-UI-1701): Vitest "R-UI-240 the card judges its times by the server's time of the read, the browser's clock %i
   minutes apart" ([bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts), two cases, the browser's clock 10 minutes
@@ -13812,16 +13800,15 @@ of `limits:read`; reached from the card's **Rules of this Bastion**.
   first, marked **From the preset**, then the rules of single callers, groups and addresses with **Add rule**; the "who" field searches people
   as every person field does (R-UI-150).
 - **Blocks**: the active blocks the replicas reported (at most 100 each, R-LIM-045), address, until, reason, replica; read-only, since a
-  Bastion's blocks are its own. *Since 2026-12-30* ([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments)) how many addresses are blocked stands above
-  them, as the card's **Now** says it, with whose the state is and which deployment runs fewer replicas than it should: a holder of
+  Bastion's blocks are its own. How many addresses are blocked stands above
+  them ([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments)), as the card's **Now** says it, with whose the state is and which deployment runs fewer replicas than it should: a holder of
   `limits:read` alone has no card. Where the replicas share the state and count more than they list, "3 more blocks hold; the replica that
   set them no longer runs." stands under the list; where a replica lists its 100, "3 more blocks hold.". Without Valkey a block of an
   earlier replica is left out: it ended with that replica's memory.
 - Which budget counts what (this Bastion's rules count what it serves; the installation's own rules count what the installation serves,
-  including what this Bastion fetches) is the manual's, not a sentence over the table (*amended on 2026-11-28*,
-  [Q-UI-1661](#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual)).
+  including what this Bastion fetches) is the manual's, not a sentence over the table ([Q-UI-1661](#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual)).
 
-*Built (package E12, 2026-11-26)* in [bastion-limits-page.ts](../../web/src/app/features/bastions/bastion-limits-page.ts): the frame reads
+*Built (2026-11-26)* in [bastion-limits-page.ts](../../web/src/app/features/bastions/bastion-limits-page.ts): the frame reads
 the registration (and again every minute while seen, R-UI-213) for the tab **Blocks**, whose rows come from each replica's `status`
 (the one ending last first, an ended block left out, the reason in words, a code outside the closed list as it came); the tab **Rules** is `<quader-limit-rules>` with the place `bastion`, whose
 `orderBastionRules` puts the preset's five kind rules first and marks them **From the preset** instead of **Built-in**; the rule dialog offers
@@ -13836,7 +13823,7 @@ Acceptance criteria:
   `…/bastions/partners/limits/assignments`; the blocks of two replicas are listed.
 - Rendered: both tabs, both schemes, wide and narrow.
 - *As built:* [bastion-limits-page.spec.ts](../../web/src/app/features/bastions/bastion-limits-page.spec.ts), eight cases, about 0.7 s:
-  no sentence over the table (since 2026-11-28), also **Every administrator** among the kinds, a reader without **Add rule**, and the empty and the refused tab **Blocks**;
+  no sentence over the table, also **Every administrator** among the kinds, a reader without **Add rule**, and the empty and the refused tab **Blocks**;
   the figure and the sentences above the blocks for a holder of `limits:read` alone, the blocks no replica names, and an earlier replica's
   block with and without Valkey.
 
@@ -13855,7 +13842,7 @@ may read (`endpoints:read`), and a place the address names stays a choice withou
 ([usage-places.ts](../../web/src/app/features/usage/usage-places.ts)) where a Bastion's budget is among its budgets: **This installation**,
 one row per Bastion and **All places**, with the requests and the bytes from the upstream of the last hour and the bytes of the last
 24 hours, summed from the budgets' windows ([Q-UI-1488](#q-ui-1488--a-callers-consumption-per-place-is-read-from-its-budgets-windows)).
-English and German. *Since 2026-11-27 (B-1126d):* the profile's **Usage** ([profile-usage.ts](../../web/src/app/features/usage/profile-usage.ts))
+English and German. The profile's **Usage** ([profile-usage.ts](../../web/src/app/features/usage/profile-usage.ts))
 shows the same **By place** under **Your limits** (Q-UI-1593).
 
 Acceptance criteria:
@@ -13888,19 +13875,19 @@ does not exist yet ([Q-UI-1483](#q-ui-1483--the-egress-warning-stands-on-the-car
 network holds, each with **Add <address>**, and the list as a field per network, each `field-w-name` wide (the width of a host, which holds
 the longest IPv6 network of 43 characters), with **Remove**, **Add address** and **Save changes**; one empty field is the empty list, the
 default of a new registration ([Q-UI-1484](#q-ui-1484--the-list-is-a-field-per-network-and-a-refused-entry-keeps-what-was-typed)). A holder of `endpoints:read` alone reads the networks as a line of text
-and the warnings without **Add**. English and German. *Moved by E12 (2026-11-26):* the component has two parts, `part="warnings"` in plain
+and the warnings without **Add**. English and German. The component has two parts, `part="warnings"` in plain
 view in the card's section **Limits** and `part="list"` (its heading, its help and the fields, or the line of text, "No address is listed."
 for an empty list) in its **Details** (R-UI-240).
 
-*Amended on 2026-11-26 ([bastion.md](bastion.md) R-BAS-127, [Q-UI-1497](#q-ui-1497--a-declared-bastion-registration-says-where-it-comes-from-with-the-words-of-a-declared-account)):*
-a registration the configuration declares shows its networks as the line of text a reader sees, with the warnings and without **Add**,
-also to a holder of `endpoints:write`: they follow the Helm configuration, and the line ends "· from the Helm configuration" (W-39).
-*Amended on 2026-11-27 (W-41 C0, R-UI-270):* to the holder of `endpoints:write` the declared networks stand in their fields, unavailable,
+A registration the configuration declares ([bastion.md](bastion.md) R-BAS-127,
+[Q-UI-1497](#q-ui-1497--a-declared-bastion-registration-says-where-it-comes-from-with-the-words-of-a-declared-account)) shows a reader its
+networks as the line of text, with the warnings and without **Add**, and the line ends "· from the Helm configuration". To the holder of
+`endpoints:write` the declared networks stand in their fields, unavailable (R-UI-270),
 with **Add address** and each offer's **Add 198.51.100.21**, all with "Set in bastions.declared of the Helm configuration." as their
-tooltip; no **Remove**, no **Save changes**. A reader keeps the line of text.
+tooltip; no **Remove**, no **Save changes**.
 
-*Amended on 2026-11-27 (W-39, [Q-UI-1624](#q-ui-1624--every-warning-of-a-bastions-card-is-one-line-under-what-it-concerns)):* the
-warnings are one line each with their consequence: an offer reads "Its last contact came from 198.51.100.21, which is not listed: callers
+The warnings are one line each with their consequence
+([Q-UI-1624](#q-ui-1624--every-warning-of-a-bastions-card-is-one-line-under-what-it-concerns)): an offer reads "Its last contact came from 198.51.100.21, which is not listed: callers
 through it share one budget and one block." with **Add 198.51.100.21**; the empty list's line, "No address this Bastion connects from
 is listed: all its callers share one budget and one block.", stands only after a replica made contact and while no offer stands (before
 a contact there is nothing to act on, and an offer says the same with the address to add). The list's help ("The main installation
@@ -13916,7 +13903,7 @@ Acceptance criteria:
 - Vitest (about 1 s): the empty list's warning; a contact from an unlisted address offers to add it, and **Add** sends one `PATCH` with the
   list ([bastions.spec.ts](../../web/src/app/features/bastions/bastions.spec.ts), "The addresses a Bastion connects from (R-UI-243)": also a
   refused `/0` under its field with the entries kept, the empty list saved as `[]`, the reader's view, and the containment of IPv4 and IPv6
-  addresses in networks). *Since W-39:* "R-UI-243 the empty list warns only after a contact that no offer covers, never before a
+  addresses in networks). "R-UI-243 the empty list warns only after a contact that no offer covers, never before a
   contact", the offers' words and the list's help sign.
 
 ### R-UI-225 · The installation serves its own imprint and privacy notice from the chart's Markdown
@@ -14053,7 +14040,7 @@ Acceptance criteria:
 ### R-UI-227 · The Bastion's application: its addresses and its shell
 Priority: **P1** · Covers: quader-only
 
-The owner, 2026-11-26 (W-35, his g3): the Bastion's web interface is "a second, small Angular application from the same views as the
+The owner, 2026-11-26 (his g3): the Bastion's web interface is "a second, small Angular application from the same views as the
 main installation", for anonymous visitors from the internet who want to know what is published, without a session, a sign-in or an act
 ([bastion.md](bastion.md) R-BAS-116 to R-BAS-120).
 
@@ -14085,7 +14072,7 @@ main installation", for anonymous visitors from the internet who want to know wh
     pages follow the visitor's system, also while they are open; a choice is kept in the browser while it differs from the system
     ([Q-UI-2596](#q-ui-2596--a-visitors-mode-is-kept-while-it-differs-from-the-systems)) and shows from the first paint
     ([Q-UI-2598](#q-ui-2598--a-script-of-the-bastions-head-shows-the-kept-mode-before-the-first-paint)).
-- **The state** (W-35's B.2b). The shell reads `/ui/data/v1/state` and the legal pages at once and then every 60 s while seen, every
+- **The state**. The shell reads `/ui/data/v1/state` and the legal pages at once and then every 60 s while seen, every
   30 s while the Bastion is not ready (R-UI-213). Older than `stale_after`, a band above the page: "This information is from <date,
   time>. Newer information is not available right now." Not ready (`503 not_ready`), the page is replaced by "Not available right now"
   and "This page is not available right now. Try again in a few minutes."; the shell reads again by itself
@@ -14098,7 +14085,7 @@ main installation", for anonymous visitors from the internet who want to know wh
   visitor's day (today's word cased by the words before it, [Q-UI-2419](#q-ui-2419--todays-word-is-lower-case-after-a-sentences-words-and-keeps-its-capital-after-a-colon)), the full time as its title; it changes in place when the state is read again and at the shell's tick after midnight. The owner, 2026-12-02: "Stand: jetzt sieht scheiße aus, schreibe Datum, Uhrzeit (ohne Wochentag, ohne Sekunde)
   der letzten Aktualisierung".
 
-*Built on 2026-11-26 (W-35's P9):* [app.ts](../../web/src/bastion/app.ts), [app.routes.ts](../../web/src/bastion/app.routes.ts),
+*Built:* [app.ts](../../web/src/bastion/app.ts), [app.routes.ts](../../web/src/bastion/app.routes.ts),
 [app.config.ts](../../web/src/bastion/app.config.ts), [state.ts](../../web/src/bastion/data/state.ts); the matchers of a package's
 addresses moved to [package-matchers.ts](../../web/src/app/features/packages/package-matchers.ts), which both applications import.
 *The language's list and the mode's toggle built on 2026-12-22 (BASTION-MENU):* [languages.ts](../../web/src/bastion/data/languages.ts),
@@ -14129,7 +14116,7 @@ Priority: **P1** · Covers: quader-only
   ([Q-UI-1454](#q-ui-1454--the-files-views-read-a-folder-and-an-item-through-filereads-a-files-commands-stay-the-client-set-ups)). A
   package's grade per version is the catalogue's document of it ([bastion.md](bastion.md) R-BAS-128). The application has the page Set up
   client of a public repository ([bastion.md](bastion.md) R-BAS-129, [Q-UI-1468](#q-ui-1468--the-bastion-has-the-page-set-up-client-of-a-public-repository)),
-  so a panel of commands links it as at the main installation (Q-UI-1456's token `SETUP_PAGES` is gone). What the catalogue holds no
+  so a panel of commands links it as at the main installation . What the catalogue holds no
   document for (the packages that depend on one, a namespace's page, an advisory, a file's signatures, the gate's releases)
   answers as a read the caller may not make, which the views show as none. A list the catalogue left out at the bound of a document
   ([bastion.md](bastion.md) R-BAS-104), a package's versions, an image's images or a folder's entries, is answered `404` and read as one
@@ -14145,11 +14132,11 @@ Priority: **P1** · Covers: quader-only
   its clients". The memory of an opened section asks `MEMORY_OWNER`, which the main installation binds to its session and the Bastion
   leaves anonymous. The legal read's HTTP class is a module of its own (`legal-api-http.ts`), and the pure helpers the views take from API
   modules live in modules without a client ([Q-UI-1435](#q-ui-1435--a-helper-a-view-takes-lives-in-a-module-without-a-client)).
-- **What the bundle holds** (W-35's B.7, R-BAS-119). No module of the main installation's API client, its session, a screen of its own
+- **What the bundle holds** (R-BAS-119). No module of the main installation's API client, its session, a screen of its own
   outside the folders the views use, or a dialog puts a byte into the Bastion's build: `build-embed.mjs` reads the build's metafile with
   `bastion-bundle-rule.mjs` and fails otherwise ([Q-UI-1437](#q-ui-1437--what-the-bastions-bundle-holds-is-checked-over-its-builds-metafile)).
 
-*Built on 2026-11-26 (W-35's P9):* [reads.ts](../../web/src/bastion/data/reads.ts), [http.ts](../../web/src/bastion/data/http.ts),
+*Built:* [reads.ts](../../web/src/bastion/data/reads.ts), [http.ts](../../web/src/bastion/data/http.ts),
 [formats.ts](../../web/src/bastion/data/formats.ts), [refs.ts](../../web/src/app/api/refs.ts),
 [format-catalog-http.ts](../../web/src/app/core/format-catalog-http.ts),
 [system-clients-http.ts](../../web/src/app/core/system-clients-http.ts), [bastion-bundle-rule.mjs](../../web/scripts/bastion-bundle-rule.mjs).
@@ -14159,8 +14146,8 @@ Acceptance criteria:
 - Unit ([bastion.spec.ts](../../web/src/bastion/bastion.spec.ts)): a version with a `+`, a documentation file with `'()`, the lookup, a
   page of versions without the view's filters, a README the catalogue lacks as none, what it holds no document for as `404` without a
   request, a list it does not hold as one left out (`R-BAS-104 …`, and in [files.spec.ts](../../web/src/bastion/files.spec.ts) for a
-  folder and what is below it); a version's set-up found by the package's catalogue ID; a failed read with its status, code and call. The formats are the
-  catalogue's document `formats` since 2026-12-19 (Q-BAS-590): [visitor.spec.ts](../../web/src/bastion/visitor.spec.ts) `R-BAS-129 the
+  folder and what is below it); a version's set-up found by the package's catalogue ID; a failed read with its status, code and call. The
+  formats are the catalogue's document `formats` (Q-BAS-590): [visitor.spec.ts](../../web/src/bastion/visitor.spec.ts) `R-BAS-129 the
   formats are the catalogue's document …`.
 - Unit (`lint-rules.test.mjs`, milliseconds): `R-UI-228 R-BAS-119 the Bastion bundle check names the client, the session, a screen and a dialog
   that put bytes into the build`.
@@ -14172,10 +14159,10 @@ Priority: **P1** · Covers: quader-only
 - **The start** lists the projects whose packages the catalogue shows (`/ui/data/v1/projects`, a project of the public set without a package
   left out, [Q-BAS-399](bastion.md#q-bas-399--the-start-page-offers-a-project-only-while-it-shows-a-package)), each by its display name
   with its description beside it, its link by its key ([Q-UI-1470](#q-ui-1470--the-bastion-names-a-project-by-its-display-name-its-address-by-its-key)),
-  in the main installation's table of projects since W-40 (R-UI-273, Q-UI-1647);
+  in the main installation's table of projects (R-UI-273, Q-UI-1647);
   with one, it leads into it ([Q-UI-1438](#q-ui-1438--the-bastions-start-lists-its-projects-and-one-project-leads-into-it)); with none,
   "Nothing is shown here yet."
-- **A project's packages** (W-35's B.8), the project's second view beside its repositories (R-UI-273): headed by the project's display name and description (Q-UI-1470), the search by name,
+- **A project's packages**, the project's second view beside its repositories (R-UI-273): headed by the project's display name and description (Q-UI-1470), the search by name,
   description and keyword in the list's head, the table of R-UI-223 (`views/packages/package-table.ts`) with its sorts and "Load more",
   the search and the sort in the address.
 - **Set up client** of a public repository ([bastion.md](bastion.md) R-BAS-129, Q-UI-1468): its client's Configure, Install and Verify from
@@ -14183,8 +14170,8 @@ Priority: **P1** · Covers: quader-only
   the repository's format and class from its own answer (`repositories/<project>/<key>`, R-BAS-132), its picture with the Bastion's tower
   (Q-UI-1652).
 - **A package and a version** are `views/packages/package-detail-view.ts` and `package-version-view.ts` for a reader who is never
-  signed in: the tab Vulnerabilities lists the version report's open findings (R-UI-224, W-35's B.4a), signatures and their trust state
-  (W-35's B.9), the format's own parts (an image's platforms and layers, an Ansible collection's documentation while `docs` is on, a
+  signed in: the tab Vulnerabilities lists the version report's open findings (R-UI-224), signatures and their trust state
+ , the format's own parts (an image's platforms and layers, an Ansible collection's documentation while `docs` is on, a
   Debian package's contents), and the commands of the set-up documents; no place of `views/acts.ts` is provided, so no act is drawn.
 - **A file's download** is the Bastion's package route the catalogue writes as the file's `contentUrl`
   ([bastion.md](bastion.md) R-BAS-107, Q-BAS-398); the repository that holds a file is read from that route as from a content route.
@@ -14208,7 +14195,7 @@ Priority: **P1** · Covers: quader-only
   `namespace-of`; [Q-UI-1443](#q-ui-1443--a-namespace-is-text-at-the-bastion-by-an-input-of-the-views)), the main installation unchanged.
 - **The legal pages and not found** are the main installation's (`features/legal/legal-page.ts`, `features/not-found/not-found.ts`) in
   the shell.
-- **A public generic repository's folders and files** (W-35's P9d) at the main installation's addresses: the repository's own
+- **A public generic repository's folders and files** at the main installation's addresses: the repository's own
   (`/projects/<project>/repositories/<key>`) is the root of its files, `…/files/<path…>` a folder or a file
   ([Q-UI-1455](#q-ui-1455--a-generic-repositorys-files-have-the-main-installations-addresses-at-the-bastion)). The page is the views of
   R-UI-223 without an act: the path with a file's Download through the Bastion's package route (the `contentUrl` the catalogue writes, as a
@@ -14224,16 +14211,16 @@ Priority: **P1** · Covers: quader-only
   [Q-BAS-400](bastion.md#q-bas-400--the-repositories-with-files-are-an-address-of-their-own-and-they-count-for-the-start)), since no
   search of packages finds a file.
 - **The column Vulnerabilities of a package's versions**: the catalogue's document of the package's grades per version
-  ([bastion.md](bastion.md) R-BAS-128, built by W35-P9e), which `packageReport` reads; the view is unchanged.
+  ([bastion.md](bastion.md) R-BAS-128), which `packageReport` reads; the view is unchanged.
 - **What the catalogue lacks for now** ([Q-BAS-182335](bastion.md#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all)):
   a package's grades or a version's findings that could not be read have a notice in their place, a package that is withheld one in place
   of its page, and each is read again by itself (R-UI-216). Every list and every search still shows the package. The reads ask the
   package's state only after a `404` ([package-state.ts](../../web/src/bastion/data/package-state.ts)).
 
-*Built on 2026-11-26 (W-35's P9; the download and the namespace as text by W-35's P9b):* [start-page.ts](../../web/src/bastion/pages/start-page.ts),
+*Built:* [start-page.ts](../../web/src/bastion/pages/start-page.ts),
 [package-list-page.ts](../../web/src/bastion/pages/package-list-page.ts), [package-pages.ts](../../web/src/bastion/pages/package-pages.ts),
 [namespace-of.ts](../../web/src/app/views/packages/namespace-of.ts), [package-name.ts](../../web/src/app/views/packages/package-name.ts),
-[refs.ts](../../web/src/app/api/refs.ts); the folders and files by W-35's P9d: [files-page.ts](../../web/src/bastion/pages/files-page.ts),
+[refs.ts](../../web/src/app/api/refs.ts); the folders and files: [files-page.ts](../../web/src/bastion/pages/files-page.ts),
 `BastionFileReads` of [reads.ts](../../web/src/bastion/data/reads.ts), [files-matchers.ts](../../web/src/app/features/repositories/files-matchers.ts).
 
 Acceptance criteria:
@@ -14255,7 +14242,7 @@ Acceptance criteria:
   packages lead to its repositories with files, …`.
 - Rendered (rule 11): see R-UI-230; the main installation's folder and file screens before and after the split (`files-*`, 34 screens and
   kinds, both schemes, three widths) compared picture by picture.
-- Unit ([visitor.spec.ts](../../web/src/bastion/visitor.spec.ts), under a second; W35-P9e): the package's grade per version from its
+- Unit ([visitor.spec.ts](../../web/src/bastion/visitor.spec.ts), under a second): the package's grade per version from its
   document, the start and a project's packages by the project's names, Set up client of a generic repository and of one the Bastion does
   not offer.
 
@@ -14267,22 +14254,22 @@ documentation, a generic folder, the legal pages, the band of an old state, not 
 the UI development profile's instance, light and dark, at 1,440, 1,024 and 390 px, in English and German, and the layout checks of the
 render suite (R-UI-170 to R-UI-176) hold four of them in both schemes at two widths in the parts of `make ui-renders SHARD=i/n`.
 
-*Built on 2026-11-26 (W-35's P9 and P9b, [Q-UI-1444](#q-ui-1444--the-bastions-pages-are-rendered-against-the-profiles-bastion-in-every-part-of-the-renders)):*
+*Built on 2026-11-26 ([Q-UI-1444](#q-ui-1444--the-bastions-pages-are-rendered-against-the-profiles-bastion-in-every-part-of-the-renders)):*
 the UI development profile starts a Bastion beside an instance's quader ([bastion.sh](../../deploy/ui-dev/bastion.sh), `make
 ui-dev-bastion`), registered as `ui-dev` with `gui` and `docs` on, and `make ui-renders` renders its pages as the anonymous visitor at its
 own origin ([bastion-gui.ts](../../web/e2e/renders/bastion-gui.ts)): the start, a project's packages and a search, a package, an npm
 version with its open findings, a NuGet version with its signatures, a Debian version with its contents and changelog, an image and a tag of it, an Ansible collection with its
-documentation, a public generic repository's root, a nested folder of files and a file with the panel of its commands (W-35's P9d; the
+documentation, a public generic repository's root, a nested folder of files and a file with the panel of its commands (the
 seed's `platform/downloads`, five files of bytes), the imprint, the privacy notice, the band of an old state, not ready and not found; in
 both schemes, at 1,440, 1,024 and 390 px, in English and, with `UI_RENDERS_LOCALE=de`, in German. The setup waits until the Bastion has
-mirrored a run of the builder after the seed, and holds the generic repository's files. The states of `make ui-states` (eight since W-35's P11 added a collection with docs off, Q-UI-1442) stay
-beside them as the check in seconds. *Added by W-35's P11 (R-UI-232):* the documentation: an Ansible collection on its newest version's
+mirrored a run of the builder after the seed, and holds the generic repository's files. The states of `make ui-states` (a collection with docs off among them, Q-UI-1442) stay
+beside them as the check in seconds. The documentation (R-UI-232): an Ansible collection on its newest version's
 address, a module's page, the search inside the version with a hit, a project's search that finds a module, an npm and a NuGet
 package on their README (the seed's `yaml-lines` and `Acme.Platform.Json`, each with a README) and a Debian version's changelog and
-copyright. *Added by W35-P9e ([bastion.md](bastion.md) R-BAS-128, R-BAS-129):* a package's versions with the grade column (`config-merge`,
+copyright. Further ([bastion.md](bastion.md) R-BAS-128, R-BAS-129): a package's versions with the grade column (`config-merge`,
 one version with open findings and one clean), Set up client of an npm, an OCI and a generic repository, and a page whose times stand in
-the installation's form ISO 8601 (the walk answers the state as a Bastion does after the change). *Added by W-40's P5 (R-UI-273,
-R-UI-274):* the start without a project, a project's repositories and a filter that leaves none, a repository of images and one of npm
+the installation's form ISO 8601 (the walk answers the state as a Bastion does after the change). Repositories first (R-UI-273, R-UI-274):
+the start without a project, a project's repositories and a filter that leaves none, a repository of images and one of npm
 packages (as they open, an item opened, a version's panel), the ClamAV definitions' databases, and with the state answered as
 `hideRepositories: true` a project's packages, Set up client and an image with a tag's panel; the states gain a project's repositories and
 a repository's images.
@@ -14291,18 +14278,18 @@ Acceptance criteria:
 
 - States ([bastion.states.spec.ts](../../web/src/bastion/bastion.states.spec.ts), 3.4 s, measured 2026-11-26): the render set's
   `layoutFindings` and `innerScroll` find nothing in any of the states at either width.
-- Renders: `make ui-renders GREP=bastion-` renders the forty-seven screens `bastion-*` (since W-40's P5) against the profile's Bastion, and the render set's
+- Renders: `make ui-renders GREP=bastion-` renders the forty-seven screens `bastion-*` against the profile's Bastion, and the render set's
   layout checks find nothing in any picture; `make ui-renders-parts-check` holds every Bastion screen exactly once in the parts of the job
   ui-layout.
 
 ### R-UI-231 · The Bastion's application for search engines
 Priority: **P1** · Covers: quader-only
 
-W-35's B.11 and P10 ([bastion.md](bastion.md) R-BAS-121 to R-BAS-123): what a crawler that renders the Bastion's application reads.
+[bastion.md](bastion.md) R-BAS-121 to R-BAS-123: what a crawler that renders the Bastion's application reads.
 
 - **Titles name the page** ([Q-UI-1460](#q-ui-1460--the-bastions-titles-name-the-page-in-the-servers-words)). A project's list is "Packages
-  in <project>" (its display name since W35-P9e, Q-UI-1470), its repositories "Repositories in <project>" and a repository's page its key
-  (W-40's P5, the server's words of R-BAS-132), a package's page its name, a version's its name and version, the versions' "Versions of <name>", each with "– Bastion by Quader"
+  in <project>" (its display name, Q-UI-1470), its repositories "Repositories in <project>" and a repository's page its key
+  (the server's words of R-BAS-132), a package's page its name, a version's its name and version, the versions' "Versions of <name>", each with "– Bastion by Quader"
   ([Q-UI-1617](#q-ui-1617--every-mark-a-visitor-of-a-bastion-sees-is-the-bastions-tower)); the start, the legal pages and not found keep
   theirs. They are the words of the head the Bastion writes (R-BAS-121), so the title a
   rendering crawler reads is the one a crawler that runs no script reads.
@@ -14315,7 +14302,7 @@ W-35's B.11 and P10 ([bastion.md](bastion.md) R-BAS-121 to R-BAS-123): what a cr
   Bastion's `index.html` holds the head's slot after its charset and the text's in the root element after the spinner, and no `<title>` of
   its own: the server's head always writes one.
 
-*Built on 2026-11-26 (W-35's P10):* the title resolvers of [app.routes.ts](../../web/src/bastion/app.routes.ts), the wrappers of
+*Built:* the title resolvers of [app.routes.ts](../../web/src/bastion/app.routes.ts), the wrappers of
 `package-version-view.html` and `package-detail-view.html`, the host of [download-link.ts](../../web/src/app/shared/download-link.ts),
 `signature-report.html`, [index.html](../../web/src/bastion/index.html).
 
@@ -14328,7 +14315,7 @@ Acceptance criteria:
 ### R-UI-232 · The Bastion's pages show the documentation as the main installation's, while its switch docs is on
 Priority: **P1** · Covers: quader-only
 
-W-35's package P11 ([bastion.md](bastion.md) R-BAS-124 to R-BAS-126, the owner's B.5).
+[bastion.md](bastion.md) R-BAS-124 to R-BAS-126, the owner's.
 
 - **The views.** A version's page at the Bastion is the main installation's view (R-UI-229) with its documentation: the tab README of an
   npm, a NuGet and a Helm package and of an Ansible role (R-UI-008), an Ansible collection's tabs Documentation and Contents with the
@@ -14349,7 +14336,7 @@ W-35's package P11 ([bastion.md](bastion.md) R-BAS-124 to R-BAS-126, the owner's
   deprecation, the repository; an entry opens its page, the package's address with `?doc=<type>/<name>`. The section stands only while
   `docs` is on and the text found an entry or its read failed (then with the notice of R-UI-216), with **Load more** in pages of 25.
 
-*Built on 2026-11-26 (W-35's P11):* `documentation` of [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts),
+*Built:* `documentation` of [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts),
 [package-pages.ts](../../web/src/bastion/pages/package-pages.ts), [documentation-hits.ts](../../web/src/bastion/pages/documentation-hits.ts),
 [package-list-page.ts](../../web/src/bastion/pages/package-list-page.ts), `docs` of [reads.ts](../../web/src/bastion/data/reads.ts),
 `narrowDocTree` of [docs-model.ts](../../web/src/app/views/packages/docs-model.ts).
@@ -14458,7 +14445,7 @@ with today's time as its example) and **Save changes**. The factory default is t
 
 *Built on 2026-11-26 (UI-1126):* the operation ([system_state_api.go](../../internal/api/v1/system_state_api.go)), the event, the
 section of General settings ([general-settings.html](../../web/src/app/features/settings/general-settings.html)) and the read with the
-banner ([banner-store.ts](../../web/src/app/core/banner-store.ts)). *Since W35-P9e (2026-11-27):* a Bastion's pages follow it through
+banner ([banner-store.ts](../../web/src/app/core/banner-store.ts)). A Bastion's pages follow it through
 the configuration's `display` ([bastion.md](bastion.md) R-BAS-128); its change is a `settings` entry of the Bastions' feed.
 
 Acceptance criteria:
@@ -14494,7 +14481,7 @@ einen Scrollbalken. Kleine Schönheitsfehler, aber müssen wir fixen."
 *Built on 2026-11-26 (UI-1126):* the rule for a page's load in [_spinner.scss](../../web/src/styles/_spinner.scss), the first screen's in
 [_shell.scss](../../web/src/styles/_shell.scss) (`main.booting`), the Profile page's load as a whole. The sweep of the 45 loads of page
 size: 41 stand at the top of their screen's or view's template and take the rule; the help page's stands in its column of the manual, the
-data table's in its table, the first paint in the window; the Bastion's application keeps its own (its files are W-35's).
+data table's in its table, the first paint in the window; the Bastion's application keeps its own.
 
 Acceptance criteria:
 
@@ -14532,8 +14519,8 @@ es heute von diesem Scanner gibt? Welche Version hat der Stand heute und wann ha
   (`shield`) where no class is known (a copy without its check's set, R-UI-258). How old the signatures were the details say (then and
   today). **Malware found** is red, **Malware not checkable** amber, **Malware unchecked** neutral and amber where the installation lacks
   a scanner or signatures (Q-UI-1214), **Malware released** neutral. The colour is never alone: the word, the glyph's shape and the
-  accessible name ("Malware scan: No malware, under older signatures. Details") carry the state. (**Checked** names the clean state of
-  the decision records before 2026-12-06, the mark's **No malware**.)
+  accessible name ("Malware scan: No malware, under older signatures. Details") carry the state. (**Checked** in a decision record is
+  the mark's **No malware**.)
 - **Where it stands** (every place that lists or shows an artifact, in every format;
   [Q-UI-1513](#q-ui-1513--a-column-malware-scan-in-every-list-of-artifacts-its-help-said-for-the-lists-rows),
   [Q-UI-1516](#q-ui-1516--a-versions-page-shows-the-mark-beside-its-grade-its-files-and-each-image-part-the-file-page-keeps-its-sentence)):
@@ -14543,7 +14530,7 @@ es heute von diesem Scanner gibt? Welche Version hat der Stand heute und wann ha
   row; a folder has none); on a version's page beside its grade, in its **Files** tab per file and in an image's parts per manifest,
   config and layer; at the end of each line of **Used by**; and on a file's page as its fact **Malware scan**, with the sentence it had.
   A list of packages or versions that shows grades too has its column **Malware scan** beside **Vulnerabilities** where it has the room,
-  and the mark under the grade in one column **Security** where it has not (the owner's "#114: Option e" of 2026-12-04 and his "a" of
+  and the mark under the grade in one column **Security** where it has not (the owner's ": Option e" of 2026-12-04 and his "a" of
   2026-12-06, R-UI-110, R-UI-094, Q-UI-1708). A list shows the column while its answer carries the member, which it does while the scanning is on (Q-MAL-130); the ClamAV
   definitions, a `.deb`'s files and an upstream's search hits carry none (R-MAL-001, nothing stored). A row of such a list whose answer
   carries no member (a folder, a version not stored) shows the dash in the column
@@ -14551,12 +14538,11 @@ es heute von diesem Scanner gibt? Welche Version hat der Stand heute und wann ha
 - **Plain users** see the word and its details; there is nothing to set (CLAUDE.md, "simple by default").
 - **The Bastion's application** shows the same mark at the same places, with what a visitor can judge (R-UI-258).
 
-*Built on 2026-11-27 (W-36 P4):* the mark and its words ([malware-mark.ts](../../web/src/app/shared/malware/malware-mark.ts)), today's
+*Built:* the mark and its words ([malware-mark.ts](../../web/src/app/shared/malware/malware-mark.ts)), today's
 signatures ([malware-signatures.ts](../../web/src/app/core/malware-signatures.ts)), the file's fact
 ([malware-status.ts](../../web/src/app/shared/malware/malware-status.ts)), and the places: `package-table.ts`, `search-results.ts`,
 `namespace-page`, `repository-items.ts`, `repository-item-versions.ts`, `package-detail-view`, `package-version-view`, `used-by.ts`,
-`folder-view.ts`, `file-view.ts`, `upstream-package`, `remote-downloads`. English and German. *Revised on 2026-11-29:* green while not
-overdue (Q-UI-1511), and a package's details say "Newest version 5.4.10 · 25 parts" with the separator they lacked.
+`folder-view.ts`, `file-view.ts`, `upstream-package`, `remote-downloads`. English and German.
 
 Acceptance criteria:
 
@@ -14594,7 +14580,7 @@ The owner's "als Hover über einem Button oder Text" for every reader: with a mo
   reaches.
 - One sign for a sentence that explains a setting, a heading or a column: `<quader-help>` (R-UI-267); this directive for facts in lines.
 
-*Built on 2026-11-27 (W-36 P4):* [detail-popover.ts](../../web/src/app/shared/ui/detail-popover.ts), first used by the malware mark
+*Built:* [detail-popover.ts](../../web/src/app/shared/ui/detail-popover.ts), first used by the malware mark
 (R-UI-255).
 
 Acceptance criteria:
@@ -14643,7 +14629,7 @@ behind one sign after its label, the same for the pointer, the keyboard, the tou
   Visible, one line each: the input's format while typing (a field's `hint`: a list separated by commas, a name's characters), what
   becomes public or leaves for the DMZ, a refusal, a warning or a state that needs action, the next step of a new object, and a line that
   says why a control is off or does not act now ([Q-UI-1628](#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status)).
-- **A coloured line only for an act or a fault now** (*amended on 2026-11-28*, the owner: "keine Handlungsempfehlung, sondern … ein
+- **A coloured line only for an act or a fault now** (the owner: "keine Handlungsempfehlung, sondern … ein
   Hinweis, der in die Doku gehört",
   [Q-UI-1661](#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual)):
   a line in the warning's colour stands only where the reader should act now or something is wrong now (a replica not heard, a token about
@@ -14651,7 +14637,7 @@ behind one sign after its label, the same for the pointer, the keyboard, the tou
   restart, which budget counts what) is the help behind the sign or the manual's, never a coloured line; a line that says why a control
   does not act stays visible, muted where it is a standing fact (a group managed by SCIM).
 - **The parts.** `<quader-setting [label] [help] [for]>` ([setting.ts](../../web/src/app/shared/ui/setting.ts)) is one row of a settings
-  card: the name at weight 600 with its sign in a column of `--quader-setting-label` (21 rem since 2026-11-28, Q-UI-1662), the control beside it, the name above
+  card: the name at weight 600 with its sign in a column of `--quader-setting-label` (21 rem, Q-UI-1662), the control beside it, the name above
   its control below 40 rem of content; `for` makes the name the control's `<label>`, otherwise `labelId` names a control by
   `aria-labelledby`; the slot `[below]` holds the lines under the control; a warning of the row is its next sibling. `<quader-text-field>`
   takes `help` beside its `hint` ([fields.ts](../../web/src/app/shared/access/fields.ts)). `<quader-checkbox>` takes `help` and `about`
@@ -14659,14 +14645,14 @@ behind one sign after its label, the same for the pointer, the keyboard, the tou
   label, so its tap never toggles the box. `<quader-disclosure>` takes `noteTone="warn"`:
   a section's one line that needs action stands in the warning's colour with its icon. The data table's column help is this sign.
 
-*Built on 2026-11-27 (W-39 P1):* [help.ts](../../web/src/app/shared/ui/help.ts), the pin of
+*Built:* [help.ts](../../web/src/app/shared/ui/help.ts), the pin of
 [tooltip.ts](../../web/src/app/shared/ui/tooltip.ts), [setting.ts](../../web/src/app/shared/ui/setting.ts), `help` of
 [fields.ts](../../web/src/app/shared/access/fields.ts), `noteTone` of [disclosure.ts](../../web/src/app/shared/ui/disclosure.ts),
 `.help-sign` and `.help-anchor` of [_controls.scss](../../web/src/styles/_controls.scss); every column help of
 [data-table.ts](../../web/src/app/shared/ui/data-table.ts) and the two help buttons of Settings › Storage (the target of
-**Availability**, the families of **What Quader encrypts**) use it. The Bastion card's rows follow (W-39 P2).
+**Availability**, the families of **What Quader encrypts**) use it. The Bastion card's rows follow.
 
-*Built on 2026-11-27 (W-39 P5, [Q-UI-1628](#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status)):* `help` and `about` of [checkbox.ts](../../web/src/app/shared/ui/checkbox.ts);
+*Built on 2026-11-27 ([Q-UI-1628](#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status)):* `help` and `about` of [checkbox.ts](../../web/src/app/shared/ui/checkbox.ts);
 the checkboxes of Settings › Storage (**Download links**), **Malware scanning**, **Signatures** and **Authentication**, of a user and of
 **New user**, and of a repository's **Malware scan**, **Download links**, **Signatures**, **Delivery** and **Kept in sync** carry their
 help behind the sign, as does the heading **Scanning** and the line of R-MAL-003; the `info` icon beside a status is gone from every
@@ -14740,7 +14726,7 @@ R-MAL-023, R-MAL-025). "Text Slop vermeiden, kurz und bündig" (his rule for the
   signatures only (Q-UI-96). **Live** (R-UI-213): the settings page reads the controller and the replicas again every 15 s while the
   controller runs, which writes its row at that pace, and every 30 s otherwise; the coverage every 30 s, while the page is seen.
 
-*Built on 2026-11-27 (W-36 P6):* [malware-controller.ts](../../web/src/app/features/settings/malware-controller.ts),
+*Built:* [malware-controller.ts](../../web/src/app/features/settings/malware-controller.ts),
 [malware-rescans.ts](../../web/src/app/features/settings/malware-rescans.ts), the section Scanning of
 [malware-settings.html](../../web/src/app/features/settings/malware-settings.html),
 [malware-coverage.ts](../../web/src/app/features/vulnerabilities/malware-coverage.ts) above the finds, the column **Working on** of
@@ -14773,8 +14759,7 @@ Priority: **P1** · Covers: SEC-049
 
 The owner, 2026-11-26: the Bastion's web interface shows anonymous visitors the published images and what was found in them "um Vertrauen
 in die ausgelieferten Images zu schaffen", and "Ich will pro Artefakt direkt erkennen, ob es untersucht wurde und virenfrei war". A visitor
-sees the main installation's word and the details a visitor can judge, nothing of the installation (W-36's B.15,
-[malware-scanning.md](malware-scanning.md) R-MAL-042).
+sees the main installation's word and the details a visitor can judge, nothing of the installation ([malware-scanning.md](malware-scanning.md) R-MAL-042).
 
 - **The same mark at the same places** (R-UI-255): the columns **Vulnerabilities** (R-UI-094) and **Malware scan** of a project's
   packages, the column **Malware scan** of a package's versions or image tags, a version's header beside its grade, its **Files** tab, an image's parts, a folder's files and a file's page. The shared views show
@@ -14786,7 +14771,7 @@ sees the main installation's word and the details a visitor can judge, nothing o
   bounds ([Q-MAL-138](malware-scanning.md#q-mal-138--a-bastion-classes-a-check-by-the-dates-of-the-signatures-alone),
   `ageBySignatures` of [malware-age.ts](../../web/src/app/shared/malware/malware-age.ts)), in R-UI-255's tones and glyphs. A version's page
   carries the check's times from the version's state (Q-UI-1451) and is classed, and so is every row of a list, which carries its check
-  (Q-MAL-133 as revised on 2026-11-29): a package's newest version's, a version's or image's, a folder's file's; a generic file's page
+  (Q-MAL-133): a package's newest version's, a version's or image's, a folder's file's; a generic file's page
   carries its check in the file's description and is classed too
   ([Q-UI-1541](#q-ui-1541--a-lists-mark-at-a-bastion-says-which-page-tells-when-it-was-checked),
   [Q-MAL-139](malware-scanning.md#q-mal-139--a-list-at-a-bastion-names-no-class-the-versions-page-does)).
@@ -14800,7 +14785,7 @@ sees the main installation's word and the details a visitor can judge, nothing o
   and no "fetched". A list's grade has the rule and the counts only (bastion.md R-BAS-103).
 - **Every time** is the installation's form (R-UI-250, bastion.md R-BAS-128).
 
-*Built on 2026-11-27 (W-36 P8):* the binding ([reads.ts](../../web/src/bastion/data/reads.ts)), the class
+*Built:* the binding ([reads.ts](../../web/src/bastion/data/reads.ts)), the class
 ([malware-age.ts](../../web/src/app/shared/malware/malware-age.ts)), the mark's handling of a copy
 ([malware-mark.ts](../../web/src/app/shared/malware/malware-mark.ts)). English and German.
 
@@ -14827,11 +14812,11 @@ Darstellungen der getätigten Einstellung (wahrscheinlich über Helm) und der ak
 kurz und bündig die Situation zum Betrachter zu übertragen." And at 21:57: the integrity check of Quader's format and the copies over several
 connections belong on the page. ([ADR-316](../decisions.md#adr-316--one-page-for-the-stored-content-the-tab-storage-of-system-status-goes).)
 
-- **Where.** `/admin/settings/storage`, the fifth page of the group **Settings**, title **Storage**, for holders of `settings:read`; the
-  tab Storage of System status and its route are gone (R-UI-196 moved here). It takes the content panel's width
+- **Where.** `/admin/settings/storage`, the fifth page of the group **Settings**, title **Storage**, for holders of `settings:read`; R-UI-196
+  stands here too. It takes the content panel's width
   ([Q-UI-1580](#q-ui-1580--the-storage-page-takes-the-content-panels-width)); the section Download links keeps its measure.
 - **The header.** The title with the period beside it: five buttons "24 h · 7 d · 30 d · 90 d · 1 year", the shared segmented control with the
-  chosen one selected (Q-UI-1663 since 2026-11-28), 30 d by default, kept in the address as `?period=` (none for 30 d) so that a link carries it and no reload is needed
+  chosen one selected (Q-UI-1663), 30 d by default, kept in the address as `?period=` (none for 30 d) so that a link carries it and no reload is needed
   ([Q-UI-1582](#q-ui-1582--the-period-is-a-segmented-group-kept-in-the-address), Q-UI-1602); another period asks every read of the period
   anew, each section with its spinner. The note of R-UI-005 for a reader without `settings:write`, and one muted line: "Figures counted
   26.11.2026 21:17:00 (Thu.)" (the overview's `figuresAt`, through the one formatter of R-UI-250), "Figures not counted yet" before the first
@@ -14867,10 +14852,10 @@ connections belong on the page. ([ADR-316](../decisions.md#adr-316--one-page-for
 - **Nothing secret** (B.9): storage keys and the root key by identifier and generation, never key material, a sealed value, a credential, a
   credential file's path or a signed URL.
 
-*Built on 2026-11-26 (W-37 P3):* [storage-page.ts](../../web/src/app/features/settings/storage/storage-page.ts) and its template,
+*Built:* [storage-page.ts](../../web/src/app/features/settings/storage/storage-page.ts) and its template,
 [storage-summary.ts](../../web/src/app/features/settings/storage/storage-summary.ts),
 [storage-model.ts](../../web/src/app/features/settings/storage/storage-model.ts); the period and the tile Problems of the period on
-2026-11-27 (W-37 P4).
+2026-11-27.
 
 Acceptance criteria (Vitest, [storage-page.spec.ts](../../web/src/app/features/settings/storage/storage-page.spec.ts) and
 [storage-model.spec.ts](../../web/src/app/features/settings/storage/storage-model.spec.ts), about 2 s; rendered under hard rule 11 of the [working rules](../projektplan/rules.md#2--hard-rules) as
@@ -14929,12 +14914,12 @@ over several connections for availability). It takes R-UI-196's content.
   - the blobs no connection holds whole, while there is one, as a closed section (R-UI-196's list: digest, state, each copy's state, the first
     referencing item; **Check again** for a holder of `settings:write`, audited as `storage.blob.rechecked`).
 
-*Built on 2026-11-26 (W-37 P3):* [connections-section.ts](../../web/src/app/features/settings/storage/connections-section.ts),
+*Built:* [connections-section.ts](../../web/src/app/features/settings/storage/connections-section.ts),
 [availability-section.ts](../../web/src/app/features/settings/storage/availability-section.ts),
 [damaged-blobs.ts](../../web/src/app/features/settings/storage/damaged-blobs.ts),
 [storage-meter.ts](../../web/src/app/features/settings/storage/storage-meter.ts) ([Q-UI-1592](#q-ui-1592--the-meter-is-a-component-of-the-page)).
 The counts of the period, and the Connections table's strip of the period (tone only, one image named by its summary, given up below a
-list of 64 rem, Q-UI-1601, Q-UI-1609), on 2026-11-27 (W-37 P4).
+list of 64 rem, Q-UI-1601, Q-UI-1609), on 2026-11-27.
 
 Acceptance criteria (Vitest, storage-page.spec.ts): two connections show the role with the marks of the links, the use nearly full and
 full, an unreachable and a filling one, and the loss line; several connections without a sole copy survive the loss of any one, in green;
@@ -14965,7 +14950,7 @@ The owner, 2026-11-26: whether and where Quader encrypts, and what. Configured a
 - **Root key**: the active key ring's identifier, the number of keys, **Rings agree** (or **Rings differ** in the error tone), **Active
   since** (the key's `activatedAt`, the first start of a replica that held it as its active key) and the last re-sealing's time.
 
-*Built on 2026-11-26 (W-37 P3):* [encryption-section.ts](../../web/src/app/features/settings/storage/encryption-section.ts) and its
+*Built:* [encryption-section.ts](../../web/src/app/features/settings/storage/encryption-section.ts) and its
 template; the list's words are the product's knowledge
 ([H-2432](../security/stored-content-visibility.md#h-2432--what-quader-encrypts-on-the-storage-page-is-written-in-the-page)).
 
@@ -15022,7 +15007,7 @@ R-STOR-111.
 - **Nothing that deletes, drains or touches a key** stands in either section (B.11); nothing secret: digests, ids, codes and item paths
   (H-2434).
 
-*Built on 2026-11-27 (W-37 P4):* [integrity-section.ts](../../web/src/app/features/settings/storage/integrity-section.ts) and its template,
+*Built:* [integrity-section.ts](../../web/src/app/features/settings/storage/integrity-section.ts) and its template,
 [findings-list.ts](../../web/src/app/features/settings/storage/findings-list.ts),
 [acknowledge-dialog.ts](../../web/src/app/features/settings/storage/acknowledge-dialog.ts),
 [problems-section.ts](../../web/src/app/features/settings/storage/problems-section.ts) and its template,
@@ -15059,7 +15044,7 @@ Rewrites R-UI-197 (B.13, [Q-UI-1589](#q-ui-1589--the-dashboards-card-keeps-its-r
   `/admin/settings/storage#deletions` ([backup-and-restore.md](backup-and-restore.md) Q-BAK-130); "All roles ready" stays, since the
   pause concerns no role.
 
-*Built on 2026-11-26 (W-37 P3):* [dashboard.ts](../../web/src/app/features/system/dashboard.ts) and its template.
+*Built:* [dashboard.ts](../../web/src/app/features/system/dashboard.ts) and its template.
 
 Acceptance criteria (Vitest, [dashboard.spec.ts](../../web/src/app/features/system/dashboard.spec.ts) and
 [storage-summary.spec.ts](../../web/src/app/features/settings/storage/storage-summary.spec.ts), about 0.5 s): the card keeps the readiness
@@ -15097,7 +15082,7 @@ configuration file", "the Helm values" (German "Helm-Values" and "Helm-Werte") a
   `internal/ci`, `internal/api/v1` (malware, signatures), `internal/repository` (upstream accounts), `internal/signing/store` and
   `internal/signatures/store`. The Bastion card's own texts follow in its rework (R-UI-240).
 
-*Built on 2026-11-27 (W-39 P3):* the texts above in both locales and the server; the manual's
+*Built:* the texts above in both locales and the server; the manual's
 [configuration.md](../manual/operate/configuration.md) says what **Helm configuration** means on the screens.
 
 Acceptance criteria (Vitest, [server-texts.spec.ts](../../web/src/app/shared/server-texts.spec.ts), about 0.1 s): no unit of the
@@ -15108,7 +15093,7 @@ configuration" in English, or "Helm-Values", "Helm-Werte", "Konfigurationsdatei"
 ### R-UI-269 · Every list of things a client fetches offers its command
 Priority: **P1** · Covers: quader-only
 
-The owner on 2026-11-27 (W-40): "Außerdem fehlt im Bastion komplett der Pull-Button. Niemand bekommt von dort die Info wie man ein
+The owner on 2026-11-27: "Außerdem fehlt im Bastion komplett der Pull-Button. Niemand bekommt von dort die Info wie man ein
 öffentliches Image ziehen kann." An image's page listed its tags with nowhere a command to pull one, and the flat list of a project's
 packages had none either, at the Bastion and at the main installation alike (the views are one piece of code, R-UI-223). His rule of
 2026-11-19 (a pattern decided at one place holds at every place showing the same thing) makes it every such list.
@@ -15120,7 +15105,7 @@ packages had none either, at the Bastion and at the main installation alike (the
   [Q-UI-1633](#q-ui-1633--every-list-of-things-a-client-fetches-offers-its-command-in-both-applications)). In a list's row the button is
   the terminal sign alone (24 px), named by the row and the verb ("2.3.0: Install", "1.4.0: Pull", a model's commit "main: Download",
   never by a hash, R-UI-283) and with the verb as its tooltip; the
-  panel it opens is the same (the owner's "#114: Option e" of 2026-12-04, H-2173). A repository's list and its opened versions show it the
+  panel it opens is the same (the owner's "Option e" of 2026-12-04). A repository's list and its opened versions show it the
   same way; a page's head keeps the word with its chevron. A format without clients has
   none, and so has a generic file, whose command needs its path (its list is the files view's, R-UI-229).
 - **Which repository.** Such a row knows the version, not whether its holders are disabled, refused by a remote's rules or a system
@@ -15145,12 +15130,12 @@ packages had none either, at the Bastion and at the main installation alike (the
   collection's documentation no line "Repository: …" and a delivery note the reason without the key. A command, a download address and
   Set up client keep the key: a client needs it ([bastion.md](bastion.md) R-BAS-131).
 
-*Built on 2026-11-27 (W-40 P4b):* [client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts) (its input
+*Built:* [client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts) (its input
 `resolve`), [version-command.ts](../../web/src/app/views/packages/version-command.ts) (`versionCommandFacts`, `versionCommandReads`),
 [package-table.ts](../../web/src/app/views/packages/package-table.ts),
 [package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html) and
 [repositories-shown.ts](../../web/src/app/core/repositories-shown.ts); the main installation never binds the token, the Bastion binds it
-with its project view (W-40 P5). The renders `packages-row-menu`, `package-oci-row-menu`, `bastion-packages-menu` and `bastion-image-menu`
+with its project view. The renders `packages-row-menu`, `package-oci-row-menu`, `bastion-packages-menu` and `bastion-image-menu`
 open a row's panel.
 
 Acceptance criteria:
@@ -15169,7 +15154,7 @@ Acceptance criteria:
 - Rendered (rule 11): the screens above in both applications, both schemes, 1,440, 1,024 and 390 px, English and German; the versions
   table does not break into blocks at 1,024 px (R-UI-175) and the panel keeps 16 px from the window's edges at 390 px.
 
-*Amended on 2026-11-27 (W-41 C0):* where the fixed value has a control, the wording of this requirement is the control's tooltip, not a
+Where the fixed value has a control, the wording of this requirement is the control's tooltip, not a
 paragraph beside it (R-UI-270).
 
 ### R-UI-270 · A control fixed by the Helm configuration is offered unavailable, its reason its tooltip
@@ -15211,7 +15196,7 @@ zurückgeholt, ausgegraut und mit diesem Tooltip versehen. Ich weiß nicht wie d
   facts that have no control (an endpoint's, the authentication ceiling, the base URL, the storage connections) keep R-UI-268's words
   and are not controls. A reader without the right to change sees no control and no reason: the facts say the source.
 
-*Built on 2026-11-27 (W-41 C0):* [unavailable.ts](../../web/src/app/shared/ui/unavailable.ts), the looks in
+*Built:* [unavailable.ts](../../web/src/app/shared/ui/unavailable.ts), the looks in
 [_controls.scss](../../web/src/styles/_controls.scss), and the places of the table in
 [role-bindings.html](../../web/src/app/features/roles/role-bindings.html),
 [issuer-form.ts](../../web/src/app/features/ci/issuer-form.ts), [issuer-detail.ts](../../web/src/app/features/ci/issuer-detail.ts),
@@ -15223,7 +15208,7 @@ the Helm configuration" and its note under the table, the last administrator's l
 and half of its sentence before a pair passed. **Import key and certificate** behind **More options** is not offered while the Helm
 configuration names the identity: the act in view says the reason once.
 
-*Built on 2026-11-27 (W-41's C1):* a declared Bastion's **Delete** and **Rotate token** (or **Issue token** while it has none) in
+*Built:* a declared Bastion's **Delete** and **Rotate token** (or **Issue token** while it has none) in
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts); the help of its mark no longer says how to delete it.
 
 Acceptance criteria (Vitest, about 3 s; [unavailable.spec.ts](../../web/src/app/shared/ui/unavailable.spec.ts) and the specs of the places:
@@ -15302,7 +15287,7 @@ einen Bastion (per Tooltip auch welcher Bastion) verteilt wird." What a reposito
     page when a panel first opens, through `DESTINATIONS` of [destinations.ts](../../web/src/app/views/packages/destinations.ts); the
     Bastion's application binds none, so its panels show no **From**.
 
-*Built on 2026-11-27 (W-41's D1):* [distribution-mark.ts](../../web/src/app/shared/ui/distribution-mark.ts) and its places in
+*Built:* [distribution-mark.ts](../../web/src/app/shared/ui/distribution-mark.ts) and its places in
 [repository-list.html](../../web/src/app/features/repositories/repository-list.html),
 [repository-content.html](../../web/src/app/features/repositories/content/repository-content.html),
 [repository-detail.html](../../web/src/app/features/repositories/repository-detail.html),
@@ -15315,7 +15300,7 @@ einen Bastion (per Tooltip auch welcher Bastion) verteilt wird." What a reposito
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts); the member `bastions` of a well-known repository's item
 (`UpstreamRepository`, [upstream_repositories_api.go](../../internal/api/v1/upstream_repositories_api.go)); the problems' sentences in
 [problem-messages-bastion.ts](../../web/src/app/core/http/problem-messages-bastion.ts).
-*Built on 2026-11-27 (W-41's D2):* **Install from** in [client-setup.html](../../web/src/app/features/setup/client-setup.html) and
+*Built:* **Install from** in [client-setup.html](../../web/src/app/features/setup/client-setup.html) and
 [client-setup.ts](../../web/src/app/features/setup/client-setup.ts); **From** in
 [client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts) and
 [client-command.ts](../../web/src/app/views/packages/client-command.ts); the token and the places in
@@ -15349,7 +15334,7 @@ Acceptance criteria (Vitest, under a second; no data beyond a few rows):
 ### R-UI-272 · A text the product writes is shown in the reader's language
 Priority: **P1** · Covers: quader-only
 
-W-40's D21 and D22: the owner's screenshot of a Bastion's start in German showed the project Upstream's description in English, and its
+The owner's screenshot of a Bastion's start in German showed the project Upstream's description in English, and its
 Set up client "Docker CLI (with Buildx)" ([Q-UI-1638](#q-ui-1638--the-products-own-names-are-worded-by-key-in-the-ui-not-translated-by-the-server),
 [Q-UI-1639](#q-ui-1639--what-the-product-sends-in-english-and-the-ui-shows-as-it-is)).
 
@@ -15385,7 +15370,7 @@ Set up client "Docker CLI (with Buildx)" ([Q-UI-1638](#q-ui-1638--the-products-o
 - **The filter of the repository list** matches the stored description, as the server's `q` does (R-REPO-012): a German reader finds
   `upstream/debian-security` by "debian" or "security", not by "Sicherheit".
 
-*Built on 2026-11-27 (W-40's P7):* the functions above and their readers in both applications, the units `wellknown.repository.*` and
+*Built:* the functions above and their readers in both applications, the units `wellknown.repository.*` and
 `format.name.*`, the Go table of the crawler text; the OpenAPI descriptions of `UpstreamPreset`, `FormatClient`, `UpstreamRepository` and
 `UpstreamRepositorySummary` say that the UI words the name.
 
@@ -15409,7 +15394,7 @@ under rule 11 in German, `bastion-start`, `repositories-upstream-plain` and a `s
 ### R-UI-273 · A Bastion's project view
 Priority: **P1** · Covers: quader-only
 
-The owner on 2026-11-27 (W-40): "der Bastion braucht eine Projektansicht", the main installation's way into a project, its repositories
+The owner on 2026-11-27: "der Bastion braucht eine Projektansicht", the main installation's way into a project, its repositories
 and what each holds, with every row's **Pull ▾** or **Install ▾** (R-UI-269). The pages are the Bastion's application's (R-UI-227) over
 the catalogue of the project view ([bastion.md](bastion.md) R-BAS-130, its data R-BAS-118, its crawler text R-BAS-132).
 
@@ -15418,7 +15403,7 @@ the catalogue of the project view ([bastion.md](bastion.md) R-BAS-130, its data 
   (R-UI-272's words for the built-in project) and, while the repositories are shown, **Repositories**, the count of the project's public
   repositories; the project Upstream first (Q-UI-837). No visibility, role or members. A project's link is its own address; with one
   project the start is that project (Q-UI-1438); with none it says "Nothing is shown here yet." ("Hier wird noch nichts gezeigt."), what a
-  Bastion shows until its projects are allowed (W-41). A Bastion shows the letter and the format's icon: its marks are
+  Bastion shows until its projects are allowed. A Bastion shows the letter and the format's icon: its marks are
   the main installation's without a picture's address, because the picture of a project or a repository is not part of its public set ([Q-API-624](bastion.md#q-api-624--a-bastion-shows-no-pictures-of-projects-and-repositories)).
 - **A project** ([Q-UI-1646](#q-ui-1646--a-bastions-project-opens-on-its-repositories-its-packages-the-second-tab)). `/projects/<project>`
   leads to its repositories; under the project's head (display name, description) the tabs **Repositories** | **Packages**, two links with
@@ -15448,7 +15433,7 @@ the catalogue of the project view ([bastion.md](bastion.md) R-BAS-130, its data 
   on a repository's page, its files and (› Set up client) its Set up client; › Packages › <name> (› <version> or › Versions of <name>) on a
   package's pages. Below a generic repository's root the way ends at the key, a link: the files' path is the page's own (Q-UI-510).
 
-*Built on 2026-11-27 (W-40's P5):* [app.routes.ts](../../web/src/bastion/app.routes.ts) (`projectDefault`, `repositoriesShown`,
+*Built:* [app.routes.ts](../../web/src/bastion/app.routes.ts) (`projectDefault`, `repositoriesShown`,
 `repositoryShown`, the title "Repositories in …"), [app.ts](../../web/src/bastion/app.ts) (the trail),
 [repositories.ts](../../web/src/bastion/data/repositories.ts), [trail.ts](../../web/src/bastion/data/trail.ts),
 `versions` and `get` of [reads.ts](../../web/src/bastion/data/reads.ts),
@@ -15497,7 +15482,7 @@ repository anywhere a visitor reads, and a project is its packages
   "Downloads are refused in <key>: it serves …", once per artifact and reason where two repositories refuse it. The malware scan's banners
   name no repository in either mode.
 
-*Built on 2026-11-27 (W-40's P5):* `repositoriesShown` and `ready` of [state.ts](../../web/src/bastion/data/state.ts), the binding in
+*Built:* `repositoriesShown` and `ready` of [state.ts](../../web/src/bastion/data/state.ts), the binding in
 [app.config.ts](../../web/src/bastion/app.config.ts), the guards of [app.routes.ts](../../web/src/bastion/app.routes.ts), the pages above,
 the units `pkg.gate.banner.*-unnamed` of [package-version-view.html](../../web/src/app/views/packages/package-version-view.html).
 
@@ -15556,7 +15541,7 @@ list and 800 px of the main installation's, and every other column stood at its 
   `<quader-row-description>` of [row-description.ts](../../web/src/app/shared/ui/row-description.ts). A description that is a page's own
   heading text (a package's page, a repository's page, a project's page) is no list and is shown whole.
 
-*Built on 2026-11-28 (B-1128d):* [row-description.ts](../../web/src/app/shared/ui/row-description.ts) and its use in every list above;
+*Built:* [row-description.ts](../../web/src/app/shared/ui/row-description.ts) and its use in every list above;
 `measure` and `kept` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts); `prefer` on the name columns of
 [repository-items.ts](../../web/src/app/views/repositories/repository-items.ts) and
 [package-table.ts](../../web/src/app/views/packages/package-table.ts).
@@ -16086,7 +16071,7 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | A NuGet version's source commit as a link's text | `package-version-nuget-details`, `package-version-nuget-facts-head` | **Commit**, the hash a fact of Details (Q-UI-1964) |
 | A platform's digest under a refused index; the SHA-256 of a release's dialog (signatures, malware) | `package-version-signature-gate-oci-refused`, `package-version-signature-refused`, `security-malware*` | the checksums button |
 | A find by its short digest | the lists of finds | by its file (Q-UI-1963); an opened find is its detail |
-| Details of a version and a repository (a digest, a key ID, a fingerprint), an import's log | `package-version-oci-*`, `package-version-terraform-provider`, `repository-terraform-details`, `package-version-ansible*` | allowed as facts, marked (Q-UI-1962); their lists' hash columns behind the button since LO-142 (Q-UI-2173) |
+| Details of a version and a repository (a digest, a key ID, a fingerprint), an import's log | `package-version-oci-*`, `package-version-terraform-provider`, `repository-terraform-details`, `package-version-ansible*` | allowed as facts, marked (Q-UI-1962); their lists' hash columns behind the button (Q-UI-2173) |
 | A request ID beside a failure | `cli-login`, `device`, `policy`, `repositories-unavailable`, `repository-failures`, uploads | no hash, marked (Q-UI-1961) |
 | The reader's checksum query echoed back | `search-results-files-checksum`, `search-results-files-copies` | the reader's words, not found |
 | A key by its fingerprint or key ID: a signature's key, a Debian release's signer, a trust anchor, the signing identity, an upstream's archive keys, the Terraform key to promote | `package-version-signatures`, `admin-settings-signatures`, `admin-settings-signing`, `failure-signature-root`, `admin-upstream-registry`, `failure-upstream-registry`, `repository-terraform-keys` | by its owner's words, the fingerprint behind the button (Q-UI-1967) |
@@ -16096,27 +16081,27 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | An event's and a trace's IDs, a CI provider's client ID, a caller certificate's serial | `admin-audit-event`, `ci-providers`, `admin-usage-caller-certificate` | no hash, marked (Q-UI-1961) |
 | An image's tag that is a git commit: a version of the tab Upstream, an image's leading or other tag, a tag's heading and trail, a package's Latest (audit of 2026-12-19, HASH-TAGS, LATEST-COMMIT) | `repository-oci-upstream-lookup`, `repository-oci-commit-tags`, `package-oci-commit-tags`, `package-oci-commit-tags-only`, `package-oci-branch-commit-tags`, `package-version-oci-commit-tag` | a commit tag, behind **Commit tags** or the button, named "Commit tag" and its time where nothing else names it ([Q-UI-2395](#q-ui-2395--an-images-commit-tags-stand-behind-a-button-or-a-disclosure-and-a-thing-they-alone-name-reads-commit-tag)); Latest the newest other tag ([formats/oci.md](formats/oci.md) Q-OCI-357) |
 | A model's commit in the tab **Downloads**, the panel **Downloads**, the tab **Upstream** and its requests | `remote-downloads-renamed`, `topbar-downloads-panel` | by its refs, its former ref, its date, or "Commit", the hash behind the row's button ([Q-UI-128010](#q-ui-128010--a-downloads-row-names-a-models-commit-by-the-refs-and-the-date-the-api-answers-with-it)) |
-| An image's commit tag in the copy dialog's title and its dry run's line (COPY-NAME, 2026-12-19) | `copy-oci-commit-tag` | the tag's name as its page gives it, the hash behind the line's button (R-UI-013) |
-| A folder of a Conan recipe or package in the copy dialog's title (SRF-CONANCOPYTITLE-1, 2027-01-01) | the dialog state `copy-dialog-conan-refused` | the recipe and its version, or "Package of acme/1.0.0", the hash in the path under **Lands at** ([Q-UI-142700](#q-ui-142700--a-conan-folder-is-copied-under-its-recipes-name)) |
-| A folder of a Conan revision or package in a repository's files: its row, the path, the questions and the properties (SRF-CONANHASHNAMES-1, 2027-01-01) | `files-conan` | "Recipe revision of" its time, a package by its settings, the hashes behind the button ([Q-UI-143390](#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings)) |
-| A commit's folder, an image's manifest and its parts in a repository's files (SRF-HASHFOLDERS-1, 2027-01-02) | `files-huggingface`, `files-oci` | the commit's branches and tags or its date, "Manifest of 1.4.0, latest", "Part of image web/app", the hash behind the button ([Q-UI-158560](#q-ui-158560--the-files-of-hugging-face-oci-and-ollama-name-a-commit-and-a-manifest-by-what-a-person-knows)) |
-| A deleted commit of a model in the trash can and the audit log, and its files there (SRF-TRASHCOMMITNAME-1, 2027-01-02) | `trash-huggingface`, `admin-audit-commit` | the model and the commit's time in full, "acme/tiny, Commit from 03.12.2026 10:00:00 (Thu.)"; "Commit" in the audit log; the hash in the row's details and behind the button |
-| A file of a Conan revision or of a commit by its stored path: the trash can, the audit log, the search's files (SRF-TRASHFILETIME-1, 2027-01-02) | `trash-conan`, `trash-huggingface`, `admin-audit-conan` | its name there, the recipe or the model, and in the trash can the time; the hashes in the row's details and behind the button |
+| An image's commit tag in the copy dialog's title and its dry run's line  | `copy-oci-commit-tag` | the tag's name as its page gives it, the hash behind the line's button (R-UI-013) |
+| A folder of a Conan recipe or package in the copy dialog's title  | the dialog state `copy-dialog-conan-refused` | the recipe and its version, or "Package of acme/1.0.0", the hash in the path under **Lands at** ([Q-UI-142700](#q-ui-142700--a-conan-folder-is-copied-under-its-recipes-name)) |
+| A folder of a Conan revision or package in a repository's files: its row, the path, the questions and the properties  | `files-conan` | "Recipe revision of" its time, a package by its settings, the hashes behind the button ([Q-UI-143390](#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings)) |
+| A commit's folder, an image's manifest and its parts in a repository's files  | `files-huggingface`, `files-oci` | the commit's branches and tags or its date, "Manifest of 1.4.0, latest", "Part of image web/app", the hash behind the button ([Q-UI-158560](#q-ui-158560--the-files-of-hugging-face-oci-and-ollama-name-a-commit-and-a-manifest-by-what-a-person-knows)) |
+| A deleted commit of a model in the trash can and the audit log, and its files there  | `trash-huggingface`, `admin-audit-commit` | the model and the commit's time in full, "acme/tiny, Commit from 03.12.2026 10:00:00 (Thu.)"; "Commit" in the audit log; the hash in the row's details and behind the button |
+| A file of a Conan revision or of a commit by its stored path: the trash can, the audit log, the search's files  | `trash-conan`, `trash-huggingface`, `admin-audit-conan` | its name there, the recipe or the model, and in the trash can the time; the hashes in the row's details and behind the button |
 
-Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
+Built: the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
 [hash-details.ts](../../web/src/app/shared/ui/hash-details.ts) (`<quader-hash-details>`); [commit-name.ts](../../web/src/app/views/packages/commit-name.ts)
 (a model's commit, Q-UI-1960); `latestRefs` and `latestCommittedAt` of the package (R-API-029). Tests: the check's fixtures of
 [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) in three engines; `commit-name.spec.ts`, `package-detail.spec.ts`,
 `package-version.spec.ts`, `files-views.spec.ts`, `malware-finds.spec.ts`.
 
-Built (UI-HASH2, the second pass that closed H-3074): [key-name.ts](../../web/src/app/shared/signatures/key-name.ts) (a key's
+Built: [key-name.ts](../../web/src/app/shared/signatures/key-name.ts) (a key's
 owner, Q-UI-1967); [blob-name.ts](../../web/src/app/shared/blob-name.ts) (a stored blob and a file named by its digest, Q-UI-1968);
 `buildTime` of the system information's version and `blobs` of a backup verification (Q-API-525). Tests: `key-name.spec.ts`,
 `blob-name.spec.ts`, `audit-log.spec.ts`, `backups-page.spec.ts`, `system-status.spec.ts`, the storage, signing and vulnerability
 settings' specs; Go: `TestSystemInfo`, `TestR_UI_283_TheBlobsAVerificationsFindingsName` and the verifications' API test; integration:
 `TestR_UI_283_AVerificationsBlobsAreNamedByTheFilesThatHoldThem` (test/integration/backup).
 
-Built (LO-142, the third pass): `hashPrimary` finds a hash in a detail place's own list, heading, caption or link
+Built (the third pass): `hashPrimary` finds a hash in a detail place's own list, heading, caption or link
 (Q-UI-2173), which it had passed: a Terraform repository's signing keys on its tab **Details** stood by their fingerprint, with a column
 **Key ID**. A key of a Terraform and a Debian repository is named by its creation, its fingerprint (and a Terraform key's key ID) behind
 the button of its row, in the Debian key's menu and dialogs too; a Terraform provider's platforms, an image index's platforms and an
@@ -16128,8 +16113,7 @@ stands behind its version's button; a file the reader is not shown reads "A file
 `terraform-signing-keys.spec.ts`, `repository-signing-keys.spec.ts`, `repository-index-state.spec.ts`, `ansible-tombstones.spec.ts`,
 `package-version.spec.ts`, `image-facts.spec.ts`, `scanner-replicas.spec.ts`, `malware-settings.spec.ts`, `repository-content.spec.ts`.
 
-Built (SRF-GEMPLATFORM-1): a gem's file at a content address (Q-UI-2625). The check had passed it: a hex run joined to a word by `-`
-counted as a part of a name a user gave, and eight digits were too few for it.
+Built: a gem's file at a content address is found too (Q-UI-2625): a hex run joined to a word by `-`, from eight digits on.
 
 Acceptance criteria:
 
@@ -16149,7 +16133,7 @@ Acceptance criteria:
 ### R-UI-284 · The user's Ollama keys
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (OL-5 of the Ollama plan): [profile-ollama-keys.ts](../../web/src/app/features/profile/profile-ollama-keys.ts), the
+Status: **Built**: [profile-ollama-keys.ts](../../web/src/app/features/profile/profile-ollama-keys.ts), the
 mode `ollama` of [token-form.ts](../../web/src/app/shared/access/token-form.ts), the entry's offer
 [ollama-keys-offer.ts](../../web/src/app/core/ollama-keys-offer.ts); web unit `profile-ollama-keys.spec.ts`, `ollama-keys-offer.spec.ts`;
 renders `profile-ollama-keys`, `profile-ollama-keys-empty`. The form opens in the page, not in a dialog
@@ -16182,10 +16166,10 @@ Acceptance criteria:
 ### R-UI-287 · A model is shown as a model
 Priority: **P2** · Covers: quader-only
 
-Status: **Partly built**: the OCI format's part is built (OM-3 and OM-4 of FULL.md block L4): the kind, the facts line, Details, the tab
+Status: **Partly built**: the OCI format's part is built : the kind, the facts line, Details, the tab
 Files, and the version's commands and Set up client of R-OCI-050; the Ollama format's part comes with its screens (R-OLL-018). The block of facts is the platform's, for every format that
 holds models: the OCI format's model artifacts ([formats/oci.md](formats/oci.md) R-OCI-047 to R-OCI-050) and the Ollama format
-([formats/ollama.md](formats/ollama.md) R-OLL-018); it was built with OM-3, as package OM-P3 had not landed: `modelFactsOf` of
+([formats/ollama.md](formats/ollama.md) R-OLL-018): `modelFactsOf` of
 [model-facts.ts](../../web/src/app/views/packages/model-facts.ts), the names of [model-layers.ts](../../web/src/app/views/packages/model-layers.ts),
 the list's mark of [kind-mark.ts](../../web/src/app/views/packages/kind-mark.ts).
 
@@ -16589,7 +16573,7 @@ flowchart LR
 ### R-UI-220 · The page of a name: a namespace, a scope or a path prefix, in every format that has one
 Priority: **P1** · Covers: quader-only
 
-The owner's decision d2 = b of W-30 (2026-11-25, [Q-UI-1290](#q-ui-1290--a-name-of-a-format-has-a-page-made-from-what-exists-in-every-format)):
+The owner's decision (2026-11-25, [Q-UI-1290](#q-ui-1290--a-name-of-a-format-has-a-page-made-from-what-exists-in-every-format)):
 "A page made from what exists, in every format. It lists the packages and who may publish into the name (the claims). It has no
 description of its own. One screen for all formats."
 
@@ -16662,8 +16646,8 @@ Priority: **P2** · Covers: quader-only
 
 Built: [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts),
 shown by [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) for a local or virtual repository whose format
-has `signingKeys` in the catalog, and for a remote one where `signingKeys.remotes` is true (2026-12-21, package HEX-1, Q-HEX-4; no format
-declares it before Hex, so the remote's panel is held by a web unit case of `repository-detail.spec.ts` alone); the days of the rotation in the promotion (2026-12-19, package SPEC-FOLLOW, Q-UI-2406). Tests:
+has `signingKeys` in the catalog, and for a remote one where `signingKeys.remotes` is true (Q-HEX-4; a web unit case of `repository-detail.spec.ts`
+holds the remote's panel); the days of the rotation in the promotion (Q-UI-2406). Tests:
 `repository-signing-keys.spec.ts` (web unit, a co-sign and an announce list, the key file's address, apk's key files and key id, the days
 of the rotation). Rendered for Debian, apk (`repository-settings-apk-keys`, Q-UI-2365) and RPM (`repository-settings-rpm-keys`, the
 command and the promotion's confirmation). One panel, **Signing keys**, in the
@@ -17103,18 +17087,17 @@ Built: `<quader-stages>` in [stages.ts](../../web/src/app/shared/ui/stages.ts), 
 report**'s text in [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts) (`failureSentence`,
 `notRetriedText`, `followText`, `downloadStageRows`, `attemptLines`, `downloadReport`); the opened row's details in
 [download-failure.ts](../../web/src/app/features/repositories/downloads/download-failure.ts), used by a row and by a bulk's line (a
-bulk's with the stages of its one request since DL-WHY-9, [Q-UI-2505](#q-ui-2505--a-bulks-failure-shows-the-stages-of-its-one-request)); [remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts)
+bulk's with the stages of its one request, [Q-UI-2505](#q-ui-2505--a-bulks-failure-shows-the-stages-of-its-one-request)); [remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts)
 reads an opened row's whole failure with `GET downloads/{id}` while it is open, the spinner in the stages' place until it is read. A
 file is not named in the sentence at all: its path stands only in the facts, with a copy action; "layer 4 of 12" is not built, the API
-gives no file's place among the files. A bound is named by its key in the screen's language since DL-WHY-9 (`boundWords`; before, the
-server's English words stood in the German sentence too).
+gives no file's place among the files. A bound is named by its key in the screen's language (`boundWords`).
 Renders: `remote-downloads-failed` (an Ollama remote, as an administrator, who reads what a Maintainer reads, and as a Reader) and
 `repository-npm-remote-downloads`.
 
 Built: the tab **Upstream**'s cache cell of a failed version
 ([upstream-package.html](../../web/src/app/features/repositories/upstream/upstream-package.html)) and the panel's finished row
-([upstream-downloads-panel.html](../../web/src/app/shared/upstream-downloads/upstream-downloads-panel.html)) say the sentence of the class
-and the code: their answers carried nothing more (until DL-WHY-9, below). **Details** and **Show in
+([upstream-downloads-panel.html](../../web/src/app/shared/upstream-downloads/upstream-downloads-panel.html)) say the sentence of the
+failure. **Details** and **Show in
 queue** add `row=`, which [remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts) opens once it is
 listed. The preview dialog's notice ([download-preview-dialog.ts](../../web/src/app/features/repositories/upstream/download-preview-dialog.ts))
 shows the sentence, and under it the stages of `requestStageRows` in the dialog's colours, not the notice's red;
@@ -17212,12 +17195,11 @@ wurde, muss es nicht wiederholt werden."
   [Q-UI-2554](#q-ui-2554--a-text-rule-refuses-a-bare-number-in-a-pill-the-shared-components-types-hold-the-rest)); a reviewed exception
   carries the comment `bare-number: <why>`.
 
-Status: **Built** for the top bar's downloads panel (R-UI-211, R-UI-212) and the tab **Downloads** of a remote (R-UI-299) in package
-DL-PROGRESS ([Q-UI-2523](#q-ui-2523--a-running-downloads-figures-each-say-what-they-are-and-the-time-left-stands-beside-the-time-it-runs)),
-and for every other screen in package NUM-WHY: the counts of the page header, the disclosure and the tabs, the bare numbers of the
+Status: **Built** for the top bar's downloads panel (R-UI-211, R-UI-212) and the tab **Downloads** of a remote (R-UI-299;
+[Q-UI-2523](#q-ui-2523--a-running-downloads-figures-each-say-what-they-are-and-the-time-left-stands-beside-the-time-it-runs)),
+and for every other screen: the counts of the page header, the disclosure and the tabs, the bare numbers of the
 survey of every screen, the bulk table's column **Status**
-([Q-UI-2553](#q-ui-2553--a-bulks-state-and-its-failure-are-one-column-status-as-a-rows)) and the check; a column's help above a stacked
-list's cards in package POLISH-2.
+([Q-UI-2553](#q-ui-2553--a-bulks-state-and-its-failure-are-one-column-status-as-a-rows)) and the check; a column's help above a stacked list's cards.
 
 Acceptance criteria:
 
@@ -17317,7 +17299,7 @@ around them in another order. A page of the UI and of a Bastion shows such a cha
   (`title`, `alt`) or an attribute a style sheet shows (`content: attr(…)`); such a text takes `shownText` by hand. The render check
   `direction-control` reads the texts, the `title`, the `aria-label` and the tab's title of every rendered page.
 
-Status: **Built** (SRF-SHOWNTEXTMARKS-1, [Q-UI-141890](#q-ui-141890--the-sign-is-written-where-the-application-writes-a-text),
+Status: **Built** ([Q-UI-141890](#q-ui-141890--the-sign-is-written-where-the-application-writes-a-text),
 [Q-UI-141891](#q-ui-141891--a-zero-width-character-has-no-sign)): `shownText` of
 [direction-marks.ts](../../web/src/app/shared/direction-marks.ts), `provideShownText` of
 [shown-text.ts](../../web/src/app/core/shown-text.ts). Tests: `shown-text.spec.ts`, `direction-marks.spec.ts` (web unit),
@@ -17364,11 +17346,11 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice moves from (a), per-replica buckets by design, to the new option (e), cluster-wide counters in Valkey with a per-replica fallback, the limiter of [architecture.md](architecture.md) R-ARCH-034 (Q-ARCH-17 there); what stays open is the fallback and lost counters (H-113 and H-112 of [security/api-edge.md](../security/api-edge.md)).
+The owner's constraints of 2026-10-28 (Valkey, horizontal scale) lead to option (e), cluster-wide counters in Valkey with a per-replica fallback, the limiter of [architecture.md](architecture.md) R-ARCH-034 (Q-ARCH-17 there); what stays open is the fallback and lost counters (H-113 and H-112 of [security/api-edge.md](../security/api-edge.md)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Per replica, in memory, for every class | Token buckets in each replica's memory, as R-API-016 and the identity and CI pages specified until 2026-10-28 | No shared state and no round trip per request | The cluster-wide budget is the configured value times a replica count that grows with the load and changes with autoscaling; the Service spreads one client's requests over every replica, so the client gets that multiple; the answer depends on the replica a request reaches (INV-18) |
+| (a) Per replica, in memory, for every class | Token buckets in each replica's memory, independent of every other replica | No shared state and no round trip per request | The cluster-wide budget is the configured value times a replica count that grows with the load and changes with autoscaling; the Service spreads one client's requests over every replica, so the client gets that multiple; the answer depends on the replica a request reaches (INV-18) |
 | (b) Shared PostgreSQL counters for unauthenticated classes, per replica for the rest | Login starts, revoke-by-value, the CI exchange and anonymous requests counted in PostgreSQL | A cluster-wide ceiling for callers without credentials | A database write on every unauthenticated request, so a flood lands on the system of record |
 | (c) Shared PostgreSQL counters for every class | Every API request updates a counter row | One exact cluster-wide limit | A write per request on the hottest path and row contention on the counter of a busy token; the limiter becomes a denial-of-service lever against PostgreSQL |
 | (d) Per replica, sized as cluster limit ÷ live replica count | Each replica divides the configured budget by the replica count of the registry | Approximates a cluster-wide limit without shared state | kube-proxy balances connections, not requests: a client whose keep-alive connection stays on one replica gets 1/n of its budget; small bursts round down to nothing; the limit moves with every scale event |
@@ -17546,7 +17528,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Its entry in the decision log: [ADR-057](../decisions.md#adr-057--a-compiled-grant-index-per-replica-consistent-through-an-epoch-failing-closed).
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice moves from (c) to the new option (e). Under random distribution, [authorization.md](authorization.md) Q-AUTHZ-12 gave grant changes a request header, `Quader-Authz-Min-Epoch`, which is option (b) restricted to the `authz` area; this page registers both headers and the codes `invalid_header`, `authz_epoch_unknown` and `authz_stale`, and a client that changed grants no longer has to wait for the bound.
+The owner's constraints of 2026-10-28 (Valkey, horizontal scale) lead to option (e). Under random distribution, [authorization.md](authorization.md) Q-AUTHZ-12 gave grant changes a request header, `Quader-Authz-Min-Epoch`, which is option (b) restricted to the `authz` area; this page registers both headers and the codes `invalid_header`, `authz_epoch_unknown` and `authz_stale`, so a client that changed grants need not wait for the bound.
 
 Requests reach `web` replicas at random (INV-12), and each replica answers package and file requests from an in-process repository snapshot that learns of changes through the change log ([architecture.md](architecture.md) R-ARCH-018): within milliseconds with Valkey, within the poll interval without it. A script that creates a repository through one replica and publishes to it in the next step can reach a replica that does not know the repository yet. npm answers that `404` with a failure, because its fetch layer retries `408`, `420`, `429` and `5xx` only (`make-fetch-happen`, `lib/remote.js`, checked 2026-10-28).
 
@@ -17580,7 +17562,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Applied in the spec:** R-UI-001 gains the component-library bullet (Material and CDK in the Angular release line, `@angular/aria` tree and listbox, token theming, icon font, no SVG icon registration with the reason) and an acceptance criterion; R-UI-010 builds the tree and R-UI-022 the member lists on `@angular/aria`.
 
-*Amended for the format logos by [Q-UI-225](#q-ui-225--a-format-shows-its-owners-logo-where-the-owners-terms-allow-it-else-the-neutral-glyph) and [Q-UI-226](#q-ui-226--a-logo-is-an-image-of-the-owners-file-and-the-dark-scheme-shows-the-owners-light-variant-or-a-plate) (owner, 2026-11-11): "font icons only" no longer holds for the icon of a format, which is its owner's logo as an image file where the owner's terms allow it. The icon font stays the source of every other icon, and SVG icon registration stays excluded for the reasons above: the logos are `<img>` elements of files under `web/public/formats/`, which need neither a security bypass nor a Trusted Types policy.*
+*For the format logos holds [Q-UI-225](#q-ui-225--a-format-shows-its-owners-logo-where-the-owners-terms-allow-it-else-the-neutral-glyph) and [Q-UI-226](#q-ui-226--a-logo-is-an-image-of-the-owners-file-and-the-dark-scheme-shows-the-owners-light-variant-or-a-plate) (owner, 2026-11-11): the icon of a format is its owner's logo as an image file where the owner's terms allow it. The icon font stays the source of every other icon, and SVG icon registration stays excluded for the reasons above: the logos are `<img>` elements of files under `web/public/formats/`, which need neither a security bypass nor a Trusted Types policy.*
 
 ### Q-UI-2 · Visual direction of the shell (example screenshot requested)
 
@@ -17601,7 +17583,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-3 · Layout of the package details page (example screenshot requested)
 
-**Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the package page is its versions (R-UI-110) and the install panel stands on a version's page before its tabs at the page's width ([Q-UI-455](#q-ui-455--the-install-command-stands-at-the-pages-width-and-is-as-wide-as-its-command)); the sticky right column is gone.
+**In its place holds** R-UI-110 with [Q-UI-1241](#q-ui-1241--a-versions-page-has-its-command-behind-the-verbs-button-in-its-head-the-box-is-gone): the package page is its versions, without a right column, and a version's command stands behind the verb's button in the head of its page.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -17670,7 +17652,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Since 2026-10-28 every installation runs separate `web` and `worker` Deployments, needs at least two replicas per role on different nodes for a drain without outage, and runs on Valkey with Sentinel, which can degrade Quader without making a replica unready (INV-2, INV-12). The status screen of R-UI-038 showed a flat list of replicas and treated `objectStore` as the only degraded check. The question is what the screen shows about roles, drains and Valkey, and from which data.
+Every installation runs separate `web` and `worker` Deployments, needs at least two replicas per role on different nodes for a drain without outage, and runs on Valkey with Sentinel, which can degrade Quader without making a replica unready (INV-2, INV-12). The status screen of R-UI-038 showed a flat list of replicas and treated `objectStore` as the only degraded check. The question is what the screen shows about roles, drains and Valkey, and from which data.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -17938,10 +17920,10 @@ Status: **Decided by the development agent** — selected from the options below
 |---|---|---|
 | How progress is reported | `fetch` upload streams; a second `HttpClient` on XHR (`withXhr()`) | A second `HttpClient`, created once from the root environment injector in `api/files-api.ts`, with XSRF protection and without the Quader interceptors (they cover `/api/v1/` and `/auth/` only). It maps a failure to `ApiError` and ends the session on a 401. It is the only XHR use and it only writes (R-UI-001, R-UI-012) |
 | What a path that already exists does | Always replace; replace only when asked | The request carries `If-None-Match: *` unless the user ticks "Replace files that already exist", offered only to a caller who holds `overwrite` there (one batched `authz/check`). Without the tick a duplicate is a `412` with a sentence that names the switch |
-| Hashing | Never; always; up to 256 MiB | Up to 256 MiB the browser computes SHA-256 and sends `Repr-Digest` (R-UI-012). A file that cannot be read for hashing is still sent |
+| Hashing | Never; always; up to 256 MiB | Always: the browser computes SHA-256 and sends `Repr-Digest` (R-UI-012). A file that cannot be read for hashing is still sent |
 | A cut upload | Fail; retry once | One retry from the start with the `File` in hand after a request that got no answer. If the retry answers `412` (the first attempt did commit), the dialog reads the item and counts the upload as done when the stored SHA-256 equals the one it computed |
 
-**Choice:** a second `HttpClient` on XHR for the progress, `If-None-Match: *` unless the caller ticks "Replace files that already exist", SHA-256 in `Repr-Digest` up to 256 MiB, and one retry of a cut upload. *Amended on 2026-12-16 (LO-16): every file is hashed, in slices, so the bound of 256 MiB is gone ([formats/huggingface.md](formats/huggingface.md#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own) Q-HF-135).*
+**Choice:** a second `HttpClient` on XHR for the progress, `If-None-Match: *` unless the caller ticks "Replace files that already exist", SHA-256 in `Repr-Digest` for every file, hashed in slices ([formats/huggingface.md](formats/huggingface.md#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own) Q-HF-135), and one retry of a cut upload.
 
 **Rationale:** Each choice is the literal reading of R-UI-012 and R-ARCH-014; the create-only default makes an accidental overwrite impossible without the permission and the switch. The development agent would revisit the second client when `fetch` upload streaming reports progress in all supported browsers.
 
@@ -18169,7 +18151,7 @@ The owner asked on 2026-10-30 for a product-grade layout with a navigation sideb
 
 **Applied in the spec:** R-UI-002 gains the top bar, grouped navigation, rail, breadcrumbs and list-screen bullets and three acceptance criteria; R-UI-006 states that the packages list uses the shared table and filter panel; R-UI-020 drops "sort by key or creation" (the API has no `sort`; the list is ordered by key) and names the filter panel; R-UI-024, R-UI-025 and R-UI-037 name the sortable column and the panel. The implementation is described in [web-ui.md](../developer/web-ui.md#shell-design-tokens-and-the-list-components).
 
-**Revised by [Q-UI-420](#q-ui-420--the-filters-of-a-list-open-in-a-drawer-from-the-right-over-the-page) to Q-UI-423 (owner, 2026-11-18):** the filter panel is a drawer over the page whose filters stand open; the search by name left it for a field in the list's head, and the filters that are set show beside **Filters** as chips, so a link that arrives with a filter no longer opens anything.
+**In part replaced by [Q-UI-420](#q-ui-420--the-filters-of-a-list-open-in-a-drawer-from-the-right-over-the-page) to Q-UI-423 (owner, 2026-11-18):** the filter panel is a drawer over the page whose filters stand open; the search by name is a field in the list's head, and the filters that are set show beside **Filters** as chips, so a link that arrives with a filter opens nothing.
 
 ### Q-UI-69 · Client addresses come from the server's base URL, never from the page's location
 
@@ -18210,7 +18192,7 @@ R-UI-009 and R-UI-016 name the clients (npm, pnpm, Yarn Berry, Yarn Classic; .NE
 
 **Applied in the spec:** R-UI-009 (client picker lists the clients the UI has instructions for).
 
-**Revisited on 2026-10-31:** unchanged for the setup page and the install panel. The format descriptor now lists its clients (Q-API-177), which the guides area of R-UI-049 reads; moving the setup page onto that member stays the revisit at NuGet.
+The format descriptor lists its clients (Q-API-177), which the guides area of R-UI-049 reads; the setup page and the install panel keep the table.
 
 ### Q-UI-71 · The README component finishes what Angular's sanitizer leaves
 
@@ -18356,9 +18338,8 @@ Context: R-UI-021 and R-ARCH-004 render a format's settings from the schema `GET
 
 **Applied in the spec:** R-UI-021 (where the settings appear, an acceptance criterion); the "Settings forms" row of Q-UI-18 is superseded for the format member.
 
-**Amended 2026-11-12 (the owner's look at npm's Advanced settings):** the fieldset of an object drew a framed box inside Advanced
-settings, where every other group stands under a heading, so **Security audit** looked like another kind of thing than **Paths**.
-An object is now a group (`role="group"`, named by its heading) under a heading one level below the one the part stands under
+**An object of the schema** is a group like every other of Advanced settings (the owner, 2026-11-12), not a framed box: a group
+(`role="group"`, named by its heading) under a heading one level below the one the part stands under
 (`headingLevel` of `<quader-format-settings>`: 3 on the settings page, 4 in the creation form, one more for each object it lies in),
 in the type of the page's other group headings and without a frame; the checkboxes of a list of enum values stand under the
 setting's label like any other field, also without a frame. Code: [format-settings.ts](../../web/src/app/features/repositories/format-settings.ts).
@@ -18375,16 +18356,13 @@ Context: every UI text is translatable (R-UI-045), while a schema's descriptions
 | (b) A translation table in the UI keyed by format and member | `$localize` per member | German texts | Code per field (R-ARCH-004); a schema change without a UI change shows an untranslated member anyway |
 | (c) Localized schemas from the server | `title` and `description` per locale | Both languages without UI code | A server change and a second text per member in every format, for four settings |
 
-**Choice:** (a). The texts the form adds itself ("Default: on", "Not set", the introduction, the note on a construct it does not edit, the step and tab names) are translated.
+**Choice:** (a), in plain words and in the reader's language, as the two questions below settle. The texts the form adds itself ("Default: on", "Not set", the introduction, the note on a construct it does not edit, the step and tab names) are translated too.
 
-**Rationale:** The settings are configuration identifiers that an administrator meets again in the API and in the format's documentation; the description explains them in the language the API speaks. The development agent revisits this when the owner wants German descriptions or a format writes its schema for end users: (c) would then keep the text with the format. Walkthrough note: whether the descriptions should lose their requirement IDs is the format's choice (its schema), not the form's.
+**Rationale:** The settings are configuration identifiers that an administrator meets again in the API and in the format's documentation, so the schema stays the one English source of their texts.
 
-**Applied in the spec:** none; R-UI-045 already keeps API texts English.
-
-**Amended 2026-11-12 (the owner's task: the format settings in plain language):** the revisit condition above was met: the
-form shows the schemas to people who want to keep and fetch their artifacts, and their descriptions read like the specification
-(npm's audit mode named status codes, error codes and configuration keys; a timeout named `server.shutdown_timeout`). The texts stay
-the schema's and English, as chosen; what changes is what they say and where the specification's wording lives.
+**The words of a setting** (the owner's task of 2026-11-12: the format settings in plain language). The form shows the schemas to people who
+want to keep and fetch their artifacts, so a description is no text of the specification; the question is where the specification's
+wording lives.
 
 | Question | Option | For | Against |
 |---|---|---|---|
@@ -18396,15 +18374,13 @@ the schema's and English, as chosen; what changes is what they say and where the
 
 **Choice:** (a) and (a). A description says what the setting does and when to change it in one or two sentences, with no HTTP
 status, error code, configuration key, member name or `null`, and limits in words; each value of a member's `enum` has a label
-(R-UI-088, checked by `TestR_UI_088_EverySettingOfAFormatHasATitleAndPlainTexts`). A value label is an English text of the schema
-like the title and is shown with `lang="en"`. **Rationale:** the facts the edge cases need are already written in the format's
-page of the specification and in the OpenAPI member, so the plain text costs no fact. The development agent revisits this when the
-owner wants the descriptions in German (option (c) of the first table, localized schemas) or a reader of the API asks for the
-edge cases in the served schema. **Applied in the spec:** R-UI-088; [architecture.md](architecture.md) R-ARCH-008 names
+(R-UI-088, checked by `TestR_UI_088_EverySettingOfAFormatHasATitleAndPlainTexts`). A value label is a text of the schema like the title.
+**Rationale:** the facts the edge cases need are already written in the format's
+page of the specification and in the OpenAPI member, so the plain text costs no fact. The development agent revisits this when a reader
+of the API asks for the edge cases in the served schema. **Applied in the spec:** R-UI-088; [architecture.md](architecture.md) R-ARCH-008 names
 `x-quader-enum-titles`; `settingsSchema` of `GET /api/v1/formats` in the OpenAPI document.
 
-**Amended 2026-12-03 (the owner's finding in the D11 renders: the schema's settings were English on the German screens, every
-hand-written setting German):** the revisit condition is met. The texts are translated; the question is how.
+**The language of a setting** (the owner, 2026-12-03). The schema's texts are translated like every hand-written setting; the question is how.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -18515,9 +18491,8 @@ handling of R-UI-016.
 
 **Applied in the spec:** R-UI-049, R-UI-002 (the side bar), R-UI-003 (the route), R-UI-016 and R-UI-021 (the links and the tab).
 
-**Revisited on 2026-11-18** (owner's walk, W-2): the owner merged the guide and the client setup into one page of a repository,
-the snippets first and the explanation below them (R-UI-120, R-UI-121); Guides shows the formats as tiles (R-UI-124). The token stays
-in that one page's component.
+**In its place holds** (the owner, 2026-11-18): the guide and the client setup are one page of a repository, the snippets first and the
+explanation below them (R-UI-120, R-UI-121); Guides shows the formats as tiles (R-UI-124). The token is in that one page's component.
 
 ### Q-UI-85 · A guide section is bound like a README, with the setup snippets below it
 
@@ -18537,9 +18512,8 @@ Context: the server renders a section's Markdown with the README renderer (Q-API
 
 **Applied in the spec:** R-UI-049.
 
-**Revisited on 2026-11-18:** the snippets stand above the explanation, not below each section (R-UI-121, Q-API-310), and the
-contents list is gone: the folded sections' headings are the contents (Q-UI-485). The README component and its finishing pass stay,
-and a code block of the prose gets a copy button (R-UI-125).
+The snippets stand above the explanation, not below each section (R-UI-121, Q-API-310); the folded sections' headings are the contents
+(Q-UI-485), and a code block of the prose has a copy button (R-UI-125).
 
 ### Q-UI-86 · The text of a guide is English
 
@@ -18559,10 +18533,8 @@ Context: R-UI-045 translates every text of the UI. A guide's text is the format'
 
 **Rationale:** The guide's value is that it is true; one text that the tests pin is worth more than two that drift. The development agent revisits this when the server negotiates languages for format content.
 
-**Amended on 2026-11-27 (batch B-1127l):** the owner's German pass found the headings of the sections English on the German page **Set up
-client** (`formats.GuideSection.Title`, passed as is by `guide_api.go`, shown under `lang="en"`). Decided: **the heading is frame and is
-shown in the reader's language; the body under it stays English with `lang="en"`** (the reason above holds for the body: it is what
-the tests pin). Two forms were weighed:
+**The heading of a section is frame and is shown in the reader's language; the body under it stays English with `lang="en"`** (the reason
+above holds for the body: it is what the tests pin). Two forms were weighed:
 
 | Form | What it means | For | Against |
 |---|---|---|---|
@@ -18705,7 +18677,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-UI-93 · How the package page shows NuGet metadata and the listed state
 
-**Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the members are read by the tab **Details** of the version's page (R-UI-111, [Q-UI-458](#q-ui-458--the-tabs-metadata-files-and-repositories-become-the-version-pages-details-and-files)); the banner stands under the version's facts.
+The members are read by the tab **Details** of the version's page (R-UI-111, [Q-UI-458](#q-ui-458--the-tabs-metadata-files-and-repositories-become-the-version-pages-details-and-files)); the banner stands under the version's facts.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -18762,7 +18734,7 @@ R-UI-047 gives each format a browser journey. The npm journey publishes a packag
 ### Q-UI-96 · cogpit blue as the primary colour, green only for positive status
 
 Status: **Decided by the owner on 2026-11-02.** **Superseded by [Q-UI-128](#q-ui-128--the-references-type-colours-and-measures)**
-for the blue: the accent is the reference's blue since 2026-11-06; green still marks a positive status only.
+for the blue: the accent is the reference's blue; green still marks a positive status only.
 
 Context: Q-UI-88 took the green of the owner's example screens as Quader's one accent, so green marked the current
 navigation entry, the primary button, links, the focus ring and a selected row as well as a positive status
@@ -19208,7 +19180,7 @@ Status: **Superseded** by [Q-API-28](#q-api-28--a-missing-if-match-is-428-by-one
 
 ### Q-API-25 · The identity resources have no revision
 
-Status: **Reversed** by [Q-AUTH-50](identity-and-authentication.md#q-auth-50--users-groups-and-service-accounts-carry-a-revision-so-does-the-authentication-settings-row). It had decided that users, groups and service accounts carry no revision and that a merge patch is last-write-wins (the gap H-135). R-API-012 asks `If-Match` for every `PUT` and `PATCH` of a mutable configuration resource, and an administrator editing a group concurrently with another is the case it exists for, so the three resources and the authentication settings now carry a revision, and their `PATCH` requires `If-Match` like every other resource. The merge-patch semantics of this block (a member the patch names is written, an absent one stays, `null` resets, a read-only member is ignored) are unchanged. Membership edits stay exempt: they send a delta (R-API-012).
+Status: **Reversed** by [Q-AUTH-50](identity-and-authentication.md#q-auth-50--users-groups-and-service-accounts-carry-a-revision-so-does-the-authentication-settings-row). R-API-012 asks `If-Match` for every `PUT` and `PATCH` of a mutable configuration resource, and an administrator editing a group concurrently with another is the case it exists for, so users, groups, service accounts and the authentication settings carry a revision, and their `PATCH` requires `If-Match` like every other resource. The merge-patch semantics of this block (a member the patch names is written, an absent one stays, `null` resets, a read-only member is ignored) are unchanged. Membership edits stay exempt: they send a delta (R-API-012).
 
 ### Q-API-26 · Preferences without a row
 
@@ -19274,7 +19246,7 @@ R-API-007 lists the operations that need a recent interactive authentication whe
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Each handler checks | `requireRecentAuth` stays a call in the handlers | Nothing to change | An operation that declares the extension and forgets the call is open (the exposure rule writes were, H-165); the table of R-API-007 is not what runs |
+| (a) Each handler checks | `requireRecentAuth` stays a call in the handlers | Nothing to change | An operation that declares the extension and forgets the call is open; the table of R-API-007 is not what runs |
 | (b) The shared step, after the permission (chosen) | `Operation.RecentAuth` is read from `x-quader-recent-auth` at load; `authorize` calls `requireRecentAuth` once `decide` allowed the caller; a declaration other than `true` refuses start-up | One mechanism; the document is what runs; a caller who may not act gets 403, not an invitation to sign in again | An operation decided inside its handler (`authenticated: true` with an own check, such as token creation) answers 401 before its own 403 |
 | (c) The shared step before the permission | Check first, decide second | A stale session never reaches the evaluator | Tells a caller without the permission to sign in again, and the audit event of the denial is lost |
 
@@ -19282,7 +19254,7 @@ R-API-007 lists the operations that need a recent interactive authentication whe
 
 **Rationale:** the question of R-API-007 is "does the document say it", and a rule that the document states must not depend on a handler remembering. The development agent would revisit the 401-before-403 order for the handler-decided operations if a client is shown to leak information through it (the answer names no resource, so none is known).
 
-**Applied in the spec:** none; R-API-007 reads unchanged. Closes H-165.
+**Applied in the spec:** none; R-API-007 holds it.
 
 ### Q-API-41 · The request log learns the principal through the request-scoped holder
 
@@ -19570,9 +19542,9 @@ R-API-029 requires that every aggregate of the list counts only versions the cal
 
 **Choice:** (c). `authz.ReadScoper.ReadScopeOn` (`internal/authz/visible.go`) returns a `ReadScope` for the request's index: `Shape(key)` is `ReadAll` only when an unrestricted read grant (or `content:bypass`) holds, the token scope does not narrow and the endpoint exposes everything; `ReadNone` for a repository the index does not know, a virtual one (it holds no rows; it shows its members' rows) and one without a read grant; `ReadRows` otherwise. `MayRead(repo, package, version)` is `DecideOn` without the audit event and the denial counters. `view.Service.Scope` lists the versions of the `ReadRows` repositories (at most `DefaultMaxRows`, 200 000; more answers `400`, never a partial set), asks `MayRead` of each and passes the keys of `ReadAll` and the readable `repo, package, version` triples to the statements of `package_view.sql` as arrays. A test (`TestR_API_029_ReadScopeAgreesWithTheDecisionPoint`) checks the classification against `DecideOn` over every subject, endpoint, repository, package and version of a fixture. A repository with include or exclude patterns is never read whole: its versions are decided row by row, with the patterns (`Topology.Admits`) in front of the grant. A virtual repository is shown in a version's `repositories` only when the caller may read it and one of its members holds the version.
 
-**Rationale:** (c) makes the filter part of the statement that counts, so no aggregate can include a hidden version, and keeps the cost proportional to what a narrowed caller can see. The bound turns "too broad" into a refusal that says so. The development agent revisits this when an installation has callers with package-narrowed grants on repositories with more than 200 000 versions: the per-row decision then moves into the statement as a compiled pattern set.
+**Rationale:** (c) makes the filter part of the statement that counts, so no aggregate can include a hidden version, and keeps the cost proportional to what a narrowed caller can see. The bound turns "too broad" into a refusal that says so.
 
-**Amended (2026-12-03, Q-API-489):** the revisit condition is met by the owner's rule of generous enterprise defaults (decision #15): a `ReadRows` repository, and one read whole that has include or exclude patterns, is decided by the statements themselves from its compiled decision; only the forms Q-API-489 leaves to Go list their versions and ask `MayRead`, under the bound. The test is `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` with the compiled form, and `TestR_API_029_CompiledRowsAgreeInTheDatabase` for PostgreSQL.
+By [Q-API-489](#q-api-489--a-narrowed-read-is-compiled-into-the-statement-patterns-as-regular-expressions-the-formats-names-as-rewrite-rules) a `ReadRows` repository, and one read whole that has include or exclude patterns, is decided by the statements themselves from its compiled decision; only the forms Q-API-489 leaves to Go list their versions and ask `MayRead`, under the bound. The test is `TestR_API_029_ReadScopeAgreesWithTheDecisionPoint` with the compiled form, and `TestR_API_029_CompiledRowsAgreeInTheDatabase` for PostgreSQL.
 
 **Applied in the spec:** R-API-029 (the visibility rule and its bound); [security: permissions](../security/permissions.md).
 
@@ -19612,7 +19584,7 @@ R-API-029 puts the README renderer on the server and sketches a table `package_r
 
 **Applied in the spec:** R-API-029 (the data model block is marked as not built), R-UI-008 (configuration, the origin check).
 
-**Amended (H-298 narrowed):** a step short of the table, the README renderer keeps every finished rendering in the replica's cache
+**Beside it:** the README renderer keeps every finished rendering in the replica's cache
 `readme_renderings` (32 MiB, 15 minutes; `readme.Work`), for every caller of the renderer and not only the README operation, and
 concurrent callers of one input render once. The key is content-addressed, so nothing invalidates an entry; the time bounds only how
 long the fallback of a rendering that ran over its time is served when its own result never replaced it. The table stays for when a
@@ -20553,7 +20525,7 @@ A project administrator pauses and resumes (the server's `admin_only` lets `paus
 **Rationale:** the same rule as every other write on the form keeps the screen consistent. The development agent would revisit it when the session
 carries the per-repository grants of the caller (R-AUTHZ-010), which would let (a) see a `manage` grant.
 
-*Revised on 2026-12-03* (the rule "what the API lets a person do, the screen offers"): the page asks `manage` on the repository by a
+By the rule "what the API lets a person do, the screen offers" the page asks `manage` on the repository by a
 permission check, so **Run a pass now** and its menu are offered to its holder too, in the settings and in the consumer view (R-UI-087);
 **Pause** and **Resume** write the document and stay with whoever may save it.
 
@@ -20829,7 +20801,7 @@ badge's text and icon on its pill; the positive badge is the one other green).
 
 Status: **Decided by the development agent on 2026-11-06**, proposed to the owner with the membership of
 [Q-AUTHZ-207](authorization.md#q-authz-207--a-user-or-group-is-a-member-of-a-project-with-a-role-and-the-role-grants-the-projects-repositories),
-which he chose. Built (T-7).
+which he chose. Built.
 
 Context: every repository belongs to exactly one project and is addressed inside it (Q-AUTHZ-206, Q-REPO-212), and a user is a
 member of few projects, typically one to five; the platform team and the administrators see many. Today the project is a
@@ -20854,7 +20826,7 @@ below `/projects/:project`, `GET /api/v1/packages?project=`. Tests: `app.project
 
 ### Q-UI-130 · The auditor has an instance-wide vulnerability dashboard, under Your work
 
-Status: **Decided by the owner on 2026-11-06** (what) and **on 2026-11-18** (where and for whom, W-17: under **Your work** as the
+Status: **Decided by the owner on 2026-11-06** (what) and **on 2026-11-18** (where and for whom: under **Your work** as the
 section **Security audit**, for the instance's auditors and administrators). **Built**: `/security`, the entry **Security
 dashboard** of the section **Security audit** (R-UI-158, [Q-UI-165](#q-ui-165--the-security-dashboard-is-a-projects-report-mounted-a-second-time-with-its-own-links-and-the-project-as-a-filter)). The development agent had placed it
 in the admin area as the entry *Security*, for `vulnerabilities:triage` or `content:metadata-read`; the owner moved it.
@@ -21060,8 +21032,7 @@ count of the mark (the reduced form takes its own parameters in the script), or 
 files or fontkit instances WOFF2 outlines (then (b) drops the second font package).
 
 **Applied in the spec:** the [design language's logo section](../developer/design-language.md#logo). Code:
-`wordPath`, `faviconSvg`, `faviconPixels` in brand-logo.mjs as it was then (today `textPath`, `wordmark`, `faviconSvg`,
-`faviconPixels` in [brand-logo.mjs](../../web/scripts/brand-logo.mjs)); the icons in
+`textPath`, `wordmark`, `faviconSvg`, `faviconPixels` in [brand-logo.mjs](../../web/scripts/brand-logo.mjs); the icons in
 [index.html](../../web/src/index.html); `.svg` content type in `contentType` of [webui.go](../../internal/webui/webui.go).
 
 ### Q-UI-148 · A link in a table or a key-value list is its own box, and the language submenu opens on a click
@@ -21204,15 +21175,15 @@ Rationale: the address and the side bar then say where you are, which is what th
 revisits the package page if a project needs its own view of a package (versions only of its repositories), which needs the
 versions API to take `project=` as well, and the guides if they gain a notion of "the repositories of this project".
 
-**Applied in the spec:** R-UI-002, R-UI-003, R-UI-020, R-UI-021, R-UI-041 and the preference note of R-API-021; the gap H-550 is
-closed and its block removed; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022 (the routes). `GET /api/v1/packages`
+**Applied in the spec:** R-UI-002, R-UI-003, R-UI-020, R-UI-021, R-UI-041 and the preference note of R-API-021;
+[vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022 (the routes). `GET /api/v1/packages`
 gained `project` (`api/openapi.yaml`, `internal/api/v1/packages_api.go`, `internal/packages/view/topology.go`; tests
 `TestR_API_029_ProjectNarrowsToThePhysicalRepositoriesOfTheProject`, `TestR_API_029_FilterParsing`).
 
 ### Q-UI-165 · The security dashboard is a project's report mounted a second time, with its own links and the project as a filter
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Its place
-and its search were changed by the owner on 2026-11-18 (W-17): `/security` instead of `/admin/security` (R-UI-158), the list's head as
+and its search were changed by the owner on 2026-11-18: `/security` instead of `/admin/security` (R-UI-158), the list's head as
 its one filter instead of a search row (R-UI-159).
 
 Context: [Q-UI-130](#q-ui-130--the-auditor-has-an-instance-wide-vulnerability-dashboard-under-your-work) asks for counts, a
@@ -21238,7 +21209,7 @@ the links go and which columns show. The development agent would revisit this wh
 screen needs more than `VULN_CONTEXT` to tell the two apart; then the dashboard becomes its own component over the same
 services.
 
-**Applied in the spec:** Q-UI-130 (status: built), R-VULN-022 (instance-wide bullet), R-UI-158, R-UI-159, H-551 closed. Code:
+**Applied in the spec:** Q-UI-130 (status: built), R-VULN-022 (instance-wide bullet), R-UI-158, R-UI-159. Code:
 `web/src/app/features/vulnerabilities/` (`vuln-context.ts`, `security.routes.ts`, `vulnerability-report.ts` and `.html`),
 `web/src/app/core/navigation.ts`, `auth-guard.ts` (`capabilityGuard`), `help-topics.ts`, `web/src/app/app.routes.ts`. Tests:
 `security-dashboard.spec.ts`, `app.spec.ts`, `app.routes.spec.ts`, `vulnerabilities-api.spec.ts`; the browser journey
@@ -21360,21 +21331,21 @@ Context: the owner decided that a user can upload an avatar and that the `api` r
 
 ### Q-API-208 · An upload is decoded, bounded and re-encoded as a 256 pixel PNG
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-API-617](#q-api-617--the-browser-reduces-the-picture-the-server-keeps-it-whole-and-cuts-the-icon) and [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)**: the cut is chosen, the whole picture is kept and turned before it is cut, and the bounds are 1,048,576 pixels and 40 MiB.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. The cut and the kept source are [Q-API-617](#q-api-617--the-browser-reduces-the-picture-the-server-keeps-it-whole-and-cuts-the-icon)'s, the bounds [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)'s.
 
 Context: the owner fixed PNG, JPEG and WebP only, never SVG, re-encoded on the server, at most 1 MiB. The body is untrusted: a decoder reads attacker-chosen bytes, a header can declare a size that costs gigabytes, and an image carries metadata (a camera's GPS position) and can carry a payload after its end. Open were the bound on the size in pixels, the output, the animated case, the metadata and the cost bound.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Sniff the content, read the size from the header and bound it, decode, crop to the centre square, scale to 256 x 256, encode a new PNG; animation is refused (chosen) | `internal/avatar.Process`; at most 4,194,304 pixels (2048 x 2048) and at least 32 x 32; two decodes at a time per replica | Nothing of the upload survives but its pixels; the size is refused before an allocation; one fixed output, so the UI needs no variants and the digest is stable; memory is bounded by an estimate from the header, 48 MiB a decode and 96 MiB a replica (Q-API-211) | A 12 Mpixel photo under 1 MiB (rare, heavy compression) is refused and the user resizes it; 16-bit PNGs are reduced to 8 bits |
+| (a) Sniff the content, read the size from the header and bound it, decode, cut a square, scale to 256 x 256, encode a new PNG; animation is refused (chosen) | `internal/avatar.Process`; at most 1,048,576 pixels and at least 32 x 32; two decodes at a time per replica | Nothing of the upload survives but its pixels; the size is refused before an allocation; one fixed output, so the UI needs no variants and the digest is stable; memory is bounded by an estimate from the header, 40 MiB a decode and 80 MiB a replica (Q-API-211) | A script that sends a larger picture is refused and resizes it (the browser reduces it first); 16-bit PNGs are reduced to 8 bits |
 | (b) Re-encode in the original format at the original size | Strip the metadata and keep the image | No scaling | A 1 MiB JPEG is served to a 32 px slot; the format and size vary; a stored JPEG is still a parser's input in the browser |
 | (c) Take the first frame of an animation | Decode as the decoders do | More uploads succeed | The decoders differ (the PNG decoder silently reads the default image, the WebP decoder refuses); a user who uploads an animation expects it to move, so a still is a surprise; refusal says so |
 | (d) A larger pixel bound (16 Mpixel) | Phone photos work | Fewer refusals | 128 MiB per decode at the widest pixel, 256 MiB for two (more for a progressive JPEG); the replica's request memory is charged at 640 KiB (Q-ARCH-328), so the decode must bound itself |
 | (e) Decode in a separate process | An isolated image worker | A decoder bug cannot reach the API process | A second binary role and a pipe for a feature of 32 px images; the decoders are the Go standard library's and `golang.org/x/image`'s, which are memory safe. Not done: H-560 |
 
-**Choice:** (a). The numbers are constants of the product (`avatar.MaxUpload` 1 MiB, `OutputSide` 256, `MinSide` 32, `MaxPixels` 4,194,304, `MaxDecodeBytes` 48 MiB, `MaxScans` 64, `DecodeTimeout` 5 s, `MaxConcurrent` 2, `BusyWait` 2 s), not configuration; the first version of this decision bounded the memory by the pixels alone and was corrected by Q-API-211: an operator should not be able to widen the input of an image decoder. 256 pixels is twice the larger of the two sizes the UI shows (32 and 96 px) at a display density of two. The Catmull-Rom filter of `golang.org/x/image/draw` scales; the centre square is the crop. Transparency is kept. The EXIF orientation of a JPEG is read from the first Exif segment, bounds-checked in the segment, and applied to the scaled square (the centre square of a turned image is the turned centre square of the stored one, so the turn costs 65,536 pixels, not the source). A panic of a decoder is caught and is an undecodable image. The request memory guard (Q-ARCH-328) charges a request the bytes of a download; it does not know the decode, so the processor bounds it itself (a slot per decode, waiting 2 s, `503 server_busy` with `Retry-After: 1`); the 1 MiB body is held in addition. `golang.org/x/image` is added to `go.mod` once, at the latest release, and only its `webp` decoder and `draw` are imported.
+**Choice:** (a). The numbers are constants of the product (`avatar.MaxUpload` 1 MiB, `OutputSide` 256, `MinSide` 32, `MaxPixels` 1,048,576, `MaxDecodeBytes` 40 MiB, `MaxScans` 64, `DecodeTimeout` 5 s, `MaxConcurrent` 2, `BusyWait` 2 s), not configuration (the memory is bounded beside the pixels, Q-API-211): an operator should not be able to widen the input of an image decoder. 256 pixels is twice the larger of the two sizes the UI shows (32 and 96 px) at a display density of two. The Catmull-Rom filter of `golang.org/x/image/draw` scales; the centre square is the cut nobody chose. Transparency is kept. The EXIF orientation of a JPEG is read from the first Exif segment, bounds-checked in the segment, and the whole picture is turned before it is cut. A panic of a decoder is caught and is an undecodable image. A decode takes a slot, waiting 2 s (`503 server_busy` with `Retry-After: 1`), and its estimate is charged to the request memory guard (Q-ARCH-1080); the 1 MiB body is held in addition. `golang.org/x/image` is added to `go.mod` once, at the latest release, and only its `webp` decoder and `draw` are imported.
 
-**Rationale:** the safest handling of an image is to keep nothing of it but the pixels; everything the owner asked for (re-encode, only three formats, 1 MiB) follows from that, and the pixel bound is what turns a decompression bomb into a `422` before it costs anything. The development agent revisits the pixel bound when users report refusals of ordinary photos: the cost is linear, and 3 Mpixel more per slot is 24 MiB. It revisits the refusal of animations if the owner wants an animated avatar.
+**Rationale:** the safest handling of an image is to keep nothing of it but the pixels; everything the owner asked for (re-encode, only three formats, 1 MiB) follows from that, and the pixel bound is what turns a decompression bomb into a `422` before it costs anything. The development agent revisits the refusal of animations if the owner wants an animated avatar.
 
 **Applied:** R-API-055; `internal/avatar/process.go`, `internal/avatar/orient.go`; `go.mod` (`golang.org/x/image`). Tests: `TestR_API_055_*` in `internal/avatar/process_test.go`.
 
@@ -21589,27 +21560,28 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-API-211 · The work and the memory of a decode are bounded from the header, and a decode has a deadline
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by
-[architecture.md Q-ARCH-1080](architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts)**:
-the estimate is charged to the memory guard before the decode, so option (c) is built and H-563 is closed. **Also by [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)**: 40 MiB, two
-slots 80 MiB, 1,048,576 pixels; option (d) was refused because it refuses ordinary photos, a reason that ended with the browser that reduces
-the photo first. **And by [Q-API-7100](#q-api-7100--a-decode-stopped-by-its-deadline-is-a-busy-server-not-a-refused-image)**: a decode that exceeds its deadline answers `503 server_busy`.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. Beside it hold [architecture.md
+Q-ARCH-1080](architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts) (the estimate is
+charged to the memory guard before the decode: option (c) too),
+[Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads) (the numbers, option (d) among them) and
+[Q-API-7100](#q-api-7100--a-decode-stopped-by-its-deadline-is-a-busy-server-not-a-refused-image) (the answer of a decode that exceeds its
+deadline).
 
-Context: a security audit of Q-API-208 found that it bounded the pixels but not what a decoder does with them. The standard JPEG decoder walks every block once per scan, so a progressive 2048 x 2048 file with about 65,000 one-block scans, which fits in 1 MiB, takes minutes of CPU, holds one of the two decode slots, ignores that the client left and passes the 30 s of R-API-017. A progressive or four-component JPEG also holds more per pixel than the 8 bytes the decision counted (four bytes of coefficients for every component of every pixel: about 96 MiB for a CMYK image of 2048 x 2048), and the scaler adds a buffer of 256 x side x 32 bytes (16 MiB), so a slot could hold about 110 MiB, a replica 220 MiB, which the memory guard does not see.
+Context: a bound on the pixels does not bound what a decoder does with them. The standard JPEG decoder walks every block once per scan, and tens of thousands of one-block scans fit in 1 MiB. A progressive or four-component JPEG holds four bytes of coefficients for every component of every pixel, and the scaler adds a buffer of 256 x side x 32 bytes.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Walk the JPEG markers before the slot and refuse more than 64 scans; estimate the memory of a decode from the header and refuse above 48 MiB; give every decode a 5 s deadline through the reader (chosen) | `walkJPEG`, `decodeCost`, `ctxReader` in `internal/avatar/process.go`; the new `422` code `too_complex` | The bomb is refused in microseconds without a slot; the deadline ends any long decode of any format at its next read, and a client that left stops the work; the bound on memory is a number the tests pin | A 1,600 x 1,600 progressive photo is accepted but a 2048 x 2048 one is not; the estimate is a table of bytes per pixel that has to follow the decoders |
+| (a) Walk the JPEG markers before the slot and refuse more than 64 scans; estimate the memory of a decode from the header and refuse above 40 MiB; give every decode a 5 s deadline through the reader (chosen) | `walkJPEG`, `decodeCost`, `ctxReader` in `internal/avatar/process.go`; the 422 code `image_complex` | The bomb is refused in microseconds without a slot; the deadline ends any long decode of any format at its next read, and a client that left stops the work; the bound on memory is a number the tests pin | The estimate is a table of bytes per pixel that has to follow the decoders |
 | (b) Only the deadline | A reader that fails after 5 s | Little code | Each such upload still burns 5 s of a slot, and two uploads at a time starve the others of slots; the memory stays unbounded by the header |
-| (c) Charge the estimate to the admission guard | `SettleMemory` with the estimate | One accounting for memory | `Ticket.Settle` caps one reader at the admission charge (640 KiB), so it cannot charge 48 MiB; a charge at the door needs a guard change (H-563) |
-| (d) A smaller pixel bound for everything | 1 Mpixel | One number | Refuses ordinary 1600 x 1200 photos to protect against a rare class |
+| (c) Charge the estimate to the admission guard | `SettleMemory` with the estimate | One accounting for memory | It bounds the replica, not the one picture |
+| (d) A smaller pixel bound alone | 1 Mpixel | One number | The scans still multiply the work |
 | (e) Scale in two steps | A cheap first pass | A smaller scaler buffer | The decoded image, not the scaler, is the larger part; more code on untrusted pixels |
 
-**Choice:** (a). `MaxScans` is 64 (encoders write about ten), `DecodeTimeout` 5 s, `MaxDecodeBytes` 48 MiB, so two slots hold 96 MiB at the worst. The estimate is 4 bytes a pixel for an 8-bit PNG, 8 for a 16-bit PNG or a WebP, the number of components for a baseline JPEG, five times that for a progressive one, plus 256 x short side x 32 bytes. A decode that exceeds its deadline and a file with too many scans answer `422` with `errors[0].code` `too_complex`; a decode above the memory bound answers `422` `invalid_dimensions`, whose text says that a progressive JPEG, a four-component JPEG or a 16-bit PNG may have fewer pixels. The UI has the sentence for `too_complex` in both locales.
+**Choice:** (a). `MaxScans` is 64 (encoders write about ten), `DecodeTimeout` 5 s, `MaxDecodeBytes` 40 MiB, so two slots hold 80 MiB at the worst. The answers of each bound are the table of R-API-055.
 
-**Rationale:** the cheapest defence against a decompression bomb is to refuse what the header already shows; the deadline is the defence for what it does not. The bound of 96 MiB is still invisible to the admission guard and is recorded as H-563. The development agent revisits the numbers when users report refusals of ordinary photos, and the charge when the guard can take an estimate at the door.
+**Rationale:** the cheapest defence against a decompression bomb is to refuse what the header already shows; the deadline is the defence for what it does not. The development agent revisits the numbers when users report refusals of ordinary photos.
 
-**Applied:** R-API-055; [user-avatars.md](../security/user-avatars.md) (steps 5 to 8, H-563); `internal/avatar/process.go`; UI: `web/src/app/features/profile/avatar-messages.ts`, `web/src/locale/messages.xlf`, `messages.de.xlf`. Tests: `TestR_API_055_RefusesAJPEGWithManyScans`, `TestR_API_055_StopsADecodeAtItsDeadline`, `TestR_API_055_BoundsTheMemoryOfADecodeFromTheHeader`.
+**Applied:** R-API-055; [user-avatars.md](../security/user-avatars.md) (steps 5 to 8); `internal/avatar/process.go`; UI: `web/src/app/features/profile/avatar-messages.ts`, `web/src/locale/messages.xlf`, `messages.de.xlf`. Tests: `TestR_API_055_RefusesAJPEGWithManyScans`, `TestR_API_055_StopsADecodeAtItsDeadline`, `TestR_API_055_BoundsTheMemoryOfADecodeFromTheHeader`.
 
 ### Q-API-212 · A conditional read of an avatar is answered from the lookup, with the cache policy of the image
 
@@ -21725,61 +21697,40 @@ members. Code: `web/src/app/features/system/job-table.ts`; the manual page [moni
 
 ### Q-UI-173 · The slowest accepted avatar is measured against the decode deadline and pinned in the performance run
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)**: the area is 1,048,576 pixels, so the table below is the reading before the change and [test-cost.md](../developer/test-cost.md#the-slowest-accepted-pictures) has the one after it. Option (b) was refused because it refuses ordinary photos; that reason ended with the browser that reduces the photo first.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: finding F-81. The area limit accepts 2048 x 2048 pixels (4,194,304) and a decode is cut off after 5 s (`avatar.DecodeTimeout`), but the only test of the largest accepted area raised the deadline to one minute, because Test and Release run 42409044656 measured 9.7 s for a 2048 x 2048 PNG under the race detector on a throttled runner. Nothing showed that an image the checks accept decodes inside 5 s without the race detector in a CPU-limited pod. The chart gives the pods that serve `/api/v1/` (the `api` and `all` roles) a CPU request of 500m and no CPU limit (`deploy/helm/quader/values.yaml`, `api.resources`); an operator may set one, and a replica decodes two images at a time (`MaxConcurrent`), so under load each decode gets half of what the pod gets.
+Context: an image the checks accept has to decode inside the 5 s of `avatar.DecodeTimeout` in a pod with little CPU. The chart gives the pods that serve `/api/v1/` (the `api` and `all` roles) a CPU request of 500m and no CPU limit (`deploy/helm/quader/values.yaml`, `api.resources`); an operator may set one, and a replica decodes two images at a time (`MaxConcurrent`), so under load each decode gets half of what the pod gets. The tests of every change run under the race detector, which makes a decode many times slower, and show nothing about it.
 
-What decides the slowest accepted image depends on the format. For a PNG, a baseline JPEG and a WebP the 1 MiB upload cap does: a 2048 x 2048 PNG of 16 bits per channel is 32 MiB of filtered rows, so it is accepted only when it deflates at least 32 to 1, and noise that does not compress is refused by size before any decoder runs. The slowest are the images with the most work per byte: Paeth on every row, Adam7 interlacing, 16 bits, sparse noise that keeps the deflate stream literal-heavy. For a progressive JPEG the cap does not decide: the cost is the area times the scans times the work of a scan, and a scan can be a few bytes. The first version of this decision assumed the cap decided for every format and missed that (found in review, with a deadline that did not fire for such a file); [Q-UI-174](api-and-ui.md#q-ui-174--the-scans-of-a-jpeg-are-bounded-by-block-visits-and-the-decoders-input-is-read-in-short-pieces) bounds it.
+What decides the slowest accepted image depends on the format. For a PNG, a baseline JPEG and a WebP the 1 MiB upload cap does: noise that does not compress is refused by size before any decoder runs. The slowest are the images with the most work per byte: Paeth on every row, Adam7 interlacing, 16 bits, sparse noise that keeps the deflate stream literal-heavy. For a progressive JPEG the cap does not decide: the cost is the area times the scans times the work of a scan, and a scan can be a few bytes; [Q-UI-174](api-and-ui.md#q-ui-174--the-scans-of-a-jpeg-are-bounded-by-block-visits-and-the-decoders-input-is-read-in-short-pieces) bounds it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Build the slowest accepted inputs in code, measure them without the race detector in a CPU-limited cgroup, and pin the property in the performance run (chosen) | `internal/avatar/worstcase_test.go`; `make test-performance` | Shows the claim of the security page with numbers and found the unbounded JPEG case; costs the user nothing | The numbers are one machine's; a different CPU needs a new reading |
-| (b) Lower `MaxPixels` (1024 x 1024) | Four times fewer pixels | Four times less CPU for the worst case | Refuses ordinary 1,500 px photos for a 256 px result; the measurement shows no need |
-| (c) Raise `DecodeTimeout` (10 s or more) | A starved pod finishes more decodes | Fewer `too_complex` for legitimate images on a starved pod | Holds a decoding slot and a CPU for twice as long per hostile upload: the deadline is the bound of what an upload costs (H-560), so a larger one is a weaker defence for a case the measurement does not show |
-| (d) Decode at reduced resolution (a DCT-scaled JPEG decode, a subsampled PNG) | Less work per image | Lower worst case | The standard library has no scaled decode; PNG has none at all; a second decoder is more attack surface than the problem |
-| (e) Measure the deadline in CPU time, not wall time | A starved pod is not penalised | Independent of the host's load | Go has no per-goroutine CPU clock; the process's CPU time includes the other request on the replica |
+| (a) Build the slowest accepted inputs in code, measure them without the race detector, and pin the property in the performance run (chosen) | `internal/avatar/worstcase_test.go`; `make test-performance` | Shows the claim of the security page with numbers; costs the user nothing | The numbers are one machine's; a different CPU needs a new reading |
+| (b) Raise `DecodeTimeout` (10 s or more) | A starved pod finishes more decodes | Fewer `503 server_busy` for legitimate images on a starved pod | Holds a decoding slot and a CPU for twice as long per hostile upload: the deadline is the bound of what an upload costs (H-560), so a larger one is a weaker defence for a case the measurement does not show |
+| (c) Decode at reduced resolution (a DCT-scaled JPEG decode, a subsampled PNG) | Less work per image | Lower worst case | The standard library has no scaled decode; PNG has none at all; a second decoder is more attack surface than the problem |
+| (d) Measure the deadline in CPU time, not wall time | A starved pod is not penalised | Independent of the host's load | Go has no per-goroutine CPU clock; the process's CPU time includes the other request on the replica |
 
-**Choice:** (a). Measured on 2026-11-08 in `golang:1.27.3` (linux/arm64, a 20-CPU Docker VM), without `-race`, `docker run --cpus=1` (Go then runs two threads), `BenchmarkProcessWorstCase` (decode, centre-square scale and PNG encode of the whole `Process`), 8 samples of each, at a host load average of 14 to 23 on 20 cores (the host is shared; the readings of the same inputs in the hours before, at 33 to 128, were more than 25 times slower in the worst sample, which is why the floor, not a median, is the image's cost). The 3-component JPEGs are at 1,576 x 1,576, the 4-component at the largest side the memory estimate admits (1,392 x 1,392); the "visit limit" inputs spend `MaxBlockVisits` exactly (Q-UI-174).
+**Choice:** (a). The readings are the table of [test-cost.md](../developer/test-cost.md#the-slowest-accepted-pictures). `TestR_API_055_TheWorstCaseInputsAreAccepted` checks that each input fits the cap, passes every check and decodes. `TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline` decodes each input with a deadline of a minute (a slow decode on a busy host is a reading, not a refusal) and logs wall and CPU time; with `QUADER_PERF_GATE=1` it decodes each input seven times and requires the least CPU time inside one second. The wall time is not judged: on a shared runner it is the runner's load (Q-ARCH-220); the least of several CPU readings is the image's cost, from which the CPU a pod needs follows ([user-avatars.md](../security/user-avatars.md#what-it-costs-a-replica)). Both tests skip under `-race` and are not part of `make test`, because the inputs take seconds to build and the property moves only when the decoders or the bounds do; `make test-performance` runs them in the nightly. Not measured: the lossy WebP (the repository has no encoder to build one) and a lossless WebP with transforms, which adds work per pixel for almost no bytes.
 
-| Slowest accepted input (bytes of 1,048,576) | Floor, CPU | Median, wall | Maximum, wall |
-|---|---|---|---|
-| PNG 16-bit RGBA, Adam7, Paeth, noise (978,235) | 292 ms | 296 ms | 301 ms |
-| PNG 16-bit RGBA, Paeth, noise (973,794) | 272 ms | 276 ms | 301 ms |
-| PNG 8-bit RGBA, Adam7, Paeth, noise (1,005,666) | 171 ms | 173 ms | 193 ms |
-| WebP lossless, one bit of noise a pixel, no transform (524,322) | 244 ms | 246 ms | 268 ms |
-| JPEG baseline, noise, highest quality that fits (1,047,075) | 144 ms | 148 ms | 157 ms |
-| JPEG progressive, gray, 10 scans, dense (1,027,877) | 149 ms | 150 ms | 158 ms |
-| JPEG progressive, gray, 48 scans, dense, at the visit limit (671,682) | 436 ms | 438 ms | 442 ms |
-| JPEG progressive, 3 components, 10 scans, dense (866,014) | 201 ms | 204 ms | 211 ms |
-| JPEG progressive, 3 components, 64 scans, dense (691,995) | 441 ms | 447 ms | 466 ms |
-| JPEG progressive, gray, 1 DC and 23 AC refinement scans of end-of-band runs, at the limit (8,760) | 310 ms | 314 ms | 317 ms |
-| JPEG progressive, gray, 48 DC scans, at the limit (393,840) | 417 ms | 422 ms | 432 ms |
-| JPEG progressive, 3 components, 27 interleaved DC scans, at the limit (393,486) | 440 ms | 454 ms | 500 ms |
-| JPEG progressive, 3 components, 1 DC and 39 AC refinement scans, at the limit (15,342) | 338 ms | 342 ms | 356 ms |
-| JPEG progressive, 4 components, 25 interleaved DC scans, at the limit (379,019) | 457 ms | 467 ms | 475 ms |
-
-The slowest accepted image costs about 0.47 s of CPU. One decode therefore needs 0.094 CPU on average to finish inside 5 s, and a pod that runs two such decodes at once (an attacker fills both slots) needs 0.19 CPU. As a limit of 500m (the chart's request, which is not a limit) that is 0.25 CPU per decode and a predicted 1.9 s for the slowest, a margin of 2.6; that figure is the CPU time divided by the share, not a reading: the runs with `--cpus=0.5` fell in the loaded hours and are not reported. The scale and the encode are part of every figure; the lossy WebP is not measured (the repository has no encoder to build one) and a lossless WebP with transforms (predictor, cross-colour, subtract-green), which adds work per pixel for almost no bytes, was not built, so the WebP row is the stream without them, not the slowest. Only linux/arm64 and the development machine's CPU were measured.
-
-The race detector took 9.7 s for a 2048 x 2048 PNG on a throttled runner (Test and Release run 42409044656) that takes about 0.3 s without it, which is why the per-change tier, which runs with it, judges none of this: both tests skip under `-race` (building the inputs alone takes minutes there). They are not part of the plain run of `make test` either, because the inputs take 14 s to build, and that is paid on every change for a property that moves only when the decoders or the bounds do; `make test-performance`, the nightly run, runs them without `-race`. `TestR_API_055_TheWorstCaseInputsAreAccepted` checks that each input fits the cap, passes every check and decodes. `TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline` decodes each input with a deadline of a minute (a slow decode on a busy host is a reading, not a refusal) and logs wall and CPU time; with `QUADER_PERF_GATE=1` it decodes each input seven times (the inputs are built once) and requires the least CPU time inside one second, the threshold of the revisit condition below. The wall time is logged and not judged: on a shared runner it is the runner's load (under a load of 36 to 77 on 20 cores at `--cpus=1` the median wall time of three fresh decodes was 3.3 to 5.0 s while the benchmark floor was 0.58 to 0.9 s, each fresh decode also paying a collection of the 40 MB it allocates), which is the lesson of Q-ARCH-220; the least of several CPU readings is the image's cost, from which the CPU a pod needs follows ([user-avatars.md](../security/user-avatars.md#what-it-costs-a-replica)). The inputs are deterministic and fit the cap by construction.
-
-**Rationale:** for a PNG, a baseline JPEG and a WebP the numbers show a margin of 15 or more on an unlimited pod, and no bound has to move; for a progressive JPEG the number of scans was not a bound, which Q-UI-174 corrects. Lowering the area or raising the deadline would change what users and attackers get for a risk the measurement does not show. The development agent revisits the numbers when the floor of any row above exceeds 1 s on the platform's reference hardware (then the area, `MaxBlockVisits` or `MaxScans` falls, not the deadline), when an operator reports `server_busy` for ordinary images on an idle replica (then the CPU limit of the pod is the cause: [Q-API-7100](#q-api-7100--a-decode-stopped-by-its-deadline-is-a-busy-server-not-a-refused-image)), when a decoder is replaced, or when a lossless WebP with transforms is built and costs more than a row above.
+**Rationale:** raising the deadline would change what an attacker gets for a risk the measurement does not show. The development agent revisits the numbers when an input costs more than 1 s on the platform's reference hardware (then the area, `MaxBlockVisits` or `MaxScans` falls, not the deadline), when an operator reports `server_busy` for ordinary images on an idle replica (then the CPU limit of the pod is the cause: [Q-API-7100](#q-api-7100--a-decode-stopped-by-its-deadline-is-a-busy-server-not-a-refused-image)), when a decoder is replaced, or when a lossless WebP with transforms is built and costs more than the slowest input.
 **Applied:** R-API-055 (Bounded cost); [user-avatars.md](../security/user-avatars.md) (the cost section, H-640); `internal/avatar/worstcase_test.go`, `worstcase_bench_unix_test.go`, `cpu_unix_test.go`, `cpu_other_test.go`, `race_on_test.go`, `race_off_test.go`; `Makefile` (`test-performance`); [build-and-test.md](../developer/build-and-test.md), [identity.md](../developer/identity.md).
 
 ### Q-UI-174 · The scans of a JPEG are bounded by block visits, and the decoder's input is read in short pieces
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)**: the allowance is 786,432 block visits, still 48 scans of a full component, now of 1,024 x 1,024 pixels.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. The allowance is [Q-API-618](#q-api-618--the-bounds-of-a-decode-are-smaller-and-count-what-a-jpegs-decoder-pads)'s.
 
-Context: the review of Q-UI-173 found two things that the number of scans (`MaxScans`, 64, Q-API-211) does not bound. (1) The standard decoder walks every block of every component of a scan, for each scan, and checks only that a refinement scan follows one with one bit less, so a scan can repeat. A progressive JPEG whose scans are interleaved DC scans over three or four components, or AC refinement scans of one band in end-of-band runs, costs the same per scan whether the scan is a megabyte or seven bytes. Measured by the reviewer in `golang:1.27.3` at `--cpus=1`: four components at 1,392 x 1,392 with 64 interleaved DC scans (970,025 bytes) 1,011 ms of CPU, three components at 1,576 x 1,576 with 64 DC scans 958 to 990 ms, gray 2048 x 2048 with one DC and 63 AC refinement scans (9,480 bytes) 745 ms, against 550 ms for the densest 64-scan file of the first version. (2) The deadline is looked at only when the decoder reads: the decoders fill a buffer of 4 KiB, so the 9,480-byte file is read in about three reads, all its scans run after the last one, and a deadline of 50 ms ended with the image decoded in 878 ms and no error (reproduced here: 5 ms, 159 ms, no error). The first finding breaks the premise of Q-UI-173 for JPEG, and the second makes the deadline no bound for that class.
+
+Context: two things the number of scans (`MaxScans`, 64, Q-API-211) does not bound. (1) The standard decoder walks every block of every component of a scan, for each scan, and checks only that a refinement scan follows one with one bit less, so a scan can repeat. A progressive JPEG whose scans are interleaved DC scans over three or four components, or AC refinement scans of one band in end-of-band runs, costs the same per scan whether the scan is a megabyte or seven bytes. (2) A deadline is looked at only when the decoder reads: the decoders fill a buffer of 4 KiB, so a file of 9 KB is read in about three reads and all its scans run after the last one.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A budget of block visits summed over the scans in `walkJPEG`, AC refinement counted twice, refused before a slot is taken, and reads of the decoder's input cut to 16 bytes (chosen) | `MaxBlockVisits` = 3,145,728 = 48 scans of the 65,536 blocks of a 2048 x 2048 component; `readChunk` = 16 | Bounds the work from the header, so a hostile file never holds a slot or a CPU; scales with the components and the area as the cost does; the short reads make the deadline fire inside the scans | A constant calibrated by measurement; the factor two for refinement is flat, not by band width |
+| (a) A budget of block visits summed over the scans in `walkJPEG`, AC refinement counted twice, refused before a slot is taken, and reads of the decoder's input cut to 16 bytes (chosen) | `MaxBlockVisits` = 786,432 = 48 scans of the 16,384 blocks of a 1,024 x 1,024 component; `readChunk` = 16 | Bounds the work from the header, so a hostile file never holds a slot or a CPU; scales with the components and the area as the cost does; the short reads make the deadline fire inside the scans | A constant calibrated by measurement; the factor two for refinement is flat, not by band width |
 | (b) Lower `MaxScans` (to 24) | One number | Simple | Counts a scan of a gray image as much as one of a four-component image, which cost four times as much; refuses a gray file of 30 scans that costs a third of the allowance |
-| (c) Only the short reads | The deadline is looked at inside the scans | Smallest change | A hostile upload then costs the full deadline of CPU on a slot, 5 s, before it is refused; the work is not bounded from the header |
+| (c) Only the short reads | The deadline is looked at inside the scans | Least code | A hostile upload then costs the full deadline of CPU on a slot, 5 s, before it is refused; the work is not bounded from the header |
 | (d) A visit budget weighted by the band width of a refinement scan | Closer to the cost | More exact | A header field more to parse and calibrate for a difference of less than two |
-| (e) Leave it | — | — | The deadline and the scan count are not the bounds the security page claims |
 
-**Choice:** (a). A scan visits every block of every component it carries, taken at the full resolution of the frame (an upper bound for a subsampled one); an AC refinement scan counts twice; more than 3,145,728 visits in all is `422` `too_complex`, like more than 64 scans. A byte between two segments is stepped over, as the decoder does ([Q-UI-2613](#q-ui-2613--the-check-of-a-jpeg-avatar-steps-over-stray-bytes-between-segments-as-the-decoder-does)). The reads of the decoder's input return at most 16 bytes: about 65,000 reads for a 1 MiB upload, each a context check. Measured at the limit (table in Q-UI-173) the costliest file is 0.47 s of CPU; a typical progressive photo of ten scans visits about a fifth of the allowance (655,360 for a 2048 x 2048 gray one). `TestR_API_055_RefusesAJPEGWhoseScansAddUpToTooMuchWork` refuses the inputs above (and the plans that spend the allowance exactly are accepted, one scan more is not) before a slot is taken; `TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline` decodes the 8,760-byte refinement file at the limit with a deadline of 5 ms and 20 ms and requires the deadline's refusal, and fails with reads of a megabyte.
+
+**Choice:** (a). A scan visits every block of every component it carries, taken at the full resolution of the frame (an upper bound for a subsampled one); an AC refinement scan counts twice; more than 786,432 visits in all is 422 `image_complex`, like more than 64 scans. A byte between two segments is stepped over, as the decoder does ([Q-UI-2613](#q-ui-2613--the-check-of-a-jpeg-avatar-steps-over-stray-bytes-between-segments-as-the-decoder-does)). The reads of the decoder's input return at most 16 bytes: about 65,000 reads for a 1 MiB upload, each a context check. A typical progressive photo of ten scans visits about a fifth of the allowance (163,840 for a 1,024 x 1,024 gray one). `TestR_API_055_RefusesAJPEGWhoseScansAddUpToTooMuchWork` refuses such inputs (the plans that spend the allowance exactly are accepted, one scan more is not) before a slot is taken; `TestR_API_055_StopsAScanHeavyDecodeAtItsDeadline` decodes a refinement file at the limit with a deadline of 5 ms and 20 ms and requires the deadline's refusal, and fails with reads of a megabyte.
 
 **Rationale:** the cost of a progressive JPEG is the area times the scans times the work of a scan, and only the header says the first two, so the budget is what the header can prove; the deadline stays as the bound for what the header cannot (H-640). The development agent revisits the constant when ordinary progressive photos are refused (the allowance is five times a typical photo's), when the floor of the file that spends it exceeds 1 s, or when the standard decoder gets a cheaper scan.
 **Applied:** R-API-055 (the size and cost bullet, Bounded cost); [user-avatars.md](../security/user-avatars.md) (steps 6 and 8, the cost section, H-640); `internal/avatar/process.go` (`MaxBlockVisits`, `walkJPEG`, `scanVisits`, `readChunk`, `ctxReader`); `internal/avatar/budget_test.go`, `bounds_test.go`.
@@ -21805,7 +21756,7 @@ and the progressive mode from the memory estimate.
 
 ### Q-UI-177 · The facts of an OCI tag and the platforms of an index sit in the Metadata tab of the package page
 
-**Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the Image block and the Platforms table are in the tab **Details** of the version's page ([Q-UI-458](#q-ui-458--the-tabs-metadata-files-and-repositories-become-the-version-pages-details-and-files)); the row of the versions table leads with the tag and shows no digest (Q-UI-453).
+The Image block and the Platforms table are in the tab **Details** of the version's page ([Q-UI-458](#q-ui-458--the-tabs-metadata-files-and-repositories-become-the-version-pages-details-and-files)); the row of the versions table leads with the tag and shows no digest (Q-UI-453).
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
@@ -21817,7 +21768,7 @@ Context: R-OCI-031 gives an image name as a package and its tags as versions; th
 | (b) A separate "Platforms" tab for indexes | One more tab id, shown only for an index | The table is one click from the header | A tab that exists for one format and for some versions; the tab list of R-UI-007 and its link vocabulary grow for it |
 | (c) Put the digest and size in the header facts | The header shows them for every format | Visible at once | The header is the same for all formats and has no place for a column of 64-character digests |
 
-**Choice:** (a). The block is read from the metadata members the view API sends and shows what is present: an absent artifact type or size shows no row, a tag whose metadata has no digest shows the empty-state sentence, a child without a string digest is not listed, and a child's size that is no number reads "–". The platform is shown as the server sends it, `unknown/unknown` for an attestation included, because the page must not interpret what the server has not marked; a child the index names without a platform (an empty string, the rows' COALESCE) reads "No platform". A provenance attestation exists once per platform and all are `unknown/unknown`, so a row whose platform is empty or repeated gets the first twelve hex digits of its digest after the platform, read by assistive technology only, and the same in the name of its copy button; every row header and every button name on the page is unique. **Amended (2026-12-16, LO-142, [R-UI-283](#r-ui-283--a-hash-is-a-detail)):** a digest names no row, not even for assistive technology: a repeated platform (a Windows image's `windows/amd64` once per OS release; the server lists no attestation among the platforms) is told apart by its place among its equals ("windows/amd64 (2 of 2)"), in the row header for assistive technology and in the names of its buttons (open, checksums, copy); a platform that stands once, "No platform" included, gets nothing after it. Sizes use the binary units of the rest of the page; the copy buttons are named "Copy digest" for the tag and "Copy digest of <platform>" for a child.
+**Choice:** (a). The block is read from the metadata members the view API sends and shows what is present: an absent artifact type or size shows no row, a tag whose metadata has no digest shows the empty-state sentence, a child without a string digest is not listed, and a child's size that is no number reads "–". The platform is shown as the server sends it; a child the index names without a platform (an empty string, the rows' COALESCE) reads "No platform". Every row header and every button name on the page is unique, and a digest names no row, not even for assistive technology ([R-UI-283](#r-ui-283--a-hash-is-a-detail)): a repeated platform (a Windows image's `windows/amd64` once per OS release; the server lists no attestation among the platforms) is told apart by its place among its equals ("windows/amd64 (2 of 2)"), in the row header for assistive technology and in the names of its buttons (open, checksums, copy); a platform that stands once, "No platform" included, gets nothing after it. Sizes use the binary units of the rest of the page; the copy buttons are named "Copy digest" for the tag and "Copy digest of <platform>" for a child.
 **Rationale:** the Metadata tab is where the other formats show their format-specific facts, so a reader finds an image's facts where they find a package's dependencies. The development agent revisits this when the layer history or the labels are shown (Deferred in R-OCI-031): that content is large enough to deserve a tab of its own.
 **Applied:** R-UI-007 (the Metadata bullet); `web/src/app/features/packages/package-detail.{ts,html}`, `package-detail.spec.ts`, `fakes-packages.ts` (`ociFixture`); [web-ui.md](../developer/web-ui.md).
 
@@ -21919,7 +21870,7 @@ would list them).
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: finding F-90. `TestRepositoryResourceContract` (two replicas, every request sent to the other replica than the one before) failed once on a host with a load of 50 to 70 on 20 cores: the `GET` on the `Location` of a create answered not 200. Reproduced on the base commit with `-count=60` and 16 to 24 busy processes added (one failure in 54 runs, the first create of a fresh pair of replicas): the answer was `503 authz_stale`, "The authorization state of this replica could not be confirmed; retry", from the replica that had not created the repository, while its readiness checks for the database and the object store were timing out. It was not a `404` and not a stale body, so the repository itself was visible: R-API-052's rule that a management read comes from PostgreSQL held, and the catch-up of the grant index (R-ARCH-011 step 2, `Engine.CatchUp`) did what it is specified to do when it cannot finish in its budget, which the integration stack sets to `database.retry.max_elapsed` = 2 s (`test/integration/testenv/stack.go`; 30 s by default). Not measured: how long the index build took on that run.
+Context: `TestRepositoryResourceContract` (two replicas, every request sent to the other replica than the one before) failed once on a host with a load of 50 to 70 on 20 cores: the `GET` on the `Location` of a create answered not 200. Reproduced on the base commit with `-count=60` and 16 to 24 busy processes added (one failure in 54 runs, the first create of a fresh pair of replicas): the answer was `503 authz_stale`, "The authorization state of this replica could not be confirmed; retry", from the replica that had not created the repository, while its readiness checks for the database and the object store were timing out. It was not a `404` and not a stale body, so the repository itself was visible: R-API-052's rule that a management read comes from PostgreSQL held, and the catch-up of the grant index (R-ARCH-011 step 2, `Engine.CatchUp`) did what it is specified to do when it cannot finish in its budget, which the integration stack sets to `database.retry.max_elapsed` = 2 s (`test/integration/testenv/stack.go`; 30 s by default). Not measured: how long the index build took on that run.
 
 On this sequence two bounded answers exist. `503 authz_stale` with `Retry-After` comes from the catch-up of the grant index when its budget ends. `503 unavailable` with `Retry-After: 1` comes from the repository reader (`SnapshotReader.lookup`) when `repositories.lookup_wait` (5 s) ends before the change-log poll answered. Outside this sequence `authz_stale` means something else: the replica's change-log poll has stalled for longer than the staleness bound of R-AUTHZ-028 and the index cannot be confirmed.
 
@@ -21927,7 +21878,7 @@ On this sequence two bounded answers exist. `503 authz_stale` with `Retry-After`
 |---|---|---|---|
 | (a) The read-back after a create repeats a `503 authz_stale` with `Retry-After`, for at most 30 s (chosen) | Only the `GET` that `create()` and the Location check send right after a create; only that code with a `Retry-After`; every other call of the contract answers at once | States the promise as the spec makes it, where the spec makes it (a repository the replica has just learned of); a stalled replica anywhere else in the suite still fails at its first `503`; each repeat is logged, so a suite that needs one for every create shows it; no timing bound of the product moves | The read-back waits where it used to fail, so a host slower than the budget shows as a log line and a long test, not a red one |
 | (a2) The same repeat for every `GET` of `RunContract` | Five callers (api, authz, endpoints, identity, transfer) | One place | Outside the catch-up, `authz_stale` is a stalled poll, a real fault that the repeat would absorb in the traversal, ETag and patch tests |
-| (a3) Also repeat `503 unavailable` | Covers the reader's lookup wait | The other form of F-90 would be absorbed too | `unavailable` is the generic code of every outage (database, object store, Valkey); repeating it would hide real ones. It is not repeated, so F-90 can recur in this form: a read-back that finds the reader's 5 s wait spent fails with that `503` |
+| (a3) Also repeat `503 unavailable` | Covers the reader's lookup wait | The other bounded answer would be absorbed too | `unavailable` is the generic code of every outage (database, object store, Valkey); repeating it would hide real ones. It is not repeated, so a red test stays possible in this form: a read-back that finds the reader's 5 s wait spent fails with that `503` |
 | (b) Raise `database.retry.max_elapsed` of the stack | The replica waits longer for the index | Smallest edit | Moves a bound to fit the host and hides the cause (a build that needs more than 2 s) behind a larger number; the 2 s is what makes the test see a slow build at all |
 | (c) Make the create wait until every replica's grant index holds the repository | The `201` answers later | Removes the `503` for this sequence | The creating replica cannot know the other replicas; a poll of all of them is a coordination mechanism the spec does not have (R-ARCH-018 is pull-based), and it would still not cover a build that fails on the other replica |
 | (d) Run the test again until it passes | — | None | Hides a real defect |
@@ -21939,8 +21890,8 @@ On this sequence two bounded answers exist. `503 authz_stale` with `Retry-After`
 
 ### Q-UI-210 · The member editor is a tab with its own save, offers what the API accepts, and explains the saved order
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Amended by**
-[Q-UI-2101](#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one) on 2026-12-14: the editor offers virtual repositories of the own format, and the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **In part replaced by**
+[Q-UI-2101](#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one): the editor offers virtual repositories of the own format, and the
 effective order is `effectiveMembers`; the rest stands.
 
 Context: R-UI-022 asks for two listboxes, five buttons, an effective resolution order that flattens nested virtual repositories, a deployment target, a live region and the member of a 422 marked. The repository screen saves one document with one button; nested virtual repositories (R-REPO-018) and an `effectiveMembers` member do not exist (a virtual member answers `other_format`).
@@ -22003,7 +21954,7 @@ Context: the owner created a personal token with **All permissions of the owner*
 
 **A token is not revoked when its owner loses the role** (recommended by the development agent; the owner did not object). The role is checked at every use (R-AUTHZ-010), so the power ends with the role. A revocation would add nothing to that and would end every such token for good if one login through the identity provider carried no group claim (R-AUTH-008). What remains is that the token holds the power again if the owner regains the role; its lifetime bounds that, and the list of the owner's tokens says that the rights are inactive.
 
-Not covered at the time: the form of a service-account token offered no administrator rights (the account's role was not known to the form), and the token administration (R-UI-030) did not know the role of each owner, so it showed no such notice. Both are built since ([Q-UI-220](#q-ui-220--the-form-of-a-service-account-token-offers-the-administrator-choice-for-an-account-that-holds-the-role), [Q-UI-221](#q-ui-221--the-token-administration-marks-administrator-tokens-whose-owner-no-longer-holds-the-role), on the fields of [Q-AUTH-209](identity-and-authentication.md#q-auth-209--a-token-and-a-service-account-state-whether-the-owner-holds-the-administrator-role)).
+The form of a service-account token and the token administration (R-UI-030) do the same ([Q-UI-220](#q-ui-220--the-form-of-a-service-account-token-offers-the-administrator-choice-for-an-account-that-holds-the-role), [Q-UI-221](#q-ui-221--the-token-administration-marks-administrator-tokens-whose-owner-no-longer-holds-the-role), on the fields of [Q-AUTH-209](identity-and-authentication.md#q-auth-209--a-token-and-a-service-account-state-whether-the-owner-holds-the-administrator-role)).
 
 **Applied in the spec:** R-UI-029. Code: `TokenForm` and `scopeSummary` in `web/src/app/shared/access/`.
 
@@ -22103,10 +22054,9 @@ push an image, and an OCI remote carried a note that nothing is listed.
 | (b) The words stay those of a local repository | Nothing changes | No code | "Pushed" for a time nobody pushed; an empty text that tells a reader to push to a cache |
 | (c) The generic remote note ("Only what clients have fetched is listed here.") | The note of the other formats | One text | It leaves out the mirror pass, which fills the cache without a client |
 
-**Choice:** (a). The note reads "Only the tags clients have pulled through this repository are listed here and, in mirror mode, those a pass has fetched." (revised on 2026-11-19 with R-API-081: it read "Only the tags this repository has cached are listed here: …", which a tag a client only checked with a `HEAD` made untrue). The note of the other formats reads "Only what clients have fetched through this repository is listed here and, in mirror mode, what a pass has fetched."
+**Choice:** (a). The note reads "Only the tags clients have pulled through this repository are listed here and, in mirror mode, those a pass has fetched." (R-API-081: a tag a client only checked with a `HEAD` is cached and not listed). The note of the other formats reads "Only what clients have fetched through this repository is listed here and, in mirror mode, what a pass has fetched."
 The empty text reads "This repository has cached no images yet. It fills as clients pull images through it; Set up client shows
-how." without a button of its own (revised by Q-UI-555 on 2026-11-18; until then it said "Pull an image through it with your
-client." with **Set up client** under it, fix wave 2 of T-21). The version table keeps its
+how." without a button of its own (Q-UI-555). The version table keeps its
 columns; the column of the findings is shown when the format is scanned, as for a local repository. No styling is added.
 
 **Rationale:** the screen should not call a fetch a push. The development agent would revisit it if the page gains a "checked" time from the entry's validation,
@@ -22533,7 +22483,7 @@ Context: R-UI-055 gives the block Visibility its own Save changes inside the tab
 
 ### Q-UI-270 · In the repository list the column grows to the address; the list's region scrolls sideways when it must
 
-Status: **Replaced by [Q-UI-300](#q-ui-300--in-a-list-every-address-field-has-one-width-the-lists-longest-address-up-to-what-the-other-columns-leave)** (the owner's task T-21 of 2026-11-12: the list showed a field of a different width in every row
+Status: **Replaced by [Q-UI-300](#q-ui-300--in-a-list-every-address-field-has-one-width-the-lists-longest-address-up-to-what-the-other-columns-leave)** (2026-11-12: the list showed a field of a different width in every row
 and scrolled sideways at about 1540 px). Kept for its record; nothing in the UI follows it any more.
 
 Context: the list is `<quader-data-table>`: a bordered region that scrolls in both directions (`.table-scroll`, `overflow: auto`)
@@ -22558,7 +22508,7 @@ than the panel in the common case; (b) with a 60 ch field is then the fallback.
 
 ### Q-UI-271 · On a narrow viewport the field scrolls inside itself and keeps the button attached
 
-Status: **Replaced by [Q-UI-300](#q-ui-300--in-a-list-every-address-field-has-one-width-the-lists-longest-address-up-to-what-the-other-columns-leave) and [Q-UI-301](#q-ui-301--a-field-alone-on-its-line-fills-the-line-up-to-a-measure-of-70-characters)** (the owner's task T-21 of 2026-11-12: the list showed a field of a different width in every row
+Status: **Replaced by [Q-UI-300](#q-ui-300--in-a-list-every-address-field-has-one-width-the-lists-longest-address-up-to-what-the-other-columns-leave) and [Q-UI-301](#q-ui-301--a-field-alone-on-its-line-fills-the-line-up-to-a-measure-of-70-characters)** (2026-11-12: the list showed a field of a different width in every row
 and scrolled sideways at about 1540 px). Kept for its record; nothing in the UI follows it any more.
 
 | Option | What happens | For | Against |
@@ -22589,7 +22539,7 @@ Status: **Decided by the development agent** — selected from the options below
 development agent revisits (b) if the owner wants the one-line registry command as a field.
 
 **Applied in the spec:** R-UI-065, R-UI-066. **Replaced in part by [Q-UI-320](#q-ui-320--every-value-to-copy-of-one-line-is-a-field-with-its-joined-copy-button-a-page-shows-one-client-address-and-a-panels-selects-share-one-width)**
-(the coordinator, fix wave 2 of T-21): a command of one line is a field too; a command of several lines stays a code block.
+(the coordinator): a command of one line is a field too; a command of several lines stays a code block.
 
 ### Q-UI-273 · The field is a native read-only input that selects its text on focus, beside the existing copy button
 
@@ -22633,7 +22583,7 @@ read-only input bordered.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the owner's task T-21 (2026-11-12). Under Q-UI-270 each field was as wide as its own address and the column had no
+Context: the owner's task of 2026-11-12. Under Q-UI-270 each field was as wide as its own address and the column had no
 maximum: every row's field had another width, and the list scrolled sideways at about 1540 px. The renders of
 `make ui-renders` (R-UI-047) showed the same at 1440 px: the description squeezed to a column of single words, the last
 activity and the row actions out of view. The requirement: one width per list; the column as wide as the longest address, up
@@ -22751,11 +22701,10 @@ list sideways at 1440 px whatever the address column did.
 |---|---|---|---|
 | (a) In the repository list the key in the first column (`th.wrap-name`) wraps where it must, after a hyphen; identifiers in other columns and the names of other lists stay on one line (chosen) | A long key takes two or three lines in its row | No sideways scrolling from a long key; a short key is unchanged | A long key reads in parts; the lists differ until the audit's wave decides the rule for all |
 | (b) The same for the first column of every data table | One rule | Consistent | The package list, with nine columns, squeezed its names into lines of one word at 1440 px in the render: its columns need a decision of their own first |
-| (c) Keep keys on one line | Long keys push the list | A key is never broken | The list scrolls sideways, the defect of T-21 |
+| (c) Keep keys on one line | Long keys push the list | A key is never broken | The list scrolls sideways, the defect itself |
 | (d) Cut long keys with an ellipsis | One line | Even rows | A name that cannot be read, which R-UI-065 forbids for addresses for the same reason |
 
-**Choice:** (a). The other lists keep their names on one line; whether they follow is item UI-A-29 of the audit
-of 2026-11-12, with their columns.
+**Choice:** (a). The other lists keep their names on one line; they follow with their columns.
 
 **Rationale:** a name is read, an address copied; a wrapped key stays readable and selectable, and the repository list needs the
 room for Q-UI-300. The development agent revisits it with the columns of the other lists.
@@ -22895,7 +22844,7 @@ frequent actions.
 
 **Applied in the spec:** R-UI-067; the style guide's [Anatomy of a page](../developer/ui-style-guide.md#anatomy-of-a-page) already
 says it, the screens follow in the fix waves of the audit. Built in fix wave 2 on every screen but the repository settings and the
-wizard (planned on T-18's tree) and the vulnerability pages (whose displays another builder replaces): a detail page names its
+wizard  and the vulnerability pages (whose displays another builder replaces): a detail page names its
 object in the `<h1>` and its kind as a badge (the user `alice`, the badge **User**); the quiet links up to a list are gone, the
 breadcrumb is the way up; a quiet action in a header is a default button; the profile's and the project's create actions
 (**Create token**, **Create policy**, **Create service account**) are the header's.
@@ -22904,7 +22853,7 @@ breadcrumb is the way up; a quiet action in a header is a default button; the pr
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: fix wave 1 of T-21 (the coordinator, 2026-11-12) after the renders of Q-UI-300: in the repository list at 1440 px the
+Context (the coordinator, 2026-11-12): in the repository list at 1440 px the
 first column was about 150 px, so the key `debian-internal-packages-for-bookworm-and-trixie` wrapped to four lines and the
 descriptions to three; the cells of one row sat at different heights (the name at the top of its tall cell, format and address
 centred); and the room of the other columns was a number the repository list set for itself (`--quader-address-others`). The other
@@ -22926,7 +22875,7 @@ agent revisits top alignment if a list's controls are taller than one line of te
 **Applied in the spec:** R-UI-020, R-UI-065; Q-UI-306 now holds for every list. Code: [data-table.ts](../../web/src/app/shared/ui/data-table.ts),
 [_list-screens.scss](../../web/src/styles/_list-screens.scss). Style guide: [Lists](../developer/ui-style-guide.md#lists). Fix wave 2: a column marked `narrow` gives its room to the address below 64 rem
 of the list's width (`--quader-list-narrow`); the repository list's Last activity is one, so the admin area's list shows about 48
-characters of an address at 1280 px as at 1440 px (UI-A-30). Fix wave 4: the narrow columns and the stacked rows follow the table's
+characters of an address at 1280 px as at 1440 px. Fix wave 4: the narrow columns and the stacked rows follow the table's
 own width (the container `table`, its frame), and the address column's share is of the width of the rows without the scrollbar
 beside them (Q-UI-327).
 
@@ -22940,15 +22889,14 @@ had left every other column at its least width.
 
 **Revised by [Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least)
 (2026-11-28):** a header longer than every value under it may wrap between its words (`wrap`), so a column's least width need not hold
-its header on one line; a head with such a header stands on its headers' first lines. Since 2026-12-04 every sortable header may wrap
-too (H-2173, closed by the owner's #114: Option e, Q-UI-1666).
+its header on one line; a head with such a header stands on its headers' first lines. Every sortable header may wrap too.
 
 ### Q-UI-309 · An empty list or region is a sentence and the action that fills it, without a frame
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the renders show three empty states (a dashed box, a framed box, a bare sentence) and "No tokens match." where nothing
-was filtered (UI-A-17, UI-A-20, UI-A-25).
+was filtered.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -22988,7 +22936,7 @@ development agent revisits (b) if power users ask for the plain view.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded in part by [Q-UI-660](#q-ui-660--recently-opened-is-a-folding-group-of-your-work-with-the-last-five-repositories)**
-(the owner, 2026-11-18, W-20): the start page is the list of projects alone (R-UI-166); the recently opened repositories are the
+(the owner, 2026-11-18): the start page is the list of projects alone (R-UI-166); the recently opened repositories are the
 side bar's folding group, as links without an address (R-UI-167); an address field stands on Set up client only (R-UI-169).
 
 Context: the start page (`/`, Q-UI-129) is the list of the caller's projects with key, display name, description, role and counts
@@ -23013,15 +22961,13 @@ The development agent revisits the order of the three parts once the search exis
 confirms. Built in fix wave 1: the search finds packages (`GET /api/v1/packages?q=`, from two characters, 300 ms after the last key,
 ten results); the last five repositories opened in this browser show their address fields and **Set up client**; the projects are
 named by their display name with the key under it. A search for repositories across projects is not built: it needs a list the
-plain user may read across projects. The top bar's search for the plain user is the owner's task T-22 (one search with
-suggestions); the start page's package search stays as it is until then. Revisited by
+plain user may read across projects. The top bar's search is the one search
+([Q-UI-414](#q-ui-414--the-start-pages-package-search-goes-the-top-bars-field-is-the-one-search)). By
 [Q-UI-390](#q-ui-390--enter-in-the-top-bars-search-opens-a-results-page-of-the-main-area-no-search-leads-into-the-admin-area):
 that list exists (`GET /api/v1/repositories` answers every caller with what it may read), and the top bar's field searches it for
 every signed-in user. Fix wave 2: each recently opened repository shows its
-first address only, and its **Set up client** opens `/setup?repository=` (Q-UI-320, Q-UI-321); since 2026-11-18 the
-repository's page `…/setup` (R-UI-126).
-Revisited by T-22 ([Q-UI-414](#q-ui-414--the-start-pages-package-search-goes-the-top-bars-field-is-the-one-search)): the start
-page's package search goes, the top bar's field is the one search; **Recently opened** reads the store of
+first address only, and its **Set up client** opens the repository's page `…/setup` (Q-UI-320, Q-UI-321, R-UI-126). **Recently
+opened** reads the store of
 [Q-UI-405](#q-ui-405--frequently-visited-is-kept-in-the-browser-per-principal-by-visits-and-recency) with one request (R-API-063).
 The note that a repository search across projects needs a list readers may read was wrong: `GET /api/v1/repositories` is open to
 every caller and filters by read.
@@ -23048,7 +22994,7 @@ page's **Details** (Q-UI-313).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded in part by [Q-UI-664](#q-ui-664--the-repositorys-header-leads-to-set-up-client-and-holds-no-address)** (2026-11-18,
-after the owner's rule of W-20): the header leads to **Set up client** and holds no address field; the setup stays first.
+after the owner's rule): the header leads to **Set up client** and holds no address field; the setup stays first.
 
 Context: the renders show the plain user the repository page (R-UI-052) without its client address in the main view (it is in the
 tab **Set up client** only), and the action **Settings** of the list opening a read-only "Repository settings" page that says "You
@@ -23066,7 +23012,7 @@ setup. The development agent revisits the facts' place if power users miss them 
 **Applied in the spec:** R-UI-067, R-UI-052, R-UI-066 (the consumer view's place of the address is the header). Built in fix wave 1:
 the header with the address fields, **Set up client** as the primary action, **Settings** for who may change, **Browse files**
 (since [ADR-203](../decisions.md#adr-203--browse-goes-a-repositorys-files-live-on-its-page) **Files**, Q-UI-511) and **Vulnerabilities** in the header's menu, and the upstream or the members as a closed **Details** at the end of the page; the
-read-only settings view is still offered (UI-A-06). Fix wave 2: the header holds the first address alone and Details the others
+read-only settings view is still offered. Fix wave 2: the header holds the first address alone and Details the others
 with their labels (Q-UI-320); the setup tab is gone (Q-UI-321); Details is the quiet disclosure (Q-UI-322).
 
 ### Q-UI-314 · The package list shows name, format, latest version and when it changed; counts and dates of creation are the package page's
@@ -23086,12 +23032,12 @@ The development agent revisits a column if the walkthrough shows a fact is used 
 
 **Applied in the spec:** R-UI-067, R-UI-006. Built in fix wave 1.
 
-*Revised on 2026-12-05* ([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated), the owner's "Paketliste bei
-1024 px: Option e"): the facts stay, two columns go. The format stands after the name, when the latest version changed under it.
+By [Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated) (the owner's "Paketliste bei
+1024 px: Option e") two of the facts have no column: the format stands after the name, when the latest version changed under it.
 
 ### Q-UI-315 · The package page shows the install command first; the facts and the owners are Details
 
-**Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the version select, the pre-release switch and the Details of the version are gone from the package page; the version's facts are a line on its own page (R-UI-111), its install command before its tabs ([Q-UI-455](#q-ui-455--the-install-command-stands-at-the-pages-width-and-is-as-wide-as-its-command)).
+**In its place holds** (the owner's walk of 2026-11-18): the package page has no version select, no pre-release switch and no Details of a version; the version's facts are a line on its own page (R-UI-111), its command behind the verb's button in its head ([Q-UI-1241](#q-ui-1241--a-versions-page-has-its-command-behind-the-verbs-button-in-its-head-the-box-is-gone)).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -23132,9 +23078,9 @@ options**; the client of a setup for one repository is its one choice, without a
 offered only to who may publish: for the power user publishing is a main job, not an option, and the plain user gets no tab
 that says "You cannot publish".
 
-**Revisited on 2026-11-18** (owner's walk, W-2): the page opens only from a repository, so there is no **Change** and no choice of
+**In its place holds** (the owner's walk of 2026-11-18): the page opens only from a repository, so there is no **Change** and no choice of
 the format or the repository ([Q-UI-480](#q-ui-480--set-up-client-lives-under-its-repository-setup-is-gone-and-guides-holds-the-tiles));
-the tabs became the steps of R-UI-121, and **Create a token** creates the token in place
+its parts are the steps of R-UI-121, and **Create a token** creates the token in place
 ([Q-UI-483](#q-ui-483--the-token-is-created-on-the-page-and-read-into-the-variable-not-written-into-the-files)).
 
 ### Q-UI-317 · The plain user's project sidebar holds the content; the project's members and settings move into its About section
@@ -23189,17 +23135,17 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). **Rationale:** one look for everyone, and the power user pays one click once. The development agent revisits (b) if
 power users report the click.
 
-**Applied in the spec:** R-UI-067. The component is the quiet disclosure of Q-UI-322 (fix wave 2). It remembers whether the user
-opened it since 2026-11-23, per user, screen and section in the browser's local storage
+**Applied in the spec:** R-UI-067. The component is the quiet disclosure of Q-UI-322 (fix wave 2). It remembers whether the user opened
+it, per user, screen and section in the browser's local storage
 ([Q-UI-967](#q-ui-967--a-details-section-is-remembered-per-user-screen-and-section-in-the-browsers-local-storage)).
 
 ### Q-UI-320 · Every value to copy of one line is a field with its joined copy button; a page shows one client address, and a panel's selects share one width
 
-**Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the install panel's selects stand side by side, 16 rem each, and a one-line command's field is as wide as its command ([Q-UI-455](#q-ui-455--the-install-command-stands-at-the-pages-width-and-is-as-wide-as-its-command)).
+The install panel's selects stand side by side, 16 rem each, and a one-line command's field is as wide as its command ([Q-UI-455](#q-ui-455--the-install-command-stands-at-the-pages-width-and-is-as-wide-as-its-command)).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: fix wave 2 of T-21 (the coordinator, 2026-11-12) after the renders of fix wave 1: the repository page's header and the
+Context (the coordinator, 2026-11-12): the repository page's header and the
 start page's recently opened repositories showed two address fields without a label (the client address and the address for
 downloads by path, `…/files/…`), and the user could not tell which one a client needs; the install panel showed its selects each
 as wide as its longest option, and its one-line command as a code block with a copy button beside it, a second look for "copy
@@ -23238,10 +23184,8 @@ development agent revisits it if users want the setup and the content side by si
 **Applied in the spec:** R-UI-052 and the route table (no `tab` parameter). Built in fix wave 2; a disabled repository offers no
 **Set up client**, as its tab did not.
 
-**Revised on 2026-11-23** by the owner's word ([remote-curation.md](remote-curation.md) Q-CUR-1): a remote repository's page has the
-tabs of its content, **Upstream** and **Downloads**; the setup keeps its one way through the header, so this choice stands.
-
-**Revisited on 2026-11-18:** the button opens the repository's own page `…/repositories/<key>/setup` (R-UI-120) and has the default
+A remote repository's page has the tabs of its content, **Upstream** and **Downloads** ([remote-curation.md](remote-curation.md) Q-CUR-1); the
+setup keeps its one way through the header. The button opens the repository's own page `…/repositories/<key>/setup` (R-UI-120) and has the default
 look of **Set up client** on a page ([Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row)).
 
 ### Q-UI-322 · A closed section of details is one quiet disclosure: a small heading with a chevron and one hint line
@@ -23297,7 +23241,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Revised by [Q-UI-1677](#q-ui-1677--the-tree-by-task-and-audience-one-page-per-format) (the development agent, 2026-11-28):** the site's navigation opens only the current section, so no reader wades through another's; there is no overview of both guides any more.
 
 Context: the documentation's overview (R-UI-050) lists the user guide and the administrator guide one after the other for everyone;
-the plain user scrolls through the guide of running Quader to reach nothing of theirs (UI-A-21).
+the plain user scrolls through the guide of running Quader to reach nothing of theirs.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -23314,7 +23258,7 @@ development agent revisits it if power users without a system role also prefer t
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: UI-A-30 after fix wave 2. The measure is an address such as `https://quader.office.example.com/api/ansible/test/galaxy/`,
+Context: the measure is an address such as `https://quader.office.example.com/api/ansible/test/galaxy/`,
 57 characters: in the field's face (0.875 rem monospace, about 8.4 px a character) with its padding, border and copy button the
 field needs about 537 px. The admin area's list at 1280 px is about 937 px wide (the sidebar open). With the columns repository
 (16 rem), format and class (5.5 rem), Last activity (7.5 rem) and the menu (2 rem), and each column's padding, the other columns took
@@ -23342,7 +23286,7 @@ class are columns again, and the address is a copy button in the row.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: fix wave 4 of T-21 (the coordinator, 2026-11-12). The admin area's group System listed **Settings**, which opened the
+Context (the coordinator, 2026-11-12): The admin area's group System listed **Settings**, which opened the
 authentication settings (anonymous access, new users external, token lifetimes, the read-only status of the providers), beside
 **General settings** (the public base URL, the visibility, the banner, the maintenance mode). Two entries named settings, one of
 them named after the whole: an administrator looking for the banner had to guess which one holds it. The reference's admin area has one
@@ -23363,7 +23307,7 @@ as the reference's admin area does. The development agent revisits the order whe
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: fix wave 4 of T-21, the owner's screen (2026-11-12, dark, about 1860 px): the admin area's repository list with the filter
+Context: the owner's screen (2026-11-12, dark, about 1860 px): the admin area's repository list with the filter
 panel open scrolled sideways, the address was cut and **OCI (Docker)** wrapped. Two causes, measured in Chrome with the scrollbars a
 desktop with a mouse shows. (1) The address column took its share of the list's width, but a table taller than its region has a
 scrollbar beside its rows that takes 15 px of that width: every list with an address scrolled 15 px sideways whenever its rows
@@ -23400,7 +23344,7 @@ region of a table keeps no room for a scrollbar any more: its only purpose was t
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: fix wave 4 of T-21, the owner's screen (2026-11-12). The project's list kept the column of format and class (5.5 rem,
+Context: the owner's screen (2026-11-12). The project's list kept the column of format and class (5.5 rem,
 Q-UI-305) when the admin area's moved them under the key (Q-UI-325). The column is the address's room: at 1860 px beside the
 filter panel the address field got about 540 px of the rows' width, and wherever a list's longest address is longer than that
 the table stands at its least widths, the column at 5.5 rem, so **OCI (Docker)** and **Ansible Galaxy** broke onto two lines.
@@ -23457,7 +23401,7 @@ nothing is packed under the key except the description; the address field never 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Per list, its user's job: the admin area's list (manage) has **Repository**, **Project**, **Format**, **Class**, **Last activity** and a quiet copy button with the address in its name and tooltip beside the menu, which has **Copy client address** too; a project's list (find and copy) has **Repository**, **Format**, **Class**, **Client address** and the menu: the repository prefers 20 rem, format and class keep their least widths, the address field takes the rest up to the list's longest address (one width for every row, a longer address scrolling inside it), and room left over goes back to the repository; the search results (find and open) have the admin area's pattern: **Repository**, **Project**, **Format**, **Class** and the copy button, without a field. In the admin area's list and the search results the repository takes what the others leave at their least widths (chosen) | Columns from the job; the address what the properties leave | Each list is scanned column by column for what its user decides on; the repository gets the most room where the user manages; where the user copies, the address gets every pixel the properties do not need and no more than its whole length; room is left for **Visibility** (T-18) | The admin area copies an address with one click more than a field's text selection; at 1440 px a long address scrolls in a project's field |
+| (a) Per list, its user's job: the admin area's list (manage) has **Repository**, **Project**, **Format**, **Class**, **Last activity** and a quiet copy button with the address in its name and tooltip beside the menu, which has **Copy client address** too; a project's list (find and copy) has **Repository**, **Format**, **Class**, **Client address** and the menu: the repository prefers 20 rem, format and class keep their least widths, the address field takes the rest up to the list's longest address (one width for every row, a longer address scrolling inside it), and room left over goes back to the repository; the search results (find and open) have the admin area's pattern: **Repository**, **Project**, **Format**, **Class** and the copy button, without a field. In the admin area's list and the search results the repository takes what the others leave at their least widths (chosen) | Columns from the job; the address what the properties leave | Each list is scanned column by column for what its user decides on; the repository gets the most room where the user manages; where the user copies, the address gets every pixel the properties do not need and no more than its whole length; room is left for **Visibility** | The admin area copies an address with one click more than a field's text selection; at 1440 px a long address scrolls in a project's field |
 | (b) One set of columns for both lists, the address field with its share in the admin area too | One layout | One template | The administrator's list spends 480 px at 1440 px on a value it rarely needs, and the visibility column will not fit |
 | (c) As after Q-UI-325 and Q-UI-328 | Properties under the key, the address takes the rest | Whole addresses | The owner's verdict on the render |
 
@@ -23522,7 +23466,7 @@ declared width keep it, and those without one hold their longest value on one li
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: B4's renders of 2026-11-12. The endpoint page's rule table was a table of its own with eight columns, among them an address
+Context (renders of 2026-11-12): the endpoint page's rule table was a table of its own with eight columns, among them an address
 field: with a single rule it scrolled 19 px sideways at 1440 px and 512 px at 390 px. The coordinator: move it to the shared data
 table, with a column budget and the stacked row. A rule list is the administrator's (R-UI-067): what each rule exposes and whether
 it is on; the address is handed to the consumers now and then.
@@ -23600,9 +23544,8 @@ the open state of **Preferences** if the walkthrough shows that users rather see
 [service-account-detail.ts](../../web/src/app/features/service-accounts/service-account-detail.ts),
 [profile.html](../../web/src/app/features/profile/profile.html).
 
-**Amended 2026-11-12 (a finding of the browser journey R-UI-041):** "open while the owner holds a token" was built as a binding of
-the section's state to the list, so revoking the last token folded the section away under the reader, with its line "No active
-tokens.", and a reload for the revoked and expired tokens closed and reopened it. The page opens the section when the list has held
+"Open while the owner holds a token" is no binding of the section's state to the list: revoking the last token would fold the section away
+under the reader, with its line "No active tokens.". The page opens the section when the list has held
 a token since the owner's tokens were first read ([token-manager.ts](../../web/src/app/features/tokens/token-manager.ts)
 `heldTokens`) and never closes it itself; the reader's own toggle stays, and another owner on the same page starts closed again.
 
@@ -23626,12 +23569,12 @@ For the widths:
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The five widths of the T-21b plan (`field-w-number`, `-duration`, `-bytes`, `-name`, `-full`, tokens `--quader-field-width-*`), every select and picker `name` unless its place fills a line (chosen; a format setting's choice of a few short values fits them, [Q-UI-2118](#q-ui-2118--a-format-settings-choice-is-as-wide-as-its-longest-value)) | One set for the app, by kind of input | The selects of a column line up; the repository forms of T-21b take the same set, so there are never two | A select with long options (the mapping editor's **Pipelines from other projects**) shows the start of its choice in a closed state |
+| (a) The five widths (`field-w-number`, `-duration`, `-bytes`, `-name`, `-full`, tokens `--quader-field-width-*`), every select and picker `name` unless its place fills a line (chosen; a format setting's choice of a few short values fits them, [Q-UI-2118](#q-ui-2118--a-format-settings-choice-is-as-wide-as-its-longest-value)) | One set for the app, by kind of input | The selects of a column line up; the repository forms take the same set, so there are never two | A select with long options (the mapping editor's **Pipelines from other projects**) shows the start of its choice in a closed state |
 | (b) Small, medium, large by content length | Three sizes for selects alone | Fits each select closer | A second set of widths next to the plan's, which the plan forbids |
 | (c) Every select the width of its column | No classes | Lines up | A two-word choice across the whole page |
 
 **Choice:** (a) and (a). **Rationale:** a control that changes its kind under the user's hands is the finding; the loading state is
-the cheapest honest state. The widths are the plan's because consistency across screens is the point and T-21b's repository forms
+the cheapest honest state. The widths are the plan's because consistency across screens is the point and the repository forms
 use the same names. The development agent revisits a select whose closed text the renders show to lose its meaning: it becomes
 `full`, not a sixth width.
 
@@ -23763,7 +23706,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Name the host only | The user edits Further hosts | No action on the upstream's word | An extra trip into the details |
 | (c) Nothing | As built | — | The test passes and the first pull fails (D12) |
 
-**Choice:** (a). Under the password a line names every host the credential goes to. Since CT-2 the host and **Allow <host>** stand
+**Choice:** (a). Under the password a line names every host the credential goes to. The host and **Allow <host>** stand
 under the reason of the failed stage Credential (`token_service_not_allowed`,
 [Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)).
 
@@ -23810,7 +23753,7 @@ setting needs "empty" as a value of its own.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: finding F-132. The creation form wrote the class's suggested key (Q-UI-342) whenever the answer of
+Context: the creation form wrote the class's suggested key (Q-UI-342) whenever the answer of
 `getRepositoryDefaults` (R-REPO-063) came and the key was not edited, also into a key field the person was in. An answer that came
 between the focus and the first character made the key the suggestion followed by the typed text (`nuget-localui-nuget-wizard-…`,
 seen in a browser journey that filled the key right after choosing the project). The same answer feeds the two cache periods of the
@@ -23845,7 +23788,7 @@ suggestion there. The development agent revisits (b) if people of the walk wait 
 
 ### Q-UI-349 · A field of the repository forms takes the width of its kind of input, and a schema member the width of its type
 
-Status: **Superseded by [Q-UI-335](#q-ui-335--every-text-field-names-the-width-of-its-expected-input-and-a-number-field-is-never-the-column)** — decided by the development agent for T-21 after Q-UI-335 had landed the same day and given every field of the forms its width.
+Status: **Superseded by [Q-UI-335](#q-ui-335--every-text-field-names-the-width-of-its-expected-input-and-a-number-field-is-never-the-column)** — decided by the development agent after Q-UI-335 had given every field of the forms its width.
 The standard fields of the repository forms take the kinds both questions name; a schema member takes its width from its name and its
 schema as Q-UI-335 chose (`…Seconds` a duration, `…Bytes` bytes, a URL or a string above 128 characters the column;
 [settings-schema.ts](../../web/src/app/features/repositories/settings-schema.ts) `widthOf`), not from its type alone as option (a) below
@@ -23860,7 +23803,7 @@ says.
 **Choice:** (a). The five widths are those of [Q-UI-334](#q-ui-334--a-picker-is-one-control-from-the-start-held-while-its-list-loads-and-a-field-is-as-wide-as-its-kind-of-input),
 which took the widths this plan proposed and landed first; there is one set, not two.
 
-**Rationale:** consistency across screens is the other half of T-21. The development agent would revisit (b) for a member whose type
+**Rationale:** consistency across screens counts as much. The development agent would revisit (b) for a member whose type
 puts it in a width that the renders show to cut its common values.
 
 **Applied in the spec:** R-UI-085, ui-style-guide.md (Forms).
@@ -24009,9 +23952,8 @@ owner's pick in cogpit's lab ("Anteilig"). The development agent records no revi
 
 ### Q-UI-373 · The list sorts by a stored grade on the server over the whole list
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revised on
-2026-12-03 from (a) to (b): its revisit condition is met by the rule "enterprise defaults, generous", since a remote caching more than
-1,000 packages is normal and "the worst may be the 1,001st" defeats the sort.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. (b) by the rule "enterprise defaults, generous": a remote caching more than 1,000 packages is normal, and "the worst may be the
+1,001st" defeats the sort.
 
 Context: the repository content list is paged by the server (R-API-029), whose sorts were `name` and `updatedAt`; a grade was not a
 column of the packages' table.
@@ -24053,7 +23995,7 @@ tooltip's and the card's.
 
 ### Q-UI-375 · The package page shows the version's grade in its header and a card per repository on its tab
 
-**Revisited on 2026-11-18** (the owner's walk of 2026-11-18, W-7): the grade with its total and fixable findings is in the version page's facts and in each row of the package page's versions table; the tab carries no count ([Q-UI-454](#q-ui-454--a-version-says-its-grade-total-and-fixable-findings-once-the-tab-carries-no-count)).
+The grade with its total and fixable findings is in the version page's facts and in each row of the package page's versions table; the tab carries no count ([Q-UI-454](#q-ui-454--a-version-says-its-grade-total-and-fixable-findings-once-the-tab-carries-no-count)).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -24076,10 +24018,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) The bar above the counts | Both | Nothing removed | The same five numbers twice |
 | (c) A grade for the project | A shield for everything in scope | One letter | A grade is a version's (R-VULN-038): summed over every version of a project it says nothing a version could fix |
 
-**Choice:** (a). **Rationale:** the same pieces on every screen of vulnerabilities, and no grade where none is defined. The trend
-chart keeps its series colours, which are measured at 3:1 against the page (R-UI-044), which the bar's Low and Medium are not:
-the bar carries its counts as text. The development agent revisits the chart's colours with the owner. **Revised on 2026-11-20
-(owner):** the chart takes the bar's fills, with an edge in a mark tone that keeps 3:1
+**Choice:** (a). **Rationale:** the same pieces on every screen of vulnerabilities, and no grade where none is defined. The trend chart
+takes the bar's fills (the owner, 2026-11-20), with an edge in a mark tone that keeps 3:1 against the page (R-UI-044)
 ([Q-UI-860](#q-ui-860--one-severity-scale-for-the-bar-the-trend-and-the-badge-the-bars-fills-with-a-mark-tone-of-the-same-hue)).
 **Applied in the spec:** R-UI-094, R-VULN-022.
 
@@ -24179,28 +24119,21 @@ Status: **Decided by the development agent** — selected from the options below
 Context: the owner typed "test" into the top bar's field **Find a repository** and pressed Enter, and landed on the admin area's
 repository list (`/admin/repositories?q=test`, `submitSearch` of [app.ts](../../web/src/app/app.ts)). His rule of 2026-11-12
 ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details-on-demand)): "A search from the main area ends in the main area. Only a
-live suggestion that is marked as a page of the admin area, and shown only to an instance administrator, may lead there." The search
-with live suggestions for every reader is the owner's task T-22 (R-UI-095 to R-UI-099),
-planned now and built after T-18; this is the stopgap until then. The field was shown only with `repositories:read-config`, on the
-belief that readers had no list across projects; the list `GET /api/v1/repositories` is open to every caller and filtered by `read`
-([repositories_api.go](../../internal/api/v1/repositories_api.go), `visibleRepositories`; found by the planner of T-22).
+live suggestion that is marked as a page of the admin area, and shown only to an instance administrator, may lead there." The list
+`GET /api/v1/repositories` is open to every caller and filtered by `read`
+([repositories_api.go](../../internal/api/v1/repositories_api.go), `visibleRepositories`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Enter opens `/search?q=<text>`, a page of the main shell: the matching repositories from the same API (`GET /api/v1/repositories?q=`), each with its key and description, its project, format and class and its client address, the key a link to the repository's page in its project; and a link to the start page's package search for the same text (chosen) | One results page in the main area | The rule holds: nothing on the page leads into `/admin`; the reader sees the repositories in the shared list layout and goes on in their projects; every signed-in user gets the field, because the list answers each caller with what it may read | A page T-22 will extend |
+| (a) Enter opens `/search?q=<text>`, a page of the main shell: the matching repositories from the same API (`GET /api/v1/repositories?q=`), each with its key and description, its project, format and class and its client address, the key a link to the repository's page in its project; and a link to the start page's package search for the same text (chosen) | One results page in the main area | The rule holds: nothing on the page leads into `/admin`; the reader sees the repositories in the shared list layout and goes on in their projects; every signed-in user gets the field, because the list answers each caller with what it may read | A page of its own |
 | (b) Enter opens the repository list of the caller's project | The project's own list | A page that exists | The search spans every project; one project's list would drop the others' matches |
-| (c) Remove Enter until T-22 | The field does nothing | Nothing leads anywhere wrong | A search field that ignores Enter |
+| (c) Enter does nothing | The field does nothing | Nothing leads anywhere wrong | A search field that ignores Enter |
 
-**Choice:** (a). The field is shown to every signed-in user (R-UI-002) instead of only to a holder of `repositories:read-config`;
-an anonymous visitor gets it with T-22. The page's address is `/search?q=<text>`, which T-22's results page
-(R-UI-098) extends by
-`kind` and tabs. The field offers no suggestions of its own while
-typing (no `datalist`, no list of Quader's): what a browser may offer is its own form history, which `autocomplete="off"` asks it to
-leave out. The start page's package search takes its text from the address (`/projects?find=<text>`), so that the results page can
-hand the text over. **Rationale:** the owner's rule, with the least that makes Enter useful until T-22. The development agent revisits
-nothing: T-22 extends the page. **Applied in the spec:** R-UI-002; [search-results.ts](../../web/src/app/features/search/search-results.ts).
-Revisited by T-22 ([Q-UI-415](#q-ui-415--the-stopgaps-results-page-becomes-r-ui-098s)): the page becomes R-UI-098's, with
-`kind` and the tabs Repositories, Packages and Projects; the link to the start page's package search goes with that search
+**Choice:** (a). The field is shown to every signed-in user (R-UI-002) instead of only to a holder of `repositories:read-config`.
+The page's address is `/search?q=<text>`. **Rationale:** the owner's rule.
+**Applied in the spec:** R-UI-002; [search-results.ts](../../web/src/app/features/search/search-results.ts).
+The page is R-UI-098's ([Q-UI-415](#q-ui-415--the-stopgaps-results-page-becomes-r-ui-098s)), with
+`kind` and the tabs Repositories, Packages and Projects; it is the one package search
 ([Q-UI-414](#q-ui-414--the-start-pages-package-search-goes-the-top-bars-field-is-the-one-search)); the field offers suggestions
 (R-UI-096, R-UI-097) and shows for an anonymous caller while something is `public`
 ([Q-UI-400](#q-ui-400--every-signed-in-caller-gets-the-field-and-an-anonymous-one-while-something-is-public)).
@@ -24227,8 +24160,8 @@ on a phone. **Applied in the spec:** R-UI-002 (List screens). Code: [_list-scree
 The renders' screen `vulnerabilities-filtered` sorts the report by **Detected** at every width, at 390 px in its stacked rows, and
 fails where the button cannot be clicked.
 
-*Revised on 2026-12-16 by [Q-UI-2193](#q-ui-2193--a-stacked-list-without-a-sort-button-shows-no-head-row):* a head with no sort button
-shows no row; the row above the blocks stands only where it holds a button.
+A head with no sort button shows no row
+([Q-UI-2193](#q-ui-2193--a-stacked-list-without-a-sort-button-shows-no-head-row)); the row above the blocks stands only where it holds a button.
 
 ### Q-UI-392 · The report's identifier column takes 10 rem, so that a triager's list fits at 1280 px
 
@@ -24253,7 +24186,7 @@ agent revisits the width if the walkthrough shows identifiers longer than 10 rem
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: at 1440 px the table of `/admin/advisory-sources` scrolled 37 px sideways in its region (B3's renders of fix wave 4). Its
+Context: at 1440 px the table of `/admin/advisory-sources` scrolled 37 px sideways in its region (renders of 2026-11-12). Its
 nine headers do not wrap (Q-UI-308), and three were longer than any value under them: **Last synchronised**, **Failed runs in a
 row** and **Unevaluable ranges**, the last two with a help button beside them.
 
@@ -24309,7 +24242,7 @@ Its entry in the decision log: [ADR-192](../decisions.md#adr-192--visibility-lev
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `x-quader-part: wiki` on the operation, read into `Operation.Part` (chosen) | As `x-quader-maintenance` (Q-API-246) | The document says which operations serve wiki content; the shared step and a test can read it; the T-19 operations name it the same way | One more extension |
+| (a) `x-quader-part: wiki` on the operation, read into `Operation.Part` (chosen) | As `x-quader-maintenance` (Q-API-246) | The document says which operations serve wiki content; the shared step and a test can read it; the collection operations name it the same way | One more extension |
 | (b) A handler check only | The handler asks the wiki | No document change | Nothing says which operation is wiki; a new operation can forget it |
 
 **Choice:** (a), valid only on a `GET` that reads repository content.
@@ -24424,7 +24357,7 @@ Status: **Decided by the development agent** — selected from the options below
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) An icon button that opens a sheet over the top bar (chosen) | Search at every width | No room taken while unused | One more overlay |
-| (b) No search below 36 rem (UI-A-48 today) | Hidden | Nothing to build | No search on a phone |
+| (b) No search below 36 rem | Hidden | Nothing to build | No search on a phone |
 | (c) A second row under the top bar | Always shown | One tap less | 40 px of every narrow screen |
 
 **Choice:** (a). **Rationale:** the field is for every user, at every width. The development agent revisits it if the sheet hides
@@ -24537,7 +24470,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a), with (b) when a spec test shows that the arrow keys do not cross groups. **Rationale:** the APG's combobox is the
 pattern for a text field with suggestions. The development agent revisits it when `@angular/aria` gains groups.
 
-**Revisited by the development agent (T-22, WP5):** (b). The library's combobox (22.2.5, `_combobox-chunk.mjs`) relays Up on the
+**Revisited by the development agent (WP5):** (b). The library's combobox (22.2.5, `_combobox-chunk.mjs`) relays Up on the
 first option to the listbox instead of returning to the text, and its Escape only closes the list, never empties the field: two keys
 R-UI-097 names. The field keeps the APG's roles and attributes and moves the active option itself; `search-field.spec.ts` tests the
 keys, Down across a group boundary included.
@@ -24624,7 +24557,7 @@ the first stable release). **Rationale:** both pages answer the same Enter. The 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: finding F-131. The search field kept the active entry as a position. A newer answer that replaced the list while the
+Context: the search field kept the active entry as a position. A newer answer that replaced the list while the
 reader walked the old one (the text typed, its answer still on its way, Down pressed meanwhile) or the frequently visited
 repositories that join the empty list once the server confirmed them (Q-UI-406) left the highlight on another entry than the one
 the reader walked to. Enter opens the highlighted entry, so nothing opened unseen, but it was not the entry the reader chose. The
@@ -24678,7 +24611,7 @@ revisits it if a pointer device reports the same position for a real move.
 Status: **Decided by the owner (2026-11-18)** for the drawer; the development agent built it from the options below; the owner
 reviews the build at the walkthrough.
 
-Context: W-6 of the walk of 2026-11-18. The filter panel stood beside a list where the list kept 71 rem and between its button and
+Context: the owner's walk of 2026-11-18. The filter panel stood beside a list where the list kept 71 rem and between its button and
 the list where it did not ([Q-UI-327](#q-ui-327--the-filter-panel-sits-beside-a-list-only-where-the-list-keeps-71-rem-and-a-tables-columns-share-its-rows-width-without-the-scrollbar)),
 and the list was rebuilt narrower when it opened. The owner: "extremely ugly"; "shall we try a drawer?". The app had no drawer for
 content; the only one was the navigation's at narrow widths.
@@ -24798,7 +24731,7 @@ the part of the coloured stone, which the picture would hide (Q-UI-2620).
 
 ### Q-UI-425 · An icon before a name has a column of its own in the cell, and a long name breaks inside itself beside it
 
-Status: **Decided by the owner (2026-11-18)** for the result (W-3); the pattern is decided by the development agent from the options
+Status: **Decided by the owner (2026-11-18)** for the result; the pattern is decided by the development agent from the options
 below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
@@ -24816,7 +24749,7 @@ revisits nothing here.
 
 ### Q-UI-426 · A project's repository list has no client address; its row offers Set up client
 
-Status: **Decided by the owner (2026-11-18)** that the address leaves the list (W-4: "useless at this place; without a guide or a
+Status: **Decided by the owner (2026-11-18)** that the address leaves the list ("useless at this place; without a guide or a
 context it is worthless"); the columns and the row's action are decided by the development agent from the options below; they stand until the
 owner objects.
 
@@ -24837,7 +24770,7 @@ keeps its quiet copy button and its menu's **Copy client address**: an administr
 named the project's list. With no address column left in a list, the address share (`fill`, `--quader-address-share`,
 `--quader-address-chars`, `--quader-list-others`, `td.address-cell`) and the render report's check of address widths go.
 **Rationale:** the owner's verdict; a repository's address is copied where its client is set up. The development agent revisits the
-admin area's copy button with the guides that open from a repository (W-2).
+admin area's copy button with the guides that open from a repository.
 
 **Applied in the spec:** R-UI-020, R-UI-065, R-UI-066; Q-UI-300, Q-UI-301, Q-UI-330 revised. Code:
 [repository-list.html](../../web/src/app/features/repositories/repository-list.html),
@@ -24915,7 +24848,7 @@ without its mark, and a copy button without a label at the end of each row.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The name cell of the repository list (the visibility icon, the key, the description), the project as its mark and name, format and class; no copy button (chosen) | One set of parts | The three repository lists read alike | None found |
-| (b) The admin area's row, with the copy button | As before | Copy from the search | W-4's reason holds here too |
+| (b) The admin area's row, with the copy button | As before | Copy from the search | The reason against an address in a list holds here too |
 
 **Choice:** (a). The repository prefers the room; the project takes 11 rem. The search's packages show their project the same way and
 say **Latest**. **Rationale:** a repository looks the same in every list. The development agent revisits nothing here.
@@ -24944,7 +24877,7 @@ is next changed. Followed on 2026-11-18, when the four packages of the walk were
 the items of a repository and their versions (they wrote "Nov 18, 2026" and "Nov 18, 2026, 8:17:21 AM") and the files of a folder. **Rationale:** one rule a reader learns once. The development agent revisits the log's form if the owner wants
 relative times there too.
 
-Since 2027-01-02 a distance from 24 hours on counts calendar days, and weeks, months and years carry their number
+A distance from 24 hours on counts calendar days, and weeks, months and years carry their number
 ([Q-UI-174090](#q-ui-174090--a-relative-time-counts-calendar-days-to-13-then-whole-weeks-months-and-years)).
 
 **Applied in the spec:** R-UI-103; Q-UI-305 and Q-UI-378 revised.
@@ -24963,7 +24896,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Applied in the spec:** R-UI-006.
 ### Q-UI-450 · A row of the versions table is the version, its size, its vulnerabilities and two times
 
-Status: **Decided by the owner** (2026-11-18, W-7: which facts a row carries); the order and the rest **decided by the development
+Status: **Decided by the owner** (2026-11-18: which facts a row carries); the order and the rest **decided by the development
 agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
@@ -24975,8 +24908,7 @@ agent** — selected from the options below; it stands until the owner objects.
 **Choice:** (a). **Rationale:** the owner named the facts and their order; Downloads moved to the version's facts and the package's
 Details. The development agent revisits Downloads as a column if the walkthrough asks for it. **Applied in the spec:** R-UI-110.
 
-*Revised by the owner on 2026-12-04* ("#114: Option e", of the directions for the table at 1,024 px,
-H-2173, closed by it): the size is a muted line under the version, an image's beside its
+*The table at 1,024 px* (the owner, 2026-12-04, "Option e"): the size is a muted line under the version, an image's beside its
 digest, with no column and no sort; the grade and the malware scan are one column **Security**, the grade over the word, sorted by the
 grade (a table without grades keeps **Malware scan**); the grade's counts wrap; a sortable header wraps
 ([Q-UI-1666](#q-ui-1666--a-repositorys-image-and-package-list-is-a-table-at-1440-px-in-both-languages-a-header-longer-than-its-values-may-wrap-and-the-name-takes-10-rem-at-least));
@@ -25001,9 +24933,9 @@ every version list from 1,024 px (`tables` of the version lists in `screens.ts`,
 with a sixth column **Repositories** the cells keep 8 px each side
 ([Q-UI-2057](#q-ui-2057--a-table-of-versions-with-the-column-repositories-keeps-8-px-each-side)), and a wider version cell still stacks
 the German table (NuGet's "Ungültige Signatur" mark, npm's `0.5.0-next.20261118.1`, the widest row of `package-nuget-widest-row`).
-Every list of packages keeps the same 12 px since 2026-12-05
+Every list of packages keeps the same 12 px
 ([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)); the column **Security** is the joined form of the pair
-**Vulnerabilities** and **Malware scan** since 2026-12-06
+**Vulnerabilities** and **Malware scan**
 ([Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)).
 
 ### Q-UI-451 · A version's address is the package's with `@` and the version
@@ -25021,7 +24953,7 @@ version has an address of its own is the owner's (2026-11-18).
 **Choice:** (a). **Rationale:** readable, sendable, unambiguous for every format Quader has. No redirect from `?version=`
 (pre-alpha, no backward compatibility). The development agent revisits it when a format's names or versions may hold an `@`.
 
-**Revised on 2026-12-20** by the development agent, the revisit condition met: a Conan version carries its user and
+A Conan version carries its user and
 channel, `hello@1.0.0@acme/stable`. No format's names hold an `@` after their first character, so the first `@` after it separates name
 and version, also where the version has a `/` of its own.
 
@@ -25055,9 +24987,9 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). An image's tag is its version, so the row leads with the tag; the digest is in the version's **Details**
 (the owner: "nobody actually reads them"). **Rationale:** the plain path shows everything and the search narrows it. The
 development agent revisits a switch if a package with hundreds of nightlies makes the table useless. **Applied in the spec:**
-R-UI-110, R-UI-111. **Revised on 2026-11-25** by the owner's word of
+R-UI-110, R-UI-111. By the owner's word of
 [Q-UI-1130](#q-ui-1130--an-image-is-one-row-with-its-tags-on-the-opened-item-and-on-the-packages-page): an image's row is the image, led by
-its tag, its other tags on the row; still no digest column. **Revised on 2026-11-25** by
+its tag, its other tags on the row; still no digest column. By
 [Q-UI-1190](#q-ui-1190--an-npm-tag-is-a-badge-on-the-row-of-the-version-it-names-with-a-tooltip-that-says-what-it-is): an npm tag's
 badge says what it is in its tooltip, at most three on a row
 ([Q-UI-1191](#q-ui-1191--a-version-shows-three-tags-and-n-more-whose-tooltip-names-the-others)).
@@ -25065,7 +24997,7 @@ badge says what it is in its tooltip, at most three on a row
 ### Q-UI-454 · A version says its grade, total and fixable findings once; the tab carries no count
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. What the
-statement holds is the owner's (2026-11-18, W-7).
+statement holds is the owner's (2026-11-18).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25128,7 +25060,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) On the version's page: **Files** as a tab, **Metadata** and **Repositories** as one tab **Details**; the package page has no tabs (chosen) | By what they describe | Each belongs to one version; the package page is the table the owner asked for; "Show in browser" goes with the browser (W-8), a repository links to its page | Two tabs merged |
+| (a) On the version's page: **Files** as a tab, **Metadata** and **Repositories** as one tab **Details**; the package page has no tabs (chosen) | By what they describe | Each belongs to one version; the package page is the table the owner asked for; "Show in browser" goes with the browser, a repository links to its page | Two tabs merged |
 | (b) Keep the three as tabs of the version page | As before | Familiar | **Repositories** is a table of two rows for most versions |
 | (c) Sections on the package page for the latest version | No click | — | The facts of one version on the page of all of them |
 
@@ -25139,9 +25071,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a
 row says when the version was last fetched is the owner's (2026-11-18); that it is the last fetch of the version by a client and
-the downloads count those, for every format and class, is the owner's (2026-11-19, W-24). Revised on 2026-11-19: until then (a) read
-the lead item alone, which left a remote OCI tag (no lead item) at "Never", a Debian version at the downloads of its first
-architecture, and a local OCI tag pulled by digest at none.
+the downloads count those, for every format and class, is the owner's (2026-11-19). The lead item alone would leave a remote OCI
+tag (no lead item) at "Never", a Debian version at the downloads of its first architecture, and a local OCI tag pulled by digest at none.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25189,7 +25120,7 @@ Status: **Decided by the development agent** — selected from the options below
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) **Last download**, **Never**, with a help text and a title on Never (chosen) | The words of a file's statistics | A mirror row reads "fetched by the pass, never downloaded" without a contradiction; one word with **Downloads** | A word the owner did not use |
-| (b) **Last fetched** as before | No change | The owner's word | A row a mirror pass fetched says it was never fetched, the contradiction of W-24 |
+| (b) **Last fetched** as before | No change | The owner's word | A row a mirror pass fetched says it was never fetched, a contradiction |
 
 **Choice:** (a). **Rationale:** "fetched" is what a remote does from its upstream and what lists a row; "download" is what a client does
 from Quader, and the column counts that. **Applied in the spec:** R-API-065, R-UI-110, R-UI-111.
@@ -25211,7 +25142,7 @@ owner's two (2026-11-19): only what was fetched is listed, and every cell is tru
 ### Q-API-344 · The management API keeps its classes; on the protocol paths only package_write stays, in Enforce
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The model
-is the owner's (W-26, 2026-11-19); the border is the development agent's. Revised on 2026-11-19 by the owner's
+is the owner's (2026-11-19); the border is the development agent's. By the owner's
 [Q-LIM-4](usage-and-limits.md#q-lim-4--in-audit-nothing-on-a-protocol-path-is-refused-or-slowed-the-package-classes-of-r-api-016-included) (b): in Audit nothing on a protocol path is refused or slowed.
 
 Context: the owner's figures count every request to a repository. R-API-016 had classes for `/api/v1/`, `/files/` and
@@ -25399,7 +25330,7 @@ permission declaration is decided by the shared authorization step before the ha
 
 **Rationale:** R-AUTHZ-016 hides that a resource exists from a caller who could learn something from it; which well-known repositories
 exist is written in the catalog of every release and in this specification. The development agent would revisit this if a well-known
-repository ever has a key that only one installation has (T-21b's own registries, should they ever join the project).
+repository ever has a key that only one installation has.
 
 **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-073 (the permission bullet and the acceptance
 criteria); R-API-083 (unchanged: the declarations were already these).
@@ -25419,7 +25350,7 @@ well-known repository list them "by qualified name, as links, as far as the call
 | (c) The names on every item, the list included | One shape everywhere | No absent member | The list's cost grows with the virtual repositories of every team, for a page that shows numbers |
 | (d) An operation of its own, `GET /api/v1/upstream-repositories/{key}/listed-by` | — | The item keeps its shape | One more operation and one more request for one bounded list |
 
-**Choice:** (a). Changed on 2026-12-03 for the column **Status** of R-UI-187, whose hint of a switched-off registry names the
+**Choice:** (a), and for the column **Status** of R-UI-187, whose hint of a switched-off registry names the
 virtual repositories that get nothing from it: the list carries the first three names of each item too, from the same statement that
 counts them (`CountUpstreamListedBy`, a window over the listing in byte order), so the list's cost does not grow with the teams'
 virtual repositories; the other answers keep the bound of 100.
@@ -25676,7 +25607,7 @@ create of the service in the caller's transaction.
 **Applied in the spec:** R-API-014.
 ### Q-API-525 · A verification's findings carry the blobs they name; a build's version its build time
 
-Status: **Decided by the development agent** on 2026-12-11 (UI-HASH2); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-11; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25718,7 +25649,7 @@ before. `ownershipDomain` takes at most 64 characters, the length of a repositor
 
 ### Q-API-536 · An outbound proxy is read alone and changed with `If-Match`
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `GetOutboundProxy`, `UpdateOutboundProxy`, `outboundProxyRevision` of
 [outbound_proxies_api.go](../../internal/api/v1/outbound_proxies_api.go); the column `outbound_proxies.revision`.
 
@@ -25734,7 +25665,7 @@ editor of the screen opens one proxy, and two administrators may change one at o
 
 ### Q-API-537 · A scope another proxy holds is `409 proxy_default_taken`, naming that proxy
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `checkDefaults` of [store.go](../../internal/outboundproxies/store.go), `errs.CodeProxyDefaultTaken`.
 
 | Option | For | Against |
@@ -25747,7 +25678,7 @@ objects. Built: `checkDefaults` of [store.go](../../internal/outboundproxies/sto
 
 ### Q-API-538 · A CI provisioning token reads the outbound proxies and does not write them
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `x-quader-ci: provisioning` on `listOutboundProxies` and `getOutboundProxy` only; the guard list of
 `internal/api/v1/ci_provisioning_test.go`.
 
@@ -25763,7 +25694,7 @@ default of `repositories` or `system` carries every remote's or every system req
 
 ### Q-API-542 · A refused batch points into every refused entry
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-7) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `batchFailure.err` of [batch.go](../../internal/repository/batch.go).
 
 Context: a refused entry fails batch-create and batch-update as a whole (R-REPO-014), which "answers 422 (or 404, 412, 428) naming the
@@ -25781,7 +25712,7 @@ index of every failing entry". The entries may be refused for different reasons,
 
 ### Q-API-543 · `ifMatch` of a batch entry is the config_version or the ETag of a read
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-7) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `batchIfMatch` and `BatchGetRepositories` of [repositories_batch_api.go](../../internal/api/v1/repositories_batch_api.go).
 
 Context: R-REPO-014 asks each batch-update entry for "the config_version the caller read, or `*`". The single read gives the version
@@ -25817,7 +25748,7 @@ caller gets `401`, since an anonymous reader deletes nothing. **Applied in the s
 
 ### Q-API-552 · A refused part of a quick setup is named by its part
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `quickParts` of [quicksetup.go](../../internal/repository/quicksetup.go), `batchFailure.bases` of
 [batch.go](../../internal/repository/batch.go).
 
@@ -25855,7 +25786,7 @@ four OCI cases), integration `TestR_OCI_033_ARestoreFromTheTrashReplaysAfterItsD
 
 ### Q-API-544 · The log-level override is written with `settings:write` and never by a CI token
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-13) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `permission: settings:write` and `x-quader-maintenance: allowed` on `putLogLevelOverride` and
 `deleteLogLevelOverride`, both in the guard list of `internal/api/v1/ci_provisioning_test.go`; `x-quader-ci: provisioning` on
 `getLogLevels` and `listSystemLocks`, as on the replica list.
@@ -25919,7 +25850,7 @@ which may be the source. The summary did not name that target, and the configura
 
 ### Q-API-551 · The offline switch answers its own state and the configuration's apart
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `getProxyOffline` and `putProxyOffline` of [system_proxy_offline_api.go](../../internal/api/v1/system_proxy_offline_api.go),
 the schemas `ProxyOfflineSwitch` and `ProxyOfflineSwitchInput`; `x-quader-ci: provisioning` on the read, `putProxyOffline` in the
 guard list of `internal/api/v1/ci_provisioning_test.go` and in `maintenanceAllowed` of `internal/api/v1/maintenance_gate_test.go`.
@@ -25961,7 +25892,7 @@ negative entries were invalidated. **Applied in the spec:** R-API-024's table;
 
 ### Q-API-554 · A nesting refusal names its code at the top and the member in `errors[]`
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `checkNesting` of [effective.go](../../internal/repository/effective.go), `isTopLevelCode` of
 [validate.go](../../internal/repository/validate.go).
 
@@ -25980,7 +25911,7 @@ answered there, as for `reserved_name` (R-API-004).
 
 ### Q-API-555 · A CI provisioning token reads the client certificates and does not write them
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `x-quader-ci: provisioning` on `listClientCertificates` only; the guard list of
 `internal/api/v1/ci_provisioning_test.go`.
 
@@ -25996,7 +25927,7 @@ private key every remote that names it presents: an identity a partner issued to
 
 ### Q-API-559 · A property selects files by itself, every pair exactly
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-12) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `parseProperties` of [search_items_api.go](../../internal/api/v1/search_items_api.go), the filter on `prop_keys` and
 `prop_values` of [file_search.sql](../../internal/meta/postgres/queries/file_search.sql). R-API-028.
 
@@ -26013,7 +25944,7 @@ Context: Q-API-503 lets only what walks an index select files. A property's key 
 
 ### Q-API-556 · A client certificate is stored and deleted, never changed, and its bundle is bounded as a CA bundle
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `MaxPEMBytes` and `MaxChain` of [parse.go](../../internal/clientcerts/parse.go), the three operations of
 [client_certificates_api.go](../../internal/api/v1/client_certificates_api.go).
 
@@ -26031,7 +25962,7 @@ spec:** R-API-017's key material row; [repositories-and-proxy.md](repositories-a
 
 ### Q-API-558 · A client certificate's hosts are required at its creation and fixed with it
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-26) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `checkHosts` of [parse.go](../../internal/clientcerts/parse.go), the member `hosts` of `ClientCertificateInput` and
 `ClientCertificate` in [openapi.yaml](../../api/openapi.yaml).
 
@@ -26049,7 +25980,7 @@ delete unless the hosts have to be changeable.
 
 ### Q-API-560 · A JSON answer is gzip-compressed from 1 KiB, and a secret's answer is found by a mark on its property and by its bytes
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-15) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `Compress` of [compress.go](../../internal/httpserver/compress.go), `secretFinder` and `AnswerStage` of
 [answer_marks.go](../../internal/api/v1/answer_marks.go). R-API-017.
 
@@ -26073,7 +26004,7 @@ the status line leaves.
 
 ### Q-API-561 · A handler past its bound is answered `503 handler_timeout` and runs on alone
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-15) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `Bound` of [bound.go](../../internal/httpserver/bound.go), `api.handler_timeout`. R-API-017.
 
 Context: R-API-017 bounds a synchronous handler at 30 s and names no answer. The bound exists so that a drain never waits for a
@@ -26090,7 +26021,7 @@ work runs as a job. **Applied in the spec:** R-API-017, R-API-009's table.
 
 ### Q-API-562 · The operations whose data decides their time declare `x-quader-duration`
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-15) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `parseDuration` of [answer_marks.go](../../internal/api/v1/answer_marks.go), the marks in
 [openapi.yaml](../../api/openapi.yaml). R-API-017.
 
@@ -26107,7 +26038,7 @@ holds five exports (`text/csv`, JSON Lines) and the UI's content routes, whose d
 
 ### Q-API-563 · The support bundle's download is a transfer and no secret
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-16) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: the marks of `downloadSupportBundle` in [openapi.yaml](../../api/openapi.yaml),
 [system_support_bundles_api.go](../../internal/api/v1/system_support_bundles_api.go). R-API-017, R-OPS-027.
 
@@ -26124,7 +26055,7 @@ Context: the download is a tar of up to a few hundred MiB read from the blob sto
 
 ### Q-API-564 · A bundle names its parts and their files, and a download waits for the collection
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-16) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `SupportBundle`, `SupportBundlePart`, `SupportBundleItem` of [openapi.yaml](../../api/openapi.yaml), the code
 `support_bundle_collecting` of [codes.go](../../internal/errs/codes.go). R-OPS-027.
 
@@ -26141,7 +26072,7 @@ shapes.
 
 ### Q-API-565 · The handler timeout may not exceed the shutdown timeout it has to fit in
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-6) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. **Superseded in part by [Q-API-581](#q-api-581--the-handler-timeout-defaults-to-25-s-and-is-held-on-every-start)**: the
 25 s guess is held too, and the bound's default is 25 s. Built: `validateHandlerTimeout` of [finalize.go](../../internal/config/finalize.go), and at the chart's render
 [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl) (`TestR_API_017_TheChartRefusesAHandlerTimeoutTheAPIRoleWouldRefuse`). R-API-017.
@@ -26181,7 +26112,7 @@ another key. **Applied in the spec:** R-API-017.
 
 ### Q-API-566 · Terraform's login has two endpoints of its own below /api/v1/auth/code
 
-Status: **Decided by the development agent** on 2026-12-14 (FC-30) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `AuthorizeCode` and `ExchangeAuthorizationCode` of [cli_login_api.go](../../internal/api/v1/cli_login_api.go).
 
 Context: `login.v1` names an authorization and a token endpoint, which both clients open relative to the host they log in to
@@ -26198,7 +26129,7 @@ Context: `login.v1` names an authorization and a token endpoint, which both clie
 
 ### Q-API-567 · The approval answers 200 and names a Terraform login's redirect
 
-Status: **Decided by the development agent** on 2026-12-14 (FC-30) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `ApproveCliLogin` of [cli_login_api.go](../../internal/api/v1/cli_login_api.go), `CliLoginApproved` of
 [api/openapi.yaml](../../api/openapi.yaml).
 
@@ -26215,7 +26146,7 @@ answered `204`.
 
 ### Q-API-568 · The package search finds a version by its wiki text for a reader of that wiki, ranked below every other match
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-30) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `findWiki` and `withWiki` of [service.go](../../internal/packages/view/service.go), `formats.ViewWikiFinder`
 ([ADR-555](../decisions.md#adr-555--the-format-contract-gains-the-package-search-over-wiki-text)).
 
@@ -26250,7 +26181,7 @@ search term too broad). A virtual repository shows the version of the member who
 
 ### Q-API-569 · A suggestion found by a version's wiki text ranks below every match of a name
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-30) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `suggestWiki` of [suggest.go](../../internal/packages/view/suggest.go).
 
 | Option | What it means | For | Against |
@@ -26260,14 +26191,13 @@ objects. Built: `suggestWiki` of [suggest.go](../../internal/packages/view/sugge
 
 **Choice:** (a). A suggestion shows its package and nothing of the wiki; the 200 versions are the ones the format stored last, so a
 package whose matching versions are all older than those 200 is not suggested and the list still finds it.
-**Applied in the spec:** R-API-062, R-API-064. *Amended on 2026-12-16 by the development agent*: the hook
-answers the versions it stored last (`formats.ViewWikiFinder`, `TerraformDocFind` orders by the version's id, highest first); before, it
-answered the first it stored, so a package's new versions went unsuggested behind 200 old ones of another. Test: the subtest `R-API-062 the search by a resource's name answers the versions stored
+**Applied in the spec:** R-API-062, R-API-064. The hook answers the versions it stored last (`formats.ViewWikiFinder`, `TerraformDocFind`
+orders by the version's id, highest first), so a package's new versions are suggested before 200 old ones of another. Test: the subtest `R-API-062 the search by a resource's name answers the versions stored
 last …` of `TestR_TF_024_TheDocumentationStatementsReadTheirIndexes` (integration `postgres`, 0.02 s, two versions of one page each).
 
 ### Q-API-570 · The description search is held to the artifacts on the in-memory port and on the statement
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-32) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `wikiFind` of [checks_wiki.go](../../internal/formats/formattest/checks_wiki.go),
 [description_wiki_test.go](../../test/integration/search/description_wiki_test.go).
 
@@ -26288,12 +26218,12 @@ not run, and the Ansible port's search answered nothing.
 | (d) A check of the statement's text | No run | Cheapest | Says nothing of what a column holds |
 
 **Choice:** (a). A new format whose `Find` reads a table adds its case; a format whose `Find` matches nothing (Hugging Face, Terraform)
-adds none. NuGet's twin searches on the kit's host too (*amended on 2026-12-14 by RS-33*): its rows carry the host's version ids and
-check 15 binds the repository (`TestR_API_029_Check15HoldsNuGetsDescriptionSearch`). **Applied in the spec:** R-API-029; [visibility.md](../security/visibility.md) (H-3656 closed on 2026-12-14).
+adds none. NuGet's twin searches on the kit's host too : its rows carry the host's version ids and
+check 15 binds the repository (`TestR_API_029_Check15HoldsNuGetsDescriptionSearch`). **Applied in the spec:** R-API-029; [visibility.md](../security/visibility.md).
 
 ### Q-API-571 · A kept version's reasons are a closed list of kinds with a detail, on every item
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-40) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `cleanupItemRep` and `cleanupDraftRep` of [cleanup_api.go](../../internal/api/v1/cleanup_api.go), the schema
 `CleanupKeptReason` of [openapi.yaml](../../api/openapi.yaml). The engine's side is [storage.md](storage.md) Q-STOR-790.
 
@@ -26308,7 +26238,7 @@ core's kinds and every `formats.Protected*` constant. **Applied in the spec:** R
 
 ### Q-API-572 · The reduced view of a local repository says whether package ownership is on
 
-Status: **Decided by the development agent** on 2026-12-14 (SW-6a) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
 Built: `ConsumerView` of [document.go](../../internal/repository/document.go), `packageOwnership` of
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts).
 
@@ -26321,7 +26251,7 @@ row, and a new reservation where package ownership is off was refused with `422 
 | (b) Only for a holder of `manage` | A view per caller | Nothing told a reader who does not need it | Two shapes of the reduced view and a decision in its read, for a fact a publish answers |
 | (c) The claims' answer says it | `GET …/claims` | The section's own read | A setting of the repository in a list of claims |
 
-**Choice:** (a). **Applied in the spec:** R-REPO-010, R-UI-087; H-2660 closed.
+**Choice:** (a). **Applied in the spec:** R-REPO-010, R-UI-087.
 
 ### Q-API-575 · A reindex refuses a class with 400 and a format with 405
 
@@ -26362,7 +26292,7 @@ pointer, `invalid_value` with the reason `unknown_member` (`decodeTaskParams`), 
 
 ### Q-API-574 · A findings page names the source of its scores beside its items
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-17) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. Built: `findingListPage` of [vulnerabilities_api.go](../../internal/api/v1/vulnerabilities_api.go), the schemas
 `VulnerabilityFindingList` and `VulnerabilityEpssSource` of [openapi.yaml](../../api/openapi.yaml). The behaviour is
 [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-373.
@@ -26490,7 +26420,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Default `true`; existing rows set to `true` (chosen) | On everywhere | No single-key shortcut existed before T-22 (nothing in `web/src` read the preference but the profile), so a stored `false` turned nothing off and is no choice | A box someone unticked becomes ticked |
+| (a) Default `true`; existing rows set to `true` (chosen) | On everywhere | No single-key shortcut existed before, so a stored `false` turned nothing off and is no choice | A box someone unticked becomes ticked |
 | (b) Default `true` for new rows only | Partial | Keeps stored values | Everyone who ever saved a theme keeps `false` and finds `/` dead |
 | (c) Default `false` | As today | Nothing changes | The owner's key does nothing until found in the profile |
 
@@ -26538,7 +26468,7 @@ the planner's time.
 ### Q-UI-480 · Set up client lives under its repository; `/setup` is gone and `/guides` holds the tiles
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The
-owner decided on 2026-11-18 that the guide and the client setup become one page that opens from a repository (W-2).
+owner decided on 2026-11-18 that the guide and the client setup become one page that opens from a repository.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -26680,10 +26610,8 @@ miss the row's action in a list.
 [guide-format.ts](../../web/src/app/features/guides/guide-format.ts), the header in
 [repository-content.html](../../web/src/app/features/repositories/content/repository-content.html).
 
-*Amended on 2026-12-17 (R-UI-292, [Q-UI-2332](#q-ui-2332--the-repository-list-stays-a-table-longer-and-stacks-as-compact-cards),
-[Q-UI-2339](#q-ui-2339--every-list-of-repositories-takes-its-columns-and-set-up-client-from-one-place)):* in every list of repositories,
-a format's under **Guides** and a project's at a Bastion included, the quiet row action is an icon button, the icon `terminal` with the
-tooltip "Set up client" and the name "Set up client for {key}".
+In every list of repositories, a format's under **Guides** and a project's at a Bastion included, the quiet row action is an icon button, the icon `terminal` with the tooltip "Set up client" and the name "Set up client for {key}" (R-UI-292, [Q-UI-2332](#q-ui-2332--the-repository-list-stays-a-table-longer-and-stacks-as-compact-cards),
+[Q-UI-2339](#q-ui-2339--every-list-of-repositories-takes-its-columns-and-set-up-client-from-one-place)).
 
 ### Q-UI-488 · The format tiles take the page's width
 
@@ -26724,8 +26652,8 @@ revisits it if a format needs a snippet that only one section explains.
 
 ### Q-API-330 · The forms read the levels a caller may choose from an operation every signed-in caller may call
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The brief
-of W-11 ruled out making the forms call an administrator's endpoint.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner's rule
+excludes making the forms call an administrator's endpoint.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -26778,7 +26706,7 @@ no revisit condition.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: W-12. Outside a project every field that names a principal is on a screen of the admin area (R-UI-152), whose caller holds
+Context: outside a project every field that names a principal is on a screen of the admin area (R-UI-152), whose caller holds
 `identities:read` (every role that holds `roles:write`, `identities:write`, `policies:write`, `ci:write`, `tokens:read` or `audit:read`
 holds it too, R-AUTHZ-010). The field needs, per text, the users with display name and avatar, the groups and the service accounts.
 
@@ -26797,8 +26725,8 @@ admin area must name a principal without a project (none does today).
 ### Q-API-336 · The project lookup answers the row's display name and avatar, finds the project's service accounts and matches words
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The rule
-that no caller gains a search it did not have before is the development agent's correction of 2026-11-18 to its first brief for W-12,
-which had opened the search to every internal user.
+that no caller gains a search it did not have before is the development agent's correction of 2026-11-18 to its first draft,
+which opened the search to every internal user.
 
 Context: inside a project the field searches the lookup of Q-AUTHZ-182, which answered the kind and the name of users and groups whose
 name starts with the text. The owner's row needs the display name and the avatar, and "Swa" must find "Swantje Wagner", whose
@@ -26819,7 +26747,7 @@ revisits it when the identity provider's directory can answer the lookup.
 ### Q-UI-510 · A folder and a file are the repository's page at `files` and their path
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The
-direction, files on the repository's page and no Browse, is the owner's (2026-11-18, W-8,
+direction, files on the repository's page and no Browse, is the owner's (2026-11-18,
 [ADR-203](../decisions.md#adr-203--browse-goes-a-repositorys-files-live-on-its-page)).
 
 | Option | What it means | For | Against |
@@ -26831,11 +26759,10 @@ direction, files on the repository's page and no Browse, is the owner's (2026-11
 **Choice:** (a). The page reads the item at the path once (`GET …/items?path=`) and shows a folder or a file by its kind. A generic
 repository's root is its own address (`…/repositories/{key}`), which every link to the root uses; `…/files` without a path shows the
 same root and is what a package format's **Files** opens. The document title is the last segment of the path (or **Files** at the
-root). **The path stands on the page once** (revised on the coordinator's review of the renders, 2026-11-18): the breadcrumb ends
+root). **The path stands on the page once**: the breadcrumb ends
 at the repository, whose step stays a link (`data.belowTrail` of the route, `Breadcrumbs.belowTrail`), and the page's path below
-the header carries the folders and, on a file's page, the file ([Q-UI-521](#q-ui-521--the-path-of-a-folder-or-a-file-stands-once-and-its-middle-folders-collapse-where-it-is-narrow)). The first build added one breadcrumb
-step per folder as well, so a folder deep in the path stood twice on the screen and a file's name three times, and at 390 px the
-two took eleven lines before any content.
+the header carries the folders and, on a file's page, the file ([Q-UI-521](#q-ui-521--the-path-of-a-folder-or-a-file-stands-once-and-its-middle-folders-collapse-where-it-is-narrow)). One
+breadcrumb step per folder as well would show a folder deep in the path twice and a file's name three times.
 
 **Rationale:** the owner's direction makes a file a place inside its repository; its address should say so. One way back up
 through the folders is enough: the page's own path, next to the content it names. The development agent revisits (c) if a link to a path is often opened as the wrong kind.
@@ -26884,11 +26811,11 @@ Status: **Decided by the development agent** — selected from the options below
 **Upload files** and **New folder** appear in a local repository whose format is served below the files path (the raw-files
 family of R-API-025; today the generic format) for a holder of `deploy`; **Delete** and **Delete folder** for a holder of `delete`,
 never on the root, never in a virtual repository. **Delete folder** is the item of the folder's menu (**More actions for this
-folder**), not a button beside the upload: deleting a folder is rare and destroys, uploading is the Owner's common job (revised on
-the coordinator's review of the renders, 2026-11-18). A file's **Delete** stays beside **Download**, the file's own two actions. A disabled repository offers none of them. The upload opens the deploy dialog of
+folder**), not a button beside the upload: deleting a folder is rare and destroys, uploading is the Owner's common
+job. A file's **Delete** stays beside **Download**, the file's own two actions. A disabled repository offers none of them. The upload opens the deploy dialog of
 R-UI-012 with the page's folder; an empty repository's empty state then names the upload and offers no second button.
 
-**Rationale:** the owner's rule (W-8): each operation for the roles that may use it, and the plain reader sees a list with nothing
+**Rationale:** the owner's rule: each operation for the roles that may use it, and the plain reader sees a list with nothing
 in the way. The development agent revisits (b) if deleting many single files from a folder turns out to be a common job.
 
 **Applied in the spec:** R-UI-010, R-UI-011, R-UI-012, R-UI-052. Code: `permissions` in
@@ -26912,10 +26839,9 @@ has no name filter.
 
 **Choice:** (a). Below the toolbar a note reads "The filter searches the 400 entries loaded so far. Load more to search the rest."
 while a filter is typed and the list has more. **Rationale:** a folder is browsed by its order; a search by name across a large
-folder is the file search's job (R-UI-015, R-API-028, P1). The development agent revisits (b) when the file search is built or if a
-folder of many entries is a common place to look a name up.
+folder is the file search's job (R-UI-015, R-API-028, P1).
 
-*Revisited on 2026-12-06*, as promised, when the file search was built: (a) stays. The note links to the file search of the folder
+The note links to the file search of the folder
 ([Q-UI-1762](#q-ui-1762--a-folders-filter-leads-to-the-file-search-of-that-folder)), which finds a name in every file below it at once,
 so (b) is not needed.
 
@@ -26933,9 +26859,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Browse's three tabs General, Statistics and API | As before | Nothing to decide | Tabs for facts that fit on one page; the statistics are a request every time a file is opened |
 | (c) A drawer over the list | The list stays visible | Context | No address of its own; narrow for the API's JSON |
 
-**Choice:** (a). The name is not repeated as a heading under the path (revised on the coordinator's review of the renders,
-2026-11-18: the first build showed it in the breadcrumb, the path and an `h2`); the section's `h2` is visually hidden.
-**Download** is a default button, not the primary: the repository's header holds **Set up client** (a default button too since
+**Choice:** (a). The name is not repeated as a heading under the path ; the section's `h2` is visually hidden.
+**Download** is a default button, not the primary: the repository's header holds **Set up client** (a default button too,
 [Q-UI-487](#q-ui-487--set-up-client-is-a-default-button-on-a-page-and-a-quiet-row-action-in-a-table-row), so the view has no primary action). The statistics are read when **Details** opens. A time is "4 minutes ago (Nov 18, 2026, 8:17 AM)" through
 `<quader-time-ago>` (Q-UI-378), the form of a detail page. **Rationale:** the facts a reader needs are few; the checksums beyond
 SHA-256 and the API's view are for who checks a file. The development agent revisits it if users ask for the other checksums often.
@@ -26984,7 +26909,7 @@ menu item only for who may restore. The development agent revisits (b) if a proj
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Superseded by [Q-UI-664](#q-ui-664--the-repositorys-header-leads-to-set-up-client-and-holds-no-address)** (2026-11-18, after the
-owner's rule of W-20): the header holds no address field, **Set up client** is the first of its actions, and the shared
+owner's rule): the header holds no address field, **Set up client** is the first of its actions, and the shared
 `.client-row` is gone. The text below is the record of the superseded decision.
 
 Context: seen by the development agent in the walk of 2026-11-18 (`repository-npm-local`): the address field stood under the title,
@@ -27001,7 +26926,7 @@ Context: seen by the development agent in the walk of 2026-11-18 (`repository-np
 together; GitLab's clone field and its button share one line too. The development agent revisits it if the button is missed at the
 left.
 
-**Revised on 2026-11-18** (the merge of the four packages of the walk): the start page's recently opened repositories put their
+The start page's recently opened repositories put their
 address and **Set up client** on one line in the same way (the shared `.client-row` of
 [_catalog-screens.scss](../../web/src/styles/_catalog-screens.scss)), and name the project by its mark and its name (Q-UI-424)
 instead of its key. **Set up client** beside the address is the default button, not the primary one, and leads to the repository's
@@ -27065,16 +26990,16 @@ Context: seen in the walk of 2026-11-18 on the repository's page: the row of the
 `customer-portal-api-client-generated-from-the-openapi-document` started about 10 px left of its neighbours, chevron and name alike
 (the chevron, a flex item, shrank beside the long name); the field **Filter packages** was as wide as the page (1,128 px); a file
 row's icon touched its name and sat higher than it, while a folder row had a gap and one line (the folder was a `button`, the file a
-link, with different line boxes). The owner's first objection, W-3, was the same kind of defect. Found in the first renders of
+link, with different line boxes). The owner's first objection was the same kind of defect. Found in the first renders of
 this change (coordinator, 2026-11-18): an archive (`*.tar.gz`, `*.tgz`) had the icon `folder_zip`, whose outline is a folder's, in a
 list where folders and files stand together.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The icon or chevron keeps its size (`flex: none`) and stands on the name's first line; the name takes the rest and wraps inside itself (`overflow-wrap: anywhere`); a folder and a file are the same link element; the filter field takes the width of a name field (28 rem), down to 12 rem; one icon for every file (`description`) and one for every folder (`folder`) (chosen) | One layout per row | A long name never moves a row's start or leaves its icon; the field fits its input | A very long name takes more lines |
-| (b) Cut a long name with an ellipsis | One line | Rows of one height | The name the reader needs is cut (W-3 asks for the start beside the icon, not a cut) |
+| (b) Cut a long name with an ellipsis | One line | Rows of one height | The name the reader needs is cut (the owner asks for the start beside the icon, not a cut) |
 
-**Choice:** (a). **Rationale:** the owner's W-3: the icon and the start of the name on one line, a name that is too long breaks
+**Choice:** (a). **Rationale:** the owner's word: the icon and the start of the name on one line, a name that is too long breaks
 inside itself beside the icon. The rule of the style guide: a field is as wide as its expected input.
 
 **Applied in the spec:** R-UI-010, R-UI-052. Code: `.name-cell`, `.entry` and `.filter` in
@@ -27107,7 +27032,7 @@ Tests: "R-UI-010 a folder deep in the path shows its path once" in [repository-f
 ### Q-UI-540 · The visibility section of the general settings is open and has one save for both settings
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The open
-section and the names of the two settings are the owner's (W-11, 2026-11-18).
+section and the names of the two settings are the owner's (2026-11-18).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -27197,7 +27122,7 @@ and the fold grows into a form.
 
 The project's settings and the admin area's general settings were checked for the same two groups: a project has one level (its
 group is **Visibility level** in a closed section **Visibility**), and the general settings hold **Default project visibility**
-and **Restricted visibility levels**, the two settings the owner named for that section (W-11, Q-UI-540), which are not a second
+and **Restricted visibility levels**, the two settings the owner named for that section (Q-UI-540), which are not a second
 level of one thing. Neither shows artifacts and wiki, so neither changes.
 
 **Applied in the spec:** R-UI-055, R-UI-087. Code: [repository-visibility.ts](../../web/src/app/features/repositories/repository-visibility.ts).
@@ -27420,7 +27345,7 @@ here, so the empty state's job is to say what to do with it and whether it is th
 ### Q-UI-556 · A repository's list of packages says a grade as the versions table does
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. What the
-versions table says is the owner's (2026-11-18, W-7).
+versions table says is the owner's (2026-11-18).
 
 Context: the list of a repository's packages said the count that decides the letter, "2 High" beside the shield C (R-UI-091,
 Q-UI-374); the versions table of a package, which a reader opens from that list, says "1,145 findings · 112 fixable" beside the
@@ -27430,7 +27355,7 @@ shield (R-UI-112, Q-UI-454). Two statements of one thing on two lists read one a
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Every list says the versions table's statement: the total and the fixable, "OS end of life" for an image whose OS is; the deciding count and the rule are the tooltip's and the card's; one component, `<quader-grade>` (chosen) | The repository's list, its opened rows, the versions table and a version's facts say the same | The owner chose the total and the fixable for the version a reader looks for; a reader compares one number across the two lists | The list no longer says why the letter is C; the tooltip does |
-| (b) The versions table goes back to the deciding count | "2 High" everywhere | The letter's reason in every row | Against the owner's W-7 |
+| (b) The versions table goes back to the deciding count | "2 High" everywhere | The letter's reason in every row | Against the owner's rule |
 | (c) Each list keeps its statement | As before | No change | The objection |
 
 **Choice:** (a). `<quader-version-grade>` is merged into `<quader-grade>`; the deciding count ("13 Critical") stays on the card of
@@ -27493,7 +27418,7 @@ Status: **Decided by the development agent** — selected from the options below
 Context: in the admin area's repositories the labels of **Format** and **Class** stood 2 px lower than the name, the project, the
 level and the time of their row (measured 607.5 against 605.5). The cause: the format's and the class's icon is 20 px on a cell
 line of 16 px, and the pair, an inline flex box centred on its icon, made the line 20 px and put its label in its middle. The
-badge and the grade shield had the same cause and its fix (W-9). On 2026-11-18 the development agent saw the same in a group's
+badge and the grade shield had the same cause and its fix. On 2026-11-18 the development agent saw the same in a group's
 members: **Remove** stood 5 px below the member's name, a button of 32 px at the top of a cell whose line is 21 px.
 
 | Option | What it means | For | Against |
@@ -27558,10 +27483,10 @@ Context: the audit log wrote its outcome "success", "failure", "denied", the job
 | (b) Lower case everywhere | One unit | Fewer units | Against the badges the app already has |
 
 **Choice:** (a). `jobStatusText` ([job-table.ts](../../web/src/app/features/system/job-table.ts)) is a job's badge word,
-`jobStateText` the word in a sentence. *Amended on 2026-11-23* (point 8 of the open finding "Seen by the builder of the screens' first
-round on its renders"): the repository's header and list wrote **disabled** and **being deleted** where the manual writes **Disabled**;
-every badge of the app with a lower-case word took its capital (**Not configured**, **Pre-release**, **Recommended**, **Required**,
-**Default**, a CI issuer's source **Configuration** and **API**), and `check-rules.mjs` refuses a badge or a status whose word starts
+`jobStateText` the word in a sentence. The repository's header and list write **Disabled**, as the manual does; so does every other badge
+(**Not configured**, **Pre-release**, **Recommended**, **Required**,
+**Default**, a CI issuer's source **Configuration** and **API**), and
+`check-rules.mjs` refuses a badge or a status whose word starts
 lower-case in a template. **Rationale:** a badge is a label, and labels are sentence case. The development agent
 revisits nothing here.
 
@@ -27602,7 +27527,7 @@ Context: `system/jobs` filtered with a form of its own (a text field "Kind (comm
 | (b) Keep the forms | As before | Visible filters | Two ways to filter |
 
 **Choice:** (a). Neither list has a search by name. The security dashboard kept its two mechanisms then; the owner chose one
-on 2026-11-18 (R-UI-159). **Rationale:** the owner chose the drawer for every list (W-6). The development agent revisits nothing here.
+on 2026-11-18 (R-UI-159). **Rationale:** the owner chose the drawer for every list. The development agent revisits nothing here.
 
 **Applied in the spec:** R-UI-146, R-UI-038, R-UI-048. Code: [jobs-page.ts](../../web/src/app/features/system/jobs-page.ts),
 [backups-page.ts](../../web/src/app/features/system/backups/backups-page.ts).
@@ -27705,7 +27630,7 @@ the card was as wide as the page, so a label and its value were 1,100 px apart.
 |---|---|---|---|
 | (a) CPU, Memory and the database's connections are rows of the card's list, the bar of their share inside the row under the label and the value; a card is at most 30 rem wide (chosen) | One list per card | One spacing and one hairline; the value beside its label | A single card leaves the rest of the row empty |
 | (b) The definition-list form of the status page's cards | A grid of label and value | Close together | The dashboard's cards are the reference's list cards |
-| (c) Cards in fixed thirds | `auto-fill` | Even | Against UI-A-44: one card a third of an empty row |
+| (c) Cards in fixed thirds | `auto-fill` | Even | One card a third of an empty row |
 
 **Choice:** (a). **Rationale:** the rows of one card are read as one list. The development agent revisits the width if the
 owner wants a single card to fill the row.
@@ -27808,7 +27733,7 @@ not looked at by the builder). **Rationale:** the owner's: the role decides noth
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: W-13 (owner, 2026-11-18). The header of the status screen read "Replicas unready" and the dashboard "A role is not
+Context (the owner, 2026-11-18): the header of the status screen read "Replicas unready" and the dashboard "A role is not
 ready" as soon as one replica was not `ready`. During every rolling update a pod is `draining` for the drain delay and longer and
 its successor `starting` for its start-up, so every update turned both red. A draining replica also listed "Failing checks:
 draining", the synthetic check that fails on purpose from `SIGTERM` on.
@@ -27837,7 +27762,7 @@ unnoticed; a bound on the time in `starting` would then be an error of its own.
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the header had three states in one colour each, "all ready", "degraded" and "replicas unready", and appended "not
-drain-safe". With W-13 it has to tell an error (a role without a ready replica), a warning (a lost replica, a degraded check) and
+drain-safe". It has to tell an error (a role without a ready replica), a warning (a lost replica, a degraded check) and
 what only informs (an update, the drain safety) apart, and it can hold several at once.
 
 | Option | What it means | For | Against |
@@ -27859,7 +27784,7 @@ past two lines in practice.
 
 Status: **Decided by the owner on 2026-11-18** — option (a).
 
-Context: W-13. A replica that ends without a drain (a crash, a kill, the loss of its node) leaves its row, which is listed as
+Context: a replica that ends without a drain (a crash, a kill, the loss of its node) leaves its row, which is listed as
 `lost` until the prune 24 h later (R-OPS-003). The header read "Replicas unready" in red for those 24 h, also when the role had been
 replaced long since and every role had its ready replicas. The development agent proposed a warning; the owner chose it from three
 options on 2026-11-18.
@@ -27890,7 +27815,7 @@ in [operations-and-observability.md](operations-and-observability.md) say which 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: W-13. An installation with one replica of the role `all`, or of any role, is not drain-safe by its size: the header read
+Context: an installation with one replica of the role `all`, or of any role, is not drain-safe by its size: the header read
 "Not drain-safe" with the warning icon, and the role group "Fewer than two ready replicas" as a warning, on a healthy installation.
 The incident that makes a large installation lose its drain safety, a lost replica, has its own warning now (Q-UI-602).
 
@@ -27912,7 +27837,7 @@ gains a way to say the intended replica count, which would make "fewer than inte
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: W-13. The dashboard's card of the role `all` read "Nodes 0" beside "1 of 1 ready" on the owner's stack. The node is
+Context: the dashboard's card of the role `all` read "Nodes 0" beside "1 of 1 ready" on the owner's stack. The node is
 `QUADER_NODE_NAME` from the downward API (R-OPS-003); outside Kubernetes no replica names one, so the count of distinct nodes was
 0.
 
@@ -27932,7 +27857,7 @@ revisits it if an installation outside Kubernetes ever gets a node name.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: since the owner's W-14 (2026-11-18, Q-AUTH-400) the audit log records a missing group claim when it changes, so an
+Context: the audit log records a missing group claim when it changes, so an
 administrator who reads the entry weeks later needs the current state elsewhere. The user page showed it already, in the section
 **Groups**: "The last sign-in through corp carried no usable group claim (absent), so groups synchronized from it may be
 missing." It said neither since when nor that with `keep` nothing goes missing.
@@ -27953,7 +27878,7 @@ would revisit it when a user with two providers whose claims are both missing is
 
 ### Q-UI-580 · One shared field names a principal everywhere, and nobody types a reference
 
-Status: **Decided by the owner on 2026-11-18** (W-12: "a person is chosen through a person search that shows the possible people,
+Status: **Decided by the owner on 2026-11-18** ("a person is chosen through a person search that shows the possible people,
 everywhere a person search plays a role"); the shape of the field was decided by the development agent — selected from the options
 below; it stands until the owner objects.
 
@@ -28000,7 +27925,7 @@ reported, not widened.
 ### Q-UI-582 · A match is a row of avatar, name and username, and a choice is a chip
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The row is
-the owner's (W-12).
+the owner's.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -28062,20 +27987,20 @@ administrator ([identity-and-authentication.md](identity-and-authentication.md) 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The empty state says "A person can be found after their first sign-in." (chosen) | One sentence | Says the product's answer where the person is missing | Does not offer the administrator's **Add user** |
-| (b) Invite by e-mail from the field | A new flow | GitLab has it | Out of scope of W-12; no invitation exists |
+| (b) Invite by e-mail from the field | A new flow | GitLab has it | No invitation exists |
 | (c) Say nothing | "Nothing matches" | Short | The Owner does not learn why a colleague is missing |
 
 **Choice:** (a). **Rationale:** the sign-in is how nearly every person becomes a user; an administrator's pre-provisioning is an
 admin task with its own screen. Open: an invitation of a person who has never signed in (not built).
 
-**Revisited on 2026-11-20 by the owner:** (a) stays for now. The invitation is to be one by e-mail, option (b), built later
-with the sending of mail that Quader does not have yet; a pending membership without mail was offered and not chosen.
+The owner (2026-11-20): (a) for now. An invitation by e-mail, option (b), waits for the sending of mail, which Quader does not have; a
+pending membership without mail was offered and not chosen.
 
 **Applied in the spec:** R-UI-150.
 
 ### Q-UI-620 · The security dashboard is `/security` of the main area, under the second context title Security audit
 
-Status: **Decided by the owner, 2026-11-18** (W-17: under **Your work** as a second category **Security audit**, with **Security
+Status: **Decided by the owner, 2026-11-18** (under **Your work** as a second category **Security audit**, with **Security
 dashboard** under it, for instance auditors and administrators; corrected the same evening: "Security-Audit hatte ich eigentlich
 als weiteren context-title erwartet"); the address **decided by the development agent** — selected from the options below; it
 stands until the owner objects.
@@ -28091,7 +28016,7 @@ plain entry under it (R-UI-168; the model is [Q-UI-663](#q-ui-663--a-side-bar-is
 |---|---|---|---|
 | (a) `/security`, the entry **Security dashboard** under the context title **Security audit** of the start side bar (chosen) | The routes `/security`, `/security/findings/{id}`, `/security/advisories/{ecosystem}/{id}`; the block carries the capability on its entry, so it disappears with its last entry | One short address that names the page; the title is written and placed as **Your work** | — |
 | (b) `/audit/security` | The section's name in the address | Room for more pages of the section | `/admin/audit` is the audit log; two "audit" addresses for two things; longer |
-| (c) A folding group **Security audit** inside **Your work** (built first, corrected by the owner) | A `NavGroup` with one entry | No change of the model | Not what the owner asked for: a section with one entry that folds, inside another section |
+| (c) A folding group **Security audit** inside **Your work** | A `NavGroup` with one entry | No change of the model | Not what the owner asked for: a section with one entry that folds, inside another section |
 
 **Choice:** (a). The title is a name, not a page, so the trail reads "Security audit / Security dashboard" with the title unlinked,
 as "Admin area" is. **Advisory sources** stays in the admin area's group System: it is the installation's configuration, and its
@@ -28109,7 +28034,7 @@ agent revisits the address when the section gets a second page.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the owner (W-17) wants the dashboard to be no admin feature, and an auditor who is no administrator must not be led into
+Context: the owner wants the dashboard to be no admin feature, and an auditor who is no administrator must not be led into
 the admin area by the page. The Admin button was shown for any capability (`SessionStore.hasAdminArea`). The auditor holds
 `settings:read`, `audit:read`, `identities:read` and more, so the admin area has pages for it; a caller whose capabilities are
 only those of the dashboard (`content:metadata-read`, `vulnerabilities:triage`) would have had a button into an admin area with no
@@ -28176,7 +28101,7 @@ identifier or the summary"). `q` reads the caller's whole scope when it matches 
 | (c) Keep **Advisory** as a field of the drawer | The drawer's exact filter | The exact filter stays visible | Three steps for the page's main question; two places to type an identifier |
 
 **Choice:** (a). The drawer of the dashboard has no **Advisory**; a project's report keeps its **Advisory** in the drawer and its
-search as `q`, because its screens are outside this change (W-17). The API's description of `q` and R-VULN-020 now name the aliases,
+search as `q`, because its screens are outside this change. The API's description of `q` and R-VULN-020 now name the aliases,
 and `TestR_VULN_020_List` finds a finding by an alias through `q`. The form's **Package starts with** goes without a successor in
 the UI: `q` finds a part of a package name and the drawer's **Package** the exact name; the API keeps `packagePrefix`. **Rationale:**
 one field for the owner's question, at the speed the form had. The development agent revisits the project's report, to give it the
@@ -28252,7 +28177,7 @@ development agent records no revisit condition.
 
 ### Q-UI-640 · A row with one action names it, a row with several has a menu
 
-Status: **Decided by the owner, 2026-11-18** (W-18, "Option A" from three).
+Status: **Decided by the owner, 2026-11-18** ("Option A" from three).
 
 Context: the lists had two forms. The repositories, a project's members, the files of a repository and an endpoint's rules put
 the row's actions into a menu; the projects of the admin area (**Edit**), the tokens and a Bastion's tokens (**Revoke**), the system
@@ -28349,7 +28274,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `row-actions-rule.mjs` in `check-rules.mjs`: a table cell or a list item that shows two buttons or links in the form of a word (`btn` without `btn-icon`) at once fails; the branches `@else`, `@case`, `@default` count apart; a file allow-list for Q-UI-641 (chosen) | A text check of the templates, as the icon rule of Q-UI-560 | Catches the two-words case that started W-18, cheaply, and found the saved views' three words | A menu of one entry is not caught: counting menu entries across `@if` blocks is not a text search |
+| (a) `row-actions-rule.mjs` in `check-rules.mjs`: a table cell or a list item that shows two buttons or links in the form of a word (`btn` without `btn-icon`) at once fails; the branches `@else`, `@case`, `@default` count apart; a file allow-list for Q-UI-641 (chosen) | A text check of the templates, as the icon rule of Q-UI-560 | Catches the two-words case, cheaply, and found the saved views' three words | A menu of one entry is not caught: counting menu entries across `@if` blocks is not a text search |
 | (b) No check | The rule in the style guide only | Nothing to maintain | The next list with two words lands unseen |
 
 **Choice:** (a). **Rationale:** it costs one small file like the rules beside it and holds the half of the rule a text search can
@@ -28359,7 +28284,7 @@ hold. The development agent revisits the menu-of-one case if it comes back.
 
 ### Q-UI-650 · Jobs and Backups are tabs of System status
 
-Status: **Decided by the owner, 2026-11-18** (W-19, "Option A" from three).
+Status: **Decided by the owner, 2026-11-18** ("Option A" from three).
 
 Context: `/admin/system/jobs` and `/admin/system/backups` were reached only through two text links at the end of the long status
 screen (the jobs also from a card of the dashboard and from two repository screens), and the side bar kept **System status** marked
@@ -28430,7 +28355,7 @@ revisits (b) if administrators look for the jobs at the card.
 ### Q-UI-654 · The dashboard shows the state of the backup
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-Added to W-19 for the owner to object.
+
 
 Context: the dashboard said nothing of the backup; a backup that never ran or stopped running was seen only on the Backups tab, two
 clicks from the first screen of the admin area.
@@ -28451,7 +28376,7 @@ the dashboard has it. The development agent revisits (b) if the owner wants the 
 
 ### Q-UI-660 · Recently opened is a folding group of Your work with the last five repositories
 
-Status: **Decided by the owner, 2026-11-18** (W-20, "Option A passt für mich", from the three options below).
+Status: **Decided by the owner, 2026-11-18** ("Option A passt für mich", from the three options below).
 
 Context: the start page showed **Recently opened** above the projects: the newest five repositories of the search's store, each
 with its client address in a field, a copy button and **Set up client** (Q-UI-311, Q-UI-517). The owner, at the start page as the
@@ -28518,15 +28443,14 @@ in the measurements of the main area.
 **Applied in the spec:** R-UI-167, R-UI-096 (Q-UI-406 holds). Code: [recent-repositories.ts](../../web/src/app/core/recent-repositories.ts),
 [app.ts](../../web/src/app/app.ts).
 
-**Revisited by [Q-UI-769](#q-ui-769--a-repository-that-is-gone-is-removed-from-the-browsers-store-by-the-screen-that-learns-it)**
-(W-20): what stood against (a) is closed for a repository the person deletes or moves, and for one whose own page is not found; the
+**Revisited by [Q-UI-769](#q-ui-769--a-repository-that-is-gone-is-removed-from-the-browsers-store-by-the-screen-that-learns-it)**: what stood against (a) is closed for a repository the person deletes or moves, and for one whose own page is not found; the
 one request per session stays.
 
 ### Q-UI-769 · A repository that is gone is removed from the browser's store by the screen that learns it
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the gap Q-UI-662 (a) left, from the plan (W-20): a repository deleted during a session stayed in **Recently opened** until
+Context: the gap Q-UI-662 (a) left, from the plan: a repository deleted during a session stayed in **Recently opened** until
 the next sign-in or change of permissions, and its entry led to "not found". The group asks the server once per session
 (Q-UI-662), and that stays: no request per navigation. The same store feeds the search field's frequently visited repositories
 (R-UI-096), which showed the deleted repository as long. The content page recorded a visit as soon as it had its address, before
@@ -28561,7 +28485,7 @@ when the session asked, and that exists again later, stays out of the group unti
 ### Q-UI-663 · A side bar is a list of titled blocks
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows the
-owner's correction of W-17 (Q-UI-620).
+owner's correction (Q-UI-620).
 
 Context: an area of `NAV_AREAS` ([navigation.ts](../../web/src/app/core/navigation.ts)) had one `label`, rendered as the one
 `<p class="context-title">` above the navigation and naming its list. The owner wants **Security audit** as a second context title
@@ -28584,7 +28508,7 @@ drawn. The development agent revisits it if a project's side bar needs a second 
 ### Q-UI-664 · The repository's header leads to Set up client and holds no address
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
-the owner's rule of W-20: an address field outside Set up client is pointless.
+the owner's rule: an address field outside Set up client is pointless.
 
 Context: the header of a repository's page showed the client address in a field with **Set up client** beside it on one line
 (Q-UI-517), and below 36 rem a flow of its own (Q-UI-554). The settings page showed the address as a fact, in **Details** and in the
@@ -28608,8 +28532,7 @@ repository's page.
 
 ### Q-UI-680 · A list stacks where its columns at their least widths do not fit, measured by the table itself
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
-the plan's words for W-5: "the threshold follows the table's columns".
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: every data table stacked its rows below 49 rem of its frame (Q-UI-306, Q-UI-330), and the administrator's token list below
 65 rem (`stackWide`, Q-UI-332). At 1,024 px with the side bar open a list has about 44 rem, so every list of the app stood as
@@ -28638,8 +28561,7 @@ rows).
 
 ### Q-UI-681 · A stacked row puts its cells side by side
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
-the plan's words for W-5: "the stacked form is denser than a line per cell". **Superseded by
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded by
 [Q-UI-1050](#q-ui-1050--a-stacked-row-is-a-grid-of-names-and-values-one-field-a-line)**: side by side, a field stood at another place
 in every block.
 
@@ -28658,12 +28580,12 @@ is used to compare rows.
 ### Q-UI-682 · The render run measures the layout in the page, and a finding fails the screen
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
-the owner's W-5: "Can you not see something like this yourself?"
+the owner: "Can you not see something like this yourself?"
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Each picture's page is measured once by a script of rules (an icon apart from its label, a short thing in two lines, a row off its line, a cut text with room, sideways scroll, a stacked table that fits); a finding fails the screen with its element, its text, the width and the scheme; a finding that is right is allowed by a written reason beside the checks (chosen) | `layoutFindings` in [layout.ts](../../web/e2e/renders/layout.ts), one `page.evaluate` per state, in the light scheme | Exact and cheap; the same rules as the style guide's, each with its check; the run stays green only where the pictures pass them | Only what a rule names is found |
-| (b) Compare each picture with an approved one | Pixel diff | Finds any change | Every intended change is a diff; the defects of W-3 were in approved pictures |
+| (b) Compare each picture with an approved one | Pixel diff | Finds any change | Every intended change is a diff; a defect was in an approved picture |
 | (c) The development agent looks harder | No tool | Nothing to build | The defects were looked at and passed |
 
 **Choice:** (a). The checks and their blind spots are listed in [web-ui.md](../developer/web-ui.md#renders-of-every-screen); each
@@ -28679,13 +28601,13 @@ the one it looks at. The development agent revisits a check whose allowed list g
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the render's check `clipped` found the address on Set up client cut after 70 characters with 500 px free beside it
-(`setup-deb`, `setup-long-key` at 1,440 px: the seed's addresses of 89 and 96 characters). Since W-20 that header is the one place
+(`setup-deb`, `setup-long-key` at 1,440 px: the seed's addresses of 89 and 96 characters). That header is the one place
 the address stands in a field. An install command of one line is already as wide as its text up to the panel (Q-UI-455).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The field is as wide as its address with its button, at least `--quader-address-measure` and at most its line, measured in characters of the field's font as the command field is (chosen) | `--quader-address-chars` on the field | A long address is read whole where there is room; fields of one stack keep one width while their addresses are shorter than the measure | A stack with one long address has one wider field |
-| (b) Keep the measure as the cap | Q-UI-301 | Every field one width | The address cut beside empty room, which the owner objected to in W-5's kind |
+| (b) Keep the measure as the cap | Q-UI-301 | Every field one width | The address cut beside empty room, which the owner objected to |
 | (c) The field always fills its line | No measure | Simple | A short address in a field far wider than it (R-UI-085) |
 
 **Choice:** (a). **Rationale:** the address is the page's subject on Set up client; a field cut while its line has room is the
@@ -28718,7 +28640,7 @@ revisits (c) if the renders are to show the 429 of an anonymous visitor.
 
 ### Q-UI-710 · An ended session at load goes to the sign-in screen with a notice, also while there is public content
 
-Status: **Decided by the owner on 2026-11-19** ("Option A", W-21: the sign-in screen with the notice that the session has ended,
+Status: **Decided by the owner on 2026-11-19** ("Option A": the sign-in screen with the notice that the session has ended,
 from three: that screen, on as a visitor without a word, the server counting a dead cookie as no credential). How the UI tells the
 case apart is **decided by the development agent** — selected from the options below; it stands until the owner objects.
 
@@ -28796,7 +28718,7 @@ still there when the person chooses "Continue without signing in" on that screen
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The dialog's flag (`SessionStore.ended`) marks the end as told; the next load that meets `session_expired` is `anonymous`, and the flag is consumed (chosen) | One condition in the store | One landing on the sign-in screen, as on the load path; nothing new on the server | A rule that depends on what the tab has shown |
-| (b) The dialog calls `whoami` to clear the cookie | The cookie goes at once | No second landing | A second way of clearing in the UI, a request from a dialog, and the window of H-1004 once more |
+| (b) The dialog calls `whoami` to clear the cookie | The cookie goes at once | No second landing | A second way of clearing in the UI, a request from a dialog, and a window in which it ends a sign-in of another tab |
 | (c) Accept the second landing | No change | Simplest | The person has read the notice twice and pressed "Continue without signing in" twice |
 
 **Choice:** (a). "Not now" keeps the page as it is (R-UI-004): the guard does not run on a navigation inside the application,
@@ -28804,8 +28726,8 @@ and the next load of a page in the browser meets the cookie at `whoami`, which i
 second mechanism clears the cookie. **Rationale:** the condition is the fact the dialog created; the load path covers the rest.
 The development agent records no revisit condition.
 
-**Revised on 2026-12-15 by the development agent** with Q-AUTH-410: a `whoami` clears the cookie only when it asks to
-(`forgetEnded=true`). The flag of option (a) now also makes the next load ask, since the dialog has told the person; the dialog itself
+By Q-AUTH-410 a `whoami` clears the cookie only when it asks to
+(`forgetEnded=true`). The flag of option (a) also makes the next load ask, since the dialog has told the person; the dialog itself
 still sends nothing, and the load's `whoami` keeps a sign-in another tab has completed meanwhile, because it finds that session live.
 
 **Applied in the spec:** R-UI-004. Code: [session-store.ts](../../web/src/app/core/session-store.ts) (`doLoad`, `markEnded`).
@@ -28814,7 +28736,7 @@ Tests: [auth-guard.spec.ts](../../web/src/app/core/auth-guard.spec.ts), [session
 ### Q-UI-720 · A control is centred on the line by margins of half the difference, read from the line's height
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
-the owner's W-23 of 2026-11-19 ("ein für alle mal absichern").
+the owner's word of 2026-11-19 ("ein für alle mal absichern").
 
 Context: the first full run with the checks of Q-UI-721 (331 screens, 2,876 findings) grouped into seven causes of defects: an
 icon of a line of text placed by `vertical-align: middle` or at a top-aligned row's top (1,482: a visibility level's icon, a
@@ -28849,7 +28771,7 @@ and the screens of each cause. Tests: [layout-checks.spec.ts](../../web/e2e/rend
 ### Q-UI-721 · A control's text is the nearest text of its row, found through the boxes that lay out the row
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows
-the owner's W-23 of 2026-11-19: "Kannst du das bitte einmal für das gesamte Frontend überprüfen und ein für alle mal absichern".
+the owner, 2026-11-19: "Kannst du das bitte einmal für das gesamte Frontend überprüfen und ein für alle mal absichern".
 
 Context: `icon-apart` looked for an icon's label among the icon's own siblings, so the glyph inside the button that opens a row
 was compared with nothing (its only sibling was itself), and the button with nothing either: the name beside it was the sibling of
@@ -28932,7 +28854,7 @@ owner's decision on the renders in CI.
 ### Q-UI-724 · The exceptions are layouts, not places: above or below, a field under its label, a picture, a mark after its text, a framed box, a word that wraps
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner
-asked for few exceptions, stated exactly (W-23).
+asked for few exceptions, stated exactly.
 
 Context: the first full run with the checks of Q-UI-721 named 2,876 findings; 479 of them were layouts the style guide asks for,
 not defects: a copy button beside a code block or Add and Remove beside a list box (346; the control stands at the box's frame),
@@ -28950,10 +28872,10 @@ row of controls fits; an icon, a mark, a check box or a copy button that a wrapp
 without an entry for these checks. The development agent revisits the picture exception if a 32 px button is ever drawn as a
 picture, and the framed box if a control beside a box is found off it by eye.
 
-**Amended on 2026-11-29** (the Bastion's name of two lines, Q-UI-1617): a seventh layout. A unit in a grid's cell with another cell
+A seventh layout (the Bastion's name of two lines, Q-UI-1617): a unit in a grid's cell with another cell
 between it and the text is laid out apart from it on purpose, and the search stops: the top bar's actions at its end are centred on the
 bar, not on the first line of the name at its start, which for "Bastion" over "by Quader" is 7 px above the bar's middle. A cell next to
-the unit's is its text as before.
+the unit's is its text.
 
 **Applied in the spec:** R-UI-175. Code: [layout.ts](../../web/e2e/renders/layout.ts). Tests:
 [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) (the exceptions' fixtures).
@@ -29396,7 +29318,7 @@ switch is a member of the remote section and concerns the upstream.
 ### Q-UI-767 · The platforms of an OCI remote stand in its format settings, for both modes
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That the list
-stands in the advanced settings with `linux/amd64, linux/arm64` as the value in the field is the owner's (2026-11-19, W-25).
+stands in the advanced settings with `linux/amd64, linux/arm64` as the value in the field is the owner's (2026-11-19).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -29417,14 +29339,14 @@ Status: **Decided by the development agent** — selected from the options below
 **Choice:** (a). **Applied in the spec:** R-UI-082, R-UI-083; the manual ([repositories.md](../manual/administer/repositories.md),
 [container-images.md](../manual/formats/container-images.md)) names Docker Hub's counting.
 
-*Revised on 2026-12-04 (#102b, usage-and-limits.md R-LIM-037, Q-LIM-315):* the download is the system's, so the hint says that it starts while the
+The download is the system's ([usage-and-limits.md](usage-and-limits.md) R-LIM-037, Q-LIM-315), so the hint says that it starts while the
 client is within its limits and does not count against the client's limits.
 
 ### Q-UI-240 · An Ansible package has a Documentation tab and a Contents tab; the README tab is its first page
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: task T-19. The owner's galaxy_ng shows, per collection version: Install (description, license, install command, download, requires Ansible), Documentation (search and tree), Contents, Import log, Dependencies, Distributions, and the links Docs site, Website, Issue tracker, Repo. Quader's package page (R-UI-007) already has an install panel, a Metadata tab (authors, license, `requires_ansible`, dependencies, links), Files, Repositories and All versions.
+Context: the owner's galaxy_ng shows, per collection version: Install (description, license, install command, download, requires Ansible), Documentation (search and tree), Contents, Import log, Dependencies, Distributions, and the links Docs site, Website, Issue tracker, Repo. Quader's package page (R-UI-007) already has an install panel, a Metadata tab (authors, license, `requires_ansible`, dependencies, links), Files, Repositories and All versions.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -29501,10 +29423,10 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `metadata.docs` is absent for a caller who may not read the wiki; the Documentation and Contents tabs are then not shown and no request for them is made; a 404 from an operation removes the tab and says nothing (chosen) | R-ANS-037 | Existence is not revealed (R-API-029); the UI needs no knowledge of T-18's levels | A person who is allowed to read artifacts but not the wiki is not told why the tab is missing |
+| (a) `metadata.docs` is absent for a caller who may not read the wiki; the Documentation and Contents tabs are then not shown and no request for them is made; a 404 from an operation removes the tab and says nothing (chosen) | R-ANS-037 | Existence is not revealed (R-API-029); the UI needs no knowledge of the levels | A person who is allowed to read artifacts but not the wiki is not told why the tab is missing |
 | (b) Show the tab with "You may not read this wiki" | Explicit | Honest to the viewer | Reveals that documentation exists to a caller who may not know it does |
 
-**Choice:** (a). **Rationale:** the seam is one function on the server (R-ANS-037); the client asks nothing about levels. T-18 may decide to show a notice (then this decision is revisited with its model). The README tab of other
+**Choice:** (a). **Rationale:** the seam is one function on the server (R-ANS-037); the client asks nothing about levels. A later decision may show a notice. The README tab of other
 formats is unaffected.
 
 **Applied in the spec:** [R-ANS-037](formats/ansible.md#r-ans-037--the-documentation-is-wiki-content-which-routes-documents-and-fields-the-wiki-check-gates), R-UI-007.
@@ -29663,8 +29585,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a). **Rationale:** R-UI-063 asks for a link "when the installation holds it". Revisit if a collection has dozens of dependencies.
 
-*Revised on 2026-12-03 by the development agent ([formats/debian.md](formats/debian.md) R-DEB-038):* a lookup found the package in any
-repository the reader may read, so a name linked where the client would not find it. The lookups are one read of the package list by
+A lookup in any repository the reader may read would link a name where the client does not find it
+([formats/debian.md](formats/debian.md) R-DEB-038). The lookups are one read of the package list by
 `name` and by the repositories that hold the version (R-API-029, R-UI-221), in every format whose dependencies link.
 
 **Applied in the spec:** R-UI-063.
@@ -29705,7 +29627,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `x-quader-part: wiki` on the three operations, read into `Operation.Part` by the document validator (the analogue of `x-quader-maintenance`, Q-API-246); where T-18's check runs before the handler it reads this marker, and the handler's call is the second layer (chosen) | R-ANS-037 | One declarative place; the generated document and a test can list every wiki operation | The name is a placeholder until R-AUTHZ-034 fixes its own marker; the development agent aligns them when the two plans merge |
+| (a) `x-quader-part: wiki` on the three operations, read into `Operation.Part` by the document validator (the analogue of `x-quader-maintenance`, Q-API-246); where the check of the level runs before the handler it reads this marker, and the handler's call is the second layer (chosen) | R-ANS-037 | One declarative place; the generated document and a test can list every wiki operation | The name is a placeholder until R-AUTHZ-034 fixes its own marker; the development agent aligns them when the two plans merge |
 | (b) Only the call in the handler | No marker | Nothing to align | A test cannot list the wiki operations from the document; the gate is invisible in the API description |
 | (c) A path convention (`/wiki/` in the path) | Visible in the URL | Obvious | The operations sit under the generic package path (Q-ANS-63) |
 
@@ -29798,7 +29720,7 @@ same rule.
 
 ### Q-UI-800 · Set up client takes variant A: snippets are windows, the page has pictures and less text
 
-Status: **Decided by the owner on 2026-11-20** (W-27).
+Status: **Decided by the owner on 2026-11-20**.
 
 Context: the owner on today's page: "Das hier ist so trist. Beim drauf schauen auf diese Anleitung hat man überhaupt keine Lust das
 mitzumachen. ... Zu viel Schrift." The page's own controls and text stay in the app's palette; "Bilder haben keine Einschränkungen
@@ -29993,8 +29915,8 @@ with it. The development agent would revisit the switch if the style guide's che
 
 **Applied in the spec:** R-UI-187; [ui-style-guide.md](../developer/ui-style-guide.md) gains the switch when it is built.
 
-*Amended by [Q-UI-2271](#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack) (the owner, 2026-12-17):
-where the table would stack, each registry is a card, as many side by side as fit; the table stays where its columns fit.*
+Where the table would stack, each registry is a card, as many side by side as fit; the table stays where its columns fit
+([Q-UI-2271](#q-ui-2271--upstream-registries-stand-side-by-side-as-cards-where-the-table-would-stack), the owner, 2026-12-17).
 
 ### Q-UI-831 · The address, the archive keys and the account are on the registry's own page
 
@@ -30793,16 +30715,16 @@ is never a step of the creation flow. A NuGet, Debian or generic repository neve
 | (b) A line in **Access details** | | One section fewer | Access details are about who reads, this is about how bytes leave |
 | (c) On every repository | | One form for all | A switch that does nothing on half the formats |
 
-**Choice:** (a). **Applied in the spec:** R-UI-201, R-UI-087. *Where the section stands was changed on 2026-11-23 by
-[Q-UI-956](#q-ui-956--the-repositorys-section-stands-on-every-repository-disabled-with-its-reason-where-it-cannot-act); the closed
-section and its place outside the creation flow stay.*
+**Choice:** (a). **Applied in the spec:** R-UI-201, R-UI-087. Where the section stands is
+[Q-UI-956](#q-ui-956--the-repositorys-section-stands-on-every-repository-disabled-with-its-reason-where-it-cannot-act); the closed section and
+its place outside the creation flow are this decision's.
 
 ### Q-UI-956 · The repository's section stands on every repository, disabled with its reason where it cannot act
 
 Status: **Decided by the development agent** (package 3 of the signed links) — selected from the options below; the owner reviews it.
-It changes Q-UI-955's place of the section. *Changed on 2026-11-23 by the development agent after looking at the renders: the checkbox is
-no longer disabled while the installation's switch is off, so that a project Owner opts a repository out before an administrator switches
-links on; the reason of a format names what is true, that not every client of it checks.*
+It changes Q-UI-955's place of the section. The checkbox stays enabled while the installation's switch is off, so that a project Owner
+opts a repository out before an administrator switches links on; the reason of a format names what is true, that not every client of it
+checks.
 
 Context: Q-UI-955 showed the section only on a format with a declaring route. Since then npm's declaration was turned back (Q-STOR-354): an
 npm repository, which had the section, lost it without a word, and its Owner who looks for why npm's downloads never go by link finds
@@ -30836,8 +30758,8 @@ status names the formats; Q-LIM-99 asked for one sentence about speed limits bes
 
 **Choice:** (a). The labels name their unit ("Minimum size in MiB", "Link valid for, in seconds"), as R-UI-088 asks of a label.
 **Applied in the spec:** R-UI-200; code: [download-links-section.html](../../web/src/app/features/settings/storage/download-links-section.html).
-*Amended on 2026-11-27 by [Q-UI-1628](#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status):* the switch's note and the speed limits' sentence are its help behind the
-info sign; the bytes the switch gives away stay one visible line.
+The switch's note and the speed limits' sentence are its help behind the info sign; the bytes the switch gives away stay one visible
+line ([Q-UI-1628](#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status)).
 
 ### Q-UI-958 · An encrypted connection has its address and its test link for a Bastion, and says what it serves today
 
@@ -30860,12 +30782,11 @@ installation streams its files. The Bastions screen links here where a connectio
 | (c) Nothing until package 4 | | | R-STOR-096 and R-BAS-078 stay unbuilt; the Bastions screen's link leads to a page that cannot test an encrypted connection |
 
 **Choice:** (a). The other reasons of an encrypted connection (`not_https`, `quader_host`, `link_check_failed`) are about clients' links,
-which it never serves, so they are not shown under its field; an address a save or a test refuses still shows its error there. When
-package 4 lands, the field's last sentence ("For now a Bastion gets the files of an encrypted connection through the main installation.")
-goes. **Applied in the spec:** R-UI-200 (changed); code: `connections` and `fieldReasons` of
+which it never serves, so they are not shown under its field; an address a save or a test refuses still shows its error there. **Applied
+in the spec:** R-UI-200; code: `connections` and `fieldReasons` of
 [download-links-section.ts](../../web/src/app/features/settings/storage/download-links-section.ts), [download-links-section.html](../../web/src/app/features/settings/storage/download-links-section.html).
-*Amended on 2026-11-23 by [Q-UI-990](#q-ui-990--with-the-data-keys-handed-an-encrypted-connections-field-says-how-a-bastion-reads-it-and-why-it-cannot)*,
-when package 4 landed: the field says how a Bastion reads such a connection, and why a Bastion cannot stands under it.
+The field says how a Bastion reads such a connection, and why a Bastion cannot stands under it
+([Q-UI-990](#q-ui-990--with-the-data-keys-handed-an-encrypted-connections-field-says-how-a-bastion-reads-it-and-why-it-cannot)).
 
 ### Q-UI-959 · A Bastion card's tables keep one form at the wide and the middle width; what most rows share stands under the row's name
 
@@ -30889,12 +30810,12 @@ the next card, with a shorter URL, kept its table and broke its dates onto two l
 
 **Choice:** (a). The least widths: **Replica** 16 rem (a pod name of 31 characters stays on one line), **Time** 7.5 rem, **Reported base
 URL** 10 rem; **Token** 9 rem, **Expires** 11 rem (its mark **Expires in 29 days** included), **Last used** 7.5 rem. **Applied in the
-spec:** [bastion.md](bastion.md) R-BAS-007 (amended); code: `contactColumns`, `tokenColumns` and `breakParts` of
-[bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts). *Amended on 2026-11-27 by
+spec:** [bastion.md](bastion.md) R-BAS-007; code: `contactColumns`, `tokenColumns` and `breakParts` of
+[bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts). By
 [Q-UI-1622](#q-ui-1622--a-bastions-replicas-are-one-line-it-warns-when-the-bastion-is-silent-or-its-replicas-disagree) and
-[Q-UI-1623](#q-ui-1623--a-bastions-tokens-are-one-line-the-mark-says-expires-soon-without-a-number):* the tables stand in the closed
-sections **Replicas** and **Tokens**; the column **Time** is **Last contact**; under a replica's name stand its address and "Version
-0.42.0" (the interface version, which every recorded contact shares, is gone); the mark is **Expires soon**, without a number, and
+[Q-UI-1623](#q-ui-1623--a-bastions-tokens-are-one-line-the-mark-says-expires-soon-without-a-number) the tables stand in the closed
+sections **Replicas** and **Tokens**; the column **Time** is **Last contact**; under a replica's name stand its address and "Version 0.42.0";
+the mark is **Expires soon**, without a number, and
 **Expires** is 8 rem (inside a section's indent the tokens' table stacked at 1,024 px with 11).
 
 ### Q-UI-960 · Who may only read a card's switch reads it as the settings pages say a switch to an auditor
@@ -30916,8 +30837,8 @@ table's cell under its column **State** (the upstream registries, the trust anch
 
 **Choice:** (a). **Applied in the spec:** [bastion.md](bastion.md) R-BAS-071 (as built); the style guide's switch
 ([ui-style-guide.md](../developer/ui-style-guide.md#forms)); code: [bastion-handover.ts](../../web/src/app/features/bastions/bastion-handover.ts).
-*Amended on 2026-11-27 by [Q-UI-1621](#q-ui-1621--a-bastions-main-settings-are-rows-of-name-and-control-a-reader-reads-the-word):* in a
-setting row the name stands beside the value, so a reader reads the word alone (**On**, **Off**); the sentence stays for a switch
+In a
+setting row ([Q-UI-1621](#q-ui-1621--a-bastions-main-settings-are-rows-of-name-and-control-a-reader-reads-the-word)) the name stands beside the value, so a reader reads the word alone (**On**, **Off**); the sentence stays for a switch
 outside a row.
 
 ### Q-UI-990 · With the data keys handed, an encrypted connection's field says how a Bastion reads it and why it cannot
@@ -31040,11 +30961,10 @@ the word as the first line, in the status's colour, with the detail under it, as
 the render's check found it. The dashboard's list tells the two kinds of "could not be checked" apart, because its filter does: **Not
 checkable** (`unscannable`) and **Scan failed** (`failed`). A version's **Files** tab has the column **Malware scan** while the answer
 carries the member, so a version of an installation without the scanning has none. In German a release is "zum Download freigeben",
-its noun "Freigabe", withdrawing it "zurückziehen", a find "Malware-Befund", as the glossary has them (*amended on 2026-12-05*: it was
-"zum Download zulassen" and "Zulassung" while the glossary kept "freigeben" for exposure; the signature gate's screens said "freigeben",
-the owner approved D12 with it, and the development agent made it every gate's word). *Amended on 2026-11-27 (W-36 P4):* the lists and the Files tab show one word per state, **Checked**, **Malware**, **Not checkable**,
+its noun "Freigabe", withdrawing it "zurückziehen", a find "Malware-Befund", as the glossary has them, the word of every gate. The lists
+and the Files tab show one word per state, **Checked**, **Malware**, **Not checkable**,
 **Unchecked**, **Released**, with the glyphs of [Q-UI-1511](#q-ui-1511--the-tone-and-the-glyph-of-checked-say-how-current-the-check-is) and
-the details on demand ([Q-UI-1510](#q-ui-1510--one-word-per-state-checked-malware-not-checkable-unchecked-released)); **Checking** is gone. **Applied in the spec:** [malware-scanning.md](malware-scanning.md) R-MAL-024, R-MAL-025. Code:
+the details on demand ([Q-UI-1510](#q-ui-1510--one-word-per-state-checked-malware-not-checkable-unchecked-released)). **Applied in the spec:** [malware-scanning.md](malware-scanning.md) R-MAL-024, R-MAL-025. Code:
 [malware-status.ts](../../web/src/app/shared/malware/malware-status.ts), [malware-words.ts](../../web/src/app/shared/malware/malware-words.ts).
 
 ### Q-UI-877 · A find is named by its first file, and its row's one action is Release or Withdraw release
@@ -31286,8 +31206,8 @@ CLAUDE.md "simple by default, details on demand" to the client certificates of t
 | (c) Nothing on the page; the manual only | — | Least | An administrator who chooses Internal does not learn that a certificate would do |
 
 **Choice:** (a). **Applied in the spec:** R-UI-188; [formats/clamav.md](formats/clamav.md) R-CLAMAV-006.
-*Revised on 2026-12-03:* the addresses of the endpoints that admit certificates are no longer lines of the fold with copy buttons;
-the first stands in the certificate's line behind **Authenticate**, a further one in the sentence under it (H-2191 closed).
+The first address of the endpoints that admit certificates stands in the certificate's line behind **Authenticate**, a further one in the
+sentence under it.
 
 ### Q-UI-914 · The certificate's setup is a variant of Authenticate, and the plain download a fold of its own
 
@@ -31661,7 +31581,7 @@ callers (an administrator's `content:bypass`, Q-AUTHZ-162, applies to deletes on
 
 ### Q-UI-966 · The state of the advisory data and the coverage are details; a banner only for who can act
 
-Status: **Decided by the development agent** on 2026-11-23, closing the open finding of UI-A-16 (the T-21 audit); it stands until the
+Status: **Decided by the development agent** on 2026-11-23; it stands until the
 owner objects.
 
 Context: a plain user of a project's **Vulnerabilities** read two warnings about the advisory imports (an administrator's task, whose
@@ -31672,7 +31592,7 @@ data, … not covered" (R-UI-067: the plain user's main view names no internal t
 |---|---|---|---|
 | (a) The banners for a holder of `settings:read`, who reaches the advisory sources from them; every other reader finds the same lines in a closed section **About these counts** under the counts, whose heading carries the note *Advisory data not current* while one applies; the coverage line stands in that section for everyone (chosen) | R-VULN-022, R-UI-067 | Who can act is warned; who cannot still learns, one click away, that the counts may miss findings, and sees it from the note without opening; one section for one kind of fact on every screen of the report | An administrator opens the section for the coverage |
 | (b) Nothing for a reader without `settings:read` | — | Plainest | A reader takes the counts of stale data at face value |
-| (c) The banners for everyone, as before | — | Everyone warned alike | A warning nobody reading it can act on, and the plain user's main view grows by two boxes (UI-A-16) |
+| (c) The banners for everyone, as before | — | Everyone warned alike | A warning nobody reading it can act on, and the plain user's main view grows by two boxes |
 
 **Choice:** (a). The section remembers whether the viewer opened it (Q-UI-967).
 
@@ -31734,7 +31654,7 @@ notices. The development agent would revisit (c) if the owner wants it to follow
 
 ### Q-UI-968 · The vulnerability pages take the shared page header, and the advisory names a finding's page
 
-Status: **Decided by the development agent** on 2026-11-23, closing UI-A-22 of the T-21 audit for the vulnerability pages; it stands until the
+Status: **Decided by the development agent** on 2026-11-23; it stands until the
 owner objects.
 
 Context: the report, a finding, an advisory, the advisory sources and the dashboard's views **Malware** and **Signatures** kept a
@@ -31744,14 +31664,13 @@ header of Q-UI-307.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `<quader-page-header>` on each: the report's **Advisory sources** (for `settings:read`) and **Export CSV** its default buttons; a finding named by its advisory with the summary as its sentence; an advisory by its identifier; the sources' sentence under their heading; **All findings** goes, the breadcrumb leads back (chosen) | Q-UI-307, the anatomy of a page | One header on every screen; the object in the `h1` (UI-A-22); one way back to a list | The page titles keep "Finding" and "Advisory" |
+| (a) `<quader-page-header>` on each: the report's **Advisory sources** (for `settings:read`) and **Export CSV** its default buttons; a finding named by its advisory with the summary as its sentence; an advisory by its identifier; the sources' sentence under their heading; **All findings** goes, the breadcrumb leads back (chosen) | Q-UI-307, the anatomy of a page | One header on every screen; the object in the `h1`; one way back to a list | The page titles keep "Finding" and "Advisory" |
 | (b) The shared header with **All findings** kept as a button | — | A visible way back | Two ways to the same list (the breadcrumb is one) |
 | (c) As it was | — | — | The audit's finding stays |
 
-**Choice:** (a). *Amended on 2026-11-23* (point 9 of the open finding "Seen by the builder of the screens' first round on its renders"):
-the page titles name the object too, a finding's its advisory (the route's title resolver reads the finding; its identifier where the
-read fails) and an advisory's its identifier, and the breadcrumb's last step with them; "Finding" and "Advisory" named every such tab
-alike. Code: `findingTitle`, `advisoryTitle` of [vulnerabilities.routes.ts](../../web/src/app/features/vulnerabilities/vulnerabilities.routes.ts).
+**Choice:** (a). The page titles name the object too, a finding's its advisory (the route's title resolver reads the finding; its identifier where the
+read fails) and an advisory's its identifier, and the breadcrumb's last step with
+them. Code: `findingTitle`, `advisoryTitle` of [vulnerabilities.routes.ts](../../web/src/app/features/vulnerabilities/vulnerabilities.routes.ts).
 
 **Rationale:** the style guide's anatomy of a page names the way up to a list (the breadcrumb) and the object in the heading. The
 development agent sees no case for revisiting this.
@@ -31875,7 +31794,7 @@ revisiting this.
 ### Q-UI-995 · A document shortens a long string to its start and its length and copies whole; a code block scrolls a few screens at most
 
 Status: **Decided by the development agent** on 2026-11-23, building what the development agent decided for the open finding "The layout
-checks stopped once at the admin area's Storage page" (W9); it stands until the owner objects.
+checks stopped once at the admin area's Storage page"; it stands until the owner objects.
 
 Context: a Debian remote's stored document carries the archive's keyring in its preset, one line of about 77,000 characters; the section
 **API** of its settings printed it in a code block about 602,000 px wide at 1,024 and 1,440 px. The renders' check allowed every code
@@ -32004,11 +31923,9 @@ rem, **Found**, the action).
 | (a) **File** (12 rem) with its hash, the repositories that hold it and "found 1 hour ago" under its name; **Verdict**; the action: 653 px (chosen) | Q-UI-969's rule | A table at 1,440 and 1,024 px | Where it is and when are read under the name |
 | (b) Narrower columns, the five kept | — | Every fact a column | About 730 px even at 11 rem: blocks at 1,024 px |
 
-**Choice:** (a). *Amended on 2026-11-23* (the coordinator's look at the pictures): the file and the verdict share the room beyond their least
-widths by what they hold, so a file name of 23 characters no longer breaks beside an empty verdict at 1,440 px (the verdict had preferred
-the room); the repositories and the time found stand each on a line of their own, so no separating dot starts a line. *Amended on
-2026-11-27* (batch I, the German pass of the renders): **Verdict** has 13 rem, not 14, since the German action ("Zulassung zurückziehen")
-made the list need 700 px of the 697 at 1,024 px, and it stood as blocks there in German. **Applied in the
+**Choice:** (a). The file and the verdict share the room beyond their least
+widths by what they hold, so a file name of 23 characters does not break beside an empty verdict at 1,440 px; the repositories and the time found stand each on a line of their own, so no separating dot starts a line. **Verdict** has 13 rem:
+with 14 and the German action the list needs more than the 697 px it has at 1,024 px and stands as blocks. **Applied in the
 spec:** R-MAL-025 of [malware-scanning.md](malware-scanning.md). Code:
 [malware-finds.html](../../web/src/app/features/vulnerabilities/malware-finds.html).
 
@@ -32216,7 +32133,7 @@ Elsewhere: [web-ui.md](../developer/web-ui.md#instances-one-per-builder).
 
 ### Q-UI-1614 · A claim of an idle checkout is taken over
 
-Status: **Decided by the development agent on 2026-11-27** (B-1127c) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. Amends [Q-UI-1044](#q-ui-1044--an-instance-of-the-ui-development-profile-is-claimed-not-chosen).
 
 Context: under Q-UI-1044 a claim ends with `make ui-dev-down PURGE=1` or when its checkout is removed. A builder's agent that ends
@@ -32280,7 +32197,7 @@ Status: **Decided by the development agent on 2026-11-24** — selected from the
 
 Context: the backend of the UI development profile (`deploy/ui-dev`) sent nine requests to `tuf-repo-cdn.sigstore.dev` at every start:
 the task `signature-trust-root` refreshes the public Sigstore root (R-SIG-017), verified from the TUF root the release embeds. The render
-seed reaches no public registry since W13; this was the last request of the profile to the internet. What the section **Public Sigstore
+seed reaches no public registry, so this was the last request of the profile to the internet. What the section **Public Sigstore
 root** of Settings › Signatures showed depended on it: the CDN's version when it was newer than the release's snapshot, the snapshot
 otherwise, a failure without a network.
 
@@ -32375,9 +32292,9 @@ Continues the reading of 2026-11-23 ([web-ui.md](../developer/web-ui.md#renders-
 `overlay-out`, `cut` and `separator-start` hold what this decision left to the eye of absolutely placed elements, CSS-drawn
 separators and clipped lines.
 
-Context: two lists of the plan named what the layout checks of the renders do not see. The builder of W-23: a control beside a framed
-box, absolutely placed elements and text drawn by CSS, the states the set does not render, an offset of 1 px or less. The builder of
-W-5: a wrapping column cramped beside a roomy neighbour ("3 findings · / 0 fixable" at 1,024 px), a text cut at the start of a wrapped
+Context: two lists of the plan named what the layout checks of the renders do not see. One: a control beside a framed
+box, absolutely placed elements and text drawn by CSS, the states the set does not render, an offset of 1 px or less. The other: a
+wrapping column cramped beside a roomy neighbour ("3 findings · / 0 fixable" at 1,024 px), a text cut at the start of a wrapped
 line, a stacked label off its control, two words for one thing across screens. The question is which of them a check of
 [layout.ts](../../web/e2e/renders/layout.ts) can hold, measured in the page of every picture; the states and the words are not
 layout, and the reading of 2026-11-23 set the rule that a check comes with the fixture of a defect that was seen.
@@ -32386,15 +32303,15 @@ layout, and the reading of 2026-11-23 set the rule that a check comes with the f
 |---|---|---|
 | An offset of 1 px or less | It is held: R-UI-175's threshold is "within 1 px", and the fixtures hold it from both sides (1.5 px fails, 0.5 px passes) | Not a blind spot; nothing to build |
 | A control beside a framed box (a code block, a list of members) | Yes: its rule of Q-UI-724, that the control stands on the box, is a measurement of the control's top against the box's top edge | Not built: no such defect has been seen on a render, and the exception exists because measuring it against the text inside the box found false defects; a check `on-box` comes with the fixture of the first seen one |
-| A wrapping column cramped beside a roomy neighbour | Yes: in a table that stands as a table, a short text (a summary, a count with its unit) in two or more lines whose one-line width the table could give it from a column that is wider than its widest content in every row; the measurement is the one `stacked-fits` already makes (the table's columns at their least widths, undone in the same task) | **Built, with the fixture of W-5's row** (`3 findings · / 0 fixable` beside a column of fixed width): a defect of this shape was seen. Not built by the package that decided it, since a new check lands with a run of the whole render set and the repair of every screen it then finds; built on 2026-11-24 (below) |
+| A wrapping column cramped beside a roomy neighbour | Yes: in a table that stands as a table, a short text (a summary, a count with its unit) in two or more lines whose one-line width the table could give it from a column that is wider than its widest content in every row; the measurement is the one `stacked-fits` already makes (the table's columns at their least widths, undone in the same task) | **Built, with the fixture of a grade's row** (`3 findings · / 0 fixable` beside a column of fixed width): a defect of this shape was seen. Not built by the package that decided it, since a new check lands with a run of the whole render set and the repair of every screen it then finds; built on 2026-11-24 (below) |
 | Absolutely placed elements (menus, tooltips, a positioned hint) | In part: their overlap with text in the flow is measurable, their place is set by their anchor by design | Not built: no defect seen; `cell-overflow` and `sideways` already leave them out on purpose |
 | Text drawn by CSS (`content` of `::before` and `::after`) | No: a pseudo-element has no node, so no range and no box can be read for it; only its string is (`getComputedStyle(el, '::before').content`) | Stays to the eye: the app draws only glyphs of icons and separators this way, which the pictures show |
 | A text cut at the start of a wrapped line; a stacked label off its control | Yes, by measuring every wrapped line's first glyph and every stacked label's distance to its control | Not built, as decided on 2026-11-23: no defect of either shape seen; `label-apart` holds the stacked facts of a row |
-| The states the set does not render (open menus, hover, most dialogs, error states) | No: a state is a screen of the set (a walk in `screens.ts`), not a check | Screens, outside this decision; W9 added the open row menus and the shared error notice |
+| The states the set does not render (open menus, hover, most dialogs, error states) | No: a state is a screen of the set (a walk in `screens.ts`), not a check | Screens, outside this decision; the open row menus and the shared error notice are screens of it |
 | Two words for one thing across screens | No: vocabulary, not layout | Stays to the eye and to the translation files' review |
 
 **Built on 2026-11-24** (the screens' package of round 3): `cramped` in [layout.ts](../../web/e2e/renders/layout.ts), with the fixture
-of W-5's row and, from the first run of the whole set, two cases it must pass: a mark laid out under its text (the cell keeps its lines
+of that row and, from the first run of the whole set, two cases it must pass: a mark laid out under its text (the cell keeps its lines
 when set on one line, so nothing wrapped) and a short value in a column of long values that wrap (an owner's path: the column is as wide
 as the list gives it, and its short values wrap at that width as its long ones do). A text counts as short up to 40 characters; the
 finding names the columns that have the room. That run found it on five screens; three are repaired in the same change: the sessions' "This
@@ -32452,7 +32369,7 @@ now" and its menu disabled …", "the sentence of a mirror without its bound say
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
 
 Context: the trend of the vulnerabilities (R-VULN-022) drew its axis numbers (0, 1,000, 2,000) as `<text>` of its SVG at 11 viewBox units.
-The drawing scales with its width, so the numbers were about 6 px high at 390 px, in Chromium, Firefox and WebKit alike (seen by W15 on
+The drawing scales with its width, so the numbers were about 6 px high at 390 px, in Chromium, Firefox and WebKit alike (seen on
 2026-11-24), and about 14 px at 1,440 px.
 
 | Option | What it means | For | Against |
@@ -32701,7 +32618,7 @@ remote repository, the tab's facts, the address of a repository without details)
 ### Q-UI-1070 · The Downloads button stands between Documentation and the theme, and counts what runs
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
-The place at the top right is the owner's (T-26, 2026-11-24, 08:20: "Ich will als Admin oben Rechts eine Downlaod Übersicht haben").
+The place at the top right is the owner's (2026-11-24, 08:20: "Ich will als Admin oben Rechts eine Downlaod Übersicht haben").
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32787,7 +32704,7 @@ strip by its width.
 |---|---|---|---|
 | (a) As GitLab: no scrollbar, a fade with a chevron at an edge beyond which tabs lie, a click on it scrolls by a page; the strip still scrolls by a swipe, Shift and the wheel, and the keyboard; the current tab and a focused tab are scrolled clear of the fades (chosen) | One directive, `quaderTabStrip`, on every strip | GitLab's look; the hint is where the tabs are; nothing moves when it appears; a phone swipes as before | A little script per strip |
 | (b) The scrollbar hidden and a fade only, drawn by the stylesheet | No script | Cheapest | No way to scroll for a mouse without a wheel; the current tab can stand beyond the edge on arrival |
-| (c) The tabs wrap to a second line | No scrolling | Everything seen | Two rows read as two strips (UI-A-12); not GitLab |
+| (c) The tabs wrap to a second line | No scrolling | Everything seen | Two rows read as two strips; not GitLab |
 | (d) The tabs that do not fit go into a menu **More** | No scrolling | Everything reachable in one place | Not GitLab; the menu's width changes with the language; a tab's place jumps between strip and menu as the window changes |
 
 **Choice:** (a). The strip's `overflow-x` stays `auto` where GitLab hides the overflow: a swipe on a phone, the 390 px case, keeps
@@ -32936,8 +32853,8 @@ renders finds the state in every language. **Rationale:** the verdict is what a 
 qualifier is a short sentence about it; a pill that never breaks keeps every list's rows on one line. The development agent revisits
 it if a verified state's words grow (a third scope), and then splits them the same way.
 
-**Amended on 2026-12-29** by [Q-SIG-8370](signatures.md#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted):
-the words after **Signed** are the reason, "signer not trusted", "signer blocked" or "expired".
+The words after **Signed** are the reason, "signer not trusted", "signer blocked" or "expired"
+([Q-SIG-8370](signatures.md#q-sig-8370--every-answer-with-the-badges-state-says-why-it-is-untrusted)).
 
 **Applied in the spec:** R-UI-171, R-SIG-035 ([signatures.md](signatures.md)). Code:
 [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts) (`note`, `words`),
@@ -33166,7 +33083,7 @@ the row. With the page as the one scroll (Q-UI-1110), an image of a hundred tags
 |---|---|---|---|
 | (a) The ten newest under their own head, and **All N tags** / **All N versions** to the package's page (chosen) | A bounded peek; the package's page lists every version with filter, sort and **Load more** (R-UI-110) | An opened row is never longer than ten rows; the whole list lives where it can be filtered and sorted; the row's own head names its columns | One click more for the eleventh version |
 | (b) **Load more** grows the page | As before, without the region | Every version in place | An opened row of a hundred tags fills the screen by itself: the owner's case |
-| (c) No opened rows | The row links to the package's page | Simplest | R-UI-052 and W-23 want the versions and their **Pull** at hand in the list |
+| (c) No opened rows | The row links to the package's page | Simplest | R-UI-052 wants the versions and their **Pull** at hand in the list |
 
 **Choice:** (a). The link stands under the ten where the row's count is more than ten, its accessible name with the item's name ("All
 103 tags: chart-render-kit"). **The tab Upstream keeps Load more** for a package opened in its row (100 at a time): an upstream version
@@ -33419,7 +33336,7 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-UI-1195 · A failed read's failure is cleared by its answer, in one form, and a rule refuses the other
 
 Status: **The rule decided by the owner** (R-UI-213, 2026-11-24: never F5; R-UI-216, 2026-11-25); **the form decided by the development
-agent** — selected from the options below; it stands until the owner objects. It closes H-1963.
+agent** — selected from the options below; it stands until the owner objects.
 
 Context: 49 failures of a resource were made by hand (`computed` of `resource().error()`, in 35 components), and 42 reads of their own
 set their failure to null at the start of the read (in 40 components). Both cleared the notice's failure when its Retry began: the notice gave way to
@@ -33441,7 +33358,7 @@ null after its answer. **Rationale:** the defect was the failure's lifetime, not
 ### Q-UI-1196 · The page's Retry reads its other failed reads with it, and a read that would show a wrong fact shows its failure
 
 Status: **The rule decided by the owner** (R-UI-216: "alle Infos die verfügbar sind"; R-UI-213); **the form decided by the development
-agent** — selected from the options below; it stands until the owner objects. It closes H-1962.
+agent** — selected from the options below; it stands until the owner objects.
 
 Context: a page's reads beside the one its notice reports (the formats, the server's address, the caller's rights, a section's list)
 were read once. Failed with the page, they stayed failed after it came back: the repository's page said "not scanned for
@@ -33644,10 +33561,10 @@ R-UI-213's fast cadence bound the rest (`slowingWhile`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Every 3 s while an image is `queued` or `scanning`, or a file's malware scan is `queued`; every minute when it waits for what the installation lacks (`no_scanner`, `no_database`) (chosen) | The state decides the cadence | A profile or an installation without scanners no longer keeps every seen version page on 40 calls a minute | A scanner that comes back shows within a minute, not 3 s |
-| (b) As before: every 3 s while anything is not checked | No change | — | H-1870 live wherever a scanner is missing, for ever |
+| (a) Every 3 s while an image is `queued` or `scanning`, or a file's malware scan is `queued`; every minute when it waits for what the installation lacks (`no_scanner`, `no_database`) (chosen) | The state decides the cadence | A profile or an installation without scanners does not keep every seen version page on 40 calls a minute | A scanner that comes back shows within a minute, not 3 s |
+| (b) Every 3 s while anything is not checked | Simple | — | 40 calls a minute wherever a scanner is missing, for ever |
 
-**Choice:** (a). What stays of H-1870 is a long queue: an image queued for an hour keeps its page on the fast reads.
+**Choice:** (a). What it leaves is a long queue: an image queued for an hour keeps its page on the fast reads.
 
 ### Q-UI-1123 · A pending file says why it waits, and one that cannot be checked now is a warning
 
@@ -33717,7 +33634,7 @@ Status: **The owner's word of 2026-11-25**, as the development agent read it and
 tags, the version first, found by any of them, the signature state as a mark on the row. His words, on the tab Images of the remote
 `upstream/docker-hub` with the image `guidedtraffic/s3-encryption-proxy` opened: "Außerdem sehe ich die Signaturen für Images neben den
 Images. Anstatt also die Images als Signiert anzuzeigen indem sie einen passenden Icon bekommen, habe ich Signatur-Tags die ein Suchen in den
-Images sehr unübersichtlich machen." It changes his word of W-7 (2026-11-18) "one row per version" (R-UI-110) for OCI: a row of an image's
+Images sehr unübersichtlich machen." It changes his word of 2026-11-18, "one row per version" (R-UI-110) for OCI: a row of an image's
 list is an image, not a tag; for every other format a row stays a version. It revises
 [Q-UI-453](#q-ui-453--pre-releases-and-distribution-tags-are-marks-in-the-row-no-switch)'s "an image's row is its tag" and R-UI-052's
 opened item that listed tags. The screens are package B of the work; the details below are the development agent's.
@@ -33763,9 +33680,8 @@ R-UI-110. Code: [image-tags.ts](../../web/src/app/views/packages/image-tags.ts),
 image's other tags…` ([package-versions-model.spec.ts](../../web/src/app/views/packages/package-versions-model.spec.ts)); rendered
 `repository-oci`, `repository-oci-signed`, `package-oci`, `package-oci-many`.
 
-**Amended on 2026-12-26** (the development agent, with `sha-<hex>` as a commit tag, [formats/oci.md](formats/oci.md) Q-OCI-356): the leading tag
-follows the same rule. It stayed on one line whatever its length, so an image whose only name is a long branch tag made its whole list stand
-as cards at 1,440 px once its commit tag no longer led. A leading tag longer than 24 characters breaks in its cell where the cell alone is
+The leading tag follows the same rule ([formats/oci.md](formats/oci.md) Q-OCI-356): on one line whatever its length, an image whose only
+name is a long branch tag would make its whole list stand as cards at 1,440 px. A leading tag longer than 24 characters breaks in its cell where the cell alone is
 narrower than it, and the column asks for 14 characters for it; a shorter one, a version above all, never breaks. At 24 characters (222 px)
 the German table needed 725 px of the 697 at 1,024 px beside the side bar and stood as cards; at 14 (129 px) it needs 633, and 693 with the
 column **Repositories** (Q-UI-2057). Where the list has more room the tag takes it. Tests: `R-UI-110 R-UI-171 a leading tag longer than 24
@@ -33774,7 +33690,7 @@ tag…` ([layout-rules.spec.ts](../../web/src/styles/layout-rules.spec.ts)); ren
 
 ### Q-UI-1151 · An opened item reads its versions again every 3 s while one it shows waits for its scan
 
-Status: **Decided by the development agent** (2026-11-25), closing H-1890 with the rows of Q-UI-1130; it stands until the
+Status: **Decided by the development agent** (2026-11-25), with the rows of Q-UI-1130; it stands until the
 owner objects.
 
 Context: the opened item read its versions and their grades again only when its row in the list above changed (R-UI-213): once the
@@ -33785,7 +33701,7 @@ on their own are `queued` and `scanning` (`checkWaits`, Q-UI-1122).
 |---|---|---|---|
 | (a) The opened item is live itself while a version it shows waits: every 3 s (`LIVE_FAST_MS`), and not at all while none waits (chosen) | `live()` with `every` null while nothing waits | The state shows within seconds; an opened item with nothing waiting costs no request of its own, as before | One request pair per 3 s per opened item while a scan waits |
 | (b) Every 30 s, waiting or not | A slow cadence always | Simple | Every opened row costs requests forever; a scan's progress shows late |
-| (c) Keep it on the row's changes | As built | No requests | H-1890 stays live |
+| (c) Keep it on the row's changes | Least code | No requests | An opened row shows an old state |
 
 **Choice:** (a). Rows that are images make the reason smaller (an image's tags have one scan), not gone: an opened item shows ten
 images whose scans run in turn. A scan that waits for what the installation lacks (no scanner, no database) does not pass on its own
@@ -33832,12 +33748,11 @@ version and downloads no browser.
 | (b) The builder's `browsers` | One line | Simplest | Text with hinting: a state could pass on the development machine and fail on the runner |
 
 **Choice:** (a). The provider is pinned exactly in `web/package.json`; `npm ls` shows one `playwright` (1.64.1, the renders'),
-deduplicated. Since 2026-12-03 a second runner file, [vitest.states.de.config.mts](../../web/vitest.states.de.config.mts), the
+deduplicated. A second runner file, [vitest.states.de.config.mts](../../web/vitest.states.de.config.mts), the
 target's configuration `de`, runs every state again in German: the German file read by Angular's own reader and loaded before the
 first spec (`loadTranslations`, [states-locale.ts](../../web/src/app/testing/states-locale.ts)), the locale `de`, the browser's
 `de-DE`. The builder inlines no translation (its option `localize` is fixed off), so the texts are loaded as `$localize` takes them at
-run time, the message the German build inlines. A German word breaks a line the English one fits, so a dialog could pass in English
-and break in German (H-1910, closed by it).
+run time, the message the German build inlines. A German word breaks a line the English one fits, so a dialog can pass in English and break in German.
 
 **Applied in the spec:** R-UI-176. Code: [vitest.states.config.mts](../../web/vitest.states.config.mts).
 
@@ -34054,7 +33969,7 @@ once…` ([remote-upstream.spec.ts](../../web/src/app/features/repositories/upst
 
 ### Q-UI-1040 · Projects and Repositories leave the admin area; the main area holds what they held
 
-Status: **Decided by the owner, 2026-11-23** (T-25, 19:30, whole: "Ich finde Projects und Repositories haben im Admin-Mneü nichts
+Status: **Decided by the owner, 2026-11-23** (19:30, whole: "Ich finde Projects und Repositories haben im Admin-Mneü nichts
 zusuchen. Sind da falsch plaziert. Ein Admin schaut nicht im Admin menü nach diesen beiden. Willst du das verteidigen oder kommt das
 weg? Wenn ja, schreibe es auf die Liste"; and at 19:34, whole: "Ich stimme ebenso deinen Ausführungen zu, so vermerken", to the
 development agent's three points of what has to move and where). Supersedes the admin area's list of projects of R-UI-041 and
@@ -34181,7 +34096,7 @@ unchanged in its words). Tests: [admin-home.spec.ts](../../web/src/app/core/admi
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Supersedes
 [Q-UI-681](#q-ui-681--a-stacked-row-puts-its-cells-side-by-side).
 
-Context: in the stacked rows of every project's repositories at 390 px (T-25's renders, 2026-11-23) **Format** stood beside
+Context: in the stacked rows of every project's repositories at 390 px (renders of 2026-11-23) **Format** stood beside
 **Project** in one block and beside **Class** in the next, as the values' widths fell: Q-UI-681 put the fields side by side, as many
 to a line as fit, so a field's place followed the widths of the values before it, and the eye found a field at another place in every
 block. Q-UI-681's reason against one field a line, 33 versions 5,136 px high at 1,024 px, was the stacking below 48 rem of every list;
@@ -34209,10 +34124,10 @@ development agent revisits (c) if a list that stacks at 1,024 px or wider grows 
 **Applied in the spec:** R-UI-174. Tests: "R-UI-174 a stacked list measures its longest column name" in
 [data-table.spec.ts](../../web/src/app/shared/ui/data-table.spec.ts), the fixtures of `stacked-place` in layout-checks.spec.ts.
 
-*Amended by [Q-UI-2310](#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side) (the owner, 2026-12-17): a block is a
+By [Q-UI-2310](#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side) (the owner, 2026-12-17) a block is a
 card beside others; the column of names is at most two fifths of a card
 ([Q-UI-2311](#q-ui-2311--a-card-is-at-least-20-rem-wide-and-its-column-of-names-at-most-two-fifths-of-it)), a check box stands at the
-card's head before the name, and `stacked-place` measures a field's place from its card's start.*
+card's head before the name, and `stacked-place` measures a field's place from its card's start.
 
 ### Q-UI-1051 · A version's file path is its download
 
@@ -34221,7 +34136,7 @@ column **Download** of [Q-UI-1002](#q-ui-1002--a-versions-files-keep-their-table
 
 Context: a version's **Files** keep their table at 1,024 px (Q-UI-969, Q-UI-1002), and with the widest signature badge, **Signed ·
 signer not trusted** (180 px; a badge does not break, R-UI-171), the columns needed about 734 px of the 712 the list has there with the
-side bar open: the file of a version a blocked signer signed stood as a block (W9's renders, 2026-11-23). In German the badge is
+side bar open: the file of a version a blocked signer signed stood as a block (renders of 2026-11-23). In German the badge is
 "Signiert · Signierer nicht vertrauenswürdig", 269 px, and the button "Herunterladen".
 
 | Option | What it means | For | Against |
@@ -34242,7 +34157,7 @@ The development agent revisits (c) if a format adds a third verdict column.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: W9's look at the German pages (2026-11-23) found "Token" with two genders: about 36 texts said "das Token", 15 "der Token",
+Context: a look at the German pages (2026-11-23) found "Token" with two genders: about 36 texts said "das Token", 15 "der Token",
 one page the one and the next page the other.
 
 | Option | What it means | For | Against |
@@ -34274,10 +34189,9 @@ SemVer, OCI's tag order (R-OCI-031), generic files without versions.
 | (b) A sort key of the format's order stored with every version | `package_versions.sort_key` written by every format at a commit and a fill | The order of versions by keyset too | A column every format must fill and keep, a migration of every stored version; OCI's tags are no version rows |
 | (c) Keep reading every row, cache the grouped list per package revision | A replica's cache | Repeated pages are cheap | The first page of every revision reads every row; a remote's tags change with every fill |
 
-**Choice:** (a). The cursor of the order of publication is `[publishedAt, version]`, of the order of versions `[version]`; both are the
-service's, unchanged for a client. **Revised on 2026-11-24** by [Q-API-429](#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row):
-option (b) is built for the order of the format's versions and the latest version of a package, after the measurement of a local package
-with 100,000 versions; the order of publication stays as chosen here. **Applied in the spec:** R-API-029. Code: `Versions`, `keysetPage`, `sortedPage` in
+**Choice:** (a). The cursor of the order of publication is `[publishedAt, version]`, of the order of versions `[version]`; both are the service's. By
+[Q-API-429](#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row) option (b) is built for the order of the format's versions and the latest version of a package, after the measurement of a local package
+with 100,000 versions; the order of publication is as chosen here. **Applied in the spec:** R-API-029. Code: `Versions`, `keysetPage`, `sortedPage` in
 [service.go](../../internal/packages/view/service.go); `PackageViewVersionPage*`, `PackageViewTagPage*`, `PackageViewHolders`,
 `PackageViewVersionNames`, `PackageViewVersions` (by package ids and versions) in [package_view.sql](../../internal/meta/postgres/queries/package_view.sql);
 migration [00113](../../internal/meta/postgres/migrations/00113_version_list_keyset.sql). Tests:
@@ -34343,9 +34257,9 @@ the writer's `versionOrder` in [hooks.go](../../internal/formathost/hooks.go); m
 ### Q-API-430 · Every version row carries its sort key
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It completes
-[Q-API-429](#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row). **Revised on 2026-12-10**
-([Q-ARCH-341](architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
-until the first stable release no read path is kept for a row an earlier release stored without its key.
+[Q-API-429](#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row). Until the first
+stable release no read path is kept for a row an earlier release stored without its key
+([Q-ARCH-341](architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)).
 
 Context: the sort key of a version is computed by its format's code (`ViewAdapter.SortKey`), never by PostgreSQL. Every writer of a version
 row is the host's package writer (`packages.Writer.InsertVersion`), which refuses a version without its key, so a row without one could
@@ -34506,8 +34420,7 @@ formats.
 ### Q-API-435 · A remote's tag entries carry whether the tag is a pre-release, and the latest tag is read by two indexes
 
 Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
-**Revised on 2026-12-09** ([Q-ARCH-341](architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
-nothing fills the rows 00126 cleared; migration 00225 deletes them ([Q-API-430](#q-api-430--every-version-row-carries-its-sort-key)).
+Nothing fills the rows 00126 cleared; migration 00225 deletes them ([Q-API-430](#q-api-430--every-version-row-carries-its-sort-key)).
 
 Context: a remote OCI repository's tags are cache entries, not version rows (R-OCI-036); PostgreSQL derives their sort key from the tag
 (`oci_tag_sort_key`, migrations 00116 and 00123), and `PackageViewLatest` took a remote image's highest tag as its candidate, which is
@@ -34636,7 +34549,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
-Context: the plan's search of Ansible collections wants it (W-30 A3); the list **Packages** has a drawer of filters, a repository's
+Context: the plan's search of Ansible collections wants it; the list **Packages** has a drawer of filters, a repository's
 package list has its filter field only.
 
 | Option | What it means | For | Against |
@@ -34724,7 +34637,7 @@ word longer than the narrowest heading's line carries a soft hyphen at a joint o
 
 Status: **Decided by the development agent on 2026-11-25** — selected from the options below; it stands until the owner objects.
 
-Context: a row of a remote's list that a mirror pass filled was not in the render set (W-24, section 12 C of the plan). Such rows
+Context: a row of a remote's list that a mirror pass filled was not in the render set (section 12 C of the plan). Such rows
 differ from a client's: many at once, a version count in the hundreds, the pass's time on every row, the size of an index stored in
 part (the two default platforms, Q-OCI-223), and 0 downloads where no client fetched (R-API-065, R-API-081). No pass runs on the render
 stack. The walk `storedMirror` already renders a mirror's settings by changing the repository's answer in the browser.
@@ -34823,7 +34736,7 @@ Corrects [Q-UI-1060](#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets
 
 Context: a reading of the layout defects found by eye from 2026-11-12 to 2026-11-25 (the owner's objections, the plan's W-items, the
 commits that repaired them) against what the checks of [layout.ts](../../web/e2e/renders/layout.ts) measure. Three of its shapes had no
-check: W-12's person-search list, 24 rem wide inside a drawer of 21 rem (2026-11-18); a part of a line of facts that wrapped inside
+check: the person search's list, 24 rem wide inside a drawer of 21 rem (2026-11-18); a part of a line of facts that wrapped inside
 itself and lost its first letters under the clip that hides each line's first dot, "ov 18, 2026" (3d3fd6618, 2026-11-19); a separating
 dot at the start of a line, "· found 1 hour ago" (4c4486c62, 2026-11-23). `sideways` measured the regions of `main` alone, and the
 render grew the window by the panel's hidden length while a dialog's height is capped at the window's and a drawer is the window's
@@ -34831,15 +34744,15 @@ height, so an overlay was measured and pictured in a window no person has. The r
 
 | Q-UI-1060 said | The record shows | Now |
 |---|---|---|
-| A control beside a framed box: no such defect seen | One was seen on 2026-11-19: the copy button joined to a field, 46 px beside a field of 32 (W-23), for which `joined` was built (10a28fbda) | Held for the address field by `joined`; the general rule `on-box` was measured over the whole render set and is not built (below) |
-| Text drawn by CSS has no node and cannot be measured | `nameBox` has measured a stacked cell's `td[data-label]::before` through a span in its place since 2026-11-19, and two defects of that shape were seen ("Ended" half a line high, Q-UI-762; "Veröffentli" / "cht", Q-UI-1068) | Measurable by the same substitution: `separator-start` measures the separators drawn by CSS so |
+| A control beside a framed box: no such defect seen | One was seen on 2026-11-19: the copy button joined to a field, 46 px beside a field of 32, for which `joined` was built (10a28fbda) | Held for the address field by `joined`; the general rule `on-box` was measured over the whole render set and is not built (below) |
+| Text drawn by CSS has no node and cannot be measured | `nameBox` has measured a stacked cell's `td[data-label]::before` through a span in its place, and two defects of that shape were seen ("Ended" half a line high, Q-UI-762; "Veröffentli" / "cht", Q-UI-1068) | Measurable by the same substitution: `separator-start` measures the separators drawn by CSS so |
 | A text cut at the start of a wrapped line: no defect seen | One was seen on 2026-11-19 ("ov 18, 2026"), a kindred separator on 2026-11-23 | The checks `cut` and `separator-start` |
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Three checks in `layoutFindings`: `overlay-out` (an overlay inside the window, its content inside the overlay), `sideways` also for a region inside a dialog, a drawer or a pane of the overlay container from 1,024 px, `cut` (a line of a text past the box of its nearest ancestor that cuts sideways) and `separator-start` (a separator drawn before its item at the start of a line), with a lint rule that keeps the separators drawn by CSS to the forms the check knows; `on-box` measured, not built (chosen) | One walk over every element's style per measured picture; a fixture per defect in three engines; `make ui-states` measures the overlays by the same function | Each shape that was seen gets the check of its fixture; the dialogs' states without the stack are held by the same checks | Every new finding on a real screen is repaired or allowed by its place |
 | (b) The overlay checks only; the cut and the separator stay to the eye | | Fewer checks | Both shapes were seen, and the look of rule 11 missed them before a person did |
-| (c) (a) and a general `on-box` check | | The framed box held too | Its first run counted 479 cases as known layouts (W-23); no second defect seen |
+| (c) (a) and a general `on-box` check | | The framed box held too | Its first run counted 479 cases as known layouts; no second defect seen |
 | (d) Q-UI-1060 as it was | | Nothing to build | Three of its reasons are contradicted by the record |
 
 **Choice:** (a). **Rationale:** the reading of 2026-11-23 set that a check follows a seen defect; all three shapes were seen, and each
@@ -34847,7 +34760,7 @@ check comes with the fixture of the defect it holds. `on-box` was measured once 
 package asked: 576 pairs of a control and a framed box in 3,478 measured pictures, 18 that the rule would flag, in three places: the copy button that stands on the top of a one-line code block in a guide and in the backups' manual run (13; 6 to 7 px above the block's middle, the form Q-UI-724 sets for a block of any length), and the Add button beside an open person-search list (5), which the search for a framed box took for one; no defect. It is built when a second defect of the shape is seen. What stays to the eye: an overlay over a control of the
 page (overlap is the overlay's design), a colour (the pale tooltip in dark), the letter of a project's mark and a code window's line
 numbers drawn by CSS (nothing seen wrong), the distribution of room between columns, and an offset of 1 px or less (R-UI-175's
-threshold). The first run of the whole English set with the checks found one shape on real screens: `separator-start` found the breadcrumb's slash at the start of its second line at 390 px (Set up client, a repository's Details), repaired by [Q-UI-1173](#q-ui-1173--a-breadcrumbs-separator-ends-the-step-before-it); `overlay-out` and `cut` found nothing, and no place is allowed by a list. The same run measured the cost: replacing each separator by its span one at a time cost two layouts each, about 4 s per picture of the downloads panel and 0.5 s of the findings, so all are replaced at once (about 60 ms and 25 ms now); the new checks cost about 16 s of the whole set on the development machine. It also found the jobs list's Result empty for a job that runs (`empty-cell`, R-UI-146, whenever a job ran at the picture's moment): it shows the dash now. Closes H-1912 of this page.
+threshold). The first run of the whole English set with the checks found one shape on real screens: `separator-start` found the breadcrumb's slash at the start of its second line at 390 px (Set up client, a repository's Details), repaired by [Q-UI-1173](#q-ui-1173--a-breadcrumbs-separator-ends-the-step-before-it); `overlay-out` and `cut` found nothing, and no place is allowed by a list. The same run measured the cost: replacing each separator by its span one at a time cost two layouts each, about 4 s per picture of the downloads panel and 0.5 s of the findings, so all are replaced at once (about 60 ms and 25 ms now); the new checks cost about 16 s of the whole set on the development machine. It also found the jobs list's Result empty for a job that runs (`empty-cell`, R-UI-146, whenever a job ran at the picture's moment): it shows the dash.
 
 **Applied in the spec:** R-UI-171 (`separator-start`), R-UI-173 (`overlay-out`, `sideways` in an overlay, `cut`). Code:
 [layout.ts](../../web/e2e/renders/layout.ts), [separator-rule.mjs](../../web/scripts/separator-rule.mjs). Tests:
@@ -34937,8 +34850,7 @@ sentence and how it stands.
 `token_service_denied` are `warn` (the upstream answers, a setting keeps it from working as meant); every other verdict is `error`.
 Green stays for a positive status only.
 
-**Applied in the spec:** R-UI-082. Code: `upstreamVerdictText` and `upstreamVerdictTone` of
-`upstream-test-words.ts` (removed by CT-2). Tests: `upstream-registry.spec.ts` (the owner's
+**Applied in the spec:** R-UI-082. Tests: `upstream-registry.spec.ts` (the owner's
 case: an accepted account at a token registry, and the same registry without one), `upstream-settings.spec.ts`.
 
 ### Q-UI-1226 · A test's result shows what it learned, in one shared component with Copy report
@@ -34974,7 +34886,7 @@ its end; **Outbound proxy** and **Source address**; for an error the **Reason** 
 details as text, never as markup, with its media type and size. **Copy report** copies the sentence, every fact, the time in the
 reader's form and in UTC, and the answer's text. A screen projects what belongs to it under the sentence (**Allow <host>**, Q-UI-346).
 
-**Applied in the spec:** R-UI-082, R-UI-216, R-UI-288. Code since CT-2: [connection-test.ts](../../web/src/app/shared/ui/connection-test.ts),
+**Applied in the spec:** R-UI-082, R-UI-216, R-UI-288. Code: [connection-test.ts](../../web/src/app/shared/ui/connection-test.ts),
 used by `upstream-settings.ts` and `upstream-registry.html`. Tests: `connection-test.spec.ts`, `upstream-registry.spec.ts` (the owner's
 case), `upstream-settings.spec.ts`; the render walk `upstream-registry-tests` in English and German.
 
@@ -35106,12 +35018,12 @@ would run a name longer than the line out of the page.
 
 **Choice:** (a). A value that carries its own places to break, a Debian key's fingerprint grouped by fours, stays inline text, so it
 breaks between its groups and its copy button follows its last line (`repository-signing-keys.ts`, then `deb-signing-keys.ts`; the render check `off-line` found the button
-beside the box's two lines at 390 px; since LO-142 the fingerprint stands whole behind the key's button,
+beside the box's two lines at 390 px; the fingerprint stands whole behind the key's button,
 [Q-UI-2173](#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)). A lint rule is not added: whether an interpolation of a template or a `$localize` placeholder is a value (a host, a
 key) or a word (a display name) cannot be told exactly from the source. The sentences converted: the credential's hosts of a remote's
 upstream and of an upstream registry's account, the hosts of **Enter the account again**, a well-known repository's key, a policy's
 name in its changes, an examined version of a delivery request, a package's name in **Allow**, and the unknown format of the creation
-form. Since 2026-11-28 the sentences the code builds mark their values too: `valueText` builds the sentence from its translation with one
+form. The sentences the code builds mark their values too: `valueText` builds the sentence from its translation with one
 slot per value (a slot may hold a phrase with values of its own, `joinValueTexts`), and `<quader-value-text>` sets each value as a `code`
 and a value with the punctuation mark after it in `with-stop`.
 
@@ -35139,17 +35051,16 @@ Q-UI-1213 is its own box (`inline-block`), and a line may break after any such b
 | (b) The value inline (`display: inline`) where it holds no hyphen or dot | No wrapper | No translation changes | Only for values known to hold neither; the rule of Q-UI-1213 would get exceptions |
 | (c) A word joiner (U+2060) before the mark | Text only | — | A browser breaks around an inline box whatever the characters beside it |
 
-**Choice:** (a), on the set-up page's two sentences that end with `QUADER_TOKEN` (`setup.cred.line-env`, `setup.token.read-ci`); since
-batch I at every other place where a marked value stands before a mark, in English or only in German; since 2026-11-28 the web lint
-holds it (`with-stop-rule.mjs`, R-UI-171), after later sentences had broken it again. A unit whose German sentence alone puts a mark
+**Choice:** (a), on the set-up page's two sentences that end with `QUADER_TOKEN` (`setup.cred.line-env`, `setup.token.read-ci`); and at
+every other place where a marked value stands before a mark, in English or only in German; the web lint holds it (`with-stop-rule.mjs`, R-UI-171). A unit whose German sentence alone puts a mark
 after the value wraps the value in the template without one, so that the German target can wrap it with its mark: a translation may use
 only the placeholders of its source.
 **Applied in the spec:** R-UI-171's paragraph of values. Code: [main.scss](../../web/src/styles/main.scss),
 [client-setup.html](../../web/src/app/features/setup/client-setup.html).
 
-*Revised on 2026-12-09:* the wrapper is the value's box (`inline-block`, the `code` inside it inline) in place of `white-space: nowrap`
-around the value's own box. A value longer than the line made its own box as wide as the line, and the mark stood after it at the line's
-end, apart from the value's last character (the credential's hosts at 390 px). A space before the value stands before the wrapper.
+The wrapper is the value's box (`inline-block`, the `code` inside it inline) in place of `white-space: nowrap`
+around the value's own box. With the latter a value longer than the line makes its own box as wide as the line, and the mark stands after
+it at the line's end, apart from the value's last character. A space before the value stands before the wrapper.
 
 ### Q-UI-1219 · A sentence that names the reader or a kind of caller is a unit of its own
 
@@ -35219,8 +35130,8 @@ Test: `R-UI-002 R-UI-080 the creation form of an unknown format is the chooser` 
 
 ### Q-UI-1216 · A list others write is read every 30 s, and a measured call is one that answered
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The gap
-H-1871 of 2026-11-25: in the measurement of an open tab ([web-ui.md](../developer/web-ui.md#what-an-open-tab-asks-of-the-server-measured))
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. In the
+measurement of an open tab ([web-ui.md](../developer/web-ui.md#what-an-open-tab-asks-of-the-server-measured))
 the audit log (every 30 s) and the security dashboard's findings (every 60 s) sent no read during 60 and 75 s of a seen tab. Traced the
 same day with marks in `live` and `PagedResource.refresh`: both lists did read at their interval and the answers arrived and replaced the
 rows; the measurement counted a call by Playwright's `requestfinished` only, and Angular's fetch backend (`withFetch()`) aborts a request
@@ -35243,8 +35154,8 @@ the spec:** R-UI-213. Code: [vulnerability-report.ts](../../web/src/app/features
 
 ### Q-UI-1217 · The overview counts a repository as the screens show its class
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The gap
-H-1980: the card **Repositories** of the admin dashboard counted `upstream/clamav` under **Local**, while every list shows it as
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The card **Repositories**
+of the admin dashboard would count `upstream/clamav` under **Local** by its class, while every list shows it as
 **System** (Q-UI-1203) and the list filtered by Local leaves it out, one repository apart. The count is the server's
 (`GET /api/v1/system/overview`, `counts.repositories.byClass`), by the document's class.
 
@@ -35603,8 +35514,8 @@ for a second sentence that helps, and it runs whatever the vulnerability scannin
 **Applied in the spec:** R-UI-091, [vulnerability-scanning.md](vulnerability-scanning.md) (the state `format_not_scanned`). Tests: the
 cases of the sentences in [grade-words.spec.ts](../../web/src/app/shared/vulnerability/grade-words.spec.ts).
 
-**Superseded in part on 2026-12-10.** Debian packages are checked ([Q-DEB-149](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release)), so Debian's row
-is gone. A Debian version none of whose suites stands for a release says the state `no_release` with a sentence of its own, by the same
+Debian packages are checked ([Q-DEB-149](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release)).
+A Debian version none of whose suites stands for a release says the state `no_release` with a sentence of its own, by the same
 rule as every state of R-UI-091: "Its suites name no release of Debian, so Debian's advisories, which name a release, are not matched.
 Published into a suite named after a release, such as bookworm or trixie-security, it is checked." (`checkSentence` of
 [grade-words.ts](../../web/src/app/shared/vulnerability/grade-words.ts)).
@@ -35738,8 +35649,7 @@ collection, `geerlingguy.php-versions` as no name at all, so the link led nowher
 ### Q-UI-1270 · A Debian package's relations are the dependency block, one line per group, its alternatives side by side
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
-W-30 (G8) asks that a Debian package's Depends read like an npm package's dependencies, in the blocks of the other formats, and that a
-later package unifies the blocks.
+Context: a Debian package's Depends should read like an npm package's dependencies, in the blocks of the other formats.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -35750,7 +35660,7 @@ later package unifies the blocks.
 **Choice:** (a). The headings are the field names as `apt show` writes them (Depends, Pre-Depends, …); German takes the verbs of APT's
 German output (`GLOSSARY.md`). A field the server could not parse stands as text under its heading. The long description stands first
 in Details under "Description": its text paragraphs wrap, its verbatim lines keep their spacing (Debian Policy 5.6.13), as text. The
-links are the read the other formats' dependencies make, at most 60 names per version: since 2026-12-03 only in the repositories that hold the
+links are the read the other formats' dependencies make, at most 60 names per version, only in the repositories that hold the
 version, a virtual one through its members, since APT would not find a package of another repository there
 ([formats/debian.md](formats/debian.md) R-DEB-038, R-UI-221). **Applied in the spec:** R-UI-111. Code:
 `debRelations`, `debLongDescription` of [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts), the Details tab
@@ -35811,7 +35721,7 @@ component would say "This README is shortened".
 
 ### Q-UI-1290 · A name of a format has a page made from what exists, in every format
 
-Status: **Decided by the owner** on 2026-11-25 (working paper W-30, d2 = b: "überall Favorit. Genau so umsetzen wie dort im Fav beschrieben").
+Status: **Decided by the owner** on 2026-11-25 ("überall Favorit. Genau so umsetzen wie dort im Fav beschrieben").
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -35846,8 +35756,9 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 **Choice:** (a). The gate is the repository's own: `repositories:read-config` or the Owner of its project, and the endpoint's exposure.
 **Applied in the spec:** R-UI-220.
 
-*Changed on 2026-12-06 by #113 A4* ([Q-UI-1770](#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened)):
-the effective read of R-AUTHZ-024 is built, so (c)'s against no longer holds for a caller it admits. The sentences of (a) stay for every
+The effective read of R-AUTHZ-024 is built
+([Q-UI-1770](#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened)), so (c)'s against does not
+hold for a caller it admits. The sentences of (a) stay for every
 reader of the configuration; a holder of `policies:read` or of `manage` on a repository opens beside them the principals that may
 publish a new name there, and a reservation's owners are named with their claim.
 
@@ -35877,9 +35788,9 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 ### Q-UI-1310 · The inventory of 2026-11-26: what still differed between the formats, and what G3 closed
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
-W-30 G3. The plan was written before six packages landed; the builder rendered the tab Details and the table of versions of every
-format on the main of 2026-11-26 (`package-version-*-details`, `package-*-facts*`, a package of each format with every block filled)
-and put them side by side. What differed then, and what holds now:
+Context: the tab Details and the table of versions of every format were rendered on
+2026-11-26 (`package-version-*-details`, `package-*-facts*`, a package of each format with every block filled)
+and laid side by side. What differed then, and what holds now:
 
 | Property | Before | Now |
 |---|---|---|
@@ -35898,8 +35809,8 @@ and put them side by side. What differed then, and what holds now:
 | OpenAPI `metadata` | npm's members only | each format's members |
 
 **Choice:** close every row (R-UI-221, R-UI-222). **Left, and whose:** the marks Deprecated and Unlisted in tables and the switch (the
-deprecation package, R-API-085); NuGet's release notes with their line breaks, icon, licence file and symbols (W-30 G6); an image's
-"Created" as its annotation writes it (W-30 G7's facts); the documentation of a package not stored yet (W-30 G2). **Applied in the
+deprecation package, R-API-085); NuGet's release notes with their line breaks, icon, licence file and symbols; an image's
+"Created" as its annotation writes it; the documentation of a package not stored yet. **Applied in the
 spec:** R-UI-110, R-UI-111, R-UI-221, R-UI-222, R-API-029.
 
 ### Q-UI-1311 · Every format's dependencies are one block, a group per kind in the format's words
@@ -35957,7 +35868,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 **Choice:** (a). A virtual repository holds nothing of its own and does not count. The Repositories table of a version's page takes the
 same word. *Extended on 2026-12-14* by [Q-UI-2140](#q-ui-2140--an-images-date-says-how-each-row-came-to-its-repository-and-mixed-rows-are-headed-stored): the word follows how each row arrived, which the
-server states, and Copied joins the two; H-2172 is closed.
+server states, and Copied joins the two.
 **Applied in the spec:** R-UI-110, R-UI-111, R-UI-222. Code: `arrivalWord` and `arrivalColumn` of
 [content-shape.ts](../../web/src/app/views/repositories/content-shape.ts).
 
@@ -36077,8 +35988,7 @@ spec:** R-UI-010. Code: the row of [repository-files.ts](../../web/src/app/featu
 ### Q-UI-1317 · The breadcrumb names a package by its name where its address holds its key
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
-A role read through a remote is addressed by its key `role/16` and named `geerlingguy.pip` (Q-UI-1261); its breadcrumb read the key
-(H-2124 of [formats/ansible.md](formats/ansible.md), which this decision closes and removes).
+A role read through a remote is addressed by its key `role/16` and named `geerlingguy.pip` (Q-UI-1261); its breadcrumb reads the name too.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -36091,7 +36001,7 @@ A role read through a remote is addressed by its key `role/16` and named `geerli
 ### Q-UI-1318 · A version's downloads and an image's digest stand under a cell the table has
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
-W-30 G3 planned a column **Downloads** in every table and a column **Digest** in an image's. Rendered, either column put the table of npm
+Context: a column **Downloads** in every table and a column **Digest** in an image's were asked for. Rendered, either column put the table of npm
 and of an image into blocks at 1,024 px beside the side bar, which it was not before (Q-UI-969: one form at 1,440 and 1,024 px).
 
 **Superseded in part by [R-UI-283](#r-ui-283--a-hash-is-a-detail)** (the owner, 2026-12-11: "Hashes sind ab sofort immer Detail."): an image's digest is no longer under its tags; its checksums button is ([Q-UI-1959](#q-ui-1959--a-rows-hashes-open-from-a-checksums-button-at-the-end-of-its-size)).
@@ -36186,7 +36096,7 @@ R-ANS-061. Code: `collectionUpload` of
 
 ### Q-UI-1340 · An upstream package's README shows its first 24 rem, and the versions follow
 
-Status: **Decided by the development agent on 2026-11-26** (W-30 G2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-CUR-028 puts an upstream package's README on the tab Upstream. The owner's example is Galaxy's page, which shows the newest
@@ -36280,14 +36190,14 @@ format is added whose dependencies name packages of another format. **Applied in
 ### Q-API-456 · Used by lists each dependent once, by its newest version that uses the version on the page, across the projects the reader may read
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
-**Revised on 2026-12-06 (#111, H-2223):** the version that stands is decision D1 of #111, which the owner left to the development agent;
-decided by the development agent under the owner's rule "simple by default, details on demand" and the purpose of a version's page
+Which version stands the owner left to the development agent; decided on 2026-12-06 under the owner's
+rule "simple by default, details on demand" and the purpose of a version's page
 (its vulnerabilities, its malware scan, its removal are judged there).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The packages that depend on the package's name, each by its newest visible version that does, with that version's kinds and ranges (the first choice) | Galaxy's, nuget.org's and npmjs.com's list | One read for every version of the page | `app` 4.0 asks `^2.0.0`, `app` 3.2 asks `^1.4.0`: the page of 1.4.0 shows 4.0 marked "other version", although 3.2, still stored and perhaps deployed, uses it |
-| (b) Each by its newest visible version whose range holds the version on the page; where none does, by its newest that depends, marked (chosen since 2026-12-06) | "Who uses this version", answered on every version's page | No false "no" on the page where a version is judged; the 50 and `total` stay by name | One more statement over the ≤ 50 dependents of the page (each distinct relation's newest carrier), a few ms; a different line per version of one package |
+| (a) The packages that depend on the package's name, each by its newest visible version that does, with that version's kinds and ranges | Galaxy's, nuget.org's and npmjs.com's list | One read for every version of the page | `app` 4.0 asks `^2.0.0`, `app` 3.2 asks `^1.4.0`: the page of 1.4.0 shows 4.0 marked "other version", although 3.2, still stored and perhaps deployed, uses it |
+| (b) Each by its newest visible version whose range holds the version on the page; where none does, by its newest that depends, marked (chosen) | "Who uses this version", answered on every version's page | No false "no" on the page where a version is judged; the 50 and `total` stay by name | One more statement over the ≤ 50 dependents of the page (each distinct relation's newest carrier), a few ms; a different line per version of one package |
 | (c) Both: the newest, and under it the newest that uses the version | Exact | — | Two versions per line on every page, more text than either |
 | (d) Every version of every dependent | Complete | — | A package with 300 versions fills the list |
 
@@ -36310,15 +36220,15 @@ Context: a Debian package depends on a virtual name (`mail-transport-agent`) tha
 | (c) (a) and the version of a versioned Provides held against the constraint | Exact | — | dpkg's version comparison per row at the read |
 
 **Choice:** (a). Pre-Depends, Depends, Recommends, Suggests and Enhances are uses, each its own kind; Breaks, Conflicts and Replaces are not.
-A version's rows are those of every file of it, each architecture's. **Applied in the spec:** R-API-086. *Since 2026-12-06* (#111) the
-marks of "Used by" hold the version of a versioned `Provides` against the constraint, the part of (c) that answers a mark: the table keeps
+A version's rows are those of every file of it, each architecture's. **Applied in the spec:** R-API-086. The marks of "Used by"
+hold the version of a versioned `Provides` against the constraint, the part of (c) that answers a mark: the table keeps
 the provided version alone and dpkg's comparison runs once per distinct relation of the ≤ 50 dependents shown ([Q-API-490](#q-api-490--a-dependencys-range-is-read-as-the-formats-client-reads-it-and-what-it-cannot-read-is-unknown)).
 
 ### Q-API-458 · A dependent the reader may not read is not read
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
-Context: W-30 C.4: "Used by" is not counted across repositories the reader cannot read; the brief adds that a hidden dependent must not
+Context: "Used by" is not counted across repositories the reader cannot read; the brief adds that a hidden dependent must not
 change the answer's time in a way a caller could measure cheaply.
 
 | Option | What it means | For | Against |
@@ -36350,16 +36260,16 @@ packages and 5,000 dependents: 150 to 160 ms, the slowest of twelve 172 ms. **Ap
 
 ### Q-API-490 · A dependency's range is read as the format's client reads it, and what it cannot read is unknown
 
-Status: **Decided by the development agent** on 2026-12-06 (#111, the planner's choices of W111) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-06 — selected from the options below; it
 stands until the owner objects.
 
-Context: "Used by" of a version marks whether each dependent's range holds that version (H-2223, now closed). The four formats write
+Context: "Used by" of a version marks whether each dependent's range holds that version. The four formats write
 ranges in four grammars and treat pre-releases each its own way; a text that is no range (npm's `latest`) also occurs.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Each format reads its ranges as its client does when it resolves, through an optional interface of the format contract (`formats.DependencyRanges`, ADR-333), and answers `unknown` for a text its grammar does not read (chosen) | npm: node-semver loose, no `includePrerelease`; NuGet: the interval, a pre-release only for a range with a pre-release bound; Debian: dpkg's order; Ansible Galaxy: `meets_requirements` and the pinned pre-release | Exact as far as the range tells; a new format adds a method over its parser and its kit cases | Four readers; what the range alone does not tell (npm's dist-tags, Galaxy's `--pre`) stays `unknown` or follows the client's default |
-| (b) W-28's version range of the remote curation | One reader | — | It has no syntax (`From`/`To`): none of the four grammars, no `\|\|`, no `!=`, no pre-release rule |
+| (b) The version range of the remote curation | One reader | — | It has no syntax (`From`/`To`): none of the four grammars, no `\|\|`, no `!=`, no pre-release rule |
 | (c) The interval alone, a pre-release like any version | Simpler | — | A page of `2.0.0-rc.1` would say an application asking `^1.0.0 \|\| >=2` uses it; npm and NuGet would not install it |
 
 **Choice:** (a). Verified against the clients: npm 11.20 (npm-package-arg reads a registry spec with `validRange(spec, true)`,
@@ -36375,7 +36285,7 @@ without a constraint (Debian Policy 7.5). The derived table keeps a versioned `P
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
-Context: W-36's plan (D.1) drew the member of a package and a version with its own names for the check (`checkedAt`, `signatures`), where a
+Context: the member of a package and a version could have its own names for the check (`checkedAt`, `signatures`), where a
 file's member says `scannedAt`, `database` and `databaseBuiltAt`.
 
 | Option | What it means | For | Against |
@@ -36399,7 +36309,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-API-467 · The upstream view and the download queue carry the state of the stored versions they name
 
-Status: **Decided by the development agent** on 2026-11-26 (W-36's plan, B.1 rows 15 and 17) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-11-26 (B.1 rows 15 and 17) — selected from the options below; it
 stands until the owner objects.
 
 | Option | What it means | For | Against |
@@ -36412,7 +36322,7 @@ spec:** [malware-scanning.md](malware-scanning.md) R-MAL-039.
 
 ### Q-API-468 · The scan controller and the coverage are two reads, each for the page that shows it
 
-Status: **Decided by the development agent** on 2026-11-26 (W-36's plan, D.3) and built on 2026-11-27 — selected from the options below;
+Status: **Decided by the development agent** on 2026-11-26 and built on 2026-11-27 — selected from the options below;
 it stands until the owner objects.
 
 Context: what the scan controller sees is the administrator's (**Settings › Malware scanning**), how current the checks are the auditor's
@@ -36430,7 +36340,7 @@ spec:** [malware-scanning.md](malware-scanning.md) R-MAL-022, R-MAL-041.
 
 ### Q-API-475 · The storage overview is an operation of its own
 
-Status: **Decided by the development agent** while building W-37's package P1 ([storage.md](storage.md) R-STOR-107); the owner reviews
+Status: **Decided by the development agent** with [storage.md](storage.md) R-STOR-107; the owner reviews
 it.
 
 Context: the storage page's top and the admin dashboard's card show the same few states; the summary and the connections' list hold the
@@ -36448,7 +36358,7 @@ spec:** R-API-040's table; [storage.md](storage.md) R-STOR-107; code:
 
 ### Q-API-476 · The connection list's additions are nullable for a connection the replica does not configure
 
-Status: **Decided by the development agent** while building W-37's package P1 ([storage.md](storage.md) R-STOR-106); the owner reviews
+Status: **Decided by the development agent** with [storage.md](storage.md) R-STOR-106; the owner reviews
 it.
 
 | Option | What it means | For | Against |
@@ -36460,7 +36370,7 @@ it.
 
 ### Q-API-477 · The recheck of a blob is audited before its answer
 
-Status: **Decided by the development agent** while building W-37's package P1 ([storage.md](storage.md) R-STOR-027); the owner reviews
+Status: **Decided by the development agent** with [storage.md](storage.md) R-STOR-027; the owner reviews
 it.
 
 Context: the recheck reads every copy of a blob and sets their states; it was the one act of the storage operations without an audit
@@ -36476,7 +36386,7 @@ R-OPS-014; code: `auditRecheck` in [storage_damaged_api.go](../../internal/api/v
 
 ### Q-API-478 · The cells of a period are one operation, the findings' totals with them
 
-Status: **Decided by the development agent** while building W-37's package P4 ([storage.md](storage.md) R-STOR-111); the owner reviews it.
+Status: **Decided by the development agent** with [storage.md](storage.md) R-STOR-111; the owner reviews it.
 
 | Option | For | Against |
 |---|---|---|
@@ -36487,7 +36397,7 @@ Status: **Decided by the development agent** while building W-37's package P4 ([
 
 ### Q-API-479 · The problems are paged in memory
 
-Status: **Decided by the development agent** while building W-37's package P4 ([storage.md](storage.md) R-STOR-111); the owner reviews it.
+Status: **Decided by the development agent** with [storage.md](storage.md) R-STOR-111; the owner reviews it.
 
 A problem is derived at read time ([storage.md](storage.md) Q-STOR-525), so no statement can page it: the operation derives the period's
 problems, narrows them by connection, kind and state, and answers the page after the cursor, whose values are the start, the kind and the
@@ -36496,7 +36406,7 @@ R-API-010's (50 by default, `api.page_size_max` at most), not the plan's 25: one
 
 ### Q-API-480 · The findings are paged by their detection and their id
 
-Status: **Decided by the development agent** while building W-37's package P4 ([storage.md](storage.md) R-STOR-111); the owner reviews it.
+Status: **Decided by the development agent** with [storage.md](storage.md) R-STOR-111; the owner reviews it.
 
 Newest first by `detected_at`, then `id`; the cursor holds the detection in microseconds and the id, and the statement compares them as an
 integer and an identity, so no float of a time loses a row between two pages. `state` is `open`, `acknowledged`, `resolved` or `all`
@@ -36505,7 +36415,7 @@ integer and an identity, so no float of a time loses a row between two pages. `s
 
 ### Q-API-481 · The acknowledgement is a per-resource action with an optional body
 
-Status: **Decided by the development agent** while building W-37's package P4 ([storage.md](storage.md) R-STOR-111); the owner reviews it.
+Status: **Decided by the development agent** with [storage.md](storage.md) R-STOR-111; the owner reviews it.
 
 `POST /api/v1/storage/findings/{id}/acknowledge` (R-API-020: an act on one resource, not a task), `settings:write`, the body
 `{"note": "…"}` optional and strict (R-API-003), the note at most 500 characters (`422` beyond); the answer `200` is the finding as the
@@ -36514,7 +36424,7 @@ transaction ([operations-and-observability.md](operations-and-observability.md) 
 
 ### Q-API-482 · A resolved finding answers 409 finding_resolved
 
-Status: **Decided by the development agent** while building W-37's package P4 ([storage.md](storage.md) R-STOR-111); the owner reviews it.
+Status: **Decided by the development agent** with [storage.md](storage.md) R-STOR-111; the owner reviews it.
 
 The code `finding_resolved` (409) exists for a resolved finding of a vulnerability that a person tries to change (R-VULN-013); a resolved
 finding of a damaged copy is the same case, a finding Quader resolved and a person cannot change, so it answers the same code, and the
@@ -36748,7 +36658,7 @@ also what stops a loop. Every other failed navigation shows "This screen could n
 
 **Rationale:** the reader's act was a click on a link, and the least surprising answer is the page the link names; a full load costs what
 opening the address in a new tab costs. A window whose scripts the server still holds takes a new build at its next navigation through
-the same handler since 2026-12-03 (R-UI-213, `followServedBuild`); a screen that stays open keeps its build.
+the same handler (R-UI-213, `followServedBuild`); a screen that stays open keeps its build.
 
 ### Q-UI-1360 · Many forms of installing a package: the clients stay the tabs, a select Form stands in a client's tab
 
@@ -36809,7 +36719,7 @@ address of a branch or a commit is the host's own (`/tree/` on GitHub, `/-/tree/
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
-Context: [formats/nuget.md](formats/nuget.md) R-NUGET-039, H-2171 (closed by it). npm's install script is a muted note under the links
+Context: [formats/nuget.md](formats/nuget.md) R-NUGET-039. npm's install script is a muted note under the links
 (Q-UI-1315).
 
 | Option | What it means | For | Against |
@@ -36864,7 +36774,7 @@ Code: [npm-upload-dialog.ts](../../web/src/app/features/repositories/content/npm
 
 ### Q-UI-1380 · A row is one download and never lists its files; the file that failed stands in the badge's title
 
-Status: **Decided by the development agent on 2026-11-26** on the owner's rule of that day (W31) — selected from the options below; it
+Status: **Decided by the development agent on 2026-11-26** on the owner's rule of that day — selected from the options below; it
 stands until the owner objects.
 
 Context: the owner: "Einen Download in vielen kleinen Dateien anzuzeigen, macht den gesamten prozess unübersichtlich." A download is now
@@ -36948,7 +36858,7 @@ act. An act also hides behind a helper (`GateActions`, `collectionUpload`).
 | (b) The whole import graph from every view | | Complete | `core/` and `shared/` reach the session through the format catalogue, the memory of an opened section and the limits' words today; the rule would fail until those are rebuilt, which is the second application's work |
 | (c) Names only | | Simplest | `GateActions` and `collectionUpload` pass |
 
-**Choice:** (a). The whole graph is the import-graph check of the second application's build (W-35 P9), over the bundle that ships.
+**Choice:** (a). The whole graph is the import-graph check of the second application's build, over the bundle that ships.
 **Applied in the spec:** R-UI-223. Code: [views-rule.mjs](../../web/scripts/views-rule.mjs).
 
 ### Q-UI-1404 · The page keeps "recently opened" and the breadcrumb; the view tells it what it opened
@@ -36985,7 +36895,7 @@ the repository's content alike.
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-223. A project's package list reads the project's repositories for its drawer and keeps saved views and recently opened
-packages per principal in the browser; the second application's start list filters over its own catalogue (W-35 B.8).
+packages per principal in the browser; the second application's start list filters over its own catalogue.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -37030,8 +36940,8 @@ client meets. **Applied in the spec:** R-UI-224.
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
 Context: R-UI-224. The grade card linked to the project's report, the tab's rows and the block banner to a finding's detail, the project's
-side bar to the report, and the advisory page to the report and the detail; all of them need a session. W-35's P2 makes the reading
-views free of the session, for a second application without one.
+side bar to the report, and the advisory page to the report and the detail; all of them need a session. The reading
+views are free of the session, for a second application without one.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -37057,7 +36967,7 @@ Context: the API tells a visitor `pending` or `not_checked` instead of the insta
 
 ### Q-UI-1395 · A download's row names its unit in the target and opens in place
 
-Status: **Decided by the development agent on 2026-11-26** on the owner's decision of that day (W33, Q-OPS-437) — selected from the
+Status: **Decided by the development agent on 2026-11-26** on the owner's decision of that day (Q-OPS-437) — selected from the
 options below; it stands until the owner objects.
 
 Context: the log keeps five columns at 1,440 and 1,024 px whatever the events hold (Q-UI-997); a download's row must name the unit, its
@@ -37097,12 +37007,11 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The audit log with `?download=`: the download's events, oldest first, one row each, the chip **Download** with the unit's name, no export (chosen) | The log's own frame | Filters, panel, UTC and **Load more** as everywhere in the log; the URL can be shared | The export of the head is gone in this view (H-2268 of operations-and-observability.md) |
+| (a) The audit log with `?download=`: the download's events, oldest first, one row each, the chip **Download** with the unit's name (chosen) | The log's own frame | Filters, panel, UTC and **Load more** as everywhere in the log; the URL can be shared | — |
 | (b) A page of its own | A screen for a download | — | A second frame for the same events |
 
 **Choice:** (a). **Rationale:** the download's events are audit events; they read in the log's frame, in the order they were served
-(Q-OPS-443). An export would take the log's filters, not the download, so it is not offered here. Revisited on 2026-11-28: the export
-takes the row (`row`, R-OPS-017), and the log of one row offers both exports of that row.
+(Q-OPS-443). The export takes the row (`row`, R-OPS-017), and the log of one row offers both exports of that row.
 
 **Applied in the spec:** R-UI-037.
 
@@ -37116,20 +37025,20 @@ Aufrufer".
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The preset, the mode and the maximum throughput on the card; the figures, slots, ceiling, shares, egress addresses and switches of W-35 behind **Details**; the rules on a page of their own (chosen) | Three controls in plain view | The decision a plain administrator makes in one look; the paper's wording | Experts open two levels |
+| (a) The preset, the mode and the maximum throughput on the card; the figures, slots, ceiling, shares, egress addresses and switches behind **Details**; the rules on a page of their own (chosen) | Three controls in plain view | The decision a plain administrator makes in one look; the paper's wording | Experts open two levels |
 | (b) Everything on the card | | One place | A card of thirty fields per Bastion |
 | (c) Everything on a page of its own | The card links | A clean card | The one figure the owner named on the card is a click away |
 
-**Choice:** (a). **Applied in the spec:** R-UI-240, R-UI-241, R-UI-243. *Amended on 2026-11-27 by
-[Q-UI-1616](#q-ui-1616--a-bastions-web-interface-is-a-section-of-the-cards-plain-view-not-a-detail-of-its-limits):* the switches of
-W-35 are no longer behind **Details**; they are a section of the card's plain view. *Amended on 2026-11-27 by
+**Choice:** (a). **Applied in the spec:** R-UI-240, R-UI-241, R-UI-243. The switches of the
+web interface are a section of the card's plain view
+([Q-UI-1616](#q-ui-1616--a-bastions-web-interface-is-a-section-of-the-cards-plain-view-not-a-detail-of-its-limits)). By
 [Q-UI-1620](#q-ui-1620--a-bastions-card-reads-head-main-settings-limits-details-replicas-tokens) and
-[Q-UI-1621](#q-ui-1621--a-bastions-main-settings-are-rows-of-name-and-control-a-reader-reads-the-word):* the preset, the mode and the
+[Q-UI-1621](#q-ui-1621--a-bastions-main-settings-are-rows-of-name-and-control-a-reader-reads-the-word) the preset, the mode and the
 throughput are rows of **Limits** beside the row **Now**, their sentences behind the info sign.
 
 ### Q-UI-1616 · A Bastion's web interface is a section of the card's plain view, not a detail of its limits
 
-Status: **Decided by the development agent on 2026-11-27** (B-1127h) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: told to switch a Bastion's web interface on, the owner asked: "Wo soll der Schalter sein?" The switches **Web interface** and
@@ -37146,22 +37055,21 @@ the owner's Bastion principles, "read-only GUI … switchable from main").
 | (c) Only **Web interface** in plain view, **Documentation** in **Details** | — | A smaller plain view | The two switches that decide what visitors read stand apart, and **Documentation** says it depends on a switch elsewhere |
 | (d) The switches under the card's actions, before the direct reads | — | The first thing on the card | Between the actions and the facts the card's sections lose their order: the direct reads concern what clients read, the web interface what visitors read, the limits both |
 
-**Choice:** (a). Who holds only read permission reads each state as a sentence under the same heading (Q-UI-960). The texts of the
-switches, their sentences and their warnings stay; the line "Not built: the warning above says why." is gone, since the warning now
-stands in its place. **Applied in the spec:** R-UI-240, [bastion.md](bastion.md) Q-BAS-497; code:
+**Choice:** (a). Who holds only read permission reads each state as a sentence under the same heading (Q-UI-960). The warning that says
+why nothing is built stands in the section. **Applied in the spec:** R-UI-240, [bastion.md](bastion.md) Q-BAS-497; code:
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts),
 [bastion-switches.ts](../../web/src/app/features/bastions/bastion-switches.ts),
 [bastion-limits.ts](../../web/src/app/features/bastions/bastion-limits.ts).
 
-*Amended on 2026-11-27 (W-41's C1, the plan's D26 and D24):* the visible line under **Web interface**, "It also shows every package your
-builds fetched through a public remote repository.", joins the row's help: the act that sends a remote's cache out through a Bastion is
-its repository's choice (W-41's D1 puts the same sentence under that choice; not built yet). The web interface's expert setting **Hide repositories**
+That a remote's page lists what the builds fetched through it is the row's help: the act that sends a remote's cache out through a Bastion
+is its repository's choice, and the same sentence stands under that choice
+([repository-bastions.ts](../../web/src/app/features/repositories/repository-bastions.ts)). The web interface's expert setting **Hide repositories**
 ([bastion.md](bastion.md) R-BAS-131) is the first group of the limits' **Details**, not a fold of its own in the plain view, so the default
 card gains no line.
 
 ### Q-UI-1620 · A Bastion's card reads head, main settings, Limits, Details, Replicas, Tokens
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-240.
 
 Context: the owner, 2026-11-27, on Admin area › Bastions: "sortiere neu", the main settings first, what is "absolute Randinformation"
@@ -37175,12 +37083,12 @@ and **Tokens**, which took about 40 % of a card's height at 1,440 px.
 | (c) **Limits** before the switches | | The limits are the largest block | The switches decide what the internet sees; the owner named them main settings |
 
 **Choice:** (a). Within the main settings the web interface's two rows come before the direct reads: what anonymous visitors see is the
-first decision (Q-UI-1616). **Created** stands last in **Details** (W-39's D12): rarely needed, kept. **Applied in the spec:** R-UI-240;
+first decision (Q-UI-1616). **Created** stands last in **Details**: rarely needed, kept. **Applied in the spec:** R-UI-240;
 code: [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts).
 
 ### Q-UI-1621 · A Bastion's main settings are rows of name and control; a reader reads the word
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D4) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-240, R-UI-267.
 
 | Option | What it means | For | Against |
@@ -37198,7 +37106,7 @@ R-UI-240; code: [bastion-switches.ts](../../web/src/app/features/bastions/bastio
 
 ### Q-UI-1624 · Every warning of a Bastion's card is one line under what it concerns
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-240, R-UI-243.
 
 Context: the warnings of the card were two to four lines each and the card's largest text; one said what the row above it already said
@@ -37207,23 +37115,23 @@ reasons repeated what the tab **Blocks** lists.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The texts of W-39's section 2.7, each warning under its row or at the head of **Limits**, the reason of a stop with the key named as its path in the Helm configuration; the documentation-idle line, the block reasons and the repeated read rate cut; the empty addresses warning only after a contact that no offer covers (chosen) | | Every sentence says what the name and the value do not; nothing to act on is not shown | The manual carries what the lines no longer say (the restart, the audit log's address) |
+| (a) The texts below, each warning under its row or at the head of **Limits**, the reason of a stop with the key named as its path in the Helm configuration; the documentation-idle line, the block reasons and the repeated read rate cut; the empty addresses warning only after a contact that no offer covers (chosen) | | Every sentence says what the name and the value do not; nothing to act on is not shown | The manual carries what the lines no longer say (the restart, the audit log's address) |
 | (b) Keep the warnings' words, only move the help | | A smaller change | Three-line warnings remain the page's largest text |
 | (c) One block of warnings at the card's top | | One place | A warning away from the switch it concerns |
 
 **Choice:** (a). The stop for an unknown base URL is told apart by the contacts: no contact yet is no warning but the muted "Built once
 the Bastion has made contact"; a contact that reported a base URL names it ("Not built: … is not in
 config.server.additional_base_urls of the Helm configuration."); a contact without one says so. The read rate stands in the row **Now**
-only where no maximum is set (W-39's D13). **Applied in the spec:** R-UI-240, R-UI-243, [bastion.md](bastion.md) Q-BAS-497; code:
+only where no maximum is set. **Applied in the spec:** R-UI-240, R-UI-243, [bastion.md](bastion.md) Q-BAS-497; code:
 [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts) `catalogueNote`,
 [bastion-egress.ts](../../web/src/app/features/bastions/bastion-egress.ts).
-*Amended on 2026-11-28 by [Q-UI-1661](#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual):*
-the warning of a catalogue a restart loses is gone from the card (a standing fact, the manual's), and the web interface's warnings stand
-under the pair of its rows.
+That a restart loses a catalogue is a standing fact, the manual's and not the card's
+([Q-UI-1661](#q-ui-1661--a-coloured-line-only-for-what-to-act-on-now-or-what-is-wrong-now-a-standing-fact-goes-behind-the-sign-or-into-the-manual));
+the web interface's warnings stand under the pair of its rows.
 
 ### Q-UI-1622 · A Bastion's replicas are one line; it warns when the Bastion is silent or its replicas disagree
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D5) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-007.
 
 Context: the owner called the tables of the last contact and the tokens "absolute Randinformation"; they took about half of a card at
@@ -37231,33 +37139,30 @@ Context: the owner called the tables of the last contact and the tokens "absolut
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A closed section **Replicas** with the count of the replicas heard in the last 5 minutes, the last contact and the version; a warning, with the section opened by itself, when no replica was heard in 5 minutes while the registration is enabled, when the current replicas run more than one version, or report more than one base URL; a replica not heard beside current ones is no warning; the table lists every contact the server keeps; the interface version leaves (chosen) | | The owner's one line; his three cases made decidable; no false warning for an hour after every rollout | A single replica that dies beside a healthy one is not flagged here: the Bastion's own alerts and `quader_bastion_main_reachable` say it |
+| (a) A closed section **Replicas** with the count of the replicas heard in the last 5 minutes, the last contact and the version; a warning, with the section opened by itself, when no replica was heard in 5 minutes while the registration is enabled, when the current replicas run more than one version; a replica not heard beside current ones is no warning (chosen) | | The owner's one line; his three cases made decidable; no false warning for an hour after every rollout | A single replica that dies beside a healthy one is not flagged here: the Bastion's own alerts and `quader_bastion_main_reachable` say it |
 | (b) A warning for every contact older than 5 minutes | | Flags a dead replica | Every rollout leaves its old pod names for days (`BastionContactPrune`): the card would warn after every upgrade |
 | (c) A warning for every contact older than an hour | | Fewer false warnings | Still one per rollout for an hour, and a real outage is flagged late |
 
 **Choice:** (a). "Another address" is the base URL; a client address outside the registration's list is the offer under **Limits**
 (R-UI-243). A version other than the main installation's is no warning: the handshake refuses a different interface version, so a
-recorded contact is compatible, and the interface version, which every recorded contact shares, is no longer shown. A disabled
+recorded contact is compatible, and the interface version, which every recorded contact shares, is not shown. A disabled
 registration that is silent says "Last contact …" muted, no warning. A section that turns into a warning opens by itself once, on that
 edge; the screen never closes what the viewer opened, and a live read keeps the viewer's choice. **Applied in the spec:** R-UI-240,
 [bastion.md](bastion.md) R-BAS-007; code: `contactHealth` of [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts),
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts).
 
-*Amended on 2026-11-27 (W-41's C1, [Q-UI-1643](#q-ui-1643--a-pair-of-deployments-under-one-registration-is-legitimate-on-the-card)):*
-"report more than one base URL" is no warning any more: it is a pair of deployments under one registration. Its place takes a deployment
-heard within 24 hours but not in the last 5 minutes beside a current one; the column **Reported base URL** goes and a pair's rows are
-grouped by deployment.
-
-*Amended on 2026-12-30 ([bastion.md](bastion.md) [Q-BAS-78240](bastion.md#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)):* the count
-and the table hold the replicas that run and those that are silent, not every contact the server keeps.
+More than one base URL is no warning: it is a pair of deployments under one registration
+([Q-UI-1643](#q-ui-1643--a-pair-of-deployments-under-one-registration-is-legitimate-on-the-card)), and its rows are grouped by deployment. A
+deployment heard within 24 hours but not in the last 5 minutes beside a current one is a warning. The count and the table hold the replicas that run and those that are silent, not every contact the server keeps
+([Q-BAS-78240](bastion.md#q-bas-78240--the-main-installation-says-which-replica-runs-is-silent-or-is-an-earlier-one)).
 
 ### Q-UI-1623 · A Bastion's tokens are one line; the mark says "Expires soon" without a number
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-007.
 
 Context: a token expiring in 20 days read "in 2 weeks" under **Expires** and "Expires in 20 days" in its mark beside it: two numbers for
-one expiry (F1 of W-39's plan).
+one expiry.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -37266,17 +37171,16 @@ one expiry (F1 of W-39's plan).
 | (c) No mark, the line alone | | Less | The row that needs the act is not marked |
 
 **Choice:** (a). An expired token comes before one that expires soon in the line; the line names the token by its description, the
-declared one by the screen's name. A registration without a token says "No token yet: issue one for the Bastion's chart." in the
-section's place. **Applied in the spec:** R-UI-240, [bastion.md](bastion.md) R-BAS-007; code: `tokenHealth` of
+declared one by the screen's name. **Applied in the spec:** R-UI-240, [bastion.md](bastion.md) R-BAS-007; code: `tokenHealth` of
 [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts), [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts).
 
-*Amended on 2026-11-27 (W-41's C1, [Q-UI-1642](#q-ui-1642--the-tokens-acts-say-what-they-do-and-stand-among-the-tokens)):* the token's
-acts stand in the section: without a token its place says "No token yet." with **Issue token**; with one, **Rotate token** above the
-table; **Revoke** is **Invalidate**, on every token.
+The token's acts stand in the section: without a token its place says "No token yet." with **Issue token**; with one, **Rotate token** above the
+table; **Invalidate** on every token
+([Q-UI-1642](#q-ui-1642--the-tokens-acts-say-what-they-do-and-stand-among-the-tokens)).
 
 ### Q-UI-1629 · A declared Bastion registration shows a badge "Helm configuration" with its help
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D8; the plan's number was taken) — selected from the options
+Status: **Decided by the development agent on 2026-11-27** (the plan's number was taken) — selected from the options
 below; it stands until the owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-127.
 
 Context: a declared registration carried a paragraph of two to three lines under its facts ("From the Helm values, token from Secret
@@ -37285,25 +37189,24 @@ with a lock and "In the configuration" under it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A badge with a lock beside the state, its help naming `bastions.declared` and the rule to delete; the Secret stands in the declared token's row (chosen) | | One word in the head; the Secret where the token is | The rule to delete is behind the sign; there is no **Delete** to try |
+| (a) A badge with a lock beside the state, its help naming `bastions.declared`; the Secret stands in the declared token's row (chosen) | | One word in the head; the Secret where the token is | The rule to delete is behind the tooltip of **Delete** |
 | (b) The lock line, shortened to one line | | Visible | A line for what a badge says |
 | (c) Nothing but the missing **Delete** | | Least | The reader does not learn why the description and the addresses cannot change |
 
 **Choice:** (a), built as a lock and the words "Helm configuration" in the muted colour beside the state, not as a pill: the help sign
 explains the name before it (R-UI-267), and beside a badge's word, which is no name, the layout check found the sign apart from its
 text at 390 px. The declared token is named "Token of the Helm configuration" by the screen whatever the server stored, with "Secret
-<name>" under it beside its hint, and keeps **Never** under **Expires** and no **Revoke**. The wording "Helm configuration" is R-UI-268's
+<name>" under it beside its hint, and reads **Never** under **Expires**. The wording "Helm configuration" is R-UI-268's
 (Q-UI-1625). **Applied in the spec:** R-UI-240, [bastion.md](bastion.md) R-BAS-127; code:
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts).
 
-*Amended on 2026-11-27 (W-41's C1, R-UI-270):* the rule to delete leaves the help ("Its description, its addresses and its token are set
-in bastions.declared of the Helm configuration and changed there."): **Delete** is back, unavailable, with it as its tooltip; the
-declared token's **Invalidate** and **Rotate token** are unavailable with its reason ([bastion.md](bastion.md) Q-BAS-517, revised on
-2026-11-30 by the owner's rule of Q-AUTHZ-235).
+The help reads "Its description, its addresses and its token are set in bastions.declared of the Helm configuration and changed there."; the
+rule to delete is the tooltip of the unavailable **Delete** (R-UI-270); the
+declared token's **Invalidate** and **Rotate token** are unavailable with its reason ([bastion.md](bastion.md) Q-BAS-517).
 
 ### Q-UI-1627 · The Bastions page's paragraph becomes the header's one sentence
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D11) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-240.
 
 | Option | What it means | For | Against |
@@ -37346,7 +37249,7 @@ report (R-BAS-010), and a cloud NAT can change it.
 
 ### Q-UI-1420 · Imprint and privacy notice are pages of the installation from the chart's Markdown
 
-Status: **Decided by the owner on 2026-11-26, 11:51** (the working paper of W-35); the development agent's reading of his words was told
+Status: **Decided by the owner on 2026-11-26, 11:51**; the development agent's reading of his words was told
 to him the same day.
 
 Its entry in the decision log: [ADR-302](../decisions.md#adr-302--imprint-and-privacy-notice-are-the-installations-own-pages-from-the-charts-markdown).
@@ -37445,7 +37348,7 @@ navigation (R-UI-002).
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
-Context: R-UI-227, the owner's g3 ("from the same views"), W-35's B.3.
+Context: R-UI-227, the owner's g3 ("from the same views").
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -37486,8 +37389,8 @@ view that imported one brought the module, and esbuild kept its decorated class 
 ### Q-UI-1436 · The Bastion names the formats from a table of its own
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
-**Revised on 2026-12-19** by [bastion.md Q-BAS-590](bastion.md#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes):
-option (b), the catalogue's document `formats`, replaced the table.
+**In its place holds** [bastion.md Q-BAS-590](bastion.md#q-bas-590--the-main-installation-publishes-its-formats-in-the-catalogue-and-the-bastions-table-goes):
+option (b), the catalogue's document `formats`.
 
 Context: R-UI-228. A screen shows a format's name, never its key (R-UI-006); the main installation reads `GET /api/v1/formats`, and the
 catalogue holds no document of the formats (R-BAS-103).
@@ -37504,7 +37407,7 @@ catalogue holds no document of the formats (R-BAS-103).
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
-Context: R-UI-228, R-BAS-119, W-35's B.7 and its plan's P9 ("an import-graph lint over the build's metafile").
+Context: R-UI-228, R-BAS-119 ("an import-graph lint over the build's metafile").
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -37529,10 +37432,10 @@ Context: R-UI-229. Every address of a package holds its project (R-UI-003), and 
 ### Q-UI-1439 · The theme is kept in the browser, the language is the address
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
-*Amended on 2026-12-22 by the owner's words in R-UI-227:* what is kept is the mode, under `quader.scheme`, and only while it differs from
+What is kept is the mode (the owner's words in R-UI-227), under `quader.scheme`, and only while it differs from
 the system's (Q-UI-2596); the language is chosen from a list, and is still the address, which nothing stores.
 
-Context: R-UI-227, W-35's B.7 ("no cookie and no per-visitor state … theme from prefers-color-scheme with a toggle kept in the browser;
+Context: R-UI-227 ("no cookie and no per-visitor state … theme from prefers-color-scheme with a toggle kept in the browser;
 locale from the address and Accept-Language").
 
 | Option | What it means | For | Against |
@@ -37546,7 +37449,7 @@ locale from the address and Accept-Language").
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
-Context: R-UI-227, W-35's B.2b ("The page reads 'This page is not available right now. Try again in a few minutes.'"), R-BAS-117 (a page
+Context: R-UI-227 ("The page reads 'This page is not available right now. Try again in a few minutes.'"), R-BAS-117 (a page
 is served `503`).
 
 | Option | What it means | For | Against |
@@ -37573,7 +37476,7 @@ Context: R-UI-227, R-UI-047. The Bastion's application takes most of its texts f
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
-Context: R-UI-230, the brief of W-35's P9 ("render the Bastion's pages against a local Bastion in front of your worktree's own UI
+Context: R-UI-230 ("render the Bastion's pages against a local Bastion in front of your worktree's own UI
 instance … the layout checks into the render suite"). The UI development profile starts the main installation alone; a Bastion beside it
 needs a registration, its token, a base URL the main installation lists, TLS and the builder's run.
 
@@ -37583,11 +37486,11 @@ needs a registration, its token, a base URL the main installation lists, TLS and
 | (b) A Bastion in the profile and the pages in the render set | The brief's form | The whole path, every scheme, width and language | A profile change of its own: a Bastion's start, registration and catalogue build, not done in this package |
 
 **Choice:** (a), and (b) stays open in R-UI-230. *Superseded by [Q-UI-1444](#q-ui-1444--the-bastions-pages-are-rendered-against-the-profiles-bastion-in-every-part-of-the-renders)
-(W-35's P9b, the same day): the profile starts a Bastion, and the states stay as the cheap check beside the renders.*
+(the same day): the profile starts a Bastion, and the states stay as the cheap check beside the renders.*
 
 ### Q-UI-1443 · A namespace is text at the Bastion, by an input of the views
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-229, R-UI-220. The views link each level of a name's namespace to its page (`/projects/<p>/packages/<format>/-/namespaces/…`),
@@ -37603,7 +37506,7 @@ which the Bastion's application does not have: "Scope @team-a", "Path team" and 
 
 ### Q-UI-1444 · The Bastion's pages are rendered against the profile's Bastion in every part of the renders
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-230, Q-UI-1442's open option (b). The profile now starts a Bastion (`deploy/ui-dev/bastion.sh`); the job ui-layout renders the
@@ -37619,11 +37522,11 @@ screens in five parts (`make ui-renders SHARD=i/n`), each with a profile of its 
 
 ### Q-UI-1445 · The Bastion's reads keep to its bounds: pages of at most 100, and no retry of not_ready
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-228, R-UI-227; the first renders against the profile's Bastion. An image's page walks every version with the main
-installation's page of 500 (`collectAll`), which the Bastion's data path answers `400` (its pages are 50, at most 100, W-35's B.8); and a
+installation's page of 500 (`collectAll`), which the Bastion's data path answers `400` (its pages are 50, at most 100); and a
 Bastion without a catalogue answers `503 not_ready` with `Retry-After: 30`, which the interceptor's one retry of a read waited for, so the
 page showed the spinner for 30 s before it said "Not available right now".
 
@@ -37637,7 +37540,7 @@ page showed the spinner for 30 s before it said "Not available right now".
 
 ### Q-UI-1446 · A version's page at the Bastion offers no section Used by
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-229, R-API-086. The section Used by reads a package's dependents, which the catalogue holds no document for; the Bastion's
@@ -37653,7 +37556,7 @@ read answers `404`, and the section stood as the failure "This does not exist, o
 
 ### Q-UI-1447 · The styles of the render checks carry the page's nonce
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-230, R-UI-170 to R-UI-176. The layout checks (`layout.ts`) and the phone's scrollbars of `render.spec.ts` put a `<style>`
@@ -37670,7 +37573,7 @@ checks measured the page without their styles (a `separator-start` on every dot 
 
 ### Q-UI-1448 · A tag's link at the Bastion is the search for the tag
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-229, R-ANS-057. A tag of a package links to the project's list filtered by it (`?format=npm&keyword=react`); the Bastion's list
@@ -37687,7 +37590,7 @@ read only `q` and `sort`, so a tag showed every package. The Bastion's search re
 
 ### Q-UI-1449 · The Bastion's pages show no download figures
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-229, R-API-079, bastion.md Q-BAS-358 (the catalogue carries no download count and no time of a last download). The views
@@ -37702,7 +37605,7 @@ showed "Last download never", a bare "downloads" and a column of "Never · 0 dow
 
 ### Q-UI-1450 · A finding's identifier is text at the Bastion
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-229, R-UI-224 (a visitor's finding links to its advisory's page). The Bastion has no advisory page and the catalogue no
@@ -37717,7 +37620,7 @@ advisory document: the link led to "Page not found".
 
 ### Q-UI-1451 · The Bastion's reads put a version's times back into its documents
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-228, bastion.md R-BAS-103 (the builder takes the times of building, checking and scanning out of a document and keeps them in
@@ -37733,7 +37636,7 @@ time, a grade card without "Checked …" and a malware verdict without its scan'
 
 ### Q-UI-1452 · An origin and an anchor without a name say what they know
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-SIG-035, bastion.md R-BAS-106 (the catalogue strips who uploaded an artifact and an internal anchor's title); since
@@ -37749,7 +37652,7 @@ The signatures read "Uploaded by · 35 minutes ago" and "Trust anchor · Added b
 
 ### Q-UI-1453 · The render seed's NuGet, Debian and collections repositories are public with their documentation
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-230 ("realistic data: npm, NuGet, OCI images, Helm, Debian, Ansible with documentation, generic files"). The seed's public set
@@ -37761,12 +37664,13 @@ held npm, an image and Ansible collections without their documentation (the wiki
 | (b) Repositories of their own for the Bastion | — | No level changes | More seed time in every run and part, and more rows in the project's lists |
 
 **Choice:** (a). Helm charts and generic files stay outside the public set: the seed has no public repository of them, and a generic
-folder has no page at the Bastion yet. **Applied in the spec:** R-UI-230. W-35's P9d added the public generic repository
+folder has no page at the Bastion yet. **Applied in the spec:** R-UI-230. The profile has the public generic repository
+
 `platform/downloads` of five files of bytes, whose folders and files the Bastion shows (R-UI-229).
 
 ### Q-UI-1454 · The files views read a folder and an item through FileReads; a file's commands stay the client set-up's
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-223, R-UI-228. The main installation's folder and file screens read through `FilesApi`, which also uploads, deletes,
@@ -37784,7 +37688,7 @@ keeps **Load more** and its filter's note as at the main installation. **Applied
 
 ### Q-UI-1455 · A generic repository's files have the main installation's addresses at the Bastion
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-227 ("its addresses are the main installation's"), R-UI-229. The brief named the Bastion's routes
@@ -37800,7 +37704,7 @@ installation's form `/projects/<p>/repositories/<key>/files/<path>`, whose root 
 
 ### Q-UI-1456 · A panel of commands leads to Set up client only where the application has the page
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-126, R-UI-228. The panel of a version's or a file's commands (`client-command-menu.ts`) ends its row with **Set up client**,
@@ -37808,24 +37712,22 @@ a link to `…/repositories/<key>/setup`. The Bastion has no such page: the link
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) An injection token `SETUP_PAGES` (`views/setup-pages.ts`, true by default), which the Bastion binds to false; the panel then has no link (chosen) | One token, one line in the Bastion's providers | No link leads where a visitor cannot go; the main installation unchanged | The set-up's other snippets (a registry's configuration) are not shown at the Bastion |
-| (b) A set-up page at the Bastion from the catalogue's `setup/…` documents | A page of the Bastion's own | A visitor reads the whole set-up | A new page and route beyond the brief, beside W-35's P10 and P11 in the same route table |
+| (a) An injection token `SETUP_PAGES` (`views/setup-pages.ts`, true by default), which the Bastion binds to false; the panel then has no link | One token, one line in the Bastion's providers | No link leads where a visitor cannot go; the main installation unchanged | The set-up's other snippets (a registry's configuration) are not shown at the Bastion |
+| (b) A set-up page at the Bastion from the catalogue's `setup/…` documents (chosen) | A page of the Bastion's own | A visitor reads the whole set-up | A new page and route |
 
-**Choice:** (a); (b) stays open (the Bastion's catalogue holds the documents). What (a) leaves: a command that needs the client's
-configuration from Set up client is shown without it at the Bastion. A generic file's command calls `quader_curl`, `quader_wget` or
-`$QuaderHeaders` (Q-GENERIC-9), which the set-up's `configure` snippet defines; the renders of 2026-11-26 show the panel of
-`platform/downloads` with that call and no definition. **Applied in the spec:** R-UI-228. *Revised on 2026-11-27 by
-[Q-UI-1468](#q-ui-1468--the-bastion-has-the-page-set-up-client-of-a-public-repository):* option (b) is built, and `SETUP_PAGES` is gone.
+**Choice:** (b), by [Q-UI-1468](#q-ui-1468--the-bastion-has-the-page-set-up-client-of-a-public-repository): with (a) a command that needs the
+client's configuration from Set up client would be shown without it at the Bastion, as a generic file's, which calls `quader_curl`,
+`quader_wget` or `$QuaderHeaders` (Q-GENERIC-9) of the set-up's `configure` snippet. **Applied in the spec:** R-UI-228.
 
 ### Q-UI-1457 · A folder's and a file's acts and the management API's reads are the page's projected content
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P9d) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-223, Q-UI-1402. A folder's toolbar ends with Upload files (with the chevron of the upload's commands), New folder and the
 menu of Delete folder; a file's path row ends with Download and Delete; a file's Details holds its checksums, its download statistics and
 the file as the management API describes it with its curl requests. The Bastion's catalogue holds no download figure (Q-BAS-358), and a
-visitor has no API. *Revised on 2026-12-04 (H-2328):* the catalogue holds a signed file's report, and the Bastion turns Signatures on for a
+visitor has no API. The catalogue holds a signed file's report, and the Bastion turns Signatures on for a
 signed file.
 
 | Option | What it means | For | Against |
@@ -37837,7 +37739,7 @@ signed file.
 
 ### Q-UI-1460 · The Bastion's titles name the page, in the server's words
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P10) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-231, R-BAS-121. A crawler that renders the application reads the title the application sets; every package's was "Package –
@@ -37852,10 +37754,10 @@ Quader", every version's "Package version – Quader".
 
 ### Q-UI-1461 · The grade and the findings are wrapped in a span or div with data-nosnippet
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's B.11, P10) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
-Context: R-UI-231. W-35's B.11: "the vulnerability parts and the list's grade cells carry `data-nosnippet`". Search engines read the
+Context: R-UI-231: "the vulnerability parts and the list's grade cells carry `data-nosnippet`". Search engines read the
 attribute on `span`, `div` and `section` only. The Bastion's list of packages shows no grade; its versions' table and a version's facts do.
 
 | Option | What it means | For | Against |
@@ -37867,7 +37769,7 @@ attribute on `span`, `div` and `section` only. The Bastion's list of packages sh
 
 ### Q-UI-1462 · Every download link is nofollow
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's B.11, P10) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-231. A version's files download through the Bastion's package routes (Q-BAS-398), which robots.txt disallows.
@@ -37881,7 +37783,7 @@ Context: R-UI-231. A version's files download through the Bastion's package rout
 
 ### Q-UI-1463 · The Bastion's index.html holds the server's slots and no title of its own
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's B.11, P10) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-231, R-BAS-121. The build keeps HTML comments of `index.html` (verified in the production build of 2026-11-26).
@@ -37895,7 +37797,7 @@ Context: R-UI-231, R-BAS-121. The build keeps HTML comments of `index.html` (ver
 
 ### Q-UI-1465 · The version view takes whether the application shows documentation
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P11) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-232, [bastion.md](bastion.md) R-BAS-126. The Bastion's switch `docs` reaches the catalogue's documents at the builder's next
@@ -37910,7 +37812,7 @@ run, the state's `docs` at the application's next read (60 s at most).
 
 ### Q-UI-1466 · A project's search at the Bastion finds the documentation below its packages
 
-Status: **Decided by the development agent on 2026-11-26** (W-35's P11) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-232, [bastion.md](bastion.md) R-BAS-125 (the search across collections at the Bastion). The Bastion's application has no
@@ -37927,7 +37829,7 @@ no page of it.
 
 ### Q-UI-1467 · The Bastion's pages write the installation's default form of a time
 
-Status: **Decided by the development agent on 2026-11-27** (W35-P9e, the brief's item 4) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-250, Q-UI-1565; [bastion.md](bastion.md) R-BAS-128 carries the installation's default in the configuration. The
@@ -37942,7 +37844,7 @@ Bastion's application has no session, so no reader's own choice.
 
 ### Q-UI-1468 · The Bastion has the page Set up client of a public repository
 
-Status: **Decided by the development agent on 2026-11-27** (W35-P9e, the brief's item 2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-120, R-UI-228, Q-UI-1456; [bastion.md](bastion.md) R-BAS-129. A command of a panel can rely on its client's configuration
@@ -37950,7 +37852,7 @@ Context: R-UI-120, R-UI-228, Q-UI-1456; [bastion.md](bastion.md) R-BAS-129. A co
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A page of the Bastion's own at the main installation's address, composed of the shared steps (Q-UI-1469) and the catalogue's set-up documents; the panel's link in both applications, `SETUP_PAGES` removed (chosen) | Configure, Install and Verify of the chosen client; no token, no More options, no guide | A visitor reads what the command relies on, at the address a link copied at the main installation has; simple: no choice a visitor cannot use | A second page of the same purpose beside the main installation's |
+| (a) A page of the Bastion's own at the main installation's address, composed of the shared steps (Q-UI-1469) and the catalogue's set-up documents; the panel's link in both applications (chosen) | Configure, Install and Verify of the chosen client; no token, no More options, no guide | A visitor reads what the command relies on, at the address a link copied at the main installation has; simple: no choice a visitor cannot use | A second page of the same purpose beside the main installation's |
 | (b) The main installation's page, its token, Bastion choice and guide hidden by inputs | One page | — | The page reads the session, the token API, the Bastions and the guides: the Bastion's bundle may hold none of them (R-UI-228) |
 | (c) The configure snippet in the panel itself | — | No page | The panel holds one command per client; a configuration file in it is not what a panel is for, and npm's or NuGet's would not fit at 390 px |
 
@@ -37958,7 +37860,7 @@ Context: R-UI-120, R-UI-228, Q-UI-1456; [bastion.md](bastion.md) R-BAS-129. A co
 
 ### Q-UI-1469 · The steps of Set up client are a view both applications compose
 
-Status: **Decided by the development agent on 2026-11-27** (W35-P9e) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-121, R-UI-223, Q-UI-1468. The rail of steps with the windows of the snippets was the main installation's page's template.
@@ -37972,7 +37874,7 @@ Context: R-UI-121, R-UI-223, Q-UI-1468. The rail of steps with the windows of th
 
 ### Q-UI-1470 · The Bastion names a project by its display name, its address by its key
 
-Status: **Decided by the development agent on 2026-11-27** (W35-P9e, the brief's item 3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-229, R-UI-231; [bastion.md](bastion.md) R-BAS-128 carries a project's display name and description in the public set.
@@ -38032,10 +37934,10 @@ installation, not the page the visitor reads.
 
 ### Q-UI-1490 · The audit log holds its German actions by the act's word and a shorter word where it reads right
 
-Status: **Decided by the development agent on 2026-11-26** (W33b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the
 owner objects.
 
-Context: W33's German pass of the log of one download's events found "Datei heruntergeladen" (135 px) in two lines in the action's
+Context: a German pass of the log of one download's events found "Datei heruntergeladen" (135 px) in two lines in the action's
 7.5 rem (120 px) at 1,440 px while the actor's column had 15 px no row used (the layout check `cramped`), and 8.5 rem made the log stand as
 blocks at 1,024 px (Q-UI-997's budget: the time, the actor's longest word, the action, the target's project mark and the outcome's badge).
 Measured in Inter at the row's 14 px and 600 (2026-11-26): 108 of the 237 actions take more lines in German than in English at 120 px and
@@ -38045,7 +37947,7 @@ the download of a file.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A row of several events names its act in one word that fits the 7.5 rem in both languages; German says "Heruntergeladen" for "File downloaded", "Bereitgestellt" for "File deployed" and "Datenschlüssel" for the act "Data keys handed", where the target beside it says the rest (chosen) | The words of the rows people read most fit; every other name wraps between its words as in English | The column keeps its width, so the log keeps five columns at 1,440 and 1,024 px; the German pass's layout checks find nothing; "Heruntergeladen" beside a file's path says what "Datei heruntergeladen" said | Many longer names of other events wrap in one line more than in English, as they did, between words and at their soft hyphens |
-| (b) A width of the column per language (8.5 rem in German) | Every short German name on one line | — | The log stands as blocks at 1,024 px (W33's try) unless another column gives way |
+| (b) A width of the column per language (8.5 rem in German) | Every short German name on one line | — | The log stands as blocks at 1,024 px (tried) unless another column gives way |
 | (c) The outcome under the action, four columns | Room for the action | Long names fit | Leaves Q-UI-997's form of the log; the outcome is read as a column |
 | (d) The action's name with `white-space: nowrap` | No wrap | — | A long name makes the column as wide as itself and the log falls to blocks |
 
@@ -38072,7 +37974,7 @@ Status: **Decided by the development agent on 2026-11-26** — selected from the
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The action's cell of a group's row says the act in one word (Downloaded, Pushed, Published, Uploaded, Deleted, Writes allowed, Data keys handed) and no event key; the button opens the first event as before (chosen) | What a person did | A push's first event is a layer's `artifact.deployed`, which says nothing of the push; one word fits the column | The key of the first event is in its panel, not the row |
-| (b) The first event's action and key, as W33's download row | Unchanged | — | "File deployed" for a push of an image, "File or folder deleted" for the delete of a package |
+| (b) The first event's action and key, as a download's row | Unchanged | — | "File deployed" for a push of an image, "File or folder deleted" for the delete of a package |
 
 **Choice:** (a). **Rationale:** the row stands for the act; its items name their actions when it is opened.
 
@@ -38129,9 +38031,9 @@ details on demand" (CLAUDE.md), and the aim of package E13 ([developer/bastion-l
 | (b) A field of the creation dialog | | Asked at once | No contact exists yet, so no address to offer; an expert setting in the creation flow, against the rule |
 | (c) Everything behind a disclosure now | | E12's final shape | The empty list's fault hidden behind a click |
 
-**Choice:** (a). **Applied in the spec:** R-UI-243. *Amended on 2026-11-27 by
-[Q-UI-1624](#q-ui-1624--every-warning-of-a-bastions-card-is-one-line-under-what-it-concerns):* each warning is one line with its
-consequence, at the head of **Limits**; the empty list warns only after a contact that no offer covers.
+**Choice:** (a). **Applied in the spec:** R-UI-243. Each warning is one line with its consequence, at the head of **Limits**; the
+empty list warns only after a contact that no offer covers
+([Q-UI-1624](#q-ui-1624--every-warning-of-a-bastions-card-is-one-line-under-what-it-concerns)).
 
 ### Q-UI-1484 · The list is a field per network, and a refused entry keeps what was typed
 
@@ -38162,9 +38064,8 @@ the card has to say so and keep those members out of reach. An account the confi
 | (c) The fields shown disabled | | The form is the same | A disabled field invites a click and explains nothing |
 
 **Choice:** (a). The brief's words "Declared in the configuration" are not used: the declared accounts, whose words the brief asked for,
-say "From the Helm values". **Applied in the spec:** R-BAS-127, R-UI-243 (the list is text for a declared registration). *Amended on
-2026-11-27 by [Q-UI-1629](#q-ui-1629--a-declared-bastion-registration-shows-a-badge-helm-configuration-with-its-help):* the lock line is
-the mark **Helm configuration** (a lock and the words) in the head with its help behind the info sign; the Secret stands in the declared token's row.
+say "From the Helm values". **Applied in the spec:** R-BAS-127, R-UI-243 (the list is text for a declared registration). By
+[Q-UI-1629](#q-ui-1629--a-declared-bastion-registration-shows-a-badge-helm-configuration-with-its-help) the lock line is the mark **Helm configuration** (a lock and the words) in the head with its help behind the info sign; the Secret stands in the declared token's row.
 
 ### Q-UI-1498 · A declared registration's card offers no Delete
 
@@ -38173,11 +38074,12 @@ owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) **Delete** is not rendered; the lock line says to remove it in the values first (chosen) | | No action that can only fail; the API's `409 managed_by_config` stays for other clients | The action's place is empty |
+| (a) **Delete** is not rendered; the lock line says to remove it in the values first | | No action that can only fail; the API's `409 managed_by_config` stays for other clients | The action's place is empty |
 | (b) **Delete** that answers the `409` as an error | | The same buttons on every card | An action offered to be refused |
-| (c) **Delete** disabled with a hint | | Visible | A disabled control and a second text for what the lock line says |
+| (c) **Delete** unavailable, its reason its tooltip (chosen) | | Visible, and it says why | A control that does not act |
 
-**Choice:** (a). **Disable**, **Enable** and **Issue token** stay: they are the administrator's. **Applied in the spec:** R-BAS-127.
+**Choice:** (c), by [Q-UI-1629](#q-ui-1629--a-declared-bastion-registration-shows-a-badge-helm-configuration-with-its-help). **Disable** and
+**Enable** act: they are the administrator's. **Applied in the spec:** R-BAS-127.
 
 ### Q-UI-1499 · The declared token reads Never under Expires and "In the configuration" under its name, with no Revoke
 
@@ -38190,10 +38092,10 @@ owner objects.
 | (b) The declared token left out of the table | | Fewer rows | **Last used** of the token the Bastion actually uses is hidden |
 | (c) **Revoke** answered with the `409` | | | An action offered to be refused |
 
-**Choice:** (a). **Applied in the spec:** R-BAS-127, R-BAS-007. *Amended on 2026-11-27 by
-[Q-UI-1629](#q-ui-1629--a-declared-bastion-registration-shows-a-badge-helm-configuration-with-its-help):* the declared token is named
+**Choice:** (a). **Applied in the spec:** R-BAS-127, R-BAS-007. By
+[Q-UI-1629](#q-ui-1629--a-declared-bastion-registration-shows-a-badge-helm-configuration-with-its-help) the declared token is named
 "Token of the Helm configuration" by the screen, with "Secret quader-bastion-token" beside its hint, and no lock and no "In the
-configuration" under it; **Never** and no **Revoke** stay.
+configuration" under it; it reads **Never** and has no **Revoke**.
 
 ### Q-UI-1500 · A column's help says what the column means for every row; what holds for one row is said at that row
 
@@ -38237,20 +38139,16 @@ Status: **Decided by the development agent on 2026-11-26** (package E12) — sel
 owner objects.
 
 Context: Q-UI-1481's dialog names each kind rule's profile, each flood figure and the mode a preset replaces, from what to what; the API reads
-a registration's limits and its place's rules, but no preset (R-LIM-046's table lives in `bastionmain.Presets`), and the package may not
-change the API.
+a registration's limits and its place's rules, but no preset (R-LIM-046's table lives in `bastionmain.Presets`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The screen holds R-LIM-046's table (`PRESETS` of [presets.ts](../../web/src/app/features/bastions/presets.ts)) and compares it with the limits and the place's rules it reads (chosen) | The dialog of Q-UI-1481 as specified | No API change; the table is the specification's, fixed, and not configurable | Two copies of one table: a change of a preset must change both, and a difference shows as a dialog that names a change the server does not make |
-| (b) A read of the presets in the API | `GET /api/v1/bastions/presets` | One table | An API change outside the package |
+| (a) The screen holds R-LIM-046's table and compares it with the limits and the place's rules it reads | The dialog of Q-UI-1481 as specified | No API change; the table is the specification's, fixed, and not configurable | Two copies of one table: a change of a preset must change both, and a difference shows as a dialog that names a change the server does not make |
+| (b) A read of the presets in the API (chosen) | `GET /api/v1/bastions/presets` | One table | One more operation |
 | (c) A dialog that names only the parts it replaces, without values | "The five kind rules, the flood figures and the mode are replaced." | No copy | Not what Q-UI-1481 chose; it cannot say "nothing changes" |
 
-**Choice:** (a); the server applies its own table, so a difference can never configure a Bastion wrongly. A read of the presets is the
-better end state and is named in E12's report. **Applied in the spec:** R-UI-240.
-
-*Revised on 2026-11-26 to (b) (the day's findings, batch B):* `GET /api/v1/bastions/presets` (`limits:read`) lists
-`bastionmain.Presets` in the card's order, the dialog reads it when it opens, and the screen's copy `PRESETS` is gone; the name
+**Choice:** (b). `GET /api/v1/bastions/presets` (`limits:read`) lists
+`bastionmain.Presets` in the card's order, and the dialog reads it when it opens; the name
 `presets` is no registration name (R-BAS-004). One table, the one the server applies. **Applied in the spec:** R-UI-240, R-BAS-093,
 [bastion.md](bastion.md) R-BAS-004; code: `ListBastionPresets` of
 [bastion_registrations_api.go](../../internal/api/v1/bastion_registrations_api.go),
@@ -38321,16 +38219,15 @@ rate and the callers limited are each replica's own.
 | (b) A line per replica | | Exact per replica | A card of many lines for a plain administrator |
 | (c) The newest report alone | | Simple | Half the Bastion's traffic unseen |
 
-**Choice:** (a). **Applied in the spec:** R-UI-240. *Revised on 2026-11-26 by W34-E19 ([Q-BAS-480](bastion.md#q-bas-480--a-replicas-status-says-whether-its-cache-is-the-bastions-and-the-card-adds-up-only-caches-of-their-own), interface
-version 9):* each report says whether its cache is the Bastion's shared bucket (`cache.shared`); the line adds the fill, capacity and
-protected bytes of the replicas whose cache is their own (the volume backend) and takes the largest shared value once (the bucket
-backend), so option (a)'s "Against" is gone. *Superseded on 2026-12-30 by
-[Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments):* nothing a replica holds
-alone is added up any more, neither its cache nor its callers.
+**Choice:** (a), for the shared cache alone: each report says whether its cache is the Bastion's shared bucket (`cache.shared`,
+[Q-BAS-480](bastion.md#q-bas-480--a-replicas-status-says-whether-its-cache-is-the-bastions-and-the-card-adds-up-only-caches-of-their-own)),
+and its largest value is taken once. Nothing a replica holds alone is added up, neither its cache nor its callers
+([Q-UI-85430](#q-ui-85430--a-figure-of-a-bastions-state-says-whose-it-is-the-replicas-one-replicas-or-one-deployments)). **Applied in the
+spec:** R-UI-240.
 
 ### Q-UI-1510 · One word per state: Checked, Malware, Not checkable, Unchecked, Released
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.2, built) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-255. It amends Q-UI-876's words for the lists. Which tone a **Checked** takes the owner revised
 on 2026-11-29 (green while not overdue, Q-UI-1511). **The words revised by the owner on 2026-12-06** ("Option A",
 [Q-UI-1708](#q-ui-1708--a-list-shows-vulnerabilities-and-malware-scan-apart-where-it-has-the-room-and-joined-where-it-has-not-each-line-naming-its-subject)):
@@ -38343,7 +38240,7 @@ Context: the owner, 2026-11-26: "vielleicht besser mit kurzem Text damit der Zus
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One word per state: **Checked**, **Malware**, **Not checkable**, **Unchecked**, **Released** (German **Geprüft**, **Malware**, **Nicht prüfbar**, **Ungeprüft**, **Freigegeben**, until 2026-12-05 **Zugelassen**); how current a check is goes into the tone, the glyph, the accessible name and the details (chosen) | | The owner's "mit einem Wort"; fits a narrow column of every list; pairs with the switch's "Only checked artifacts …" | The age needs another carrier than the word (Q-UI-1511) |
+| (a) One word per state: **Checked**, **Malware**, **Not checkable**, **Unchecked**, **Released** (German **Geprüft**, **Malware**, **Nicht prüfbar**, **Ungeprüft**, **Freigegeben**); how current a check is goes into the tone, the glyph, the accessible name and the details (chosen) | | The owner's "mit einem Wort"; fits a narrow column of every list; pairs with the switch's "Only checked artifacts …" | The age needs another carrier than the word (Q-UI-1511) |
 | (b) The sentences of the file's fact (**No malware found**, **Could not be checked**, **Queued**) in every list | | Known words | Three or four words in a list's cell; a waiting file's three words of why |
 | (c) An icon alone | | Smallest | An icon alone says nothing to a screen reader, and the owner doubts it |
 
@@ -38353,7 +38250,7 @@ R-SIG-051 keep their sentence's words; a pending one there is "Not checked yet".
 
 ### Q-UI-1511 · The tone and the glyph of Checked say how current the check is
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.5, built); **revised by the owner on 2026-11-29**, on his
+Status: **Decided by the development agent on 2026-11-27**; **revised by the owner on 2026-11-29**, on his
 Bastion's list of packages: "Malware scan ist trotz erfolgreichem Scan nicht grün? Wieso?", and asked the three options of the second
 table: "Option a". R-UI-255.
 
@@ -38380,12 +38277,12 @@ Details". **Applied in the spec:** R-UI-255.
 
 ### Q-UI-1512 · Details on demand are a button's card that opens on hover, focus and tap
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.6, built) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-256.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The word is a `<button>`; a directive (`quaderDetailPopover`) opens a card in the CDK overlay on hover after 300 ms, at once on the keyboard's focus, and on a tap or click, which keeps it open; Escape, a tap outside and the focus leaving close it; `aria-expanded`, `aria-controls` (chosen) | | The owner's "Hover über einem Button oder Text", the same on touch and with the keyboard (WCAG 1.4.13); reusable for the grade (W-36 P7) | A new directive |
+| (a) The word is a `<button>`; a directive (`quaderDetailPopover`) opens a card in the CDK overlay on hover after 300 ms, at once on the keyboard's focus, and on a tap or click, which keeps it open; Escape, a tap outside and the focus leaving close it; `aria-expanded`, `aria-controls` (chosen) | | The owner's "Hover über einem Button oder Text", the same on touch and with the keyboard (WCAG 1.4.13); reusable for the grade | A new directive |
 | (b) The existing `quaderTooltip` | | Exists | Plain text, 200 px; no tap; a span is out of a keyboard's reach |
 | (c) A `title` attribute | | Nothing to build | No touch, no keyboard, no structure |
 
@@ -38394,7 +38291,7 @@ it. The card is the menu's surface, at most 28 rem and never wider than the wind
 
 ### Q-UI-1618 · One help sign for settings and columns: an info sign whose tooltip a tap pins
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D1, built) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-267.
 
 | Option | What it means | For | Against |
@@ -38409,7 +38306,7 @@ before the sign keeps the sign's room at the end of its last line instead (`help
 
 ### Q-UI-1619 · What stays visible beside a setting
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, D2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-267.
 
 | Option | What it means | For | Against |
@@ -38419,11 +38316,11 @@ owner objects. R-UI-267.
 | (c) Only paragraphs longer than one line move | | Mechanical | Keeps one-line slop; a line's length is not its worth |
 
 **Choice:** (a). A field's `hint` keeps the format, its `help` the meaning. **Applied in the spec:** R-UI-267.
-*Amended on 2026-11-27 by [Q-UI-1628](#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status):* a line that says why a control is off or does not act now stays visible too.
+A line that says why a control is off or does not act now stays visible too ([Q-UI-1628](#q-ui-1628--the-help-sign-on-every-settings-page-and-no-info-icon-beside-a-status)).
 
 ### Q-UI-1628 · The help sign on every settings page, and no info icon beside a status
 
-Status: **Decided by the development agent on 2026-11-27** (W-39's plan, package P5, section 6 of the plan) — selected from the options
+Status: **Decided by the development agent on 2026-11-27** (section 6 of the plan) — selected from the options
 below; it stands until the owner objects. R-UI-267, R-UI-268.
 
 Context: the owner's rule of R-UI-267 was said on the Bastion card ("Info-Texte zu Settings gehören als Hover hinter ein kleines
@@ -38434,7 +38331,7 @@ a notice or a state: the sign that means "an explanation behind this sign" meant
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Every paragraph that explains a checkbox becomes its help (`<quader-checkbox [help] [about]>`, the sign after the label's last word and outside the label), or the sign beside its section's heading; a warning, a refusal, what becomes public or is given away, and a line that says why a control is off or does not act now stay visible, one line each; a status line carries the `warning` icon where it needs action and none otherwise, a state of work in progress the `autorenew` of a running job (chosen) | | One sign with one meaning on every page; a setting reads the same wherever it stands | A reader who wants the sentence hovers or taps; three places needed a judgement which line is a consequence |
-| (b) The Bastion card alone (W-39 P2) | | The least change | Two patterns for the same thing, against the owner's rule of 2026-11-19 |
+| (b) The Bastion card alone | | The least change | Two patterns for the same thing, against the owner's rule of 2026-11-19 |
 | (c) Keep `info` beside notices as a second meaning | | No icon to choose | ⓘ means two things; whoever learned to tap it finds nothing to open |
 
 **Choice:** (a). The help texts keep their words and their units where they were one or two sentences; where two paragraphs became one help,
@@ -38475,7 +38372,7 @@ The icons that were `info` and were no help sign:
 | System status, the summary | **Not drain-safe** | no icon |
 | System status, the summary and the notice of two versions; an image scanner's database being loaded; the dashboard's badge **Replicas are being replaced** | work that runs and ends by itself | `autorenew`, the sign of a running job |
 | Settings › Storage, the overview's tiles | a neutral state (One store, Catching up, …) | no icon (`toneIcon`) |
-| A connection test | `login_asked`, the verdict that judges nothing (Q-UI-1225) | no icon; since CT-2 no verdict: a stage passes or fails (Q-UI-2258) |
+| A connection test | no verdict that judges nothing | a stage passes or fails (Q-UI-2258) |
 | The system banner | the severity **Notice** | `campaign`: R-UI-044 gives each severity an icon besides its word |
 | The policy editor's explanation | a step neither passed nor failed | `remove` |
 
@@ -38499,7 +38396,7 @@ cell, never a word it was not given. **Applied in the spec:** R-UI-255.
 
 ### Q-UI-1514 · What the details say, and the times in them
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-255.
 
 | Option | What it means | For | Against |
@@ -38512,11 +38409,11 @@ the check ran are the date and the time, in the reader's form (R-UI-250). The Cl
 check's. The replica stands only where the answer names it (Q-MAL-131). A check that never ran shows no **Checked**, **How current** or
 **Next check**. The card is never taller than the window less its gutters; on a short phone with its Technical details opened it scrolls
 in itself rather than stand past the window's edge (the render check `overlay-out` found that at 390 px). The scan pressure and the
-downloads since the check stay the administrator's (W-36 P6): the plain reader has "Next check". **Applied in the spec:** R-UI-255.
+downloads since the check stay the administrator's: the plain reader has "Next check". **Applied in the spec:** R-UI-255.
 
 ### Q-UI-1515 · Today's signatures are read once for every mark and only while one is shown
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.6, D.2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-255, R-UI-213.
 
 | Option | What it means | For | Against |
@@ -38530,7 +38427,7 @@ owner objects. R-UI-255, R-UI-213.
 
 ### Q-UI-1516 · A version's page shows the mark beside its grade, its files and each image part; the file page keeps its sentence
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-255, R-MAL-024.
 
 | Option | What it means | For | Against |
@@ -38557,8 +38454,8 @@ platform's config and layers are not known, so the count is not one of platforms
 
 ### Q-UI-1518 · The Bastion's lists show no mark until its own is built
 
-Status: **Superseded by R-UI-258** (W-36's P8, 2026-11-27): the Bastion's application shows the mark at every place. Decided by the
-development agent on 2026-11-27. R-UI-255; W-36's P8 builds the Bastion's mark (B.15).
+Status: **Superseded by R-UI-258** (2026-11-27): the Bastion's application shows the mark at every place. Decided by the
+development agent on 2026-11-27. R-UI-255, R-UI-258.
 
 Context: the Bastion's application reuses the package table, the folder view and the version's page; its catalogue keeps the word but not
 what a new set changes (Q-MAL-133), and it has no `GET /api/v1/malware/signatures`.
@@ -38572,7 +38469,7 @@ what a new set changes (Q-MAL-133), and it has no `GET /api/v1/malware/signature
 
 ### Q-UI-1519 · The switch asks first also while the backlog is not counted yet
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6, from the coordinator's finding at the render's walk) — selected
+Status: **Decided by the development agent on 2026-11-27** (from the coordinator's finding at the render's walk) — selected
 from the options below; it stands until the owner objects. R-MAL-019, R-MAL-023, R-UI-257.
 
 Context: since Q-MAL-136 the settings' `backlog` is the scan controller's count, null until it has counted. The page asked before
@@ -38590,7 +38487,7 @@ without a word, and from that moment artifacts without a verdict waited or were 
 
 ### Q-UI-1525 · A relative time and its absolute time are joined by a dot, not brackets
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6, from the coordinator's finding at W-36 P4's popover) — selected from
+Status: **Decided by the development agent on 2026-11-27** (from a finding at the popover) — selected from
 the options below; it stands until the owner objects. R-UI-257, R-UI-250; it revises Q-UI-378's brackets.
 
 Context: the mark's details read "Checked 3 hours ago (26.11.2026 21:22:18 (Thu.))": since R-UI-250's default form ends in its weekday in
@@ -38607,7 +38504,7 @@ Q-UI-378; [time-ago.ts](../../web/src/app/shared/ui/time-ago.ts).
 
 ### Q-UI-1526 · The scan controller's line is the section's summary of the scans that run
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-257; it revises the summary of [Q-MAL-110](malware-scanning.md#q-mal-110--the-settings-page-counts-the-scanners-from-the-rows-they-report).
 
 Context: the section Scanning said "2 ready, 1 scan running" from the replicas' own rows (Q-MAL-110: the job's peak of a past run had
@@ -38624,7 +38521,7 @@ run on one section are the disagreement Q-MAL-110 removed.
 
 ### Q-UI-1527 · Working on names a call by its file where the queue lists it, else by its digest
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-257, R-MAL-041.
 
 Context: a scanner's report names each call by its blob's digest and since when (Q-OPS-460); no answer names the file of a digest
@@ -38633,17 +38530,16 @@ controller calls is still due, so it is among the queue's first rows while the s
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The column **Working on** of the replicas' fold names a call by the file of the queue's row with the same digest, by its digest otherwise, with how long it has been at it (chosen) | | Paths only where the server gave them; no request more | A call beyond the queue's first 20 reads as a digest |
+| (a) The column **Working on** of the replicas' fold names a call by the file of the queue's row with the same digest, by its digest otherwise, with how long it has been at it (chosen) | | Paths only where the server gave them; no request more | A call beyond the queue's first 20 has no name |
 | (b) Digests only | | One form | An administrator cannot tell what is checked even where the page knows it |
 | (c) A read of the file per call | | Every call named | A request per call and a new operation, for a fact that changes every few seconds |
 
-**Choice:** (a). **Applied in the spec:** R-UI-257, R-OPS-048. *Amended on 2026-12-16 (LO-142,
-[Q-UI-2174](#q-ui-2174--a-file-and-an-artifact-the-screen-cannot-name-read-a-file-and-an-artifact)):* a call the queue does not name reads
-"A file", its digest behind the button.
+**Choice:** (a). **Applied in the spec:** R-UI-257, R-OPS-048. A call the queue does not name reads "A file", its
+digest behind the button ([Q-UI-2174](#q-ui-2174--a-file-and-an-artifact-the-screen-cannot-name-read-a-file-and-an-artifact)).
 
 ### Q-UI-1528 · The queue is folded and says in words why each row is due
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-257.
 
 | Option | What it means | For | Against |
@@ -38656,7 +38552,7 @@ owner objects. R-UI-257.
 
 ### Q-UI-1529 · Add scanner replicas is said with its numbers while the busy slots fall behind
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-257, R-MAL-041.
 
 Context: the answer holds one row of now, not a history, so "the backlog grows faster than the capacity clears it" is read from the
@@ -38672,7 +38568,7 @@ hour's figures: how busy the slots were, the time of a check, the slots, the row
 
 ### Q-UI-1530 · The rescan settings are fields of days, with their defaults in the hints
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-257; the API's members are whole hours (Q-MAL-135).
 
 | Option | What it means | For | Against |
@@ -38686,7 +38582,7 @@ spec:** R-UI-257.
 
 ### Q-UI-1531 · The coverage is a bar for the eye and a legend of words and counts
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-257.
 
 | Option | What it means | For | Against |
@@ -38699,7 +38595,7 @@ owner objects. R-UI-257.
 
 ### Q-UI-1532 · Checked longest ago lists the file, when, how current, and the daily
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-257.
 
 | Option | What it means | For | Against |
@@ -38711,11 +38607,11 @@ owner objects. R-UI-257.
 
 ### Q-UI-1535 · The grade is the button of its details, with the malware mark's card
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's plan, B.14, P7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-091, R-UI-256.
 
-Context: the grade's rule and counts were a tooltip (`quaderTooltip`) on a `<span>`, which a keyboard never reaches (a subagent's finding
-of W-36's plan). The owner's questions of the malware scan (when, which scanner, its state then and today) hold for the grade.
+Context: the grade's rule and counts were a tooltip (`quaderTooltip`) on a `<span>`, which a keyboard never reaches (found while
+planning). The owner's questions of the malware scan (when, which scanner, its state then and today) hold for the grade.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -38727,7 +38623,7 @@ demand. The card on a version's card (`<quader-grade-card>`) opens from the text
 
 ### Q-UI-1536 · Today's database is read once for every grade that names one, and only while one is shown
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-091, R-UI-213, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-052.
 
 | Option | What it means | For | Against |
@@ -38735,12 +38631,12 @@ owner objects. R-UI-091, R-UI-213, [vulnerability-scanning.md](vulnerability-sca
 | (a) A store (`VulnerabilityDatabaseStore`) that an image's grade naming a database attaches to: the first reads `GET /api/v1/vulnerabilities/database`, the store reads again every 60 s while one is shown and the window is seen; a screen of packages reads nothing (chosen) | As the malware marks' today's signatures (Q-UI-1515) | One request for a hundred grades; none where no grade names a database | A store more |
 | (b) A read when a card opens | | No read before it is wanted | The card's lines arrive after it opened, a load in a card (R-UI-217) |
 
-**Choice:** (a). The Bastion's application binds the read to its own data since W-36's P8 (R-UI-258): a version's page compares the
+**Choice:** (a). The Bastion's application binds the read to its own data (R-UI-258): a version's page compares the
 database then with today's there too; a list's grade names neither. **Applied in the spec:** R-UI-091.
 
 ### Q-UI-1537 · What a grade's details say
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-091.
 
 | Option | What it means | For | Against |
@@ -38753,7 +38649,7 @@ its colours (Q-VULN-297). Every absolute time is the reader's form (R-UI-250). *
 
 ### Q-UI-1538 · The version page's grade opens its details; their last line links to the findings
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-091, R-UI-112.
 
 Context: on a version's page the grade of the facts line was a link to the tab **Vulnerabilities**. A button inside a link is no valid
@@ -38768,7 +38664,7 @@ control.
 
 ### Q-UI-1539 · A column of grades says in its help that the grade opens its details
 
-Status: **Decided by the development agent on 2026-11-27** (W-36 P7) — by the owner's rule of Q-UI-1500. R-UI-091.
+Status: **Decided by the development agent on 2026-11-27** — by the owner's rule of Q-UI-1500. R-UI-091.
 
 Context: the repository's list of packages had a help for its grades; the package's versions table and a repository's opened item had
 none. **Choice:** every column of grades has a help that speaks of each row of its list (a package's latest version, a version) and ends
@@ -38777,7 +38673,7 @@ none. **Choice:** every column of grades has a help that speaks of each row of i
 
 ### Q-UI-1540 · The mark classes a check itself where its member carries no class
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's package P8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-258, [malware-scanning.md](malware-scanning.md) Q-MAL-138.
 
 | Option | What it means | For | Against |
@@ -38789,8 +38685,8 @@ owner objects. R-UI-258, [malware-scanning.md](malware-scanning.md) Q-MAL-138.
 
 ### Q-UI-1541 · A list's mark at a Bastion says which page tells when it was checked
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's package P8) — selected from the options below; **revised on
-2026-11-29** after the owner's words on his Bastion's list of packages: "Unter malware-scan steht: 'Wann und unter welchen Signaturen
+Status: **Decided by the development agent on 2026-11-27** and, on 2026-11-29, after the owner's
+words on his Bastion's list of packages: "Unter malware-scan steht: 'Wann und unter welchen Signaturen
 geprüft wurde, steht auf der Seite der neuesten Version.' Das steht allerdings auch auf der Detailseite, weshalb die Aussage falsch ist."
 R-UI-258, [malware-scanning.md](malware-scanning.md) Q-MAL-139.
 
@@ -38806,7 +38702,7 @@ mark's input `ownPage` are gone. Until then (a), that morning for a version's ro
 
 ### Q-UI-1542 · The details at a Bastion leave out what its copy lacks
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's B.15, package P8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-258.
 
 | Option | What it means | For | Against |
@@ -38819,7 +38715,7 @@ null where it is not known. **Applied in the spec:** R-UI-258.
 
 ### Q-UI-1543 · The Bastion's marks are rendered on the profile's public artifacts
 
-Status: **Decided by the development agent on 2026-11-27** (W-36's package P8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-258.
 
 | Option | What it means | For | Against |
@@ -38912,12 +38808,12 @@ part stops and the Bastion uses the factory default.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The factory default, `26.11.2026 21:39:22 (Thu.)`, until the interface carries the installation's default (chosen) | | No change of the interface between Bastion and main installation (W-35's configuration holds no display setting) | An installation with another default shows two forms |
+| (a) The factory default, `26.11.2026 21:39:22 (Thu.)`, until the interface carries the installation's default (chosen) | | No change of the interface between Bastion and main installation (the configuration holds no display setting) | An installation with another default shows two forms |
 | (b) A member of the Bastion's configuration that the main installation sends | | The same form at both | A change of the interface, its version and `interface.txt`, outside this package |
 | (c) The Bastion reads `GET /api/v1/system/time-format` of the main installation | | — | The Bastion's application talks to its Bastion only (R-UI-228) |
 
-**Choice:** (a). **Applied in the spec:** R-UI-250. *Revised on 2026-11-27 by [Q-UI-1467](#q-ui-1467--the-bastions-pages-write-the-installations-default-form-of-a-time):*
-the interface carries the installation's default since version 10 (option (b)).
+**Choice:** (a). **Applied in the spec:** R-UI-250. The interface carries the installation's default (option (b),
+[Q-UI-1467](#q-ui-1467--the-bastions-pages-write-the-installations-default-form-of-a-time)).
 
 ### Q-UI-1566 · A page's load fills its screen's host down to the legal line
 
@@ -38994,7 +38890,7 @@ R-UI-262, R-UI-266.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A tile with a section on the page is a link to the page with the section as the fragment; the page moves there and puts the focus on its heading; a tile without a section (Integrity and Problems until W-37 P4, Stored) is no link (chosen) | | One way from a state to its details, also from the dashboard | A tile without a section looks the same but does not lead |
+| (a) A tile with a section on the page is a link to the page with the section as the fragment; the page moves there and puts the focus on its heading; a tile without a section (Stored) is no link (chosen) | | One way from a state to its details, also from the dashboard | A tile without a section looks the same but does not lead |
 | (b) No links | | Nothing to build | The reader scrolls for the details |
 
 **Choice:** (a). **Applied in the spec:** R-UI-262, R-UI-266.
@@ -39006,7 +38902,7 @@ R-UI-262.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Five segmented buttons in the header, "24 h · 7 d · 30 d · 90 d · 1 year", the value in the address (`?period=30d`); built with the history (W-37 P4), the first figures that read a period (chosen) | | A link carries the period; no control stands on the page that changes nothing | The page of now has no period yet |
+| (a) Five segmented buttons in the header, "24 h · 7 d · 30 d · 90 d · 1 year", the value in the address (`?period=30d`); built with the history, the first figures that read a period (chosen) | | A link carries the period; no control stands on the page that changes nothing | The page of now has no period yet |
 | (b) The group built now, ahead of its figures | | The header is complete at once | A control that changes nothing is noise the owner asked to avoid |
 
 **Choice:** (a). **Applied in the spec:** R-UI-262.
@@ -39067,7 +38963,7 @@ R-UI-262.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) B.14's table of W-37's plan: the server's state per tile (Q-STOR-506) with one word each (Healthy, Degraded, Unreachable; Redundant, Catching up, At risk, One store; Encrypted, Partly, Provider only, Off; Verified, Checking, Behind, Repairing, Damaged; None, Open, Ongoing), green only for the positive one, each with its icon (chosen) | | One word per state, the same on the page and the dashboard | A plain single store shows two neutral tiles, which is not a fault |
+| (a) The server's state per tile (Q-STOR-506) with one word each (Healthy, Degraded, Unreachable; Redundant, Catching up, At risk, One store; Encrypted, Partly, Provider only, Off; Verified, Checking, Behind, Repairing, Damaged; None, Open, Ongoing), green only for the positive one, each with its icon (chosen) | | One word per state, the same on the page and the dashboard | A plain single store shows two neutral tiles, which is not a fault |
 | (b) Green for every state that needs no act | | Fewer tones | A single store and no encryption would read as a success |
 
 **Choice:** (a). **Applied in the spec:** R-UI-262.
@@ -39135,7 +39031,7 @@ R-UI-263.
 
 ### Q-UI-1593 · A user's own usage page shows By place as a caller's page does
 
-Status: **Decided by the development agent on 2026-11-27** (B-1126d) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-185, R-UI-242.
 
 Context: R-UI-242 gave a caller's page (R-UI-184) **By place**, the consumption at the installation, through each Bastion and the sum. The
@@ -39152,7 +39048,7 @@ all of them and stopped on the profile.
 
 ### Q-UI-1600 · A cell of the strip is a button with its words
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -39163,7 +39059,7 @@ Status: **Decided by the development agent on 2026-11-27** (W-37 P4) — selecte
 
 ### Q-UI-1601 · A strip has a summary, and the Connections' strip is one image
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4).
+Status: **Decided by the development agent on 2026-11-27**.
 
 A strip of the section Problems carries a visually hidden sentence ("30 cells: 1 with clients refused, 2 absorbed by Quader." or "Nothing
 happened in this period."). The strip in the Connections table (the plan's E.1) is tone only: one image named by the connection and that
@@ -39171,7 +39067,7 @@ sentence, no buttons, since the section Problems has the same cells with their w
 
 ### Q-UI-1602 · The period's words and its default in the address
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4), after Q-UI-1582.
+Status: **Decided by the development agent on 2026-11-27**, after Q-UI-1582.
 
 The buttons say "24 h · 7 d · 30 d · 90 d · 1 year" ("24 Std. · 7 Tage · 30 Tage · 90 Tage · 1 Jahr"), each named for assistive technology
 as "the last 30 days"; the default 30 d writes no parameter, so the page's plain address is its default. An address with a period the page
@@ -39179,7 +39075,7 @@ does not know shows 30 d. **Applied in the spec:** R-UI-262.
 
 ### Q-UI-1603 · The findings' filter opens on Open while open ones exist
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4), after the plan's E.1.
+Status: **Decided by the development agent on 2026-11-27**, after the plan's E.1.
 
 Two buttons, **Open** and **All**, not the API's four states: an acknowledged finding is under All with its note, a resolved one with its
 resolution. The default follows the overview's `problems.open`: Open while one is open, All otherwise, so a quiet period does not open on an
@@ -39187,7 +39083,7 @@ empty list; the person's choice holds until the page is left. **Applied in the s
 
 ### Q-UI-1604 · The columns of the findings
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4).
+Status: **Decided by the development agent on 2026-11-27**.
 
 When, Connection, Blob (the short digest with its first item and "+ n more"; the item is a link to its file), Bytes (the stored size),
 Found by (source · reason), State. The time is the row's header for a screen reader, the short digest stands on a line of its own over
@@ -39197,7 +39093,7 @@ R-UI-265.
 
 ### Q-UI-1605 · The columns of the problems
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4).
+Status: **Decided by the development agent on 2026-11-27**.
 
 When (its start, the row's header), Connection, What (the kind in its tone with its icon, then the codes, sources and reasons or steps as
 the record keeps them, which wrap), Duration / amount (a length for an outage and a failing start check, the copies and bytes, the uploads or the
@@ -39205,14 +39101,14 @@ reads otherwise), State (Ongoing in the problem's tone, Ended plain). **Applied 
 
 ### Q-UI-1606 · The acts of a finding are its row's menu
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4).
+Status: **Decided by the development agent on 2026-11-27**.
 
 **Check again** and **Acknowledge** are two word acts of one row; R-UI-163 puts them into the row's menu (⋮). **Scrub now** stands in the
 row of its connection in the table Integrity, as a button: one act per row. **Applied in the spec:** R-UI-265.
 
 ### Q-UI-1607 · The acknowledge dialog
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4).
+Status: **Decided by the development agent on 2026-11-27**.
 
 Title "Acknowledge the damaged copy?", the copy (connection, short digest, bytes) and when and how it was found, one sentence that it
 repairs nothing and the finding stays open until its copy is written again, found again or deleted, and an optional note with its hint
@@ -39221,14 +39117,14 @@ with the note before, for who is told it (Q-API-15270). **Applied in the spec:**
 
 ### Q-UI-1608 · The empty sentences
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4), after the plan's E.2.
+Status: **Decided by the development agent on 2026-11-27**, after the plan's E.2.
 
 "No problem in this period.", "No damaged copy in this period." and, under Open, "No open damaged copy in this period."; a quiet strip's
 cells are empty, and its summary says "Nothing happened in this period." **Applied in the spec:** R-UI-265.
 
 ### Q-UI-1609 · The narrow sections
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4), after Q-UI-1591.
+Status: **Decided by the development agent on 2026-11-27**, after Q-UI-1591.
 
 The tables of Integrity and the two lists stack as cards where their columns do not fit (R-UI-174): about 64 rem of the list with long
 connection ids, so a panel of 1,024 px shows them as cards and one of 1,440 px as tables; the strips stand under their connection's name below 40 rem, at
@@ -39237,7 +39133,7 @@ Problems shows the same cells at every width. **Applied in the spec:** R-UI-263,
 
 ### Q-UI-1610 · The applied server-side encryption differs only when what is asked for is not applied
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -39248,7 +39144,7 @@ Status: **Decided by the development agent on 2026-11-27** (W-37 P4) — selecte
 
 ### Q-UI-1611 · The checks of a connection are marks
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4), after the plan's B.5.
+Status: **Decided by the development agent on 2026-11-27**, after the plan's B.5.
 
 One line per check, a check mark (green: a positive state) before what holds and a dash before what does not, the word beside it: Digest at
 upload, Download check (off), Every read checked since … or Digest checks only, Writes (not) confirmed. "Every read checked" is the
@@ -39257,7 +39153,7 @@ spec:** R-UI-265.
 
 ### Q-UI-1612 · The counts of the period in Availability
 
-Status: **Decided by the development agent on 2026-11-27** (W-37 P4), after the plan's B.6.
+Status: **Decided by the development agent on 2026-11-27**, after the plan's B.6.
 
 A column named by the period ("30 d") in the table of Availability: the reads served from another copy, the writes the next connection took,
 and the copies the reconciliation could not make (warning), each a line only when it is not zero, "–" for a quiet period; its spinner while
@@ -39265,7 +39161,7 @@ the history is read. **Applied in the spec:** R-UI-263.
 
 ### Q-UI-1613 · The findings' columns are as wide as their cells
 
-Status: **Decided by the development agent on 2026-11-27** (batch F, after W-37 P4's render).
+Status: **Decided by the development agent on 2026-11-27**.
 
 Context: the findings of the section Integrity stood as stacked cards even at 1,440 px, against Q-UI-1609. Measured in the render: the list
 needs its columns' least widths plus their padding, 1,152 px with When 12 rem, Connection 7, Blob 12, Bytes 6, Found by 9 and State
@@ -39283,7 +39179,7 @@ and Bytes had room, so they gave it theirs. **Applied in the spec:** R-UI-265; t
 
 ### Q-UI-1625 · "Helm configuration", one wording, the key as its path in the chart's values
 
-Status: **Decided by the development agent on 2026-11-27** (W-39, D9) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. The owner asked for "Helm-Konfiguration" wherever a setting cannot be changed because it comes from the Helm install
 (R-UI-268); the screens said the installation's configuration, the system configuration, the configuration file and the Helm values for
 the same thing, and named keys as Quader's configuration file has them (`ci.issuers`), which an administrator does not find in the
@@ -39304,11 +39200,11 @@ sentences.
 
 ### Q-UI-1630 · A repository's lists are views
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-223 (one piece of code, the same picture). A Bastion's project shows its repositories as the main installation's project
-does (W-40), so a repository's list of images or packages, an opened item's versions and the ClamAV databases are needed by both
+does, so a repository's list of images or packages, an opened item's versions and the ClamAV databases are needed by both
 applications. They were features: they read through `PackagesApi`, `VulnerabilitiesApi` and `SessionStore` and drew the page's
 Upload collection themselves, which the views' rule and the Bastion's bundle rule refuse.
 
@@ -39324,7 +39220,7 @@ and behave as before, compared picture by picture. **Applied in the spec:** R-UI
 
 ### Q-UI-1631 · An opened item's versions show their grades to a reader without a session
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-224 says every place of R-UI-094 shows the grade to a visitor without a session. The opened row of a repository's item read
@@ -39342,7 +39238,7 @@ those the public levels admit (Q-VULN-280). **Applied in the spec:** R-UI-094 (R
 
 ### Q-UI-1632 · The views learn whether they may name a repository from one token
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D16) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: a Bastion whose switch **Hide repositories** is on names no repository anywhere a visitor reads (bastion.md R-BAS-131,
@@ -39361,7 +39257,7 @@ documentation's line "Repository: …", the key and the link of a delivery note.
 
 ### Q-UI-1633 · Every list of things a client fetches offers its command, in both applications
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D17) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: the owner on 2026-11-27: "Außerdem fehlt im Bastion komplett der Pull-Button." An image's page at the Bastion listed its tags
@@ -39377,7 +39273,7 @@ decided at one place holds at every place that shows the same thing.
 spec:** R-UI-269, R-UI-110. Code: [package-table.ts](../../web/src/app/views/packages/package-table.ts),
 [package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html).
 
-*Revised by the owner on 2026-12-04* ("#114: Option e", H-2173): the button of a list's row is the terminal sign alone, the verb its
+By the owner (2026-12-04, "Option e") the button of a list's row is the terminal sign alone, the verb its
 tooltip and, after the row's version, its accessible name ("2.3.0: Install"); the column it stands in takes 56 px where the word with its
 chevron took 105 (German **Installieren**, 138). Every list's row shows it so: a project's packages, a package's versions, a repository's
 list and its opened versions, at the main installation and at a Bastion (`icon` of
@@ -39385,7 +39281,7 @@ list and its opened versions, at the main installation and at a Bastion (`icon` 
 
 ### Q-UI-1634 · A row's command is resolved when its panel opens
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D18) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: a row of the flat list or of a package's versions knows the version, not whether its holders are disabled, refused by a
@@ -39405,7 +39301,7 @@ repository's list keep their repository, the page's. **Applied in the spec:** R-
 
 ### Q-UI-1635 · The order of a panel's repositories is unchanged
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D19) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: a row's panel offers the repositories a client can take its version from (Q-UI-1634). The head orders them with
@@ -39421,7 +39317,7 @@ Context: a row's panel offers the repositories a client can take its version fro
 
 ### Q-UI-1636 · A control that cannot act shows greyed out, with its reason as its tooltip; never a paragraph
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D11, built by C0) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-270, R-UI-268, R-UI-267.
 
 Context: the owner on a declared Bastion's card, whose **Delete** was missing and a paragraph said to remove it in the Helm configuration
@@ -39441,7 +39337,7 @@ style guide's "A disabled destructive action says why it is disabled, next to th
 
 ### Q-UI-1637 · A Bastion's projects are a closed section of its card of ten rows, and a page of all
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D12's screen part, built by C2) — selected from the options
+Status: **Decided by the development agent on 2026-11-27** — selected from the options
 below; it stands until the owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-134,
 [Q-BAS-519](bastion.md#q-bas-519--an-administrator-allows-projects-per-bastion-and-a-new-bastion-allows-none).
 
@@ -39469,7 +39365,7 @@ minute while seen (R-UI-213). **Applied in the spec:** R-UI-240; code:
 
 ### Q-UI-1640 · A Bastion's card folds to its head; the viewer's choice is kept in the browser
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D1, built by C1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-240.
 
 Context: the owner, looking at the Bastions page: "dass es danach aussieht als könnte es nur einen Bastion geben. Die aktuelle komplette
@@ -39490,14 +39386,14 @@ token shown once stand under the head, outside the fold. **Applied in the spec:*
 [bastion-fold.ts](../../web/src/app/features/bastions/bastion-fold.ts), [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts),
 [bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts).
 
-*Amended on 2026-11-28 by [Q-UI-1665](#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside) (the
-owner: "Diese Karten bitte default zugeklappt."):* every card starts folded, one Bastion or several, warning or not, and a change into a
-warning no longer opens a card; the head of a folded card names the warnings inside that its badge does not say. The kept choice, its
-store and the open card of a Bastion just created stay as decided here.
+**In part replaced by [Q-UI-1665](#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside)** (the
+owner: "Diese Karten bitte default zugeklappt."): every card starts folded, one Bastion or several, warning or not, and a change into a
+warning opens none; the head of a folded card names the warnings inside that its badge does not say. The kept choice, its store and the
+open card of a Bastion just created are this decision's.
 
 ### Q-UI-1641 · A Bastion's head names its host in grey, one state badge, and its own acts at the right
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D2 and D5's screen part, built by C1) — selected from the
+Status: **Decided by the development agent on 2026-11-27** — selected from the
 options below; it stands until the owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-133.
 
 Context: the owner: "Im Kopf dieser Karte sollte der Name des Bastion stehen, hier „artifacts", gefolgt von der Ingress-Domain des Bastion
@@ -39524,27 +39420,23 @@ end, unavailable on a declared registration (R-UI-270). **Applied in the spec:**
 [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts),
 [bastion-disable-dialog.ts](../../web/src/app/features/bastions/bastion-disable-dialog.ts).
 
-*Amended on 2026-11-28 (B-1128f, decided by the coordinator on the renders of
-[Q-UI-1665](#q-ui-1665--every-bastion-card-starts-folded-and-a-folded-head-names-the-warnings-inside)):* on the folded page at 1,024 px the
-heads of `artifacts`, `dmz-leipzig`, `partners` and `dmz-dresden` dropped their acts under the head while `dmz-bonn` and `dmz-cologne` kept
-them at the right; on a page of one line per Bastion that reads as disorder, what the owner complained about that morning. Above the
-narrow layout the acts now stay at the right of the head's first line on every card: the title takes the room the acts leave (a flexible
+**Where the acts stand.** Above the narrow layout the acts stand at the
+right of the head's first line on every card: the title takes the room the acts leave (a flexible
 width from nothing, `flex: 1 1 0`) and wraps inside it, its name, hosts, state badge, the warning's mark and **Helm configuration** onto
 further lines under the name, never under the acts; the acts never wrap among themselves. The head's items stand at its top and the
 title's first line, 24 px, is padded to the buttons' 32 px, so the name and the buttons keep one middle (R-UI-175) however many lines the
 title takes; a wrapped line starts where the name starts, after the chevron. In the narrow layout (below 40 rem of content, 390 px) the
-title takes the whole line and the acts take theirs under it, as before. The render check `off-line` reads the name as the fold button's
+title takes the whole line and the acts take theirs under it. The render check `off-line` reads the name as the fold button's
 words, not as text, so it pairs the acts with the line wrapped under the name; that finding is allowed for the head's acts of the Bastions
 screens, one line below and no more (`allowed` of [layout.ts](../../web/e2e/renders/layout.ts)).
 
-*Amended on 2026-12-22:* in the narrow layout too, every line of the head after the name (the hosts, the state badge,
-the marks and the acts) starts where the name starts, after the chevron, the column of the open card's body; the state and the acts
-stood 24 px further left, under the chevron. The acts take that line and wrap in it: the three German acts of a
-Bastion whose soft disable drains stood 21 px past the panel at 390 px, their box as wide as they are.
+In the narrow layout too, every line of the head after the name (the hosts, the state badge,
+the marks and the acts) starts where the name starts, after the chevron, the column of the open card's body. The acts take that line and wrap in it, so the three German acts of a
+Bastion whose soft disable drains stay inside the panel at 390 px.
 
 ### Q-UI-1642 · The token's acts say what they do, and stand among the tokens
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D10, built by C1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-133, R-BAS-127.
 
 Context: the owner: "Hier war vielleicht der Token gemeint, dann sollte der Button aber „invalidate Token" heißen. Und „Token ausstellen"
@@ -39558,23 +39450,24 @@ sollte wohl besser „Token erneuern" oder „rotieren" heißen."
 
 **Choice:** (a). **Rotate token**'s dialog: "The new token works beside the old one. Put it into the Bastion's Secret, and invalidate the old
 one once the new one shows a recent Last used." **Invalidate** works on every token issued on the screen; the declared token's is
-unavailable with the reason below, the values file ruling it ([bastion.md](bastion.md) Q-BAS-517, revised on 2026-11-30). A declared
+unavailable with the reason below, the values file ruling it ([bastion.md](bastion.md) Q-BAS-517). A declared
 registration's **Rotate token** (or **Issue token**) is unavailable with "Its token is set in bastions.declared of the Helm configuration: put a new
 value into its Secret." (R-UI-270), as the API refuses the issue there. **Applied in the spec:** R-UI-240, R-UI-270; code:
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-dialogs.ts](../../web/src/app/features/bastions/bastion-dialogs.ts).
 
 ### Q-UI-1643 · A pair of deployments under one registration is legitimate on the card
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D4's screen part, built by C1; the wire's part is W-41's E) —
+Status: **Decided by the development agent on 2026-11-27** —
+
 selected from the options below; it stands until the owner objects. R-UI-240.
 
 Context: the owner: "Es gibt hier noch zu bedenken, dass es auch ein Pärchen von Bastion-Instanzen sein könnte, die deployt wurden und
-sich mit dem gleichen Token zur Hauptinstanz verbinden." W-39's card warned "The replicas report different base URLs." for exactly that
-case, and took the cache figure of the shared bucket once, though a pair has two buckets (F1 of W-41's plan).
+sich mit dem gleichen Token zur Hauptinstanz verbinden." The card warned "The replicas report different base URLs." for exactly that
+case, and took the cache figure of the shared bucket once, though a pair has two buckets.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A *deployment* is the replicas that report one base URL: the head names each host; **Replicas** groups its rows by deployment ("pkgs-eu.example.com · 2 replicas", no group row for one); the base-URL warning goes; kept or new: the replicas heard in 5 minutes run more than one version, and a deployment heard within 24 hours but not in 5 minutes beside a current one ("pkgs-us.example.com: no contact for 12 minutes."); **Now** adds each deployment's bucket once (chosen) | | The owner's case reads right: two addresses, the figures of two caches, a silent half named | The screen alone cannot keep the pair's pages apart (W-41's E) |
+| (a) A *deployment* is the replicas that report one base URL: the head names each host; **Replicas** groups its rows by deployment ("pkgs-eu.example.com · 2 replicas", no group row for one); the base-URL warning goes; kept or new: the replicas heard in 5 minutes run more than one version, and a deployment heard within 24 hours but not in 5 minutes beside a current one ("pkgs-us.example.com: no contact for 12 minutes."); **Now** adds each deployment's bucket once (chosen) | | The owner's case reads right: two addresses, the figures of two caches, a silent half named | The screen alone cannot keep the pair's pages apart |
 | (b) Keep the warning, call it a hint | | Less change | Warns about a legitimate setup |
 | (c) One registration per deployment | | No pair to handle | The owner's words: the pair connects with the same token |
 
@@ -39586,7 +39479,7 @@ reported none group under "No base URL reported". The section's line for a pair 
 
 ### Q-UI-1638 · The product's own names are worded by key in the UI, not translated by the server
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D21) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-272.
 
 Context: the project Upstream's description and the names of the repositories the product declares are stored once in English and
@@ -39607,7 +39500,7 @@ team's text for every other project).
 
 ### Q-UI-1639 · What the product sends in English, and the UI shows as it is
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D22) — selected per text; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-11-27** — selected per text; it stands until the owner objects.
 R-UI-272.
 
 Context: besides the texts of Q-UI-1638, a Bastion's visitor reads further texts the server makes. Each is decided on its own.
@@ -39628,7 +39521,7 @@ party's content stays as written.
 
 ### Q-UI-1644 · One small mark: a tower beside the visibility, the Bastions in its tooltip
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D20, built by D1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-271.
 
 Context: the owner: "Es muss für die Viewer von Repos neben der Visibility direkt ersichtlich sein, ob das Repo zusätzlich auch über einen
@@ -39648,7 +39541,7 @@ R-UI-271; code: [distribution-mark.ts](../../web/src/app/shared/ui/distribution-
 
 ### Q-UI-1645 · The Bastions of a repository are a group of its section Visibility, saved with the level
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D13's screen part, built by D1) — selected from the options
+Status: **Decided by the development agent on 2026-11-27** — selected from the options
 below; it stands until the owner objects. R-UI-271, R-UI-055, [Q-REPO-491](repositories-and-proxy.md#q-repo-491--the-projects-owner-chooses-per-repository-the-bastions-that-distribute-it).
 
 Context: the project's Owner chooses per repository among the Bastions an administrator allowed for the project (R-BAS-134); the owner's
@@ -39661,7 +39554,7 @@ separately.
 | (b) A section **Bastions** of its own | Its own save | Two saves for one question (who reads, and where) |
 | (c) Behind **Advanced settings** | Out of the way | The owner wants it configured by the Owner, deliberately: hidden is not deliberate |
 
-**Choice:** (a). The lines under a box are W-39's rule that what makes something leave the network stands visible (W-39's D2): a Public
+**Choice:** (a). The lines under a box are the rule that what makes something leave the network stands visible: a Public
 remote's cache listed by the Bastion's web interface, and a virtual's members that Bastion does not distribute (they take no part through
 it, R-BAS-134). The members are read from the list of repositories by their names, in pages of 50, once per page and only while a
 Bastion is offered. On `upstream/clamav`, whose level is a statement, the group and its save stand under the statement: a Bastion's ClamAV
@@ -39671,7 +39564,7 @@ installations update through it only while `upstream/clamav` is distributed ther
 
 ### Q-UI-1646 · A Bastion's project opens on its repositories, its packages the second tab
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D1 and D2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: the owner's "der Bastion braucht eine Projektansicht". A Bastion's project was its flat list of packages; the main
@@ -39690,7 +39583,7 @@ the spec:** R-UI-273. Code: `projectDefault` of [app.routes.ts](../../web/src/ba
 
 ### Q-UI-1647 · A Bastion's start is the main installation's table of projects
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: the start was a list of links with each description under it. With the project view the count of a project's repositories tells
@@ -39702,13 +39595,13 @@ a visitor where the content is.
 | (b) The main installation's table in the columns a visitor can use: **Project** (mark, display name, key), **Description**, **Repositories** while they are shown; Upstream first (chosen) | `projects-home.ts`'s cells | The same picture as the main installation's (R-UI-223's rule for what both show); the count | A column a hidden Bastion leaves out |
 
 **Choice:** (b), without visibility (everything is public), role and members. With no project the table's empty state says "Nothing is
-shown here yet.", what a Bastion shows until its projects are allowed (W-41); it replaces "No package is published here yet.", which
+shown here yet.", what a Bastion shows until its projects are allowed; it replaces "No package is published here yet.", which
 named packages where the project view shows repositories too. **Applied in the spec:** R-UI-273, R-UI-229. Code:
 [start-page.ts](../../web/src/bastion/pages/start-page.ts).
 
 ### Q-UI-1648 · A Bastion's list of repositories composes the main installation's cells
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D4) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: the main installation's list of a project's repositories (`repository-list.ts`) is a screen of acts: its filters drawer, its
@@ -39725,7 +39618,7 @@ R-UI-273. Code: [project-repositories-page.ts](../../web/src/bastion/pages/proje
 
 ### Q-UI-1649 · A Bastion's repository page shows its format's list under the main installation's head for a visitor
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D5) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: a repository's page at the main installation has tabs (content, Upstream and Downloads of a remote, Details), a head with
@@ -39743,7 +39636,7 @@ head below their root too. **Applied in the spec:** R-UI-273. Code: [repository-
 
 ### Q-UI-1650 · A Bastion's pages show the way from the start, each page binding its steps
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D20, with one deviation) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** (with one deviation) — selected from the options below; it stands until the
 owner objects.
 
 Context: the project view adds two levels (project, repository, image, tag); a visitor who lands on a tag from a search engine needs the
@@ -39763,7 +39656,7 @@ own and the one place of a path (Q-UI-510), and two rows of the same folders sai
 
 ### Q-UI-1651 · A Bastion with hidden repositories shows each project as its packages
 
-Status: **Decided by the development agent on 2026-11-27** (W-40, D14 for the pages, and W40-P4b's open point on the gate's banners) —
+Status: **Decided by the development agent on 2026-11-27** (the pages and the gate's banners) —
 selected from the options below; it stands until the owner objects.
 
 Context: Q-BAS-504 decided what Hide repositories hides; the pages follow it. The banner of a signature gate's refusal said "Downloads are
@@ -39782,7 +39675,7 @@ page open when the switch turns on follows at the state's next read (R-UI-213). 
 
 ### Q-UI-1652 · Set up client's picture ends at the application's own mark
 
-Status: **Decided by the development agent on 2026-11-27** (W-40's P5, found in the renders of 2026-11-27) — selected from the options
+Status: **Decided by the development agent on 2026-11-27** (found in the renders of 2026-11-27) — selected from the options
 below; it stands until the owner objects.
 
 Context: Q-UI-1617: every mark a visitor of a Bastion sees is the Bastion's tower. The picture of the flow on Set up client
@@ -39798,14 +39691,14 @@ Context: Q-UI-1617: every mark a visitor of a Bastion sees is the Bastion's towe
 
 ### Q-UI-1653 · The server stores no phrase it makes up; the screen words the thing from a fact of the API
 
-Status: **Decided by the development agent** (W-39's plan, D10; built on 2026-11-27 by batch B-1127k) — selected from the options below;
+Status: **Decided by the development agent** on 2026-11-27 — selected from the options below;
 it stands until the owner objects. R-UI-214, R-UI-272.
 
 Context: four things the server creates for a purpose of its own were stored with an English description it made up, which every screen
 then showed as a person's words, English on a German page: the token of an upload from the screen ("Upload of a package from the screen
 into <repository>", `upload_tokens_api.go`), the technical token of `quader admin token create` ("created by quader admin token create"),
 the group `quader migrate` creates for `authz.role_bindings` ("Created for authz.role_bindings of the system configuration.") and a
-Bastion's declared token ("Bastion <name> (declared in the configuration)", whose card names it by the screen since W-41's C1).
+Bastion's declared token ("Bastion <name> (declared in the configuration)", whose card names it by the screen).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -39813,11 +39706,10 @@ Bastion's declared token ("Bastion <name> (declared in the configuration)", whos
 | (b) A key in the description | The server stores `token.upload`, which the screen translates | One field | A description that is sometimes prose, sometimes a key |
 | (c) The screen recognises the phrases | The English phrase stays stored; the screen maps it to its words | No server change | Breaks with any change of the phrase; a person could type the same words |
 
-Amended on 2026-11-27 by batch B-1127l: the two logins of [identity-and-authentication.md](identity-and-authentication.md) that mint a
-token, the npm web login (R-AUTH-034, "npm login from <addr> on <date>") and the device login (R-AUTH-036), were specified with a description
-the server would make up as well. Both are not built yet; their tokens are stored without a description too, and the screen words them
-from `createdVia` and `createdAt` ("npm login on <time>", "Command-line login on <time>"). The client's address the npm phrase held is no
-part of the name: the audit event `token.created` keeps who and from where. Code: migration `00161_token_logins_without_description.sql`,
+The two logins of [identity-and-authentication.md](identity-and-authentication.md) that mint a token, the npm web login (R-AUTH-034) and
+the device login (R-AUTH-036), store it without a description too, and the screen words it
+from `createdVia` and `createdAt` ("npm login on <time>", "Command-line login on <time>"). The client's address is no part of the
+name: the audit event `token.created` keeps who and from where. Code: migration `00161_token_logins_without_description.sql`,
 `token.ViaNpmWebLogin`, `token.ViaDeviceLogin`.
 
 **Choice:** (a). The upload token's scope already names its repository, so the screen's words name only the way it was made; the technical
@@ -39831,18 +39723,17 @@ keeps a description of 1 to 1024 characters (`description_required`). **Applied 
 
 ### Q-UI-1654 · The last places of R-UI-270: the Helm configuration's trust anchor, the last project Owner, and the boxes that said why they are off
 
-Status: **Decided by the development agent on 2026-11-27** (batch B-1127k, W-41's C0 open point 1) — selected per place; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected per place; it stands until the
 owner objects. R-UI-270, R-UI-005, Q-UI-1636, Q-UI-1628.
 
-Context: C0 applied `quaderUnavailable` to buttons, links and fields and left three places: a trust anchor of the Helm configuration on
-**Settings › Signatures** showed "On" as text, with neither its switch nor **Remove** (the switch had no input for a reason); R-UI-005's
-last project Owner was offered as acting and refused by the server afterwards; and Q-UI-1628 kept lines under boxes that said why the box
+Context: C0 applied `quaderUnavailable` to buttons, links and fields and left two places: a trust anchor of the Helm configuration on
+**Settings › Signatures** showed "On" as text, with neither its switch nor **Remove** (the switch had no input for a reason); and
+Q-UI-1628 kept lines under boxes that said why the box
 is off, where the box could carry the reason.
 
 | Place | Decision | Why |
 |---|---|---|
 | A trust anchor of the Helm configuration | Its switch and **Remove** stay, unavailable (`<quader-switch [unavailable]>` puts the directive on its button) | The server refuses both (`anchor_managed`); the key that sets it is the reason, as at the other places |
-| The last Owner of a project, for an Owner | Its role's select and **Remove** unavailable with the sentence the refusal had (the directive holds a select: no opening, no key that changes the choice) | A self-lockout guard is shown before the API refuses it (R-UI-005); an administrator may leave a project without an Owner (Q-AUTHZ-217) and keeps both; the notice above the list stays for a refusal the list did not foresee (another Owner removed at the same moment) |
 | A repository's **Malware scan**, held on by the installation or not the caller's to loosen | The box carries the reason (`<quader-checkbox [unavailable]>`), the line goes | One box, one reason |
 | A user's **External user**, the local administrator | The box carries the reason, the line goes | One box, one reason |
 | A repository's **Signatures**, the gate an Owner may not loosen (`repo.gate.locked`) | The line stays | The lock holds three kinds of control: the box, **Any trust anchor of this repository** and each stored anchor's box; one line says it once, on the box alone the others would be greyed out without a reason |
@@ -39856,12 +39747,12 @@ R-UI-270's table, [signatures.md](signatures.md) R-SIG-036. Code: [switch.ts](..
 [checkbox.ts](../../web/src/app/shared/ui/checkbox.ts), [unavailable.ts](../../web/src/app/shared/ui/unavailable.ts),
 [anchor-table.ts](../../web/src/app/shared/signatures/anchor-table.ts), [project-members.ts](../../web/src/app/features/projects/project-members.ts),
 [repository-malware.ts](../../web/src/app/features/repositories/repository-malware.ts), [user-detail.html](../../web/src/app/features/users/user-detail.html).
-*Changed on 2026-12-06 by [Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner):* the last Owner's row is gone; its role and **Remove** act as every
-other member's.
+The last Owner's role and **Remove** act as every other member's
+([Q-AUTHZ-360](authorization.md#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner)).
 
 ### Q-UI-1655 · A download's repository and unit in the audit log count their longest piece in the log's least width
 
-Status: **Decided by the development agent on 2026-11-27** (batch B-1127k, the open point 1 of batch B-1127j) — selected from the options
+Status: **Decided by the development agent on 2026-11-27** — selected from the options
 below; it stands until the owner objects. R-UI-037, R-OPS-055, Q-UI-997.
 
 Context: the renders of 2026-11-27 showed `admin-audit` at 1,024 px with the filters open with "acme.platform.screenupload" of a pushed
@@ -39897,24 +39788,22 @@ sign or a comma as a target's name does (R-UI-171), plain text so its hyphens st
 `count` of [audit-target.ts](../../web/src/app/features/audit/audit-target.ts), `actorParts` of
 [audit-log.ts](../../web/src/app/features/audit/audit-log.ts); its fixture in [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts).
 
-**Second follow-up of 2026-12-05 (the development agent):** a version beside the unit was a piece of `quader-parts-text` cut after its
-dots and breaking anywhere, so it counted nothing and stood "react-dom 19.1." / "0", "left-pad 1." / "3.0" and "2026.11." / "26" in the
-German and the English log at 1,024 px (on main before this change too). A version now stands whole where it is short and breaks after
+**A version beside the unit** stands whole where it is short and breaks after
 its dots and hyphens only where it is long (R-UI-145); "2026.11.26", the longest short one of the profile's, stands whole in the German
 and the English log at 1,024 px, and a digest breaks after its colon ("sha256:" / "3fa851f63fa8"). A long version is text with a `<wbr>`
 after each piece, not a box per piece: boxes put spaces into a row's accessible name ("12.0.0-rc. 3+build. 20261124.1842").
 
 ### Q-UI-1656 · Set up client offers the distributing Bastions beside the client
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D21, built by D2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-271, R-UI-016, [bastion.md](bastion.md) R-BAS-007; supersedes in part
 [Q-BAS-96](bastion.md#q-bas-96--a-bastion-is-a-target-of-the-setup-page-and-of-the-guides-read-only-and-by-link-for-everyone) (the offer
 built for holders of `endpoints:read` from the list of registrations).
 
 Context: the owner on 2026-11-27, "Wenn ein Repo auch über einen Bastion verteilt wird, muss beim 'set up client' auch der Bastion als
 Destination ausgewählt werden können." Until then the page offered a radio group **Install from** under the closed **More options**, built
-from `GET /api/v1/bastions`, so only an administrator saw it, followed by a banner of three sentences once a Bastion was chosen. Since
-W-41's B1 every read of a repository carries the Bastions that distribute it with their addresses.
+from `GET /api/v1/bastions`, so only an administrator saw it, followed by a banner of three sentences once a Bastion was chosen. Every
+read of a repository carries the Bastions that distribute it with their addresses.
 
 | Option | For | Against |
 |---|---|---|
@@ -39932,7 +39821,7 @@ host of this installation's option is its configured base URL (`ServerAddress`);
 
 ### Q-UI-1657 · Every command panel switches its destination
 
-Status: **Decided by the development agent on 2026-11-27** (W-41's plan, D22, built by D2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-27** — selected from the options below; it stands until the
 owner objects. R-UI-271, R-UI-269.
 
 Context: the owner's "Oder beim Image-Pull muss es ein Dropdown geben um auf den Pull über den Bastion umzuschalten." Every list of things a
@@ -39957,7 +39846,7 @@ deployment's; an address on another origin is not shown rather than shown wrong.
 
 ### Q-UI-1658 · A description in a list is two lines of at most 64 characters, measured the same open and closed
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the
 owner objects. R-UI-275.
 
 Context: the owner's "die Breite begrenzen" of 2026-11-28. A description under a name was as long as it was: one line of up to 200
@@ -39979,7 +39868,7 @@ the owner finds the lists too tall.
 
 ### Q-UI-1659 · A cut description opens by a word under it, in its own cell
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the
 owner objects. R-UI-275.
 
 Context: the owner's "ggf. über ein 'read more' ausklappbar machen. Dann aber eher nach unten als weiterhin die Tabelle zu quetschen."
@@ -40001,7 +39890,7 @@ title before). Code: [row-description.ts](../../web/src/app/shared/ui/row-descri
 
 ### Q-UI-1660 · The preferring column takes what the others leave at their natural widths, measured by the table
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128d) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the
 owner objects. R-UI-275; revises the way of [Q-UI-330](#q-ui-330--a-list-takes-its-columns-from-the-job-of-its-kind-of-user-the-important-properties-are-columns-and-the-address-takes-no-more-than-its-share)'s
 `prefer`.
 
@@ -40029,7 +39918,7 @@ revisits a column of long prose beside a preferring one, which this gives its wh
 
 ### Q-UI-1661 · A coloured line only for what to act on now or what is wrong now; a standing fact goes behind the sign or into the manual
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the
 owner objects. R-UI-267, R-UI-240, R-UI-241.
 
 Context: the owner on 2026-11-28, on Admin area › Bastions, the card `artifacts`: "Auch weiß ich nicht wieso da mitten drin so ein oranger
@@ -40069,7 +39958,7 @@ R-UI-241, H-2318 of [security/bastion.md](../security/bastion.md); code:
 
 ### Q-UI-1662 · A Bastion's card reads as one form: one label column, the web interface's two rows together, every control on one line
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the
 owner objects. R-UI-240, R-UI-267.
 
 Context: the owner on 2026-11-28 about the same card: "Das hier müsstest du auch nochmal neu anordnen. Sieht nicht schön aus so
@@ -40091,7 +39980,7 @@ keeps its 8 rem elsewhere. **Applied in the spec:** R-UI-240, R-UI-267; code: [_
 
 ### Q-UI-1663 · One segmented control: joined default buttons, the chosen one in the reference's selected state
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the
 owner objects. R-UI-240, R-UI-183.
 
 Context: in the owner's screenshot (dark) the chosen preset **Internet** differed from **Partner network** and **Internal** only by a darker
@@ -40112,7 +40001,7 @@ The reference's segmented control (its `GlSegmentedControl`) is a group of defau
 
 ### Q-UI-1664 · A Bastion's mode is a segmented control of its two states; the other one opens the dialog
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128e) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the
 owner objects. R-UI-240, R-LIM-044.
 
 Context: the row **Mode** showed the word **Enforce** and a default button **Switch to Audit…**, drawn like the preset buttons in the row
@@ -40130,7 +40019,7 @@ under the header, beside no group of values. **Applied in the spec:** R-UI-240; 
 
 ### Q-UI-1665 · Every Bastion card starts folded, and a folded head names the warnings inside
 
-Status: **Decided by the owner on 2026-11-28** (the fold) and **by the development agent** (B-1128f: the head's mark) — the owner reviews
+Status: **Decided by the owner on 2026-11-28** (the fold) and **by the development agent** (the head's mark) — the owner reviews
 the mark at the walkthrough. R-UI-240; amends Q-UI-1640.
 
 Context: the owner on 2026-11-28 at about 12:30, on Admin area › Bastions of his development instance with two Bastions, both
@@ -40160,18 +40049,17 @@ Q-UI-1640; code: [bastion-fold.ts](../../web/src/app/features/bastions/bastion-f
 [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts), [bastion-list.ts](../../web/src/app/features/bastions/bastion-list.ts);
 the manual: [What a Bastion is](../manual/bastion/what-a-bastion-is.md).
 
-*Amended on 2026-11-30:* the head's "No recent contact" is gone. It stood beside **Connected** because **Replicas** counted handshakes
-only while the badge counts status reports too; both now count a replica as heard at the later of the two (`contactHealth` of
+The head has no mark "No recent contact": **Replicas** and the badge count a replica as heard at the later of the two (`contactHealth` of
 [bastion-state.ts](../../web/src/app/features/bastions/bastion-state.ts), `StateOf` of
 [state.go](../../internal/bastionmain/state.go)), so no replica heard while not disabled is the badge's **Contact lost**.
 
 ### Q-UI-1666 · A repository's image and package list is a table at 1,440 px in both languages; a header longer than its values may wrap, and the name takes 10 rem at least
 
-Status: **Decided by the development agent on 2026-11-28** (B-1128g) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-11-28** — selected from the options below; it stands until the
 owner objects. R-UI-174, R-UI-275; revises [Q-UI-308](#q-ui-308--every-list-takes-its-layout-from-the-data-table-a-column-budget-a-least-width-for-its-name-one-alignment-stacked-rows)
 in what a header may do.
 
-Context: read from the renders of B-1128d: in German the main installation's list of a remote's images (`image-cache`, eight columns with
+Context: read from the renders: in German the main installation's list of a remote's images (`image-cache`, eight columns with
 **Downloads**) stood as blocks at 1,440 px with the side bar, and in English it was a table. Measured with the table's own measurement
 (the least width of each column, the table at no width), German, 1,440 px with the side bar: the list needed 1,134 px against 1,128; an
 npm or a NuGet repository 1,218 against 1,113 (a page that scrolls has its scrollbar). Every column but the name and the actions was as
@@ -40207,38 +40095,35 @@ waste, and a header that wraps between its words where the room is short is what
 rest: it takes every pixel the others leave (Q-UI-1660), so 10 rem is reached only in a list as full as npm's in German at 1,440 px. The
 development agent revisits a list whose German least widths come within 20 px of its room at 1,440 px.
 
-**Checked by:** the render check `stacked` from 1,440 px (`tablesFrom`) on `repository-oci-cache`, `repository-oci-cache-description`
-and `repository-npm-vendor-menu`, and on the Bastion's `bastion-repository-images` (from 1,024 px) and `bastion-repository-npm` (from
-1,440 px), in German where the screen is rendered in German; the layout check `broken` measures a header that may wrap for a word broken
+**Checked by:** the render check `stacked` on `repository-oci-cache`, `repository-oci-cache-description`
+and `repository-npm-vendor-menu`, and on the Bastion's `bastion-repository-images` and
+`bastion-repository-npm`, in German where the screen is rendered in German; the layout check `broken` measures a header that may wrap for a word broken
 inside itself, and `row-offset` a head with one on its first lines.
 
 **Applied in the spec:** R-UI-174, R-UI-275; Q-UI-308. Style guide: [Lists](../developer/ui-style-guide.md#lists).
 
-*Amended on 2026-12-04 (H-2173, closed by the owner's #114: Option e, Q-UI-1666):* a sortable header may wrap in every list,
-declared or not. It had kept one line because its label and arrow are one button; with realistic rows (grades with counts, every malware
-state, downloads) a package's versions in German then stood as blocks at 1,440 px, **Letzter Download** taking 209 px. The label now wraps
-inside its button, its last word and the arrow one piece, and the help sign stands beside the arrow on the last line: placed by the arrow
+**A sortable header** may wrap in every list, declared or not (the owner, 2026-12-04, "Option e"): on one line, with realistic rows (grades
+with counts, every malware state, downloads), a package's versions in German stand as blocks at 1,440 px. The label wraps inside its button, its last word and the arrow one piece, and the help sign stands beside the arrow on the last line: placed by the arrow
 (CSS anchor positioning) rather than after the button, whose box is as wide as the label's widest line, so a first line longer than the
 last does not part the sign from its word. The head stands on the first line of each button's label.
 
-| Table at 1,440 px with the side bar (room 1,113 px) | Least width before | After | **Last download** before → after |
+| Table at 1,440 px with the side bar (room 1,113 px) | Least width on one line | Wrapped | **Last download** on one line → wrapped |
 |---|---|---|---|
 | npm, German | 1,114 (blocks) | 1,063 (table) | 209 → 158 |
 | NuGet, German | 1,151 (blocks) | 1,100 (table) | 209 → 158 |
 | npm, English | 1,020 | 988 | 189 → 156 |
 | NuGet, English | 1,041 | 1,009 | 189 → 156 |
 
-With the rest of the owner's "#114: Option e" of the same day the table of versions is a table from 1,024 px too (H-2173, closed).
+The table of versions is a table from 1,024 px too.
 Code: `wraps` and the template of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 Checked by: the fixture `R-UI-171 R-UI-176 a sortable header wraps inside its button, the head on its first line and the sign beside the
 arrow; unmarked or centred it is found` (`make ui-layout-test`); the layout checks `broken` (a sort button of a header that may wrap is
 measured as the header) and `row-offset` (on the first line of its label).
 
-*Revised on 2026-12-05* by the owner's "Paketliste bei 1024 px: Option e"
-([Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)): the part **1,024 px** above no longer holds. A
-repository's list has no column **Updated** (its time stands under **Latest**, which is the sort by time), its cells keep 12 px each
-side and its name takes 9 rem at least; it is a table from 1,024 px with the side bar in both languages, and the render check `stacked` holds it from 1,024 px
-(`tablesFrom` is gone).
+**1,024 px** (the owner's "Paketliste bei 1024 px: Option e",
+[Q-UI-1702](#q-ui-1702--a-list-of-packages-has-no-columns-format-and-updated)). A repository's list has no column **Updated** (its time stands under **Latest**, which is the sort by time), its cells keep 12 px each
+side and its name takes 9 rem at least; it is a table from 1,024 px with the side bar in both languages, and the render check `stacked`
+holds it from 1,024 px.
 
 ### Q-UI-1667 · A Bastion's card says in its Replicas line whether its limits are shared, and warns when its Valkey is unreachable or refused
 
@@ -40658,7 +40543,7 @@ Context: every token of a private CI issuer reads an `internal` repository whate
 list every internal one. Chosen: **every internal one**, with **Every token of your own CI: read** and a help sign that says why and
 what to do, because "who may read here from a pipeline" is answered wrongly for an internal repository no mapping names. **Writes
 only** and a pipeline's filter leave them out: neither question is about what every token reads.
-**Amended 2026-12-10** by the owner's change of Q-AUTHZ-268 ([authorization.md](authorization.md) R-AUTHZ-030): a public issuer's
+By Q-AUTHZ-268 ([authorization.md](authorization.md) R-AUTHZ-030) a public issuer's
 token reads no `internal` repository by its level, so the rows and the label stand only while a private issuer is in the question;
 with every issuer public, or the issuer filter on a public one, an internal repository no pipeline reaches is not listed
 (`everyPrivateCiToken`, [ci-federation.md](ci-federation.md) Q-CI-112).
@@ -40760,7 +40645,7 @@ format name of the page ("Debian (APT)"), **Updated** as the widest relative tim
 | (d) | The spacing alone | 716 / 798 |
 | (e) | (a) and (b) together (**chosen**) | 538 / 551 |
 
-All but "now" with the 12 px cells of the table of versions (H-2173). Measured on a prototype with the render seed's rows, the table's
+All but "now" with the 12 px cells of the table of versions. Measured on a prototype with the render seed's rows, the table's
 own measurement (each column at its least, the table at no width).
 
 **Choice:** (e). In every list of packages (a project's and the Bastion's `PackageTable`, the search's packages, a name's page, a
@@ -40774,7 +40659,7 @@ repository's images and packages, in both applications):
 - **Latest** is the list's sort by time (`sort=updatedAt`, the server's) where the list sorts by time, and its help says so ("The column
   sorts by that time."); the search's packages sort by the best match or the grade, so there it sorts nothing. A saved view or a link
   with `sort=updatedAt` keeps its order.
-- The cells keep 12 px each side (`quader-data-table.package-list` of `_list-screens.scss`), H-2173's exception extended; the row's
+- The cells keep 12 px each side (`quader-data-table.package-list` of `_list-screens.scss`), as the table of versions does; the row's
   command has no padding before it and 8 px after, as a project's list already had, and the versions opened in a repository's row keep
   their cells.
 - A repository's list names its items in 9 rem at least, no longer 10: with 10 rem a German npm or NuGet list needed 698 px of the 697.
@@ -40805,7 +40690,7 @@ the names' pages (`namespace-*`), the search's packages (`search-results-kind-pa
 Bastion's (`bastion-packages`, `bastion-repository-images`, `bastion-repository-npm`); `tablesFrom` is gone, no list holds the form only
 from a wider width. The layout check `broken` keeps the format's word on one line (`.format-word`).
 
-**Applied in the spec:** R-UI-006, R-UI-052, R-UI-098, R-UI-220; Q-UI-1666; H-2173.
+**Applied in the spec:** R-UI-006, R-UI-052, R-UI-098, R-UI-220; Q-UI-1666.
 
 ### Q-UI-1703 · The editor previews the rule its form says, through the engine's preview of an unsaved rule
 
@@ -40860,7 +40745,7 @@ Status: **Decided by the development agent** under the same rule; it stands unti
 `remote.cache.unusedRetentionHours` had no field. It stands in the remote's upstream details beside the cache periods as **Remove cached
 content no client used**: "Never: keep all cached content" (0, the default) or "After a period without use" with its days (90 when
 chosen; sent as hours), and the warning `unused_cache_removed`'s sentence under it while a period is set. It says content, not files,
-since the cleanup removes metadata documents too (R-STOR-045, RS-5).
+since the cleanup removes metadata documents too (R-STOR-045).
 
 ### Q-UI-1707 · A package's versions are read again for the marks of a cleanup run
 
@@ -40873,7 +40758,7 @@ mark a run set shows): one request per 500 versions every five minutes for a pag
 
 ### Q-UI-2136 · A run's kept versions are a count in its outcome and a fold in its details
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-40) under the owner's rules "simple by default, details on demand"
+Status: **Decided by the development agent** on 2026-12-14 under the owner's rules "simple by default, details on demand"
 (2026-11-12) and "a hash is a detail" (2026-12-11); it stands until the owner objects. R-UI-282. Built: `CleanupKept` and `CleanupRuns`
 of [cleanup-tables.ts](../../web/src/app/features/cleanup/cleanup-tables.ts), `readDetail` of
 [cleanup-rule-page.ts](../../web/src/app/features/cleanup/cleanup-rule-page.ts), `keptReasonText` and `itemVersion` of
@@ -40894,7 +40779,7 @@ numbers ([storage.md](storage.md) [Q-STOR-816](storage.md#q-stor-816--a-run-list
 
 ### Q-UI-2137 · The Bastion token's lifetime starts with the installation's default
 
-Status: **Decided by the development agent** on 2026-12-14 (SW-6a) under the owner's rule "a default is a value in the field, editable,
+Status: **Decided by the development agent** on 2026-12-14 under the owner's rule "a default is a value in the field, editable,
 not a hint beside an empty field" (2026-11-12); it stands until the owner objects. [bastion.md](bastion.md) R-BAS-007. Built:
 `BastionTokenDialog` of [bastion-dialogs.ts](../../web/src/app/features/bastions/bastion-dialogs.ts).
 
@@ -40908,7 +40793,7 @@ not a hint beside an empty field" (2026-11-12); it stands until the owner object
 
 ### Q-UI-2138 · A new CI issuer's accepted audiences start with the server's two defaults
 
-Status: **Decided by the development agent** on 2026-12-14 (SW-6a) under the owner's rule "a default is a value in the field" (2026-11-12);
+Status: **Decided by the development agent** on 2026-12-14 under the owner's rule "a default is a value in the field" (2026-11-12);
 it stands until the owner objects. R-UI-035, [ci-federation.md](ci-federation.md) R-CI-002. Built: `audiencesOf` and the audiences' effect
 of [issuer-form.ts](../../web/src/app/features/ci/issuer-form.ts).
 
@@ -40923,7 +40808,7 @@ read of the base URL leaves the field empty with the old hint, and the server fi
 `allowedAudiences` keeps the server's default.
 ### Q-UI-2141 · The exploit probability is a line of the severity, a category of the drawer, and names its source
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-17) under the owner's rule "simple by default, details on demand"
+Status: **Decided by the development agent** on 2026-12-15 under the owner's rule "simple by default, details on demand"
 (2026-11-12); it stands until the owner objects. [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022, R-VULN-030. Built:
 [vulnerability-report.html](../../web/src/app/features/vulnerabilities/vulnerability-report.html),
 [vulnerability-finding.html](../../web/src/app/features/vulnerabilities/vulnerability-finding.html), `EpssSourceLine` of
@@ -40946,7 +40831,7 @@ ohne Befund und Malware konnte auch nicht gefunden werden. Das ware doch mal zwe
 A". Then: "Können wir nicht auch wenn der Platz nicht ausreicht eine Spalte anzeigen, es bei ausreichend großem Monitor dann aber in
 getrennten Spalten darstellen? (Die mit Option A entschiedene Umbenennung soll weiter durchgeführt werden", and of two: "a". By his rule a
 pattern decided at one place applies wherever the same thing shows (2026-11-19). R-UI-094, R-UI-110, R-UI-112, R-UI-143, R-UI-174,
-R-UI-255; revises Q-UI-1510's words and H-2173's one column.
+R-UI-255; replaces Q-UI-1510's words and Q-UI-1666's one column.
 
 **The words (Option A).** Each line of the cell names its subject, the result first, and both checks speak in the same form:
 
@@ -40991,7 +40876,7 @@ To keep the joined column narrow, a phrase of the grade's statement and, in that
 words where the cell is narrower than they are (a count keeps its word, R-UI-045), and the dot of the statement leads the part after it.
 The joined column keeps 8 px before its text and 4 px after it instead of 12 and 12, and a column of figures in a list of packages
 (Versions, Downloads: a header wider than its numbers) 8 px each side: so the German lists stay tables at 1,024 px beside the side bar,
-as Q-UI-1702 and H-2173 hold them. The joined cell's lines wrap from 11 rem on, so its natural width leaves the name, which prefers the
+as Q-UI-1702 and Q-UI-1666 hold them. The joined cell's lines wrap from 11 rem on, so its natural width leaves the name, which prefers the
 room, what it needs: at one line, "Keine Schwachstellen-Datenbank" took a German image list's name to its least and broke its "Weniger
 anzeigen". A narrower name was tried and refused: below 9 rem a repository's row broke "Mehr anzeigen" (99 px)
 and "portal/gateway" inside themselves. Measured on 2026-12-06 in instance 2 of the UI profile with the render seed's rows, German, the
@@ -41019,13 +40904,13 @@ stacked joined; stable at a width; the cells' forms, the span, the stacked names
 `screens.ts`: apart at 1,440 px, joined at 1,024 px) on `malware-marks-packages` (a project's packages) and `malware-marks-versions`
 (a package's versions), in English and German.
 
-**Applied in the spec:** R-UI-094, R-UI-110, R-UI-112, R-UI-143, R-UI-174, R-UI-255; Q-UI-1510; H-2173; malware-scanning.md R-MAL-003
+**Applied in the spec:** R-UI-094, R-UI-110, R-UI-112, R-UI-143, R-UI-174, R-UI-255; Q-UI-1510; malware-scanning.md R-MAL-003
 and the section Scanning.
 
 ### Q-UI-1710 · A runtime a version declares is a fact of its card and its details, and its end of life a part of every list's statement
 
 Status: **Decided by the development agent** under the owner's rules "a pattern decided at one format holds for every format" and
-"column help never row-specific"; it stands until the owner objects. R-UI-093, R-UI-143, R-UI-094, R-VULN-038, R-VULN-056 (W43-B).
+"column help never row-specific"; it stands until the owner objects. R-UI-093, R-UI-143, R-UI-094, R-VULN-038, R-VULN-056.
 
 The API names each runtime a version declares with the server's verdict (`runtimes`, Q-VULN-304); the screens had the words of the C
 ("C · runtime end of life", the rule) but said nothing of which runtime and since when.
@@ -41104,7 +40989,7 @@ R-UI-015, Q-UI-969.
 | (a) The size on the name's second line with the folder; the act the terminal sign of a list's row for every file (chosen) | Name, Where, Malware scan, Last change and the act | A table at 1,024 px with the side bar pinned (Q-UI-969); every row's act built one way (`row-actions`); every format's file downloads by its path anyway | The size is not a column of its own |
 | (b) A folder's columns as they are, Size among them, a generic file's **Download** menu and another format's copy button | The folder's look | The same as a folder | The hits stood as blocks at 1,024 px, and the rows' acts were built two ways |
 
-**Choice:** (a). Its cells keep 12 px each side, as the search's packages do (H-2173's exception, Q-UI-1702): once the malware mark named its
+**Choice:** (a). Its cells keep 12 px each side, as the search's packages do (Q-UI-1702): once the malware mark named its
 subject ("Malware not checkable"), the hits needed 732 px of the 697 with 16 px; with 12 px 676. The folder's icon has a column of its own
 beside the folder's path, so a path that breaks never leaves the icon alone on the line above it.
 
@@ -41175,7 +41060,7 @@ objects. R-API-048, R-UI-007, R-UI-220.
 
 Status: **Decided by the development agent** under the owner's rules "green only for a positive status" (2026-11-02), "errors show all
 available info" (2026-11-25), "one scrollbar per page" (2026-11-25) and "settings help behind an info sign" (2026-11-27); it stands until
-the owner objects. R-UI-048, backup-and-restore.md R-BAK-019, Q-BAK-85 (W79-C).
+the owner objects. R-UI-048, backup-and-restore.md R-BAK-019, Q-BAK-85.
 
 The backup's verification left the run table (Q-BAK-85), so the tab lost the place it was shown: a verify row among the runs.
 
@@ -41212,7 +41097,7 @@ target's state is unknown, the tab says why. Beside **No backup yet** no mark: w
 
 ### Q-UI-1750 · The registration page registers a key for the host it is opened at, and the settings say where that is wrong
 
-Status: **Decided by the development agent** (W25-B, 2026-12-06); it stands until the owner objects. R-AUTH-048, R-UI-004, R-UI-031.
+Status: **Decided by the development agent** (2026-12-06); it stands until the owner objects. R-AUTH-048, R-UI-004, R-UI-031.
 
 The relying party ID of the local administrator's keys is the host of `config.server.base_url` (Q-AUTH-619). The registration page
 needs no sign-in, and no public answer names that host: `POST /auth/local/challenge` answers only while a key is declared and the
@@ -41243,7 +41128,7 @@ another security key**; without a key it says that the password alone signs in, 
 
 ### Q-UI-1752 · A failed security-key step is a notice of the browser's error, a refusal after a key names the key too
 
-Status: **Decided by the development agent** (W25-B, 2026-12-06) under the owner's rule that an error shows everything it carried
+Status: **Decided by the development agent** (2026-12-06) under the owner's rule that an error shows everything it carried
 (R-UI-216); it stands until the owner objects. R-AUTH-048, R-UI-216.
 
 The browser's step answers with a `DOMException` and no HTTP answer: the error notice of R-UI-216 would say "No answer" and fold the
@@ -41259,9 +41144,9 @@ Applied: [key-failure.ts](../../web/src/app/features/login/key-failure.ts), [log
 
 ### Q-UI-1753 · The banner of a local administrator session names its key, or warns of the password alone
 
-Status: **Decided by the development agent** (W25-B, 2026-12-06); it stands until the owner objects. R-AUTH-014, R-AUTH-048, R-UI-002.
+Status: **Decided by the development agent** (2026-12-06); it stands until the owner objects. R-AUTH-014, R-AUTH-048, R-UI-002.
 
-R-AUTH-014 asks for a permanent banner during a local administrator session; it was not built (W25 plan, 1.4 #2).
+R-AUTH-014 asks for a permanent banner during a local administrator session; it was not built (1.4 #2).
 
 | Option | What | For | Against |
 |---|---|---|---|
@@ -41693,7 +41578,7 @@ A local or a remote repository's settings have the closed section **Property set
 
 Status: **Decided by the development agent** under the owner's rules "a pattern decided at one format holds for every format", "facts in
 the same words" and "column help never row-specific"; it stands until the owner objects. R-DEB-014, R-VULN-056,
-[Q-VULN-340](vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename) (W43-C).
+[Q-VULN-340](vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename).
 
 | Option | What | For | Against |
 |---|---|---|---|
@@ -41985,7 +41870,7 @@ and when the server answers it anyway (the capabilities changed meanwhile) the s
 section **Malware scan** beside it has none; the audit event carries `block: lifted` (R-VULN-002). While `enabled` is off the other fields
 are disabled: they act on nothing.
 
-*Amended on 2026-12-16*: on a repository of images the choices are **Every image** and **No image**
+On a repository of images the choices are **Every image** and **No image**
 ([Q-UI-2178](#q-ui-2178--a-repository-of-images-offers-every-image-or-no-image-against-public-advisories)).
 
 **Applied in the spec:** R-UI-087, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002. Code:
@@ -42152,7 +42037,7 @@ may explain`); the render `files-file-effective`.
 
 ### Q-UI-1915 · A marked object says so in one line, and each act that takes its access away names the pipeline
 
-Status: **Decided by the development agent** (2026-12-11), building terraform-provider.md R-TFP-013 (TFP-8); it stands until the
+Status: **Decided by the development agent** (2026-12-11), building terraform-provider.md R-TFP-013; it stands until the
 owner objects.
 
 Context: the owner chose a notice and no hold
@@ -42275,7 +42160,7 @@ system mapping of the same name, or none.
 
 ### Q-UI-1921 · A provisioning choice's job opens in its row
 
-Status: **Decided by the development agent on 2026-12-11** (TFP-7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
 
 Context: R-CI-040 and R-TFP-012: the provisioning page shows the job of each choice beside it. A job is some sixty lines of YAML; four
 choices are a short list, and a plain user wants to know where the job goes, not read it first.
@@ -42331,10 +42216,9 @@ both widths and schemes; a check inside them costs no new picture.
 `<details>` but not its `summary`, `.detail-popover`, `quader-tooltip`, `[role="tooltip"]`, `pre` and `.code-block`; a list's cell, a heading,
 a caption or a link of a detail place is none ([Q-UI-2173](#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)); a word holding `://` is
 an address; text in typographic quotes (“…”, „…“) is the reader's query echoed back. The check runs in the light scheme only (the text is the same in the dark) and adds milliseconds per picture.
-*Amended on 2026-12-26:* `sha-` and 7 to 64 hex digits, an image's commit tag ([formats/oci.md](formats/oci.md) Q-OCI-356), is a hash.
-*Amended on 2026-12-19 (HFDS-FOLLOW):* the check reads what a screen reader names a thing by as well, an `aria-label`, an image's `alt`
-and visually hidden text of an element that is not hidden, inert or a tooltip's description; a row's button had been named
-"<commit hash>: Download". A `title` is a tooltip, a detail.
+`sha-` and 7 to 64 hex digits, an image's commit tag ([formats/oci.md](formats/oci.md) Q-OCI-356), is a hash. The check reads what a
+screen reader names a thing by as well, an `aria-label`, an image's `alt` and visually hidden text of an element that is not hidden,
+inert or a tooltip's description. A `title` is a tooltip, a detail.
 **Applied:** R-UI-283; [layout.ts](../../web/e2e/renders/layout.ts) `hashPrimary`; [web-ui.md](../developer/web-ui.md).
 
 ### Q-UI-2147 · The render check contrast measures every text and icon against what it is painted on, in both schemes
@@ -42392,7 +42276,7 @@ twelve of them, or whole in the lists (which put the package list into blocks at
 **Choice:** (a), [commit-name.ts](../../web/src/app/views/packages/commit-name.ts). The lists of packages (the project's, a repository's
 content, a name's page, the search) and the model's Latest name the latest commit by the package's `latestRefs` and `latestCommittedAt`
 (R-API-029), which the server reads with the latest version's description. The latest commit is the one the default branch names
-(formats/huggingface.md Q-HF-53, which closed H-3073).
+(formats/huggingface.md Q-HF-53).
 **Applied:** R-UI-283, formats/huggingface.md R-HF-014.
 
 ### Q-UI-1961 · A request ID is no hash: it stays beside the failure, marked data-not-hash
@@ -42415,9 +42299,9 @@ Status: **Decided by the development agent on 2026-12-11** (UI-HASH) — selecte
 | (a) The tab **Details** of a version and of a repository and an Ansible import's messages carry `data-detail`: their hashes (an image's digest, a commit's hash, a key's fingerprint and key ID, the archive's SHA-256 a message names) stay (chosen) | The owner's places: "im UI immer ein Detail des Artefakts"; a log is the import's record as the client prints it | The marker has to sit on the tab's container, not on the page |
 | (b) Fold each of those hashes once more | | A detail inside the details |
 
-**Choice:** (a). **Applied:** R-UI-283; package-version-view.html, repository-content.html, ansible-import-task.ts. *Amended on
-2026-12-16 (LO-142, [Q-UI-2173](#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)):* the tab holds
-its hashes as facts; a list on it names its rows by what a person recognises, the hashes behind the button.
+**Choice:** (a). **Applied:** R-UI-283; package-version-view.html, repository-content.html, ansible-import-task.ts. The tab holds its
+hashes as facts; a list on it names its rows by what a person recognises, the hashes behind the button
+([Q-UI-2173](#q-ui-2173--a-detail-places-own-list-heading-and-link-name-things-a-hash-there-is-a-finding)).
 
 ### Q-UI-1963 · A malware find is named by its file, an image's part by its image
 
@@ -42444,7 +42328,7 @@ Status: **Decided by the development agent on 2026-12-11** (UI-HASH) — selecte
 
 ### Q-UI-1967 · A key is named by its owner's words, its fingerprint behind the button
 
-Status: **Decided by the development agent on 2026-12-11** (UI-HASH2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -42458,7 +42342,7 @@ creation date of a key a signature names, so a signature by an unknown key reads
 
 ### Q-UI-1968 · A stored blob is named by the file that holds it
 
-Status: **Decided by the development agent on 2026-12-11** (UI-HASH2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -42470,7 +42354,7 @@ apart on these screens. **Applied:** R-UI-283; backup-and-restore.md (the verifi
 
 ### Q-UI-1969 · A build is named by its version and build date, the analyser's image and database by theirs
 
-Status: **Decided by the development agent on 2026-12-11** (UI-HASH2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -42481,7 +42365,7 @@ Status: **Decided by the development agent on 2026-12-11** (UI-HASH2) — select
 
 ### Q-UI-1970 · An audit entry is named by the artifact it acts on
 
-Status: **Decided by the development agent on 2026-12-11** (UI-HASH2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -42532,7 +42416,7 @@ that already exists. **Applied in the spec:** R-UI-287; [formats/oci.md](formats
 
 ### Q-UI-2003 · An Ollama key is added in a form of the page, not a dialog
 
-Status: **Decided by the development agent on 2026-12-12** (OL-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -42544,7 +42428,7 @@ Status: **Decided by the development agent on 2026-12-12** (OL-5) — selected f
 
 ### Q-UI-2004 · The entry Ollama keys is shown by the repositories the user reads
 
-Status: **Decided by the development agent on 2026-12-12** (OL-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -42555,15 +42439,14 @@ Status: **Decided by the development agent on 2026-12-12** (OL-5) — selected f
 
 ### Q-UI-2009 · A generic remote's form is the URL, the account and the test; a folder's refusal offers to try a file
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
-(GN-3): `tryFile` of [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built: `tryFile` of [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
 
 | Option | For | Against |
 |---|---|---|
 | (a) R-UI-082's group as for every format without presets; when the test's verdict is `upstream_error` with `403` or `404` for a format without package names, the result offers **Try a file**: a path field (`v1.2/tool.tar.gz` as its placeholder) and a button that runs the test with `path` (chosen) | The plain path stays the URL and the test; the file is asked only when the folder said no | One more step for a server that answers folders with an error |
 | (b) A field **File to test** always beside the URL | Visible at once | A field in the plain path that most remotes do not need |
 
-**Choice:** (a). Since CT-2 the offer stands under the reason of the failed stage Credential or Format whose answer was the `403` or
+**Choice:** (a). The offer stands under the reason of the failed stage Credential or Format whose answer was the `403` or
 `404` ([Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)). Since the owner's [Q-GENERIC-41](formats/generic.md#q-generic-41--githubs-release-downloads-are-the-generic-formats-well-known-upstream)
 the group is R-UI-082's of a format with a preset: the URL field starts with `https://github.com/`, GitHub releases is a one-click choice.
 An RPM remote offers a folder in the same place ([Q-UI-28110](#q-ui-28110--the-failed-test-of-a-trees-top-offers-a-folder-to-try)).
@@ -42572,8 +42455,7 @@ An RPM remote offers a folder in the same place ([Q-UI-28110](#q-ui-28110--the-f
 
 ### Q-UI-2010 · The member picker of a generic virtual repository offers every format, marked by its icon and name
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
-(GN-3): the search and the format of each option in [member-picker.ts](../../web/src/app/features/repositories/member-picker.ts).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built: the search and the format of each option in [member-picker.ts](../../web/src/app/features/repositories/member-picker.ts).
 
 | Option | For | Against |
 |---|---|---|
@@ -42585,8 +42467,7 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 ### Q-UI-2011 · The files view of a generic virtual repository names each entry's member under its name
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
-(GN-3): `from-member` of [folder-view.ts](../../web/src/app/views/files/folder-view.ts).
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built: `from-member` of [folder-view.ts](../../web/src/app/views/files/folder-view.ts).
 
 | Option | For | Against |
 |---|---|---|
@@ -42598,8 +42479,7 @@ Q-STOR-719.
 
 ### Q-UI-2012 · The tab Upstream of a remote without package names holds the delivery mode and the path rules alone
 
-Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
-(GN-3): `byPath` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts) and of
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built: `byPath` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts) and of
 [delivery-rules-dialog.ts](../../web/src/app/features/repositories/upstream/delivery-rules-dialog.ts).
 
 | Option | For | Against |
@@ -42612,7 +42492,7 @@ R-CUR-001.
 
 ### Q-UI-2013 · Reach private addresses sits in Upstream details, beside the further hosts
 
-Status: **Decided by the development agent** on 2026-12-12 (GN-3) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
 Built: [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
 
 Context: R-GENERIC-033 placed the flag "behind the advanced settings". `privateAddresses` is a member of `remote`, written with the URL
@@ -42627,7 +42507,7 @@ and the further hosts it governs; the form's **Advanced settings** hold the repo
 
 ### Q-UI-2014 · The tab Upstream of a remote without package names reads its mode and rules from the capabilities, which ask no upstream
 
-Status: **Decided by the development agent** on 2026-12-12 (GN-3) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
 Built: `catalogueCaps` of [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), unit
 `TestR_CUR_009_ARemoteWithoutPackageNamesHasNoCatalogue`.
 
@@ -42653,7 +42533,7 @@ R-CUR-009.
 
 ### Q-UI-2015 · A screen knows a format without package names by its descriptor's packageNames
 
-Status: **Decided by the development agent** on 2026-12-12 (GN-3, revised by GN-4) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until
 the owner objects. Built: `packageNames` of `FormatDescriptor` (`ListFormats` of
 [repositories_api.go](../../internal/api/v1/repositories_api.go), unit `TestR_GENERIC_001_TheDescriptorSaysWhetherTheFormatHasPackageNames`),
 read by `withoutPackageNames` of [upstream-model.ts](../../web/src/app/features/repositories/upstream-model.ts).
@@ -42666,7 +42546,7 @@ Downloads, the flag of R-GENERIC-033) need to know the catalog's `PackageNames` 
 | (a) Derived: `patternSubject` `path` and the class `remote` | No change of the API | Two facts standing in for a third; a format with path patterns and package names would be taken for one without |
 | (b) A member `packageNames` of `FormatDescriptor` (chosen) | The server's fact itself, one read | — |
 
-**Choice:** (b); GN-3 had built (a) while the API's schema was in other work. **Applied in the spec:**
+**Choice:** (b). **Applied in the spec:**
 [formats/generic.md](formats/generic.md) R-GENERIC-001, R-GENERIC-031.
 
 ### Q-UI-2016 · A yanked version is a state of its own, marked Yanked with its reason, and set in the version's menu
@@ -42690,7 +42570,7 @@ Q-ARCH-1178.
 ### Q-UI-2017 · A PyPI version's files are a table of what each runs on, the hash in a row's details
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
-**Built** (PY-7): [pypi-files.ts](../../web/src/app/features/packages/pypi-files.ts) in the tab **Files** of the version's page; the name is
+**Built**: [pypi-files.ts](../../web/src/app/features/packages/pypi-files.ts) in the tab **Files** of the version's page; the name is
 the download (Q-UI-1051), the kind and the size under it, the tags and the SHA-256 behind its checksums button; web units
 `pypi-files.spec.ts` and the PyPI case of `package-version.spec.ts`; render `package-version-pypi-files`.
 
@@ -42715,7 +42595,7 @@ web interface (npm, NuGet, Ansible Galaxy). The yank is the format's `Yanker`, w
 
 | Option | For | Against |
 |---|---|---|
-| (a) A member `yanks` of the format list, `Yanker` of the format (chosen) | The act appears the day a format gains `Yanker` (PyPI's PY-3, later Cargo and RubyGems), and never before; the screens and the server ask one source | One member more in the format list |
+| (a) A member `yanks` of the format list, `Yanker` of the format (chosen) | The act appears the day a format gains `Yanker`, and never before; the screens and the server ask one source | One member more in the format list |
 | (b) A list of formats in the web interface, as the deprecation's | No API change | Offers an act the server refuses with `409` until the format yanks, and must be kept in step by hand |
 | (c) Offer the act for every format and show the `409` | Nothing to keep | An act a person cannot use, on every version of every format |
 
@@ -42723,7 +42603,7 @@ web interface (npm, NuGet, Ansible Galaxy). The yank is the format's `Yanker`, w
 
 ### Q-UI-2020 · The member picker's lists grow the page, and its buttons stick beside them
 
-Status: **Decided by the development agent** on 2026-12-12 (GN-4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
 Built: the styles of [member-picker.ts](../../web/src/app/features/repositories/member-picker.ts), on the creation form and the section
 **Members** of the settings; web unit `R-UI-215` of [virtual-members.spec.ts](../../web/src/app/features/repositories/virtual-members.spec.ts).
 
@@ -42741,7 +42621,7 @@ screen gets no second scrollbar (the owner, 2026-11-25).
 
 ### Q-UI-2021 · The tab Downloads of a remote without package names holds the queue alone
 
-Status: **Decided by the development agent** on 2026-12-12 (GN-4) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
 Built: `byPath` of [remote-downloads.ts](../../web/src/app/features/repositories/downloads/remote-downloads.ts); web unit
 `R-GENERIC-031` of [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts).
 
@@ -42838,7 +42718,7 @@ Built: `with-holders` of [package-detail-view.html](../../web/src/app/views/pack
 [package-detail.spec.ts](../../web/src/app/features/packages/package-detail.spec.ts); the render `package-pypi-versions` in German.
 
 Context: at 1,024 px beside the side bar a table of versions has 697 px. Where the versions' holders differ it shows a sixth column,
-**Repositories** (Q-UI-457), and stacked (H-2173, closed by the owner's #114: Option e, Q-UI-1666). Measured on the German
+**Repositories** (Q-UI-457), which stacks the table with cells of 12 px each side. Measured on the German
 PyPI table of the render seed (a yanked version, the column **Security**), each column at its least:
 
 | Column | Least width | Set by |
@@ -42857,12 +42737,12 @@ PyPI table of the render seed (a yanked version, the column **Security**), each 
 | (b) **Published** gives way below 64 rem where the column is shown, as it does beside **Committed** | Room to spare | A time the owner named hidden at 1,024 px, also in English, where the six fit |
 | (c) The repositories as a muted line under the version where the table has no room for the column, as the size | Fits with room in every language | The column the owner's list keeps (Q-UI-450) gone where it is needed most: the versions only a remote holds |
 
-**Choice:** (a). **Rationale:** the space between the columns gives, not a fact; H-2173 took the first 8 px the same way. A break after a
-project's name is a path's break: the key itself keeps its words whole. **Applied in the spec:** R-UI-110, H-2173.
+**Choice:** (a). **Rationale:** the space between the columns gives, not a fact. A break after a
+project's name is a path's break: the key itself keeps its words whole. **Applied in the spec:** R-UI-110.
 
 ### Q-UI-2062 · A block a reader copies whole wraps its lines where it would scroll sideways, and a key panel's armored keys stand below its table
 
-Status: **Decided by the development agent** on 2026-12-13 (FU-2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
 Built: [document-block.ts](../../web/src/app/shared/document-block.ts), [public-keys.ts](../../web/src/app/features/repositories/public-keys.ts)
 in the panels of [terraform-signing-keys.ts](../../web/src/app/features/repositories/terraform-signing-keys.ts) and
 [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts),
@@ -42894,7 +42774,7 @@ finding of a check: the region check `sideways` measures from 1,024 px, where a 
 
 ### Q-UI-2063 · A marked object's notice names the provisioning pipeline, and its principal is the notice's detail
 
-Status: **Decided by the development agent** on 2026-12-13 (FU-2) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
 Built: [managed-by-note.ts](../../web/src/app/shared/ui/managed-by-note.ts), `pipelineValue` of
 [managed-by.ts](../../web/src/app/shared/managed-by.ts), a `NamedValue` of `<quader-value-text>` in the confirmations
 ([value-list.ts](../../web/src/app/shared/value-list.ts)); web unit `R-TFP-013 the notice is one line with the pipeline's name …` and
@@ -42903,7 +42783,7 @@ Built: [managed-by-note.ts](../../web/src/app/shared/ui/managed-by-note.ts), `pi
 `repository-settings-npm-local` and `members`.
 
 Context: the notice of Q-UI-1915 put the whole principal, `ci:gitlab-internal/provisioning:platform-infrastructure`, into its line; at
-390 px the line broke it inside a word (TFP-8, 2026-12-11).
+390 px the line broke it inside a word (2026-12-11).
 
 | Option | For | Against |
 |---|---|---|
@@ -42920,7 +42800,7 @@ principal are what a reader who reports or looks it up needs, and the card gives
 
 ### Q-UI-2064 · A Debian remote's upstream keys are shown as keys, the armored block only replaced
 
-Status: **Decided by the development agent** on 2026-12-13 (FU-6) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
 Built: `upstreamKeyList` of `DebSettings` and `created` of `UpstreamArchiveKey` ([validate_deb.go](../../internal/repository/validate_deb.go),
 [upstream_ops.go](../../internal/repository/upstream_ops.go)), `<quader-archive-keys>` of
 [archive-keys.ts](../../web/src/app/shared/archive-keys.ts) in the format tab of a Debian or an RPM remote
@@ -42947,7 +42827,7 @@ keyring changes as a whole, as the upstream registry's **Replace the keys** alre
 
 ### Q-UI-2065 · A version's properties leave out the keys that describe its lead file alone
 
-Status: **Decided by the development agent** on 2026-12-13 (FU-6) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
 Built: `Descriptor.FileProperties` of [formats.go](../../internal/formats/formats.go) (Terraform's `terraform.os`, `terraform.arch`,
 `terraform.h1`), `fileKeys` of `GET …/properties`, the input `version` of
 [item-properties.ts](../../web/src/app/features/properties/item-properties.ts); Go unit
@@ -43009,7 +42889,7 @@ and version stand under **Advanced** only where the format can rename (OCI). **A
 
 ### Q-UI-2066 · An Ollama key is named in the audit log by its description, its fingerprint a detail
 
-Status: **Decided by the development agent** on 2026-12-13 (FU-7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
 Built: `TokenSubjectName` of [token_events.go](../../internal/auth/principal/token_events.go) for `token.created`, `token.rejected` and
 `token.revoked` (a revocation of one token's tree and of all of a principal's tokens both read the row's type, hint and description),
 the detail `fingerprint` of `token.created` and `token.revoked`, the fingerprint's button beside the resource of an opened event
@@ -43030,12 +42910,12 @@ Context: an audit event names a token by its hint, the start of its secret. An O
 **Choice:** (a). **Rationale:** the log names a thing as the screen that manages it does. A personal token's event keeps its hint, the
 start of a secret and no hash, although the tokens' page names it by its description too; that is a change of every token event, not of
 this one. A revocation names a token as its creation does: `token.revoked` named every token by its ID before, a UUID a person reads
-as little as a fingerprint (FU-7's renders, 2026-12-13); the rule lives in the principal package, because a principal's revocation of all
+as little as a fingerprint (renders of 2026-12-13); the rule lives in the principal package, because a principal's revocation of all
 of its tokens names them there and the token package sits above it.
 
 ### Q-UI-2067 · A model card the remote does not hold shows its relative images as their alternative text
 
-Status: **Decided by the development agent** on 2026-12-13 (FU-7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
 Built: `discover.Readme.RelativeImages` ([about.go](../../internal/mirror/discover/about.go)), set by Hugging Face's
 [catalogue_card.go](../../internal/formats/huggingface/catalogue_card.go); `upstreamReadmeBody` of
 [upstream_readme_api.go](../../internal/api/v1/upstream_readme_api.go) through `storedImages` over no stored file; Go unit
@@ -43044,7 +42924,7 @@ Recorded with [ADR-478](../decisions.md#adr-478--an-upstreams-readme-says-that-i
 
 Context: a stored card shows a relative image the remote has not stored as its `alt` text (Q-ARCH-1261). The tab **Upstream** rendered
 the card of a model the remote does not hold as any README, which drops a relative image with its text: an image `![Accuracy chart](assets/chart.png)` left
-nothing (FU-5, 2026-12-13).
+nothing (2026-12-13).
 
 | Option | For | Against |
 |---|---|---|
@@ -43056,7 +42936,7 @@ nothing (FU-5, 2026-12-13).
 
 ### Q-UI-2080 · The outbound proxies are a page of Settings, linked from Storage
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: [outbound-proxies-page.ts](../../web/src/app/features/settings/outbound-proxies-page.ts),
 [outbound-proxy-editor.ts](../../web/src/app/features/settings/outbound-proxy-editor.ts), the hint of the storage page.
 
@@ -43073,7 +42953,7 @@ and is not deleted before they choose another (`409 proxy_in_use`). The password
 
 ### Q-UI-2081 · A remote's proxy is a choice under Upstream details, the installation default as its value
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: the field **Outbound proxy** of
 [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
 
@@ -43255,7 +43135,7 @@ the spec:** R-UI-014; [storage.md](storage.md) R-STOR-023's list of deletions.
 
 ### Q-UI-2094 · The section Offline is a check box and a reason, confirmed only when it stops the remotes
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-2) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built (R-UI-034): [offline-section.ts](../../web/src/app/features/settings/storage/offline-section.ts), its own section
 after **Trash** on `/admin/settings/storage`.
 
@@ -43276,7 +43156,7 @@ dangerous direction asks first.
 
 ### Q-UI-2095 · The chooser offers the repository set first, and the set has its own form
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `kind` and `linkOf` of [repository-format-chooser.ts](../../web/src/app/features/repositories/repository-format-chooser.ts),
 [repository-set-create.ts](../../web/src/app/features/repositories/repository-set-create.ts).
 
@@ -43294,7 +43174,7 @@ spec:** R-UI-023, R-UI-080.
 
 ### Q-UI-2096 · A created set opens the setup page of its virtual repository
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `create` of [repository-set-create.ts](../../web/src/app/features/repositories/repository-set-create.ts).
 
 Context: the single form opens the new repository's content page (R-UI-080). A set has three repositories, and its clients use the
@@ -43310,7 +43190,7 @@ virtual one's address.
 
 ### Q-UI-2097 · Remove the keys of a Debian remote is asked and sent at once
 
-Status: **Decided by the development agent** on 2026-12-14 (FC-38) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `removeUpstreamKeys` of [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts), the button of
 [upstream-keys.ts](../../web/src/app/features/repositories/upstream-keys.ts) between the keys and **Replace the keys**
 (`<ng-content>` of [archive-keys.ts](../../web/src/app/shared/archive-keys.ts)); web unit `R-DEB-020 Remove the keys asks first …` of
@@ -43349,7 +43229,7 @@ and a scope (`metadata` by default); the product rule keeps what only an expert 
 repository offers no control, as its operation refuses. The answer is shown as a status line that counts the entries. **Applied in the
 spec:** R-UI-011's table.
 
-*Amended on 2026-12-16*: the section's sentence names what the format's cache holds (`introOf` of
+The section's sentence names what the format's cache holds (`introOf` of
 [remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts)): for OCI the tag lists, the manifest each tag names and the
 images and tags it did not have; for Ollama the manifest each tag of a model names and the models and tags it did not have; for Hugging
 Face a model's information, the commit each branch and tag names and the models and files it did not have (its datasets are deferred,
@@ -43376,7 +43256,7 @@ area's system pages.
 
 ### Q-UI-2101 · The picker offers the virtual repositories of the format that do not contain this one
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `memberCandidates` and `containingVirtuals` of [member-picker.ts](../../web/src/app/features/repositories/member-picker.ts),
 `virtualDocuments` of [repositories-api.ts](../../web/src/app/api/repositories-api.ts), `effective` of
 [virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts). Amends
@@ -43399,7 +43279,7 @@ deployment target is marked only among the direct members.
 
 ### Q-UI-2104 · The warning before the session ends stands five minutes before its end, confirmed by whoami
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-20) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built (R-UI-002): `SessionExpiry` of [session-expiry.ts](../../web/src/app/core/session-expiry.ts), `<quader-session-expiry>`
 of [session-expiry-dialog.ts](../../web/src/app/shared/session-expiry-dialog.ts), loaded by the shell with `@defer` when it is first due.
 
@@ -43422,7 +43302,7 @@ warning late; no clock is compared beyond `whoami`'s value.
 
 ### Q-UI-2105 · The sign-in protection is part of the authentication settings, no page Sign-in
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-20) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built (R-UI-032): [auth-settings.html](../../web/src/app/features/settings/auth-settings.html).
 
 Context: R-UI-032 had its own route `/admin/settings/sign-in`; its lockout state stood already on `/admin/settings/auth` (R-UI-031) and
@@ -43437,7 +43317,7 @@ the summary of public content on **Visibility** of the general settings (R-UI-05
 
 ### Q-UI-2106 · A version's cell says a verified signature's scope under the version, not on its badge
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-20) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built (R-UI-110, R-SIG-035): `parted` of [signature-badge.ts](../../web/src/app/views/signatures/signature-badge.ts) and
 [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), set in the version's cell of
 [package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html); web unit `R-SIG-035 R-UI-110 parted, …` of
@@ -43465,11 +43345,11 @@ Measured at the columns' least:
 
 **Choice:** (a). **Rationale:** Q-UI-1076 already parts a state whose words are too long for the cell, and the version's cell already
 shows such a note on its own line; the badge in the version's header, a file's page and the details keep the whole words.
-**Applied in the spec:** R-UI-110, H-2173, [signatures.md](signatures.md) (the badge).
+**Applied in the spec:** R-UI-110, [signatures.md](signatures.md) (the badge).
 
 ### Q-UI-2102 · The client certificates are a page of Settings beside the outbound proxies, listed by name and expiry
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: [client-certificates-page.ts](../../web/src/app/features/settings/client-certificates-page.ts),
 [client-certificates-editor.ts](../../web/src/app/features/settings/client-certificates-editor.ts).
 
@@ -43483,7 +43363,7 @@ names them. **Applied in the spec:** R-UI-003's route map; [repositories-and-pro
 
 ### Q-UI-2116 · The property field stands in the drawer, after the path
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-12) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: the field **Property** of [search-files.ts](../../web/src/app/features/search/search-files.ts). R-UI-015.
 
 Context: R-API-028 now takes `property`; Q-UI-1760 keeps the top bar's text as the search and every other filter in the drawer.
@@ -43498,7 +43378,7 @@ Context: R-API-028 now takes `property`; Q-UI-1760 keeps the top bar's text as t
 
 ### Q-UI-2103 · A remote's client certificate and custom headers stand under Upstream details
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: the fields **Client certificate** and **Custom headers** of
 [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
 
@@ -43513,7 +43393,7 @@ refused handshake reads as such (`upstream_tls_failed`). **Applied in the spec:*
 
 ### Q-UI-2112 · A certificate's hosts are a field of New client certificate and a fact of its page
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-26) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: the field **Hosts** and the fact **Presented to** of
 [client-certificates-editor.ts](../../web/src/app/features/settings/client-certificates-editor.ts).
 
@@ -43526,7 +43406,7 @@ objects. Built: the field **Hosts** and the fact **Presented to** of
 
 ### Q-UI-2113 · The storage page links the client certificates in the sentence that links the outbound proxies
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-26) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: the hint `storage-outbound-proxies` of
 [storage-page.html](../../web/src/app/features/settings/storage/storage-page.html).
 
@@ -43539,7 +43419,7 @@ objects. Built: the hint `storage-outbound-proxies` of
 
 ### Q-UI-2114 · Keep a copy of every downloaded artifact is a check box in the section Cache
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-4) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: the box of `RemoteCacheInvalidation` ([remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts)),
 `storeArtifacts`, `storeArtifactsFixedBy` and `saveStorage` of
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts); the reverse direction (amended below): `keepsNoCopy` of
@@ -43568,7 +43448,7 @@ scanned or counted) has to stand where it is set.
 
 **Choice:** (a). **Applied in the spec:** R-UI-011's table.
 
-*Amended on 2026-12-16*: the other direction holds too. While the remote passes its artifacts through, each choice the
+The other direction holds too. While the remote passes its artifacts through, each choice the
 save would refuse beside it ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-595, Q-REPO-617) stands read-only with the
 reason as its tooltip: the malware scan's **Only checked artifacts can be downloaded from this repository** and the gate **Only artifacts
 with a verified signature can be downloaded from this repository** unchecked ("This repository keeps no copy of downloaded artifacts, and
@@ -43590,11 +43470,11 @@ settings that act only on what is downloaded ahead (`AHEAD_ONLY` of
 
 ### Q-UI-2117 · The client certificate field offers the certificates that fit the upstream's host, with their hosts
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-23) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `certificateChoices` of [certificate-choice.ts](../../web/src/app/features/repositories/certificate-choice.ts) and the
 field **Client certificate** of [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
 
-Context: since RS-26 a certificate is presented only to its hosts, and a remote whose upstream host is outside them is refused at the
+Context: a certificate is presented only to its hosts, and a remote whose upstream host is outside them is refused at the
 save ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-593). The field (Q-UI-2103) offered every certificate by its name:
 the chooser picked one the save then refused, and could not see to whom a certificate goes.
 
@@ -43609,11 +43489,11 @@ the chooser picked one the save then refused, and could not see to whom a certif
 
 ### Q-UI-2118 · A format setting's choice is as wide as its longest value
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-23) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: the case `choice` of [format-settings.ts](../../web/src/app/features/repositories/format-settings.ts).
 
 Context: the shared form of a format's settings gave every choice the width of a name, 28 rem (Q-UI-334), so a generic repository's
-**Module layout** with "None" and "Maven 2 layout" was about 450 px wide (FC-41's finding), and so were Maven's **Version policy**,
+**Module layout** with "None" and "Maven 2 layout" was about 450 px wide (found in the renders), and so were Maven's **Version policy**,
 NuGet's **Delete mode** and npm's strategies: every format's select of the form. The product rule says a field is as wide as its
 expected input.
 
@@ -43628,7 +43508,7 @@ expected input.
 
 ### Q-UI-2128 · A docs shot that no render compares fails its screen
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-24) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `uncomparedDocsShots` of [docs-shots.ts](../../web/e2e/renders/docs-shots.ts), called by
 [render.spec.ts](../../web/e2e/renders/render.spec.ts).
 
@@ -43647,7 +43527,7 @@ too, as the renders compare it.
 
 ### Q-UI-2129 · The render seed seeds a cleanup rule again when it no longer stands as seeded
 
-Status: **Decided by the development agent** on 2026-12-14 (RS-24) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `asSeeded` and `seedCleanup` of [cleanup.ts](../../web/e2e/renders/cleanup.ts).
 
 Context: the seed gave each cleanup rule one run once per instance and left a rule it found. A daily rule's scheduled run on an
@@ -43666,7 +43546,7 @@ was stale on a reused or day-old instance and green in CI, which seeds every job
 
 ### Q-UI-2124 · Upload files of a Hugging Face repository asks the model, the branch and the summary, each with its value in the field
 
-Status: **Decided by the development agent** on 2026-12-14 (FC-19) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: [huggingface-upload-dialog.ts](../../web/src/app/features/repositories/content/huggingface-upload-dialog.ts).
 
 Context: R-HF-037 asks for one commit of chosen files on a branch, `main` in the field. A commit no branch or tag names any more is named
@@ -43682,7 +43562,7 @@ by its summary (R-UI-283), so the summary is what a person later recognises it b
 
 ### Q-UI-2132 · The approval page of a Terraform login names the host and opens the loopback when approved
 
-Status: **Decided by the development agent** on 2026-12-14 (FC-30) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: [cli-login.ts](../../web/src/app/features/cli-login/cli-login.ts) (`loopbackRedirect`, `approve`),
 [cli-login.html](../../web/src/app/features/cli-login/cli-login.html).
 
@@ -43700,7 +43580,7 @@ in the spec:** R-UI-004.
 
 ### Q-UI-2133 · A Terraform login's token is listed as a Terraform login on its time
 
-Status: **Decided by the development agent** on 2026-12-14 (FC-30) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `tokenName` of [token-table.ts](../../web/src/app/shared/access/token-table.ts).
 
 Context: the server stores no description it would have to word (Q-UI-1653); the token lists word a command-line login's token from
@@ -43716,13 +43596,13 @@ Context: the server stores no description it would have to word (Q-UI-1653); the
 
 ### Q-UI-2139 · A file hit of a disabled repository is marked and offers no address or command
 
-Status: **Decided by the development agent** on 2026-12-14 (SW-6b) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
 Built: `disabled` of `FileHit` (`fileHit` of [search_items_api.go](../../internal/api/v1/search_items_api.go)), the row of
 [search-files.ts](../../web/src/app/features/search/search-files.ts); unit `TestR_API_028_AHitOfADisabledRepositorySaysSo`, component
 test "R-UI-015 a file of a disabled repository offers no address and no command", integration area `search`.
 
 Context: a disabled repository answers every download by path 404, and its folder offers no file's address (Q-UI-965); a hit of the file
-search did not know its repository was disabled (H-2690).
+search has to know that its repository is disabled.
 
 | Option | For | Against |
 |---|---|---|
@@ -43731,18 +43611,18 @@ search did not know its repository was disabled (H-2690).
 | (c) Offer the address and let it answer 404 | Nothing to build | The act fails, which is the gap |
 
 **Choice:** (a). The badge's tooltip says that nobody can download the file until the repository is enabled again. **Applied in the
-spec:** R-UI-015, R-API-028; H-2690 closed.
+spec:** R-UI-015, R-API-028.
 
 ### Q-UI-2140 · An image's date says how each row came to its repository, and mixed rows are headed Stored
 
-Status: **Decided by the development agent** on 2026-12-14 (SW-6b) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
 Built: `arrivalWord` and `arrivalColumn` of [content-shape.ts](../../web/src/app/views/repositories/content-shape.ts), used by the version
 table of a package, a repository's versions of an item and a version's facts and Repositories table; the server's `arrivedBy`
 ([storage.md](storage.md) Q-STOR-797). Component tests "R-UI-110 an image whose rows came differently heads its dates Stored" and
 "R-UI-110 an image copied into a repository reads Copied".
 
-Context: Q-UI-1314 gave one word per screen from the version's holders, so a row could read Pushed for an image a remote fetched
-(H-2172). The server now states per repository whether a version was uploaded, copied or fetched.
+Context: Q-UI-1314 gave one word per screen from the version's holders, so a row could read Pushed for an image a remote fetched. The
+server states per repository whether a version was uploaded, copied or fetched.
 
 | Option | For | Against |
 |---|---|---|
@@ -43753,11 +43633,11 @@ Context: Q-UI-1314 gave one word per screen from the version's holders, so a row
 **Choice:** (a). Other formats keep **Published**, which a copy keeps too; a remote's fetch reads **Fetched** for a model, as before.
 A version's facts say the word of the repository that holds it longest. Fetched stays the word of a remote's fetch (Q-UI-1314, Q-UI-217);
 Cached was weighed and not taken, since every screen already says Fetched. **Applied in the spec:** R-UI-110, R-UI-111, R-UI-222,
-Q-UI-1314; H-2172 closed.
+Q-UI-1314.
 
 ### Q-UI-2145 · A column of stamps holds the widest stamp of the reader's form
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-33) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: `stampWords` and `isStamp` of [time-format.ts](../../web/src/app/shared/time-format.ts), the label pass and `reserveStamps` of
 [data-table.ts](../../web/src/app/shared/ui/data-table.ts), `th.time-column` of [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 Tests "R-UI-174 the widest stamps of a form are today's and a day's, which a column of stamps holds, and a stamp of either form is known"
@@ -43780,15 +43660,15 @@ installation: the tab reads its runs again while it is seen (R-UI-213), and it c
 | (d) A declared width per column | Simple | A guess for one language, one font and one form (Q-UI-1069 (d)) |
 
 **Choice:** (a). A cell whose value holds a `<time>` written as a stamp makes its column one; the first cell of a column with a `<time>`
-decides. Revised on 2026-12-16: a stamp after words ("Once, at …", the rules' **When** with "Next …") made none at first, and the rules'
-**When** moved 20 px at midnight with 78 px to spare; a `<time>` never breaks, so a stamp sets its column's least width wherever it stands
+decides. A stamp after words ("Once, at …", the rules' **When** with "Next …") counts too: a `<time>` never
+breaks, so a stamp sets its column's least width wherever it stands
 in the cell, and every one counts. The widest stamps are those of the 28th of each month of the year
 at 12:58 and 23:58, in both forms; a row's header is bold, so the width is measured per column in its cells' font and set as its
 header's own least. **Applied in the spec:** R-UI-103, R-UI-174.
 
 ### Q-UI-2148 · A remote's yank is said to be its upstream's by the arrival of the version
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-30) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: `yankedUpstream` of [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts); component test "R-API-085
 a remote's version says its upstream yanked it, and offers no act on the yank"; renders `repository-pypi-cache` and
 `package-version-pypi-cached-yanked`.
@@ -43809,13 +43689,12 @@ follows the upstream.
 
 ### Q-API-573 · The description of a file names its package as the search does
 
-Status: **Decided by the development agent** on 2026-12-14 (SW-6b) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
 Built: `ItemVersion` of [files/search.go](../../internal/files/search.go), `GetItem` of [items_api.go](../../internal/api/v1/items_api.go),
 `FilePackage` in the OpenAPI document; unit `TestR_STOR_016_TheDescriptionNamesTheFilesPackageAsTheSearchDoes`, integration area
 `search`, component test "R-UI-010 a file of a package links the version it belongs to".
 
-Context: `GET …/items` answered `package: null` for every file while the file search filled `package` from the file's version row
-(H-2611); the file page could not link its version.
+Context: the file search fills `package` from the file's version row; the file page needs the same of `GET …/items` to link its version.
 
 | Option | For | Against |
 |---|---|---|
@@ -43823,11 +43702,11 @@ Context: `GET …/items` answered `package: null` for every file while the file 
 | (b) Keep `{name, version, lead}` | Says whether the file is the version's lead file | A second shape for the same thing; the link needs the normalized name, which it lacks |
 
 **Choice:** (a). `null` for a file of no version, a folder and a deploy's answer. **Applied in the spec:** [storage.md](storage.md)
-R-STOR-016, R-UI-010, R-API-028; H-2611 closed.
+R-STOR-016, R-UI-010, R-API-028.
 
 ### Q-UI-2143 · A mark stands beside what it deletes from
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: the fact **Cleanup** of [file-view.ts](../../web/src/app/views/files/file-view.ts), the row's badge of
 [folder-view.ts](../../web/src/app/views/files/folder-view.ts), `marksPerRepository` of
 [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), the same
@@ -43843,11 +43722,11 @@ held in several repositories …"; the states `cleanup-file`, `cleanup-folder`, 
 
 **Choice:** a file's mark is the fact Cleanup of its page and a badge beside its name in its folder; a version page's head shows the
 described row's mark and Details › Repositories each repository's. **Keep** is decided in the repository whose row or file the mark names
-(a merged folder's member for its entry); after a file's Keep the page says "The file is kept". **Applied in the spec:** R-UI-282; H-2584 closed.
+(a merged folder's member for its entry); after a file's Keep the page says "The file is kept". **Applied in the spec:** R-UI-282.
 
 ### Q-UI-2153 · A mark's acts are decided in its repository, and the rule is a link for who may open it
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-31) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: [cleanup-mark-acts.ts](../../web/src/app/features/packages/cleanup-mark-acts.ts) at `CLEANUP_MARK_ACTS` of
 [acts.ts](../../web/src/app/views/acts.ts), [cleanup-badge.ts](../../web/src/app/views/packages/cleanup-badge.ts); the member `repository`
 of `ScheduledDeletion` ([storage.md](storage.md) Q-STOR-803). Component tests of the badge's variants in
@@ -43862,11 +43741,10 @@ row's; the rule that marked it was named only in the tooltip, for everyone.
 | Where Keep and the link are decided | In the repository the mark names (`mark.repository`), wherever the badge stands: the head, Details › Repositories, a list's row, a file and a folder's row | The repositories the page passes: the head passed every holder and offered Keep where the server then refuses it |
 | Who sees the rule as a link | A holder of `manage` there for a repository's rule (its page below the tab Cleanup), an administrator for an instance-wide rule (the admin area's page), as the tab Cleanup links them | Everyone: a plain reader would open a page that refuses him |
 | What anyone else sees of the rule | Its name in the badge's tooltip, as before | The name beside the badge: a plain reader keeps artifacts, not rules (CLAUDE.md "simple by default") |
-| Where the link stands | Beside the badge on the version page's head and a file's fact **Cleanup**, "Rule stale-versions" | In a list's row: the row keeps the width of the list's other marks (H-2173); the tooltip names it there |
+| Where the link stands | Beside the badge on the version page's head and a file's fact **Cleanup**, "Rule stale-versions" | In a list's row: the row keeps the width of the list's other marks; the tooltip names it there |
 
 **Choice:** as the table's middle column. A file's badge of its version's mark is a link to the version's page, and its Keep keeps the
-version ("The version is kept"). **Applied in the spec:** R-UI-282; H-3689
-closed.
+version ("The version is kept"). **Applied in the spec:** R-UI-282.
 
 ### Q-UI-2142 · The tab Upstream says per code why it did not ask the upstream
 
@@ -43896,7 +43774,7 @@ the API's English sentence stood on a German screen.
 
 ### Q-UI-2151 · An Ollama rule's unit is a model's tag
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-35) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: `unitOf`, `packageColumn` and `versionColumn` of [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts); unit test
 "R-STOR-038 says a rule as one sentence" of `cleanup-model.spec.ts`; renders `cleanup-tab-ollama-cache`, `cleanup-rule-ollama-cache*`.
 
@@ -43916,7 +43794,7 @@ selected (storage.md R-STOR-039).
 
 ### Q-UI-2149 · No render reaches the internet, and a pass whose quader asked a host outside the machine fails
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-37) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: [render-egress.mjs](../../web/scripts/render-egress.mjs), run by [renders.sh](../../deploy/ui-dev/renders.sh) over the log of
 the quader it started; `answers` of [screens.ts](../../web/e2e/renders/screens.ts), routed before every load of a screen; `upstream/levels`
 answered by the README walks ([upstream-docs.ts](../../web/e2e/renders/upstream-docs.ts)); node tests of
@@ -43988,7 +43866,7 @@ English sentence stood on a German screen, as the notes of Q-UI-2142 did.
 
 ### Q-UI-2157 · A pass of the renders reports only what it rendered
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-43) — selected from the options below; it stands until the owner objects. Built:
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built:
 `startPass` and `passId` of [paths.ts](../../web/e2e/renders/paths.ts), `writeSheet` of [sheet.ts](../../web/e2e/renders/sheet.ts), the
 manifest of [render.spec.ts](../../web/e2e/renders/render.spec.ts).
 
@@ -44008,12 +43886,12 @@ does in its own folder. `make docs-shots` writes no sheet. **Applied in the spec
 
 ### Q-UI-2155 · The render check column-side compares a header's declared side with where its values stand
 
-Status: **Decided by the development agent** on 2026-12-15 (SW-40) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 Built: `column-side` of `layoutFindings` in [layout.ts](../../web/e2e/renders/layout.ts); fixtures "a column's values on the side of its
 header" of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) (Chromium, Firefox and WebKit, under a second each).
 
 Context: a cleanup table's sizes, then a trash can's, a deletion's files and a repository's service accounts carried the class `numeric`,
-which no stylesheet knows, under a header that `TableColumn.numeric` set at the end (SW-35): the figures stood at the start of their column,
+which no stylesheet knows, under a header that `TableColumn.numeric` set at the end: the figures stood at the start of their column,
 and no check saw it. R-UI-172 now asks that a column's values stand on its header's side.
 
 | Option | For | Against |
@@ -44123,7 +44001,7 @@ image database has no malicious-package source (Q-VULN-1), "so `blockMalicious` 
 
 ### Q-UI-2173 · A detail place's own list, heading and link name things: a hash there is a finding
 
-Status: **Decided by the development agent** on 2026-12-16 (LO-142) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner objects.
 Built: `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts); fixtures of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts).
 
 Context: a Terraform repository's tab **Details** listed its signing keys by their fingerprint, with a column **Key ID**. The tab carries
@@ -44138,17 +44016,15 @@ says a hash is never a list's column, a row's title, a heading or a link's text,
 
 **Choice:** (a). The second fixture keeps the opened row of a malware find and a key's card a detail place.
 
-**Amended (2026-12-16, LO-142):** the top bar's downloads named an image pulled by its digest by the digest cut to `sha256:<12 hex>`,
-and no pass saw it: the walk's rows never held one, and the value stood in the pieces of `<quader-version-text>` (a span per piece,
-`<wbr>` after each), where "sha256:" alone is no hash and twelve hex digits without a letter are none either. The check reads a value of
-`<quader-version-text>` and `<quader-parts-text>` whole, once, at its host; the walk now holds an image pulled by its digest and a file
-of no package named by its digest; the fixture "a digest shown in pieces is read whole" failed before.
+`<quader-version-text>` and `<quader-parts-text>` draw a value in pieces (a span per piece, `<wbr>` after each), where "sha256:" alone is
+no hash and twelve hex digits without a letter are none either, so the check reads their value whole, once, at its host. The walk holds
+an image pulled by its digest and a file of no package named by its digest; fixture "a digest shown in pieces is read whole".
 
 **Applied in the spec:** R-UI-283; amends Q-UI-1958 (the detail places) and Q-UI-1962 (a Details tab holds hashes as facts).
 
 ### Q-UI-2174 · A file and an artifact the screen cannot name read "A file" and "An artifact"
 
-Status: **Decided by the development agent** on 2026-12-16 (LO-142) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner objects.
 
 Context: where the server names no file (a reader without `content:metadata-read`, a call beyond the queue's first rows) the malware
 queue, the coverage's oldest checks and a scanner's **Working on** named the row by `sha256:` and twelve digits
@@ -44165,7 +44041,7 @@ button") and the last fallback of Q-SIG-424's name of a release.
 
 ### Q-UI-2175 · "Not scanned" reads "nicht gescannt", apart from "unchecked"
 
-Status: **Decided by the development agent** on 2026-12-16 (LO-142) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner objects.
 Built: `vuln.check.summary.not-scanned`, `vuln.check.summary.not-an-image` and `vuln.check.word.not-scanned` of
 [messages.de.xlf](../../web/src/locale/messages.de.xlf), the row of [GLOSSARY.md](../../web/src/locale/GLOSSARY.md); the German case
 of [grade-words.spec.ts](../../web/src/app/shared/vulnerability/grade-words.spec.ts).
@@ -44187,7 +44063,7 @@ never carried.
 
 ### Q-UI-2176 · A walk replaces its answers with no moment without them
 
-Status: **Decided by the development agent** on 2026-12-16 (LO-142) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner objects.
 Built: `replaceRoutes`, `leaveRoutes` and `endScreen` of [routes.ts](../../web/e2e/renders/routes.ts), the first two used by `answerNpm`
 and the walks' ends of
 [upstream.ts](../../web/e2e/renders/upstream.ts) and by `answer` of [upstream-docs.ts](../../web/e2e/renders/upstream-docs.ts); the
@@ -44219,7 +44095,7 @@ screen is judged" of [requests.spec.ts](../../web/e2e/renders/requests.spec.ts).
 
 ### Q-UI-2182 · A class guide's XML file shows the placeholders of its address as written
 
-Status: **Decided by the development agent** on 2026-12-16 (LO-104) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner objects.
 Built: `xmlText` and `snippetMarks` of [setup_snippets.go](../../internal/api/v1/setup_snippets.go), `xmlLine` of
 [code-syntax.ts](../../web/src/app/shared/code/code-syntax.ts); unit `TestR_MVN_020_AnElementOfSettingsXMLIsNoReadersPart`,
 `TestR_NUGET_026_AClassGuidesNuGetConfigNamesTheAddressAsItReads`, Vitest `code-syntax.spec.ts` and `code-window.spec.ts`.
@@ -44242,7 +44118,7 @@ window's XML colouring ends a tag at the first `>` outside its quoted values, so
 
 ### Q-UI-2184 · A module fetched without encryption is marked under its facts with a warning pill and its sentence
 
-Status: **Decided by the development agent** on 2026-12-16 (LO-128) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner objects.
 Built: `ViewHolderMarks` of [view.go](../../internal/formats/terraform/view.go), read by `TerraformViewRows`, and the entries' `marks` of
 `holderEntries` in [service.go](../../internal/packages/view/service.go); the note `unencrypted-source` of
 [package-version-view.html](../../web/src/app/views/packages/package-version-view.html); the case of
@@ -44269,7 +44145,7 @@ since it serves their copies.
 
 ### Q-UI-2188 · The approval page names a login started over the other address family
 
-Status: **Decided by the owner on 2026-12-15**: "(c) Seite benennt Fall", his answer to the question of H-2760.
+Status: **Decided by the owner on 2026-12-15**: "(c) Seite benennt Fall".
 Built: `OtherFamily` of [binding.go](../../internal/auth/clilogin/binding.go), `addressFamilyDiffers` of `cliLoginBody`
 ([cli_login_api.go](../../internal/api/v1/cli_login_api.go)), the note `cli-login-family` and the warning's last sentence of
 [cli-login.html](../../web/src/app/features/cli-login/cli-login.html). Tests:
@@ -44292,12 +44168,12 @@ another machine look the same. An egress pool wider than the prefix warns of its
 IPv6 from …. That may be this machine or another one: the addresses do not tell. Approve it only if you started it yourself." The
 warning of another network ends with the egress pool's remedy: an administrator lists its address range as one network
 (`auth.cli_login.poll_binding.equivalent_ranges`). An address the server does not know names nothing. **Applied in the spec:** R-UI-004;
-H-2760 closed, its rest is H-3888.
+what it leaves is H-3888.
 
 ### Q-UI-2194 · A local guide names the project's virtual repository for everything else
 
 Status: **Decided by the owner** on 2026-12-15 ("(a') Lassen + Hinweis") as to keeping the defaults and saying so; how the guide names
-the virtual repository by the development agent (LO-123), under his rule
+the virtual repository by the development agent, under his rule
 ([ADR-682](../decisions.md#adr-682--the-guide-data-names-the-virtual-repository-a-local-repositorys-guide-points-to-for-everything-else)).
 Built: `GuideData.ProjectVirtual` of
 [guide.go](../../internal/formats/guide.go), `projectVirtuals` and `readableVirtual` of [guide_api.go](../../internal/api/v1/guide_api.go);
@@ -44332,7 +44208,7 @@ objects. Built: the branch of `sideways` below 1,024 px in `layoutFindings` of [
 "a data table at a phone's width" and the dialog's table of 900 px of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts)
 (Chromium, Firefox and WebKit, under a second each).
 
-Context: FU-7 counted 126 regions that scroll sideways and did not sort them. `sideways` names a region from 1,024 px only, so a data
+Context: a count found 126 regions that scroll sideways and did not sort them. `sideways` names a region from 1,024 px only, so a data
 table that scrolled at a phone's width, which R-UI-174 forbids, passed with the tab strips and code blocks that R-UI-173 allows there.
 The measurement of 2026-12-16 rendered every screen of the pass at 390 px as every kind of user it names (1,227 pairs) and listed every
 element of the page and its overlays with `overflow-x` `auto` or `scroll` that scrolled:
@@ -44407,7 +44283,7 @@ two rules with nothing between them.
 ### Q-UI-2199 · A virtual guide says how the client's own defaults come through it
 
 Status: **Decided by the owner** on 2026-12-16 ("(b) Hinweis im Guide der virtuellen Klasse"); the wording of each hint by the
-development agent (LO-146), under his rule. Built: the virtual branch of the guides'
+development agent, under his rule. Built: the virtual branch of the guides'
 [deb configure.md](../../internal/formats/deb/guide/configure.md), [oci install.md](../../internal/formats/oci/guide/install.md) and
 [ollama configure.md](../../internal/formats/ollama/guide/configure.md); unit `TestR_UI_049_AVirtualGuideSaysHowTheClientsDefaultsComeThroughIt`.
 
@@ -44998,8 +44874,8 @@ Status: **Decided by the development agent on 2026-12-17** — it stands until t
 **Choice:** (a).
 **Applied in the spec:** R-UI-291.
 
-*Amended by [Q-UI-2312](#q-ui-2312--the-cards-of-a-line-are-as-high-as-the-highest-and-a-card-is-marked-as-one): a stacked row is a card,
-and the keyboard's focus in it marks it as the pointer does.*
+A stacked row is a card, and the keyboard's focus in it marks it as the pointer does
+([Q-UI-2312](#q-ui-2312--the-cards-of-a-line-are-as-high-as-the-highest-and-a-card-is-marked-as-one)).
 
 ### Q-UI-2310 · Every list that stacks shows its rows as cards side by side
 
@@ -45100,7 +44976,7 @@ Size-Balken bitte unter die Size, nicht daneben. Und wir bauen auch B1, für den
 | Option | For | Against |
 |---|---|---|
 | (A) Cards as they are, Set up client in the ⋮ menu | Nothing new to build | The plain user's main act hidden in a menu; cards of 165 px |
-| (B1) A compact card: the facts on one line, Set up client an icon beside ⋮ in the card's corner | Cards of 86–110 px; the act visible | Still cards at 1,024 px with the side bar |
+| A compact card: the facts on one line, Set up client an icon beside ⋮ in the card's corner | Cards of 86–110 px; the act visible | Still cards at 1,024 px with the side bar |
 | (C) The table stays a table longer: smaller least widths, Set up client an icon, the meter under the size, the description one line | A project's list is a table at 1,100 and 1,024 px with the side bar | Cards still where the room ends |
 | C and B1 together (chosen) | A table as long as it fits, compact cards after | Two changes to look at |
 
@@ -45218,9 +45094,9 @@ a list shows it.
 | (a) **Set up client** as the icon button, none for a system repository (chosen) | A repository found is one click from its setup, as in every other list of it; the icon costs one column of 64 px, and with the narrower repository and project the tab needs 677 px (694 before): a table at 1,024 px with the side bar in English, 3 px short of it in German | One column more |
 | (b) No row action, as before | Narrower | The one list of repositories that acts differently |
 
-**Choice:** (a). **Applied in the spec:** R-UI-098, R-UI-292. *Amended on 2026-12-17
-([Q-UI-2347](#q-ui-2347--the-search-and-the-guides-offer-set-up-client-of-upstreamclamav-while-it-answers-its-clients)):* `upstream/clamav`
-offers its Set up client while **ClamAV definition updates** is on; the search asks the switch as the repository list does.
+**Choice:** (a). **Applied in the spec:** R-UI-098, R-UI-292. `upstream/clamav` offers its Set up client while **ClamAV
+definition updates** is on; the search asks the switch as the repository list does
+([Q-UI-2347](#q-ui-2347--the-search-and-the-guides-offer-set-up-client-of-upstreamclamav-while-it-answers-its-clients)).
 
 ### Q-UI-2342 · The projects list's level and size are the facts of a compact card
 
@@ -45416,7 +45292,7 @@ its noun by a no-break space; nothing kept it with a label before it.
 texts, each now kept: a policy's users, groups and service accounts; a token's repository grants (the token lists and the explanation);
 the retried downloads; the invalidated cache; the findings a backup record does not keep; the upstream requests per hour; a connection
 test's stages; the downloads hidden on this device. Two counts of a template take `&nbsp;` by hand (the refused polls of a command-line
-login, the repositories a policy covers). *Changed on 2026-12-28: the lint holds a template's too ([Q-UI-59601](#q-ui-59601--an-interpolation-after-a-templates-label-is-a-count-until-the-template-says-otherwise)).*
+login, the repositories a policy covers). The lint holds a template's too ([Q-UI-59601](#q-ui-59601--an-interpolation-after-a-templates-label-is-a-count-until-the-template-says-otherwise)).
 A label of two words still wraps between them ("Service" / "accounts: 1"). **Applied in the spec:** R-UI-045, R-UI-027.
 
 ### Q-UI-2357 · An action or a list in a card stands a paragraph's space under the box before it
@@ -45451,9 +45327,9 @@ have failed here.
 |---|---|---|
 | A card's check box under the name | `stacked-place` names it (about 20 lines, one more walk of the stacked rows it reads already) | Fails on **Tokens** of the admin area before the fix, at every width where it stacks |
 | A count parted from its label | The lint of R-UI-045 names a count placeholder after a colon (a few lines, no stack) | Fails on eleven texts before the fix, "Service accounts" among them |
-| An action against the box above it | None | A rule for the space every pair of blocks must keep has no cheap form: a list's head, a field and its hint and a joined button stand against each other on purpose. *Changed on 2026-12-28: `box-apart` measures what follows a box with an edge ([Q-UI-59600](#q-ui-59600--box-apart-measures-the-space-under-a-box-that-draws-its-edge))* |
+| An action against the box above it | `box-apart` measures what follows a box with an edge ([Q-UI-59600](#q-ui-59600--box-apart-measures-the-space-under-a-box-that-draws-its-edge)) | A rule for the space every pair of blocks must keep has no cheap form: a list's head, a field and its hint and a joined button stand against each other on purpose |
 
-**Choice:** the two checks of the table. **Applied in the spec:** R-UI-174, R-UI-045.
+**Choice:** the checks of the table. **Applied in the spec:** R-UI-174, R-UI-045.
 
 ### Q-API-600 · The signing keys and the index state carry Alpine's RSA keys and directories
 
@@ -45853,27 +45729,26 @@ Status: **Decided by the development agent on 2026-12-23** — it stands until t
 `TestR_API_055_BoundsTheMemoryOfADecodeFromTheHeader`, `TestR_API_055_TheEstimateCoversWhatAPictureAllocates`,
 `TestR_API_055_CountsTheBlocksTheDecoderVisits`.
 
-Context: the server now also turns and encodes the whole picture, and the browser reduces it before it is sent (Q-API-617).
+Context: the server turns and encodes the whole picture, and the browser reduces it before it is sent (Q-API-617).
 
-| Bound | Before | Now | Why |
-|---|---|---|---|
-| Body | 1 MiB | the same | the owner's decision |
-| Pixels | 4,194,304 | 1,048,576 | the browser reduces; a cut at zoom 4 of a square picture still has 256 pixels |
-| Memory of one picture | 48 MiB | 40 MiB | everything `Process` allocates, see the table below |
-| Both slots | 96 MiB | 80 MiB | |
-| Block visits | 3,145,728 | 786,432 | 48 scans of a full component, as before |
-| Scans, deadline, slots, wait | 64, 5 s, 2, 2 s | the same | |
+| Bound | Value | Why |
+|---|---|---|
+| Body | 1 MiB | the owner's decision |
+| Pixels | 1,048,576 | the browser reduces; a cut at zoom 4 of a square picture still has 256 pixels |
+| Memory of one picture | 40 MiB | everything `Process` allocates, see the table below |
+| Both slots | 80 MiB | |
+| Block visits | 786,432 | 48 scans of a full component |
+| Scans, deadline, slots, wait | 64, 5 s, 2, 2 s | Q-API-211 |
 
 | Option | For | Against |
 |---|---|---|
 | (a) The smaller bounds (chosen) | Less memory although more is done | A script that sends a larger picture is refused and must reduce it |
-| (b) Keep 4 megapixels and reduce on the server | Scripts may send more | A second scaling pass over untrusted pixels, and more memory, for a caller nobody has asked for |
+| (b) Take 4 megapixels and reduce on the server | Scripts may send more | A second scaling pass over untrusted pixels, and more memory, for a caller nobody has asked for |
 
-**Choice:** (a). One megapixel was refused twice, in Q-UI-173 (b) and Q-API-211 (d), because it refuses ordinary photos. Both reasons end
-with the browser that reduces the photo first.
+**Choice:** (a). One megapixel refuses no ordinary photo, because the browser reduces it first.
 
-The estimate takes a JPEG's frame as the decoder pads it: to whole coded units, 8 pixels times the largest sampling factor a side. Before,
-a progressive strip of 33 x 31,775 pixels took twice its estimate. The largest estimates (derived from the header over every width):
+The estimate takes a JPEG's frame as the decoder pads it: to whole coded units, 8 pixels times the largest sampling factor a side. The
+largest estimates (derived from the header over every width):
 
 | Shape | Square of 1,024 | Worst strip | Refused |
 |---|---|---|---|
@@ -45886,8 +45761,8 @@ a progressive strip of 33 x 31,775 pixels took twice its estimate. The largest e
 
 What a browser writes, a PNG or a baseline JPEG, is inside the bound at every width; a test walks them all.
 
-**Both PNGs are encoded at the default level of compression.** The icon had the best one, taken to be cheap for 256 x 256 pixels. It is not
-for a noise of few colours, where the encoder searches every row for repetitions: measured with go1.27.5 (darwin/arm64, CPU time) 0.6 s
+**Both PNGs are encoded at the default level of compression.** The best one is not cheap even for 256 x 256 pixels
+of a noise of few colours, where the encoder searches every row for repetitions: measured with go1.27.5 (darwin/arm64, CPU time) 0.6 s
 for eight colours and 2.1 s for twelve, against 7 ms at the default level. A photo's icon is 2 to 6 % larger for it.
 
 **Applied in the spec:** R-API-055; [architecture.md](architecture.md) R-ARCH-005, Q-ARCH-1080.
@@ -46588,7 +46463,7 @@ flowchart LR
 **Choice:** (a). The notice is shown while some root signs, the form's field holds no key and no failed stage of a test already asks for
 it; **Test the connection** runs the test whose stage Signature offers the upstream's key (Q-RPM-95), **Enter the keys yourself** opens
 the format's section at the field. **Applied in the spec:** [formats/rpm.md](formats/rpm.md) R-RPM-018, R-RPM-025.
-Since 2026-12-28 the setup's snippets say it too (Q-RPM-27620).
+The setup's snippets say it too (Q-RPM-27620).
 
 ### Q-UI-2380 · The npm remote's tab Upstream renders as two screens, so that neither runs into the five minutes of a test
 
@@ -47423,7 +47298,7 @@ carries the headers of its `GET`.
 
 ### Q-API-94810 · A list of packages carries at most 500 characters of a description
 
-Status: **Decided by the development agent** on 2026-12-30 (SRF-APKVERSIONTEXT-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-30  — selected from the options below; it stands until the owner
 objects. **Built.** R-API-029, R-UI-275.
 
 Context: the list carried the latest version's description whole, for every format. Only a format's manifest bounds it, and a page has up to
@@ -48015,11 +47890,10 @@ margin of their own; the others had none to miss.
 | (b) Every check box keeps 12 px below itself | Simplest rule | The boxes of a group stand a field apart; a box before a button doubles the room |
 | (c) Fix the dialog | One line | The next form misses it again |
 
-**Choice:** (a). `field-apart` fails a picture where two controls of a form, stacked as siblings, stand less than 8 px apart, measured from
+**Choice:** (a). `field-apart` fails a picture where two controls of a form, stacked as siblings, stand too close, measured from
 the earlier one's last pixel; two check boxes of one group are left out, and so is what floats over the form (an open list of suggestions,
-placed absolute, fixed or in the top layer), which takes no room. In `make ui-states` it found New user and no other dialog. *Changed on
-2026-12-21: the check counted the owner filter's open list of suggestions on Tokens as the field's last pixel and failed the picture.*
-*Changed on 2026-12-22: the check asks for the rhythm of 12 px itself ([Q-UI-2566](#q-ui-2566--field-apart-holds-the-forms-rhythm-of-12-px)).*
+placed absolute, fixed or in the top layer), which takes no room. The distance it asks for is the forms' rhythm of 12 px
+([Q-UI-2566](#q-ui-2566--field-apart-holds-the-forms-rhythm-of-12-px)).
 **Applied in the spec:** none; the developer pages [ui-style-guide.md](../developer/ui-style-guide.md#forms) and
 [web-ui.md](../developer/web-ui.md).
 
@@ -48222,8 +48096,8 @@ plurals, "VS Code extensions" and "ClamAV definitions": the title read "New VS C
 | (c) A title of its own for these formats ("New repository for VS Code extensions") | Reads well | Titles of one screen built two ways |
 
 **Choice:** (a). The class's refusal names the format as "The format … does not implement the class …", a name that is no modifier.
-**Applied in the spec:** R-VSX-025 ([vsx.md](formats/vsx.md)). Since package POLISH-4 the space inside "VS Code" is a no-break space in both
-languages: a title could break between "VS" and "Code".
+**Applied in the spec:** R-VSX-025 ([vsx.md](formats/vsx.md)). The space inside "VS Code" is a no-break space in both languages, so no
+title breaks between "VS" and "Code".
 
 ### Q-UI-2519 · A walk acts on what stands still
 
@@ -48825,7 +48699,7 @@ guides of `internal/formats/*/guide/`, the manual's format pages and the web's w
 [openapi.yaml](../../api/openapi.yaml) and what is generated from them (the Terraform provider's attributes and pages, the web's types).
 
 Context: the creation form and fourteen manual pages said **Deployment target**, the tab Members **Default deployment target**, and the
-glossary's German word is *Veröffentlichungsziel*; package HEX-12 gave the tab Members the form's word
+glossary's German word is *Veröffentlichungsziel*; the tab Members has the form's word
 ([virtual-members.html](../../web/src/app/features/repositories/virtual-members.html)). The same setting of a virtual repository was called
 "deploy target", "default deploy target" and "default deployment target" in the server's refusals, the guides, the spec and the screens.
 "Default" says that something else could be chosen at a deploy; nothing can.
@@ -48937,7 +48811,7 @@ of its own (measured: 36 rem breaks it in German and keeps it in English; 40 rem
 | Option | For | Against |
 |---|---|---|
 | (a) **Every dialog that can show a failure opens at the shared width (40 rem) or wider; `npm run lint` refuses a narrower one, in its screen and its dialog state, and the states fail an ID broken at 1,440 px (chosen)** | One width for every such dialog; the rule follows the shared width's value in dialog.ts; a dialog that gains a notice later is caught | 21 dialogs 4 to 8 rem wider |
-| (b) A fix in the notice: the copy button wrapped below the ID, `text-wrap: balance`, a term's maximum width | Any dialog width | Each tried and reverted in POLISH-1: the button left its text (`off-line`), a balanced ID still broke, a term of two lines beside one-line values |
+| (b) A fix in the notice: the copy button wrapped below the ID, `text-wrap: balance`, a term's maximum width | Any dialog width | Each was tried: the button left its text (`off-line`), a balanced ID still broke, a term of two lines beside one-line values |
 | (c) Each dialog's width by hand, without a check | No rule | The fault came back with every dialog at 36 rem |
 
 **Choice:** (a). A dialog without a failure keeps its width (Rotate, Disable a Bastion, a project's member). The rule reads text: options
@@ -49012,7 +48886,7 @@ test reads it in both languages. Dart and Flutter (pub) has no namespaces, so no
 ### Q-UI-2580 · The mapping editor says a refusal of the whole condition once
 
 Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
-owner objects. Built: [mapping-editor.html](../../web/src/app/features/ci/mapping-editor.html); in POLISH-3 the group's select **Match**
+owner objects. Built: [mapping-editor.html](../../web/src/app/features/ci/mapping-editor.html); the group's select **Match**
 and the JSON view's field are read with the sentence (`aria-describedby` of
 [condition-builder.ts](../../web/src/app/features/ci/condition-builder.ts), `jsonDescribedBy`). Tests: `ci-delegation-screens.spec.ts`,
 `ci-editor-screens.spec.ts` (web unit); rendered: `delegate-ci-editor` (`refused`).
@@ -49312,8 +49186,8 @@ rendered: `repository-settings-vsx-mirror`, `repository-settings-deb-mirror`, `r
 Context: both texts showed `@types/*` for every format. The delivery rules have an example per format (`sectionExample`), always the start
 of names. Eight of the eighteen formats that mirror (Cargo, Composer, Conan, CRAN, Go, Maven, pub, RubyGems), Alpine without
 `apk.mirror.directories` and an image registry without a catalog take only the names the lines spell out (the method `names`,
-R-REPO-051) and pass over a line with `*`: `serde*` mirrors nothing. (Corrected on 2026-12-22: the VS Code extensions were counted here;
-their mirror asks the upstream's search, [Q-UI-2591](#q-ui-2591--the-server-says-what-a-formats-mirror-does-with-a-pattern-and-the-scopes-hint-says-that).)
+R-REPO-051) and pass over a line with `*`: `serde*` mirrors nothing. (The VS Code extensions are none of them: their mirror asks the
+upstream's search, [Q-UI-2591](#q-ui-2591--the-server-says-what-a-formats-mirror-does-with-a-pattern-and-the-scopes-hint-says-that).)
 
 | Option | For | Against |
 |---|---|---|
@@ -50228,9 +50102,9 @@ the bound that holds. What reads its question elsewhere:
 | SCIM's `startIndex` | 2,147,483,647, what a page of a list can start at; more was an internal error | Read as that number: `200` with the total and no resources ([R-AUTH-039](identity-and-authentication.md)) |
 | `textfold.Pattern`, for a search no request's bound reached | 1,024 code points | The pattern that matches nothing. A text cut to the bound would find what it does not name |
 
-**Bodies follow the same rule for a NUL** (SRI-BODYTEXT-1, SR-320, SR-323, decided on 2026-12-24 by the development agent; it stands until the
-owner objects). A text with U+0000 in a description, a reason or a Bastion's report ended in the same internal error, and a Bastion sends
-a report again after a 500.
+**Bodies follow the same rule for a NUL** (decided on 2026-12-24 by the development agent; it stands until the
+owner objects). A text with U+0000 in a description, a reason or a Bastion's report would end in the same internal error, and a Bastion
+sends a report again after a 500.
 
 | Option | For | Against |
 |---|---|---|
@@ -51002,7 +50876,7 @@ rule: `line-height: 1` gives it in every font.
 
 ### Q-UI-115200 · An opened image lists the images a name names first, and a filtered row names the tags that match
 
-Status: **Decided by the development agent on 2026-12-31** (row SRF-FILTEREDTAGS-1) — selected from the
+Status: **Decided by the development agent on 2026-12-31**  — selected from the
 options below; it stands until the owner objects. Built: `namedImagesFirst` of [package-reads.ts](../../web/src/app/api/package-reads.ts)
 and of the Bastion's [reads.ts](../../web/src/bastion/data/reads.ts), `match` of
 [image-tags.ts](../../web/src/app/views/packages/image-tags.ts).

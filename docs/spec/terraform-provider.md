@@ -1,9 +1,9 @@
 # Terraform provider
 
-Status: specified 2026-12-10 and built by 2026-12-11: the provider's core (TFP-3: R-TFP-001, R-TFP-003 to R-TFP-006, the version
-warning of R-TFP-002), the repositories (TFP-4: R-TFP-007, R-TFP-008), the policies and CI mappings (TFP-5: R-TFP-009), the release and
-the documentation (TFP-6: R-TFP-002), the module and the provisioning snippet (TFP-7: R-TFP-011, R-TFP-012), the marker of what a
-pipeline writes (TFP-8: R-TFP-013) and the data sources of R-TFP-010. The release publishes into the owner's installation once its
+Status: specified 2026-12-10 and built by 2026-12-11: the provider's core (R-TFP-001, R-TFP-003 to R-TFP-006, the version
+warning of R-TFP-002), the repositories (R-TFP-007, R-TFP-008), the policies and CI mappings (R-TFP-009), the release and
+the documentation (R-TFP-002), the module and the provisioning snippet (R-TFP-011, R-TFP-012), the marker of what a
+pipeline writes (R-TFP-013) and the data sources of R-TFP-010. The release publishes into the owner's installation once its
 settings are in place ([releasing.md](../developer/releasing.md#secrets-and-settings)). The decisions Q-TFP-1 to Q-TFP-9, Q-TFP-13 to
 Q-TFP-17, Q-TFP-21 to Q-TFP-27, Q-TFP-29 to Q-TFP-31, Q-TFP-35 to Q-TFP-38 and Q-TFP-40 to Q-TFP-43 are the development agent's,
 Q-TFP-10 to Q-TFP-12 the owner's. The code's guide is
@@ -96,7 +96,7 @@ the UI and through the API, the screen says that the pipeline's next run undoes 
 ### R-TFP-001 · The provider, its framework and the CLIs it serves
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-3, 2026-12-10): [cmd/terraform-provider-quader](../../cmd/terraform-provider-quader/main.go) and
+Built: [cmd/terraform-provider-quader](../../cmd/terraform-provider-quader/main.go) and
 [internal/tfprovider](../../internal/tfprovider/provider.go) on terraform-plugin-framework 1.19, the client of
 [internal/tfprovider/gen](../../internal/tfprovider/gen/cfg.yaml) (Q-TFP-15), the provider block below with plain `http` to a
 loopback address only (Q-TFP-17); `TestR_TFP_001_TheServerDoesNotLinkTheProvider`
@@ -131,9 +131,9 @@ Acceptance criteria:
 ### R-TFP-002 · Versions, release and documentation
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-3): the version warning at configure (`versionWarning` in [provider.go](../../internal/tfprovider/provider.go),
+Built: the version warning at configure (`versionWarning` in [provider.go](../../internal/tfprovider/provider.go),
 `TestR_TFP_002_ADifferentServerVersionWarns`).
-Built (TFP-6, 2026-12-11): the release files ([terraform-provider.sh](../../hack/release/terraform-provider.sh)), their publish
+Built: the release files ([terraform-provider.sh](../../hack/release/terraform-provider.sh)), their publish
 ([terraform-provider-publish.sh](../../hack/release/terraform-provider-publish.sh)), the job `terraform-provider` of
 [build.yml](../../.github/workflows/build.yml), and the documentation ([internal/tools/tfdocs](../../internal/tools/tfdocs/main.go) into
 [terraform/provider/docs](../../terraform/provider/docs/index.md), checked by `make generate-check`);
@@ -176,7 +176,7 @@ Acceptance criteria:
 ### R-TFP-003 · Authentication
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-3) for the static token: `resolveToken` in [token.go](../../internal/tfprovider/token.go), the diagnostics in
+Built for the static token: `resolveToken` in [token.go](../../internal/tfprovider/token.go), the diagnostics in
 [diag.go](../../internal/tfprovider/diag.go), `TestR_TFP_003_TheTokenAndWhereItComesFrom`,
 `TestR_TFP_003_TheTokenGoesToTheEndpointOnly` and the 401 and 403 rows of `TestR_TFP_004_AProblemBecomesTheDiagnostic`; for the CI
 token `TestR_TFP_003_AProvisioningTokenCreatesAProject` ([provisioning_test.go](../../test/integration/tfprovider/provisioning_test.go)):
@@ -207,7 +207,7 @@ Acceptance criteria:
 ### R-TFP-004 · What every resource does alike
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-3): the client wrapper `api.Do` ([api.go](../../internal/tfprovider/api.go)), which every request passes, and the shared
+Built: the client wrapper `api.Do` ([api.go](../../internal/tfprovider/api.go)), which every request passes, and the shared
 rules of [rules.go](../../internal/tfprovider/rules.go) and [diag.go](../../internal/tfprovider/diag.go), used by `quader_project` and
 `quader_project_member`; unit tests `TestR_TFP_004_…` against `httptest`, the acceptance criteria in the area `tfprovider`
 (`TestR_TFP_004_ALostAnswerIsNoSecondWrite` with a project's create and its replace, `TestR_TFP_004_AChangeAfterTheRefreshFailsTheApply`);
@@ -254,7 +254,7 @@ Acceptance criteria:
 ### R-TFP-005 · Projects
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-3): [project.go](../../internal/tfprovider/project.go); `TestR_TFP_005_R_TFP_010_AProjectsLifeCycle` (area `tfprovider`).
+Built: [project.go](../../internal/tfprovider/project.go); `TestR_TFP_005_R_TFP_010_AProjectsLifeCycle` (area `tfprovider`).
 
 `quader_project` with `key` (forces a new resource), `display_name`, `description` and `visibility` (`private`, `internal`,
 `public`; computed when unset, the installation's `defaultLevel`). A change of `visibility` is sent as
@@ -268,7 +268,7 @@ Acceptance criteria:
 ### R-TFP-006 · Project members
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-3): [member.go](../../internal/tfprovider/member.go), the list of a run in [members.go](../../internal/tfprovider/members.go),
+Built: [member.go](../../internal/tfprovider/member.go), the list of a run in [members.go](../../internal/tfprovider/members.go),
 forgotten by a write of a member of its project; `TestR_TFP_006_AMemberChangedOutsideShowsAsDrift` (area `tfprovider`: a role changed
 and a member removed in the API, an import).
 
@@ -283,7 +283,7 @@ Acceptance criteria:
 ### R-TFP-007 · Repositories
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-4, 2026-12-10): [repository.go](../../internal/tfprovider/repository.go) over the table
+Built: [repository.go](../../internal/tfprovider/repository.go) over the table
 [repository_fields.gen.go](../../internal/tfprovider/repository_fields.gen.go), which `blockgen`
 ([internal/tfprovider/blockgen](../../internal/tfprovider/blockgen/main.go)) writes from `Repository` (Q-TFP-22), and its mapping in
 [fields_schema.go](../../internal/tfprovider/fields_schema.go) and [fields_map.go](../../internal/tfprovider/fields_map.go); unit
@@ -330,10 +330,10 @@ Acceptance criteria:
 ### R-TFP-008 · Secrets are write-only
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-4, 2026-12-10): [repository_secret.go](../../internal/tfprovider/repository_secret.go) and `ModifyPlan` of
+Built: [repository_secret.go](../../internal/tfprovider/repository_secret.go) and `ModifyPlan` of
 [repository.go](../../internal/tfprovider/repository.go); unit `TestR_TFP_008_TheWriteOnlyPasswordIsSentOnlyWhenItMust`, area
 `tfprovider` `TestR_TFP_008_TheSecretsAreInNoStateAndNoPlan` (the upstream receives it, a removal in the screen plans it again, a
-raised version rotates it). Built (LO-93, 2026-12-16): the headers of a remote, [fields_named.go](../../internal/tfprovider/fields_named.go)
+raised version rotates it). Built: the headers of a remote, [fields_named.go](../../internal/tfprovider/fields_named.go)
 and `namedToSend` of repository_secret.go; unit `TestR_TFP_008_TheSensitiveHeadersAreAWriteOnlyMap`,
 `TestR_TFP_008_AReadSplitsTheHeaders`, `TestR_TFP_008_TheSensitiveHeadersAreSentOnlyWhenTheyMust`,
 `TestR_TFP_008_TheStoredHeaderNamesArePlanned`; the same area test (the upstream receives both headers, no drift, a rotation, a
@@ -394,7 +394,7 @@ Acceptance criteria:
 ### R-TFP-009 · Policies and CI mappings
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-5, 2026-12-11): [policy.go](../../internal/tfprovider/policy.go), [ci_mapping.go](../../internal/tfprovider/ci_mapping.go)
+Built: [policy.go](../../internal/tfprovider/policy.go), [ci_mapping.go](../../internal/tfprovider/ci_mapping.go)
 (both tiers, one type), the shared values of [values.go](../../internal/tfprovider/values.go); unit
 `TestR_TFP_009_MatchIsComparedNormalized` (against the server's own parser and writer of `internal/ci/claims`),
 `TestR_TFP_009_APolicysEntriesAreComparedExpanded` (against `internal/authz`), `TestR_TFP_009_AnInlineGrantsDefaultsReadAsLeftOut`,
@@ -445,12 +445,12 @@ Acceptance criteria:
 ### R-TFP-010 · Data sources
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-3) for `quader_project` ([project_data.go](../../internal/tfprovider/project_data.go): the key, display name, description,
-level and owners), read in `TestR_TFP_005_R_TFP_010_AProjectsLifeCycle`; (TFP-4) for `quader_repository` and `quader_repository_defaults`
+Built for `quader_project` ([project_data.go](../../internal/tfprovider/project_data.go): the key, display name, description,
+level and owners), read in `TestR_TFP_005_R_TFP_010_AProjectsLifeCycle`; for `quader_repository` and `quader_repository_defaults`
 ([repository_data.go](../../internal/tfprovider/repository_data.go), the members of the resource's table, every one computed; the
-defaults' `repository` block, `suggested_key` and `registry_presets`), read in `TestR_TFP_007_R_TFP_010_LocalRemoteAndVirtual`; (TFP-5) for
+defaults' `repository` block, `suggested_key` and `registry_presets`), read in `TestR_TFP_007_R_TFP_010_LocalRemoteAndVirtual`; for
 `quader_ci_issuer` ([ci_issuer_data.go](../../internal/tfprovider/ci_issuer_data.go): kind, recipe, `issuer`, audiences, pin claims,
-whether it is public and available to projects, its source), read in `TestR_TFP_009_AProjectCiMappingFromAPick`; (TFP-7) for
+whether it is public and available to projects, its source), read in `TestR_TFP_009_AProjectCiMappingFromAPick`; for
 `quader_ci_pick` ([ci_pick_data.go](../../internal/tfprovider/ci_pick_data.go)) and `quader_format`
 ([format_data.go](../../internal/tfprovider/format_data.go)), read in `TestR_TFP_011_TheModuleCreatesAProjectWithItsRepositories`.
 
@@ -491,7 +491,7 @@ module "web" {
 It lives under `terraform/modules/quader-project` and is published with the provider's release to Quader's Terraform repository
 through the Terraform format's module upload. Its outputs are the repositories' addresses for a client.
 
-Built (TFP-7, 2026-12-11): [main.tf](../../terraform/modules/quader-project/main.tf),
+Built: [main.tf](../../terraform/modules/quader-project/main.tf),
 [variables.tf](../../terraform/modules/quader-project/variables.tf), [outputs.tf](../../terraform/modules/quader-project/outputs.tf),
 [versions.tf](../../terraform/modules/quader-project/versions.tf), its [README](../../terraform/modules/quader-project/README.md); the
 release archive [hack/release/terraform-module.sh](../../hack/release/terraform-module.sh) (`make terraform-module-archive`); area
@@ -528,7 +528,7 @@ export of `QUADER_ENDPOINT`, `QUADER_TOKEN` and `TF_TOKEN_<host>`, the `s3` back
 as a placeholder ([formats/terraform.md](formats/terraform.md) Q-TF-19), `terraform init`, `plan` and `apply`, and the closing
 revocation of the token. It holds no secret. The screen of R-CI-040 shows it beside the choice.
 
-Built (TFP-7, 2026-12-11): `tier` on the route ([ci_snippets_api.go](../../internal/api/v1/ci_snippets_api.go)), `Snippet` of
+Built: `tier` on the route ([ci_snippets_api.go](../../internal/api/v1/ci_snippets_api.go)), `Snippet` of
 [mappings_snippet.go](../../internal/ci/mappings_snippet.go) and `provisioningScript` of
 [mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go)
 ([Q-CI-140](ci-federation.md#q-ci-140--the-snippet-of-a-provisioning-choice-is-a-tier-of-the-snippet-route)); unit
@@ -554,7 +554,7 @@ Acceptance criteria:
 ### R-TFP-013 · An object a pipeline writes is marked as the pipeline's
 Priority: **P1** · Covers: quader-only
 
-Built (TFP-8, 2026-12-11): the table `managed_marker` ([00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql),
+Built: the table `managed_marker` ([00231_managed_marker.sql](../../internal/meta/postgres/migrations/00231_managed_marker.sql),
 [00394_managed_marker_theme.sql](../../internal/meta/postgres/migrations/00394_managed_marker_theme.sql)),
 [internal/managed](../../internal/managed/managed.go) (`WriterOf`, `MarkTx`, the reader), `markingWriter` of
 [authorize.go](../../internal/api/v1/authorize.go), the answers of [managed_api.go](../../internal/api/v1/managed_api.go), the provider's
@@ -1038,7 +1038,7 @@ R-CI-024).
 **Applied in the spec:** R-TFP-009.
 ### Q-TFP-29 · The header marks only from a provisioning choice's token
 
-Status: **Decided by the development agent on 2026-12-11**, building R-TFP-013 (TFP-8) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-11**, building R-TFP-013 — selected from the options below; it stands
 until the owner objects.
 
 Context: R-TFP-013 first let either mark: a provisioning choice's token, or any credential with the header
@@ -1057,7 +1057,7 @@ mark in the write's transaction.
 
 ### Q-TFP-30 · One table, a cascading key per kind, and the writer's principal end the marker
 
-Status: **Decided by the development agent on 2026-12-11**, building R-TFP-013 (TFP-8) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-11**, building R-TFP-013 — selected from the options below; it stands
 until the owner objects.
 
 | Option | What it means | For | Against |
@@ -1076,7 +1076,7 @@ installation's theme has no row of its own to refer to: its column is a flag tha
 
 ### Q-TFP-31 · The reads of one object carry the marker, the lists do not
 
-Status: **Decided by the development agent on 2026-12-11**, building R-TFP-013 (TFP-8) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-11**, building R-TFP-013 — selected from the options below; it stands
 until the owner objects.
 
 | Option | What it means | For | Against |
@@ -1403,7 +1403,7 @@ whatever was published. Live for every pipeline that takes the provider from Qua
 Component: the marker of R-TFP-013 and the pipeline's apply. Subject: an object the pipeline's code declares (a member, a role, the
 visibility, a policy, a CI mapping) whose access an Owner removed or lowered in the screen. The next apply writes the code's value
 again; nothing refuses it, and the pipeline's log shows it as an ordinary change. Live for members and a project's visibility since the
-provider's first resources (R-TFP-005, R-TFP-006); the notice of Q-TFP-12 is built (R-TFP-013, TFP-8). What makes it real is a restriction in the screen without the matching change of the code, for example after a member's account was compromised.
+provider's first resources (R-TFP-005, R-TFP-006); the notice of Q-TFP-12 is built (R-TFP-013). What makes it real is a restriction in the screen without the matching change of the code, for example after a member's account was compromised.
 What protects: the restricting act's notice (Q-TFP-12), the drift in the plan of the pipeline's log, and the audit event of the
 re-grant, whose actor is the job (Q-AUTHZ-447).
 
@@ -1421,7 +1421,7 @@ Component: the provider's references by name: a policy's `entries[].principal` a
 `grants.service_accounts` (R-TFP-009), a member's `principal` (R-TFP-006). Subject: a group, a service account or a user that is deleted
 and created again under the same name. The server binds by principal ID, so the new principal inherits nothing (R-AUTHZ-002, Q-CI-101):
 the entry, the member or the grant drops out of the read. The code names it by name, so the next plan shows it missing and the apply
-writes it again for the new principal. Live since `quader_project_member` (TFP-3), for policies and mappings since TFP-5; what makes it
+writes it again for the new principal. Live since `quader_project_member`, for policies and mappings since TFP-5; what makes it
 real is whoever may create a group or a service account of a deleted one's name (an administrator; a login provider's claims and SCIM
 create groups) before the pipeline's next run. What shows it: the re-grant as an add in the plan of the pipeline's log, and its audit event,
 whose actor is the job (Q-AUTHZ-447). The module `quader-project` writes its members the same way (R-TFP-011,

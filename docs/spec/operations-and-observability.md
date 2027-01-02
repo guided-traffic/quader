@@ -1032,13 +1032,13 @@ server:
 
 ## Downloads from upstreams
 
-The owner, 2026-11-24, 08:20 (task T-26, whole): "Ich will als Admin oben Rechts eine Downlaod Übersicht haben wie aus dem
+The owner, 2026-11-24, 08:20 (whole): "Ich will als Admin oben Rechts eine Downlaod Übersicht haben wie aus dem
 Screenshot. Dort werden alle laufenden Downloads, ihr Forschritt, Download-Geschwindigkeit abgebildet. Es werden nur Downloads
 von Upstream Repos angezeigt. Zusätzlich zu den laufenden Downloads werden auch die letzten 100 abgeschlossenen Downloads
 abgebildet zu sammen mit ihrer Download-Dauer und der durchschnittlichen Geschwindigkeit". Record:
 [ADR-279](../decisions.md#adr-279--administrators-see-the-downloads-from-upstreams-live-and-the-last-100-finished).
 
-The owner, 2026-11-26, about 09:05 (W31), with a picture of the drawer's Finished (100) holding seven rows of one image, one per layer:
+The owner, 2026-11-26, about 09:05, with a picture of the drawer's Finished (100) holding seven rows of one image, one per layer:
 "Ich habe gestern ein Image herunter geladen und festgestellt, dass der Download-Drawer mir einzelne Layer anzuzeigen scheint. Das ist
 nicht gewünscht. Alle Downloads sind überall in Quader zu logischen Einheiten zusammen zu fassen. Bei OCI-images ist es das Image selbst
 mit allem was dazu gehört. Einen Download in vielen kleinen Dateien anzuzeigen, macht den gesamten prozess unübersichtlich. Bitte beachte
@@ -1048,7 +1048,7 @@ The security view is [security/upstream-downloads.md](../security/upstream-downl
 [developer/upstream-downloads.md](../developer/upstream-downloads.md). Status: specified on 2026-11-24; the tracker, the publication,
 the tables and the API are built (T-26 package A); the top bar's button and its panel are built (T-26 package B), with their
 requirements in [api-and-ui.md](api-and-ui.md) R-UI-210 to R-UI-212; since 2026-11-26 every list and count of this section is one of
-units (W31).
+units.
 
 ### R-OPS-049 · What a download from an upstream is
 Priority: **P1** · Covers: quader-only
@@ -3032,8 +3032,8 @@ audit:
 ### R-OPS-054 · A download is audited per item, and its events name their unit
 Priority: **P1** · Covers: quader-only
 
-The owner, 2026-11-26, about 10:33 (W33), asked whether the audit log should keep one event per item served or one per download, after
-his rule of the morning (W31, R-OPS-049: "Alle Downloads sind überall in Quader zu logischen Einheiten zusammen zu fassen"): "Option A,
+The owner, 2026-11-26, about 10:33, asked whether the audit log should keep one event per item served or one per download, after
+his rule of the morning (R-OPS-049: "Alle Downloads sind überall in Quader zu logischen Einheiten zusammen zu fassen"): "Option A,
 klarer Fall". Option (a) was: store per item as before, show a download as one row on the audit log's screen with its items folded under
 it. Record: [Q-OPS-437](#q-ops-437--the-audit-keeps-one-event-per-item-served-and-shows-a-download-as-one-row),
 [ADR-297](../decisions.md#adr-297--the-audit-log-shows-a-download-as-one-row-and-keeps-one-event-per-item).
@@ -3138,7 +3138,7 @@ Acceptance criteria:
 ### R-OPS-056 · The audit log shows a push, a publish and a delete as one row too
 Priority: **P1** · Covers: quader-only
 
-The owner's rule of 2026-11-26 (W31, R-OPS-049: "Alle Downloads sind überall in Quader zu logischen Einheiten zusammen zu fassen … Einen
+The owner's rule of 2026-11-26 (R-OPS-049: "Alle Downloads sind überall in Quader zu logischen Einheiten zusammen zu fassen … Einen
 Download in vielen kleinen Dateien anzuzeigen, macht den gesamten prozess unübersichtlich") and his choice for the downloads (R-OPS-054,
 "Option A, klarer Fall") hold for the changes too: the stored events stay one per file and per version, and the screen shows one act of a
 person on one unit as one row ([Q-OPS-446](#q-ops-446--a-push-a-publish-and-a-delete-are-one-row-and-their-events-stay-one-per-file)).
@@ -7653,7 +7653,7 @@ Context: R-OPS-024 and R-OPS-025 give `PUT` with a body and a `200`. R-API-012 a
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the owner saw the system status red on a stack whose one process was healthy and asked that processes that are rotated
-sign off and that an update does not turn the status red (W-13, 2026-11-18). A clean stop deletes its row (R-OPS-003). The two
+sign off and that an update does not turn the status red (2026-11-18). A clean stop deletes its row (R-OPS-003). The two
 rows that made his stack red were in the state `draining` with a stopped heartbeat: their processes had received `SIGTERM` and
 were killed inside the drain delay, before the deletion. The same row is left when the deletion of the close phase is cut by its
 deadline, for example against a stalled database (R-HA-011, Q-HA-202). Such a row was listed as `lost` for 24 h, until the prune,
@@ -7932,7 +7932,7 @@ criterion). Code: [wire_jobs.go](../../internal/app/wire_jobs.go), [maintenance.
 
 ### Q-OPS-419 · A download is the unit a person asked for, whatever caused it, and its files are the artifact bodies it read
 
-Status: **Decided by the owner on 2026-11-26** (W31: a download is the logical unit, for OCI the image with everything that belongs to
+Status: **Decided by the owner on 2026-11-26** (a download is the logical unit, for OCI the image with everything that belongs to
 it), which revises the choice of the development agent of 2026-11-24 (a download was one artifact's body); what counts as a file of a
 download stays that choice.
 
@@ -8129,7 +8129,7 @@ revisit it if an upstream used one of Quader's parameter names for a credential.
 
 ### Q-OPS-427 · The unit of a download is the work's for background work, and the format's for a client's
 
-Status: **Decided by the development agent on 2026-11-26** on the owner's rule of that day (W31) — selected from the options below; it
+Status: **Decided by the development agent on 2026-11-26** on the owner's rule of that day — selected from the options below; it
 stands until the owner objects.
 
 Context: the owner's rule makes a download "the logical unit" in every format, for OCI the image with everything that belongs to it. The
@@ -8255,10 +8255,10 @@ R-UI-212). The development agent would revisit it if the owner wants a run that 
 
 ### Q-OPS-437 · The audit keeps one event per item served, and shows a download as one row
 
-Status: **Decided by the owner on 2026-11-26**, about 10:33 (W33): "Option A, klarer Fall", on the options and the recommendation the
+Status: **Decided by the owner on 2026-11-26**, about 10:33: "Option A, klarer Fall", on the options and the recommendation the
 development agent put to him.
 
-Context: the owner's rule of the morning (W31, R-OPS-049) makes every download in Quader the unit a person asked for. W31 left the audit
+Context: the owner's rule of the morning (R-OPS-049) makes every download in Quader the unit a person asked for. W31 left the audit
 log to him: with `audit.record_downloads: true`, `artifact.downloaded` is written once per item served, so a pull of an image of ten layers
 is twelve events and twelve rows of the screen.
 
@@ -8362,7 +8362,7 @@ downloads' items, bounded however long a caller goes on.
 
 Status: **Decided by the development agent on 2026-11-26** — selected from the options below; it stands until the owner objects.
 
-Context: the sweep of every event that is written per part of an act a person sees as one (W33). It found these, per format:
+Context: the sweep of every event that is written per part of an act a person sees as one. It found these, per format:
 
 | Event | A person's act | Events per act (OCI, npm, NuGet, Debian, Ansible Galaxy, generic) | On the screen now |
 |---|---|---|---|
@@ -8433,7 +8433,7 @@ Context: a pull through a Bastion with a handover per blob of an encrypted copy 
 
 ### Q-OPS-446 · A push, a publish and a delete are one row, and their events stay one per file
 
-Status: **Decided by the development agent on 2026-11-26** (W33b, at the lead's direction, by the owner's rule of the morning and his
+Status: **Decided by the development agent on 2026-11-26** (at the lead's direction, by the owner's rule of the morning and his
 choice for the downloads) — selected from the options below; it stands until the owner objects.
 
 Context: W33 joined the downloads and left the changes to a decision (Q-OPS-442, H-2269): a `docker push` of an image of ten layers
@@ -8639,7 +8639,7 @@ actor, the finding (`storage_finding`, its id) the subject. **Applied in the spe
 
 ### Q-OPS-470 · The task `storage-history` in R-OPS-019's list
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** (2026-11-26).
 
 The history of the stored content ([storage.md](storage.md) R-STOR-108 to R-STOR-110) is kept bounded by a task of its own, `storage-history`
 (queue `maintenance`, exclusive, `37 * * * *`, [Q-STOR-521](storage.md#q-stor-521--the-task-is-hourly-and-exclusive-and-deletes-in-batches-of-10000)),
@@ -8648,7 +8648,7 @@ alone under `maintenance.tasks`. It writes no content and runs in read-only main
 
 ### Q-OPS-471 · The labels of the history's three metrics stay within R-OPS-007's set
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** (2026-11-26).
 
 `quader_storage_writes_fallen_over_total` carries `connection` (at most eight values, R-STOR-050) and `reason`, a code of
 `blob.FailureCode` (fourteen words, fixed in code; [Q-STOR-517](storage.md#q-stor-517--events-store-a-code-never-the-sdks-text));
@@ -8658,10 +8658,10 @@ No label holds a digest, a key or a text of the store. **Applied in the spec:** 
 
 ### Q-OPS-460 · A malware scanner's report names the calls its slots hold
 
-Status: **Decided by the development agent** on 2026-11-26 (W-36's plan, B.12 and C.3) and built on 2026-11-27 — selected from the options
+Status: **Decided by the development agent** on 2026-11-26 and built on 2026-11-27 — selected from the options
 below; it stands until the owner objects.
 
-Context: the settings page lists, per replica of `malware-scanner-clamav`, what it works on (**Working on**, W-36's package P6). The
+Context: the settings page lists, per replica of `malware-scanner-clamav`, what it works on (**Working on**). The
 replicas' slots in use already come from their reports (Q-MAL-110); the scan controller knows its calls per address
 ([malware-scanning.md](malware-scanning.md) R-MAL-038), but an address is no row of the report.
 
@@ -8677,7 +8677,7 @@ kind has none (`null`). **Applied in the spec:** R-OPS-048; [malware-scanning.md
 
 ### Q-OPS-461 · A report may be 16 KiB
 
-Status: **Decided by the development agent** on 2026-11-26 (W-36's plan, C.3) and built on 2026-11-27.
+Status: **Decided by the development agent** on 2026-11-26 and built on 2026-11-27.
 
 A report was a few hundred bytes under a bound of 4 KiB. A call adds 126 bytes (`{"digest":"sha256:<64>","since":"<RFC 3339 with
 nanoseconds>"},`), at most one per slot, and a replica has at most 64 slots: a report of 64 slots that each hold a call is 8,335 bytes
