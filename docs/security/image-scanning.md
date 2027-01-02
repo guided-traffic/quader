@@ -208,9 +208,8 @@ from its own image into a volume the scanner mounts read-only (2026-11-21); the 
   cluster on 2026-11-21: the copy as user 65532 under these restrictions, and the scanner's analysis and detection with the copied binary
   ([developer page](../developer/vulnerabilities.md#the-analyser-from-its-own-image-r-ha-070)).
 - **What the other gaps become.** [H-1003](#h-1003--with-trivy-the-analyser-is-the-publishers-build-with-the-flaws-of-its-day) stays, with the
-  publisher's image of the pin in place of the release archive: the release's container scan no longer sees the analyser, which Renovate
-  raises by digest and, for a new version, by a reviewed pull request (Q-HA-381); its accepted finding at `usr/local/bin/trivy` went with
-  the path (2026-11-21), the finding itself stays with the analyser.
+  publisher's image of the pin in place of the release archive: the release's container scan does not see the analyser, which Renovate
+  raises by digest and, for a new version, by a reviewed pull request (Q-HA-381).
   [H-872](#h-872--the-database-allowance-of-the-chart-is-a-constant) moves to the scanner's database volume, whose check is 2 × 2 GiB; a
   database that outgrows two copies replaces the newest instead of failing. [H-817](#h-817--one-job-scans-at-a-time) holds, and a new
   database now costs detections in the scanners' slots (R-VULN-048 says how long).
@@ -233,11 +232,9 @@ the commit (`oci_manifests.image`, [R-VULN-033](../spec/vulnerability-scanning.m
 | config and layers of other types (a Helm chart, a Flux artifact) | no: no runtime runs it |
 | an index | no: each platform image is scanned and blocked on its own |
 
-A `subject`, a signature's `artifactType` or a `.sig` tag that names a runnable image no longer takes it out of the scanning: before
-2026-11-30 they did, and a pusher could pass such an image unscanned through `onMissingData: block` (the security read before the beta).
-A model's `artifactType` did the same until 2026-12-23
-([Q-OCI-364](../spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)), and so
-did an EROFS layer under a config Quader does not know; the empty and the cache config exempted by their type until 2026-12-25. A manifest stored before keeps its recorded flag until it is deleted and stored again.
+What a pusher can write freely takes no runnable image out of the scanning: a `subject`, a signature's or a model's `artifactType`, a
+`.sig` tag
+([Q-OCI-364](../spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)).
 
 ## Where the block of an image holds
 
@@ -259,8 +256,8 @@ A blocked image is refused at its manifest, on every way that hands the manifest
 Reading a JAR needs a second database, of Java artifacts, which Quader does not keep, and without it the analyser refuses to work offline on
 an image that contains one. The analysis skips `*.jar`, `*.war`, `*.ear` and `*.par`, so vulnerabilities in Java libraries inside an image are
 not reported. This holds for Trivy only: Grype's analysis catalogues Java archives and its database matches them, so an installation
-of the default tool reads them (R-VULN-057). Narrowed on 2026-12-03: an image whose layers hold such a file says so on its version's tab, in the details of its grade and in the version report
-(`javaArchives`, Q-VULN-303), so "no findings" no longer reads as clean there; its grade still counts only what was read, and the
+of the default tool reads them (R-VULN-057). Narrowed: an image whose layers hold such a file says so on its version's tab, in the details of its grade and in the version report
+(`javaArchives`, Q-VULN-303), so "no findings" does not read as clean there; its grade still counts only what was read, and the
 statement is the scanner's own (H-2406). Keeping the Java database in a repository as the main database is kept would close this.
 
 ### H-813 · The integrity of the database is that of its repository
@@ -402,11 +399,11 @@ the slots avoids it.
 ### H-1039 · A remote image whose layers no client brought is not scanned
 
 Component: the scanner's pull from a remote repository ([R-VULN-042](../spec/vulnerability-scanning.md#r-vuln-042--the-scanners-pull-through-the-registry),
-Q-VULN-165). Subject: the findings of remote images. Live, narrowed on 2026-12-03. A probe of a tag starts the background download of
+Q-VULN-165). Subject: the findings of remote images. Live, narrowed. A probe of a tag starts the background download of
 every layer not stored, also of a stored platform manifest's (R-REPO-065, Q-REPO-501). Left outside the repository are the layers of a
 manifest pulled by digest by a client that had them (no probe), of a remote with `downloadOnProbe` off (the operator's choice), and of a
 download that step 9a or the queue's bound refused. The scanner never fetches: the scan waits `blobs_pending` for 30 minutes
-(Q-VULN-282), then ends `layer_missing`, is tried again as every such failure, and shows `scan_failed`. Narrowed on 2026-12-26: layers stored later make the
+(Q-VULN-282), then ends `layer_missing`, is tried again as every such failure, and shows `scan_failed`. Narrowed: layers stored later make the
 scan due again (Q-VULN-3850), and under `onMissingData: block` the refused read brings them (H-814). What makes it real: digest-only
 clients, or the switch off, on a remote without that setting; the image is then served without a finding.
 
@@ -442,18 +439,17 @@ next build's run does the same. What makes it real: a publisher that ships broke
 until a run succeeds and the trim takes them two days after they were stored. A repository of the installation's own keeps every layer it
 holds unless its operator gives it a period: without `remote.cache.unusedRetentionHours` a remote keeps everything (D11), and with one the
 general cache cleanup of R-REPO-046 (the task `remote-cache-cleanup` of
-[R-STOR-045](../spec/storage.md#r-stor-045--unused-remote-cache-expiry), built on 2026-12-05) lets the unused layers go, never the layer in use.
+[R-STOR-045](../spec/storage.md#r-stor-045--unused-remote-cache-expiry)) lets the unused layers go, never the layer in use.
 
 ### H-1181 · A scanner pod whose own process is taken over answers every detection it serves
 
 Component: the scanner's process in a pod of `vuln-scanner-trivy`, with the detection of
 [R-VULN-048](../spec/vulnerability-scanning.md#r-vuln-048--the-detection-in-the-scanner-a-call-that-carries-the-stored-analysis).
-Subject: the findings of every image whose detection reaches that pod, and the blocks set in triage on them. Live since the detection in
-the scanner is built (2026-11-21). The worker takes a report that names the call's database and analyser version and passes
+Subject: the findings of every image whose detection reaches that pod, and the blocks set in triage on them. Live. The worker takes a report that names the call's database and analyser version and passes
 its bounds; it cannot tell a true report from one that leaves findings out. A scanner process that answers false reports therefore makes
 those findings resolve at the next re-detection, and a block set in triage on such a finding lifts (R-VULN-012) until a true detection
-finds the match again and restores it, for every image the Service sends to that pod until the pod restarts. Today the same process could falsify only new analyses; with the detection there, every
-re-detection after every new database passes through it. What stands between an analyser and the process: the read-only database, the binary
+finds the match again and restores it, for every image the Service sends to that pod until the pod restarts. Every re-detection after every
+new database passes through the process, not only a new analysis. What stands between an analyser and the process: the read-only database, the binary
 (on the read-only mount of the init container's copy, R-HA-070), the reaper with one slot, and the process not dumpable (Q-VULN-203). What makes it real: a flaw in the scanner's own code that a hostile
 image or registry answer reaches (its pull, the checks and the walk of R-VULN-036 are part of the boundary, Q-VULN-167), or a kernel flaw
 that lets a process of the same user past the non-dumpable flag; with `slots` above 1, a taken-over analyser reaches the detections of the
@@ -462,9 +458,8 @@ same moment without either (H-1037). Nothing compares the detections of two pods
 ### H-1182 · A node pulls the analyser's image from a third party's registry when a scanner pod starts
 
 Component: the init container `trivy` of [R-HA-070](../spec/ha-and-helm.md#r-ha-070--the-analyser-from-its-own-image-and-the-database-in-the-scanner-pod).
-Subject: the availability of the image scanning, and the integrity of the analyser every scanner pod runs. Live with the defaults since
-2026-11-21 (the init container is built) until 2026-12-11; since then dormant with the default tool, Grype, whose pods have no init
-container and run the program of Quader's own image (R-VULN-057); live where an installation chooses Trivy; dormant where the image
+Subject: the availability of the image scanning, and the integrity of the analyser every scanner pod runs. Dormant with the
+default tool, Grype, whose pods have no init container and run the program of Quader's own image (R-VULN-057); live where an installation chooses Trivy; dormant where the image
 scanning is off or the image comes from a mirror of the installation. The image is the publisher's, `docker.io/aquasec/trivy` by its index digest, so the bytes a node runs
 are the pinned ones whatever the registry serves (a tag that was replaced, as the publisher's malicious releases of 2026-03 were, does not
 reach a digest pin); the risk left is availability. A node without the image pulls it when a scanner pod is scheduled there (62.4 MB on
@@ -505,7 +500,7 @@ host, an outbound proxy that intercepts TLS with a CA the workers trust, or a ch
 ### H-3099 · Every pod of Quader carries Syft's and Grype's code
 
 Component: the release image ([ADR-373](../decisions.md#adr-373--syft-and-grype-are-one-program-of-quaders-release-image-in-a-module-of-their-own)).
-Subject: every pod of every role. Live since 2026-12-11. `/usr/local/bin/quader-grype`, about 80 MB of Syft's and Grype's libraries for
+Subject: every pod of every role. Live. `/usr/local/bin/quader-grype`, about 80 MB of Syft's and Grype's libraries for
 linux/arm64, is in the image of `api`, `packages` and `worker` too, which never run it; only the scanner of the kind `grype` and its loader
 start it. A vulnerability in its dependencies is a finding of the container scan of the release image and of `make vuln`, and is
 reachable only by a process that starts the program. What makes it real: an attacker with code execution in another pod, who finds one

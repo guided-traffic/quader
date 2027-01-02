@@ -1,18 +1,13 @@
 # Signatures on artifacts
 
-Status: all three stages built. Stage 1: the detectors, the store and the hooks that record candidates and origins, the read and the
-integrity check of every scheme, the trust step, the anchors with the switch and the blocks, the jobs and the API are built, and so is the formats' wire
-behaviour (an OCI attachment follows its image, the background fetch of a remote's signatures, npm's keys and attestations endpoints,
-the signatures a client posts for a local Ansible Galaxy version), and so are the screens ([developer/signatures.md](../developer/signatures.md)); stage 1 of [signatures.md](../spec/signatures.md) (R-SIG-001 to R-SIG-043,
+All three stages of [signatures.md](../spec/signatures.md) are built ([developer/signatures.md](../developer/signatures.md)). Stage 1,
+Quader detects, reads and verifies the signatures of every format (R-SIG-001 to R-SIG-043,
 [ADR-226](../decisions.md#adr-226--quader-detects-reads-and-verifies-the-signatures-of-every-format-and-shows-them-at-the-artifact) to
-[ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version)) and stage 2,
+[ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version)). Stage 2,
 Quader signs (R-SIG-044 to R-SIG-060,
-[ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker)),
-and stage 3, the gate per repository (R-SIG-061 to R-SIG-078,
+[ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker)).
+Stage 3, the gate per repository (R-SIG-061 to R-SIG-078,
 [ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed)).
-Of stage 2 the identity (package 1), npm's registry signatures (package 2), the receipt attestations (package 3) and the screens
-(package 4: the identity's section of the admin area and Quader's own signatures at a version, a file and an image) are built; of stage 3
-the gate itself (package 1), releases, the preview and the impact count (package 2) and the screens (package 3) are built.
 The perspective of this page is what a verdict about a signature can be made to say, by whom, and what reading a hostile signature container
 can do to the process that reads it; for stage 2, what Quader's own signature makes others believe, who holds the key that makes it, and
 what a holder of that key can do; and for stage 3, what a repository's gate keeps out, who can open it, and what it does when it cannot
@@ -311,11 +306,6 @@ The lists of findings, refused downloads and releases answer an unknown reposito
 ([permissions.md](permissions.md#what-a-refusal-reveals)). They, the preview and a signature's original leave out what an open request's
 examination stored, for a caller who does not decide the request ([remote-curation.md](remote-curation.md), Q-MAL-178), and what a remote
 stored of a globally claimed name, for a caller who does not manage the remote (Q-MAL-26850).
-Before 2026-12-15 a holder of `repositories:read-config` saw the names, counts and verdicts of files outside its read in the preview of
-every class, and of a virtual repository saw a pass the pull refused and could release such a file; a triager with a path grant saw in the
-lists the path, package, version, digest and reason of a release outside its read. Until 2026-12-16 a reader of a virtual repository's
-members without a read of the virtual repository got its preview counted over them. Nothing of that was live (pre-alpha, no installation
-in use).
 
 **Where it classifies.** What an item is, an artifact, a signature file or an attachment, the item's format says through the format host of
 the process, on every role that holds the gate
@@ -351,7 +341,7 @@ object store is answered pending (Q-SIG-140). PostgreSQL down fails the download
 ### H-1166 · The worker reads hostile signature containers in a process that holds secrets
 
 Component: the read and the integrity check of the job `signature-verify` (R-SIG-005, R-SIG-006, R-SIG-013). Subject: the installation's
-credentials the worker holds. Live from stage 1. A signature object is parsed by sigstore-go, notation-core-go with go-cose, tspclient-go,
+credentials the worker holds. Live. A signature object is parsed by sigstore-go, notation-core-go with go-cose, tspclient-go,
 digitorus/pkcs7 and digitorus/timestamp (a Sigstore bundle's timestamps), go-crypto and code of this repository (ASN.1 of NuGet's CMS and
 its timestamps since [Q-SIG-216](../spec/signatures.md#q-sig-216--quader-reads-nugets-cms-itself-and-a-signer-named-by-its-key), CBOR,
 protobuf JSON, OpenPGP packets, zip offsets for NuGet). A flaw that
@@ -375,14 +365,14 @@ account or a careless Owner, and readers who take the badge for the installation
 ### H-1168 · A revoked certificate stays verified until an administrator blocks its signer
 
 Component: the trust step (R-SIG-007, R-SIG-008, the owner's decision Q-SIG-7). Subject: every reader of signatures of a certificate a CA
-revoked. Live from stage 1. Quader asks no revocation list and no OCSP responder, so a signature of a revoked certificate stays **Verified**
+revoked. Live. Quader asks no revocation list and no OCSP responder, so a signature of a revoked certificate stays **Verified**
 until an administrator blocks the certificate's fingerprint, serial or identity (R-SIG-020). What makes it real: a stolen signing key that a
 CA revoked, while nobody blocks it in Quader.
 
 ### H-1169 · A signature first received long after it was made is judged at its receipt
 
 Component: time (R-SIG-007). Subject: a remote's or an uploaded signature without a time proof (OpenPGP, npm's registry signature, a raw key,
-a timestamp of an untrusted authority). Live from stage 1. Without a proof the time is Quader's receipt: a valid old signature whose key
+a timestamp of an untrusted authority). Live. Without a proof the time is Quader's receipt: a valid old signature whose key
 expired before Quader saw it reads as not valid at its time, and a signature made with a key after its expiry but before Quader's receipt of
 the key's anchor is judged by the key's validity at the receipt. Quader errs to the strict side here; what it does not do is prove a time it
 did not witness. What makes it real: a remote created long after the upstream signed its content.
@@ -447,14 +437,14 @@ the backup's. What ends it: the next refresh from a current source, which replac
 
 ### H-1171 · A verified signature says who signed, not that the content is safe
 
-Component: the badge (R-SIG-009, R-SIG-035). Subject: every reader. Live from stage 1. A trusted signer can sign malicious or vulnerable
+Component: the badge (R-SIG-009, R-SIG-035). Subject: every reader. Live. A trusted signer can sign malicious or vulnerable
 content; the badge says nothing about the content. The screens say it in one sentence and name the malware scan and the vulnerability
 scanning as the checks of the content. What makes it real: a compromised build that signs what it builds.
 
 ### H-1172 · A writer can attach signatures that raise alarms and fill the dashboard
 
 Component: detection and the security dashboard (R-SIG-011, R-SIG-038). Subject: the auditors who read the dashboard, the worker's checks.
-Live from stage 1. A holder of `deploy` attaches invalid or unreadable signatures to any content of its repository (OCI referrers and tags,
+Live. A holder of `deploy` attaches invalid or unreadable signatures to any content of its repository (OCI referrers and tags,
 generic siblings); each records `signature.invalid` and an entry, and each costs a bounded check. The badge of content with a valid signature
 does not change. What bounds it: 32 signatures read per subject and repository, the object bound, the check's deadline; what makes it real: a
 writer who wants to bury a real finding among false ones.
@@ -481,23 +471,23 @@ address shared with other clients, and a mirror of many tags of Docker Hub.
 Component: the state `no_key` ([Q-SIG-24](../spec/signatures.md#q-sig-24--a-signature-without-a-key-or-with-a-blocked-signer-reads-signed--signer-not-trusted)).
 Subject: readers of publishers' OpenPGP and raw-key signatures, and of Sigstore bundles and older cosign signatures made with a key and no
 certificate, whose key neither an anchor nor the upstream announces; a registry's signature says **Registry signature, key unavailable**
-([Q-UI-2590](../spec/api-and-ui.md#q-ui-2590--a-registrys-signature-says-at-its-own-entry-what-its-check-found)). Live from stage 1. The
+([Q-UI-2590](../spec/api-and-ui.md#q-ui-2590--a-registrys-signature-says-at-its-own-entry-what-its-check-found)). Live. The
 badge reads like that of a matching signature by an unknown signer, although the bytes were not matched; anyone can write a well-formed
 OpenPGP packet. The details say "could not be matched with the content: no key of this signer is known". What makes it real: a reader who
 takes "Signed" for "signed by someone, unchanged since".
 
 ### H-1175 · The shown trust lags a change of anchors by the recomputation
 
-Component: the trust job (R-SIG-012). Subject: readers after an anchor was removed, switched off or a signer blocked. Live from stage 1. Until
+Component: the trust job (R-SIG-012). Subject: readers after an anchor was removed, switched off or a signer blocked. Live. Until
 the job reaches a row, the screens show the trust computed under the previous anchors, marked `stale` in the API; with a million signatures
 that can be minutes. The job takes the oldest judgement first, so a further change while it runs does not lengthen the wait of a row that
-waits already (R-SIG-012). The badge's reason comes from the same rows. Stage 1 refuses nothing, so the lag misleads a reader and lets nothing through; a gate of stage 3 has to decide on stale
-rows itself (R-SIG-043). What makes it real: a block of a stolen key, read by someone in the minutes after.
+waits already (R-SIG-012). The badge's reason comes from the same rows. The lag misleads a reader and lets nothing through: a repository's gate decides on stale
+rows itself (R-SIG-043, R-SIG-066). What makes it real: a block of a stolen key, read by someone in the minutes after.
 
 ### H-5290 · A timestamping authority that comes into force ends a trust row only with the recomputation
 
 Component: the gate's subtraction (R-SIG-066) and the trust job (R-SIG-012). Subject: a gated repository after a timestamping anchor was added
-or switched on, or got a further certificate. Live from stage 3. Such an authority can prove a time of a signature at which its signer's
+or switched on, or got a further certificate. Live. Such an authority can prove a time of a signature at which its signer's
 certificate was not valid; the signature then reads as not trusted. The row of before names no such authority, so the gate subtracts nothing
 for it: that row passes until the trust job, which the change queues, wrote it again. That is seconds on an idle queue, minutes with a
 million signatures or behind a run of `signature-verify`. A Bastion that asks in that time keeps the answer for
@@ -535,7 +525,7 @@ makes it real: the anchor is switched on again without comparing the two. The pa
 
 Component: the signing identity and the job `signing` (R-SIG-045, R-SIG-049). Subject: every consumer that trusts Quader's npm keys or its
 attestations: pipelines that run `npm audit signatures`, clusters and pipelines that run `cosign verify-attestation` with Quader's identity.
-Live from stage 2 in an installation with an identity. Whoever holds the private key (a worker process, a reader of the Secret of the Helm
+Live in an installation with an identity. Whoever holds the private key (a worker process, a reader of the Secret of the Helm
 values, a role that holds the key ring and the database for an uploaded key) signs any package name and integrity as served by a local
 repository and any digest as received, from any kind of account, with a clean verdict. A taken-over worker also writes the
 facts an honest attestation states, so even a correct key states false facts. What bounds it: the key is loaded by the worker alone; the
@@ -544,8 +534,7 @@ real: a flaw that runs code in the worker (H-1166 is one way in) or read access 
 
 ### H-1188 · An uploaded identity can be opened by every role that holds the key ring and the database
 
-Component: the sealed key of an upload (R-SIG-047, Q-SIG-54). Subject: installations whose identity was uploaded in the admin area. Live from
-stage 2 there; dormant with the Helm way. The key ring is mounted into every replica (`api`, `packages`, `worker`) and the restore Job
+Component: the sealed key of an upload (R-SIG-047, Q-SIG-54). Subject: installations whose identity was uploaded in the admin area. Live there; dormant with the Helm way. The key ring is mounted into every replica (`api`, `packages`, `worker`) and the restore Job
 ([ha-and-helm.md](../spec/ha-and-helm.md) R-HA-030), so a taken-over `api` or `packages` process can read `signing_identities.sealed_key`
 and open it, although only the worker ever does in normal operation: the archtest of R-SIG-049 holds which packages import the code that
 opens it, not what a taken-over process does with the key ring. A retired identity's sealed key is gone (Q-SIG-149), so the exposure covers
@@ -555,7 +544,7 @@ Secret only the worker pods mount, avoids it.
 ### H-1189 · The time and the facts of an attestation are Quader's own claim
 
 Component: every attestation, without a log entry and without a timestamp (R-SIG-051, R-SIG-052, Q-SIG-63). Subject: auditors and consumers
-who read `receivedAt` and `issuedAt`, and clusters whose verifier insists on a log or a timestamp. Live from stage 2. Nothing outside Quader
+who read `receivedAt` and `issuedAt`, and clusters whose verifier insists on a log or a timestamp. Live. Nothing outside Quader
 witnesses when an attestation was made: a holder of the key can make one today that claims a receipt of last year, and no log shows which
 attestations exist. For the same reason a verifier that insists on such a witness refuses every attestation of Quader's: Sigstore's
 policy-controller in its bundle mode turns the log off only with a timestamp authority (its validator's source, read 2026-11-21). cosign
@@ -566,7 +555,7 @@ private Sigstore would give the time a witness.
 ### H-1190 · A copied attestation outlives what it says
 
 Component: the receipt attestation's snapshots and its lifetime (R-SIG-051, R-SIG-053). Subject: consumers who keep or cache an attestation.
-Live from stage 2. Quader replaces an attestation when the malware state changes and when the identity changes, and removes it with the item,
+Live. Quader replaces an attestation when the malware state changes and when the identity changes, and removes it with the item,
 but a copy that someone saved keeps verifying until its certificate expires: "clean" for a blob found infected since, a vulnerability grade
 from before new advisories, a receipt of an item deleted since. No verifier of Quader's attestations asks for revocation, and Quader publishes
 none. What makes it real: a policy that verifies a stored attestation instead of fetching the current one from Quader.
@@ -574,13 +563,13 @@ none. What makes it real: a policy that verifies a stored attestation instead of
 ### H-1191 · A restore carries the uploaded identity into whichever installation restores it
 
 Component: backups of `signing_identities` (R-SIG-059, Q-SIG-74). Subject: installations with an uploaded identity whose backups are restored
-elsewhere with the same key ring. Live from stage 2 there. The restored copy keeps the installation's ID and opens the sealed key, so a copy
+elsewhere with the same key ring. Live there. The restored copy keeps the installation's ID and opens the sealed key, so a copy
 restored for a test signs npm packages and attestations as production until an administrator removes the identity. What makes it real: a
 restore into a test cluster that reuses production's key ring.
 
 ### H-1192 · The signing key is in memory and in a Secret or the database, not in hardware
 
-Component: the signing identity (R-SIG-045, Q-SIG-73). Subject: the key. Live from stage 2. The key lives in the worker's memory and either in
+Component: the signing identity (R-SIG-045, Q-SIG-73). Subject: the key. Live. The key lives in the worker's memory and either in
 a Kubernetes Secret or sealed in PostgreSQL; a copy can be taken by whoever reads one of them, and nothing shows that it was. No PKCS#11 device
 and no cloud key store is supported. What makes it real: an operator's policy that requires signing keys in hardware, as the CA/Browser Forum does
 for publicly trusted code-signing certificates.
@@ -588,7 +577,7 @@ for publicly trusted code-signing certificates.
 ### H-1193 · `cosign verify` with Quader's identity accepts Quader's receipt as a signature of the image
 
 Component: the OCI attestation referrer (R-SIG-054). Subject: whoever runs `cosign verify` (signatures, not attestations) with
-`--certificate-identity` set to Quader's. Live from stage 2. cosign 3.1.4 takes every bundle among the referrers as a candidate and accepts a
+`--certificate-identity` set to Quader's. Live. cosign 3.1.4 takes every bundle among the referrers as a candidate and accepts a
 DSSE bundle whose statement names the image (read in its source on 2026-11-21), so Quader's receipt passes as "signed by Quader". It says
 received, not made; a policy that reads it as the publisher's signature trusts the wrong fact. What makes it real: a policy written with
 Quader's identity in `cosign verify` instead of `cosign verify-attestation` with the receipt's type.
@@ -634,8 +623,7 @@ Component: `GateSignatureFile` (R-SIG-063), set by the `Gate` of generic, npm, P
 gated repositories of those formats. Live where a gate is on. A file named like a signature of the file beside it (generic's `.asc`,
 `.sig`, `.sigstore.json`, `.jws.sig`, `.cose.sig`; Maven's `.asc`; Helm's `.prov`; a Terraform provider's `_SHA256SUMS.sig`), npm's
 provenance bundle, a PyPI file's `.provenance` and a gem's `.attestations.json` (one attestation of it read is enough) pass once the verifier read them as a signature of a file the repository holds: `valid`, or `no_key` (read whole, its key not known here), so that a client
-verifies with a key Quader does not hold. Neither the name nor the first bytes decide; until 2026-11-30 the detector's guess did, and any file
-of up to 256 KiB named `.cose.sig` passed (the security read before the beta). What remains is what a well-formed signature carries that its
+verifies with a key Quader does not hold. Neither the name nor the first bytes decide. What remains is what a well-formed signature carries that its
 writer chooses without a key: an OpenPGP packet's notations, a bundle's fields, the 64 to 1,024 bytes of a raw `.sig` no known key verifies.
 What makes it real: a writer who hides a payload in a signature file and a consumer that fetches and runs it.
 
@@ -650,17 +638,17 @@ their gates.
 ### H-1223 · A release keeps passing an artifact after its signer is blocked
 
 Component: `signature_releases` (R-SIG-070, Q-SIG-88). Subject: gated repositories with releases. A release passes its artifact in its
-repository whatever the signatures say, and a block withdraws none by itself: a release by hand holds until it is withdrawn. Closed by
-[Q-SIG-424](../spec/signatures.md#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself): the block's impact lists every artifact of the signer a release keeps serving, also one released while the signer was
+repository whatever the signatures say, and a block withdraws none by itself: a release by hand holds until it is withdrawn
+([Q-SIG-424](../spec/signatures.md#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself)). Live. The block's impact lists every artifact of the signer a release keeps serving, also one released while the signer was
 unknown, with the release's reason, who and when; its dialog offers **Withdraw these releases**, not chosen, which withdraws exactly those
 in the block's transaction, each journaled with the block as its cause; the security dashboard lists every release with a filter by signer
-for the review afterwards. What remains is the choice: left unchosen, the releases keep serving the blocked signer's artifacts until someone
+for the review afterwards. Left unchosen, the releases keep serving the blocked signer's artifacts until someone
 withdraws them.
 
 ### H-1225 · The impact of a block of an identity is a lower bound beyond the preview limit
 
 Component: the impact count (R-SIG-071, Q-SIG-202). Subject: an administrator who blocks a Sigstore identity pattern in an installation with
-many keyless signatures. Live since package 2 of stage 3. A block of a key reads its candidates through the index of key IDs; a block of an
+many keyless signatures. Live. A block of a key reads its candidates through the index of key IDs; a block of an
 identity has no index to read through and reads at most `signatures.gate.preview_limit` signatures that carry an identity, in no order, and
 matches the pattern itself. Beyond the bound the answer says `complete: false` and its counts are lower bounds; the block itself refuses
 every match at once. What makes it real: more than 100,000 keyless signatures of publishers and builds attached in gated repositories.
@@ -668,7 +656,7 @@ every match at once. What makes it real: more than 100,000 keyless signatures of
 ### H-1229 · A holder of the write right pulls unverified images of a gated OCI repository
 
 Component: the writer's read of R-SIG-064 ([Q-SIG-211](../spec/signatures.md#q-sig-211--a-writer-of-the-repository-reads-through-the-gate-where-the-formats-signing-tools-read-the-artifact)).
-Subject: gated OCI repositories and every credential with `deploy` on them, a CI token included. Live since the repair of 2026-11-21. So
+Subject: gated OCI repositories and every credential with `deploy` on them, a CI token included. Live. So
 that `cosign sign` and `notation sign` can read an image pushed while the gate is on, a principal that may write to the repository reads its
 manifests through the signature gate, by tag and by digest; the same credential therefore pulls and runs an unsigned image, where a
 consumer with the read right alone is refused. The malware gate and the vulnerability block still decide; other formats are not affected,
@@ -685,7 +673,7 @@ pull into a cluster, or a CI job that pushes and runs images with one credential
 ### H-1210 · An imported signing key passes through the administrator's browser
 
 Component: **Import key and certificate** of the section **Signing identity** (R-SIG-047, R-SIG-056, Q-SIG-174). Subject: installations
-whose identity is imported in the admin area instead of made by Quader's key request. Live from the section's landing whenever the import is
+whose identity is imported in the admin area instead of made by Quader's key request. Live whenever the import is
 used; dormant with the key request and with the Helm values, where the key never reaches a browser. The dialog sends the PEM key and its
 passphrase once and clears both fields after any answer, and no draft keeps them, but the pasted key lives in the page's memory until it is
 collected, in the clipboard until it is replaced, and in reach of every browser extension that may read the page; a password manager may
@@ -698,7 +686,7 @@ from a file keeps it out of a browser.
 
 Component: the placement of an image's attestation (R-SIG-054, Q-SIG-183). Subject: clusters and pipelines that look for Quader's receipt
 among the referrers of an image pulled through a remote repository, or addressed through a virtual repository whose member that holds it is
-a remote. Live since package 3 of stage 2. Quader writes its referrer only into a local repository; an image a remote cached gets its
+a remote. Live. Quader writes its referrer only into a local repository; an image a remote cached gets its
 attestation through `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/attestation` alone, so `cosign verify-attestation` against the
 remote's address and an admission controller that reads the referrers find none and refuse the image if their policy demands Quader's
 receipt. Nothing is hidden by it: no publisher's signature is shadowed, and the attestation exists. What makes it real: a policy that demands
@@ -709,14 +697,14 @@ one, a policy that demands the receipt refuses the image there.
 ### H-1216 · A retired identity's referrer stays among an image's referrers until the job made it again
 
 Component: the retirement of an identity (R-SIG-048, Q-SIG-191). Subject: verifiers of a local image's attestation after an administrator
-retired the identity that made it, for a key believed taken. Live since package 3 of stage 2. The route stops serving the retired identity's
+retired the identity that made it, for a key believed taken. Live. The route stops serving the retired identity's
 attestations at once and the retirement writes each of them as work at priority 2 (an image in the trash gets it at its restore, at
 priority 1, [Q-SIG-507](../spec/signatures.md#q-sig-507--a-restore-and-a-copy-write-their-signing-work-at-once)), but the referrer of an
 image stays in the registry until the job replaces it, minutes for a backlog of thousands; a verifier that still trusts the retired
 identity's chain (an old trusted root, a CA anchor of your own) verifies it meanwhile. The certificate's chain is the trust a verifier holds, not Quader's list. What makes it real: a
 retirement of a key that was taken, a large backlog, and verifiers that do not refresh the trusted root.
 
-*Kept on 2026-12-02 by the development agent (decision #46):* the referrer stays until the job replaces it. Whoever holds the retired key
+*Kept on 2026-12-02 by the development agent:* the referrer stays until the job replaces it. Whoever holds the retired key
 can sign anything elsewhere, so removing Quader's referrer first buys nothing against them, while it would leave images without a receipt
 and break admission policies meanwhile (the owner's rule D11: internal processes must not fail). The remedy for a taken key is the
 verifier's trusted root.
@@ -755,7 +743,7 @@ receipt attestation checked with cosign, is what remains.
 
 Component: the upload's check (R-SIG-081, [Q-SIG-452](../spec/signatures.md#q-sig-452--an-uploads-attestations-are-checked-in-the-replica-that-serves-the-upload-while-it-waits)).
 Subject: the `packages` replicas, which hold the installation's database and object-store credentials, and whoever may upload to a PyPI
-repository with a CI job's token. Live since PY-10: PyPI's upload calls the check ([formats/pypi.md](../spec/formats/pypi.md) R-PYPI-026). An attestation object (JSON, a DER certificate, a DSSE envelope and a
+repository with a CI job's token. Live: PyPI's upload calls the check ([formats/pypi.md](../spec/formats/pypi.md) R-PYPI-026). An attestation object (JSON, a DER certificate, a DSSE envelope and a
 transparency entry) is parsed by sigstore-go and the standard library in that replica, as the worker parses every signature container
 ([H-1166](#h-1166--the-worker-reads-hostile-signature-containers-in-a-process-that-holds-secrets)): the bounds of R-SIG-013, 8 objects of
 together 256 KiB, a deadline of 5 s and a recovered panic hold the input, and the libraries are memory-safe Go. Only the upload of an authenticated
@@ -767,10 +755,10 @@ triggers, sent by a CI job that may upload to a repository.
 Component: npm's attestations endpoint of a local repository (R-SIG-028, R-SIG-084,
 [Q-SIG-455](../spec/signatures.md#q-sig-455--npms-provenance-is-held-to-the-packages-repository-and-what-npms-clients-get-does-not-change)).
 Subject: consumers of a local npm repository that run `npm audit signatures`. Live: such a version reads **Invalid signature** in Quader,
-alarms and is refused by a gate, but the endpoint keeps offering the bundle, and the document names it (since PY-20), while the public root
+alarms and is refused by a gate, but the endpoint keeps offering the bundle, and the document names it, while the public root
 verifies it (the job's `publicRoot` record), because npm's client checks the bundle and its subject and not the repository [I], and so counts it as a verified attestation.
 A block of its signer ends both: the endpoint at its next answer, the document with the revision the trust step the block wakes raises
-(Q-SIG-103, revised on 2026-12-13).
+(Q-SIG-103).
 registry.npmjs.org refuses such a publish [V-doc]. What makes it real: a CI job that publishes a package of another repository's
 name with a provenance of its own workflow, to a repository without a gate, consumed by a pipeline that trusts `npm audit signatures` alone.
 

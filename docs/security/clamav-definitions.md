@@ -1,10 +1,10 @@
 # ClamAV's definitions: from the internet to the company's ClamAV installations
 
-Status: specified on 2026-11-21 ([malware-scanning.md](../spec/malware-scanning.md) R-MAL-010, R-MAL-012, R-MAL-032 to
+Status: built ([malware-scanning.md](../spec/malware-scanning.md) R-MAL-010, R-MAL-012, R-MAL-032 to
 R-MAL-034; [formats/clamav.md](../spec/formats/clamav.md); [repositories-and-proxy.md](../spec/repositories-and-proxy.md) R-REPO-075;
 [ha-and-helm.md](../spec/ha-and-helm.md) R-HA-069; the client certificates of [formats/clamav.md](../spec/formats/clamav.md)
 R-CLAMAV-010 and [endpoints.md](../spec/endpoints.md) R-EP-008, R-EP-010;
-[ADR-225](../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format)). Built:
+[ADR-225](../decisions.md#adr-225--the-clamav-updater-is-a-deployment-of-its-own-and-clamavs-definitions-are-a-repository-format)):
 the endpoint, its switch, its answers and the refused hand delete, the updater with its listener and its seed, and the worker's
 verification, and the client certificates with the chart's passthrough (the rows of the table below name their tests by name).
 
@@ -46,8 +46,8 @@ stores it (below). It can offer an older signed set, which the worker refuses as
 ones ([H-1165](#h-1165--a-taken-over-updater-can-hold-back-newer-definitions-until-the-age-alarm)). A taken-over `quader` container of
 the updater presents the updater's certificate: the scan listener then gives it the database routes, which serve the public signature set,
 and the report route, where it can make up rows of its own kind as any taken-over scanner can
-([scanner-replicas.md](scanner-replicas.md) H-1161); the blob route never admits it. It shares no pod with the worker any
-more, so it no longer stands in the network position of the pod that holds the installation's credentials
+([scanner-replicas.md](scanner-replicas.md) H-1161); the blob route never admits it. It shares no pod with the worker,
+so it does not stand in the network position of the pod that holds the installation's credentials
 ([H-1113](malware-scanning.md#h-1113--a-taken-over-freshclam-has-the-updater-pods-network-position)).
 
 ## What the worker trusts of the updater
@@ -157,7 +157,7 @@ reachable from the internet, where many addresses can each fetch the set.
 ### H-1163 · Quader checks the legacy signature and not the detached one
 
 Component: the database task's verification ([malware-scanning.md](../spec/malware-scanning.md) R-MAL-033, Q-MAL-95). Subject: every set
-from the updater. Live from the updater on. Quader verifies the RSA signature of a container's header over the archive's MD5 with ClamAV's
+from the updater. Live. Quader verifies the RSA signature of a container's header over the archive's MD5 with ClamAV's
 key, and passes the PKCS#7 signatures of `.cvd.sign` on without checking them; a forged container would need a second preimage of MD5,
 which no published attack gives, and `clamd` and every client's `freshclam` check the detached signature too. What makes it real: a database
 that ClamAV publishes without the legacy signature (Quader then refuses it as `signature_invalid` and the set in use ages until Quader checks
@@ -176,7 +176,7 @@ token (R-CLAMAV-010).
 ### H-1165 · A taken-over updater can hold back newer definitions until the age alarm
 
 Component: the updater ([ha-and-helm.md](../spec/ha-and-helm.md) R-HA-069) and the database task (R-MAL-010). Subject: Quader's scanning and
-every ClamAV of the company that updates from Quader. Live from the updater on. The worker stores only containers ClamAV signed, never one
+every ClamAV of the company that updates from Quader. Live. The worker stores only containers ClamAV signed, never one
 lower than the set in use, so a taken-over `freshclam` or `quader` container of the updater, or a hostile internal mirror, cannot lower the
 set; it can stop offering newer ones. The set in use then ages: `QuaderMalwareDatabaseStale` fires after `stale_after` (48 hours), the
 repository's page marks a database older than 7 days as outdated, and the clients' `clamd` warns at 7 days. What makes it real: a flaw in
