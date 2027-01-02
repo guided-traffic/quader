@@ -1,9 +1,9 @@
 # Developer documentation
 
-Status: phases 1 to 6 and the backup lane of phase 7 ([backup.md](backup.md)) are built. The repository holds the Go binary, its
+The repository holds the Go binary, its
 configuration, the database and cache layers, the S3 blob layer on one to eight object-store connections with their encryption
-([blob-store.md](blob-store.md), [stored-content-encryption.md](stored-content-encryption.md)) and the delivery by signed links
-([download-links.md](download-links.md)), the system, management and ops APIs, the OIDC login and the local administrator, tokens,
+([blob-store.md](blob-store.md), [stored-content-encryption.md](stored-content-encryption.md)) the delivery by signed links
+([download-links.md](download-links.md)), the backup ([backup.md](backup.md)), the system, management and ops APIs, the OIDC login and the local administrator, tokens,
 permission policies and the grant index, endpoints and exposure rules, raw transfer under `/files/`, every format registered in
 [all.go](../../internal/formats/all/all.go) (each format's page below says which classes are built), the Bastion, the vulnerability
 and malware scanning, signatures on artifacts, download limits and usage, the audit trail, the Angular UI with the in-app manual and the
@@ -25,7 +25,7 @@ of each page of [docs/spec/](../spec/README.md) and at the head of the page here
   the management API and the CI exchange and holds the sessions and login secrets; `packages` serves the package protocols and
   `/files/` with tokens only; neither claims a job or holds a lease. `worker` claims jobs, holds leases and serves only the ops
   listener. `web` is `api` and `packages` in one process and `all` every role but the Bastion, both for development and tests and
-  never rendered by the chart. `bastion` is the read-only cache of phase 5b with a configuration tree of its own and
+  never rendered by the chart. `bastion` is the read-only cache with a configuration tree of its own and
   no PostgreSQL ([bastion.md](bastion.md)). `scanner` wraps one third-party tool for the worker, chosen by `process.scanner_kind`
   (`grype`, `grype-db`, `trivy`, `trivy-db`, `clamav`, `freshclam`), and holds no secret of the database, the object store, Valkey or the key ring
   ([vulnerabilities.md](vulnerabilities.md#the-role-scanner), [malware.md](malware.md)). `backup` is a command
@@ -50,7 +50,7 @@ of each page of [docs/spec/](../spec/README.md) and at the head of the page here
 
 | Page | Content |
 |---|---|
-| [built-features.md](built-features.md) | What each phase built, one line per feature with the page that describes it, and what is not built yet |
+| [built-features.md](built-features.md) | What is built, one line per feature with the page that describes it, and what is not built |
 | [naming-conventions.md](naming-conventions.md) | Every name and pattern the code produces: binary, listeners, URL paths, headers, cookies, token prefixes, environment variables, TLS mounts, Valkey keys, object-store and backup layouts, tables, change-log areas, metrics, chart objects, events, error codes, job kinds |
 | [command-line.md](command-line.md) | Every command of the binary with its flags, and the exit codes of the backup and recovery commands |
 | [api-operations.md](api-operations.md) | Every operation of the management API with its permission and what it does, held to `api/openapi.yaml` by R-API-008's test |
@@ -100,7 +100,7 @@ of each page of [docs/spec/](../spec/README.md) and at the head of the page here
 | [ollama.md](ollama.md) | The Ollama format (formats/ollama.md), local, remote and virtual classes: the layout, the push of blobs on both of the client's paths and of manifests and lists, a pull through a remote and on the bound host, a virtual repository, the commit and removal hooks over the format's two tables, the data port, the tests |
 | [pypi.md](pypi.md) | The PyPI format (formats/pypi.md), local, remote and virtual classes: the upload and its checks, the files and a wheel's core metadata, the table `pypi_files` and its data port, the leaves of project names, PEP 440's versions and the distribution files, the tests |
 | [ansible-docs.md](ansible-docs.md) | The documentation of Ansible Galaxy collections (R-ANS-033 to R-ANS-046): the neutral form, the port group, the generator and the `Markup` capability, the wiki seam, the route, the operations, and what is built and what is not |
-| [deb.md](deb.md) | The Debian (APT) format of T-17 (R-DEB-001 to R-DEB-035, ADR-170 to ADR-172), in the order of a request: the routes, the files, the schema, the upload and the coordinates of the local class, the index builder and the publication port, the signing keys and the OpenPGP leaf package, the reads, the remote class and its jobs, the mirror, the virtual class, the restore, the screens and the setup, the tests, the counting stub archive, and what is not built |
+| [deb.md](deb.md) | The Debian (APT) format (R-DEB-001 to R-DEB-035, ADR-170 to ADR-172), in the order of a request: the routes, the files, the schema, the upload and the coordinates of the local class, the index builder and the publication port, the signing keys and the OpenPGP leaf package, the reads, the remote class and its jobs, the mirror, the virtual class, the restore, the screens and the setup, the tests, the counting stub archive, and what is not built |
 | [repokeys.md](repokeys.md) | The signing keys of every format that declares them (R-REPO-080, R-API-089, R-UI-290, ADR-692): the custody, its kinds and rotation models, the table, the creation hook, the replay and the re-seal walk, the panel, how to give a format keys |
 | [index-builds.md](index-builds.md) | The index builds every format shares (R-REPO-081, R-API-090, R-UI-291): the leaf `indexbuild` (time and retention rules, outcomes, the `waitFor` parser), the state route `…/index` and its services per format, the metrics `quader_index_*`, the panel, how to give a format an index state |
 | [oci.md](oci.md) | The OCI (Docker) registry (R-OCI-001 to R-OCI-035): the registry root below `/v2/` and its one match, the token service and registry tokens, manifests and the push path, blob uploads over the upload sessions and the mount, removal, the sweep and the replay, the remote class, the mirror and the virtual class, the configuration keys, the tests, the protocol tests and the conformance suite, and the counting stub registry |
@@ -121,34 +121,33 @@ of each page of [docs/spec/](../spec/README.md) and at the head of the page here
 | [identity.md](identity.md) | Principals, groups, service accounts, tokens, the authentication stage, caches and revocation propagation, the failed-credential throttle |
 | [authorization.md](authorization.md) | Permission policies, roles, the evaluation, the compiled grant index and its invalidation, epochs and `Quader-Authz-Min-Epoch`, how an operation declares its permission, the populate check and `MemberUsable`, package ownership |
 | [projects.md](projects.md) | Projects, members and roles: the role in the decision path, the two selector contexts, the stored names of a project's policies, the project service (members, the move of a repository), error codes, audit events, the schema and the tests |
-| [bastion.md](bastion.md) | The Bastion (phase 5b): the contracts of the eight work packages: package tree, the seams and who implements each, the interface guard, the request flows (hit, check, miss, write probe), the schema and configuration it added, how to run the role locally; status: built |
-| [ci-federation.md](ci-federation.md) | CI OIDC federation: the contracts laid for beta phase 5 (schema, the `internal/ci` packages and interfaces, the token and evaluation seam, the gate, API, configuration, events, tasks), the project tier, the work packages W1 to W7 and their files; status: built |
-| [usage-and-limits.md](usage-and-limits.md) | Download limits and usage: what runs where, the request path with its hook points, the package layout, and the three work packages (technical tokens, accounting and enforcement, the screens) with the files, migrations and identifiers each owns |
+| [bastion.md](bastion.md) | The Bastion: where each part lives, the main installation's interface, the package tree and the seams, the request flows (hit, check, miss, write), the engine, the cache backends, the marking and the read shapes, the public catalogue and the web interface, the measurements, how to run the role locally, the tests |
+| [ci-federation.md](ci-federation.md) | CI OIDC federation: the schema, the packages and interfaces of `internal/ci`, issuers and keys, the claim engine, the mappings, the exchange, the gate at use time, the project tier, delegations and derived grants, the CI view, the provisioning pipelines |
+| [usage-and-limits.md](usage-and-limits.md) | Download limits and usage: what runs where, the request path with its hook points, the package layout, the configuration, what a request costs, the tests, the screens |
 | [download-statements.md](download-statements.md) | The statements of a download: the budget of R-ARCH-027 per route, measured; `GetLiveItem` reading the rows of the serve check and the cache entry; how a format adds its rows |
-| [vulnerabilities.md](vulnerabilities.md) | Vulnerability scanning (phase 6, M4b): the contracts of the work packages and a section per package A to G (the packages and layers, the ports `States`, `Evaluator` and `Advisories`, the download policy and verdict, the format contract's optional vulnerability adapter, the schema, the API operations, configuration, coordination, audit, metrics and errors), the work packages S and A to H with the files each owns, the contract files; status: built and integrated |
-| [signatures.md](signatures.md) | Signatures on artifacts (built in four packages): the four packages, the contract's declaration and detector, kit check 18, the store of 00092 and its API, the commit and fill hooks, what each format's detector hands over |
-| [malware.md](malware.md) | Malware scanning (built): the four packages and what each owns, the tables of 00088, the store interface `malware.Store` the packages build on, the change and signal areas and the job's name, the operations under `/api/v1/malware/` and the member `malware` of a file, the screens and their files, the configuration keys, backups and the journal's replay, the tests |
-| [status-badges.md](status-badges.md) | Status badges (package 1 built): the renderer, where its mark, words, widths and colours come from, the store, the address, the job, how to add a state, the tests |
-| [download-links.md](download-links.md) | Delivery by signed links of the object store (built, all three packages): the three packages and what each owns, where each step of the decision is answered, the files of package 2, the tests and their measured cost |
-| [bastion-package-shapes.md](bastion-package-shapes.md) | Read shapes per package at a Bastion (built, all four packages): what to have in your head first, the four packages and what each owns, their order, the tests and their cost, the measurement to run once, what was not verified |
-| [bastion-handover.md](bastion-handover.md) | The handover per blob to a Bastion (built, all five packages; what each left is named there): the five packages and what each owns, the order against the packages of the signed links, several connections and the encryption, where each step of the serve point's decision is answered, the tests and their cost |
-| [bastion-limits.md](bastion-limits.md) | A Bastion's limits, its configuration from the main installation, the throughput and a Bastion that names nothing of the main installation (every package): what to have in your head first, the packages E4 to E17 in their waves, what each builds and follows, its identifiers, what a builder of E7 and E8 reads first, the tests and their cost |
-| [stored-content-encryption.md](stored-content-encryption.md) | Encryption of stored content per connection (built, all seven packages): the seven packages, what each owns and after which package of stage 1 it starts, the format's files and names, the vectors and their independent check, the fuzz job, the tests and their cost |
-| [mirror.md](mirror.md) | The mirror mode of remote repositories (phase 6b): the contract wave, the four work packages A to D with the directories each owns, the engine (work package C2: its files, how a pass runs and ends, what the status reads, the seams of its tests), the tests each package writes, the rules every package keeps; status: built |
-| [upstream-downloads.md](upstream-downloads.md) | The downloads from the upstreams of remote repositories (the backend, the API and the top bar's panel built): the one hook in the engine, the tracker and its speed window, the publisher and its sweep, the two tables, the wiring per role, the tests and what they cost |
-| [remote-curation.md](remote-curation.md) | Curating a remote repository (built, all eight packages): the delivery rules, the upstream catalogue, downloads ahead of a client and the queue, requests and examination, the tabs; the eight packages (contracts first, then rules, catalogue and queue side by side), the files each owns, the contracts between them, the tests and what they cost, what is rendered |
+| [vulnerabilities.md](vulnerabilities.md) | Vulnerability scanning: the packages and layers, the ports `States`, `Evaluator` and `Advisories`, the download policy and verdict, the format contract's optional adapter, the schema and the API; the advisory data, the matching, the enforcement, the client audits, the triage, the operations; the scanning of container images with Grype or Trivy; the contract files |
+| [signatures.md](signatures.md) | Signatures on artifacts: the detection and the store, the formats' wire behaviour, the verification and its trust, the gate per repository, releases and the API, the screens, what Quader signs itself, the measurements with real clients |
+| [malware.md](malware.md) | Malware scanning: what runs where, the store interface `malware.Store`, the verdicts, the gate, the scanner and its signature database, the chart, the screens, what a scan and the rescans cost, the configuration keys, backups and the journal's replay, the tests |
+| [status-badges.md](status-badges.md) | Status badges: the renderer, where its mark, words, widths and colours come from, the store, the address, the job, how to add a state, the tests |
+| [download-links.md](download-links.md) | Delivery by signed links of the object store: the serve point, the store and the limits file by file, the operations and the screens, where each step of the decision is answered, the tests and their measured cost |
+| [bastion-package-shapes.md](bastion-package-shapes.md) | Read shapes per package at a Bastion: what to have in your head first, where each part lives, the tests and their cost, the requests of a warm pull, what was not verified |
+| [bastion-handover.md](bastion-handover.md) | The handover per blob to a Bastion: where each part lives, where each step of the serve point's decision is answered, what to know before you change it, the tests and their cost |
+| [bastion-limits.md](bastion-limits.md) | A Bastion's limits, its configuration from the main installation, the throughput and a Bastion that names nothing of the main installation: the wire, each side's parts, the screens, the tests and their cost |
+| [stored-content-encryption.md](stored-content-encryption.md) | Encryption of stored content per connection: the format's files and names, the keys, the encrypted connections in the store, the jobs, the backup and the restore, the Bastion's cache, the offline tool, the destroying of keys, the vectors and their independent check, the tests and their cost |
+| [mirror.md](mirror.md) | The mirror mode of remote repositories: the contract, the discovery of npm and NuGet, the status and run operations, the engine and how a pass runs and ends, the integration suite, the rules every lister keeps, the remote engine's side |
+| [upstream-downloads.md](upstream-downloads.md) | The downloads from the upstreams of remote repositories: the one hook in the engine, the tracker and its speed window, the publisher and its sweep, the two tables, the wiring per role, the tests and what they cost |
+| [remote-curation.md](remote-curation.md) | Curating a remote repository: the contracts, the delivery rules, the upstream catalogue, downloads ahead of a client and the queue, requests and examination, the screens, the tests and what they cost |
 | [import.md](import.md) | The import tooling (R-IMP-001 to R-IMP-009): `quader admin import` as a client of the source and of the target's publish protocol, the `importer.Format` seam, the runner, the state file, the report, how to add a format, the tests |
 | [files.md](files.md) | Raw transfer under `/files/`: the generic layer over the item store, deploy, download with Range, folders, the items API, deletes, activity and download statistics |
 | [items.md](items.md) | The item store: the one commit and its order, the storage hooks, spool, read, listing rows, subtree delete and the `items-delete` job |
 | [format-capabilities.md](format-capabilities.md) | Generated: one row per registered format and one column per capability (classes, presets, the upstream's lookup and search, mirror, shadowing, copy, deprecation and yank, version line, dependency ranges, uploads, exposure, signatures, advisories), with the reasons the code gives for what a format lacks |
 | [formats.md](formats.md) | The format contract: `formats.Format`, the registry and its start-up checks, the `Host`, the storage hooks, the dispatcher for `/api/<format>/<repoKey>/`, content headers and error shapes, the wiring, how to add a format |
-| [m1-contracts.md](m1-contracts.md) | The M1 package map, shared Go contracts, marked sections in shared files, error codes, Valkey and audit names, API path prefixes per work package |
 | [web-ui.md](web-ui.md) | The Angular workspace, the local UI development profile with hot reload, the renders of every screen (`make ui-renders`), the embedded build, the budget and the UI tests |
 | [design-language.md](design-language.md) | The look of the UI: the themes Cold and Warm (colours only, the forms shared), the measured colours of both schemes, what was adjusted for WCAG AA, where the values live and how to change one |
 | [ui-style-guide.md](ui-style-guide.md) | How to build and style a screen: page anatomy, lists, settings pages, forms, buttons, text, and the checklist before a commit |
-| [terraform-provider.md](terraform-provider.md) | The Terraform provider `quader` (built): what runs where, the one door every request passes, the files, the generated repository members, how to add a resource, the area `tfprovider` and the pinned Terraform and OpenTofu |
+| [terraform-provider.md](terraform-provider.md) | The Terraform provider `quader`: what runs where, the one door every request passes, the files, the generated repository members, how to add a resource, the area `tfprovider` and the pinned Terraform and OpenTofu |
 | [manual.md](manual.md) | The documentation site under `/docs/`: the pipeline, the page, how to write and add a page, the tests |
-| [docs-search.md](docs-search.md) | The docs search over the manual (AG-3 to AG-5 built): the binary `quader-docs-search`, the index the release builds, the pinned model, the fused ranking, the public MCP endpoint and its limits, the two images, the commands, the cost, the seams left for the chart |
+| [docs-search.md](docs-search.md) | The docs search over the manual: the binary `quader-docs-search`, the index the release builds, the pinned model, the fused ranking, the public MCP endpoint and its limits, the two images, the commands, the cost, the pod |
 
 ## Core flows
 
@@ -233,7 +232,7 @@ quader/
 │   │                         # jws/ (compact JWS and JWK sets, a leaf the login and the CI validation share)
 │   ├── authz/                # decision point: engine, compiled grant index, epochs, policy and role service, decision audit
 │   ├── bastion/              # the Bastion's own code (R-BAS-001, bastion.md): iface (the wire contract), forwardable (what a Bastion forwards), cataloguebounds (the catalogue's figures), answers, metrics, mainclient, cache, shared, guard, downloads, engine, server; the binary cmd/quader-bastion and these packages import no subsystem of the main installation (archtest: rooted at the binary, transitive, with the listed exceptions of its dependency closure, and a ban of third-party libraries)
-│   ├── bastionmain/          # the main installation's side of the Bastion: the seams of the work packages (recognition, token authenticator, read-shape resolver, route observer, chain stages); servedknown/ (whether a Bastion's downloads are known to a sweep)
+│   ├── bastionmain/          # the main installation's side of the Bastion: the seams (recognition, token authenticator, read-shape resolver, route observer, chain stages); servedknown/ (whether a Bastion's downloads are known to a sweep)
 │   ├── backup/               # quader backup: contracts, run record, lease; format/ target/ fixup/ tables/ (backup.md)
 │   ├── journal/              # the revocation journal: object, ports, replay handlers (backup.md)
 │   ├── blob/                 # store, spool, digests, commit, download, GC; object/ the object-store port; s3/ is the S3 client,
@@ -280,7 +279,7 @@ quader/
 │   ├── scanreport/           # a scanner replica's report of itself: route, body, bounds, the sending loop (a leaf, R-OPS-048)
 │   ├── statusbadge/          # the status badges' pictures (a leaf) and their store/ (status-badges.md)
 │   ├── support/              # the support bundles (R-OPS-027): store, redaction by value, the parts, the replica's collector, job, download (observability.md)
-│   ├── vuln/                 # vulnerability scanning (contracts laid, vulnerabilities.md): the domain vocabulary and ports; advisory/, match/, osv/, metrics/ are leaves; store/, sync/, evaluate/, triage/, report/ are the work packages'
+│   ├── vuln/                 # vulnerability scanning (vulnerabilities.md): the domain vocabulary and ports; advisory/, match/, osv/, metrics/ are leaves; store/, sync/, evaluate/, triage/, report/ are the machinery
 │   ├── fills/                # the downloads from upstreams (upstream-downloads.md): tracker, speed window, publisher with its sweep, store
 │   ├── mirror/               # the mirror mode of remote repositories (mirror.md): the engine (dispatch, pass, fence, window, bounds, store, metrics) beside the names of its job kinds and queue; discover/ is the leaf contract a format's remote adapter implements; quota/ is what is left of an upstream's limit
 │   ├── tfprovider/           # the Terraform provider: resources, the one door of every request (api.go), the shared rules; gen/ is
@@ -332,17 +331,6 @@ quader/
 ├── test/coverage/            # report.sh: merges the unit and integration profiles into the badge
 └── docs/                     # README.md, decisions.md, developer/, spec/, security/, coverage/, features/, manual/, images/ (the README's banners, make readme-banner)
 ```
-
-M1 ([m1-contracts.md](m1-contracts.md)): the shared types and interfaces of `internal/audit/` (event registry, recorder),
-`internal/auth/` with `principal/`, `token/`, `session/` and `oidc/`, `internal/authz/` and `internal/repository/` are
-implemented; `internal/api/rawfiles/` and `internal/files/` carry the raw transfer. The `Principal` the
-chain stores is in [internal/httpserver/caller/principal.go](../../internal/httpserver/caller/principal.go).
-
-M2 starts with its schema: the tables of the remote engine, the virtual engine, claims, ownership and npm exist
-([database.md](database.md#remote-virtual-ownership-and-npm-tables)), with their configuration keys ([configuration.md](configuration.md#m2-keys)), change
-areas and layer rows in `internal/archtest`. Built, from [R-ARCH-003](../spec/architecture.md): the npm format (`internal/formats/npm`), its store
-(`internal/formatdata/npm`), the remote fetch engine (`internal/proxy/`) and the virtual engine (`internal/virtual/`).
-The NuGet format (`internal/formats/nuget`) followed in phase 4 ([nuget.md](nuget.md)). The OCI format (`internal/formats/oci`, data port `internal/formatdata/oci`, registry root `internal/api/registry`, registry tokens `internal/auth/registrytoken`, upload sessions `internal/uploads`) followed in phase T-16 ([oci.md](oci.md)).
 
 ## Test tiers
 

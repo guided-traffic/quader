@@ -178,7 +178,7 @@ through the dev server works only against a Quader whose base URL is `https://lo
   hour. An image stored on the profile is then queued, scanned and graded as R-VULN-050 says, and the lists say each step (R-VULN-039).
   Measured from nothing on 2026-11-25 (instance 6, the Go build cache warm): `up.sh` 8 s, Quader ready after 10 s, the database
   recorded after 17 s and loaded after 22 s; `quay.io/prometheus/busybox:latest` fetched ahead through `upstream/quay` read **Queued**
-  5 s later, **Scanning** after its 30 s `scan_delay` and **S · no findings** 2 s after that (since 2026-12-06 a list says "no vulnerabilities"). The two processes hold about 68 MB each
+  5 s later, **Scanning** after its 30 s `scan_delay` and **S · no findings** 2 s after that; a list says "no vulnerabilities". The two processes hold about 68 MB each
   while idle. The links: Quader presents `server.crt` (`localhost`), which the scanner admits by that name; the scanner presents its own
   pair for `vuln-scanner-trivy.quader.test` (issued by `scanners.sh` from the profile's CA), which the scan listener records the
   scanner's report by, so the System page lists a real replica; in the role `all` the CA alone admits at the scan listener
@@ -196,7 +196,7 @@ through the dev server works only against a Quader whose base URL is `https://lo
   ([release-check.ts](../../web/e2e/renders/release-check.ts)).
 - The seed's Bastion `dmz-berlin` reported `https://packages.dmz-berlin.example.com`, which `server.additional_base_urls` lists, so
   that Set up client answers a Bastion's snippets (R-BAS-007); no request reaches that address.
-- No advisory source reaches the network: KEV is off, and OSV reads only npm and CRAN from the mirror repository `platform/advisory-mirror` (R-VULN-005), which the render seed fills with records of its own (npm) and the CRAN format's test archive (CRAN) ([Renders of every screen](#renders-of-every-screen)); until then a sync run fails for the missing repository and the vulnerability screens stay empty.
+- No advisory source reaches the network: KEV is off, and OSV reads only npm and CRAN from the mirror repository `platform/advisory-mirror` (R-VULN-005), which the render seed fills with records of its own (npm) and the CRAN format's test archive (CRAN) ([Renders of every screen](#renders-of-every-screen)); before the seed has run a sync fails for the missing repository and the vulnerability screens stay empty.
 - The `read` class of the API's rate limits admits 800 requests per 4 s instead of 200 (`api.rate_limits.read`): `make
   ui-renders` opens three pages of one user at a time, and a full run reached 197 reads of one user in 4 s, at the default's
   edge. One person in one browser stays far below the default.
@@ -267,7 +267,7 @@ Quader's side of the links is `config.sh`'s `malware` section: the scanner's and
 listener's malware routes admit.
 
 **The signatures, and what ClamAV's network sees.** ClamAV's network limits whole downloads per address and blocks an address that fetches
-too often, and this site's address is shared with the pipeline's runners and the owner's cluster. The first start of the day on the
+too often, and a site's address is shared by every machine behind it. The first start of the day on the
 machine runs `freshclam`: measured on 2026-11-25, 6 s, `daily.cvd` 28194 (23,446,329 bytes), `main.cvd` 63 (89,072,577) and `bytecode.cvd`
 339 (281,702), each with its `.cvd.sign` (9,078 bytes each), 112,827,842 bytes in all: one DNS query for the versions and at least six
 downloads (the requests were not traced one by one). Every later start within 24 hours, of any instance in any checkout, fetches nothing
@@ -318,8 +318,8 @@ Measured once on 2026-11-25 from 06:44 to 07:08, a measurement and not a test
 ([H-1847](../spec/api-and-ui.md#h-1847--a-live-list-reads-its-rows-again-there-is-no-answer-of-what-changed)). The calls a tab sends while
 it is seen, while it is hidden and in the first 3 s after it is seen again, with the renders' seed on instance 3 of the profile in
 headless Chromium, one tab per screen, 60 s each, three tabs at a time (the hidden state is the page's `document.visibilityState`, as a
-browser reports a tab in the background); fourteen screens on the code before the fix of the same day, then four of them again for 75 s
-each with every call traced, on the code after it (a version's page, the tab Downloads, the audit log, the security dashboard):
+browser reports a tab in the background), fourteen screens; four of them for 75 s
+each with every call traced (a version's page, the tab Downloads, the audit log, the security dashboard):
 
 ```shell
 UI_RENDERS_LIVE_COST=60 make ui-renders GREP='live cost'                          # UI_RENDERS_LIVE_COST_TRACE=1 prints every call
@@ -335,13 +335,13 @@ from two other builders.
 | Screen (as) | Seen: calls a minute, bytes | Hidden | Statements a minute | CPU a minute |
 |---|---|---|---|---|
 | A version's page whose image scan has not answered (plain): the version and its report every 3 s | 37 to 41, 35 KiB | 0 | about 330 | about 115 ms |
-| The tab Downloads with a running queue (power): the queue and the bulks every 5 s | 27, 94 KiB | 24 until the fix, 0 after it | about 70 | about 50 ms |
+| The tab Downloads with a running queue (power): the queue and the bulks every 5 s | 27, 94 KiB | 0 | about 70 | about 50 ms |
 | The administrators' dashboard (admin): six reads every 15 s | 28, 18 KiB | 0 | about 130 | about 40 ms |
 | System status (admin): six reads every 15 s | 27, 71 KiB | 0 | about 105 | about 35 ms |
 | Storage (admin) | 17, 38 KiB | 0 | about 45 | about 15 ms |
-| Security dashboard (admin): with its findings every 30 s, counted as Q-UI-1216 counts (15, 29 KiB) | 11, 11 KiB before | 0 | about 30 | about 10 ms |
+| Security dashboard (admin): with its findings every 30 s, counted as Q-UI-1216 counts | 15, 29 KiB | 0 | about 30 | about 10 ms |
 | Jobs, Home (admin) | 8 to 9, 1 to 25 KiB | 0 | 20 to 25 | about 8 ms |
-| Audit log (admin): its page of 100 rows every 30 s (the rows of R-OPS-055 since 2026-11-26, two statements a page where it holds a download) (measured again with the count of Q-UI-1216) | 12, 97 KiB | 0 | not measured | not measured |
+| Audit log (admin): its page of 100 rows every 30 s (the rows of R-OPS-055, two statements a page where it holds a download) | 12, 97 KiB | 0 | not measured | not measured |
 | A repository's content, a package's page, the tab Upstream, Vulnerabilities (plain) | 6 to 7, 1 to 36 KiB | 0 | 11 to 26 | 5 to 10 ms |
 | Home (plain): the banner and the mode | 2 to 4, under 1 KiB | 0 | 8 | 2 ms |
 
@@ -353,9 +353,7 @@ and answered 400 in the integration stack, whose stub has no catalogue: its cost
 
 What it means:
 
-- **A hidden tab costs nothing** for every screen measured once the tab Downloads and a job's progress stop as well (both built on
-  2026-11-25; before, the tab Downloads read the queue and the bulks every 5 s in a hidden window, 24 calls and 94 KiB a minute, and a
-  job's progress every 2 s). A tab seen again reads at once: up to seven calls (System status), up to about 100 KiB (the audit log's
+- **A hidden tab costs nothing**, on every screen measured. A tab seen again reads at once: up to seven calls (System status), up to about 100 KiB (the audit log's
   page of 100 events).
 - **How many tabs of one user fit the read class** (R-API-016, 50 a second and 200 in 4 s, per session or token): only the tabs that
   are seen read, so the number that counts is the windows a person sees at once, not the tabs. A seen window of the heaviest screen
@@ -368,16 +366,15 @@ What it means:
   then asks 1,375 statements a second of PostgreSQL, which is the one number that would show in an installation.
 - **H-1847 stays a gap**, with these numbers: a "what changed since" answer would save the idle reads (a list's 9 statements every 30 s),
   but no idle view costs more than about 130 statements a minute; the cost that showed was a fast view that stayed fast, which
-  `slowingWhile` (live-refresh.ts) now steps down to 15 s after two minutes and to 60 s after ten (R-UI-213).
+  `slowingWhile` (live-refresh.ts) steps down to 15 s after two minutes and to 60 s after ten (R-UI-213).
 - **Answered calls count** ([Q-UI-1216](../spec/api-and-ui.md#q-ui-1216--a-list-others-write-is-read-every-30-s-and-a-measured-call-is-one-that-answered)):
-  the audit log and the security dashboard's findings seemed to send no read while seen (Q-UI-1216); they read at their interval, and
   Angular's fetch backend aborts an answered request when the client unsubscribes, which the browser reports as failed for a large
-  answer it has not marked finished. The measurement counts a call with an answer, finished or not; the findings read every 30 s now.
+  answer it has not marked finished. The measurement counts a call with an answer, finished or not.
 
 ### Instances, one per builder
 
 `UI_INSTANCE=<n>` (2 to 8) starts another instance of the profile beside instance 1, with its own containers, volumes, ports and
-state, so that a builder renders the screens of its worktree without touching the stack someone is looking at (F-207, F-208; the
+state, so that a builder renders the screens of its worktree without touching the stack someone is looking at (the
 shape of the integration stack's instances, [build-and-test.md](build-and-test.md#instances-and-their-ports)).
 [instance.sh](../../deploy/ui-dev/instance.sh) derives every name from the number, and every script of the profile (`up.sh`,
 `config.sh`, `serve.sh`, [web.sh](../../deploy/ui-dev/web.sh), `renders.sh`, `down.sh`) and every `make ui-*` target reads it:
@@ -505,10 +502,10 @@ animates no size and no place (`load-moved` below holds that); it waits for the 
 
 | Walk | Acted on | What happened (failure seen) |
 |---|---|---|
-| `mirrorFailures`, as plain | the first panel of the consumer view, read before the mirror's status answered | opened **Package metadata**; the gate of chain 66 at 1,024 px |
-| `deletionFiles` ([trash.ts](../../web/e2e/renders/trash.ts)) | the link to a deletion's files, while its details opened | at 390 px the details moved 12 px when their opening ended (until [Q-UI-2545](../spec/api-and-ui.md#q-ui-2545--a-list-of-cards-measures-itself-with-its-closed-details-hidden)), and they move while they open; pressed before, released beside the link (CI run 50792866080) |
-| `auditRows` ([audit-rows.ts](../../web/e2e/renders/audit-rows.ts)) | the pull's chevron, right after the push's row was closed | at 390 px the closed items of the rows above moved the pull 72 px about 150 ms after the close (until Q-UI-2545); pressed before, released beside it (CI run 50875856890); now it waits for the push's items to go and settles ([Q-UI-2571](../spec/api-and-ui.md#q-ui-2571--the-audit-logs-walk-opens-the-second-row-once-the-first-rows-items-have-folded)) |
-| `openScripts` ([debdocs.ts](../../web/e2e/renders/debdocs.ts)) | the next maintainer script's toggle, while the script above it opened | the script above moves it down (42 px and more); `press-moved` named it; now the walk settles before each script ([Q-UI-51540](../spec/api-and-ui.md#q-ui-51540--the-walk-of-a-debian-versions-maintainer-scripts-opens-each-script-once-the-screen-stands-still)) |
+| `mirrorFailures`, as plain | the first panel of the consumer view, read before the mirror's status answered | opened **Package metadata**, at 1,024 px |
+| `deletionFiles` ([trash.ts](../../web/e2e/renders/trash.ts)) | the link to a deletion's files, while its details opened | at 390 px the details move while they open; pressed before, released beside the link |
+| `auditRows` ([audit-rows.ts](../../web/e2e/renders/audit-rows.ts)) | the pull's chevron, right after the push's row was closed | at 390 px the closed items of the rows above moved the pull 72 px about 150 ms after the close; pressed before, released beside it; the walk waits for the push's items to go and settles ([Q-UI-2571](../spec/api-and-ui.md#q-ui-2571--the-audit-logs-walk-opens-the-second-row-once-the-first-rows-items-have-folded)) |
+| `openScripts` ([debdocs.ts](../../web/e2e/renders/debdocs.ts)) | the next maintainer script's toggle, while the script above it opened | the script above moves it down (42 px and more); `press-moved` names it; the walk settles before each script ([Q-UI-51540](../spec/api-and-ui.md#q-ui-51540--the-walk-of-a-debian-versions-maintainer-scripts-opens-each-script-once-the-screen-stands-still)) |
 
 **Parts.** `SHARD=i/n` (`UI_RENDERS_SHARD` of [paths.ts](../../web/e2e/renders/paths.ts)) renders every n-th pair of screen and kind
 of user, from the i-th, in the order of `render.spec.ts` (the screens of `screens.ts`, each with its kinds): the parts of one n hold
@@ -563,7 +560,7 @@ to date unless a dev server runs already, runs `up.sh` (idempotent), then starts
 running and stops only what it started: the dev server first, which builds while Quader with the sign-in provider (`serve.sh`) and
 the profile's Bastion (`bastion.sh`) build and start one after the other, and it waits for the dev server last. The dev server it
 starts builds once and does not watch (`--watch=false`): a pass renders the tree as it was when it began, and an edit under `web/src`
-during the pass no longer reloads every open page (one reload closed the SCIM section before the snapshot of `scim-settings`; a dev
+during the pass reloads no open page (a dev
 server it finds running keeps its own watch). Then Playwright with
 [web/e2e/playwright.renders.config.ts](../../web/e2e/playwright.renders.config.ts):
 
@@ -630,7 +627,7 @@ server it finds running keeps its own watch). Then Playwright with
    two ready malware scanners with the database in use and one malware scanner of a release with a long name that waits for its first
    database, with their heartbeat a day ahead (a run outlasts `system.heartbeat_stale_after`); "no scanner reported" and the profile's own
    answer (the role `all` runs no scanner pod) are the walks of the System page, the malware settings and the advisory sources. The
-   database each image scanner's pod holds is answered in the browser (`trivyDatabases` of `scanners.ts`, Q-UI-915), because the list
+   database each image scanner's pod holds is answered in the browser (`imageScannerDatabases` of `scanners.ts`, Q-UI-915), because the list
    names the build time only for the database in use and the profile fetches none: one pod on the database in use, one on an older one,
    one ready without one and one that starts (`…-scanners-databases`), and every pod on the database in use (`…-scanners-current`).
    **Three roles** ([renders/role-replicas.ts](../../web/e2e/renders/role-replicas.ts), R-UI-277): the profile runs one replica of the
@@ -671,7 +668,7 @@ server it finds running keeps its own watch). Then Playwright with
    stood still for three frames, with no timer due within 500 ms, no idle callback, no call begun or open and no file of the page
    loading, is taken without those 400 ms (`settleLoad` and `settleAct` of [settle.ts](../../web/e2e/renders/settle.ts),
    [build-and-test.md](build-and-test.md#a-screens-loads), [build-and-test.md](build-and-test.md#a-walks-acts)). The window grows by what the content panel hides (the one thing of a page
-   that scrolls, R-UI-215) and what a box or a navigation column that keeps a scroll of its own hides, so a picture shows the whole length; not for a boxed list that `inner-scroll` allows (framed, at most 24 rem high), which keeps its height whatever the window's (the profile's usage table grew to the cap of 16,000 px before). The dark picture is taken in the window the light one grew to, since the two schemes have one layout, and the window shrinks back once without a wait of its own: every picture follows a `settleAct` or a `settleLoad`, which waits for what the shrink began ([build-and-test.md](build-and-test.md#the-shrinks-wait)). A resize that grows the window waits for the screen as a view's load does only when it began a call (counted in the page, `watchCalls` of requests.ts) or one is open; otherwise until the document changed in none of three frames in a row (`resizeAndSettle` of [settle.ts](../../web/e2e/renders/settle.ts)): a change of the window's height begins no call of the app, whose breakpoints are widths ([build-and-test.md](build-and-test.md#the-render-walks-resizes)). It does not grow while a pane of the overlay container holds content (a dialog, a drawer, a menu, a tooltip): such a state is pictured and measured in the window a person has, where a dialog's body scrolls and a drawer is the window's height ([Q-UI-1171](../spec/api-and-ui.md#q-ui-1171--a-state-with-an-open-overlay-is-pictured-and-measured-in-the-window-a-person-has)). A walk that pictures a tooltip focuses its element or pins the bubble: a hovered one closes when the pointer leaves, before the picture ([settle.ts](../../web/e2e/renders/settle.ts)); a focused one stays, also where the pointer that `settleAct` moves off the screen passed over it (until 2026-12-22 that hid it, and the window grew to the page without the bubble: Chocolatey's terms note at 1,440 px). A flow is a screen with a `walk`: the creation form is walked for OCI, npm, Ansible, NuGet and Debian,
+   that scrolls, R-UI-215) and what a box or a navigation column that keeps a scroll of its own hides, so a picture shows the whole length; not for a boxed list that `inner-scroll` allows (framed, at most 24 rem high), which keeps its height whatever the window's. The dark picture is taken in the window the light one grew to, since the two schemes have one layout, and the window shrinks back once without a wait of its own: every picture follows a `settleAct` or a `settleLoad`, which waits for what the shrink began ([build-and-test.md](build-and-test.md#the-shrinks-wait)). A resize that grows the window waits for the screen as a view's load does only when it began a call (counted in the page, `watchCalls` of requests.ts) or one is open; otherwise until the document changed in none of three frames in a row (`resizeAndSettle` of [settle.ts](../../web/e2e/renders/settle.ts)): a change of the window's height begins no call of the app, whose breakpoints are widths ([build-and-test.md](build-and-test.md#the-render-walks-resizes)). It does not grow while a pane of the overlay container holds content (a dialog, a drawer, a menu, a tooltip): such a state is pictured and measured in the window a person has, where a dialog's body scrolls and a drawer is the window's height ([Q-UI-1171](../spec/api-and-ui.md#q-ui-1171--a-state-with-an-open-overlay-is-pictured-and-measured-in-the-window-a-person-has)). A walk that pictures a tooltip focuses its element or pins the bubble: a hovered one closes when the pointer leaves, before the picture ([settle.ts](../../web/e2e/renders/settle.ts)); a focused one stays, also where the pointer that `settleAct` moves off the screen passed over it. A flow is a screen with a `walk`: the creation form is walked for OCI, npm, Ansible, NuGet and Debian,
    local, remote and virtual, as the power user in a project and as the administrator in the admin area: as it opens, with two
    members for a virtual repository, with Advanced settings open, and with the key's error (`new-<format>-<class>-…`); the format
    chooser as it opens and with a search that leaves no tile (`repository-new-…`); nothing is created. A repository's settings are
@@ -679,7 +676,7 @@ server it finds running keeps its own watch). Then Playwright with
    the levels that the walk refuses in the browser, so that the server's answer stands under each level's group
    (`repository-settings-visibility-refused-…`, R-UI-055); nothing is saved. An OCI and a Debian remote's list after a mirror pass
    (`repository-oci-mirror-filled`, `repository-deb-mirror-filled`, the walk `mirrorFilled` of [renders/mirror.ts](../../web/e2e/renders/mirror.ts),
-   W-24, [Q-UI-1092](../spec/api-and-ui.md#q-ui-1092--the-rows-a-mirror-pass-filled-are-rendered-from-answers-changed-in-the-browser)):
+   [Q-UI-1092](../spec/api-and-ui.md#q-ui-1092--the-rows-a-mirror-pass-filled-are-rendered-from-answers-changed-in-the-browser)):
    no pass runs on the render stack, so the list's answers are changed in the browser, each row and version shaped as the server answers
    one of the format's seeded repository (`image-cache`, the long Debian key; an image's version as the opened item reads it, by content,
    in the server's tag order with its other tags as `aliases`) with the values a pass leaves: long tags and names, a count
@@ -736,9 +733,9 @@ server it finds running keeps its own watch). Then Playwright with
    | `nuget-org`'s tab Upstream: its capabilities, nuget.org's service index, as it opens | `readmeTab('nuget')` as `answers` |
    | An image's dry-run copy into `base-images`, which shares `containers` with the Docker Hub remote (R-REPO-048) | the walk copies into `image-source` |
    | The teardown's run of `vuln-sync-grype-db` | skipped for a backend the run started |
-   | `npmjs`'s package `gitlab-ai-provider`, read again by the tab's refresh in the moment a walk had removed its answers and not yet added the next ones (nightly run 49678236850) | `replaceRoutes` of [routes.ts](../../web/e2e/renders/routes.ts) in `answerNpm` and the README walks' `answer`: the new answers first, then the old ones go; a walk that ends on an upstream's answer leaves the page first (`leaveRoutes`), [Q-UI-2176](../spec/api-and-ui.md#q-ui-2176--a-walk-replaces-its-answers-with-no-moment-without-them) |
+   | `npmjs`'s package `gitlab-ai-provider`, read again by the tab's refresh in the moment a walk had removed its answers and not yet added the next ones | `replaceRoutes` of [routes.ts](../../web/e2e/renders/routes.ts) in `answerNpm` and the README walks' `answer`: the new answers first, then the old ones go; a walk that ends on an upstream's answer leaves the page first (`leaveRoutes`), [Q-UI-2176](../spec/api-and-ui.md#q-ui-2176--a-walk-replaces-its-answers-with-no-moment-without-them) |
    | The build of the virtual `gems` when the seed puts its member `rubygems` online: the `versions` of a remote member that stored none (R-GEMS-020) | the remote stores the `versions` of `gems-local` while the seed runs (`seedRubygemsVersions` of [rubygems.ts](../../web/e2e/renders/rubygems.ts), `filledFrom` of [seed.ts](../../web/e2e/renders/seed.ts)) |
-   | `npmjs`'s package `lodash`, the README walk's lookup at 1,024 px, which its route did not answer for 15 s (CI run 50255785821, part 3) | not known ([H-4189](../spec/api-and-ui.md#h-4189--why-a-call-a-walk-routes-went-unanswered-and-reached-the-server-is-not-known)); since Q-UI-2381 refused, and the screen fails with the call |
+   | `npmjs`'s package `lodash`, the README walk's lookup at 1,024 px, which its route did not answer for 15 s | not known ([H-4189](../spec/api-and-ui.md#h-4189--why-a-call-a-walk-routes-went-unanswered-and-reached-the-server-is-not-known)); such a call is refused, and the screen fails with it (Q-UI-2381) |
 
 5. **The layout checks** ([renders/layout.ts](../../web/e2e/renders/layout.ts), R-UI-170 to R-UI-176,
    [Q-UI-682](../spec/api-and-ui.md#q-ui-682--the-render-run-measures-the-layout-in-the-page-and-a-finding-fails-the-screen)) measure each
@@ -758,14 +755,14 @@ server it finds running keeps its own watch). Then Playwright with
    | Check | Catches | Blind spots |
    |---|---|---|
    | `off-line` | A control or an icon (a button, a link in the form of a button, a check box, a radio button, a switch, a select, a text field, a badge, a status, a chip, an avatar, a project's mark, a format's or a visibility level's icon, a grade's shield, a copy button, a `.picture`, a glyph of the icon font; a unit inside a unit is the outer one: the glyph of a button is the button) whose middle is more than 1 px off the middle of its text's first line, measured on the line's text in the face of its block, so that a value in the system's monospace face that starts the line does not move it (R-UI-175, Q-UI-722). Its text is the nearest text of its row: the next sibling with visible text outside every unit, else the previous one, else the same among the siblings of its parent and so on, up to a table's cell; what is a row is read from the layout (a flex row, a grid's row, running text), Q-UI-721. The owner's row of 2026-11-19 (the button that opens an image's row 8 px under its name) | The exceptions of Q-UI-724: a unit laid out above or below its text (a flex column, a grid's other row, a block of its own); a unit in a grid's cell with another cell between it and the text (a top bar's actions and its name); a unit after its text may stand on its last line; a picture (avatar, mark, shield, `.picture`) 1.5 lines high and more may be centred on the first two lines or on its whole text; a unit beside a framed box (a code block, a list box) stands on the box and is not measured. Not measured: an image (`img`, `svg`) that is not one of the units, a unit positioned out of the flow, a text drawn by CSS (`::before` content, a stacked cell's column name) |
-   | `icon-apart` | An icon, a mark, an avatar, a shield, a check box or a copy button that shares no height with the line of its text (the same search as `off-line`; in a wrapping row or in running text, one that the row moved to another line than its text): W-3's key under its visibility icon, the jobs' state, a hash's copy button under the hash. Since R-UI-175 every control is measured too, against its text's middle by `off-line` | A control that a wrapping row moved to its next line (a toolbar at 390 px) and a unit with a word of its own (a badge, a status, a chip) that wrapped like a word |
+   | `icon-apart` | An icon, a mark, an avatar, a shield, a check box or a copy button that shares no height with the line of its text (the same search as `off-line`; in a wrapping row or in running text, one that the row moved to another line than its text): a key under its visibility icon, the jobs' state, a hash's copy button under the hash. Every control is measured too (R-UI-175), against its text's middle by `off-line` | A control that a wrapping row moved to its next line (a toolbar at 390 px) and a unit with a word of its own (a badge, a status, a chip) that wrapped like a word |
    | `broken` | More than one line box in what stays on one line: a status or badge (`.badge`, `span.ok`, `span.warn`, `span.bad`), a chip, a button's label (the toggle of an inline fold, `button.inline-toggle`, too: Q-UI-810), a tab, a list's header (not one that may wrap, `th.wrap-label`, nor its sort button, which is measured for a word broken inside itself as a cell is, Q-UI-1666; such a header over a column of figures, `th.num`, is no number either), a `time`, a cell or row header marked `translate="no"` (its `.secondary` line left out), `td.num`, a format, a class, a level; and a word of at most 16 letters and digits in a list's cell or in a fact's value (`dl > dd`) broken inside itself (the audit log's "Platfor" / "m enginee" / "ring"); a stacked row's column name broken inside a word (Q-UI-1068: "Veröffentli" / "cht"), measured letter by letter in the span that stands in for the name; in a fact's value a longer token too where the term's column took more room than the value (G4-10: "3rdpartylicenses.txt" beside "Licences of the bundled software" at 390 px) | A name that may break beside its icon (`.icon-name`, Q-UI-425), a key a list lets break (`wrap`, `wrap-name`), a row header of a stacked table, an identifier of a stacked block longer than its field's column of values (measured: an image's media type at 390 px, Q-UI-1050), a `button.link` (a row's name in the look of a link), a relative time and its date in brackets on two lines (Q-UI-431), a sentence (`p.warn`), the tables of a document (the manual, a guide); a longer token broken where it must (Q-UI-425), a word broken at its soft hyphen (each letter by its last box, Q-UI-2583), the text of `code`; the toggle that is a section's heading (`h2 > button.toggle`) wraps as a heading does and is not measured; the toggle of a script's row on an RPM version's page (`button.inline-toggle.named`), named by what a trigger watches, is measured and in `allowed` |
    | `row-offset` | A cell of any table's row, head and body (R-UI-172, R-UI-176), whose first text line has its middle more than 1 px off the middle of the row's name; a cell without text by each of its controls (an action cell, a check box's cell); a cell whose first control stands on a line of its own above its text by that control (a state's badge with the rule or a link under it, Q-CUR-157); a row that stands as a block on its first line (the name and the actions); a header that may wrap by the first line of its sort button's label (Q-UI-1666) | The second and later lines of a cell; a stacked row's later lines (each a fact with its column's name, `stacked-place`, `stacked-offset` and `label-apart` measure them); a control in a cell with text, which `off-line` measures against that text; the tables of a document (`.readme`) |
-   | `stacked-place` | In a data table that stands as blocks, a field that does not stand at the same place as the list's other fields (R-UI-174, Q-UI-1050): its column's name more than 1 px off the x where the list's names start, its value more than 1 px off the x where its values start, or two fields of a block on one line. Side by side, as many to a line as fit, "Format" stood beside "Project" in one block and beside "Class" in the next (T-25's renders, 2026-11-23). The name is measured by a span of its text with the box of its pseudo-element; the value by its first text or its first box without text of its own (a control, an icon, a meter's bar), in reading order. A row's check box (a cell of the box alone, native or `<quader-checkbox>`) that does not stand before the name on its first line ([Q-UI-2355](../spec/api-and-ui.md#q-ui-2355--a-rows-check-box-stands-at-its-cards-head-whichever-control-draws-it): it stood under the token's name in Tokens of the admin area) | A fact without a column's name (`stackLabel: false`, a download), which takes a line of its own across the block; the first line of a block; a table that stacks by its own rules |
+   | `stacked-place` | In a data table that stands as blocks, a field that does not stand at the same place as the list's other fields (R-UI-174, Q-UI-1050): its column's name more than 1 px off the x where the list's names start, its value more than 1 px off the x where its values start, or two fields of a block on one line. Side by side, as many to a line as fit, "Format" stood beside "Project" in one block and beside "Class" in the next. The name is measured by a span of its text with the box of its pseudo-element; the value by its first text or its first box without text of its own (a control, an icon, a meter's bar), in reading order. A row's check box (a cell of the box alone, native or `<quader-checkbox>`) that does not stand before the name on its first line ([Q-UI-2355](../spec/api-and-ui.md#q-ui-2355--a-rows-check-box-stands-at-its-cards-head-whichever-control-draws-it): it stood under the token's name in Tokens of the admin area) | A fact without a column's name (`stackLabel: false`, a download), which takes a line of its own across the block; the first line of a block; a table that stacks by its own rules |
    | `stacked-offset` | In a data table that stands as blocks, the facts side by side on one line of a block (`td[data-label]`, its column's name drawn before the value) whose names' middles are more than 1 px apart (Q-UI-762): an ended token's "Ended" with two lines centred against "Limit" and "Last used" stood a line above them. The name is drawn by CSS and has no box: for the measurement it is replaced by a span of the same text in its place (an inline box of a block cell, an item of a flex cell) and put back in the same task. A mark of no width beside the name, the first form, wrapped to a line of its own in a flex cell (a class with its icon) and reported a visibility level 2.5 px off a neighbour it did not share a line with (the full render run of 2026-11-19) | The first line of a block (the name and the actions, `row-offset`'s); a fact without a column's name; a table that stacks by its own rules; a value's own middle against its name's |
    | `label-apart` | In such a block, a fact whose value starts below its column's name, on a line of its own, though the value's first piece would fit beside the name (Q-UI-762, Q-UI-763): the overview's meter under its "Now", a CI issuer's one audience in a block of its own, an import's inline fold of messages. The first piece is measured: the first word of the value's first text, or its first box that does not break inside (an inline-block such as a link of a table, a picture, a control); the room is the block's width less the cell's padding and its name | A value whose first piece is wider than the room beside the name starts on the next line by right: a media type that does not break, a repository's long key as a link of its own box. A value meant to start on a line of its own has no other allowed form: give the cell a layout that keeps the name on the value's first line (`td.meter-cell`) |
    | `facts-apart` | In a list of facts laid out as a grid (`dl`), a term and its value side by side whose content boxes start more than 1 px apart (R-UI-175): the mirror status at 390 px in German put each value 8 px above its term, its two columns kept under the narrow lists' rule that sets a space above each term (2026-12-03) | A term above its value (one column); a list that centres its rows or aligns them by baseline; a list of facts not built as `dt` and `dd` in a grid (a flex row, a table) |
-   | `copy-apart` | A field's joined copy button (`quader-address-field`) and a snippet window's (`quader-code-window`) in one section that end on the same edge within 1 px, whose buttons' centres stand more than 1 px apart (R-UI-175): the ClamAV setup's lines centred their buttons 16 px inside the edge, its windows 21 px (2026-12-03); the window now has no end padding and a copy button 2 px narrower for its border | Fields and windows that end at different places; a copy button outside a field or a window (a table's, a fact's) |
+   | `copy-apart` | A field's joined copy button (`quader-address-field`) and a snippet window's (`quader-code-window`) in one section that end on the same edge within 1 px, whose buttons' centres stand more than 1 px apart (R-UI-175): the ClamAV setup's lines centred their buttons 16 px inside the edge, its windows 21 px; the window has no end padding and a copy button 2 px narrower for its border | Fields and windows that end at different places; a copy button outside a field or a window (a table's, a fact's) |
    | `facts-lines` | Lists of facts (`dl`, terms beside values) that are children of one element and stand one under the other whose values start more than 1 px apart (the owner's rule of 2026-11-29): the mirror status's groups, each as wide as its own longest term, put the values of Grenze at 163 px and the others at 187 px (2026-12-03). Built right, the lists are subgrids of one grid. Inside a `.fact-groups` the lists of its blocks count too: a signature report's "Herkunft" stood at 131 px, its signature's facts at 185 px (2026-12-04) | Lists in different elements (two panels, two cards) outside a `.fact-groups`; a list in a fold or a table row inside one (its own section: an image's platform opened in its row); lists side by side; a list whose terms stand above their values |
    | `name-over` | In such a block, a fact whose column's name runs into its value on the line they share (R-UI-174): the name ends more than 1 px right of where the value starts. A stacked row's name in a number's cell (`td.num`, nowrap) inherited `nowrap` and ran over its figure at 390 px (a place's usage, 2026-11-26). The name is measured by the span of `stacked-offset`, which takes the name's `white-space` as well as its box | A value that starts on a line of its own under its name (`label-apart`'s) |
    | `joined` | The button joined to a field (`quader-address-field`: an address or a one-line command with its copy button) whose top or bottom is more than 1 px off the input's (R-UI-175): the line rule's margins on the joined button made it 48 px beside a field of 32 in an opened row | A button joined to a field by other markup than the address field's |
@@ -779,7 +776,7 @@ server it finds running keeps its own watch). Then Playwright with
    | `switch-apart` | The switches (`[role="switch"]`) of one column of a table, in its own rows, whose tracks start, or whose boxes (the track's parent) are wide, more than 1 px apart: a switch before a word of its own width in a column aligned to its end (Upstream registries, the owner on 2026-12-03), a spinner after the track while it saves | A column with one switch; a switch hidden or in a nested table |
    | `column-lines` | Two data tables shown as tables, in the page or in one overlay, whose headers read the same in their first n ≥ 2 columns (their words without icons) and whose shared columns but the first, or the column after them, do not start at the same x within 1 px (R-UI-277): a table per role on the System page, each laid out by its own values (the owner, 2026-11-29), or a role's table beside a scanner kind's. Two such tables that do not name one `group` are found whatever their widths: tables of no group line up only while their values happen to be equally wide | The first column, which starts where its table does (an indented section's table starts further right); a table that stands as blocks, or in a block of a stacked list; tables whose headers differ in their first two columns; a table marked `data-lines-own`, and one marked `data-lines-columns` beside a table of other columns (its group's shared lines did not fit) |
    | `column-side` | In a table that stands as a table, a column whose header stands at one side (its `text-align`: a figure's `th.num` and a `th.end` at the end, the rest at the start) and a value of it that stands at the other: its content (text, controls, boxes without text, a box drawn without words such as a meter's bar, an inline box that keeps its width such as a switch) touches that side of its content box within 1 px and not this one (R-UI-172, [Q-UI-2155](../spec/api-and-ui.md#q-ui-2155--the-render-check-column-side-compares-a-headers-declared-side-with-where-its-values-stand)). The finding names the table by its caption and the column by its header: the trash can's sizes at the start under **Size** | A value as wide as its column, or centred (no side); a column whose header shows no word (an action's, a check box's) or is centred; a table that stands as blocks; a row with a cell across columns |
-   | `cramped` | In a table that stands as a table, a short text (at most 40 characters, a `.secondary` line left out: a summary, a count with its unit) in two or more lines while the other columns have together the room its one line needs and no row uses it: a column wider than its widest content in every row, its head included, which only a set width makes (W-5's grade "3 findings ·" / "0 fixable" at 1,024 px beside such a column; [Q-UI-1060](../spec/api-and-ui.md#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets-blind-spots-and-what-stays-to-the-eye)). The one-line width is measured with the cell set on one line, undone in the same task | A text longer than 40 characters (a name, a sentence, which wrap as prose); room a column leaves that a row of another table of its group (R-UI-277) uses; lines a cell keeps when it is set on one line (a mark laid out under a time, the sessions' "This session"); a short value in a column that also holds a long value that wraps (an owner's path: the short ones wrap at the column's width as the long ones do); room in a column that has a wrapped text of its own; the room a column of relative times or of stamps keeps for the widest one (Q-UI-1069, Q-UI-2145); a table that stands as blocks, and a row with a cell across columns |
+   | `cramped` | In a table that stands as a table, a short text (at most 40 characters, a `.secondary` line left out: a summary, a count with its unit) in two or more lines while the other columns have together the room its one line needs and no row uses it: a column wider than its widest content in every row, its head included, which only a set width makes (a grade "3 findings ·" / "0 fixable" at 1,024 px beside such a column; [Q-UI-1060](../spec/api-and-ui.md#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets-blind-spots-and-what-stays-to-the-eye)). The one-line width is measured with the cell set on one line, undone in the same task | A text longer than 40 characters (a name, a sentence, which wrap as prose); room a column leaves that a row of another table of its group (R-UI-277) uses; lines a cell keeps when it is set on one line (a mark laid out under a time, the sessions' "This session"); a short value in a column that also holds a long value that wraps (an owner's path: the short ones wrap at the column's width as the long ones do); room in a column that has a wrapped text of its own; the room a column of relative times or of stamps keeps for the widest one (Q-UI-1069, Q-UI-2145); a table that stands as blocks, and a row with a cell across columns |
    | `empty-cell` | A cell of a table with a head (`table.data`) that shows nothing (R-UI-146, Q-UI-561): a cell without a value is the dash, heard as "None"; empty, it reads as not loaded. The start page's **Your role** was empty for an administrator who is a member of no project (2026-11-23) | The cell of a column whose header is for assistive technology only (an action, a check box, a download), which a row without that action leaves empty; `td.actions`; a cell across the row (an opened row's region); a table without a head |
    | `heading-broken` | A heading (`h1` to `h6`, `role="heading"`) broken between two letters or digits of a word (R-UI-171, [Q-UI-1091](../spec/api-and-ui.md#q-ui-1091--a-long-german-word-carries-soft-hyphens-at-the-joints-of-its-compound-and-a-heading-never-breaks-inside-a-word)): the German heading of the authentication settings read "Authentifizierungseinstellung" / "en" at 390 px. Measured letter by letter in each heading of two lines or more, by each letter's last box (Chromium gives the first letter after a soft hyphen a second box, the hyphen's, on the line above) | A break after a hyphen or at a soft hyphen, where the browser draws the hyphen; a name (`translate="no"`) or `code` longer than 16 characters, a token that breaks where it must (Q-UI-425); a text that is not a heading (`broken` measures a cell's and a fact's short words) |
    | `stacked-fits` | In the window's first height, light scheme, `stackedFits`: a data table that stands as blocks although its columns at their least widths fit its region (measured as the table measures itself, Q-UI-680, in the window a person has: in the grown window a long list taken out of its blocks loses the panel's scrollbar it has for the person); also one whose stacked rows stand elsewhere (`stacked-elsewhere`, its frame hidden, the upstream registries' cards, Q-UI-2271) | Raw tables that stack by their own rules; a table of a group that stands as blocks with a fellow whose columns do not fit (a group stacks together, R-UI-277) |
@@ -798,7 +795,7 @@ server it finds running keeps its own watch). Then Playwright with
    | `toggle-moved` | With `UI_RENDERS_HOLD_FOLDS=1` alone: every press on a control with `aria-expanded` whose `aria-controls` names a region ([Q-UI-51540](../spec/api-and-ui.md#q-ui-51540--the-walk-of-a-debian-versions-maintainer-scripts-opens-each-script-once-the-screen-stands-still)). Once the fold has ended the control lies where it was pressed, the page's scroll counted. Fix the layout: a line that keeps its height and its top edge (`align-items: start`). It names a fold in a dialog or in a mark's card, which are placed again as they grow, a section whose tables share their column lines once it is open (R-UI-277), and a file's **Signatures**, whose answer adds a line to the fact above | A label that grows (one edge moves); a control its own press takes away; a toggle whose fold the walk did not wait for before its next press; a toggle that stands after the region it opens (**Show more** under a cut description, R-UI-275) |
    | `load-moved` | An animation or a transition that changes a size or a place in the flow (a width, a height, a margin, a padding, an inset, a grid's tracks, a gap, a font size, a border's width) and starts before the first act in a document (a press, a key, a click, an input, a resize of the window), at every load of a screen and of its walk (`watchPresses` of [presses.ts](../../web/e2e/renders/presses.ts), [Q-UI-8321](../spec/api-and-ui.md#q-ui-8321--a-load-that-animates-a-size-or-a-place-fails-its-screen-and-a-walk-needs-no-wait-for-it)). Fix the product: what comes with a page is drawn in its state, and a fold carries `still` until the viewer's first act on it ([ui-style-guide.md](ui-style-guide.md#opening-and-closing)) | A `transform`, paint, an endless animation, one of no length; a native `<details>`, for whose animation the engines send no event; a load that moves something without an animation ([H-4701](../spec/api-and-ui.md#h-4701--a-load-that-moves-a-walks-target-without-an-animation-is-judged-only-when-the-pass-asks-for-it)) |
    | `picture` | In every picture, light and dark, `settlePictures` of [settle.ts](../../web/e2e/renders/settle.ts) before anything is measured: every `<img>` the page shows is told to load at once, also one below the window that loads lazily, and is waited for until it is decoded, at most 10 s. One that failed or did not come is named by its address: the screenshot of a documentation page had been missing in some passes (2026-12-30) | A picture that is not shown (the other scheme's), which is not loaded; one the app replaced after its error |
-   | `overlay-out` | Measured in the window a person has (the window does not grow while an overlay holds content, above). A box over the page (a pane of the overlay container: a dialog, a drawer, a menu, a tooltip; a box placed `fixed`; a list in the top layer, `:popover-open`) that holds a text or a unit and reaches more than 1 px past the window's edge; inside a pane or a dialog, the outermost element that reaches more than 1 px past the pane's sides, and past its top or bottom unless it is placed over the page itself (R-UI-173, [Q-UI-1170](../spec/api-and-ui.md#q-ui-1170--the-render-checks-see-overlays-and-clipping-as-a-person-does-correcting-q-ui-1060)): W-12's person-search list, 24 rem wide in a drawer of 21 rem (2026-11-18); a row's menu hung past a phone's window. A pane of a detail card or of a client's commands nearer than 16 px to a side of the window, its gutter ([Q-UI-2192](../spec/api-and-ui.md#q-ui-2192--an-overlay-hung-from-a-control-keeps-16-px-from-each-edge-of-the-window-whatever-the-cdks-push-does)): a Maven build's card of 358 px stood at 0 px at 390 px | What a region of the pane scrolls or cuts (that region's `sideways`, `inner-scroll`, `cut`), unless the element is placed over the page, which no region cuts; a list placed over the page that hangs below a dialog's last field past the dialog's bottom, as a list opens; an overlay over a control of the page (overlap is the design of an overlay, and stays to the eye), except a details card over its own button (`card-over-mark`); a box placed `absolute` outside a pane (a skip link) |
+   | `overlay-out` | Measured in the window a person has (the window does not grow while an overlay holds content, above). A box over the page (a pane of the overlay container: a dialog, a drawer, a menu, a tooltip; a box placed `fixed`; a list in the top layer, `:popover-open`) that holds a text or a unit and reaches more than 1 px past the window's edge; inside a pane or a dialog, the outermost element that reaches more than 1 px past the pane's sides, and past its top or bottom unless it is placed over the page itself (R-UI-173, [Q-UI-1170](../spec/api-and-ui.md#q-ui-1170--the-render-checks-see-overlays-and-clipping-as-a-person-does-correcting-q-ui-1060)): a person-search list, 24 rem wide in a drawer of 21 rem; a row's menu hung past a phone's window. A pane of a detail card or of a client's commands nearer than 16 px to a side of the window, its gutter ([Q-UI-2192](../spec/api-and-ui.md#q-ui-2192--an-overlay-hung-from-a-control-keeps-16-px-from-each-edge-of-the-window-whatever-the-cdks-push-does)): a Maven build's card of 358 px stood at 0 px at 390 px | What a region of the pane scrolls or cuts (that region's `sideways`, `inner-scroll`, `cut`), unless the element is placed over the page, which no region cuts; a list placed over the page that hangs below a dialog's last field past the dialog's bottom, as a list opens; an overlay over a control of the page (overlap is the design of an overlay, and stays to the eye), except a details card over its own button (`card-over-mark`); a box placed `absolute` outside a pane (a skip link) |
    | `card-over-mark` | An open details card (`quaderDetailPopover`) that covers its button, the one whose `aria-controls` names it, by more than 1 px both ways where a side of the button has the card's width, 4 px and the gutter of 16 px (R-UI-256, [Q-UI-158580](../spec/api-and-ui.md#q-ui-158580--a-details-card-too-tall-for-under-and-above-stands-beside-its-button)) | A card over its button where no side has that width, as in a phone's window |
    | `cut` | A line of a text that reaches more than 1 px past the box of its nearest ancestor that cuts sideways: an `overflow-x` of `hidden` or `clip` (its padding box) or a `clip-path: inset(…)` (the inset of its border box) (R-UI-173, Q-UI-1170): "ov 18, 2026", a part of a line of facts (`.dot-separated`) that wrapped inside itself and started its second line under the clip that hides each line's first dot (2026-11-19). The text's nearest box that cuts, scrolls or is placed out of the flow decides | A text cut with an ellipsis (`clipped`'s); a text in a region that scrolls (`sideways`); a line above or below the box (a closed section, a height cut on purpose); text for assistive technology only; an icon's glyph; a text inside a box placed `absolute` or `fixed`, which an ancestor's clip need not hold |
    | `separator-start` | A separator drawn before the thing it separates (the middle dot of `.dot-before` and of a part of `.dot-separated`, _controls.scss) that stands at the start of a line: the text before it in its line's box ends on an earlier line, or nothing stands before it (R-UI-171, Q-UI-1170): "repositories" / "· found 1 hour ago" on the page Malware (2026-11-23). The pseudo-element has no box: it is replaced for the measurement by a span of its text with its box's properties, put back in the same task | A dot the clip of `.dot-separated` hides (each line's first). Any other separator ends its item (`:not(:last-child)::after`, a breadcrumb's slash, a folder's path) and never starts a line; the lint rule of [separator-rule.mjs](../../web/scripts/separator-rule.mjs) refuses a separator drawn by CSS in any third way, so the check's list is complete |
@@ -822,11 +819,10 @@ server it finds running keeps its own watch). Then Playwright with
    line rule without a stack, [Q-UI-725](../spec/api-and-ui.md#q-ui-725--the-guard-without-a-stack-renders-the-shared-patterns-with-the-global-stylesheet-and-a-lint-rule-refuses-the-off-line-declarations)).
    A new check, or a change of one, gets a fixture that fails without it. `make ui-renders` runs them before the screens.
 
-   **What the checks leave to the eye, on purpose** (the readings of 2026-11-23 and 2026-11-25;
+   **What the checks leave to the eye, on purpose** (
    [Q-UI-1060](../spec/api-and-ui.md#q-ui-1060--what-a-layout-check-can-hold-of-the-render-sets-blind-spots-and-what-stays-to-the-eye),
    corrected by [Q-UI-1170](../spec/api-and-ui.md#q-ui-1170--the-render-checks-see-overlays-and-clipping-as-a-person-does-correcting-q-ui-1060)).
-   A check is added when a defect of its shape is seen, with the fixture of that defect; each shape the record of 2026-11-12 to
-   2026-11-25 showed has one now: an overlay past the window or its content past the overlay (`overlay-out`), a text cut at the
+   A check is added when a defect of its shape is seen, with the fixture of that defect; these shapes have one: an overlay past the window or its content past the overlay (`overlay-out`), a text cut at the
    start of a wrapped line (`cut`, "ov 18, 2026"), a separator at a line's start (`separator-start`; a separator drawn by CSS is
    measured through a span in its place, as a stacked cell's column name is). What stays to the eye:
    - **An offset of 1 px or less** passes: the threshold is R-UI-175's ("within 1 px"), which the fixtures hold from both sides
@@ -943,8 +939,7 @@ the budget only in place of another.
 The lander's gate ([hack/lander](../../hack/lander/README.md#the-gate)) renders before the push the screens a landing shows, not every
 screen: `make lander-gate` without `GREP` derives them from the change, with
 [render-selection.mjs](../../web/scripts/render-selection.mjs), and renders them in English and German; an explicit `GREP` still wins.
-A grep chosen by hand missed screens twice: the claim tester's mock of the render harness lacked `claimGroups` (CI run 48408451589,
-the screen `failure-ci-claim-tester`), and a landing left the docs shots `remote-downloads` and `explain-access` stale (run 48451818771).
+A grep chosen by hand misses screens: a mock of the render harness that lacks a member fails another screen, and a docs shot goes stale.
 
 ```shell
 node web/scripts/render-selection.mjs                       # the change from origin/main to the working tree: a line per reason
@@ -1034,8 +1029,8 @@ languages, 982 and 509 pairs of 704 screens, would take about 180 minutes.
 
 | Landing | Changed files | The widest reason reaches | Renders, pairs in English and German | Docs shots checked, minutes | Minutes in the budget, whole and cut | Derived in |
 |---|---|---|---|---|---|---|
-| `52d5c0b11..9334800105`, red run 48408451589 | 96 | 684 of 704 screens (`problem-messages-ci.ts`) | 132 and 44, with `failure-ci-claim-tester` in both | 60, 7 | 169, cut to 20 | 2.3 s |
-| `d36f74197..de8625c42`, red run 48451818771 | 185 | 704 (`signatures.ts` of the seed) | 116 and 60, with `explain`, `repository-npm-remote-downloads`, `cleanup-tab-npm` | 60, 7 | 173, cut to 20 | 4.9 s |
+| `52d5c0b11..9334800105` | 96 | 684 of 704 screens (`problem-messages-ci.ts`) | 132 and 44, with `failure-ci-claim-tester` in both | 60, 7 | 169, cut to 20 | 2.3 s |
+| `d36f74197..de8625c42` | 185 | 704 (`signatures.ts` of the seed) | 116 and 60, with `explain`, `repository-npm-remote-downloads`, `cleanup-tab-npm` | 60, 7 | 173, cut to 20 | 4.9 s |
 | `80adbeac5` alone, a fix of the install command | 8 | 188 (`version-command.ts`, every version's page) | 70 and 52 | 5, 1 | 58, cut to 20 | 1.5 s |
 | `85c51c9ff` alone, a registry's cache | 37 | 687 (`problem-messages.ts`) | 138 and 38 | 60, 7 | 170, cut to 20 | 2.0 s |
 | `107ccdd43..64564ea94`, whose screen `malware-marks-file` an earlier selection left out | 251 | 1,237 of 1,237 (the seed's `malware.ts`); 889 (`malware-mark.ts`) | 173 and 47, all 28 near screens (54 pairs) among them, `malware-marks-file` in both | 106, 12 | 306, cut to 20 | 2.8 s |
@@ -1047,9 +1042,9 @@ still stale there, `remote-downloads` and `explain-access`.
 
 **Not seen.** What only the server or the seed puts on a screen is not followed: a problem code in a server's answer, a seeded row, a
 class put together from strings at run time. A table of the server's problem messages therefore reaches every screen whose page can
-show an error (about 690), and is cut. A docs shot that depends on the time of day is no change at all: `cleanup-tab` failed in run
-48451818771 because its schedule's next run read "Today 02:30" before 02:30 UTC, two masked words where the committed shot, taken later
-in the day, has one (a date); no selection finds that, a mask of `ariaOf` in [docs-shots.ts](../../web/e2e/renders/docs-shots.ts) does.
+show an error (about 690), and is cut. A docs shot that depends on the time of day is no change at all: a schedule's next run
+reads "Today 02:30" before 02:30 UTC, two masked words, and a date later in the day, one word. No selection finds that, a mask of `ariaOf` in
+[docs-shots.ts](../../web/e2e/renders/docs-shots.ts) does.
 
 Held by [render-selection.test.mjs](../../web/scripts/render-selection.test.mjs) (`make web-test`, about 0.4 s, an app of a few
 kilobytes in memory): the reach of each kind of change above, the near screens, the budget's order and cut, the greps and the diff's lines.
@@ -1202,7 +1197,7 @@ defaults it is given); the Bastion's page of a refusal and the page of a failed 
 
 ## The Bastion's application
 
-W-35's P9 (2026-11-26): the Bastion's read-only web interface for anonymous visitors is a second project of this workspace,
+The Bastion's read-only web interface for anonymous visitors is a second project of this workspace,
 `bastion-gui` (root `src/bastion`), built from the main installation's views ([api-and-ui.md](../spec/api-and-ui.md) R-UI-227 to R-UI-230,
 [bastion.md](../spec/bastion.md) R-BAS-116 to R-BAS-120). The Go side that serves it is [internal/bastion/gui](../../internal/bastion/gui/gui.go)
 ([bastion.md](bastion.md#the-web-interface)).
@@ -1232,7 +1227,7 @@ applications into the one pair of translation files (Q-UI-1441).
 ### The profile's Bastion
 
 The UI development profile runs a Bastion of its own beside an instance's quader (`make ui-dev-bastion`,
-[bastion.sh](../../deploy/ui-dev/bastion.sh); W-35's P9b): one replica of the role `bastion`, its web interface and its documentation
+[bastion.sh](../../deploy/ui-dev/bastion.sh)): one replica of the role `bastion`, its web interface and its documentation
 switched on, serving the instance's public catalogue at `https://localhost:19091/ui/` in instance 1 and `19091 + (n - 1) * 100` in
 instance n (its operations listener one port above). Instance 1 is the main checkout's; a worktree's builder runs the Bastion of the
 instance its checkout claims. What one start does:
@@ -1264,7 +1259,7 @@ until the Bastion has mirrored a builder's run after the seed (`awaitBastionCata
 (`bastion-*`, the kind `anonymous`, in the German pass too, at the Bastion's origin), so the parts of `make ui-renders SHARD=i/n` hold them
 ([Q-UI-1444](../spec/api-and-ui.md#q-ui-1444--the-bastions-pages-are-rendered-against-the-profiles-bastion-in-every-part-of-the-renders)).
 
-**What a search engine reads** (W-35's P10, [api-and-ui.md](../spec/api-and-ui.md) R-UI-231, [bastion.md](../spec/bastion.md) R-BAS-121).
+**What a search engine reads** ([api-and-ui.md](../spec/api-and-ui.md) R-UI-231, [bastion.md](../spec/bastion.md) R-BAS-121).
 `index.html` holds two slots the Bastion's Go handler fills, `<!--QUADER_HEAD-->` after the charset and `<!--QUADER_PAGE-->` in the root
 element after the spinner, and no `<title>` of its own; keep both where they are. The routes of a project's list, a package, a version and
 the versions take their titles from the address (`packagesTitle` and its neighbours in `app.routes.ts`), in the words of the server's head
@@ -1282,7 +1277,7 @@ fails `make web-embed` with the module's name.
 ## The shared asset store
 
 A rolling upgrade runs two releases side by side, and the edge spreads one page's requests over both: the `index.html` of one
-release names `main-<hash>.js`, `polyfills-<hash>.js` and `chunk-<hash>.js`, which the other release's build does not have (F-58,
+release names `main-<hash>.js`, `polyfills-<hash>.js` and `chunk-<hash>.js`, which the other release's build does not have (
 R-HA-020). Every replica that serves the UI therefore publishes the hashed files of its build to a store that every replica reads,
 and serves a hashed file its own build lacks from there ([Q-HA-120](../spec/ha-and-helm.md#q-ha-120--how-a-replica-serves-a-hashed-ui-file-of-the-other-release)
 to [Q-HA-125](../spec/ha-and-helm.md#q-ha-125--the-rolling-upgrade-from-a-release-without-the-store-stays-strict)).
@@ -1378,7 +1373,7 @@ offers controls ([Q-UI-78](../spec/api-and-ui.md#q-ui-78--the-repository-setting
 
 | Schema | Control |
 |---|---|
-| `type: object` with `properties` | a group (`role="group"`) under a heading of `title` or the member name, the description below it, its members inside, without a frame ([Q-UI-78](../spec/api-and-ui.md#q-ui-78--the-repository-settings-form-renders-the-subset-of-json-schema-the-formats-use), amended). The heading is one level below the one the part stands under, `headingLevel` of the component: 3 on the settings page, 4 in the creation form, one more per enclosing object; it has the type of the page's other group headings (`:host-context(.advanced-settings)` in the creation form). Left out when no member applies to the class |
+| `type: object` with `properties` | a group (`role="group"`) under a heading of `title` or the member name, the description below it, its members inside, without a frame ([Q-UI-78](../spec/api-and-ui.md#q-ui-78--the-repository-settings-form-renders-the-subset-of-json-schema-the-formats-use)). The heading is one level below the one the part stands under, `headingLevel` of the component: 3 on the settings page, 4 in the creation form, one more per enclosing object; it has the type of the page's other group headings (`:host-context(.advanced-settings)` in the creation form). Left out when no member applies to the class |
 | `type: boolean` | a checkbox showing the value in effect (stored, else `default`); "Default: on" or "Default: off" |
 | `enum` (any type) | a select of the values, each shown by its label in `x-quader-enum-titles` (else as written); the default is selected while the member is absent; **Automatic** as a first option when there is no default |
 | `type: string` | a text field, empty while absent; `format: uri` makes it a URL field; `maxLength` above 1 KiB makes it a textarea (a pasted key block). Durations and byte sizes (`30s`, `10MiB`) are strings with a pattern: the field takes the text, the server checks the pattern |
@@ -1395,7 +1390,7 @@ offers controls ([Q-UI-78](../spec/api-and-ui.md#q-ui-78--the-repository-setting
 - *A default is not written* ([Q-UI-80](../spec/api-and-ui.md#q-ui-80--a-setting-equal-to-its-default-is-not-written)). `settingsOf` leaves out a setting equal to its default, an
   object left empty by that, and the member when nothing is left; a `required` member and a member the schema does not know stay. Both sides of the
   edit form's merge patch are pruned the same way, so a stored explicit default is no change, and a value set back to its default sends `null`.
-- *Texts* ([Q-UI-79](../spec/api-and-ui.md#q-ui-79--the-labels-and-descriptions-of-the-settings-form-are-the-schemas), amended; [R-UI-088](../spec/api-and-ui.md#r-ui-088--a-title-and-a-heading-name-one-thing)). Labels, descriptions and value labels are the schema's
+- *Texts* ([Q-UI-79](../spec/api-and-ui.md#q-ui-79--the-labels-and-descriptions-of-the-settings-form-are-the-schemas); [R-UI-088](../spec/api-and-ui.md#r-ui-088--a-title-and-a-heading-name-one-thing)). Labels, descriptions and value labels are the schema's
   texts in the reader's language: `settingNodes` takes each from its unit in `settingTexts()`, whose English is the schema's
   ([formats.md](formats.md#the-texts-in-both-languages)); a member no format's schema has (a test's) shows the schema's text, else its key. A
   description says in one or two sentences of plain words what the setting does and when to change it; the specification's wording is in the
@@ -1425,7 +1420,7 @@ What the schema cannot express is three components and the Debian additions to s
 
 | File | Responsibility |
 |---|---|
-| [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts) | `<quader-repository-signing-keys [key] [canManage] [format]>`, the panel of every format that declares keys (R-UI-290, [repokeys.md](repokeys.md)), shown when the catalog's `signingKeys` is set and the repository is local or virtual (`keysFormat` of the detail page): the key table (each key named by its creation time, its fingerprint behind its `<quader-hash-details>`, state as word and badge, type, origin, times, the public certificate in a `details`), the banners for a repository without a primary key and for withheld keys, the overlap note in the words of the rotation the list answers (`co-sign` or `announce`, with how long the next key has been announced), the key file's address `signing-key.asc` below the protocol path with a copy button (Q-UI-2300), **Generate a next key**, **Import a key** (secret key textarea, passphrase `type="password"`, both cleared after any answer), and the menu of a next key's row (**Promote**, **Remove**) or a withheld key's (**Reinstate**, **Confirm retirement**), named **Actions for the key created** its date (R-UI-163); the dialogs name the key by that date too. Promote, remove and confirm-retirement go through `Confirm`. The list is read again after every call. `keyErrorText` words the refusals (`deb_key_in_use`, `deb_key_unsupported`, `deb_key_state`, `deb_no_next_key`); other codes use the shared error notice |
+| [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts) | `<quader-repository-signing-keys [key] [canManage] [format]>`, the panel of every format that declares keys (R-UI-290, [repokeys.md](repokeys.md)), shown when the catalog's `signingKeys` is set and the repository is local or virtual (`keysFormat` of the detail page): the key table (each key named by its creation time, its fingerprint behind its `<quader-hash-details>`, state as word and badge, type, origin, times, the public certificate in a `details`), the banners for a repository without a primary key and for withheld keys, the overlap note in the words of the rotation the list answers (`co-sign` or `announce`, with how long the next key has been announced), the key file's address `signing-key.asc` below the protocol path with a copy button (Q-UI-2300), **Generate a next key**, **Import a key** (secret key textarea, passphrase `type="password"`, both cleared after any answer), and the menu of a next key's row (**Promote**, **Remove**) or a withheld key's (**Reinstate**, **Confirm retirement**), named **Actions for the key created** its date (R-UI-163); the dialogs name the key by that date too. Promote, remove and confirm-retirement go through `Confirm`. The list is read again after every call. `keyErrorText` words the refusals (`signing_key_known`, `signing_key_unsupported`, `signing_key_state`); other codes use the shared error notice |
 | [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) | `<quader-repository-index-state [key] [format] [intervalMs]>`, the units of the section **Indexes** (R-UI-291, [index-builds.md](index-builds.md)), shown where `GET …/index` answers (`indexRead` of the detail page, Q-REPO-682): one row per unit named in the format's words (`unitWords`; Debian's suites, the unnamed root "Top level"), state as word, icon and badge, change number, published number with "behind by n", generation, the time it was published, the count of the keys that signed it with their fingerprints behind its button, for Debian the release the suite's codename names with `runtimeVerdict`'s words (Q-UI-1850, Q-UI-2319), `failureReasonText` for a failed build, a read every 3 s while a unit is `pending`; its client is [index-state-api.ts](../../web/src/app/api/index-state-api.ts) with [fakes-index-state.ts](../../web/src/app/api/testing/fakes-index-state.ts) |
 | [repository-upstream-index.ts](../../web/src/app/features/repositories/repository-upstream-index.ts) | `<quader-repository-upstream-index [key] [format]>`, the section **Indexes** of a remote whose format has words for it (`upstreamWords`): a Debian remote's suites (Q-DEB-30090), an RPM remote's folders with revision, last change and a refused update, its reason by the code (`refusalText`), its keys behind the button, the server's sentence under **Technical details** (Q-UI-28100); read again every 30 s |
 | [repository-index-rebuild.ts](../../web/src/app/features/repositories/repository-index-rebuild.ts) | `<quader-index-rebuild [key] [source] [reindex]>`, **Rebuild all indexes** of every format but npm and NuGet, in **Indexes** where `GET …/reindex` answered (Q-UI-2407): what it builds from by the class (`rebuildText`), the question, `POST …/reindex`, the newest build in place from the page's read (progress while it runs; its state and time after), a `409 reindex_running` followed |
@@ -1537,7 +1532,7 @@ order:
 ### The Mirror status panel
 
 [mirror-status.ts](../../web/src/app/features/repositories/mirror-status.ts) (`quader-mirror-status`) is the top of the Mirror tab of a remote repository that is stored in mode `mirror`
-(R-UI-021, R-REPO-056; Q-UI-104, Q-UI-105, Q-UI-119 to Q-UI-121). The tab content is a `matTabContent` template, so the panel exists, and polls, only while the tab is open.
+(R-UI-021, R-REPO-056; Q-UI-104, Q-UI-105, Q-UI-119 to Q-UI-121). The tab content is a `quaderTabContent` template, so the panel exists, and polls, only while the tab is open.
 
 - *Reading.* `RepositoriesApi.mirrorStatus` (`GET …/mirror`). `mirrorActive(state)` (`running`, `waiting`) keeps a `setTimeout` loop at `intervalMs` (`MIRROR_POLL_INTERVAL_MS`, 5 s, the value of the jobs screen);
   `DestroyRef` and every new load end the old loop. The `refresh` input is a counter the parent bumps when the document changed (a save, a pause); the panel reads again at once.
@@ -1624,7 +1619,7 @@ Files by purpose: [clients.ts](../../web/src/app/features/setup/clients.ts) (the
 ## The views of the package screens (R-UI-223)
 
 The reading parts of the package screens are views: components below [web/src/app/views/](../../web/src/app/views/) that a second
-application composes without a session and without acts (the Bastion's web interface, W-35, the owner's g3 of 2026-11-26). A page of the
+application composes without a session and without acts (the Bastion's web interface). A page of the
 main installation composes a view and adds what only the main installation has. Decisions:
 [Q-UI-1400](../spec/api-and-ui.md#q-ui-1400--the-views-are-one-directory-below-which-a-new-formats-view-falls-by-its-place) to
 [Q-UI-1406](../spec/api-and-ui.md#q-ui-1406--the-view-of-a-list-of-packages-is-its-table-the-filters-the-saved-views-and-the-recent-packages-are-the-pages).
@@ -1653,7 +1648,7 @@ a licence file) and of a receipt attestation are reads too (`iconUrl`, `licenseU
 views still use injectables of `core/` the application binds itself: `FormatCatalog` (the formats' names, `core/format-names.ts`),
 `SystemClients` (whether `upstream/clamav` serves clients, `core/system-clients.ts`), `DisclosureMemory` (an opened **Details**,
 `core/disclosure-memory.ts`, behind `<quader-disclosure>`), and the error notice's words of a limit's refusal; that the second
-application's bundle holds no session and no write is the import-graph check of its build (W-35 P9).
+application's bundle holds no session and no write is the import-graph check of its build.
 
 **Acts.** A view never acts. A version's page ([package-version.ts](../../web/src/app/features/packages/package-version.ts)) projects the
 menu of the deprecation and the yank into the view's head (`<ng-container versionActs>`) and its refusal above the tabs
@@ -1689,7 +1684,7 @@ format. Everything offered comes from `GET /api/v1/formats`: a format with `clie
 
 | Route or place | Component | Services | Notes |
 |---|---|---|---|
-| `/projects/:project/repositories/:key/setup` (`?client=&bastion=&address=`) | [client-setup](../../web/src/app/features/setup/client-setup.ts) | `RepositoriesApi`, `ClientSetupReads`, `GuidesApi`, `TokensApi`, `ServerAddress`, `SessionStore` | The design the owner chose, variant A of W-27 (Q-UI-800). The header with the context (`.context`: the repository, the format and the class as the badges `.format-badge` and `.class-badge` of the repository's header), the address and, projected as `art`, `<quader-setup-flow-art>`; one select **Client** where the format has several (`pickClient` writes `?client=`) and beside it, in `.client-choice`, the select **Install from** while the repository is distributed through a Bastion (`pickTarget` writes `?bastion=&address=`, [Set up client for a Bastion](#set-up-client-for-a-bastion)); the framed row `.credential` with the key, **Token**, **Create a token** (`btn-confirm`, `createToken`, R-UI-122) and, inside it, the inline `<quader-disclosure class="more-options">` with **Token in the snippets** (`mode`: `env` or `paste`); the steps `section.step` in `.steps` (the rail) Configure, Install and, for who may publish (`offerPublish`), Publish, each a list of `<quader-setup-snippet>`, a second way inside `<quader-disclosure class="second-way">`; then `section.explanation`, the heading **Guide** and `<quader-guide-view>` with the repository's guide, none for a Bastion. The host sets `--quader-art-accent` to the format's accent (`formatAccent`) |
+| `/projects/:project/repositories/:key/setup` (`?client=&bastion=&address=`) | [client-setup](../../web/src/app/features/setup/client-setup.ts) | `RepositoriesApi`, `ClientSetupReads`, `GuidesApi`, `TokensApi`, `ServerAddress`, `SessionStore` | The design the owner chose (Q-UI-800). The header with the context (`.context`: the repository, the format and the class as the badges `.format-badge` and `.class-badge` of the repository's header), the address and, projected as `art`, `<quader-setup-flow-art>`; one select **Client** where the format has several (`pickClient` writes `?client=`) and beside it, in `.client-choice`, the select **Install from** while the repository is distributed through a Bastion (`pickTarget` writes `?bastion=&address=`, [Set up client for a Bastion](#set-up-client-for-a-bastion)); the framed row `.credential` with the key, **Token**, **Create a token** (`btn-confirm`, `createToken`, R-UI-122) and, inside it, the inline `<quader-disclosure class="more-options">` with **Token in the snippets** (`mode`: `env` or `paste`); the steps `section.step` in `.steps` (the rail) Configure, Install and, for who may publish (`offerPublish`), Publish, each a list of `<quader-setup-snippet>`, a second way inside `<quader-disclosure class="second-way">`; then `section.explanation`, the heading **Guide** and `<quader-guide-view>` with the repository's guide, none for a Bastion. The host sets `--quader-art-accent` to the format's accent (`formatAccent`) |
 | `/guides/:format/:class` | the same component | `RepositoriesApi`, `GuidesApi` | The guide of a class (R-UI-124): no repository, so no setup request, no token and no More options; the snippets are the guide's (`Guide.snippets`) |
 | `/guides` | [guides-home](../../web/src/app/features/guides/guides-home.ts) | `RepositoriesApi` | The formats with clients as `<quader-format-tiles>`, each to `/guides/<format>`; the grid takes the page's width (Q-UI-488) |
 | `/guides/:format` | [guide-format](../../web/src/app/features/guides/guide-format.ts) | `RepositoriesApi` | The readable, enabled repositories of the format (`listAll`), virtual first, as a repository list built from its parts (Q-UI-430): the `.icon-name` cell with the format's icon, the key and the description, `<quader-project-link>`, the visibility, the class with its icon (`classIcon` of [repository-class.ts](../../web/src/app/features/repositories/repository-class.ts), the one place that names a class and shows a repository of a system-only format as **System**, `shownClass`, Q-UI-1203) and the row action `row-setup` (Q-UI-487); below, one link per class to `/guides/<format>/<class>` |
@@ -2064,55 +2059,53 @@ which waited for the catalog without a load); after them none is `EMPTY`, and th
 static page, a form of a new object, the manual, the projects the session read before). The screens with a walk (about 170) are left out:
 most open a screen measured here in another state, and their loads are the same components'; the walk `loading-states` pictures the
 loads of the tab Upstream, a dialog and a repository's page. The result is
-[R-UI-217's inventory](#the-inventory-of-2026-11-25).
+[R-UI-217's inventory](#the-loads-screen-by-screen).
 
-### The inventory of 2026-11-25
+### The loads, screen by screen
 
-Found by reading every template and component that reads the server (a `resource`, a `PagedResource`, an awaited call in a constructor,
-an effect or a click), by the lint rule over the tree, and by the measurement of slow loads above, which showed what no search did: the
-repository's page, the guides of a format, a user's page, the authentication settings and the other settings pages stood empty while
-they read. **Before** is what showed between the act and the answer on 2026-11-25; **after** is the form now. The forms: *line*
+Every template and component that reads the server (a `resource`, a `PagedResource`, an awaited call in a constructor,
+an effect or a click) shows its load. The forms: *line*
 (`quader-loading`, 16 px), *page* (`size="page"`, 48 px), *table* (`loadingText` in the table's place), *button* (`[quaderBusy]`),
 *field* (the spinner inside a held select or field), *switch*, *first paint*.
 
 <details>
-<summary>Every load by screen, before and after</summary>
+<summary>Every load by screen</summary>
 
-| Screen or dialog | What loads | Before | After |
-|---|---|---|---|
-| Before the app starts, and until its first screen stands (a cold load, the return from the identity provider, a reload, a change of language) | the scripts, the session, the caller's rights, the screen's code | a white page | *first paint*, "Loading Quader." |
-| Sign-in | the sign-in options; the local administrator form's submit; a provider's button | "Loading the sign-in options."; **Sign in** disabled; "Redirecting to the identity provider." | *page*; *button*; *page* "You are being redirected to sign in at UI development users." until the page unloads |
-| Top bar | the sign-out | nothing until the page changed | *line* "Signing out." |
-| Top bar: search | the suggestions | "Searching…" | *line* in the list |
-| Top bar: Downloads panel | the downloads | "Loading the downloads." | *line* |
-| Search results | repositories, packages, projects | the table's "Loading." | *table* "Searching." |
-| Projects; Repositories of every project | the lists | the table's "Loading." | *table* |
-| A project's repositories, packages, members, policies, service accounts, CI identity, usage | the lists | the table's "Loading." (CI issuers: nothing) | *table* each with its sentence |
-| A project's settings | the project | nothing | *page* |
-| New repository: format chooser, form | the formats, the format's settings; the key's check; **Create** | "Loading."; a hidden status; **Create** disabled | *page*; *line* (for assistive technology, as before); *button* |
-| A repository's page (every format, every class) | the repository | nothing | *page* "Loading the repository." |
-| Its content: packages, images, files, a folder, an opened item, an item's versions, the ClamAV databases | the lists and the item | the table's "Loading."; "Loading." | *table*; *page* "Loading the item." |
-| A file's details and signatures | statistics, signatures | "Loading." | *line* |
-| Tab Upstream | the catalogue; a search or a level; an opened package and its versions; a version filter; the requests; the rules dialog; the preview dialog | "Reading what the upstream offers."; the table's "Loading." under the answer of the question before (the owner's 38,655 hits); "Reading the package from the upstream."; the versions of the filter before; "Load more" disabled | *page*; *table* "Searching the upstream for “…”." or "Reading the upstream's packages at this level.", **Search** *button*; *line*; the filter's load; *button* |
-| Tab Downloads; kept in sync | the bulks, the queue, a bulk, the syncs; their acts | the table's "Loading."; "Loading the bulk download."; nothing for an act | *table*; *line*; *button* (bare) |
-| A repository's settings: every section's save, Move, Disable, Delete; Test connection; the mirror; the Debian keys and index; Ansible imports and tombstones | the writes; the test; the status | **Save changes** disabled; "Testing the connection."; "Loading the status."; nothing for Move, Disable, Delete | *button* each; *button* and *line*; *line* |
-| Set up client | the setup, the guide; **Create token** | "Loading."; disabled | *page*; *button* |
-| A package; a version; its README, documentation, import log, signatures, vulnerabilities, install command | the package, the version and its parts | "Loading."; "Loading the command." | *page*; *line*; *table* |
-| Guides; a format's guide | the formats; the format | "Loading."; nothing | *page* |
-| Vulnerabilities (summary, trend, findings), a finding, an advisory, triage | the summary; the trend; the list; the finding; the advisory; the bulk triage | nothing; "Loading the trend."; the table's "Loading."; "Loading." | *line*; *line*; *table*; *page*; *page*; *button* |
-| Malware finds, signature findings, refused downloads | the lists; an act | the table's "Loading."; nothing | *table*; *button* (bare) |
-| Profile: account, tokens, sessions, usage, avatar | the account; the lists; Revoke all, End a session; the stored picture; **Save** of the crop dialog | nothing; "Loading tokens."; nothing | *line*; *table*; *button*; *line* in the editor's place; *button* |
-| Admin dashboard | the instance, the components, the dependencies, the content and access | headings without content | *line* under each heading, only before the first answer |
-| Admin: users, a user, groups, a group, service accounts, one, tokens, issued CI tokens, CI issuers, an issuer and its keys, mappings, a mapping | the lists; the object; every act | the table's "Loading."; nothing; **Save** disabled | *table*; *page*; *button* each |
-| Admin: permission policies, a policy, its preview and coverage; system roles | the list; the policy; the check | "Loading."; nothing; "Checking the policy." | *table*; *page*; *line* |
-| Admin: download limits (rules, profiles, blocks, projects), a profile, the mode's preview, a rule's or a maximum's dialog | the lists; the profiles of a select; the preview | the table's "Loading."; the select's option alone; "Reading the last 24 hours…" | *table*; *field*; *line* |
-| Admin: usage | the overview and a subject | the table's "Loading." under the rows of the filter before | *table*, a new filter clears the old rows |
-| Admin: upstream registries, one, presets | the lists; a switch; a test; a save | the table's "Loading."; the switch held, no sign; "Testing the connection."; disabled | *table*; *switch*; *button* and *line*; *button* |
-| Admin: endpoints, one, a rule's editor | the list; the endpoint; its rules; the repositories of the select | the table's "Loading."; "Loading."; the select's option alone | *table*; *page*; *line*; *field* |
-| Admin: Bastions | the list; issue, revoke, disable, remove | "Loading Bastions."; disabled | *page*; *button* |
-| Admin: System status, jobs, tasks, backups, storage, audit log | the status, replicas, Valkey, key rings, recent jobs; the lists; Run, Re-encrypt, Check again | "Loading." in two places; nothing at the top; disabled or nothing | *page*; *line*; *table*; *button* |
-| Admin: settings (general, authentication, malware, signatures and signing identity, storage) | the settings; every save and test | nothing; disabled | *page* "Loading the settings."; *button* |
-| Advisory sources | the sources; Run | the table's "Loading."; disabled | *table*; *button* |
+| Screen or dialog | What loads | Form |
+|---|---|---|
+| Before the app starts, and until its first screen stands (a cold load, the return from the identity provider, a reload, a change of language) | the scripts, the session, the caller's rights, the screen's code | *first paint*, "Loading Quader." |
+| Sign-in | the sign-in options; the local administrator form's submit; a provider's button | *page*; *button*; *page* "You are being redirected to sign in at UI development users." until the page unloads |
+| Top bar | the sign-out | *line* "Signing out." |
+| Top bar: search | the suggestions | *line* in the list |
+| Top bar: Downloads panel | the downloads | *line* |
+| Search results | repositories, packages, projects | *table* "Searching." |
+| Projects; Repositories of every project | the lists | *table* |
+| A project's repositories, packages, members, policies, service accounts, CI identity, usage | the lists | *table* each with its sentence |
+| A project's settings | the project | *page* |
+| New repository: format chooser, form | the formats, the format's settings; the key's check; **Create** | *page*; *line* (for assistive technology); *button* |
+| A repository's page (every format, every class) | the repository | *page* "Loading the repository." |
+| Its content: packages, images, files, a folder, an opened item, an item's versions, the ClamAV databases | the lists and the item | *table*; *page* "Loading the item." |
+| A file's details and signatures | statistics, signatures | *line* |
+| Tab Upstream | the catalogue; a search or a level; an opened package and its versions; a version filter; the requests; the rules dialog; the preview dialog | *page*; *table* "Searching the upstream for “…”." or "Reading the upstream's packages at this level.", **Search** *button*; *line*; the filter's load; *button* |
+| Tab Downloads; kept in sync | the bulks, the queue, a bulk, the syncs; their acts | *table*; *line*; *button* (bare) |
+| A repository's settings: every section's save, Move, Disable, Delete; Test connection; the mirror; the Debian keys and index; Ansible imports and tombstones | the writes; the test; the status | *button* each; *button* and *line*; *line* |
+| Set up client | the setup, the guide; **Create token** | *page*; *button* |
+| A package; a version; its README, documentation, import log, signatures, vulnerabilities, install command | the package, the version and its parts | *page*; *line*; *table* |
+| Guides; a format's guide | the formats; the format | *page* |
+| Vulnerabilities (summary, trend, findings), a finding, an advisory, triage | the summary; the trend; the list; the finding; the advisory; the bulk triage | *line*; *line*; *table*; *page*; *page*; *button* |
+| Malware finds, signature findings, refused downloads | the lists; an act | *table*; *button* (bare) |
+| Profile: account, tokens, sessions, usage, avatar | the account; the lists; Revoke all, End a session; the stored picture; **Save** of the crop dialog | *line*; *table*; *button*; *line* in the editor's place; *button* |
+| Admin dashboard | the instance, the components, the dependencies, the content and access | *line* under each heading, only before the first answer |
+| Admin: users, a user, groups, a group, service accounts, one, tokens, issued CI tokens, CI issuers, an issuer and its keys, mappings, a mapping | the lists; the object; every act | *table*; *page*; *button* each |
+| Admin: permission policies, a policy, its preview and coverage; system roles | the list; the policy; the check | *table*; *page*; *line* |
+| Admin: download limits (rules, profiles, blocks, projects), a profile, the mode's preview, a rule's or a maximum's dialog | the lists; the profiles of a select; the preview | *table*; *field*; *line* |
+| Admin: usage | the overview and a subject | *table*, a new filter clears the old rows |
+| Admin: upstream registries, one, presets | the lists; a switch; a test; a save | *table*; *switch*; *button* and *line*; *button* |
+| Admin: endpoints, one, a rule's editor | the list; the endpoint; its rules; the repositories of the select | *table*; *page*; *line*; *field* |
+| Admin: Bastions | the list; issue, revoke, disable, remove | *page*; *button* |
+| Admin: System status, jobs, tasks, backups, storage, audit log | the status, replicas, Valkey, key rings, recent jobs; the lists; Run, Re-encrypt, Check again | *page*; *line*; *table*; *button* |
+| Admin: settings (general, authentication, malware, signatures and signing identity, storage) | the settings; every save and test | *page* "Loading the settings."; *button* |
+| Advisory sources | the sources; Run | *table*; *button* |
 
 </details>
 
@@ -2120,7 +2113,7 @@ Left without a spinner, each on purpose: the counts in a repository's tab strip 
 when known; nothing waits on it); an avatar's image (the robot stands until it loads); the limit text of a technical token (a phrase in a
 row that is complete without it); the uploads of a folder (each file shows its own progress, the upload client of R-UI-012 goes past
 `HttpClient`, H-2050); a job's progress (`JobProgress` shows its own steps); a live view's read again (Q-UI-1238). The key's check of New
-repository stays for assistive technology only, as before.
+repository is for assistive technology only.
 
 ## Test tiers (R-UI-047)
 
@@ -2281,7 +2274,7 @@ Decision [Q-UI-68](../spec/api-and-ui.md#q-ui-68--layout-of-the-application-shel
 ### Design tokens
 
 [styles/_tokens.scss](../../web/src/styles/_tokens.scss) holds the custom properties; components use them and no literal colour or length. There is no
-other source of tokens: Angular Material and its `--mat-sys-*` properties are gone (Q-UI-126).
+other source of tokens (Q-UI-126).
 
 | Group | Properties | Notes |
 |---|---|---|
@@ -2498,7 +2491,7 @@ Services of `api/` (abstract class, HTTP implementation, fake in [api/testing/ac
 
 | Service | File | Operations |
 |---|---|---|
-| `SessionApi`, `LoginApi`, `PreferencesApi` | `session-api.ts`, `login-api.ts`, `preferences-api.ts` | `whoami`, `authz/me`, `authz/check`, `login-options`, `users/me/preferences` (generated types since wave 3; `PermissionCheck.action` stays a string) |
+| `SessionApi`, `LoginApi`, `PreferencesApi` | `session-api.ts`, `login-api.ts`, `preferences-api.ts` | `whoami`, `authz/me`, `authz/check`, `login-options`, `users/me/preferences` (generated types; `PermissionCheck.action` stays a string) |
 | `IdentityApi` | `identity-api.ts` | users, groups and service accounts; reads return `Versioned<T>` (body and `ETag`), merge patches take the loaded tag (`ApiClient.patch`), memberships as plain JSON without a tag (`patchJson`) |
 | `TokensApi` | `tokens-api.ts` | list with filters, create (own and for a service account), rotate, revoke, revoke by value, revoke all |
 | `SessionsApi` | `sessions-api.ts` | own sessions, `keepCurrent`, sessions of a user |
@@ -2543,7 +2536,7 @@ Conventions these screens follow:
 
 ## Projects and delegated administration
 
-Requirements: [R-UI-041](../spec/api-and-ui.md), [R-AUTHZ-026](../spec/authorization.md), [R-REPO-001, R-REPO-002, R-REPO-060](../spec/repositories-and-proxy.md), Q-AUTHZ-206 to Q-AUTHZ-209; the contract between the work packages is
+Requirements: [R-UI-041](../spec/api-and-ui.md), [R-AUTHZ-026](../spec/authorization.md), [R-REPO-001, R-REPO-002, R-REPO-060](../spec/repositories-and-proxy.md), Q-AUTHZ-206 to Q-AUTHZ-209; the engine and the project service are on
 [projects.md](projects.md). The manual page is [docs/manual/administer/projects.md](../manual/administer/projects.md).
 
 The project is the context of the content screens ([Q-UI-129](../spec/api-and-ui.md#q-ui-129--the-project-is-the-context-of-the-content-chosen-from-your-projects),
@@ -2578,7 +2571,7 @@ How the pieces fit:
 - **Navigation rule.** `SessionStore` reads `authz/me` `projects` (`{key, role}`): `isAdministrator()` (any capability; the admin area itself is
   `Navigation.hasAdminArea()`, an entry the caller may use), `projectRole(key)`, `isOwnerOf(key)`, `canWritePolicies(project)` and `canWriteRepositories(project)` (the capability, or the Owner role of the project). The project sidebar lists policies, service accounts and CI
   identity for the capability or the Owner role; the admin sidebar lists **Projects** for `projects:read` and every other entry only with its capability. `/admin` itself runs `adminHomeGuard` ([auth-guard.ts](../../web/src/app/core/auth-guard.ts)).
-  The API still decides every call (R-UI-005). There are no switches (`managePolicies`, `manageRepositories` are gone): what an Owner may do is fixed by the role.
+  The API still decides every call (R-UI-005). There are no switches: what an Owner may do is fixed by the role.
 - **One component for the project's screen and the admin's list.** The repository list, the format chooser and the creation form, and the policy and service account lists, serve both: the screen reads whether the route carries `:project`
   (`ActivatedRoute.snapshot.paramMap`) and, outside a project, keeps the Project column and the project filter. The repository detail and list use
   `canWriteRepositories(repository.project)`; the policy editor takes `/:project/:name` below the project (name unique within the project, `project` in every body
@@ -2593,7 +2586,7 @@ How the pieces fit:
   holder nor Owner.
 - **Tokens of a project account.** The token form has no "Never expires" for an Owner and says that the installation caps the lifetime; the cap itself is not known to the UI, so a longer lifetime is
   refused by the server (`ttl_exceeds_maximum`, shown at the field). The form offers no `system` scope for any token.
-- **No project filter.** The `ProjectFilter` of the top bar and the `projectFilter` preference are gone, in the UI and in the API (the preference, its column and its OpenAPI member).
+- **No project filter** exists, in the UI or in the API.
 - **Saving a project.** `ProjectDialog` sends the project (`POST` with `owners`, or `PUT` with `If-Match`; a 412 opens the conflict dialog of R-UI-042). The display name (required, 1 to 128 characters)
   and the key pattern are checked before the request; the `Idempotency-Key` of the create is replaced after every 4xx refusal except `idempotency_in_progress`, because the server stores a 4xx
   outcome under its key (R-API-014). Repositories are created in the project and moved with `POST …/move` from the repository's settings; the dialog assigns nothing. A change, a create and a delete call
@@ -2605,7 +2598,7 @@ How the pieces fit:
   [project-members.spec.ts](../../web/src/app/features/projects/project-members.spec.ts) (add, change, remove, the last Owner removed), [policy-scope.spec.ts](../../web/src/app/features/permissions/policy-scope.spec.ts),
   [project-screens.spec.ts](../../web/src/app/features/projects/project-screens.spec.ts) (policy editor, service account, the creation form's project, session helpers, messages),
   [app.projects.spec.ts](../../web/src/app/app.projects.spec.ts) (start page, project sidebar, switcher, admin lists),
-  [app.recent.spec.ts](../../web/src/app/app.recent.spec.ts) (the side bar's **Recently opened**), [app.routes.spec.ts](../../web/src/app/app.routes.spec.ts) (the route map and the old routes that are gone),
+  [app.recent.spec.ts](../../web/src/app/app.recent.spec.ts) (the side bar's **Recently opened**), [app.routes.spec.ts](../../web/src/app/app.routes.spec.ts) (the route map),
   [app.route-table.spec.ts](../../web/src/app/app.route-table.spec.ts) (the router's routes against the route table of R-UI-003),
   [breadcrumbs.spec.ts](../../web/src/app/core/breadcrumbs.spec.ts). The browser journey is
   [12-projects.spec.ts](../../web/e2e/tests/12-projects.spec.ts) ([e2e.md](e2e.md#browser-journeys)); the journeys create their data in the project `e2e` that `global-setup.ts` creates
@@ -2614,8 +2607,8 @@ How the pieces fit:
 
 ## CI identity
 
-Requirements: [R-UI-035, R-UI-036, R-UI-042](../spec/api-and-ui.md), [R-CI-009 to R-CI-014, R-CI-019, R-CI-020](../spec/ci-federation.md), Q-CI-16, Q-CI-26, Q-UI-99 to Q-UI-103; the contract between the
-work packages is [ci-federation.md](ci-federation.md). The manual pages are `docs/manual/administer/ci-systems.md`, which `HELP_TOPICS` names for `/admin/ci`, and
+Requirements: [R-UI-035, R-UI-036, R-UI-042](../spec/api-and-ui.md), [R-CI-009 to R-CI-014, R-CI-019, R-CI-020](../spec/ci-federation.md), Q-CI-16, Q-CI-26, Q-UI-99 to Q-UI-103; the server's side is on
+[ci-federation.md](ci-federation.md). The manual pages are `docs/manual/administer/ci-systems.md`, which `HELP_TOPICS` names for `/admin/ci`, and
 `docs/manual/use/ci-pipelines.md`, which `helpFor` gives the project routes. Folder `web/src/app/features/ci/`; the service is [ci-api.ts](../../web/src/app/api/ci-api.ts), its fake
 [fakes-ci.ts](../../web/src/app/api/testing/fakes-ci.ts).
 
@@ -2623,7 +2616,7 @@ work packages is [ci-federation.md](ci-federation.md). The manual pages are `doc
 |---|---|---|
 | `/admin/ci` (`?tab=pipelines`, `repositories`, `issuers`) | `CiView` ([section of ci-federation.md](ci-federation.md#the-ci-view)): `PipelineList`, `RepositoryReachList`, and `IssuerList` (name, kind, URL, audiences, availability, mapping count, key status, source) | `ci:read`; edits `ci:write` |
 | `/admin/ci/new` | `IssuerCreate` with `IssuerForm` (discovery and key check through `validate`) | `ci:write` |
-| `/admin/ci/provisioning` (`?choose=&connect=` back from a connect) | `ProvisioningList` and `ProvisioningDialog` ([TFP-2 of ci-federation.md](ci-federation.md#the-screen-provisioning-pipelines)); the help topic `administer/provisioning-pipelines` | `ci:read`; choose and remove `ci:write` and `roles:write` |
+| `/admin/ci/provisioning` (`?choose=&connect=` back from a connect) | `ProvisioningList` and `ProvisioningDialog` ([ci-federation.md](ci-federation.md#the-screen-provisioning-pipelines)); the help topic `administer/provisioning-pipelines` | `ci:read`; choose and remove `ci:write` and `roles:write` |
 | `/admin/ci/:issuer` | `IssuerDetail`: tabs Settings (`IssuerForm`; read-only with the source named for a configuration issuer), Keys (`IssuerKeys`, "Refresh keys"), Mappings (`MappingList`), Delegations (`DelegationList`), Issuances (`IssuanceList`); `?tab=` | `ci:read` |
 | `/admin/ci/:issuer/mappings/new`, `/…/mappings/:mapping` (`?delegation=` for a delegation's tier) | `MappingEditor` | `ci:write` writes, `ci:read` reads |
 | `/admin/ci/:issuer/delegations/new`, `/…/delegations/:delegation` | `DelegationForm` ([delegation-form.ts](../../web/src/app/features/ci/delegation-form.ts)) | `ci:write` writes, `ci:read` reads |
@@ -2660,7 +2653,7 @@ How the pieces fit:
   detail; `derivedNotes` of [ci-view-model.ts](../../web/src/app/features/ci/ci-view-model.ts) the CI view's note, and `mappingInputOf` keeps the three
   kinds when the view changes a mapping in place.
 - **Failures are the shared error notice.** Every CI call shows `<quader-error-notice>`; `ProjectCi` reads the issuers first and, when that fails (for example `404` for a project the caller is no member of), shows that one
-  message instead of three. There is no "not available yet" state any more: every CI operation is built.
+  message instead of three.
 - **Saves.** The mapping editor and the issuer form replace the whole record (`PUT`) with the loaded `ETag`. A `412` goes through `ConflictResolver.save`; "Overwrite" calls `send(etag, current)` with the
   record read now, and the CI callers build the body with `overwriteBody` ([ci-common.ts](../../web/src/app/features/ci/ci-common.ts)): the stored record plus only the members the user changed, so another
   administrator's narrowing (a removed `deploy`, a removed audience, `singleUseSubjectTokens`) is kept ([Q-UI-101](../spec/api-and-ui.md#q-ui-101--overwrite-of-a-whole-body-replace-re-sends-the-stored-record-with-only-the-users-changed-members)).
@@ -2672,8 +2665,8 @@ How the pieces fit:
   added at once, a typed one with **Add** or Enter; a list that cannot be read leaves the same field for typed names, and the server answers
   `unknown_policy`. The issuer select of a project's editor is held the same way and starts at "Choose an issuer".
 - **The condition builder** ([condition-builder.ts](../../web/src/app/features/ci/condition-builder.ts), model in [ci-model.ts](../../web/src/app/features/ci/ci-model.ts)): an immutable tree
-  (`CondNode`) edited by path (`editAt`); `all`, `any`, `not` and leaves with claim, operator (`equals`, `in`, `glob`, `regex`, `present`) and `ignoreCase`; claim names are a `datalist`
-  of `GITLAB_CLAIMS`; a leaf with `path` (a nested value) is kept and shown read-only; the JSON view edits the same tree and blocks the save while it does not parse. `ref_protected` and
+  (`CondNode`) edited by path (`editAt`); `all`, `any`, `not` and leaves with claim, operator (`equals`, `in`, `glob`, `regex`, `present`) and `ignoreCase`; the claim names of the issuer's CI system are suggestions (`ci-profiles.ts`) and
+  any claim may be typed; a leaf with `path` (a nested value) is kept and shown read-only; the JSON view edits the same tree and blocks the save while it does not parse. `ref_protected` and
   `environment_protected` literals are written as booleans, every other value as text.
 - **Hints mirror the server, the server decides.** `unprotectedWrite`, `pinsProject` (issuer `publicIssuer`), depth four and 64 leaves, and `shared_ownership` are shown before the save; the
   422 reasons come back as `errors[].code` with a pointer and show under the member (`pointerOf` gives a leaf's pointer, `/grants/inline/<i>` groups a grant's problems) and in the error summary;
@@ -2714,7 +2707,7 @@ R-BAS-007 against the operations of R-BAS-004; decisions [Q-BAS-95](../spec/bast
 | (on a card with an open sign) | [bastion-signs](../../web/src/app/features/bastions/bastion-signs.ts) | `SessionStore` | **Signs** (R-BAS-9350, Q-UI-94880), first in the card's body: a block per sign with its sentence, how often, what helps, **Acknowledge** and an inline **Details**; under the blocks **Disable…** and **Rotate token** once. The card runs the acts (`acknowledge`, `disable`, `rotate`), so there is one dialog and one place for a refusal; **Add <address>** of the sign `address` is `<quader-bastion-egress part="offer">`, the same act as in **Limits**, which leaves out what `signedAddress` of `egress.ts` names. A sign of the kind `through` links to the Bastion's blocks. `signSentence`, `signRemedy`, `seenText` and `expectedText` are exhaustive over the API's enumeration; `signTone` of `bastion-fold.ts` colours the head and the block alike. The count of a sign with `seen.windowSeconds` is of time windows (`windows`); the figures of `over_limits` and `over_throughput` go through `takenText` and `allowedText`. `firstAt` goes back as the string the API gave, never through a `Date`, which cuts the microseconds |
 | (on a card whose web interface is behind) | [bastion-failing](../../web/src/app/features/bastions/bastion-failing.ts) | none | What the builder could not bring up to date (Q-BAS-182335), drawn by `<quader-bastion-switches>` from `catalogue.failing`: the line, and behind an inline fold each unit with `failureStands`, `failureReason`, `failureHelp`, `partName` (exhaustive over the API's enumerations) and `failureLink` |
 | (on every card) | [bastion-replicas](../../web/src/app/features/bastions/bastion-replicas.ts) | `SessionStore` | The open **Replicas** (Q-UI-85440): the replicas that run or are silent, those out of step first, 20 rows and **Show all**; the earlier ones behind a closed inline fold with its help, and for `audit:read` the link to their contacts in the audit log |
-| (on every card) | [bastion-handover](../../web/src/app/features/bastions/bastion-handover.ts) | `BastionsApi`, `Notifier`, `SessionStore` | **Direct reads from the object store** (R-BAS-071): the heading and the switch for `endpoints:write`, for who may only read the settings pages' sentence "**Direct reads from the object store** are on." in their place (Q-UI-960), one sentence; a refusal under it; while on, a line per connection a Bastion cannot read (`handoverLines`, Q-BAS-295, Q-BAS-296) and, where a plain one is among them, **Public addresses in the storage settings** to `/admin/settings/storage#details` |
+| (on every card) | [bastion-handover](../../web/src/app/features/bastions/bastion-handover.ts) | `BastionsApi`, `Notifier`, `SessionStore` | **Direct reads from the object store** (R-BAS-071): the heading and the switch for `endpoints:write`, for who may only read the settings pages' sentence "**Direct reads from the object store** are on." in their place (Q-UI-960), one sentence; a refusal under it; while on, a line per connection a Bastion cannot read (`handoverRows`, Q-BAS-295, Q-BAS-296) and, where a plain one is among them, **Public addresses in the storage settings** to `/admin/settings/storage#details` |
 | (on every card) and `/admin/bastions/:name/projects` | [bastion-projects](../../web/src/app/features/bastions/bastion-projects.ts) | `BastionsApi`, `Confirm`, `Notifier`, `SessionStore` | **Projects** (R-BAS-134, Q-UI-1637): on the card (`limit` ten, projected before **Details** as `[before-details]`) the closed `<quader-disclosure>` with its `help`, the number of projects (`totals.projects`) and the line of `distributedNote` (`totals.repositories`), or the plain line without a project for a reader; opened, **Allow a project** (`<quader-principal-field [kinds]="['project']">`, PUT) for `endpoints:write`, the table (mark, name and key; **Distributed here**, the first `REPOSITORIES_NAMED` keys and the count of the rest; **Allowed** with the actor; **Remove** after its dialog, DELETE), and "All N projects" to the page while it holds more; `BastionProjectsPage` is the same component without `limit`: header, the filter `q` asked of the server, **Load more** by cursor. Both read again every minute (`live`) |
 | (dialogs) | [bastion-dialogs](../../web/src/app/features/bastions/bastion-dialogs.ts) | `BastionsApi`, `DraftStore` | `BastionCreateDialog` (the name rule shown once the field was left or a creation attempted, an idempotency key for the life of the dialog); `BastionTokenDialog` (description and a lifetime in days, empty for the default; the lost-answer retry of R-UI-042; on `401 reauthentication_required` - issuing a token needs a recent sign-in, R-API-007 - the entries are kept as a `BastionTokenDraft` of the route, never the token) |
 
@@ -2842,12 +2835,10 @@ user who sees the project; what a caller may read is narrowed by the API, so a c
   [app.routes.spec.ts](../../web/src/app/app.routes.spec.ts) (the side bar, the trail, the not-found page),
   [admin-home.spec.ts](../../web/src/app/core/admin-home.spec.ts) (where the admin area starts),
   [16-security-dashboard.spec.ts](../../web/e2e/vuln/16-security-dashboard.spec.ts) (two projects, an alias pasted in lower case, the project ticked
-  in the drawer, the counts, a finding opened below `/security`, the old address gone, and an auditor who is a member of no project
-  reaching it from the side bar and triaging; axe in both schemes). Like journey 15 it needs `QUADER_E2E_VULN=1` and the scatter profile; it has not run
-  against a backend yet.
+  in the drawer, the counts, a finding opened below `/security`, and an auditor who is a member of no project
+  reaching it from the side bar and triaging; axe in both schemes). Like journey 15 it needs `QUADER_E2E_VULN=1` and the scatter profile.
 - *Browser journeys.* [15-vulnerabilities.spec.ts](../../web/e2e/vuln/15-vulnerabilities.spec.ts) (own config [playwright.vuln.config.ts](../../web/e2e/playwright.vuln.config.ts), because it needs the
-  scanning against the test advisory source) writes the journeys of R-VULN-022 and R-VULN-023; the e2e wave runs them ([e2e.md](e2e.md#browser-journeys)). They have not run against a backend
-  yet. The built UI was checked in Chromium against a mocked API with axe (`color-contrast` included) in the light and the dark scheme and in German: no serious or critical violation on the
+  scanning against the test advisory source) holds the journeys of R-VULN-022 and R-VULN-023; the set `vuln` runs them ([e2e.md](e2e.md#browser-journeys)). The built UI was checked in Chromium against a mocked API with axe (`color-contrast` included) in the light and the dark scheme and in German: no serious or critical violation on the
   report, the table form of the trend, a blocked finding, the triage dialog, the advisory, the sources and the package tab; the page does not scroll sideways at 390 CSS px.
 
 ## Upstream registries
@@ -2949,8 +2940,8 @@ states the profile's one connection cannot hold: several connections, an encrypt
 
 ## The signatures screens
 
-Stage 1 of [signatures.md](../spec/signatures.md) (R-SIG-035 to R-SIG-038, R-SIG-040; decisions Q-SIG-124 to Q-SIG-130) and the screens of
-stage 3's gate (R-SIG-074; Q-SIG-223 to Q-SIG-232, [developer/signatures.md](signatures.md#the-screens-of-the-gate)). The API is
+The screens of [signatures.md](../spec/signatures.md) (R-SIG-035 to R-SIG-038, R-SIG-040; decisions Q-SIG-124 to Q-SIG-130) and of
+the gate (R-SIG-074; Q-SIG-223 to Q-SIG-232, [developer/signatures.md](signatures.md#the-screens-of-the-gate)). The API is
 `SignaturesApi` ([signatures-api.ts](../../web/src/app/api/signatures-api.ts)), its fake [fakes-signatures.ts](../../web/src/app/api/testing/fakes-signatures.ts).
 
 | What | Where |
@@ -2958,11 +2949,11 @@ stage 3's gate (R-SIG-074; Q-SIG-223 to Q-SIG-232, [developer/signatures.md](sig
 | The words of every state, role, scheme, reason, anchor and origin, one place for every screen | [shared/signatures/signature-words.ts](../../web/src/app/views/signatures/signature-words.ts) |
 | A publisher statement in words (R-SIG-083): **Published from** with its repository's link, the sentence of each verdict, the state of a publisher not compared | [publisher-words.ts](../../web/src/app/views/signatures/publisher-words.ts) |
 | The badge `<quader-signature-badge [state] [reason] [stale]>`: draws the four states of R-SIG-009 (green only for the verified ones), an untrusted one with its reason, a required input (Q-SIG-8370), nothing for the other four, which the details say in words (Q-SIG-36110) | [signature-badge.ts](../../web/src/app/views/signatures/signature-badge.ts) |
-| The details `<quader-signature-report [report] [format] [level]>` of a version's repository or a file: the state's sentence, the origin, each signature with **Published from** where a publisher statement holds it and a fold **Technical details**, Debian's covering releases, an image's **Attestations and SBOMs**, and what this installation signed itself (stage 2: its npm signature, its receipt as a block under **Attestations**); the kinds a format knows come from `signatureKinds` of the format descriptor | [signature-report.ts](../../web/src/app/views/signatures/signature-report.ts), `.html`, `.scss` |
+| The details `<quader-signature-report [report] [format] [level]>` of a version's repository or a file: the state's sentence, the origin, each signature with **Published from** where a publisher statement holds it and a fold **Technical details**, Debian's covering releases, an image's **Attestations and SBOMs**, and what this installation signed itself (its npm signature, its receipt as a block under **Attestations**); the kinds a format knows come from `signatureKinds` of the format descriptor | [signature-report.ts](../../web/src/app/views/signatures/signature-report.ts), `.html`, `.scss` |
 | The version list's badge (the row's member `signatures`; an image's row in both lists by content, `<quader-image-tags>`), the version page's header badge, its column **Signature** of Files (PyPI's table of files too, R-PYPI-030) and its tab **Signatures** | [package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html), [package-version.ts](../../web/src/app/features/packages/package-version.ts), [version-signatures.ts](../../web/src/app/views/packages/version-signatures.ts) |
 | A file's fact **Signature**, its section **Signatures** read on opening, a generic signature file's **Signature of** | [repository-file.ts](../../web/src/app/features/repositories/content/repository-file.ts) |
 | **Admin area › Settings › Signatures**, the anchors' table and the dialogs **Add trust anchor** and **Block signer** | [signature-settings.ts](../../web/src/app/features/settings/signature-settings.ts), [anchor-table.ts](../../web/src/app/shared/signatures/anchor-table.ts), [anchor-dialog.ts](../../web/src/app/shared/signatures/anchor-dialog.ts), [block-dialog.ts](../../web/src/app/shared/signatures/block-dialog.ts) |
-| The section **Signing identity** of that page (stage 2, R-SIG-056): its states, the dialogs of the key request, the certificate and the import, and the words of R-SIG-045's checks; its API is `SigningApi` ([signing-api.ts](../../web/src/app/api/signing-api.ts)) | [signing-identity.ts](../../web/src/app/features/settings/signing-identity.ts), [signing-dialogs.ts](../../web/src/app/features/settings/signing-dialogs.ts), [signing-words.ts](../../web/src/app/shared/signatures/signing-words.ts); [developer/signatures.md](signatures.md#the-section-signing-identity) |
+| The section **Signing identity** of that page (R-SIG-056): its states, the dialogs of the key request, the certificate and the import, and the words of R-SIG-045's checks; its API is `SigningApi` ([signing-api.ts](../../web/src/app/api/signing-api.ts)) | [signing-identity.ts](../../web/src/app/features/settings/signing-identity.ts), [signing-dialogs.ts](../../web/src/app/features/settings/signing-dialogs.ts), [signing-words.ts](../../web/src/app/shared/signatures/signing-words.ts); [developer/signatures.md](signatures.md#the-section-signing-identity) |
 | A project's section **Trust anchors** | [project-signature-anchors.ts](../../web/src/app/features/projects/project-signature-anchors.ts) |
 | The page **Signatures** under Security audit (`/security/signatures`, Q-UI-1005) | [signature-findings.ts](../../web/src/app/features/vulnerabilities/signature-findings.ts) |
 | A repository's section **Signatures**: the gate (`signatures.onlyVerified`, `signatures.anchors`) with its preview and its question, and a remote's fetch (`signatures.fetch`) | [repository-signatures.ts](../../web/src/app/features/repositories/repository-signatures.ts), [signature-gate-order.ts](../../web/src/app/features/repositories/signature-gate-order.ts) |
@@ -3064,7 +3055,7 @@ reached), `repository-quota-notice-project` and `files-upload-quota`.
 ## The storage page
 
 **Admin area › Settings › Storage** (R-UI-262 to R-UI-265, [ADR-316](../decisions.md#adr-316--one-page-for-the-stored-content-the-tab-storage-of-system-status-goes))
-lives in [features/settings/storage/](../../web/src/app/features/settings/storage/); the tab Storage of System status it replaced is gone.
+lives in [features/settings/storage/](../../web/src/app/features/settings/storage/).
 
 | File | Responsibility |
 |---|---|
@@ -3277,7 +3268,7 @@ Rules the screens follow:
 
 ## The search
 
-The one search of the UI (R-UI-095 to R-UI-099, the owner's task T-22): the top bar's field for every signed-in caller and the
+The one search of the UI (R-UI-095 to R-UI-099): the top bar's field for every signed-in caller and the
 anonymous UI, with suggestions before and while typing, and never a way into the admin area but an instance administrator's choice
 of a marked suggestion.
 
