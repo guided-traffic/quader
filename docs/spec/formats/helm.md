@@ -2069,13 +2069,13 @@ its provenance file is fetched for such an entry.
 ### H-3302 · A chart no claim covers is merged from every member
 
 Component: the virtual merge (R-HELM-017). Subject: an internal chart in a local repository whose claim is missing, because it was
-deleted or `autoClaim` is off, while a public chart of the same name exists upstream. Live since HELM-6. The merged index lists
+deleted or `autoClaim` is off, while a public chart of the same name exists upstream. Live. The merged index lists
 the public versions too, and Helm installs the highest. What makes it real: a virtual repository over that local and a remote, and a
 chart name someone published upstream. A manual claim of the name (R-REPO-023) closes it.
 
 ### H-3303 · A large local index is rendered whole after every change, on every replica
 
-Component: the local index (R-HELM-006). Subject: a repository of many versions. Live since HELM-3. Each commit changes the
+Component: the local index (R-HELM-006). Subject: a repository of many versions. Live. Each commit changes the
 revision, and the first request after it on each replica, per endpoint, renders every version; an index above an eighth
 of `cache.rendition_bytes` (32 MiB of the default 256 MiB) is rendered for every request. What makes it real: a repository of tens of
 thousands of versions with frequent uploads.
@@ -2107,7 +2107,7 @@ manifest it would create. What makes it real: a malicious chart that the scanner
 
 ### H-3307 · Commits to one Helm repository wait on its index revision
 
-Component: the local class (R-HELM-006, Q-HELM-5). Subject: concurrent uploads and deletes in one repository. Live since HELM-2.
+Component: the local class (R-HELM-006, Q-HELM-5). Subject: concurrent uploads and deletes in one repository. Live.
 Each commit raises the repository's revision in its transaction, so commits to one repository serialize on that row until each commits.
 What makes it real: many pipelines publishing to one repository at the same second; an upload's transaction lasts milliseconds [I].
 

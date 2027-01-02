@@ -3515,8 +3515,7 @@ of a namespace's owner.
 
 ### H-4446 · A local `.vsix` carries no registry signature
 
-Component: R-VSX-028 (Q-VSX-29). Subject: every version of a local repository. **Live** since
-VSX-11: `ovsx verify <id> --registryUrl <repo>` answers "is not signed by the registry - there is nothing to verify." [V-doc], and a remote
+Component: R-VSX-028 (Q-VSX-29). Subject: every version of a local repository. **Live**: `ovsx verify <id> --registryUrl <repo>` answers "is not signed by the registry - there is nothing to verify." [V-doc], and a remote
 of another Quader stores the version with **No signature**. The receipt attestation of stage 2 is the evidence of what Quader received; no editor
 checks either (H-4432).
 
@@ -3530,7 +3529,7 @@ and updates are refused.
 ### H-4448 · Open VSX's publish checks are not a local's
 
 Component: R-VSX-028. Subject: Open VSX 1.5.0's checks at a publish (secrets by gitleaks rules, similar names, namespace ownership,
-blocklists, malicious zips, the classes of `scanning/` [V-doc]). **Live** since VSX-11: a local's publish runs the untrusted reader, the
+blocklists, malicious zips, the classes of `scanning/` [V-doc]). **Live**: a local's publish runs the untrusted reader, the
 identity's checks and, after the commit, the malware gate and OSV's records alone, so a `.vsix` with a leaked secret in it, or a name made
 to look like another's, is stored. ovsx's trusted publishing is served since VSX-TRUST (R-VSX-027).
 

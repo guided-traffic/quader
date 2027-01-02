@@ -2435,7 +2435,7 @@ place. A stored file is compared with the upstream's once per `cache.metadataTtl
 Component: the generic virtual's tiers (R-GENERIC-027, Q-GENERIC-33; `routeAnyFormat` of
 [routing.go](../../../internal/repository/routing.go)). Subject: a file cached by a remote of another format under a
 package name that a `members` claim or a pin rule of that format's virtual repository routes to another member (R-REPO-023), for
-instance a public `@acme/util` an npm remote cached before `@acme/*` was claimed. Live since GN-2. A claim and a pin rule are
+instance a public `@acme/util` an npm remote cached before `@acme/*` was claimed. Live. A claim and a pin rule are
 the configuration of a virtual repository of their format, so they do not act in a generic one; a `global` claim acts at the remote itself
 and holds. What makes it real: a generic virtual repository over a remote of a format with claims, and a client that fetches the
 package's file by its path from the generic address.
@@ -2443,7 +2443,7 @@ package's file by its path from the generic address.
 ### H-3233 · A generic remote's file shows no signature until a client fetched the file beside it
 
 Component: the signatures of the generic format (R-GENERIC-023, Q-GENERIC-35, [signatures.md](../signatures.md) R-SIG-032). Subject:
-the badge of a fetched file that no signature gate judges. Live since GN-1. Quader detects a signature file when it stores it, and stores
+the badge of a fetched file that no signature gate judges. Live. Quader detects a signature file when it stores it, and stores
 it only when a client asks for it or a gate does (Q-GENERIC-3801); until then the file counts as unsigned. What makes it real: a generic
 remote without a gate, whose badge someone reads as the publisher's word.
 

@@ -3000,7 +3000,7 @@ decide; the owner's Q-REPO-494 keeps what the cache holds.
 
 ### H-4233 · A gem's signing certificate is shown, not judged
 
-Component: signatures (R-GEMS-027). Subject: a signed gem. Live since GEMS-5. Trust follows the signer's key alone: the chain's
+Component: signatures (R-GEMS-027). Subject: a signed gem. Live. Trust follows the signer's key alone: the chain's
 validity, expiry and the certificate's subject are read and shown, but a CA anchor cannot vouch for a RubyGems certificate, and an
 administrator pastes the key, not the certificate. What makes it real: an organization that signs gems with certificates of an internal
 CA and expects the CA to make them trusted.
@@ -3009,7 +3009,7 @@ CA and expects the CA to make them trusted.
 
 Component: the signature check of a gem and the repository's gate (R-GEMS-027, Q-GEMS-68,
 [signatures.md](../signatures.md) R-SIG-062). Subject: a gem signed by RubyGems before 2.7 in a repository that serves only artifacts with a
-verified signature. Live since GEMS-5. Its signature is genuine and its algorithm not accepted, so no anchor makes it pass, the signer's
+verified signature. Live. Its signature is genuine and its algorithm not accepted, so no anchor makes it pass, the signer's
 own key included: the download is refused with `not_checked`. For some of these gems, `pdf-inspector` 1.3.0 among them, no newer release
 existed on 2026-12-24. The way is **Release for this repository** by a holder of `vulnerabilities:triage` (R-SIG-070), one version at a
 time. What makes it real: the gate switched on over a remote of rubygems.org whose clients lock gems of 2017 and before.
@@ -3046,7 +3046,7 @@ the decision point stating such a rule as it states the others ([api-and-ui.md](
 ### H-4239 · A `.gem` of a gem server without a compact index is stored unchecked
 
 Component: the remote (R-GEMS-017, Q-GEMS-42). Subject: a remote whose upstream has no info file for a gem, such as a static index written
-by `gem generate_index` without the compact index, or whose line names no checksum. Live since GEMS-6. The `.gem` is filled and served
+by `gem generate_index` without the compact index, or whose line names no checksum. Live. The `.gem` is filled and served
 held to nothing but the upstream's TLS; it carries `gem.unchecked`, and Bundler, which then has no checksum either, installs it. What makes
 it real: a private gem server that serves only the classic index, or a compromised one. A remote of rubygems.org names every checksum.
 A `.gem` that Quader does not read either is known by its path alone
@@ -3065,8 +3065,7 @@ that lists several million versions, by growth or on purpose; its build then rea
 
 ### H-4973 · A gem whose name ends in a version and a platform is neither stored nor proxied
 
-Component: the name rule (R-GEMS-003, Q-GEMS-60, Q-GEMS-63). Subject: a gem whose file name reads as another gem's. Live since
-SRL-GEMNAMES-1; the second and the third form since SRF-GEMPLATFORM-1:
+Component: the name rule (R-GEMS-003, Q-GEMS-60, Q-GEMS-63). Subject: a gem whose file name reads as another gem's. Live; the second and the third form since SRF-GEMPLATFORM-1:
 
 - `foo-1.0-universal-darwin` in version `20`, which reads as `foo` 1.0 on `universal-darwin-20`;
 - `foo-1.0` in a version of eight or more digits, such as `20261224`, which reads as `foo` 1.0 at a content address;
@@ -3092,7 +3091,7 @@ for the pre-release alone does not.
 ### H-5016 · Two platforms RubyGems does not know are one in a local repository
 
 Component: the name of a pushed file (R-GEMS-003, Q-GEMS-5800). Subject: a gem built for two platforms whose operating system RubyGems does
-not know. Live since GEMS-4. RubyGems reads `x86_64-windows` and `x86_64-netbsd` both as `x86_64-unknown`, so the second `.gem` of a version
+not know. Live. RubyGems reads `x86_64-windows` and `x86_64-netbsd` both as `x86_64-unknown`, so the second `.gem` of a version
 answers `409`. What makes it real: a team that builds for two such systems on one processor; it needs a version for each.
 
 ### H-5279 · A global claim made and withdrawn during one run leaves names out of the index
@@ -3105,7 +3104,7 @@ files are served throughout (Q-GEMS-54).
 ### H-5024 · A gem a remote stored unread is a version without facts
 
 Component: the remote (R-GEMS-017, Q-GEMS-2010). Subject: a `.gem` outside the bounds or the grammar of R-GEMS-004, stored with `gem.unread`.
-Live since GEMS-6; of 877 gems read on 2026-12-24 none is one. Its version is the one its path names, and a block holds for it. What Quader
+Live; of 877 gems read on 2026-12-24 none is one. Its version is the one its path names, and a block holds for it. What Quader
 does not know of it stays unknown: its licence, its dependencies and its Ruby, so its page has none of them, it stands in no gem's **Used
 by**, and its runtime is not graded. `info` does not keep its line once the upstream drops it, and no copy takes it. One case has no
 version: a `.gem` stored before 2026-12-26 that the reader still refuses, until its cached file is deleted and fetched again. The task

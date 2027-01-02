@@ -2315,7 +2315,7 @@ worth is the database's word, so the reader of the page needs to know whose it i
 ### H-3380 · A module the checksum database lacks is stored unverified
 
 Component: the remote's fill (R-GO-012). Subject: a module of a remote whose policy is `verify-if-available` that the database answers
-`404` or `410` for. Live since GO-5. The zip is stored as the upstream sent it and marked; a client that checks the database
+`404` or `410` for. Live. The zip is stored as the upstream sent it and marked; a client that checks the database
 fails on it, one with the path in `GONOSUMDB` takes it. What makes it real: an upstream that serves a module the public log does not know,
 which is a private module of a proxy the remote was pointed at.
 
@@ -2334,7 +2334,7 @@ keeps a published version from changing, and FULL.md's block F parks a checksum 
 ### H-3383 · A module path no claim covers is merged from every member, and probed upstream
 
 Component: the virtual merge (R-GO-015). Subject: an internal module path without a claim, because it was deleted or `autoClaim` is off,
-and the go command's prefix probes of internal paths. Live since GO-8. A public module of the same path adds its versions, and a
+and the go command's prefix probes of internal paths. Live. A public module of the same path adds its versions, and a
 probe of `git.example.com/acme/lib/sub` reaches the remote members' upstream, which learns the path. What makes it real: a virtual over a
 local and a remote of proxy.golang.org; a manual claim of the organization's prefix (`git.example.com/**`) closes both.
 
@@ -2351,19 +2351,19 @@ complete asks nothing.
 
 ### H-3386 · A remote of another upstream checks nothing until its database is set
 
-Component: the remote's settings (R-GO-012, Q-GO-13). Subject: a remote of a public mirror other than the preset. Live since GO-5. Its
+Component: the remote's settings (R-GO-012, Q-GO-13). Subject: a remote of a public mirror other than the preset. Live. Its
 modules are stored as `Not checked`. What makes it real: a remote of goproxy.io or of another Quader without `checksumDatabase`;
 setting it closes the gap per remote, and the next fetch of each stored version looks it up (Q-GO-45).
 
 ### H-3388 · A tree head of the database kept per installation, not per remote
 
-Component: the remote's check (R-GO-012). Subject: the newest verified tree head, one row per database. Live since GO-5. Two
+Component: the remote's check (R-GO-012). Subject: the newest verified tree head, one row per database. Live. Two
 remotes of the same database share it, so a remote whose path to the database is another mirror is held to the same log; a mirror that
 serves an older but consistent tree passes. What makes it real: two remotes reading one database through two mirrors, one of them stale.
 
 ### H-5117 · A `.mod` is compared when it is stored and at a lookup, not when it is served
 
 Component: the remote's lookup and serve check (R-GO-012, Q-GO-10792). Subject: a `.mod` whose fill ran while the remote's settings changed,
-or whose object could not be read during the version's lookup and came back later. Live since GO-5. The record of the version then speaks for
+or whose object could not be read during the version's lookup and came back later. Live. The record of the version then speaks for
 a `.mod` it was not compared with; the zip is held to the record's hash at every request. What makes it real: a change of the policy or the
 database while a download of that version runs, or a repaired object store. Deleting the version closes it: the next download is compared.

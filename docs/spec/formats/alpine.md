@@ -2,8 +2,7 @@
 
 Status: specified on 2026-12-17; built are the readers and writers, the format with its three classes, its indexes, keys, remote
 and virtual repositories, its setup and screens, the advisories, the package signatures
-and the e2e set, the indexes an endpoint with exposure rules cuts (APK-EP). Every requirement names the package of
-[apk-plan.md](../../projektplan/plans/apk-plan.md) that builds it (`APK-<n>`). The key custody and the index regeneration of signed
+and the e2e set, the indexes an endpoint with exposure rules cuts. The key custody and the index regeneration of signed
 operating-system repositories are [R-REPO-080](../repositories-and-proxy.md#r-repo-080--signing-keys-of-a-repository-whose-format-signs-its-index) and [R-REPO-081](../repositories-and-proxy.md#r-repo-081--index-builds-of-a-format-that-builds-its-index), which this format uses (R-APK-009, R-APK-010). Facts marked
 [V] were read in this repository's code at `9c2924ad3` (2026-12-17).
 
@@ -105,11 +104,10 @@ Built: [format.go](../../../internal/formats/apk/format.go) (the descriptor of t
 [store.go](../../../internal/formats/apk/store.go) and [formatdata/apk](../../../internal/formatdata/apk/store.go) (the data port and its table
 `apk_packages`, Q-APK-25), [hooks.go](../../../internal/formats/apk/hooks.go) (`RemovalLocker`, `ItemsRestorer`), [view.go](../../../internal/formats/apk/view.go),
 [exposure.go](../../../internal/formats/apk/exposure.go). The class `remote` with `upstreamPresets`, `probePath`, the two TTLs,
-`settingsSchema`, `DownloadUnit` and `PassThrough` came with APK-4 ([remote.go](../../../internal/formats/apk/remote.go)), the class
-`virtual` with APK-5 ([virtual.go](../../../internal/formats/apk/virtual.go)), the `clients` `apk` and `apk-openwrt` with APK-8
-([setup.go](../../../internal/formats/apk/setup.go)), the vulnerability adapter with APK-6
-([vuln.go](../../../internal/formats/apk/vuln.go), R-APK-023), the signature adapter with APK-7
-([signatures.go](../../../internal/formats/apk/signatures.go), R-APK-024). A copy is refused until the indexes
+`settingsSchema`, `DownloadUnit` and `PassThrough`: [remote.go](../../../internal/formats/apk/remote.go); the class `virtual`:
+[virtual.go](../../../internal/formats/apk/virtual.go); the `clients` `apk` and `apk-openwrt`:
+[setup.go](../../../internal/formats/apk/setup.go); the vulnerability adapter: [vuln.go](../../../internal/formats/apk/vuln.go), R-APK-023; the
+signature adapter: [signatures.go](../../../internal/formats/apk/signatures.go), R-APK-024. A copy is refused until the indexes
 exist (Q-APK-27).
 
 The format `apk` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `maven`). Its package
@@ -153,8 +151,8 @@ Priority: **P2** · Covers: PKG-APK-002
 
 Built for the local class: [routes.go](../../../internal/formats/apk/routes.go) (the layout, `Match`,
 `Classify`), [handlers.go](../../../internal/formats/apk/handlers.go), [index.go](../../../internal/formats/apk/index.go) (the indexes) and
-[handlers_keys.go](../../../internal/formats/apk/handlers_keys.go) (`-/keys/`); a remote's indexes with APK-4
-([handlers_remote.go](../../../internal/formats/apk/handlers_remote.go)), a virtual repository's indexes and keys with APK-5
+[handlers_keys.go](../../../internal/formats/apk/handlers_keys.go) (`-/keys/`); a remote's indexes
+([handlers_remote.go](../../../internal/formats/apk/handlers_remote.go)), a virtual repository's indexes and keys
 ([virtual.go](../../../internal/formats/apk/virtual.go)).
 
 A repository holds packages in **architecture directories**: `<path>/<arch>/`, where `<path>` is zero to six directories and `<arch>`
@@ -368,7 +366,7 @@ Acceptance criteria:
 ### R-APK-008 · The v3 index `Packages.adb`
 Priority: **P2** · Covers: PKG-APK-003
 
-Built (2026-12-17, package APK-1 writes it, APK-3 builds it): [adb/write.go](../../../internal/formats/apk/adb/write.go) (`WriteIndex`),
+Built: [adb/write.go](../../../internal/formats/apk/adb/write.go) (`WriteIndex`),
 [adb/decode.go](../../../internal/formats/apk/adb/decode.go) (`OpenIndex`, `Verify` and `Decode` for the remote), [adb/sign.go](../../../internal/formats/apk/adb/sign.go) (the key id, the
 signature block v0 over SHA-512, RSA PKCS#1 v1.5 and ECDSA P-256, Q-APK-23). `installed-size` and `file-size` are written always, as
 `S:` and `I:` are (Q-APK-21).
@@ -541,7 +539,7 @@ Acceptance criteria:
 ### R-APK-013 · Publishing a package
 Priority: **P2** · Covers: PKG-APK-012
 
-Built (2026-12-17, packages APK-2, APK-3 and APK-5, the deploy through a virtual):
+Built:
 [upload.go](../../../internal/formats/apk/upload.go) (the read, the checks, the answer, `RawDeploy` for `/files/`),
 [hooks.go](../../../internal/formats/apk/hooks.go) (the row and the version under the package's lock, the mark of the directory). The same version in several
 directories is one version of the package with one file per directory (Q-APK-26).
@@ -1087,7 +1085,7 @@ checksums), the key panel's kind `rsa` ([repository-signing-keys.ts](../../../we
 Q-UI-2365, Q-API-610), the index panel's directories with their package counts
 ([repository-index-state.ts](../../../web/src/app/features/repositories/repository-index-state.ts), Q-UI-2366, Q-REPO-673), the creation
 form's trust hints (Q-UI-2367), the unsaved connection test's upstream keys (Q-UI-2368), the format's mark (Q-APK-58); **Upload package**
-(2026-12-20, package UI-SMALL, [Q-UI-2450](../api-and-ui.md#q-ui-2450--the-upload-of-an-apk-and-a-conda-package-asks-only-for-the-directories-of-its-path)):
+([Q-UI-2450](../api-and-ui.md#q-ui-2450--the-upload-of-an-apk-and-a-conda-package-asks-only-for-the-directories-of-its-path)):
 [apk-upload-dialog.ts](../../../web/src/app/features/repositories/content/apk-upload-dialog.ts), web unit `apk-upload-dialog.spec.ts`,
 render `repository-apk-upload`. Tests: integration
 `TestR_APK_013_R_APK_014_R_APK_022_AnUploadDeleteRestoreAndTheVersionPage` (the version page and the search), unit
@@ -1278,8 +1276,7 @@ Priority: **P2** · Covers: quader-only
 Built (2026-12-17; the cut 2026-12-18): [exposure.go](../../../internal/formats/apk/exposure.go) (the
 dimensions, the ranges of apk's order), [exposed.go](../../../internal/formats/apk/exposed.go) (a local's cut, its key and its date),
 the view as a member's filter in [virtual.go](../../../internal/formats/apk/virtual.go). Cleanup, quotas, the malware gate and the
-Bastion's facts are the platform's and hold for the format through its descriptor (R-MAL-016's row). The advisories are APK-6's
-(R-APK-023).
+Bastion's facts are the platform's and hold for the format through its descriptor (R-MAL-016's row). The advisories are R-APK-023's.
 
 ```mermaid
 flowchart LR
@@ -1369,21 +1366,20 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 ## Changes to other pages
 
-Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
+Other pages hold what this format adds to them: the presets' rows in R-REPO-062's table
+([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the ecosystem `Alpine` in R-VULN-003's sources ([vulnerability-scanning.md](../vulnerability-scanning.md));
-the page's rows in [spec/README.md](../README.md). Made by APK-2: R-ARCH-003's tree ([architecture.md](../architecture.md)), R-API-079's row ([api-and-ui.md](../api-and-ui.md)), R-MAL-016's
-row ([malware-scanning.md](../malware-scanning.md)), R-AUTHZ-034's row ([authorization.md](../authorization.md)). Made by APK-4: R-REPO-065's probe row,
+the page's rows in [spec/README.md](../README.md); R-ARCH-003's tree ([architecture.md](../architecture.md)), R-API-079's row ([api-and-ui.md](../api-and-ui.md)), R-MAL-016's
+row ([malware-scanning.md](../malware-scanning.md)), R-AUTHZ-034's row ([authorization.md](../authorization.md)); R-REPO-065's probe row,
 R-REPO-066's preset repositories, R-OPS-049's row, R-REPO-024's stage `signature` (Q-REPO-659), the contract's `ProbeVerifier`
-([architecture.md](../architecture.md) Q-ARCH-1335), the test's member `settings` ([api-and-ui.md](../api-and-ui.md) Q-API-601). Made by APK-5:
-apk among the formats R-REPO-048 asks through a `NameServer` ([repositories-and-proxy.md](../repositories-and-proxy.md)). Made by APK-9:
-the preset `openwrt` in R-REPO-062's table and R-REPO-066's preset repositories. Made by APK-6: R-VULN-003's sources and attribution,
+([architecture.md](../architecture.md) Q-ARCH-1335), the test's member `settings` ([api-and-ui.md](../api-and-ui.md) Q-API-601); apk among the
+formats R-REPO-048 asks through a `NameServer` ([repositories-and-proxy.md](../repositories-and-proxy.md)); the preset `openwrt` in R-REPO-062's
+table and R-REPO-066's preset repositories; R-VULN-003's sources and attribution,
 R-VULN-009's apk paragraph, R-VULN-039's `no_release` and R-VULN-021's reason of it ([vulnerability-scanning.md](../vulnerability-scanning.md)),
-R-API-087's row ([api-and-ui.md](../api-and-ui.md)). Made by APK-7: R-SIG-006's scheme `apk-rsa`, R-SIG-017's anchor `alpine-keys`,
-R-SIG-044's and R-SIG-063's rows, R-SIG-015's bound of 32 keys ([signatures.md](../signatures.md)). Made by APK-EP: apk among the
+R-API-087's row ([api-and-ui.md](../api-and-ui.md)); R-SIG-006's scheme `apk-rsa`, R-SIG-017's anchor `alpine-keys`,
+R-SIG-044's and R-SIG-063's rows, R-SIG-015's bound of 32 keys ([signatures.md](../signatures.md)); apk among the
 formats R-EP-018 cuts documents of and in its table of validators ([endpoints.md](../endpoints.md)), the kit's `ExposedVirtual.Edit`
-(a virtual's members for check 35). Made by the packages that build it:
-the platform's key and index requirements, which the RPM plan writes, name apk's needs of R-APK-010 and
-R-APK-018.
+(a virtual's members for check 35); the platform's key and index requirements name apk's needs of R-APK-010 and R-APK-018.
 
 ## Deferred
 
@@ -1759,8 +1755,8 @@ Context: Alpine's v3.25 index uses only the 17 letters of R-APK-007 [V-live]; an
 | (b) Unknown letters refused | Strict | A remote stops at the first new field |
 | (c) Unknown letters kept | Nothing lost | Nothing reads them |
 
-**Choice:** (a). **Applied in the spec:** R-APK-007. *Amended on 2026-12-23: the letters of a list, `D:`, `p:` and
-`i:`, may stand on several lines, which are one list.* Alpine's v3.25 `community/x86_64` splits a list of more than 32 KiB that way (`p:` of
+**Choice:** (a). **Applied in the spec:** R-APK-007. The letters of a list, `D:`, `p:` and
+`i:`, may stand on several lines, which are one list. Alpine's v3.25 `community/x86_64` splits a list of more than 32 KiB that way (`p:` of
 `ocaml-compiler-libs` on two lines, of `rocq` on three), and apk 3.0.12 lists all 532 and 1,184 provides of the two [V-docker]. Until then a
 remote refused that whole index.
 
@@ -1797,12 +1793,12 @@ Context: Alpine places a `noarch` package in each architecture directory, and a 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: the platform's copy between repositories needs a format's copier; an apk package's copy has to come with the indexes of the target
-directory, which APK-3 builds.
+directory.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The format refuses a copy with its reason until APK-3 (chosen) | No package that no index of the target lists | No copy for the time between the packages |
-| (b) A copy of the item and the row now | Available at once | A copied package no client finds until APK-3, and a copier written twice |
+| (a) The format refuses a copy with its reason until the indexes are built (chosen) | No package that no index of the target lists | No copy for the time between the packages |
+| (b) A copy of the item and the row now | Available at once | A copied package no client finds until the indexes are built, and a copier written twice |
 
 **Choice:** (a). **Applied in the spec:** R-APK-001.
 
@@ -1825,12 +1821,12 @@ index lists highest; it has no notion of a prerelease that a client skips.
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below. **Superseded** on 2026-12-18 by Q-APK-76:
 the indexes an endpoint serves are cut by version, so rules narrow versions and ranges.
 
-Context: an exposure rule by version or range filters a format's listings; apk's only listing is its index (R-APK-006), which APK-3
-builds. The format contract's kit holds a format that offers versions to filter a listing by them.
+Context: an exposure rule by version or range filters a format's listings; apk's only listing is its index (R-APK-006). The format contract's
+kit holds a format that offers versions to filter a listing by them.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Rules by name only until APK-3, which offers versions and ranges when the index filters them (chosen) | A rule never claims more than the endpoint does | Version rules wait for APK-3 |
+| (a) Rules by name only, versions and ranges when the index filters them (chosen) | A rule never claims more than the endpoint does | Version rules wait for the filtered index |
 | (b) Versions and ranges now | The full set at once | A rule by version that filters nothing a client reads |
 
 **Choice:** (a). The ranges of apk's order are built and tested already (`exposure.go`). **Applied in the spec:** R-APK-025 (until
@@ -1970,7 +1966,7 @@ Context: R-APK-016 named ECDSA P-256 or P-384; Q-APK-23 verifies RSA and P-256 o
 | Option | For | Against |
 |---|---|---|
 | (a) RSA of 2048 bits or more and ECDSA P-256 now; P-384 refused on save (chosen) | The keys a save takes are exactly those the index check verifies; the v3 reader verifies P-256 already | ECDSA is accepted before an upstream that uses it is a preset |
-| (b) RSA only until APK-9 | The plan's order | A key a v3 index check verifies would be refused on save |
+| (b) RSA only until OpenWrt is served | One kind of key first | A key a v3 index check verifies would be refused on save |
 
 **Choice:** (a). **Applied in the spec:** R-APK-016.
 
@@ -2021,10 +2017,10 @@ An apk upstream has no search and no package documents.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Lookup and search over the rows of the stored indexes and those of `apk.directories`, hint `apkIndex`, no levels (chosen) | No request the upstream does not answer anyway; the words of a name find a package | Finds only what a client or the mirror made the remote read |
+| (a) Lookup and search over the rows of the stored indexes and those of `apk.directories`, hint `apkIndex` (chosen) | No request the upstream does not answer anyway; the words of a name find a package | Finds only what a client or the mirror made the remote read |
 | (b) Levels of directories, read on demand | Browsable | A tree lists no directories (Q-APK-41) |
 
-**Choice:** (a). **Applied in the spec:** R-APK-017. Its "no levels" is revised by Q-APK-77.
+**Choice:** (a). **Applied in the spec:** R-APK-017. The levels are Q-APK-77's.
 
 The hint `apkIndex` is an addition to the format contract: [ADR-697](../../decisions.md#adr-697--the-upstream-search-of-an-apk-remote-has-a-hint-of-its-own).
 
@@ -2085,7 +2081,7 @@ a delivery rule or a key changes, and only the first of these has a time of its 
 | (b) The newest `Last-Modified` of the members' files | One date for every replica | A claim, a rule or a key that changes the merge leaves the date, and apk keeps its old index |
 | (c) No `Last-Modified` | Never a wrong `304` | apk downloads the whole index on every update |
 
-**Choice:** (a), amended by [Q-APK-45390](#q-apk-45390--one-table-dates-the-merged-and-the-cut-indexes-for-every-replica): the date is the
+**Choice:** (a) with [Q-APK-45390](#q-apk-45390--one-table-dates-the-merged-and-the-cut-indexes-for-every-replica): the date is the
 database's, not the replica's. **Applied in the spec:** R-APK-018.
 
 ### Q-APK-48 · A virtual repository serves no `.adb.asc`
@@ -2126,7 +2122,7 @@ member answered `503 shadow_check_unavailable` (found by `apkvirtual`).
 | (a) The rows of the member's stored indexes in any directory and its stored packages; the answer is always known (chosen) | No upstream request and no wait; what the virtual repository would list of the remote is what decides | A directory the remote never fetched is not asked (H-4036) |
 | (b) The upstream's index of the publish's own directory, fetched for the check | Asks where the name would be listed | The remote's tree need not have the directory; a fetch per first publish |
 
-**Choice:** (a), amended by [Q-APK-53340](#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none).
+**Choice:** (a) with [Q-APK-53340](#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none).
 **Applied in the spec:** R-APK-019.
 
 ### Q-APK-51 · A remote holds a fetched package to its file name and its index, not to its directory's name
@@ -2143,7 +2139,7 @@ end in a feed (`base`), `packages` or a kernel's `kmods/<version>` [V-live], so 
 | (b) The package's own architecture always | One rule | Alpine's `noarch` package of two architecture directories gets the same `apk.arch` and `apk.path` twice |
 | (c) Lift the table's check for a remote's rows | The directory's name always | A migration; a row whose architecture is no architecture |
 
-**Choice:** (a), amended by [Q-APK-37452](#q-apk-37452--a-noarch-package-of-a-feed-is-recorded-as-noarch). **Applied in the spec:** R-APK-015.
+**Choice:** (a) with [Q-APK-37452](#q-apk-37452--a-noarch-package-of-a-feed-is-recorded-as-noarch). **Applied in the spec:** R-APK-015.
 
 ### Q-APK-52 · A package no row names is looked up in `packages.adb` third
 
@@ -2216,7 +2212,7 @@ Alpine Linux's or OpenWrt's logo is recorded and neither lies in `web/public/for
 |---|---|---|
 | (a) Quader's box with `a`, marked pending (chosen) | apk writes its name in lower case, as npm's `n`; not Ansible's `A` | No distribution's look |
 | (b) Alpine Linux's logo | Recognised | Not cleared; OpenWrt's users would not see theirs |
-| (c) Quader's box with `A` | Was APK-2's | Ansible's icon twice |
+| (c) Quader's box with `A` | Nothing to draw | Ansible's icon twice |
 
 **Choice:** (a). **Applied in the spec:** R-APK-022.
 
@@ -2284,7 +2280,7 @@ Status: **Decided by the development agent** on 2026-12-18 — selected from the
 
 Context: OSV exports Alpine's records in one archive, `Alpine/all.zip`, every entry of a branch `Alpine:v3.2` to `Alpine:v3.25`, and has
 stopped exporting the prefixed ecosystems (`docs/data.md` of osv.dev, read 2026-12-18) [V-live]. A repository of Alpine's tree holds
-several branches. RPM-9 gave the platform several ecosystems per format and one per repository (ADR-714); Debian and RPM key a release
+several branches. The platform has several ecosystems per format and one per repository (ADR-714); Debian and RPM key a release
 inside one ecosystem (`bookworm/openssl`, `9/kernel-core`).
 
 | Option | For | Against |
@@ -2382,7 +2378,7 @@ the decision point, so the versions dimension costs nothing more than the cut al
 ### Q-APK-77 · The catalogue lists directories as its levels
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
-owner objects. Revises Q-APK-43's "no levels". Built: `openwrtDirs` of [presets.go](../../../internal/formats/apk/presets.go), `namedDirs` and `indexDirs` of
+owner objects. Built: `openwrtDirs` of [presets.go](../../../internal/formats/apk/presets.go), `namedDirs` and `indexDirs` of
 [read_index.go](../../../internal/formats/apk/read_index.go), `Children` of [catalogue.go](../../../internal/formats/apk/catalogue.go),
 the query `ApkRemoteDirs`. Test: `TestR_CUR_007_AnApkMissNamesTheNextDirectoryNotRead`.
 
@@ -2625,8 +2621,8 @@ write overtakes between the two ends whole with the `409` and can be repeated.
 ### Q-APK-1592 · Quader reads an index it wrote itself by its sizes, not by its compression ratio
 
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
-the owner objects. **Built:** `readOwn` and `ownUnreadable` of [merge.go](../../../internal/formats/apk/merge.go). R-APK-018, R-APK-025.
-**Amended on 2026-12-26** by [Q-APK-16630](#q-apk-16630--an-index-is-read-by-its-sizes-whoever-wrote-it): an upstream's index has no ratio either.
+the owner objects. **Built:** `readOwn` and `ownUnreadable` of [merge.go](../../../internal/formats/apk/merge.go). R-APK-018, R-APK-025. An
+upstream's index has no ratio either ([Q-APK-16630](#q-apk-16630--an-index-is-read-by-its-sizes-whoever-wrote-it)).
 
 | Option | For | Against |
 |---|---|---|
@@ -3113,7 +3109,7 @@ Context: by Q-APK-50 the shadowing check read stored rows alone. A remote nobody
 its budget pays nothing. A stored index of any age counts as read; since [Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served)
 it is renewed first where it is past its period. A change of the
 configuration asks as a publish of the first file the local member holds of each name
-([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings); until 2026-12-29 it read stored rows alone). **Applied in the spec:** R-APK-019; R-REPO-048
+([Q-REPO-8360](../repositories-and-proxy.md#q-repo-8360--a-configuration-change-has-the-directories-of-the-held-names-read-with-the-remotes-stored-settings)). **Applied in the spec:** R-APK-019; R-REPO-048
 ([ADR-940](../../decisions.md#adr-940--a-name-server-names-the-indexes-beside-a-published-path), [ADR-945](../../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read)).
 
 ### Q-APK-61900 · A refused index of a directory is passed over, and is missing only with a proof
@@ -3306,8 +3302,7 @@ R-ARCH-008; [api-and-ui.md](../api-and-ui.md) R-UI-288.
 
 ### H-5091 · The names in a v2 package's data member are not checked
 
-Component: the v2 package reader (R-APK-003, Q-APK-4663). Subject: v2 packages uploaded to a local or fetched by a remote. Live with APK-2 and
-APK-4. The data member is held to `datahash`, its tar is not read: a package whose data part names a second `.PKGINFO`, an install script or a
+Component: the v2 package reader (R-APK-003, Q-APK-4663). Subject: v2 packages uploaded to a local or fetched by a remote. Live. The data member is held to `datahash`, its tar is not read: a package whose data part names a second `.PKGINFO`, an install script or a
 signature, or has an entry two programs could name differently (Q-ARCH-1600), is stored and served. What Quader shows and lists comes from
 the control member alone. What makes it real: a program that takes a package's facts or scripts from its data part. What would end it:
 reading every header of the data member, within bounds of its own.
@@ -3317,8 +3312,7 @@ reading every header of the data member, within bounds of its own.
 Component: the merge of a virtual repository (R-APK-018). Subject: a directory several local members hold. Each member's directory is bounded
 (Q-APK-1590), their sum is not: past the 256 MiB one ADB block addresses the virtual's `Packages.adb` of that directory answers
 `409 apk_directory_full`, while its `APKINDEX.tar.gz`, its packages and the members go on (Q-APK-4661). What stays: a client that reads
-`Packages.adb` gets no list of that directory until packages or a member are gone, and the publisher of the last package is not told. Live
-since APK-5. What makes it real: a virtual repository over at least five local members whose directories of one path are nearly full, about
+`Packages.adb` gets no list of that directory until packages or a member are gone, and the publisher of the last package is not told. Live. What makes it real: a virtual repository over at least five local members whose directories of one path are nearly full, about
 half a million packages of the size of Alpine's `community` together. Quader does not refuse an upload for the sum: an upload to one
 repository would then depend on what its neighbours hold and would tell the uploader how full repositories are that the uploader cannot
 read. What ends it: packages deleted, or a member taken out.
@@ -3334,26 +3328,26 @@ answers `404`) or misses some it does. What would end it: a key per endpoint, na
 ### H-5174 · A host of a release the repository holds nothing for gets a line without an index
 
 Component: the setup (R-APK-021, Q-APK-37450). Subject: a host whose Alpine or OpenWrt release has no directory in a local or virtual
-repository, such as an Alpine 3.25 host and packages below `v3.24/main` alone. Live since GAP-78, before it for every directory. The
-snippet writes the host's release, and the API does not know the host; `apk update` reads an index the repository does not have. What
+repository, such as an Alpine 3.25 host and packages below `v3.24/main` alone. Live. The snippet writes the host's release, and the API does not
+know the host; `apk update` reads an index the repository does not have. What
 makes it real: hosts upgraded to a release before the team published for it. What would end it: a snippet that asks the repository for
 the host's directory before it adds the line.
 
 ### H-4020 · On OpenWrt the token stands in a file
 
-Component: the setup (R-APK-021). Subject: the OpenWrt client's credential. Live with APK-9. OpenWrt's apk sends only a URL's user
+Component: the setup (R-APK-021). Subject: the OpenWrt client's credential. Live. OpenWrt's apk sends only a URL's user
 information, so the token stands in `/etc/apk/repositories.d/*.list`; the snippet makes the file readable by root alone, and apk masks the
 password in its output [V-docker]. What makes it real: a backup or a support bundle of the router's `/etc` that carries the file.
 
 ### H-4021 · `edge`, `latest-stable` and own layouts are matched against no advisories
 
-Component: the advisories (R-APK-023). Subject: packages whose upstream URL and directory name no `v<major>.<minor>`. Live with APK-6. OSV
+Component: the advisories (R-APK-023). Subject: packages whose upstream URL and directory name no `v<major>.<minor>`. Live. OSV
 has no record of `edge`, and `latest-stable` names no release. Such packages say `no_release`. What makes it real: a remote used through
 `latest-stable` lines, or a local laid out without the branch.
 
 ### H-4022 · OpenWrt's packages have no advisory source
 
-Component: the advisories (R-APK-023). Subject: every package of OpenWrt. Live with APK-9. OSV has no ecosystem of OpenWrt [V-live]. A
+Component: the advisories (R-APK-023). Subject: every package of OpenWrt. Live. OSV has no ecosystem of OpenWrt [V-live]. A
 remote of `openwrt.org` says it is not scanned; a local repository or a mirror on another host says `no_release` (Q-APK-65). What makes it
 real: a fleet of routers whose packages nobody checks elsewhere.
 
@@ -3376,12 +3370,12 @@ real: a chosen-prefix collision of SHA-1 placed in a package that Alpine's build
 ### H-4027 · `DSA` signatures are refused
 
 Component: the remote's verification (R-APK-016) and the scheme (R-APK-024). Subject: an upstream index or a package signed with DSA, which
-apk still accepts [V-doc]. Live with APK-4. What makes it real: an old private repository signed with a DSA key.
+apk still accepts [V-doc]. Live. What makes it real: an old private repository signed with a DSA key.
 
 ### H-4030 · An index signed by another key kind than RSA or ECDSA P-256 is not verified
 
 Component: the signature check of a v3 index (R-APK-008, R-APK-016, Q-APK-23). Subject: a remote whose upstream signs `Packages.adb` with an
-EC key of another curve or an Ed25519 key. Live with APK-4. Such a key has no key id in Quader, so no signature block matches and the
+EC key of another curve or an Ed25519 key. Live. Such a key has no key id in Quader, so no signature block matches and the
 remote refuses the index; whether apk accepts such a key was not checked. What makes it real: an upstream that moves to another key kind.
 
 ### H-4036 · A name the upstream lists only in a directory Quader does not ask for is not found by the shadowing check
@@ -3395,7 +3389,7 @@ member holds of it
 where a remote member's upstream lists the name only in directories other than that file's own and those the remote names
 (`apk.directories`, else its preset's, else `latest-stable/main/x86_64` and `latest-stable/community/x86_64` and the same two for the
 file's architecture) and the remote has not stored such a directory's index. A remote at another address than a preset's that names no directory and whose tree has neither of those two
-is compared with the file's own directory alone. Live with APK-5. apk names no list of a tree's directories. The name is not found, and the
+is compared with the file's own directory alone. Live. apk names no list of a tree's directories. The name is not found, and the
 publish or the change passes without the confirmation; the check runs at a name's first version in the repository (R-REPO-048), so a later
 upload of the name is not compared, whichever directory it goes to. After a restore the directories a remote names are the backup's until
 they are set again; the replay reports a list that changed since
@@ -3414,7 +3408,7 @@ Component: the shadowing check (R-APK-019, Q-APK-8190,
 Subject: a first publish of a name, or a restore from the trash can of its first version, by a caller with `deploy` and without `manage`
 into a local member that stands beside a remote member, where the upstream's answer for one of the directories the remote names, for a
 default one of the upload's architecture (Q-APK-8190) or for the upload's own, is neither an index the remote verifies and reads nor `404` or `410` nor a `403` with the proof of
-[Q-REPO-153590](../repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream). Live with APK-5. Every first publish beside the remote
+[Q-REPO-153590](../repositories-and-proxy.md#q-repo-153590--a-folder-the-upstream-refuses-counts-as-missing-only-with-a-later-read-of-the-same-upstream). Live. Every first publish beside the remote
 has the named directories read, so one of them that stays unsettled makes each first publish of a name that no stored index lists and that
 the remote's delivery rules deliver `503 shadow_check_unavailable`, at every try and whichever directory it goes to. A restore is skipped
 with the same code and its entries stay in the trash can. The package is not stored, and no name the remote delivers passes uncompared. A
@@ -3430,7 +3424,7 @@ What would end it: a holder of `repositories:write-config` takes the directory o
 ### H-5185 · A caller whose view of a virtual directory changes may keep the index of the earlier view
 
 Component: the dates of a virtual repository's merged indexes (R-APK-018, Q-APK-45390). Subject: a client whose caller gains or loses a
-member of the virtual repository or the right to fill one, or whose repository takes a member back it had before. Live with APK-5. Each
+member of the virtual repository or the right to fill one, or whose repository takes a member back it had before. Live. Each
 view of the members has a date of its own, so the index of the new view can be older than the client's copy: a conditional request gets
 `304` and the client keeps the earlier view until the new one changes. A request without a date ends it. Nothing is served that the caller
 may not read: a package file is decided at each request. What makes it real: a client that asks with the date of its kept index right after

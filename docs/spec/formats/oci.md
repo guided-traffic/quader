@@ -7256,7 +7256,7 @@ the layer from its beginning; the remedy is a list kept per digest by a job, as 
 R-OCI-057 exposes a digest when an exposed tag reaches it through the name's rows. The walk is cached per name, package revision and
 exposure fingerprint; each of its three reads (manifests, references, tags) stops at 100,000 rows (`MaxExposureRows`): a digest beyond the
 bound is not exposed, so an image name with more rows than that serves part of its exposed tags' content at an endpoint with rules, answered
-404 like what does not exist. It never exposes more. Live since OC-6; real only for a name with about 9,000 tagged multi-platform images
+404 like what does not exist. It never exposes more. Live; real only for a name with about 9,000 tagged multi-platform images
 behind one endpoint with rules. The first request after a push pays the reads and the walk.
 
 Measured on 2026-12-13 (an Apple M1 Ultra, the integration stack's PostgreSQL, a name of T tags, each an index of two platform images of a

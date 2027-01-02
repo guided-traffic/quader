@@ -2351,12 +2351,12 @@ Made by the packages that build it:
 
 | Page | Change | Package |
 |---|---|---|
-| [architecture.md](../architecture.md) R-ARCH-008 | `Route.UploadGrant`, `Host.UploadGrants` and the held session's methods of `UploadSessions` (made by FC-13); `Route.XetToken`, `Host.XetTokens` and `RegistryTokenGrant` allowed on a `XetToken` route outside `v2/` (made by FC-17); `UploadSessions.FindBound` and `Read`, `GroupedBinding`, `BindingPackage` (made by FC-15) | FC-13, FC-15, FC-17, made |
-| [endpoints.md](../endpoints.md) R-EP-021, R-EP-023 | the upload grant beside the download grant (made by FC-13); a Xet token's request gets a grant for the xorb link | FC-13, made; FC-17 |
-| [storage.md](../storage.md) R-STOR-011, R-STOR-117 | the session held for a later commit (ADR-537); this page among R-STOR-117's built users (made by FC-13); the grouped binding, `FindBound` and `Read` (ADR-541, made by FC-15) | FC-13, FC-15, made |
+| [architecture.md](../architecture.md) R-ARCH-008 | `Route.UploadGrant`, `Host.UploadGrants` and the held session's methods of `UploadSessions`; `Route.XetToken`, `Host.XetTokens` and `RegistryTokenGrant` allowed on a `XetToken` route outside `v2/`; `UploadSessions.FindBound` and `Read`, `GroupedBinding`, `BindingPackage` | FC-13, FC-15, FC-17, made |
+| [endpoints.md](../endpoints.md) R-EP-021, R-EP-023 | the upload grant beside the download grant; a Xet token's request gets a grant for the xorb link | FC-13, made; FC-17 |
+| [storage.md](../storage.md) R-STOR-011, R-STOR-117 | the session held for a later commit (ADR-537); this page among R-STOR-117's built users; the grouped binding, `FindBound` and `Read` (ADR-541, made by FC-15) | FC-13, FC-15, made |
 | [formats/oci.md](oci.md) R-OCI-005, [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001 | the registry token's kind Xet (claim `x`), accepted only on `XetToken` routes, made by FC-17 and written down with FC-15's `push` | FC-15, made |
 | [storage.md](../storage.md) Q-STOR-741 | Hugging Face declares `NoCopy` for its commits, no longer for "no local class" | FC-11, made |
-| [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-078 | the format's classes (made by FC-11); the catalog fact `DefaultMaxArtifactBytes` 161,061,273,600 | FC-11, FC-16 |
+| [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-078 | the format's classes; the catalog fact `DefaultMaxArtifactBytes` 161,061,273,600 | FC-11, FC-16 |
 
 Datasets, made in their specification (2026-12-19): R-REPO-065's row of the format names a dataset's probes
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); the route and index rows of this page in [spec/README.md](../README.md).
@@ -4464,7 +4464,7 @@ cold models at once; a free account's token doubles the API limit.
 ### H-3517 · A hf_xet that checks hashes on download refuses Quader's synthesized xorbs
 
 Stage: R-HF-034 ([Q-HF-67](#q-hf-67--xet-reads-serve-xorbs-synthesized-from-the-stored-file-without-a-chunk-index)). xet-core 1.8.2 checks
-each term's length and no hash [V-code]; Quader's xorb hashes are derived, not Xet's. Live since FC-17. What makes it real: a
+each term's length and no hash [V-code]; Quader's xorb hashes are derived, not Xet's. Live. What makes it real: a
 release of hf_xet that checks a chunk's, a xorb's or a file's Xet hash on download; downloads above the threshold then fail while HTTP
 below it works. The e2e case of R-HF-034 shows it with the new client image; Q-HF-67's option (b) answers it.
 
@@ -4473,20 +4473,20 @@ below it works. The e2e case of R-HF-034 shows it with the new client image; Q-H
 Stage: R-HF-030, R-HF-031 ([Q-HF-62](#q-hf-62--a-file-is-stored-whole-by-its-sha-256-a-xorb-lives-only-in-its-upload)). hf_xet sends
 every xorb before the first shard and the xorbs stay until their shard has held the files, so an upload counts up to twice its size (its
 xorbs are compressed) toward `storage.uploads.max_staged_bytes` (256 GiB by default, R-STOR-117): a Xet upload above about 128 GiB is
-refused with 429 `upload_staging_limit`. Live since FC-15. What makes it real: a model file above 128 GiB uploaded by Xet at the default; the uploader sets
+refused with 429 `upload_staging_limit`. Live. What makes it real: a model file above 128 GiB uploaded by Xet at the default; the uploader sets
 `HF_HUB_DISABLE_XET=1`, which stages it once, or the operator raises the bound.
 
 ### H-3522 · A Xet download of a remote's file that is not stored fails while the fetch outlasts the client's retries
 
 Stage: R-HF-034. A link of a remote's file that is not stored yet answers 503 until the background download has it; hf_xet retries for
 up to 6 minutes [V-code], and a file above 50 GB fetched from the upstream at less than about 139 MB/s takes longer. The background
-download goes on, and a later `hf download` reads the stored file. Live since FC-17. What makes it real: the first download of a file
+download goes on, and a later `hf download` reads the stored file. Live. What makes it real: the first download of a file
 above the threshold through a remote.
 
 ### H-3524 · Parallel LFS parts are taken one at a time
 
 Stage: R-HF-028 ([Q-HF-71](#q-hf-71--an-lfs-part-that-arrives-early-waits-for-its-turn)). huggingface.js sends five parts at once
-[V-code]; Quader takes them in order, so the upload runs at one connection's speed while four wait. Live since FC-13. What
+[V-code]; Quader takes them in order, so the upload runs at one connection's speed while four wait. Live. What
 makes it real: a large upload by huggingface.js over a path where one connection is slower than the line.
 
 ### H-3553 · A name the remote moves during a removal can name a commit whose files are gone
@@ -4502,8 +4502,7 @@ only when the upstream no longer serves the commit either.
 
 Stage: R-HF-031. The reassembly keeps four xorbs spooled; a file whose segments return to more xorbs in turn than that would read up to
 65 MiB again for a segment of a few bytes, so a shard that reads its xorbs more than twice each and eight more is refused with 400. hf_xet
-writes a file's new chunks into one xorb after another and refers back to earlier ones for repeated content, which the four cover. Live
-since FC-15. What makes it real: a file whose repeated blocks first appeared in five or more different xorbs, interleaved; the uploader
+writes a file's new chunks into one xorb after another and refers back to earlier ones for repeated content, which the four cover. Live. What makes it real: a file whose repeated blocks first appeared in five or more different xorbs, interleaved; the uploader
 sets `HF_HUB_DISABLE_XET=1`.
 
 ### Q-HF-732 · A commit is decided on every file it changes, and its listing is not filtered
@@ -4650,7 +4649,7 @@ Stage: R-HF-031. A shard may name one chunk of a xorb any number of times, so it
 `storage.uploads.max_size`, decoded, hashed and staged before its SHA-256 is compared. `max_staged_bytes` is asked when a file starts, so
 shards sent at once each pass it. No bound relates the decoded bytes to the uploaded ones: a file of one repeated chunk is sent in exactly
 this form [V-code], and Quader cannot tell it apart before it has hashed the file. Subject: a holder of `deploy` on a model of a local
-repository. Live since FC-15; nothing is disclosed and nothing wrong is stored. What makes it real: holders of `deploy` who are not
+repository. Live; nothing is disclosed and nothing wrong is stored. What makes it real: holders of `deploy` who are not
 trusted, or a leaked Xet write token. Outside Quader, a rate limit on the write routes and a storage quota bound it.
 
 ### H-4300 · `load_dataset` sends the reader's token to `datasets-server.` and Quader's host
@@ -4659,7 +4658,7 @@ Stage: the setup (R-HF-050) and `datasets` 5.2.0 ([Q-HF-143](#q-hf-143--the-data
 job that calls `load_dataset` with no revision or with `main`, and no `data_dir` or `data_files`. `datasets` asks
 `https://datasets-server.<the host of HF_ENDPOINT>/<its path>/info?dataset=<id>` with the reader's token, the Quader token in the Hub's
 spelling, and waits up to 100 s for an answer; no variable turns the request off [V-doc, V-run]. Where the name resolves to nothing, the
-request fails at once and the load goes on from the repository's files. Live since HFDS-2 (2026-12-19). What makes it real: a name
+request fails at once and the load goes on from the repository's files. Live (2026-12-19). What makes it real: a name
 `datasets-server.<host>` that resolves to a host other than Quader, a wildcard record of the domain among them: that host's operator
 receives the token, and a host that takes the connection and stays silent holds every load for 100 s. A revision other than `main` skips
 the request; the guide says both.
@@ -4676,7 +4675,7 @@ could use it against Quader. The guide says that both commands ask the Hub.
 
 Stage: R-HF-043. `load_dataset` reads a card's `data_files` entry that is an absolute URL through that URL's own file system [V-doc], so
 the bytes neither pass Quader nor are kept by a remote, as the catalog says of PKG-HF-012 ("only data stored on the Hub itself is"
-cached). Live since HFDS-2 (2026-12-19). What makes it real: a dataset that points at a file on GitHub, in a bucket or on a university's server,
+cached). Live (2026-12-19). What makes it real: a dataset that points at a file on GitHub, in a bucket or on a university's server,
 read from a network that reaches only Quader.
 
 ### H-4305 · A commit of more than 100,000 files cannot be read through a remote
@@ -4684,7 +4683,7 @@ read from a network that reaches only Quader.
 Stage: R-HF-041, R-HF-005, R-HF-016. A remote fetches a commit's listing whole before it serves the commit's first file
 ([Q-HF-8](#q-hf-8--a-commits-listing-is-fetched-whole-stored-once-and-served-in-one-page-while-it-fits-one)) and refuses a listing above 100,000 entries or
 1,000 upstream pages with 502. Datasets of many single files (images, audio clips) pass it, models seldom [I]; the Hub's own limits on the
-number of files were not read for this page [NV]. Live since HFDS-2 (2026-12-19). What makes it real: an image dataset kept on the Hub as one file
+number of files were not read for this page [NV]. Live (2026-12-19). What makes it real: an image dataset kept on the Hub as one file
 per image rather than in Parquet files or archives.
 
 ### H-5102 · An upstream that names no move within its origin still yields two packages
@@ -4702,5 +4701,5 @@ Component: the redirect of a former name (R-HF-002, [Q-HF-7510](#q-hf-7510--a-fo
 Subject: the readers of a model or a dataset the upstream renamed after the remote had stored it. The stored files stay in the package of
 the former name, and a request by the current name fetches them from the upstream again. Once the remote has learned the move, a request by
 the former name is answered with the redirect alone; while the upstream cannot be reached, the current name then answers an error for
-whatever is not stored under it, although the bytes are stored under the former one. Live since GAP-18a (2026-12-26). What makes it real: a
+whatever is not stored under it, although the bytes are stored under the former one. Live (2026-12-26). What makes it real: a
 rename at the upstream, then an outage or the offline mode. What helps: a download by the current name while the upstream answers.

@@ -2483,7 +2483,7 @@ variable's name, and so do the snippets unless a token is pasted into them (Q-PU
 ### H-4326 · An upstream whose archives live on another host needs that host added
 
 Component: the remote (R-PUB-014). Subject: a remote of an upstream that names archive URLs outside its own origin (object storage, a
-CDN). Live since PUB-6. Such an archive is not fetched until the host is an `extraHosts` entry; the connection test's stage Format
+CDN). Live. Such an archive is not fetched until the host is an `extraHosts` entry; the connection test's stage Format
 names the host (R-PUB-017). What makes it real: a private pub server that redirects archives to its bucket. pub.dev keeps its archives on
 its own origin [V-live].
 
@@ -2515,7 +2515,7 @@ pub server that lists a version as its pubspec writes it.
 ### H-4382 · Two remote members with different archives of one version
 
 Component: the virtual (R-PUB-018). Subject: a virtual with two remote members whose upstreams serve different bytes for the same version
-of a name, with no local holding or claiming it. Live since PUB-9. The member that stores the version first wins it, whatever its position
+of a name, with no local holding or claiming it. Live. The member that stores the version first wins it, whatever its position
 (R-REPO-019), so the SHA-256 the virtual lists can change when the later member stores its archive first, and a merged listing cached before
 names the earlier member's until it expires (two minutes for pub.dev): the client refuses that download with "wrong content-hash", and a
 lockfile written before names the other archive. What makes it real: a mirror that rebuilds packages beside pub.dev. A claim or a pin of

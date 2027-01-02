@@ -6,9 +6,7 @@ repository; the class `remote`: R-CARGO-015 to
 R-CARGO-018; the class `virtual`: R-CARGO-019, R-CARGO-020 and the virtual's search of R-CARGO-014; the view data, the
 advisories, the dependencies, the cleanup's lines and the exposure: R-CARGO-024, R-CARGO-025 and R-CARGO-023's data; the
 setup, the guide and the screens: R-CARGO-022 and R-CARGO-023; the e2e set `cargo`: R-CARGO-021 and R-CARGO-027.
-Every requirement names the package of
-[cargo-plan.md](../../projektplan/plans/cargo-plan.md) that builds it (`CARGO-<n>`); one package changes the platform (a bare
-token on Cargo's routes), and the plan's table says why. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
+One part changes the platform: a bare token on Cargo's routes. Facts marked [V] were read in the code at `9c2924ad3` (2026-12-17).
 
 This page specifies how Quader serves Rust crates: the format `cargo` with the classes `local`, `remote` and `virtual`; the sparse index
 Cargo reads (`config.json` and one index file per crate); the web API Cargo publishes, yanks and searches through; how a remote reads
@@ -87,7 +85,7 @@ the requirement names.
 | index.crates.io: `config.json` is `{"dl": "https://static.crates.io/crates", "api": "https://crates.io"}` without `auth-required`; index files `text/plain`, `cache-control: public,max-age=600`, `ETag` and `Last-Modified`, `304`; an unknown crate `404`; lines leave out `v` and `links` when they hold the default and carry `pubtime` and `rust_version`; `3/l/log` 65 lines, `aw/s-/aws-sdk-ec2` 1,530,742 bytes | [V-live] | R-CARGO-015, R-CARGO-016 |
 | static.crates.io: `/crates/log/0.4.35/download` `200 application/gzip`, `cache-control: public,max-age=31536000,immutable`, 54,093 bytes | [V-live] | R-CARGO-015 |
 | crates.io's search `api/v1/crates?q=log&per_page=1` answers `crates[]` and `meta.total` | [V-live] | R-CARGO-014 |
-| OSV's ecosystem `crates.io`: `crates.io/all.zip` of 4,136,242 bytes (`Last-Modified` 2026-12-17 13:33:48 GMT, measured once at CARGO-7); a record of `time` 0.1.43 is RUSTSEC-2020-0071 with a `SEMVER` range and the purl `pkg:cargo/time` | [V-live] | R-CARGO-024 |
+| OSV's ecosystem `crates.io`: `crates.io/all.zip` of 4,136,242 bytes (`Last-Modified` 2026-12-17 13:33:48 GMT, measured once); a record of `time` 0.1.43 is RUSTSEC-2020-0071 with a `SEMVER` range and the purl `pkg:cargo/time` | [V-live] | R-CARGO-024 |
 
 ## The format
 
@@ -1073,8 +1071,8 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | names, versions, requirements, the `.crate` reader, the frame, the line, the bare token, the hint, the snippets, the range, the extractor; the kit's checks | strings and `.crate` files of a few hundred bytes built in the test | about 5 |
-| Integration `cargolocal` | R-CARGO-002 to R-CARGO-014, R-CARGO-023's data, R-CARGO-024's dependent, R-CARGO-025 | publish bodies of 300 to 900 bytes built in the test | about 6 to 8 (measured 7.6 s for the area with CARGO-7's three cases) [V-run] |
-| Integration `cargoremote` | R-CARGO-014 to R-CARGO-018 | the counting stub `test/cargostub` with crates of two files and about 300 bytes, its `dl` on a second host | about 9, of which about 5 the stack (measured 8.6 s for the area); CARGO-6's four cases 1.4 [V-run] |
+| Integration `cargolocal` | R-CARGO-002 to R-CARGO-014, R-CARGO-023's data, R-CARGO-024's dependent, R-CARGO-025 | publish bodies of 300 to 900 bytes built in the test | about 6 to 8 (measured 7.6 s for the area) [V-run] |
+| Integration `cargoremote` | R-CARGO-014 to R-CARGO-018 | the counting stub `test/cargostub` with crates of two files and about 300 bytes, its `dl` on a second host | about 9, of which about 5 the stack (measured 8.6 s for the area) [V-run] |
 | Integration `cargovirtual` | R-CARGO-014, R-CARGO-019, R-CARGO-020 | the same; three publishes and four further crates on the stub | 5 to 11 for the area (measured 5.1 s and 11.1 s), most of it the stack; the eight cases 1.5 [V-run] |
 | e2e `e2e (cargo)` | two cases, one per thing Cargo does differently (R-CARGO-021), and R-STOR-071's case of a link | the image `rust:1.100.1-slim-trixie`; three crates of one line built in the pod and the test; the stub as upstream | go test 10.2 (the smoke test 1.1, the installation about 2.4, the cases 2.7 and 0.8, the link case 2.8); the step 58 on a running cluster, 116 on a new one [V-run]; the leg about 9 runner-minutes [I] |
 
@@ -1097,9 +1095,10 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 ## Changes to other pages
 
-Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
-([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the
-plan's checklist): R-AUTH-001's paragraph and client table, R-ARCH-008's route field, R-BAS-019's credential (with its ADR);
+Other pages hold what this format adds to them: the preset's row in R-REPO-062's table
+([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
+([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md); R-AUTH-001's paragraph and client table, R-ARCH-008's
+route field, R-BAS-019's credential (with its ADR);
 R-ARCH-003's tree, R-ARCH-005's route row and R-API-079's row; R-MAL-016's row, R-SIG-044's and R-SIG-063's rows, R-STOR-071's
 row, the two codes of `CopyCode`; R-REPO-065's probe row, R-REPO-066's preset repository, R-REPO-048's other spellings and
 R-REPO-079's stored deletion (Q-REPO-660, Q-REPO-661), R-OPS-049's row, the search hint `cargoSearch` of Q-CUR-166's table, the
@@ -1714,12 +1713,12 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 Context: a route that declares `ClientDigest.Checks` may hand a download to a signed link of the object store, on the evidence of the
 client's source or of an e2e case (storage.md R-STOR-071). Cargo compares every downloaded `.crate` with the line's `cksum` ([V-doc]
-`download.rs`) and follows a redirect to another host without `Authorization` [V-run]; the e2e set `cargo` comes with CARGO-10.
+`download.rs`) and follows a redirect to another host without `Authorization` [V-run].
 
 | Option | For | Against |
 |---|---|---|
-| (a) Declare now on the source's evidence; CARGO-10's case runs the client against a link (chosen) | The rule's first form of evidence; a large crate leaves the replica's path as an image layer does | The real client has not refused an altered object yet |
-| (b) Declare with CARGO-10 | The client shown | Every download passes the replica until then |
+| (a) Declare on the source's evidence; the e2e case runs the client against a link (chosen) | The rule's first form of evidence; a large crate leaves the replica's path as an image layer does | The evidence is read, not run |
+| (b) Declare once an e2e case shows it | The client shown | Every download passes the replica until then |
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-002; [storage.md](../storage.md) R-STOR-071's row.
 
@@ -1797,13 +1796,13 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: the catalogue's search needs a `searchHint` of the closed list `discover.SearchHints` ([catalogue.go](../../../internal/mirror/discover/catalogue.go)
-[V]), which the screen words; a search `none` needs a guide of `discover.NameGuides`, and kit check 22 holds both. The search through
-the upstream's `api` is CARGO-6's (R-CARGO-018).
+[V]), which the screen words; a search `none` needs a guide of `discover.NameGuides`, and kit check 22 holds both. The search through the
+upstream's `api` is R-CARGO-018's.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The lookup by exact name now, search `none` with a new guide `cargo`; the search with CARGO-6 (chosen) | A remote can be curated from its first package; the guide says where crates.io shows a crate's name | A value added to the frozen contract (Q-ARCH-1337) and the screen's words for it |
-| (b) The search now, with a new hint | The whole catalogue at once | A hint and its words that CARGO-6 decides with the mirror |
+| (a) The lookup by exact name now, search `none` with a new guide `cargo`; the search with the mirror (chosen) | A remote can be curated from its first package; the guide says where crates.io shows a crate's name | A value added to the frozen contract (Q-ARCH-1337) and the screen's words for it |
+| (b) The search now, with a new hint | The whole catalogue at once | A hint and its words that the mirror decides |
 
 **Choice:** (a). **Applied in the spec:** R-CARGO-018; [remote-curation.md](../remote-curation.md) R-CUR-029.
 
@@ -2375,7 +2374,7 @@ it real: a name the organization uses that is free or taken on crates.io, and on
 ### H-4064 · A crate name no claim covers is merged from every member; a remote's search is its upstream's
 
 Component: the virtual merge and the search (R-CARGO-019, R-CARGO-014). Subject: an internal crate name without a claim, because it was
-deleted or `autoClaim` is off, and the search through a remote. The search's part is live since CARGO-5, the merge's since CARGO-8. A public crate of the same name adds its
+deleted or `autoClaim` is off, and the search through a remote. Live. A public crate of the same name adds its
 versions, and a miss of an internal name reaches the remote's upstream, which learns the name; a remote's search answers the upstream's
 list and its `max_version`, which can name a version a delivery rule holds back. What makes it real: a virtual over a local and a remote of
 crates.io; a manual claim of the organization's names (`acme_*`) closes the first and keeps a search for such a name here (Q-CARGO-1650);
@@ -2383,28 +2382,26 @@ any other search still tells the upstream its text.
 
 ### H-4068 · A search reads at most 1,000 crates
 
-Component: the search of a local (R-CARGO-014, Q-CARGO-37). Subject: a query that matches more than 1,000 crates of one repository. Live
-since CARGO-3. `meta.total` counts only the crates read, and a crate past the first 1,000 by name is not found by that query. What makes
+Component: the search of a local (R-CARGO-014, Q-CARGO-37). Subject: a query that matches more than 1,000 crates of one repository. Live. `meta.total` counts only the crates read, and a crate past the first 1,000 by name is not found by that query. What makes
 it real: a repository of more than 1,000 crates and a short query; a longer query finds the crate.
 
 ### H-4108 · Every read of an index file reads its crate's rows
 
-Component: the index file (R-CARGO-006, Q-CARGO-35). Subject: a crate with many versions read by many clients. Live since CARGO-3. Each
+Component: the index file (R-CARGO-006, Q-CARGO-35). Subject: a crate with many versions read by many clients. Live. Each
 request, a `304` included, reads the crate's lines and asks the caller's read of each version's `.crate`. What makes it real: a crate of
 thousands of versions in a busy repository; the measurement that would show it is not made.
 
 ### H-4123 · A crate name of mixed spellings is not found at a registry without the crate lookup
 
 Component: the shadowing check (R-REPO-048, Q-CARGO-28420) and the remote's lookup (Q-CARGO-48). Subject: a crate such as `a-b_c` at an
-upstream whose `config.json` names no `api`, or whose `api` has no lookup of a crate or answers it in the crate's own spelling only. Live
-since CARGO-6; crates.io is no such upstream. The check reads the index files `a_b_c` and `a-b-c`, both `404`, and the first publish of
+upstream whose `config.json` names no `api`, or whose `api` has no lookup of a crate or answers it in the crate's own spelling only. Live; crates.io is no such upstream. The check reads the index files `a_b_c` and `a-b-c`, both `404`, and the first publish of
 `a_b_c` to a local passes beside the remote's crate. The catalogue's lookup of `a_b_c` finds no such crate at any upstream; it decides
 nothing. What makes it real: a private registry that holds a crate whose name mixes `-` and `_`.
 
 ### H-4132 · A name with `-` or `_` costs a virtual one or two more merges
 
 Component: the virtual's index file (R-CARGO-019, Q-CARGO-54). Subject: an index file of a crate whose name has `-` or `_`, read through a
-virtual repository. Live since CARGO-8. When the file asked lists a line, the files of the other spellings are merged too; a remote member
+virtual repository. Live. When the file asked lists a line, the files of the other spellings are merged too; a remote member
 is asked for each of them, and its `404` is remembered for the remote's negative period (Q-CARGO-16). A name of mixed spellings (`a-b_c`)
 is compared with its all-`_` and its all-`-` spelling only. What makes it real: a cold cache and
 a build that resolves many such crates; the merged-metadata cache answers the next reads.
@@ -2412,7 +2409,7 @@ a build that resolves many such crates; the merged-metadata cache answers the ne
 ### H-4133 · A virtual's search counts the crates past an upstream's page as the upstream does
 
 Component: the virtual's search (R-CARGO-014, Q-CARGO-2760). Subject: a query that matches more crates of a remote member's upstream than
-the page the client asked for (10 by default, at most 100). Live since CARGO-8. An accepted limit: the upstream states how many crates match
+the page the client asked for (10 by default, at most 100). Live. An accepted limit: the upstream states how many crates match
 and names those of the page alone, so telling which of the others a claim or a rule keeps away, or another member holds too, would take
 every page. They stay in `total`, which can be too high by them; `cargo search` prints it as the number of further crates [I]. What makes it
 real: a broad query. The number is the upstream's own and tells nothing of a crate Quader holds.

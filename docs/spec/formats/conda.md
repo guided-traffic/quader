@@ -3927,7 +3927,7 @@ a team.
 
 Component: the remote's fill (R-CONDA-014). Subject: a file outside the index, such as one conda-forge moved to its `broken` label, or one
 whose record in a classic index does not read (Q-CONDA-36220).
-Live with CONDA-7. Stored as its upstream sent it and marked `conda.unverified` (Q-CONDA-41); a remote that stores no artifacts passes it
+Live. Stored as its upstream sent it and marked `conda.unverified` (Q-CONDA-41); a remote that stores no artifacts passes it
 on, and no page marks it. What makes it real: an upstream that serves bytes its index does not describe; a lock file's own
 `sha256` still catches it at the client.
 
@@ -3988,14 +3988,13 @@ of Quader's that judged a package by what its extraction yields would make it ma
 
 ### H-4058 · A repository without a later commit keeps its replaced shards
 
-Component: the shards of a local repository (R-CONDA-010, Q-CONDA-36). Subject: a repository whose last commit replaced shards. Live with
-CONDA-6. Its replaced rows of `conda_shards` stay, and stay served by their hashes, until the repository's next commit after seven days;
+Component: the shards of a local repository (R-CONDA-010, Q-CONDA-36). Subject: a repository whose last commit replaced shards. Live. Its replaced rows of `conda_shards` stay, and stay served by their hashes, until the repository's next commit after seven days;
 each is one name's shard of a few kilobytes. What makes it real: a channel that is published to once and then only read.
 
 ### H-4100 · Commits to one Conda repository wait on its revision row in turn
 
 Component: the commit of a local repository (R-CONDA-001, R-CONDA-008, R-CONDA-010). Subject: parallel uploads of different names to
-one channel, and an upload beside a copy, a move, a deletion or a restore. Live with CONDA-6. Each of them raises the
+one channel, and an upload beside a copy, a move, a deletion or a restore. Live. Each of them raises the
 repository's row of `conda_index_revisions` after the package rows of its names and holds it to the end of its transaction, so two
 commits of one repository run one after the other for that part. Each raises it in its transaction's last step, where it writes the
 shards of the names it touched, once each. A move raises its two repositories in the
@@ -4006,8 +4005,7 @@ publishes many files to one channel at once, and a copy that touches many names.
 ### H-4103 · A channel whose classic index names a `base_url` is not served to a client without shards
 
 Component: the remote's classic index and shards (R-CONDA-012, R-CONDA-013, Q-CONDA-43, Q-CONDA-80). Subject: an upstream whose
-`repodata.json` or shard names an address for its files: a `base_url` (CEP-15), a record's `url` or `urls`, a wheel's `url` in `v3`. Live
-with CONDA-7. The remote answers `502` with the reason, for a classic index whole, for a shard to every client that needs that name. A client
+`repodata.json` or shard names an address for its files: a `base_url` (CEP-15), a record's `url` or `urls`, a wheel's `url` in `v3`. Live. The remote answers `502` with the reason, for a classic index whole, for a shard to every client that needs that name. A client
 that reads shards is not affected by the classic index. The build of R-CONDA-018 reads only what the remote stored, so it does not serve such
 a channel either. What makes it real: a channel served from a CDN that writes `base_url` into its classic index, a channel that offers
 wheels, or one on another server that passes on such a member of an uploaded package; a local repository of Quader's passes on none
@@ -4043,7 +4041,7 @@ Component: the shadowing check (R-CONDA-016, [Q-REPO-153590](../repositories-and
 Subject: a first publish of a name, or a copy or a restore from the trash can of its first version, by a caller with `deploy` and without
 `manage` into a local member that stands beside a remote member of which the upstream answers `403` for all indexes of `noarch`, of the eleven
 platforms of R-CONDA-016 and of the upload's own subdir, and of which the remote stores no index; or whose upstream answers `401` for one
-of them. Live with CONDA-10. What happens: nothing proves that the remote reads the upstream, so the publish of a name that no stored index
+of them. Live. What happens: nothing proves that the remote reads the upstream, so the publish of a name that no stored index
 lists is `503 shadow_check_unavailable` at every try, and the package is not stored; a copy is refused with the same code, and a restore is
 skipped with it and stays in the trash can. What remains possible: a holder of `manage` uploads the name or claims it; once a client read an
 index of the channel through the remote, the check has its proof. What makes it real: a channel that builds for none of these subdirs, or a
@@ -4085,7 +4083,7 @@ virtual's every member puts such callers on the build.
 ### H-4121 · A name a member holds only in a platform subdir lets a later member's noarch builds of it through
 
 Component: the choice of a virtual (R-CONDA-017, Q-CONDA-14). Subject: a name the first member holds in `linux-64` alone and a later member
-holds in `noarch`. Live with CONDA-10. The virtual's `linux-64` index takes the name from the first member and its `noarch` index from the
+holds in `noarch`. Live. The virtual's `linux-64` index takes the name from the first member and its `noarch` index from the
 later one, since the choice of `noarch` cannot know which platform subdirs a client reads with it; a client then sees builds of the name
 from two members. What makes it real: a local that builds a package per platform under a name an upstream publishes as `noarch`; a claim of
 the name by the local keeps the later member away in every subdir.

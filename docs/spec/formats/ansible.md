@@ -6,7 +6,7 @@ three read operations, tombstones, the reindex, the package screens), the remote
 virtual class, the client surface, the import of an existing Galaxy (R-ANS-027) and the hub token exchange (R-ANS-019, never run against
 the service, [H-842](#h-842--the-hub-token-exchange-is-specified-from-documentation-and-never-run-against-the-service)). It is the first
 registry after the beta because it replaces a Galaxy system the owner runs today.
-The documentation of a collection version (the Documentation and Contents tabs, R-ANS-033 to R-ANS-046, owner task T-19) is built: the
+The documentation of a collection version (the Documentation and Contents tabs, R-ANS-033 to R-ANS-046) is built: the
 generator, the rows, the route `docs-blob/` for the three classes, the three operations, the fetch job, the counting stub, the screens and
 the end-to-end rows.
 
@@ -1130,7 +1130,7 @@ Priority: **P1** · Covers: PKG-ANSIBLE-004
   `keywords` fields of the version. A member that is empty is left out and not shown.
 - The **Documentation and Contents tabs** of the package page, the operations behind them and the setting `ansible.fetchDocumentation` (remote only, in the
   format's settings schema) are R-ANS-033 to R-ANS-037 and R-ANS-039 to R-ANS-043, and [Q-UI-240](../api-and-ui.md#q-ui-240--an-ansible-package-has-a-documentation-tab-and-a-contents-tab-the-readme-tab-is-its-first-page) to Q-UI-244; for the format the README tab is replaced by the Documentation tab.
-- **A collection leads with its documentation** (the owner, 2026-11-25, W-30: "Wenn man auf eine Collection klickt, sollte man meiner
+- **A collection leads with its documentation** (the owner, 2026-11-25: "Wenn man auf eine Collection klickt, sollte man meiner
   Meinung nach direkt in der Doku der neusten Version landen. Das wäre das normale Verhalten in Ansible Galaxy";
   [R-UI-218](../api-and-ui.md#r-ui-218--a-package-leads-with-the-documentation-its-format-carries)): a collection's name, wherever it is
   a link, opens the page of its newest version (the highest that is no pre-release) on the tab **Documentation**; the head switches
@@ -1653,7 +1653,7 @@ rules the one asked for ([endpoints.md](../endpoints.md) R-EP-018).
   `listen_port` finds the option of that name ([Q-ANS-55510](#q-ans-55510--a-term-of-the-search-inside-a-version-is-matched-by-each-of-its-words)). Matching entries keep the order above; a `files` item matches by its
   title. `q` is evaluated in SQL over the rows of one version (at most 5,000), no index is needed beyond the primary key and the
   vector's own. The search is **inside the documentation of one version**; Quader has no search across collections here. *At a Bastion*
-  (amended on 2026-11-26 by W-35's P11, [bastion.md](../bastion.md) R-BAS-124, R-BAS-125): the catalogue's tree carries each entry's
+  ([bastion.md](../bastion.md) R-BAS-124, R-BAS-125): the catalogue's tree carries each entry's
   lexemes as `searchWords`, and the browser narrows the tree by this rule (`narrowDocTree`); a fixture written against PostgreSQL holds
   the two equal.
 - **The entry** (`getPackageVersionDocEntry`): `{type, name, fullName, shortDescription, hasDocs, source, builtAt, versionAdded,
@@ -1706,7 +1706,7 @@ Acceptance criteria:
 ### R-ANS-037 · The documentation is wiki content: which routes, documents and fields the wiki check gates
 Priority: **P1** · Covers: quader-only
 
-Task T-18 gives a repository a **wiki part** whose visibility is set apart from its artifacts. [R-AUTHZ-034](../authorization.md) is the one
+A repository has a **wiki part** whose visibility is set apart from its artifacts. [R-AUTHZ-034](../authorization.md) is the one
 requirement that defines the wiki part, **the wiki check** that format code calls, and what a caller gets who may read a repository's artifacts and
 not its wiki. This page does not define the check. It lists **exactly which surfaces of the Ansible format are wiki content**, states that each
 is gated by the wiki check of R-AUTHZ-034, and what the Galaxy client and the UI see when the check says no.
@@ -1723,12 +1723,13 @@ is gated by the wiki check of R-AUTHZ-034, and what the Galaxy client and the UI
 | The `warnings` of the tree | **no**: shown only to a caller who holds `deploy`, as the import task is | `deploy` |
 
 - **One call site.** Every handler of the table asks the wiki check through one function of the format package, `wikiReadable(ctx, rq or caller,
-  repository)` in the new file `wikigate.go`, and nowhere else: it is the only file that names the check's Go name (fixed by T-18's WP0, "the wiki
-  check of R-AUTHZ-034"). The format imports no authorization package (R-ARCH-008); the check reaches it as a Host method or a field of the request,
-  as T-18's WP0 decides, and `wikigate.go` is the adapter. A test proves that **every** surface in the table calls `wikiReadable`, from a registry of the surfaces
+  repository)` in the new file `wikigate.go`, and nowhere else: it is the only file that names the check's Go name ("the wiki check of
+  R-AUTHZ-034"). The format imports no authorization package (R-ARCH-008); the check reaches it as a Host method or a field of the request, and
+  `wikigate.go` is the adapter. A test proves that **every** surface in the table calls `wikiReadable`, from a registry of the surfaces
   that the handlers register themselves into, so a surface added later cannot skip the gate: `TestR_ANS_037_EverySurfaceAsksTheWikiGate`.
 - **Declared in the OpenAPI document.** The three operations are marked as wiki content in `api/openapi.yaml` (Q-API-260), and the route carries the
-  wiki part in its descriptor; where T-18 enforces the check before the handler (the dispatcher, the OpenAPI-driven authorization), the marker is
+  wiki part in its descriptor; where the platform enforces the check before the handler (the dispatcher, the OpenAPI-driven authorization), the
+  marker is
   what it reads, and the call in the handler stays as the second layer.
 - **Virtual and remote.** The check is asked for the repository the documentation is **read from**: the remote itself for a remote repository; for a
   virtual repository, for the member the first-match plan picks among the members the caller may read (R-ANS-022). The virtual repository's own
@@ -1747,7 +1748,7 @@ Acceptance criteria:
 - With a fake check that denies, each surface of the table answers as the table says (the route and the operations as the fake's refusal says, the member
   absent) **and** the version document, the version list and the archive of the same version are still served.
 - With the fake denying for one of two members of a virtual repository, the documentation of the other member is served and the denied one is not named.
-- The `wiki` row of R-ANS-046 (a user who reads the artifacts and not the wiki) runs against T-18's real check.
+- The `wiki` row of R-ANS-046 (a user who reads the artifacts and not the wiki) runs against the platform's real check.
 
 ### R-ANS-038 · Tests of the documentation: unit and integration
 Priority: **P1** · Covers: quader-only
@@ -1972,13 +1973,13 @@ the remote row, from the stub's collection (`webserver`).
 | **local** | `ansible-galaxy collection publish` to a local repository; `ansible-galaxy collection install` of it; `GET docs-blob/` with the client's own token | On the package page: the Documentation tab with the tree (Documentation 2: the README and the `docs/` file; Modules 1: `ping_host`), the README first, a module page with its parameter table and example, the search narrowing the tree and keeping the counts, the Contents tab, the Import log tab with the publish |
 | **remote** | `ansible-galaxy collection install` through a remote repository over the stub (the real client; the stub serves `docs-blob/`); `GET docs-blob/` of the remote | After the job ran: the same tabs from the upstream's document; the stub's README with a script tag shows without it |
 | **virtual** | `ansible-galaxy collection install` through a virtual repository over the two; `GET docs-blob/` of the virtual repository | The same tabs on the virtual repository's package page, from the winner |
-| **wiki** | A user who may read the artifacts and not the wiki installs the collection with the real client | The package page has no Documentation or Contents tab; `docs-blob/` answers as R-AUTHZ-034 decides. Built by the package that builds T-18's check, in this row |
+| **wiki** | A user who may read the artifacts and not the wiki installs the collection with the real client | The package page has no Documentation or Contents tab; `docs-blob/` answers as R-AUTHZ-034 decides |
 
 The journeys run from the Go test like `TestE1_11Journeys`, the assertions name the R-ANS and R-UI IDs, and each row asserts the first tab's content, not only its
 presence. A leg that is red is a finding, not a blocker of the release (CLAUDE.md, CI until the first stable release).
 
-Acceptance criteria: the rows local, remote and virtual exist in `test/e2e/ansible_docs_test.go` and are registered in the set `ansible`; the `wiki` row is
-added by whichever of T-19's UI builder and the builder of T-18's check lands second, and no row is committed skipped.
+Acceptance criteria: the rows local, remote and virtual exist in `test/e2e/ansible_docs_test.go` and are registered in the set `ansible`, as is
+the `wiki` row of `test/e2e/ansible_wiki_test.go`, and no row is skipped.
 
 ## Mirror discovery
 
@@ -2041,7 +2042,7 @@ because several blocks are held equal to the code by tests.
 
 | Page | Change | Decision |
 |---|---|---|
-| [README.md](../README.md) | The row of this page (made with this page) and the protocol line for `/api/ansible/…` | Q-ANS-1 |
+| [README.md](../README.md) | The row of this page and the protocol line for `/api/ansible/…` | Q-ANS-1 |
 | [architecture.md](../architecture.md) | R-ARCH-008: `Route.TokenScheme`; R-ARCH-008/009: the additive remote interface of the hub exchange (decided by its package); the leaf packages of the format in the layer table | Q-ANS-4, Q-ANS-17, ADR-191 |
 | [identity-and-authentication.md](../identity-and-authentication.md) | R-AUTH-001/R-AUTH-033: the scheme `Token` on a declaring route, the method label `galaxy_token` | Q-ANS-4 |
 | [authorization.md](../authorization.md) | R-AUTHZ-007: the Ansible action table of R-ANS-007 and `TestR_AUTHZ_007_AnsibleActionMap` | R-ANS-007 |
@@ -2087,7 +2088,7 @@ R-CUR-007), from the protocol research of 2026-11-23:
   its versions lies in the range of its allow ([remote-curation.md](../remote-curation.md) R-CUR-026).
 - **The rules** see a collection by `<ns>.<name>` and a role by the name the format gives it, as the patterns did (H-856 stands).
 - **What `ansible-galaxy` shows:** the refusal's text from the error's `detail`; a version range resolves within the delivered versions.
-- **The upstream's facts, named as the upstream's** (revised by W-30, 2026-11-26): a hit and an opened collection show the tags as text,
+- **The upstream's facts, named as the upstream's**: a hit and an opened collection show the tags as text,
   "Signed at the upstream" where the Galaxy says its highest version is signed (the Galaxy's word, a neutral badge, not Quader's
   verification of R-SIG-035), and "N downloads at the upstream", the Galaxy's count, named apart from Quader's own downloads of a stored
   version so that one number never stands for the other. `discover.Hit` and `discover.PackageInfo` carry them as `discover.Popularity`
@@ -2595,7 +2596,7 @@ Acceptance criteria:
 ### R-ANS-058 · The documentation is searched across collections
 Priority: **P1** · Covers: quader-only
 
-The owner's decision d3 = b of W-30 (2026-11-25, [Q-ANS-125](#q-ans-125--the-documentation-is-searchable-across-the-newest-version-of-every-collection)).
+The owner's decision of 2026-11-25 ([Q-ANS-125](#q-ans-125--the-documentation-is-searchable-across-the-newest-version-of-every-collection)).
 
 - **What is found.** The modules, the plugins of every type and the roles of the **newest version** of every collection the reader may read,
   per repository: the version the package's page opens on (R-UI-218), the highest release, else the highest pre-release. An entry is found when
@@ -2606,7 +2607,7 @@ The owner's decision d3 = b of W-30 (2026-11-25, [Q-ANS-125](#q-ans-125--the-doc
 - **The wiki gate** holds per repository and version (R-ANS-037, R-AUTHZ-034): a collection whose documentation the reader may not read is
   left out before any entry is read, so its entries are no hit and are counted nowhere
   ([Q-ANS-126](#q-ans-126--the-wiki-gate-is-decided-per-version-before-an-entry-is-read)).
-- **At a Bastion** (amended on 2026-11-26 by W-35's P11, [bastion.md](../bastion.md) R-BAS-125): the same rule over the trees of the
+- **At a Bastion** ([bastion.md](../bastion.md) R-BAS-125): the same rule over the trees of the
   public packages' newest versions in the Bastion's catalogue, at `/ui/data/v1/search/documentation` in this operation's shape, while the
   Bastion's switch `docs` is on; links and anchors (R-ANS-048) are those of the catalogue's documents.
 - **Where.** `GET /api/v1/search/documentation?q=` (a list of R-API-010), the kind `documentation` of the suggestions (R-API-060), the group
@@ -3593,7 +3594,7 @@ option (a).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The merge fails: 503 `upstream_unavailable`, `Cache-Status: detail=partial`, `Retry-After`, nothing cached | The answer until 2026-12-03 | A client never resolves against a list that lacks the versions of a member that was down | A remote that is down takes the virtual list of every collection it holds down with it, even when a local member holds the collection |
+| (a) The merge fails: 503 `upstream_unavailable`, `Cache-Status: detail=partial`, `Retry-After`, nothing cached | One answer of every member or none | A client never resolves against a list that lacks the versions of a member that was down | A remote that is down takes the virtual list of every collection it holds down with it, even when a local member holds the collection |
 | (b) Serve the partial list uncached, as the NuGet class does (R-NUGET-017) (chosen) | The versions of the members that answered and the versions a left-out member holds (Q-REPO-500), `Cache-Status: quader; detail=partial`, nothing cached | The local and the held versions stay installable while an upstream is down | `ansible-galaxy` does not read `Cache-Status`, so a version only the upstream lists is missing without a sign |
 
 **Choice:** (b). **Rationale:** a plain remote repository already serves its stored list while its upstream is down, stale; what the
@@ -3769,7 +3770,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: task T-19 (owner, 2026-11-11). galaxy_ng shows the README, the modules, the plugins and the roles of a collection with their pages. The
+Context: the owner asked for the documentation on 2026-11-11. galaxy_ng shows the README, the modules, the plugins and the roles of a collection
+with their pages. The
 documentation is not in the archive as such: galaxy-importer builds `docs_blob` at import, by running `ansible-doc` (Client and library behaviour
 above). So the question is what Quader, which never ran a collection through an importer, can honestly offer for a **local** publish.
 
@@ -4067,7 +4069,7 @@ member that holds the version ends it.
 | (b) The merged-metadata cache with a `LocalDocument` for the docs path | First match like the version document | One code path | A document cached for one caller reaches another whose wiki check differs; the winner is not known to the check |
 | (c) Stop at the first member that holds the version | Exact winner | Never mixes members | Needs the version document of every remote member first (a request each) |
 
-**Choice:** (a). **Rationale:** correctness of the wiki gate outweighs the exactness of the winner. Revisit when T-18 gives the check a cacheable key.
+**Choice:** (a). **Rationale:** correctness of the wiki gate outweighs the exactness of the winner. Revisit when the check gets a cacheable key.
 
 **Applied in the spec:** R-ANS-041.
 
@@ -4094,7 +4096,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) The operations read the version details of the caller's scope (`view.Service.Version`) and take its repositories, local before remote, a virtual repository from the members the virtual engine's plan of the version's archive path takes (claims, pin rules and patterns applied, since 2026-11-28), in the order of their tiers; the details handler of the format `ansible` adds `metadata.docs` with the same resolution (chosen) | R-ANS-036, Q-API-263 | No new optional interface of the format contract and no new method of the view service; the same code resolves the tabs and the pages | `metadata.docs` costs the resolution per details request; a replica without the virtual engine answers a virtual repository's read 503 |
 | (b) `DocsAnnouncer` on the view adapter and `Service.VersionRepositories` | The plan's contract | The core builds the member | A format-side optional interface (ADR-141 addition) and a second path for the same answer |
 
-**Choice:** (a). **Rationale:** the plan asks to stop if the plan order cannot be had without a change to the core; it can be had from the details. Revisit when T-18 moves `metadata` members behind the wiki check (`ViewData.WikiMetadata`).
+**Choice:** (a). **Rationale:** the plan asks to stop if the plan order cannot be had without a change to the core; it can be had from the details. Revisit when `metadata` members move behind the wiki check (`ViewData.WikiMetadata`).
 
 **Applied in the spec:** R-ANS-036, Q-API-263.
 
@@ -4149,7 +4151,7 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-ANS-80 · The version document and a HEAD of an archive are probes
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a request
-naming exactly one version without fetching it starts its download is the owner's (2026-11-19, W-25,
+naming exactly one version without fetching it starts its download is the owner's (2026-11-19,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-065).
 
 Context: the version document of a collection names one version and announces its archive's digest and size; `ansible-galaxy` reads it
@@ -4171,7 +4173,7 @@ archive, and a `HEAD` of a role's archive the probe of the member its id names (
 ### Q-ANS-91 · A symbolic link that stays inside a collection is admitted and never followed
 
 Status: **Decided by the coordinator of the run** (2026-11-23: admitted where it stays inside the collection, never followed); the details
-by the development agent. It stands until the owner objects. Closes H-1620, which is removed.
+by the development agent. It stands until the owner objects.
 
 Context: the read of the public Galaxy on 2026-11-23 ([ansible-remote.md](../../developer/ansible-remote.md#a-read-of-the-public-galaxy-2026-11-23-a-measurement))
 found that `ansible.posix` 2.2.2, one of the most used collections, could not be fetched through a remote: its archive holds ten symbolic
@@ -4302,8 +4304,8 @@ spec:** R-ANS-050.
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
-Context: Q-ANS-58 left fragments unmerged and named option (c) of it for later; W-30 (the owner's "Galaxy vollständig und ebenbürdig
-ersetzen") makes the documentation site the measure, which merges them. A fragment is a Python class whose attributes are YAML strings.
+Context: Q-ANS-58 left fragments unmerged and named option (c) of it for later; the owner's "Galaxy vollständig und ebenbürdig ersetzen" makes
+the documentation site the measure, which merges them. A fragment is a Python class whose attributes are YAML strings.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4335,7 +4337,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 2026-12-04, after (c) had been built and was rejected: "ein markdown welches nur in einer Sprache angeboten wird, wird nicht partiel
 übersetzt. Quader bleibt in der eigestellten Sparache, aber das Markdown wird im original angezeigt. Gibt es optionen, das Markdown auch
 in der eigestellten Sprache auszuliefern, tut wird das." The headings are the collection's antsibull-changelog's, with the titles of its
-`changelogs/config.yaml` (H-2142 closed by this rule, not by a translation); the page around the changelog is in the reader's language
+`changelogs/config.yaml` (they are not translated); the page around the changelog is in the reader's language
 (R-UI-008).
 
 | Option | What it means | For | Against |
@@ -4379,7 +4381,7 @@ spec:** R-ANS-044, R-ANS-053; [operations-and-observability.md](../operations-an
 
 ### Q-ANS-110 · Roles are readable through a remote and published inside a collection
 
-Status: **Decided by the owner on 2026-11-25** — option (b), the favourite of the working paper W-30 (its decision d1; his words: "überall
+Status: **Decided by the owner on 2026-11-25** — option (b), the favourite (his words: "überall
 Favorit. Genau so umsetzen wie dort im Fav beschrieben").
 
 Context: a role is the older way of sharing Ansible content, a folder in a GitHub repository the Galaxy only points to (R-ANS-014). A remote
@@ -4525,7 +4527,6 @@ spec:** R-ANS-057.
 ### Q-ANS-124 · The filter deprecated is the deprecation's, and reads the same latest as signed
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
-First decided as "not built until a stored collection has a deprecated state"; revised the same day when that state (R-ANS-060) landed.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4537,7 +4538,7 @@ First decided as "not built until a stored collection has a deprecated state"; r
 
 ### Q-ANS-125 · The documentation is searchable across the newest version of every collection
 
-Status: **Decided by the owner** on 2026-11-25 (working paper W-30, d3 = b: "überall Favorit. Genau so umsetzen wie dort im Fav beschrieben").
+Status: **Decided by the owner** on 2026-11-25 (option (b): "überall Favorit. Genau so umsetzen wie dort im Fav beschrieben").
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4596,8 +4597,8 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 
 ### Q-ANS-140 · The screens' publish sends the archive to the client's publish route with a token the management API issues
 
-Decided by the development agent — selected from the options below; it stands until the owner objects. Context: the package A5 of W-30
-asked for an upload on the screen that runs the same checks as the Galaxy route with the reader's principal. The chart runs the management
+Decided by the development agent — selected from the options below; it stands until the owner objects. Context: an upload was asked for on the
+screen that runs the same checks as the Galaxy route with the reader's principal. The chart runs the management
 API on the role `api` and the protocols on the role `packages` (R-ARCH-001); `api` builds no format host and asks no upstream, and the
 shadowing probes of a first version are `packages`' ([architecture.md](../architecture.md) Q-ARCH-294; Q-ARCH-301: an operation that
 needs the remote engine "belongs on `packages` or on a `worker`, not on `api`"). `packages` holds no session store, and the protocol paths
@@ -4642,8 +4643,8 @@ file name that is not `namespace-name-version` in the browser, and its importer 
 ### Q-ANS-143 · The import warns of what Galaxy's importer checks without running a program, and refuses nothing for it
 
 Decided by the development agent — selected from the options below; it stands until the owner objects. Context: the owner's task of
-2026-11-25 ("die Galaxy vollständig und ebenbürdig zu ersetzen") and the package A5 of W-30, which asked for the changelog's warning and for
-the importer's other checks that are one line each. galaxy-importer (read on 2026-11-26) warns of a missing changelog and refuses an archive
+2026-11-25 ("die Galaxy vollständig und ebenbürdig zu ersetzen") asks for the changelog's warning and for the importer's other checks that are
+one line each. galaxy-importer (read on 2026-11-26) warns of a missing changelog and refuses an archive
 without a README (where it runs ansible-doc), without `requires_ansible` and without a licence.
 
 | Option | What it means | For | Against |
@@ -4731,8 +4732,8 @@ published before. **Applied in the spec:** R-ANS-034.
 ### Q-ANS-151 · A remote collection's documentation is fetched with the version a client installs, not with its version list
 
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** on 2026-12-03 (decision queue #89): no wrong
-answers. Context: H-2156 said that a remote's documentation is fetched only when a person opens a version, so the search across collections
-(R-ANS-058) would miss a collection the remote holds. The code does not do that: the search reads the newest version the remote holds, which
+answers. Context: the search across collections (R-ANS-058) must miss no collection a remote holds. The search reads the newest version the
+remote holds, which
 is a cached archive; an archive is fetched only after its version document (R-ANS-018: the gate fills the version document for the digest),
 and that fill queues `ansible-docs-fill` (R-ANS-042), as a mirror pass does (R-ANS-040).
 
@@ -4769,7 +4770,7 @@ deprecation. **Applied in the spec:** R-ANS-060, R-ANS-018.
 
 ### Q-ANS-155 · The reindex after a restore stays the repository's whole reindex
 
-Status: **Decided by the development agent** on 2026-12-14 in building M8-P2 — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Context: a restored version is in no document until the reindex ran (R-ANS-012). The restore queues `ansible-reindex` under the
 dedup key `index:<repository id>` that R-REPO-016's endpoint uses, and the job checkpoints per package name and coalesces a second request into the one waiting [V,
 [reindex.go](../../../internal/formatdata/ansible/reindex.go)].
@@ -4780,8 +4781,7 @@ dedup key `index:<repository id>` that R-REPO-016's endpoint uses, and the job c
 | (b) A narrowed job with the restored versions as arguments | The version is served after reading one archive | A second job kind or arguments merged across coalesced requests, and a checkpoint per archive list: a change to the reindex beyond the restore's package |
 | (c) The restore writes the version's row itself, in its transaction | Served at once | Reads the archive's two documents inside the restore's transaction, from the object store |
 
-**Choice:** (a) for now; (b) or (c) shorten the wait. **Applied in the spec:** R-ANS-012. Revised by Q-ANS-159, which takes (b) without
-arguments to merge.
+**Choice:** (a), then (b) without arguments to merge (Q-ANS-159). **Applied in the spec:** R-ANS-012.
 
 ### Q-ANS-159 · A restore and a copy queue the reindex narrowed to what is missing
 
@@ -4922,7 +4922,7 @@ Context: a remote's fill writes rows from six kinds of document; the cache clean
 |---|---|---|
 | **(a) A document's rows go with it, but those of what the remote holds an archive of (chosen)** | A collection or role nobody asks for leaves the screens and the search; a cached archive keeps its first digest, its documentation and its README, which its page shows | A held version's documentation stays when its docs-blob document went, until the archive goes too (Q-ANS-5390) |
 | (b) Every row goes with its document | One rule | A cached archive loses the digest it was verified against (R-ANS-018) and its page its documentation until a client reads the version again |
-| (c) Rows stay, as before | No change | H-3650: a collection nobody asks for keeps the upstream's flag of the day its document was fetched |
+| (c) Rows stay, as before | No change | A collection nobody asks for keeps the upstream's flag of the day its document was fetched |
 
 **Choice:** (a). The version lists, the root and a role's version pages wrote only the engine's own rows. One `package.metadata_changed`
 change notice goes per collection whose documents the batch removed, as npm sends (Q-STOR-787). **Applied:** `DropDocumentRows` of
@@ -5201,8 +5201,8 @@ the owner objects. **Built:** the descriptor of [format.go](../../../internal/fo
 `clearTomb` of [local_store.go](../../../internal/formatdata/ansible/local_store.go). R-ANS-012, R-ANS-029.
 
 Context: the replay of Ansible's own journal set a tombstone and dropped a row, and left the archive live. Measured through `quader admin
-post-restore` on 23 sequences of publish, delete, clear and restore: 12 showed another state than the source, among them the three of
-H-4700 (published again after a clearing; restored after a clearing; restored where the backup held the archive in the trash). The
+post-restore` on 23 sequences of publish, delete, clear and restore: 12 showed another state than the source, among them three (published again
+after a clearing; restored after a clearing; restored where the backup held the archive in the trash). The
 platform's journal alone closes the second, the third only with [Q-ARCH-1522](../architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too)
 and not the first, since it names no file that was stored. It knows no version number.
 
@@ -5281,7 +5281,7 @@ Status: **Decided by the development agent on 2026-12-23** — it stands until t
 
 **Choice:** (a).
 
-Amended on 2026-12-31: the generator is given the context when it is made, for the charge of its memory alone; its loops
+The generator is given the context when it is made, for the charge of its memory alone; its loops
 do not ask it. What it holds is charged by `room` of [room.go](../../../internal/formats/ansible/docgen/room.go): the texts it keeps before they
 are read, the tree of a YAML text by its indicators (`yamlscan.TreeCost`) before it is built, a fragment of another collection by its values
 (`workmem.JSONCost`) before it is decoded. A tree is given back when it is shaped; that of a fragment kept for the next entry stays charged
@@ -5290,7 +5290,7 @@ stays charged until the request that stores it ends, in a reindex until the arch
 ([Q-ARCH-179560](../architecture.md#q-arch-179560--every-process-that-runs-jobs-has-a-memory-guard)). Not chosen: fragments kept as JSON and decoded at each merge, since thousands of
 entries may name one, and lower bounds, which would cost real collections their fragments.
 
-Amended on 2027-01-01: the argument specs of a role expand aliases, so their work is not in proportion to their
+The argument specs of a role expand aliases, so their work is not in proportion to their
 bytes; the copies of one pass are bounded together (`room.copied`), which restores it. The bound is ten files at the bound of one, so an archive
 of up to ten roles with argument specs never reaches it, and a role that shares an option by an alias copies a few nodes of it. The loops still
 ask no context.
@@ -5313,7 +5313,7 @@ Context: a member that compresses by more than 100:1 refused its archive. `commu
 | (d) The whole-stream form for every format that streams | One rule | Not looser everywhere, and no real package of the other formats was measured |
 | (e) No ratio | Refuses nothing a client installs | 1 MB sent costs 1 GiB and 2.7 s of a core |
 
-**Choice:** (a), since 2027-01-01 beyond 64 MiB ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
+**Choice:** (a), beyond 64 MiB ([Q-ARCH-219290](../architecture.md#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
 What is read into memory (`MANIFEST.json`, `FILES.json`) and the zeros after the archive's end keep the ratio of an entry.
 Measured on 2026-12-24 over the newest version of the 200 most used collections, which are 98 % of the Galaxy's downloads, and the other 14
 majors of `community.general`: 213 of 214 are accepted, where 18 were refused before; the one left lists a file it does not hold. The largest ratio

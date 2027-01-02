@@ -1301,10 +1301,9 @@ Made by the packages that build F7 (the plan's checklist): the product Java of R
 row, R-REPO-006's layout and R-SIG-002's row, marked not built (R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts
 every format, and the kit's registry test asks for the signature row once the format is registered); R-MAL-016's row, R-STOR-010's
 list of formats that opt in and R-SIG-002's row marked built;
-R-REPO-065's probe row, R-OPS-049's row and R-REPO-041's list of formats without `require` (made by MVN-4); R-REPO-062's presets with a
-preset's own probe, R-REPO-065's row and R-REPO-066's preset repositories (made by MVN-5); R-STOR-038's row, R-VULN-056's format list,
-R-API-086's and R-API-087's rows and the lists of R-VULN-003, R-VULN-010, R-VULN-025 and R-VULN-039 (made by MVN-7); R-EP-018's row
-(made by MVN-8); R-OPS-019's row of `maven-sweep` (made by MVN-9); the page's rows in [spec/README.md](../README.md) (made in this change).
+R-REPO-065's probe row, R-OPS-049's row and R-REPO-041's list of formats without `require`; R-REPO-062's presets with a
+preset's own probe, R-REPO-065's row and R-REPO-066's preset repositories; R-STOR-038's row, R-VULN-056's format list,
+R-API-086's and R-API-087's rows and the lists of R-VULN-003, R-VULN-010, R-VULN-025 and R-VULN-039; R-EP-018's row; R-OPS-019's row of `maven-sweep`; the page's rows in [spec/README.md](../README.md) (made in this change).
 [storage.md](../storage.md) Q-STOR-643 left the unit of a snapshot to this page (Q-MVN-14) and Q-STOR-640 the revisit of a client that
 needs its own checksums trusted (Q-MVN-13); both are answered here and change nothing there.
 
@@ -2403,7 +2402,7 @@ without its facts, as one past a bound is. A JAR stored before keeps no facts un
 
 ### H-3414 · A Sigstore bundle beside a file is not verified
 
-Component: signatures (R-MVN-022). Subject: `<file>.sigstore.json`. Live since MVN-3; stored and served as a plain file. What makes
+Component: signatures (R-MVN-022). Subject: `<file>.sigstore.json`. Live; stored and served as a plain file. What makes
 it real: Maven Central or Maven's tools adopting Sigstore bundles.
 
 ### H-3415 · No Maven index
@@ -2414,7 +2413,7 @@ IDE search of internal artifacts.
 ### H-3418 · A remote's file without an upstream `.sha1` is stored unchecked
 
 Component: the remote's check (R-MVN-014). Subject: an upstream that serves no checksum files, or a `.sha1` that names no SHA-1 (an HTML
-page answered with `200`, another algorithm's length). Live since MVN-4. The file is stored with Quader's digests; the verified TLS
+page answered with `200`, another algorithm's length). Live. The file is stored with Quader's digests; the verified TLS
 connection to the upstream is the remaining protection.
 
 ### H-3419 · An upstream that needs cookies or credentials on another host is not reachable
@@ -2424,7 +2423,7 @@ Deferred table's PKG-MAVEN-021.
 
 ### H-3421 · Superseded builds count against the quota until their version or the sweep removes them
 
-Component: R-MVN-009. Subject: a CI that deploys a snapshot on every commit. Live since MVN-2. The sweep is off by default
+Component: R-MVN-009. Subject: a CI that deploys a snapshot on every commit. Live. The sweep is off by default
 (Q-MVN-27), so the version grows with every deploy until a cleanup rule removes it or the repository turns the sweep on, and a quota can
 refuse a deploy in the meantime; with the sweep on, superseded builds wait for their window.
 
@@ -2435,7 +2434,7 @@ Component: R-MVN-017. Subject: a build whose settings have no `mirrorOf *`. Live
 ### H-3454 · A release the upstream replaced goes unnoticed
 
 Component: the remote's check (R-MVN-014). Subject: an upstream that serves other bytes, with a matching `.sha1`, for a release a remote
-holds. Live since MVN-4: the `.sha1` is read only before a file is fetched, so the stored file is served and no
+holds. Live: the `.sha1` is read only before a file is fetched, so the stored file is served and no
 `proxy.upstream_digest_changed` is recorded; a release never changes on Maven Central, which refuses a redeploy. A mirror pass does not see
 it either: the engine counts a stored file of a plan as present without asking the format's check, and seeing it would cost a
 `.sha1` request per stored file on every pass. What makes it real: an upstream that lets a release be redeployed. Accepted by the owner
@@ -2444,7 +2443,7 @@ on 2026-12-15 ("(a) So lassen").
 ### H-3455 · A remote's snapshot document names builds the caller may not read
 
 Component: the remote's documents ([Q-MVN-31](#q-mvn-31--a-remote-renders-an-artifacts-document-from-the-upstreams-a-base-version-name-is-its-builds-file)).
-Subject: a grant whose path pattern admits some builds of a snapshot version and not others. Live since MVN-4: a snapshot version's
+Subject: a grant whose path pattern admits some builds of a snapshot version and not others. Live: a snapshot version's
 document is served as the upstream wrote it, so it names every build; the files themselves are authorized one by one, so a build the caller
 may not read answers `403` or `404`. What makes it real: a path pattern below a snapshot version's folder, which no setup writes. Kept
 as a stated limit by the owner on 2026-12-15 ("(a) Als Grenze lassen").

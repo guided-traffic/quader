@@ -2248,7 +2248,7 @@ stored. The longest of 99,013 files of 34 projects of the public index has 53 ch
 ### H-3250 · A remote's file whose upstream page has no SHA-256 is stored unverified
 
 Component: the remote's fill (R-PYPI-013). Subject: a file of an upstream index that lists no hash, which PEP 503 allows in HTML and PEP
-691 as an empty `hashes`. Live since PY-4 (`BeforeArtifact` of [remote.go](../../../internal/formats/pypi/remote.go) announces no
+691 as an empty `hashes`. Live (`BeforeArtifact` of [remote.go](../../../internal/formats/pypi/remote.go) announces no
 digest for such an entry). The file is stored as the upstream sent it and its digest is Quader's; a client that
 pins hashes catches a change later, one that does not installs it. pypi.org always sends SHA-256 [V-live]. What makes it real: a remote
 of a private index that omits hashes, and an attacker between Quader and that index, which TLS verification (R-REPO-039) already blocks.
@@ -2264,7 +2264,7 @@ signature gate on the repository (R-SIG-061), which refuses such a file, and wit
 ### H-3310 · A remote holds a provenance to the publisher its upstream names, not to one Quader chose
 
 Component: a remote's provenance (R-PYPI-029, [signatures.md](../signatures.md) R-SIG-080). Subject: a project of pypi.org whose Trusted
-Publisher was changed by whoever took over the project's account. Live since PY-12. The new publisher's attestations verify against
+Publisher was changed by whoever took over the project's account. Live. The new publisher's attestations verify against
 the publisher pypi.org now names, and the file reads **Verified · public** with the new **Published from**; nothing compares it with the
 publisher of the project's earlier versions. What makes it real: a takeover of a project's account on the upstream. The details name the
 publisher of each file, and a signature gate with a chosen Sigstore identity anchor (R-SIG-061, a pattern such as
@@ -2273,7 +2273,7 @@ publisher of each file, and a signature gate with a chosen Sigstore identity anc
 ### H-3252 · A project no claim covers is merged from every member
 
 Component: the virtual merge (R-PYPI-017). Subject: an internal project in a local repository whose claim is missing, because it was
-deleted or `autoClaim` is off, while a public project of the same name exists upstream. Live since PY-5 (`Merge` of
+deleted or `autoClaim` is off, while a public project of the same name exists upstream. Live (`Merge` of
 [virtual.go](../../../internal/formats/pypi/virtual.go); integration `pypivirtual` merges `six` of a local without `autoClaim` with the
 stub's). The merged page lists the public versions too, and pip installs the highest. What makes it real: a virtual repository over that local and a remote, and a
 project name someone registered upstream. A manual claim of the name (R-REPO-023) closes it.
@@ -2289,14 +2289,14 @@ does on the client is outside what any index checks. The version's page says tha
 Component: `simple/` of a local repository, since PY-4 of a remote, whose list is the rows of the files it cached (R-PYPI-006,
 `projectList` of [handlers_local.go](../../../internal/formats/pypi/handlers_local.go)), and since PY-5 of a virtual, which reads each
 member's list so (`virtualList` of [handlers_virtual.go](../../../internal/formats/pypi/handlers_virtual.go)) and decides the claims per
-name and member from the replica's claim index, with no query. Subject: a repository of many files. Live since PY-3. Each request reads every live file's row and asks the read decision for their paths in chunks of 4,096, so its cost grows with the files, not the
+name and member from the replica's claim index, with no query. Subject: a repository of many files. Live. Each request reads every live file's row and asks the read decision for their paths in chunks of 4,096, so its cost grows with the files, not the
 projects; a caller with `read` can ask it again and again. No installer reads the list (Q-PYPI-14). What makes it real: a repository of
 hundreds of thousands of files and a client that polls the list.
 
 ### H-3272 · A file the upstream removed stays on a remote's page
 
 Component: a remote's page (R-PYPI-013, `withHeld` of [handlers_remote.go](../../../internal/formats/pypi/handlers_remote.go)). Subject: a
-file pypi.org's administrators removed, a malicious upload among them, that a remote cached before. Live since PY-4. The remote keeps a
+file pypi.org's administrators removed, a malicious upload among them, that a remote cached before. Live. The remote keeps a
 file it holds on its page when the upstream's page no longer lists it (Q-REPO-494), so a lock file that names it still installs, and so
 does a client that resolves the project anew. The malware gate (R-MAL-013) decides the file as any other, by its signatures. What makes it
 real: a removal for malware that the scanner's signatures do not know yet. Deleting the file from the remote closes it for that file.

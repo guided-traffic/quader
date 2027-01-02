@@ -5456,7 +5456,7 @@ integration `rpmvirtual`, "an endpoint that does not fill lists a remote member'
 
 ### H-4001 · Fedora's and EPEL's metadata are unsigned; their remotes trust TLS
 
-Component: the remote's signature check (R-RPM-017). Subject: remotes of the presets `fedora` and `epel`. Live since RPM-7. The
+Component: the remote's signature check (R-RPM-017). Subject: remotes of the presets `fedora` and `epel`. Live. The
 metadata are checked by nothing but TLS to `dl.fedoraproject.org`; packages keep their Fedora and EPEL signatures, which the client
 checks with `gpgcheck=1`. What makes it real: a compromised upstream host or a TLS interception the outbound trust store accepts.
 
@@ -5530,7 +5530,7 @@ Component: the remote (R-RPM-016, [Q-RPM-212](#q-rpm-212--a-repository-whose-met
 Subject: an upstream built with `createrepo_c --baseurl`, or whose `repomd.xml` or packages name an address of their own, also where that
 address is the upstream's own. Every file that does is `502`, its packages are not listed, and a virtual over it keeps the root's previous
 generation. The shadowing check (R-RPM-018) goes by the names of the root's last parse, and stays unknown for a root that never had one:
-a first upload beside such a root is `503 shadow_check_unavailable` without `manage`. The connection test shows it, except for a list larger than it reads. Live since SRF-RPMBASE-1.
+a first upload beside such a root is `503 shadow_check_unavailable` without `manage`. The connection test shows it, except for a list larger than it reads. Live.
 What makes it real: a vendor's repository built that way; none of the presets' is. What would end it: the packages at a base below the
 remote's URL read as paths of the remote, or a rebuild of the metadata (option (b) of Q-RPM-212).
 
@@ -5569,7 +5569,7 @@ time, and holds one slot of the replica's queue `index` meanwhile; a second buil
 Component: the merge of a virtual repository (R-RPM-019, [Q-RPM-114530](#q-rpm-114530--a-folder-of-a-virtual-repository-has-the-size-of-one-folder)).
 Subject: a folder several members hold. It has the size of one folder, which its members fill together: whoever may upload to a local member,
 and the upstreams of the remote ones. Past it the folder keeps its last generation, and its state names the bound and what each member adds;
-each member's own repository goes on. Live since RPM-8. What makes it real: members that are large together; Fedora's `Everything`, the largest
+each member's own repository goes on. Live. What makes it real: members that are large together; Fedora's `Everything`, the largest
 real folder measured, takes an eighth of the rows and a fifth of a list.
 
 ### H-4137 · A virtual's build holds a member's file in memory
@@ -5585,14 +5585,14 @@ member's file. What would end it: a reader that streams a member's file from the
 Component: the digests (R-RPM-016, Q-RPM-57). Subject: a package fetched through a remote before the parse of its root wrote its row,
 one whose row names it by SHA-1 or SHA-512, or one whose entry does not read (Q-RPM-9710). The first is stored unchecked until the parse
 removes it when its SHA-256 differs; the second is checked at the fill but not after a later parse; the third has no row and stays
-unchecked. Live since RPM-6. What makes it real: a client that reads a root's
+unchecked. Live. What makes it real: a client that reads a root's
 `primary` and a package within the first seconds of a new `repomd.xml`, against a forged upstream; the client's own check of the
 package's checksum against `primary` refuses it.
 
 ### H-5120 · A cached package can keep the version of its file name
 
 Component: the version of a cached package (R-RPM-016, Q-RPM-20090). Subject: a package with an epoch in a remote whose header did not read,
-while a later release or a later row says another version. Live since SRF-RPMEPOCHCACHED-1. The file name's version and the mark `rpm.unread`
+while a later release or a later row says another version. Live. The file name's version and the mark `rpm.unread`
 stay, since a second read changes no stored version. What makes it real: a package the reader refuses today.
 
 Such a version shows no epoch and the vulnerability check compares it without one; the delivery rules take nothing from it. What helps: remove
