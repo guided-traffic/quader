@@ -1330,7 +1330,7 @@ Priority: **MVP** · Covers: REPO-033
   the deploy target is a repository of the own project. A key that names no repository of the project, or a value with a `/`
   other than `upstream/<key>` of a preset repository that is not retired, answers 422 `validation_failed` with `unknown` (a qualified name: `key`)
   (`deploy_target` for any `/` in the deploy target). No other repository is shared across projects
-  ([Q-AUTHZ-206](authorization.md#q-authz-206--every-repository-belongs-to-exactly-one-project), amended on 2026-11-20,
+  ([Q-AUTHZ-206](authorization.md#q-authz-206--every-repository-belongs-to-exactly-one-project),
   [Q-REPO-212](#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)): a project that needs a
   public registry lists the central repository of `upstream`, or keeps a remote repository of its own, and the blob store keeps a
   package fetched by two repositories once (INV-4). A member of `upstream` that is not switched on is accepted with the warning
@@ -2873,9 +2873,9 @@ off unless an administrator wants it; there is no second way that falls back to 
   `remote.cache.unusedRetentionHours: 48`, `disabled: false`, described as "Image scanning database (Trivy)" (the tool's name, as every
   unit that runs a tool carries it). The delivery mode and rule, the levels, the vulnerabilities member and the cache
   period are the product's: the operations of R-REPO-073 answer 409 `managed_by_product` for them, a merge patch 422 with the reason `managed`. The cache
-  period was stored before the cleanup of R-REPO-046 that applies it was built
+  period is the one the cleanup of R-REPO-046 applies
   ([Q-REPO-392](#q-repo-392--scanner-trivy-stores-its-cache-period-before-the-cleanup-that-applies-it-exists)); the task
-  `remote-cache-cleanup` applies it since 2026-12-05. The include
+  `remote-cache-cleanup` applies it. The include
   pattern is a name pattern ([formats/oci.md](formats/oci.md): OCI matches the image name): it admits that one image, its tags, manifests
   and blobs, and nothing else of the registry; the scanning reads the tag `2` and its layer only.
 - **Only for the scanner** ([Q-REPO-380](#q-repo-380--scanner-trivy-answers-no-client-and-is-in-use-while-the-image-scanning-reads-through-it)):
@@ -4147,9 +4147,8 @@ Acceptance criteria:
 Priority: **MVP** · Covers: quader-only
 
 Concurrent requests for the same uncached or expired entry MUST cause one upstream fetch per
-cluster, not one per request (INV-11). Since 2026-10-28 the cross-replica part is a lock in Valkey
-behind `kv.FlightLock` ([architecture.md](architecture.md) R-ARCH-033, Q-ARCH-6), not a
-PostgreSQL advisory lock. The protocol:
+cluster, not one per request (INV-11). The cross-replica part is a lock in Valkey
+behind `kv.FlightLock` ([architecture.md](architecture.md) R-ARCH-033, Q-ARCH-6). The protocol:
 
 1. **Flight key.** (repository id, upstream address, canonical path, variant). `<f>`, the lowercase hex SHA-256 of
    `repository id 0x00 remote.url 0x00 path 0x00 variant` (the id in decimal digits, the address as it is stored), names the flight in
@@ -4540,9 +4539,8 @@ Priority: **MVP** · Covers: RMT-020
   - Each replica keeps a bounded L1 copy of the entries it wrote or read
     (`proxy.negative_l1_entries`, least recently used out). A lookup asks the L1 first, then
     Valkey, and copies a Valkey hit into the L1.
-  - Until 2026-10-28 negative entries were rows of the PostgreSQL table `remote_negative_entries`,
-    with a cleanup job. Both are gone: the entries are small, written on the hot path and disposable,
-    which is the state INV-3 assigns to Valkey.
+  - The entries are small, written on the hot path and disposable, which is the state INV-3 assigns to
+    Valkey.
 - **Readers validate.** An entry counts only while all of the following hold:
   - `c` lies between now minus the repository's current `notFoundTtlSeconds` and now plus 5 s;
   - no invalidation of scope `negative` or `all` that covers its path (R-REPO-045) was created
@@ -5870,7 +5868,7 @@ Acceptance criteria:
 ### R-REPO-078 · What a remote of large files needs of the engine
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-11, package P-REPO of Hugging Face L1), each rule for every format. Needed
+Built, each rule for every format. Needed
 by [formats/huggingface.md](formats/huggingface.md) R-HF-010 and R-HF-011, whose files run to 50 GB and whose clients read with short
 timeouts.
 
@@ -6274,8 +6272,6 @@ because RMT-026 is. This requirement specifies its semantics and mechanism.
     The change carries the whole row, so a replica applies it without a query, and a request
     asks the in-memory set only: the cost of a lookup is the number of segments of the path,
     whatever the number of rows (Q-REPO-102; the payload: Q-OPS-154).
-    Until 2026-10-28 this was `NOTIFY quader_cache_invalidation`; Quader issues no `NOTIFY` any
-    more ([architecture.md](architecture.md) Q-ARCH-15).
   - A background job on the `worker` role later folds each invalidation into the metadata entries
     validated before it, in batches, setting `expires_at` and `voided_at` to the invalidation time and, when the
     last batch is done, `folded_at` on the row (Q-REPO-87). An entry
@@ -6345,11 +6341,11 @@ Priority: **P1** · Covers: RMT-021
 - Use of a cached artifact is its item's last download, or its creation if it was never downloaded
   ([R-STOR-015](storage.md)). Downloads through a virtual repository and through the cache view MUST
   count as downloads of the member's item.
-- Built on 2026-12-05 for the cached files (W-82, the owner's O2 (b)): a value above 0 is saved with the warning
+- For the cached files a value above 0 is saved with the warning
   `unused_cache_removed` (what the upstream no longer has does not come back), and the task removes the files no client used for
   the period, never the database layer the image scanning uses and never a file an examination row names (R-CUR-016). Without a
   value a remote keeps everything (D11).
-- The same job removes the metadata entries no client used for the period, built on 2026-12-14 (RS-5). Use of a document is a
+- The same job removes the metadata entries no client used for the period. Use of a document is a
   client's request it was served from its entry, directly or through a virtual repository; the system's work (a mirror's pass, a probe's
   download, the image scanning's read) is none ([Q-REPO-601](#q-repo-601--the-systems-work-is-no-use-of-a-document)). Replicas note the
   use in memory and write `last_used_at` once a minute, one statement per repository, and only where the stored value is more than an
@@ -6505,7 +6501,7 @@ Acceptance criteria:
 
 A client that asks a remote repository about exactly one version or one file and does not fetch its content - the manifest of an
 OCI tag, an npm version document, a HEAD of a file - is likely to fetch that content next, or to tell a person that it can. The
-owner's wish of 2026-11-19 (walk item W-25 of the project plan): "wenn jemand wie du nur einen Probe auf ein Image macht, auch wenn
+owner's wish of 2026-11-19: "wenn jemand wie du nur einen Probe auf ein Image macht, auch wenn
 er den Download nie anstößt, sollte Quader pro-aktiv den Download im Hintergrund schon starten." Such a request is a **probe**; the
 remote then downloads the content of that version in the background, through the same gate and engine as a mirror pass, as the
 system's work once step 9a of the probe's caller has room ([usage-and-limits.md](usage-and-limits.md) R-LIM-037).
@@ -6513,7 +6509,7 @@ system's work once step 9a of the probe's caller has room ([usage-and-limits.md]
 ### R-REPO-065 · A probe starts the background download of its version
 Priority: **P1** · Covers: quader-only
 
-The owner's decisions of 2026-11-19 (W-25), not reopened here:
+The owner's decisions of 2026-11-19, not reopened here:
 
 - **The trigger** ("Option A", from three): a request that names exactly one version or file without fetching its content starts
   the background download of that version's content, in every format. A request that names a package with all its versions, or no
@@ -6852,7 +6848,7 @@ never bounded by them.
   Raising `maxBytes`, or content deleted below it, lets the next pass continue with the pending names; the bound is cleared when a
   pass ends `complete` or `partial` (Q-REPO-159). Client requests to the
   repository are unaffected: they fetch and store as in mode `pullThrough`.
-- **Quotas and capacity** ([storage.md](storage.md) R-STOR-029, built with W68-B of #68). Before each artifact, after
+- **Quotas and capacity** ([storage.md](storage.md) R-STOR-029). Before each artifact, after
   `maxBytes`, the pass asks the storage bounds in the same statement as an upload's admission: the project's storage quota (a remote
   repository takes no quota of its own, Q-STOR-575; the bound is `quota`) and the installation's capacity guard at its warning level
   (the bound is `capacity`), so that a mirror never pushes the installation to the level at which client uploads are refused. A pass
@@ -7164,7 +7160,7 @@ budget (`limits.maxConcurrentFetches`, R-REPO-040, Q-REPO-8, Q-REPO-97), and cli
   away a whole transfer that the pass then repeats. Returning the share does not end the context the fetch runs under,
   so its commit is not cancelled by it. A discovery document that a background fetch resolves under its slot before the
   item (R-REPO-040, the format's discovery) returns nothing: the slot was taken for the item.
-- **Who runs what** (phase 6a, [architecture.md](architecture.md) R-ARCH-001). A client-serving replica on this page is one
+- **Who runs what** ([architecture.md](architecture.md) R-ARCH-001). A client-serving replica on this page is one
   that fills client misses: `packages` (and the development roles `web` and `all`); the process that claims the queue `mirror` is a
   `worker`, or a worker pool that claims `mirror` alone ([ha-and-helm.md](ha-and-helm.md) R-HA-062). The two meet only
   through PostgreSQL, Valkey and the signal below.
@@ -7622,7 +7618,7 @@ again counts again.
 
 | Metric | Type | Labels |
 |---|---|---|
-| `quader_flight_lock_bypass_total` | counter | `reason`: `valkey_unavailable` ([architecture.md](architecture.md) R-ARCH-033, which defines the metric), `wait_timeout`, `holder_long` and `draining` (R-REPO-026). Until 2026-10-28 this row was `quader_remote_lock_fallbacks_total`, for the exhausted lock pool. |
+| `quader_flight_lock_bypass_total` | counter | `reason`: `valkey_unavailable` ([architecture.md](architecture.md) R-ARCH-033, which defines the metric), `wait_timeout`, `holder_long` and `draining` (R-REPO-026). |
 | `quader_remote_source_network_unavailable_total` | counter | `repo` (R-REPO-024: the replica has no address in `sourceNetwork`) |
 | `quader_remote_fetch_queue_wait_seconds` | histogram | `repo` |
 | `quader_remote_fetch_slot_refusals_total` | counter | `repo`, `bound`: what was short when the queue answered `503 fetch_queue_timeout` (R-REPO-040): `replica`, `repository` (its share, or its queries' part of it), `caller` (the caller's part alone) |
@@ -7952,7 +7948,7 @@ MVP and P1 entries of the covered catalog pages that this page does not specify:
 | Pull replication lists the source instance's storage | Discovery through the format's protocol: a feed, a listing or exact names (R-REPO-051) | Works against public registries, not only against another instance of the same system |
 | Replication status is derived from properties written on items, per path (API-084) | One status document per repository from the mirror's state (R-REPO-056) | One read; stored items carry no bookkeeping |
 | Deletes at the source can be synchronized | The mirror deletes nothing; a takedown reaches clients through the refreshed document (R-REPO-029, Q-REPO-144) | A deletion upstream must not destroy what builds pinned; an operator deletes on purpose |
-| A remote fetches nothing ahead of time; an item enters the cache when a client first asks for it (RMT-001) | A request that names exactly one version or file without fetching it starts the download of that version in the background, unless `downloadOnProbe` is off (R-REPO-065) | The owner's decision of 2026-11-19 (W-25): the content a client asked about is there when it is pulled |
+| A remote fetches nothing ahead of time; an item enters the cache when a client first asks for it (RMT-001) | A request that names exactly one version or file without fetching it starts the download of that version in the background, unless `downloadOnProbe` is off (R-REPO-065) | The owner's decision of 2026-11-19: the content a client asked about is there when it is pulled |
 
 ## Security notes
 
@@ -8093,10 +8089,10 @@ development agent would revisit this if upstreams answer 429 to Quader because o
 to `0`; a floor or a save-time warning would then be added.
 
 **Applied in the spec:** R-REPO-027 says that a period of `0` MUST be accepted, with the reasons
-(R-REPO-026, R-REPO-040). It now also says that an entry validated after a request first looked it
+(R-REPO-026, R-REPO-040), and that an entry validated after a request first looked it
 up is fresh for that request; without that rule, every cross-replica waiter of R-REPO-026 would
-fetch again under `0`, so the collapse that justifies this option would not hold. On 2026-10-28
-the rule changed from "validated after the request arrived" to a comparison of the `validated_at`
+fetch again under `0`, so the collapse that justifies this option would not hold. The
+rule compares the `validated_at`
 values the request read, because the waiters it serves run on other replicas, whose clocks need
 not agree with the database's. Its acceptance criterion
 covers five sequential requests (five conditional upstream requests) and 20 concurrent ones on two
@@ -8139,7 +8135,7 @@ copying covers. The development agent would revisit this if spurious upstream 40
 in practice, or if operators of formats other than npm ask for a per-remote opt-out; that would
 then be one generic switch with npm's folded into it.
 
-**Applied in the spec:** This review changed the choice from (a) to (b). R-REPO-003: formats
+**Applied in the spec:** R-REPO-003: formats
 register the package-document path. R-REPO-025: step 4 treats entries of gone packages as absent,
 and a new "Gone packages" bullet answers 404 after step 3 without an upstream request; when the
 package document's negative entry is no longer valid, an artifact request first refreshes the
@@ -8147,14 +8143,11 @@ document, so the mark heals for clients that never request documents. The data m
 mark only on metadata entries and adds a partial index for loading. R-REPO-029: "Upstream gone" is
 split into the document rule and a "Gone packages" rule; replicas hold the gone packages in memory,
 reloaded through `cluster.Notify("upstream_state", …)`, the change area of
-[architecture.md](architecture.md) R-ARCH-018, which needs neither `NOTIFY` nor Valkey (until
-2026-10-28 the `NOTIFY` channel `quader_upstream_state`); npm's replacement is restated, and since
-2026-10-28 it says that npm reads `upstream_gone_at` per request and serves a cached artifact only
+[architecture.md](architecture.md) R-ARCH-018, which needs neither `NOTIFY` nor Valkey; npm's replacement says that npm reads `upstream_gone_at` per request and serves a cached artifact only
 after its package document is current ([formats/npm.md](formats/npm.md) Q-NPM-13). The NuGet acceptance
-criterion now expects 404 for the cached `.nupkg` on every address and a self-healing request for
+criterion expects 404 for the cached `.nupkg` on every address and a self-healing request for
 the `.nupkg` alone. R-REPO-032: the cache view answers 404 for gone packages, and their items stay
-listed and copyable. Security notes: new bullet. H-5: narrowed to versions withdrawn from a package
-that still exists, and renamed accordingly.
+listed and copyable.
 
 ### Q-REPO-4 · Scope of remote refusal for claimed names
 
@@ -8423,13 +8416,13 @@ address in the NAT64 prefix can stand for an internal IPv4 address that the deny
 | (c) Make the NAT64 prefix a setting, with no default | the operator names the prefix | exact for every network | a cluster without the setting is unprotected by default |
 
 **Choice:** (a). The deny list adds `::/96`, `100.100.100.200/32` and `168.63.129.16/32`, the deprecated IPv4-compatible range and
-two metadata addresses of other clouds. *Amended on 2026-11-29:* the prefixes are a setting with the well-known one as its default,
-`proxy.outbound.address_policy.nat64_prefixes` (`/96` only), so (c)'s exactness comes without (c)'s unprotected default.
-*Amended on 2026-12-25*: the deny list adds 6to4 `2002::/16`, Teredo `2001::/32` and
-IPv4-translated `::ffff:0:0:0/96`, on which no package registry lives, as `::/96` before. The local-use NAT64 range `64:ff9b:1::/48` is
+two metadata addresses of other clouds. The prefixes are a setting with the well-known one as its default,
+`proxy.outbound.address_policy.nat64_prefixes`, so (c)'s exactness comes without (c)'s unprotected default.
+The deny list also holds 6to4 `2002::/16`, Teredo `2001::/32` and
+IPv4-translated `::ffff:0:0:0/96`, on which no package registry lives. The local-use NAT64 range `64:ff9b:1::/48` is
 refused by a fixed rule where no listed prefix holds the address, not by a deny entry: the deny list is matched first and would refuse
 the listed `/96` too. Reading the embedded address of each form in code was not taken: more code for forms no known installation uses.
-*Amended on 2026-12-26*: `nat64_prefixes` takes every prefix length RFC 6052 defines and reads the IPv4 address at that
+`nat64_prefixes` takes every prefix length RFC 6052 defines and reads the IPv4 address at that
 length's place. A gateway may use any of them, and a table of six places costs less than a prefix that cannot be covered.
 
 **Rationale:** A zoned address is a local-host address and no remote repository needs one, so refusing it costs nothing. The NAT64
@@ -8787,7 +8780,7 @@ Context: a remote repository's HTTP client owns a connection pool and is built f
 | (b) Add a file fingerprint to the key | Every lookup stats the referenced files; a changed file builds a new client | The client is immutable | A stat per lookup; a rotation throws the connection pool away; a variable has no fingerprint |
 | (c) Build a client per request | No cache | No state | A TLS handshake per request |
 
-**Choice:** (a). The cache `proxy_upstream_clients` is registered in the area `repo_config`, bounded to 2,048 clients, with `cache.snapshot_safety_ttl` as its `SafetyTTL`; a change of the repository evicts its entries of older versions (every entry on a deletion; amended by [Q-NUGET-94](formats/nuget.md#q-nuget-94--a-forwarded-answer-fetched-under-the-remotes-current-configuration-outlives-both-applications-of-a-change), 2026-11-02, as the second application of a change on a replica otherwise dropped a current client), and the idle connections of the client a newer version replaced are closed. A refusal to resolve a secret is remembered for 5 s, so a flood of requests for a repository with a missing file costs one resolution per interval.
+**Choice:** (a). The cache `proxy_upstream_clients` is registered in the area `repo_config`, bounded to 2,048 clients, with `cache.snapshot_safety_ttl` as its `SafetyTTL`; a change of the repository evicts its entries of older versions (every entry on a deletion; [Q-NUGET-94](formats/nuget.md#q-nuget-94--a-forwarded-answer-fetched-under-the-remotes-current-configuration-outlives-both-applications-of-a-change): the second application of a change on a replica does not drop a current client), and the idle connections of the client a newer version replaced are closed. A refusal to resolve a secret is remembered for 5 s, so a flood of requests for a repository with a missing file costs one resolution per interval.
 
 **Rationale:** The version key makes a stale client unreachable even if an eviction is missed, and the use-time read gives R-REPO-033's bound without touching the pool. The development agent would revisit this if reading a mounted file every 10 s shows up in a profile; the interval is a constant (`upstream.RefreshInterval`).
 
@@ -8879,7 +8872,7 @@ Context: R-REPO-041 lets the leader stream the body to its own client with the l
 | (b) Always stream | Also without a length | One path | A size limit crossed mid-transfer cuts the client instead of answering 502 |
 | (c) Never stream | Serve after the commit | Simplest | A 200 MiB artifact sends nothing for minutes and meets idle timeouts of the edge |
 
-**Choice:** (a). A `HEAD` is not streamed: it stores nothing. A request with `Range` reads its part of the arriving file, since 2026-12-26 ([Q-REPO-13400](#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it)). Since 2026-12-27 the leader's whole answer reads the arriving file too ([Q-REPO-31350](#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)); the leader's stream is a staged fill's alone. No client stops the fetch: one that stalls for a minute or leaves is dropped and the fetch goes on (R-REPO-026).
+**Choice:** (a). A `HEAD` is not streamed: it stores nothing. A request with `Range` reads its part of the arriving file ([Q-REPO-13400](#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it)). The leader's whole answer reads the arriving file too ([Q-REPO-31350](#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)); the leader's stream is a staged fill's alone. No client stops the fetch: one that stalls for a minute or leaves is dropped and the fetch goes on (R-REPO-026).
 
 **Rationale:** The development agent would revisit it when a format needs conditional first fetches.
 
@@ -8898,8 +8891,8 @@ Context: R-REPO-025 says so and does not say what the requests that waited for t
 | (c) Spool for the waiters | Hand the spool file to the followers | One fetch | A spool is the pod's scratch space and its lifetime is the request's (INV-13) |
 
 **Choice:** (a). The `Cache-Status` header of a streamed response is written before the commit result is known and says `stored`.
-Since 2026-12-26 a request that reads the file while it arrives ([Q-REPO-13400](#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it))
-is no longer one that waited: it gets the verified body or its part from the spool, for as long as it reads. (a) holds for the others.
+A request that reads the file while it arrives ([Q-REPO-13400](#q-repo-13400--a-file-is-read-while-it-arrives-by-every-request-of-the-replica-that-fetches-it))
+is not one that waited: it gets the verified body or its part from the spool, for as long as it reads. (a) holds for the others.
 
 **Rationale:** The development agent would revisit it if the outage case needs the fetch collapsed.
 
@@ -9477,16 +9470,16 @@ new origin, as an `extraHosts` entry with `sendCredentials` or `forwardAuthOnRed
 |---|---|---|---|
 | (a) Values only, and no carry-over across a change of hosts (chosen) | A project administrator's write and unsaved test refuse a `secretRef` (422 `secret_value_required` at `/remote/password/secretRef`), except the reference the repository holds, sent back unchanged; a write that changes `url`, adds a `sendCredentials` pattern or turns `forwardAuthOnRedirect` on keeps no stored credential, sealed or referenced (422 at `/remote/password`): it gives a new value or none | The project administrator sends only what it knows; a document read and sent back still saves; the code is one comparison with the stored section under the row lock | A team whose upstream token an administrator stored asks the administrator, or enters the token itself, to move the url |
 | (b) An allow list of references per project | The installation names the references each project may use | Teams can use mounted secrets | A configuration surface and its validation for a rare case; the carry-over remains |
-| (c) Keep both and document them (H-281 for delegates) | Mitigation by mounting only what delegates may use | No change | A delegate exfiltrates every mounted partner token and every stored credential of its assigned repositories |
+| (c) Keep both and document them | Mitigation by mounting only what delegates may use | No change | A delegate exfiltrates every mounted partner token and every stored credential of its assigned repositories |
 | (d) Refuse any url change of a repository with a stored credential | The url is fixed while a credential is stored | Simplest rule | The delegate cannot even move to a new path of the same upstream with its own new value |
 
 **Choice:** (a). The comparison is with the canonical stored section: any change of `url` counts (a path on the same origin
 included, because a reverse proxy can route paths to different operators), a `sendCredentials` pattern counts unless the same
 pattern was stored with `sendCredentials`, and `forwardAuthOnRedirect` counts when it turns on; narrowing never needs a value.
-A kept credential is refused whatever `authMode` says, so a later change of the mode cannot send it either. Since 2026-12-09 the rule
+A kept credential is refused whatever `authMode` says, so a later change of the mode cannot send it either. The rule
 for a kept sealed value binds every writer, and a change of `ansible.authUrl` counts
 ([Q-REPO-503](#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new)); a holder of
-`repositories:write-config` keeps references, bound to their domain since
+`repositories:write-config` keeps references, bound to their domain by
 [Q-REPO-493](#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it).
 
 **Rationale:** a reference and a stored credential are the installation's, given to one upstream by an administrator; a
@@ -9520,7 +9513,7 @@ metadata to it from the same source address and path.
 **Rationale:** the path to the network is installation configuration, like the address rules; the delegate's upstream gets the
 path every other delegate's gets.
 
-**Amended 2026-12-14** (RS-1, R-REPO-037 built): a named proxy is an administrator's choice like `direct`. A project administrator
+**A named proxy** (R-REPO-037) is an administrator's choice like `direct`. A project administrator
 keeps the named proxy an administrator set while `url` and the `extraHosts` stay, and does not exchange it for another name: each
 proxy is its own path to the network (`sameProxyName` of `internal/repository/delegated.go`). Named proxies stay installation-wide;
 a proxy of a project's own is not specified.
@@ -9983,7 +9976,7 @@ lister names is not one of them.
 | (c) A second client without a credential for the lister's hosts | A pool of its own per repository | Isolated | Another pool and cache per remote, and the egress and redirect rules to keep equal |
 
 **Choice:** (a). A host of the lister is matched by host name, any port, case-insensitively; the upstream's own host is never one;
-a lister's host over `http` while the upstream is `https` is refused like any other hop of that kind. *Amended on 2026-11-29:* a redirect of a request to a lister's host
+a lister's host over `http` while the upstream is `https` is refused like any other hop of that kind. A redirect of a request to a lister's host
 (or a catalogue host) is followed only to the same host name (`outbound.WithSameHostRedirects`, `502 foreign_host_denied`): the host
 was checked, a redirect target would not be.
 
@@ -10783,8 +10776,7 @@ Status: **Decided by the development agent on 2026-12-09** — option (b), repla
 the importer's addresses (R-IMP-002) apply the same rule. A row stored with a query is refused at its next write; nothing migrates it.
 
 **Rationale:** (a)'s only argument against (b) was the stored configurations, which the stage rule (no backward compatibility before
-the first stable release) removes. Its other premise, that the formats' requests drop the query, did not hold for the upstream test,
-which kept it; that handling is gone.
+the first stable release) removes.
 
 **Applied in the spec:** R-REPO-024 (the table of the section), R-REPO-052, [import.md](import.md) R-IMP-002. Code:
 `validate_remote.go` (`NormalizeUpstreamURL`), `internal/proxy/upstream/probe.go` (`probeURL`).
@@ -11024,12 +11016,12 @@ throttled answer is ever seen to carry a body the pass stores.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: finding F-62. On the dev cluster, after its object store had lost its data, a cached document of a remote repository
+Context: on the dev cluster, after its object store had lost its data, a cached document of a remote repository
 answered `500` and was never fetched again (seen by the failure suite and by the NuGet drain test). The metadata rows outlive
 the objects. The engine handed the store's "no such object" of a document through as an unclassified error (`500 internal`),
 and a cached tarball or package answered `503 content_unavailable` from the item store, also without a fetch. [storage.md](storage.md)
 R-STOR-012 and R-STOR-027 and [ha-and-helm.md](ha-and-helm.md) R-HA-024 already said that a remote repository treats such an
-item as a cache miss and fetches it again; nothing implemented it, and no read marked the blob.
+item as a cache miss and fetches it again.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11243,21 +11235,20 @@ the ratio missed on `large` (131 % in nightly run 42258656348), and the phase sp
 ### Q-REPO-212 · A repository is addressed inside its project, and no repository is shared
 
 Status: **Decided by the development agent on 2026-11-06**, on the owner's instruction to address repositories the way that is
-technically best, without regard for existing clients ("mach es so wie es technisch am Sinnvollsten ist"). Built. **Amended by the
-owner on 2026-11-20** ([Q-REPO-371](#q-repo-371--a-virtual-repository-lists-repositories-of-its-own-project-and-of-upstream)): a
-virtual repository also lists the repositories of the built-in project `upstream`, named `upstream/<key>`; the addressing inside the
-project stays.
+technically best, without regard for existing clients ("mach es so wie es technisch am Sinnvollsten ist"). Built. By the
+owner's word of 2026-11-20 ([Q-REPO-371](#q-repo-371--a-virtual-repository-lists-repositories-of-its-own-project-and-of-upstream)) a
+virtual repository also lists the repositories of the built-in project `upstream`, named `upstream/<key>`.
 
 Context: every repository belongs to exactly one project, and no repository is shared
-([Q-AUTHZ-206](authorization.md#q-authz-206--every-repository-belongs-to-exactly-one-project)). Today a repository has a key
-that is unique in the installation and is addressed by it alone: `/api/<format>/<repoKey>/…`, `/files/<repoKey>/…`,
-`/api/v1/repositories/<repoKey>…`; a repository a project administrator creates carries the project key as a prefix
+([Q-AUTHZ-206](authorization.md#q-authz-206--every-repository-belongs-to-exactly-one-project)). The question was asked when a repository had a key
+that was unique in the installation and was addressed by it alone: `/api/<format>/<repoKey>/…`, `/files/<repoKey>/…`,
+`/api/v1/repositories/<repoKey>…`; a repository a project administrator created carried the project key as a prefix
 (`web-libs`, `422 project_prefix_required`, [Q-AUTHZ-176](authorization.md#q-authz-176--names-of-a-project-are-prefixed-with-its-key-and-a-global-name-never-takes-a-project-prefix)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The project in the address, the key unique within the project (chosen) | `/api/<format>/<projectKey>/<repoKey>/…`, `/files/<projectKey>/<repoKey>/…`, `/api/v1/projects/<projectKey>/repositories/<repoKey>…`; `web` and `mobile` can each have `npm-remote` | The hierarchy is in the address and the schema, not in a naming rule; short keys; no prefix to reserve or check | Every route, client guide, endpoint and exposure rule, CI mapping and policy selector that names a repository changes |
-| (b) A global key with the project key as a required prefix | `/api/npm/web-npm-remote/`; today's rule for project administrators applied to everybody | Fewer route changes | The hierarchy lives in a naming convention; the prefix rules and their overlap checks stay (`project_key_overlap`, H-399) |
+| (b) A global key with the project key as a required prefix | `/api/npm/web-npm-remote/`; today's rule for project administrators applied to everybody | Fewer route changes | The hierarchy lives in a naming convention; the prefix rules and their overlap checks stay (`project_key_overlap`) |
 | (c) A global key, the project only as a column | As today, project required | No route change | The address says nothing about where a repository belongs; two projects cannot both name a repository `npm-remote` |
 
 **Choice:** (a). No repository is shared: a virtual repository lists only repositories of its own project, a remote
@@ -11499,7 +11490,7 @@ only at its end, so a stall cannot be placed against what the test was doing. Op
 | `slot_wait_ms` on the upstream record of a remote fetch (R-REPO-047) | the engine | 5, and for an operator: queued for the budget, or a slow upstream | yes |
 | `log_lock_waits` | | a lock wait's holder | no: see (b); the sampler shows `Lock` waits, and their holder is the next question only if it does |
 | `log_autovacuum_min_duration` | | an autovacuum run's statistics | no: the sampler shows an autovacuum worker and its table in a window; its statistics are not the question |
-| A log field or histogram of the commit transaction's duration | | its duration | no: it was measurable then. The audit event of a client fill took the transaction's `now()` as `occurred_at` and its log line was written after the commit, so their difference was the transaction's duration as Quader saw it, which the split used; its cause is what is missing. Since 2026-12-28 an event carries the time of its transaction's last step, and the difference is the commit's alone ([Q-BAS-52670](bastion.md#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step)) |
+| A log field or histogram of the commit transaction's duration | | its duration | no: an audit event carries the time of its transaction's last step and its log line is written after the commit, so the difference is the commit's duration; its cause is what is missing ([Q-BAS-52670](bastion.md#q-bas-52670--an-audit-event-is-written-in-the-last-step-before-its-commit-and-carries-the-time-of-that-step)) |
 
 **Choice:** (a). The two cluster-wide PostgreSQL settings and the role's slow-statement setting apply in every profile: the dev cluster has one PostgreSQL, made by `make dev-up` before any profile,
 and a slow-statement log helps the cluster state of every set. The samplers, the events and the kept logs belong to the clients-first npm subtest
@@ -11872,7 +11863,7 @@ the bound of its own check instead ([Q-REPO-45760](#q-repo-45760--the-asking-of-
 
 ### Q-REPO-271 · A format with a job-built index serves one stored merged index per suite, outside the merged-metadata cache
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the virtual class of the Debian format (T-17 WP8).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-REPO-020 and R-ARCH-015 describe a merge per request, cached per replica, with a `rev_seq` check of every eligible local member. A Debian virtual
 repository's index is one signed snapshot for every caller (Q-DEB-19), tens of megabytes large, signed with the virtual repository's key and served by hash
@@ -11980,7 +11971,7 @@ a pass only; a run's answers appear in the upstream log with the job's id.
 
 ### Q-REPO-304 · A format without a package document has no document path to test a mirrored name against
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror (T-17 WP7).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11996,9 +11987,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-300 · A format is told when an update takes fingerprints out of a remote's keys
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6). Since
-[Q-REPO-61180](#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled) the hook runs for the keys of every
-format that registers one: Debian and Hex.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The
+hook runs for the keys of every format that registers one ([Q-REPO-61180](#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled)): Debian and Hex.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -12010,14 +12000,14 @@ format that registers one: Debian and Hex.
 
 **Rationale:** It is Q-REPO-273 for an update.
 
-**Extended on 2027-01-01**: `quader migrate` binds Debian's hook over its session before the reconcile
+`quader migrate` binds Debian's hook over its session before the reconcile
 (`bindMigrationDebHooks`), and a Debian key leaves only where the hook is bound: an update in a process without it fails.
 
 **Applied in the spec:** R-REPO-061, R-DEB-020. Code: [keys_hooks.go](../../internal/repository/keys_hooks.go).
 
 ### Q-REPO-301 · A remote Debian repository without keys cannot be a member of a virtual repository, and a member keeps its keys
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -12033,7 +12023,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-REPO-302 · The replay of removed upstream keys is the eighth step and fails closed
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6). Superseded in part by
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by
 [Q-REPO-61180](#q-repo-61180--the-upstream-keys-of-every-format-are-one-part-and-a-remote-left-with-weaker-keys-is-disabled): the step holds for every format, and a
 pull-through remote left without a key is disabled too.
 
@@ -12051,7 +12041,7 @@ pull-through remote left without a key is disabled too.
 
 ### Q-REPO-303 · The upstream of a background run can read a stored document without a request
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -12322,7 +12312,7 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-REPO-330 · A Debian remote lists the package files it cached as versions, named by the parsed index row of their path
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a remote of every
-format lists what was fetched through it is the owner's (2026-11-19, W-24, "Alles was wir hier für OCI besprechen gilt auch für alle anderen
+format lists what was fetched through it is the owner's (2026-11-19, "Alles was wir hier für OCI besprechen gilt auch für alle anderen
 Registries").
 
 Context: a Debian remote's fill wrote no package row ([formats/debian.md](formats/debian.md) R-DEB-023: a cache holds its upstream's files and
@@ -12352,7 +12342,7 @@ the first client of every remote artifact larger than 64 KiB was not counted: a 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The engine hands the stored item to `Request.Streamed` once the client has the whole body and the commit stored it; the host counts it as `Serve` does (chosen) | One callback | The leader's download counts, with its actor and endpoint, in the statistics and the audit of downloads | A body passed through unstored (the object store unavailable) is not counted: there is no item; since 2026-12-15 it is in the audit trail ([Q-REPO-605](#q-repo-605--a-body-a-remote-delivers-without-storing-it-is-a-download-of-the-audit-trail)) |
+| (a) The engine hands the stored item to `Request.Streamed` once the client has the whole body and the commit stored it; the host counts it as `Serve` does (chosen) | One callback | The leader's download counts, with its actor and endpoint, in the statistics and the audit of downloads | A body passed through unstored (the object store unavailable) is not counted: there is no item; it is in the audit trail ([Q-REPO-605](#q-repo-605--a-body-a-remote-delivers-without-storing-it-is-a-download-of-the-audit-trail)) |
 | (b) Serve the leader from the stored item as the waiters are | One road | Counted by `Serve` | The client waits for the whole upstream transfer before its first byte |
 
 **Choice:** (a). **Applied in the spec:** [storage.md](storage.md) R-STOR-015, [api-and-ui.md](api-and-ui.md) R-API-079. Code: `artifact` and
@@ -12362,7 +12352,7 @@ the first client of every remote artifact larger than 64 KiB was not counted: a 
 ### Q-REPO-360 · A remote repository can turn the background download off
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a probe
-starts the download is the owner's (2026-11-19, W-25).
+starts the download is the owner's (2026-11-19).
 
 Context: the owner wants a probe to start the download. Some upstreams count every request they answer against an allowance: Docker
 Hub counts a `GET` of a manifest as a pull, and the background download of an index asks one manifest per platform of the list. An
@@ -12520,7 +12510,7 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-REPO-367 · A probe through a virtual repository starts the download at the member that serves it
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Decided in
-the night of 2026-11-19, while the owner was away; it replaces the gap H-1016, recorded when R-REPO-065 was built.
+the night of 2026-11-19, while the owner was away.
 
 Context: clients address a virtual repository in the common setup, so a probe that started nothing there left the owner's wish
 ("wenn jemand … nur einen Probe auf ein Image macht … sollte Quader pro-aktiv den Download im Hintergrund schon starten") for the
@@ -13592,7 +13582,7 @@ repository the catalog no longer declares" of `TestR_REPO_067_ThePlanOfTheReconc
 
 ### Q-REPO-491 · The project's Owner chooses per repository the Bastions that distribute it
 
-Status: **Decided by the development agent** on 2026-11-27 (W-41's plan, D13) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; it stands until the
 owner objects.
 
 Context: [bastion.md](bastion.md) R-BAS-134. The owner's words: "Eine Verteilung eines öffentlichen Repos über die interne Verteilung
@@ -13630,8 +13620,7 @@ operation); code: `mirrorRunRefusal` in [mirror_api.go](../../internal/api/v1/mi
 Status: **Decided by the owner on 2026-11-29** — "Option A klingt gut".
 
 Context: whoever may configure a remote repository chose both the upstream address and which mounted file to send, so one directory
-holding several partners' tokens let a holder of `repositories:write-config` send partner A's token to a host of their own (the gap
-H-281 of [data-and-secret-flow.md](../security/data-and-secret-flow.md), closed by this decision).
+holding several partners' tokens let a holder of `repositories:write-config` send partner A's token to a host of their own.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13664,7 +13653,7 @@ gave is decided, not presented; here D7 ("Values Datei rules them all"): the dec
 question "which credential was in force at time T" must still be answerable from Quader's trail.
 
 Context: a change of a declared account's Secret (R-REPO-077) moved no configuration, no row and no event; the replicas read the new
-files without saying so (the gap H-1941 of [data-and-secret-flow.md](../security/data-and-secret-flow.md), closed by this decision).
+files without saying so.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13693,7 +13682,7 @@ gave is decided, not presented; here availability for the other remotes, while c
 Context: a replica's share of a repository's budget, `ceil(limits.maxConcurrentFetches ÷ n)`, was not capped below
 `proxy.max_concurrent_fetches`, and the budget accepts up to 4096. A remote behind a slow upstream, and a caller who may populate it
 asking for distinct uncached paths, held every slot of the replica, and the client misses of every other remote waited for the queue
-timeout (the gap H-582 of [remote-repositories.md](../security/remote-repositories.md), closed by this decision). The budget is the
+timeout. The budget is the
 choice of an administrator and of the project's Owner.
 
 | Option | What it means | For | Against |
@@ -13712,8 +13701,7 @@ Status: **Decided by the development agent under the owner's rule of 2026-12-02*
 learns of a file that cannot be used from Quader before a client's 502.
 
 Context: a reference file or a declared account's file that missed a replica was found by the first request or upstream test that
-reached the repository on that replica (the gap H-280 of [data-and-secret-flow.md](../security/data-and-secret-flow.md), closed by
-this decision).
+reached the repository on that replica.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13739,10 +13727,9 @@ gave is decided, not presented; here D11: a remote keeps serving, and an interna
 a search host.
 
 Context: the circuit of R-REPO-029 counted consecutive failures per repository, whatever their path. A caller who may populate and
-knows one path that fails (a `5xx`, an HTML page) opened it for every caller by asking for that path five times, after every probe
-(H-583 of [remote-repositories.md](../security/remote-repositories.md)). Forwarded searches took the same fetch slots and the same
-circuit as downloads, so a search host that failed or rate-limited on its own opened the circuit of the downloads (H-353 of
-[nuget-remote.md](../security/nuget-remote.md)). Both gaps are closed by this decision.
+knows one path that fails (a `5xx`, an HTML page) opened it for every caller by asking for that path five times, after every probe.
+Forwarded searches took the same fetch slots and the same
+circuit as downloads, so a search host that failed or rate-limited on its own opened the circuit of the downloads.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13791,10 +13778,10 @@ address it waited for. No metric reads the code. No setting is added. **Applied 
 ### Q-REPO-494 · Every remote keeps serving what the upstream deleted
 
 Status: **Decided by the owner on 2026-12-02** — "Der Sinn einer Pull-Through-Caches ist dass wir Artefakte vorhalten die Remote
-verschwinden worauf interne Prozesse scheitern." Then, on the re-cut question: "A". **Corrected by the owner on 2026-12-03**, on the
-first build, which had removed `npm.serveRemovedVersions`: "D11, wieso entfernst du diese Option? Es gibt schon eine Option und du
+verschwinden worauf interne Prozesse scheitern." Then, on the re-cut question: "A". On 2026-12-03, on a
+build without `npm.serveRemovedVersions`: "D11, wieso entfernst du diese Option? Es gibt schon eine Option und du
 baust sie anstatt den default richtig zu setzen. Schlechte Arbeit von dir. Kannst du also wieder umbauen." The switch stays, and its
-default becomes `true`.
+default is `true`.
 
 Context: npm hid a version its upstream no longer listed, and its cached tarball, unless `npm.serveRemovedVersions` was on (Q-NPM-2,
 Q-NPM-13, Q-NPM-35); every other format answered 404 for the cached files of a package whose document the upstream deleted
@@ -13809,13 +13796,12 @@ Q-NPM-13, Q-NPM-35); every other format answered 404 for the cached files of a p
 (`goneGate` of [engine.go](../../internal/proxy/engine.go) runs after the cache lookup, `goneCopy` of
 [metadata.go](../../internal/proxy/metadata.go)); `RemoteAdapter.TracksVersionRemoval` goes (format contract version 19, ADR-324). npm
 builds the document it serves from the stored one and the versions it holds that the upstream no longer lists
-([formats/npm.md](formats/npm.md) R-NPM-026). `npm.serveRemovedVersions` is the existing switch of Q-NPM-2 with its default changed
-from `false` to `true`; set to `false`, npm refuses a removed version and a deleted package on every road, leaves them out of its
-documents and revalidates an expired document before a cached tarball, as before (`refuseRemoved` of
+([formats/npm.md](formats/npm.md) R-NPM-026). `npm.serveRemovedVersions` is the switch of Q-NPM-2 with the default
+`true`; set to `false`, npm refuses a removed version and a deleted package on every road, leaves them out of its
+documents and revalidates an expired document before a cached tarball (`refuseRemoved` of
 [remote.go](../../internal/formats/npm/remote.go), Q-NPM-13). No other format gets a switch. **Applied in the spec:** R-REPO-025, R-REPO-029, R-REPO-032, R-REPO-047, R-REPO-048,
 [formats/npm.md](formats/npm.md) R-NPM-025, R-NPM-026, [formats/nuget.md](formats/nuget.md) R-NUGET-015, [formats/ansible.md](formats/ansible.md)
-R-ANS-017, [formats/oci.md](formats/oci.md) R-OCI-024, R-OCI-036, [formats/debian.md](formats/debian.md) R-DEB-025, R-DEB-026; H-5 of this page and H-848 of
-[formats/ansible.md](formats/ansible.md) are closed by it.
+R-ANS-017, [formats/oci.md](formats/oci.md) R-OCI-024, R-OCI-036, [formats/debian.md](formats/debian.md) R-DEB-025, R-DEB-026.
 
 ### Q-REPO-500 · A remote member a merge cannot read is left out, not the whole merge
 
@@ -13839,8 +13825,8 @@ asked. A merge whose every member was left out answers the first failure (R-REPO
 engine logs the member and its cause; NuGet counts it in `quader_nuget_virtual_member_skipped_total{reason="unavailable"}`. Ansible
 serves the partial list like NuGet since the owner's Q-ANS-44 (b) of 2026-12-03. No setting is added.
 
-*Amended on 2026-12-03 (D11: a remote keeps listing what it cached when its upstream fails or deletes it, Q-REPO-494):* a member left
-out still lists the versions it holds, read from the remote's own rows, and `LeftOutMember.Held` says so. The engine answers the first
+A member left
+out still lists the versions it holds, read from the remote's own rows (Q-REPO-494), and `LeftOutMember.Held` says so. The engine answers the first
 failure only when every member was left out and none of them holds anything; otherwise what they hold is the answer, partial.
 
 | Merge | Answer |
@@ -13860,7 +13846,7 @@ conformance kit ([checks.go](../../internal/formats/formattest/checks.go) `leftO
 
 ### Q-REPO-501 · Stored already counts what the stored manifests name
 
-Status: **Decided by the development agent under the owner's rule of 2026-11-19** (W-25: a probe starts the background download) and
+Status: **Decided by the development agent under the owner's rule of 2026-11-19** (a probe starts the background download) and
 the rule that a client gets no wrong answer: a cached image whose layers are missing is no image Quader can scan or serve whole.
 
 Context: by [Q-REPO-364](#q-repo-364--stored-already-is-read-from-the-files-the-answer-names) a probe of an OCI index whose platform
@@ -13969,14 +13955,14 @@ confirmed was asked for again.
 
 - **The value** is the digest of the two lists, a dot, and in base64url the key of the change's candidates (every name its check looks
   at, listed or not) with one bit per candidate, deflated. The candidates come from stored rows, so a name listed only next time has
-  its position already. Over other candidates (a package came or went) the digest alone decides, the rule as it was.
+  its position already. Over other candidates (a package came or went) the digest alone decides.
 - **At most 2,048 characters**, since it travels in a URL and a Terraform configuration: 10,000 candidates fit whatever their
   pattern, as many names as one check reads the stored state of. Beyond it the value is the digest alone. The inflate ends at the length
   the server computes from its own candidates; a value of another form confirms nothing.
 - **A name shown as unchecked and found shadowed at the resend asks no second question:** confirming it was the choice not to wait for
   the answer.
 - **No signature:** who may confirm may make the change, and what is stored and audited is the server's own check of that moment.
-- **In front of what** (2026-12-29, SRF-SHADOWCONFIRMCHANGE-1): both hashes hold each name with the pairs it stands for: virtual
+- **In front of what:** both hashes hold each name with the pairs it stands for: virtual
   repository, local member, and the remote member with its address or the claiming repository. Nobody signs off a name unseen, and in front
   of what belongs to it. The pairs come from stored rows and the change, so another answer of a remote member moves nothing.
 
@@ -14000,7 +13986,7 @@ confirmed was asked for again.
 Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Supersedes the rows `remote`, `storage` and format members of
 [Q-REPO-246](#q-repo-246--patterns-auto-claims-virtual-members-pin-rules-and-the-vulnerabilities-member-are-journaled-upstream-storage-and-format-settings-are-not).
-The row of `/apk/directories`: packages SRF-APKSHADOWDIR-2, SRF-SHADOWHELDMEMBER-1 and SRF-APKDIRSETTING-1, 2026-12-29
+The row of `/apk/directories`:
 ([Q-REPO-8300](#q-repo-8300--a-restored-list-of-an-alpine-remotes-directories-closes-the-remote-only-where-a-mirror-would-keep-a-directory-taken-off-and-is-reported-otherwise)).
 
 Context: a restore brought back the upstream address, the hosts that get the credential, the credential itself, the integrity policy,
@@ -14042,7 +14028,7 @@ the offline mode, the upload limit and the formats' own switches as they were at
   source. The restored row is compared by its own time. A write that sends the stored value again replaces nothing and records nothing, so
   a client that repeats its whole configuration writes no entry.
 - **What the binary's catalog or a declared account writes is left out**: `quader migrate` writes it again before a replica serves.
-- **The last journaled value of a setting decides** (*amended on 2026-12-30*). The replay finds, over all entries since the backup, the last
+- **The last journaled value of a setting decides.** The replay finds, over all entries since the backup, the last
   one that names a setting of a repository, and compares the restored value with that one's. A remote whose address was changed and changed
   back stays open.
   A value that was tightened and then loosened still closes the repository where the restored one is looser than the tightened one: a
@@ -14102,14 +14088,14 @@ next fetch or the saved upstream test sent it there.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Every writer: a kept sealed value with a changed `url`, a new `sendCredentials` host, `forwardAuthOnRedirect` switched on or a changed `ansible.authUrl` answers `422 secret_value_required` (chosen) | | No writer sends a secret it cannot read to a host it chose | An administrator types the secret again |
-| (b) Owners only (Q-REPO-127 until 2026-12-09) | | | H-2515 |
+| (b) Owners only | The rule of Q-REPO-127 | An administrator keeps the secret | A holder of the capability sends a secret it cannot read to a host it chose |
 
-**Choice:** (a). Amends Q-REPO-127; a mounted reference stays bound to its domain (Q-REPO-493). The comparison is
+**Choice:** (a), for every writer where Q-REPO-127 named the delegates; a mounted reference stays bound to its domain (Q-REPO-493). The comparison is
 Q-REPO-127's, with the stored section under the row lock. The product's writes in the project `upstream` (the reconcile and the
 address operations of R-REPO-069) keep their own rule, which compares the hosts that receive the account and holds every caller
 already.
 
-Extended on 2026-12-24 to the keys of `remote.sources` ([Q-REPO-740](#q-repo-740--a-changed-address-asks-for-the-keys-of-the-module-sources-again),
+The rule holds for the keys of `remote.sources` too ([Q-REPO-740](#q-repo-740--a-changed-address-asks-for-the-keys-of-the-module-sources-again),
 [Q-TF-120](formats/terraform.md#q-tf-120--a-new-further-host-asks-for-the-s3-or-the-google-key-again-only-where-the-key-can-go-to-it)).
 **One credential is excepted:** the key an Ollama remote generated for itself
 ([Q-OLL-10](formats/ollama.md#q-oll-10--a-remote-holds-an-ed25519-key-of-its-own-generated-at-its-creation)) stays when the address
@@ -14169,16 +14155,15 @@ administrator role); a holder of `delete` who may not change the settings, throu
 alone, in the consumer view or as a reader of the configuration. The same question, and the job in the button's place; its figure is the repository's gross size of R-STOR-049 (`usedBytes` of its storage
 figures), read once, and the line is not shown while the cache holds nothing ([api-and-ui.md](api-and-ui.md) R-UI-087).
 
-**Amended on 2026-12-10, by the development agent on the coordinator's rule that a control stands for exactly whom the server admits:**
-the permission is `delete`, not `manage`. Deleting the cache removes cached files, which [authorization.md](authorization.md) R-AUTHZ-006
-gives to `delete` on a remote ("Evict cached content") and the manual's table of actions words the same way; `manage` kept a second rule
-for the same removal, stricter than the deletion of a local's own files, which do not come back from an upstream. A holder of `manage`
-without `delete` (a policy written by hand; the presets give `manage` only with `delete`) no longer deletes a cache.
+**The permission** (a control stands for exactly whom the server admits)
+is `delete`, not `manage`. Deleting the cache removes cached files, which [authorization.md](authorization.md) R-AUTHZ-006
+gives to `delete` on a remote ("Evict cached content") and the manual's table of actions words the same way. A holder of `manage`
+without `delete` (a policy written by hand; the presets give `manage` only with `delete`) deletes no cache.
 
-**Amended on 2026-12-10, by the development agent:** a well-known registry that is off offers **Delete cache** on its settings too, alone
-under **Advanced**, to exactly whom the server admits (a global policy's holder of `delete` on `upstream/<key>`, an administrator). The
-screen had left the project `upstream` out by the guard that keeps a well-known repository's disable, move and delete off its settings
-(R-UI-190); the server never refused it. A system repository stays without it, as on its admin-area page. The section says the
+**A well-known registry** that is off offers **Delete cache** on its settings too, alone
+under **Advanced**, to exactly whom the server admits (a global policy's holder of `delete` on `upstream/<key>`, an administrator). Its
+disable, move and delete stay off its settings
+(R-UI-190). A system repository stays without it, as on its admin-area page. The section says the
 registry's state in the words of its badge and its admin-area page, never "disabled repository": "Delete the cache of this registry,
 which is not switched on" (switched off, off), its cache takes storage "while the registry is off", and the question says that the
 registry fetches anew once switched on.
@@ -14213,8 +14198,8 @@ seconds [NV: 10 s by the catalog].
 | (d) A waiter fetches unstored after a short bound | Every wait ends | Covers client against client too | A second full transfer per waiter; a range passed through unverified, around the malware gate |
 
 **Choice:** (b). The background download finds the file stored by the client's fetch later and costs nothing then (R-REPO-065).
-Amended by [Q-REPO-731](#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done) on 2026-12-22: a
-background fetch that is almost done is waited for.
+A background fetch that is almost done is waited for
+([Q-REPO-731](#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done)).
 
 **Applied in the spec:** R-REPO-078 rule 1; H-2927 for what stays.
 
@@ -14313,11 +14298,11 @@ stored.
 **Choice:** (a). The delete's check compares the routing before the delete with the routing once the repository's claims are gone, in
 its transaction; the routing of the job window stays as Q-REPO-106 decided. The pre-commit step of a first publish holds the
 repositories whose claims its check read FOR KEY SHARE, together with the remote members in one statement in id order, and a claim
-of a repository being deleted is no longer held; a delete that comes after waits for the publish's commit and asks. The auto claim
+of a repository being deleted is not held; a delete that comes after waits for the publish's commit and asks. The auto claim
 of a first publish during the job does not count such a claim either, so the name it publishes stays claimed when the row goes.
 
-**Amended on 2026-12-25: a virtual repository that others list asks too.** Its delete failed on the member
-rows that name it; it now detaches as every other delete does, and takes its members, and the claims they hold, out of the
+**A virtual repository that others list asks too.** Its delete
+detaches as every other delete does, and takes its members, and the claims they hold, out of the
 repositories that listed it. It is compared as the save of their member lists would be (`deleteVirtualBaseline`).
 **Applied in the spec:** R-REPO-013 "The names its claims kept", R-REPO-023 (the auto claim), R-REPO-048 "Configuration changes" and
 its step; `confirmShadowing` on `deleteRepository`. Code: `deleteBaseline` of [repository/delete.go](../../internal/repository/delete.go),
@@ -14328,7 +14313,7 @@ its step; `confirmShadowing` on `deleteRepository`. Code: `deleteBaseline` of [r
 
 ### Q-REPO-533 · The read of a repository names the host its endpoint binds to it, computed per request
 
-Status: **Decided by the development agent** (package TF-5 of [formats/terraform.md](formats/terraform.md)) — selected from the options
+Status: **Decided by the development agent** — selected from the options
 below; it stands until the owner objects.
 
 Context: a Terraform repository is read by its clients only at the root of a host bound to it (R-TF-002), and its page names that host
@@ -14351,7 +14336,7 @@ endpoint the reader is already on answers to; where that one serves no packages,
 
 ### Q-REPO-538 · A path without an upstream address is not served
 
-Status: **Decided by the development agent** (package TF-8 of [formats/terraform.md](formats/terraform.md)) — selected from the options
+Status: **Decided by the development agent** — selected from the options
 below; it stands until the owner objects.
 
 Context: the shadowing check probes a remote at the format's package document path (step 5). A format's remote adapter may name no
@@ -14572,7 +14557,7 @@ Q-ARCH-191.
 
 ### Q-REPO-572 · A proxy's kept password does not follow a change of its address
 
-Status: **Decided by the development agent** on 2026-12-14, amended 2026-12-24 (SR-127: the scheme and
+Status: **Decided by the development agent** on 2026-12-14 (the scheme and
 the port count, not the host alone) — selected from the options below; it stands until the owner objects. **Built:** `checkPassword`
 of [proxies.go](../../internal/outboundproxies/proxies.go). Tests: `TestR_REPO_037_ADefinitionIsValidatedBeforeItIsStored`,
 `outbound-proxies.spec.ts`.
@@ -15463,13 +15448,12 @@ under the row the last.
 
 **Choice:** (a).
 
-**Rationale:** the queue was the row, and each guarantee it carried now has the lock made for it. A change of a virtual repository
+**Rationale:** each guarantee has the lock made for it. A change of a virtual repository
 takes `(4, 1)` exclusively before any row, so it committed before a step that shares it or waits for the commit. A write of claims
 takes `(4, 5)` exclusively first, so no claim of any repository changes between a step's read and its commit; an auto claim into a
-virtual member takes it exclusively as before, so two of one name see each other. The repository's update and delete take the lock of
-its settings exclusively, which the step shares (since 2026-12-29,
-[Q-ARCH-97070](architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own); before, the row `FOR UPDATE` against
-the step's key share). The limit is checked on the count the step reads with its version; between that
+virtual member takes it exclusively, so two of one name see each other. The repository's update and delete take the lock of
+its settings exclusively, which the step shares
+([Q-ARCH-97070](architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)). The limit is checked on the count the step reads with its version; between that
 read and the raise only other first publishes add claims, one per raise of the version, so the raise counts the claims again only when
 those could pass the limit, and a count above it runs the publish again. A pre-commit step now names its stage (R-ARCH-019,
 [Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)):
@@ -15510,7 +15494,7 @@ Q-DEB-157.
 ### Q-REPO-625 · A screen's read renews a remote's stale page of the package in the background
 
 Status: **Decided by the development agent** on 2026-12-16, building the owner's answer of 2026-12-15 to
-[formats/pypi.md](formats/pypi.md) H-3698, "(b) Ansicht lädt nach" ([Q-PYPI-70](formats/pypi.md#q-pypi-70--a-remotes-screen-renews-the-projects-page-it-shows-the-yank-from)) — selected from
+[formats/pypi.md](formats/pypi.md), "(b) Ansicht lädt nach" ([Q-PYPI-70](formats/pypi.md#q-pypi-70--a-remotes-screen-renews-the-projects-page-it-shows-the-yank-from)) — selected from
 the options below; it stands until the owner objects. Built: `RefreshView` and `viewRefresh` of
 [view_refresh.go](../../internal/formathost/view_refresh.go), `PageState` of [metadata.go](../../internal/proxy/metadata.go),
 `refreshUpstream` of [packages_refresh.go](../../internal/api/v1/packages_refresh.go), `formats.ViewRefresher` of
@@ -15733,10 +15717,9 @@ into it disables the virtual repository, red without the locks of a save); the e
 each red when the save leaves out the lock it guards (the members it adds: `FirstPublishMeetsAMembershipChange`; its own:
 `FirstPublishMeetsAConfigurationChange`; the auto claim's exclusive mode: `TestAutoClaimConcurrentPublishes`).
 
-**Amended on 2026-12-16: the deletes take the locks of a save.** The delete of a virtual repository removed it
-under its row lock alone, and the delete with `detach=true` of a repository that virtual repositories list rewrote their member
-lists, pin rules and deploy targets the same way: neither took `(4, 1)` or a repository lock, so neither waited for a first publish
-in its step below what it changed. Both now take, before the repository's row, the locks of the saves they stand for
+**The deletes take the locks of a save.** The delete of a virtual repository removes it, and the delete with `detach=true` of a
+repository that virtual repositories list rewrites their member
+lists, pin rules and deploy targets. Both take, before the repository's row, the locks of the saves they stand for
 (`lockForDelete` of [effective.go](../../internal/repository/effective.go)): `(4, 1)`, then the locks of the deleted virtual
 repository, or of every virtual repository that lists the deleted one (`ReferencingVirtualIDs`, read without a lock), and of the
 virtual repositories above them, exclusively, in one call. A virtual repository created under the name, or a reference added,
@@ -16268,7 +16251,7 @@ in the spec:** R-REPO-035; [ADR-753](../decisions.md#adr-753--the-system-roots-a
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects ([ADR-775](../decisions.md#adr-775--a-format-says-which-of-its-repositories-keep-an-index-of-their-own)). Built:
 `OwnIndexer` and `reindexerOf` of [reindex.go](../../internal/api/v1/reindex.go), `KeepsIndex` of the Debian, Conda, RubyGems and RPM
-data ports (RPM's since package RPM-REINDEX). Tests: `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` (unit), `TestR_GEMS_020_AReindexRewritesTheBuildWhole`
+data ports. Tests: `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` (unit), `TestR_GEMS_020_AReindexRewritesTheBuildWhole`
 (unit), `TestR_GEMS_020_TheVirtualIndex` (integration, `rubygemsvirtual`).
 
 Context: R-REPO-016 reindexed a local repository of a format with a reindex, and a virtual one where the format's data port said
@@ -16315,8 +16298,8 @@ NuGet, OCI, Ollama, Terraform and Ansible; the examples of the screen's hint are
 
 Context: the explanation classified the path as it was sent, while a format's virtual handler first turns it into its stored path.
 NuGet's `v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.1.2.3.nupkg` read as the package `v3`, and the example paths of OCI, Ollama,
-Terraform and Ansible as no package, so a claim or a pin rule narrowed nothing and a local member that holds the file read as a miss
-(the gap H-4296 of this page, closed by this decision). The mapping existed only in the conformance tests (`Fixture.Canonical`).
+Terraform and Ansible as no package, so a claim or a pin rule narrowed nothing and a local member that holds the file read as a miss.
+The mapping existed only in the conformance tests (`Fixture.Canonical`).
 
 | Option | For | Against |
 |---|---|---|
@@ -16570,10 +16553,10 @@ Context: the update locks the repository's row and then deletes the entries; a f
 | (b) The update skips locked entries | No new lock | A fill that is then refused leaves the old document in place |
 | (c) Every fill of every format | Uniform | A statement per fill where nothing needs it |
 
-**Choice:** (a). Since 2026-12-29 the fill shares the lock of the repository's settings before that key share, and the update takes it
+**Choice:** (a). The fill shares the lock of the repository's settings before that key share, and the update takes it
 exclusively ([Q-ARCH-97070](architecture.md#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)). **Applied in the spec:** R-REPO-011.
 
-**Extended on 2026-12-29** by [Q-REPO-85600](#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now):
+**With a `NameServer`** ([Q-REPO-85600](#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now)):
 the fills and renewals of a format with a `NameServer` share the lock of the settings and take the row too, and compare the address
 (`holdRepository`).
 
@@ -16808,7 +16791,7 @@ rule 1; [architecture.md](architecture.md) R-ARCH-033.
 ### Q-REPO-733 · A client that gets no byte early waits as long as the background fetch moves
 
 Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until the
-owner objects. It amends [Q-REPO-731](#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done) and
+owner objects. It amends [Q-REPO-731](#q-repo-731--a-client-waits-at-most-two-seconds-for-a-background-fetch-that-is-almost-done).
 Built: `client`, `takeOver`, `watch` and `moving` of [takeover.go](../../internal/proxy/takeover.go). Tests:
 `TestR_REPO_078_AHeldClientWaitsForABackgroundFetchAsLongAsItMoves`, `TestR_REPO_078_AClientThatIsHeldAnywayIsToldFromOneThatStreams`,
 `TestR_REPO_078_OnlyAReadThatWaitsForTheUpstreamIsSilence` (unit, `internal/proxy`).
@@ -16869,7 +16852,7 @@ How a waiter learns that it may go on waiting:
 | (f) No bound for a held client | Nothing to read | A lost signal makes a client wait for a fetch that nobody watches |
 
 **Choice:** (a) and (d). A payload that is no key of a flight of the process, marked or not, does nothing. Neither does a batch without
-payloads: no replica raises one, and it used to cut every background fetch of the process. A client's holder sets the same mark
+payloads: no replica raises one. A client's holder sets the same mark
 unasked ([Q-REPO-85320](#q-repo-85320--the-holder-of-a-flight-says-when-its-fetch-outlasts-the-wait-and-a-whole-download-on-another-replica-fetches-beside-it));
 a waiter reads it there to fetch earlier, never to wait on, for which a client's holder has a mark of its own
 ([Q-REPO-142110](#q-repo-142110--a-part-far-into-a-file-follows-a-fetch-on-another-replica-that-moves-unpaced)).
@@ -17687,7 +17670,7 @@ rate. The split is a constant, no setting. **Applied in the spec:** R-REPO-3270.
 
 ### Q-REPO-8413 · No remote has a pace by default, and a preset may carry its upstream's
 
-Status: **Decided by the development agent on 2026-12-25** (SRF-UPSTREAMPACE-1, night rule) — selected from the options below; the owner
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; the owner
 can reverse it. **Built:** `MaxUpstreamRequestsPerMinute` of [remote.go](../../internal/repository/remote.go), `Facts.PresetPace` of
 [catalog.go](../../internal/formats/catalog/catalog.go), the field of
 [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts) and of
@@ -17714,7 +17697,7 @@ R-NUGET-046):
 **Choice:** (a) and (d). An omitted member takes the preset's, an explicit `null` is none, as `maxArtifactBytes` tells the
 two apart (Q-HF-11). It does not touch
 [Q-LIM-16](usage-and-limits.md#q-lim-16--a-ceiling-is-a-remote-repositorys-for-the-two-upstream-figures-and-none-is-set-by-default): the
-ceilings stay empty on every remote, Chocolatey's included, and a pace spends nobody's quota. (*Since 2026-12-27* a
+ceilings stay empty on every remote, Chocolatey's included, and a pace spends nobody's quota. (A
 Docker Hub remote without an account starts with one, [Q-LIM-17251](usage-and-limits.md#q-lim-17251--a-docker-hub-remote-without-an-account-starts-with-an-anonymous-ceiling).)
 
 **Why 15:** a default is a value in the field, editable, not a hint beside an empty one. It protects from the first request. It stands a
@@ -17742,7 +17725,7 @@ waited for the whole transfer, the checks and the commit, though the bytes lay o
 | (d) The whole file is answered with `200` | Small; RFC 9110 allows it | A client that wanted a part gets the whole file, at the upstream's pace; a follower is not helped |
 | (e) Leave the wait | Nothing to build | A slow upstream looks like a dead one |
 
-**Choice:** (a). The leader's whole answer kept its stream then; since 2026-12-27 it reads the arriving file as well
+**Choice:** (a). The leader's whole answer reads the arriving file as well
 ([Q-REPO-31350](#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool)).
 
 **Applied in the spec:** R-REPO-025, R-REPO-026, R-REPO-078 rules 1 and 2, Q-REPO-94, Q-REPO-95, H-2927, H-2928;
@@ -17787,7 +17770,7 @@ A reader the window of a staged file has let go, or that still reads it when the
 entry ([Q-REPO-77140](#q-repo-77140--a-staged-file-is-read-from-a-window-of-the-spool-and-from-the-stored-file-where-the-fetch-passed-the-reader)).
 
 **Choice:** (a). A write carries at most 256 KiB, and a client that does not take it within `server.transfer_stall_timeout` (a minute by
-default) is dropped, the first client as every reader. How much one caller holds is bounded by its share of the spool since 2026-12-27
+default) is dropped, the first client as every reader. How much one caller holds is bounded by its share of the spool
 ([Q-STOR-21380](storage.md#q-stor-21380--a-callers-share-of-the-spool-covers-what-it-uploads-fetches-and-reads-while-it-arrives)), a file by the remote's
 `limits.maxArtifactBytes`, all files together by `storage.spool.max_bytes`.
 
@@ -18634,8 +18617,8 @@ owner** on 2026-12-29 ("Option a"). **Built:** `ShadowAnswers` of [shadow_config
 `TestR_REPO_048_TheRefusalSaysWhyANameIsUnchecked` (unit), the subtest of an enabled remote in `apkvirtual` (integration).
 
 Context: a format whose indexes stand beside the packages names, from the published path, the index sets a publish has to have read
-(R-REPO-048). A configuration change had no path and read stored indexes alone until 2026-12-29: it listed a name only where a stored index
-listed it. A remote member that is disabled is in no exposure set, so the change that enables it is where the names published beside it are
+(R-REPO-048). A configuration change has no path, and a stored index alone lists only the names it
+holds. A remote member that is disabled is in no exposure set, so the change that enables it is where the names published beside it are
 asked about.
 
 | Option | For | Against |
@@ -20197,7 +20180,7 @@ remains, live with the MVP:
 - **Deliberate shadowing.** A `manage` holder, or a `deploy` holder inside a manual claim, still
   replaces the public package for every client. This is by design, since patched forks are
   legitimate. It is audited (`repository.remote_package_shadowed`), not prevented.
-- **Configuration changes ask first.** Closed by [Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first): a
+- **Configuration changes ask first** ([Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first)): a
   change that lets a local member serve names in front of a remote member or another repository's claim answers 409 with those names
   until the caller confirms it, and each confirmed name is audited; so do switching on a well-known repository, removing or
   narrowing a claim, and deleting the repository that holds it ([Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)).
@@ -20261,7 +20244,7 @@ remote stores a version when a client first asks for it; a mirror stores every v
 soon as the upstream lists it, so a malicious version published under a mirrored name (H-4) is in the cache within one interval,
 also when no build would have chosen it. The vulnerability scanning evaluates stored versions and blocks a malicious one when it is
 served ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-015); between the store and the advisory a client that resolves
-the version gets it, as with pull-through. Live since the passes of R-REPO-053 are built (phase 6b). What makes it real: a mirror of a public upstream whose
+the version gets it, as with pull-through. Live since the passes of R-REPO-053 are built. What makes it real: a mirror of a public upstream whose
 patterns cover a name that an attacker publishes to, and a client that resolves `latest` before the advisory arrives.
 
 ### H-505 · The byte bound of a mirror can be passed by the artifacts in flight
@@ -20275,7 +20258,7 @@ since R-REPO-052 is built. What makes it real: a bound set close to the store's 
 
 Component: R-REPO-052 and [storage.md](storage.md) R-STOR-029. Subject: the installation's object store. A holder of
 `repositories:write-config` can mirror an upstream other than the format's well-known one without include patterns and without
-`maxBytes`; the warning `mirror_unbounded` is a warning only. Since W68-B the pass stops at its project's storage quota and at the capacity
+`maxBytes`; the warning `mirror_unbounded` is a warning only. The pass stops at its project's storage quota and at the capacity
 guard's warning level, so an installation whose connections state a capacity keeps the room for client uploads. Live where no connection
 states `capacity` and the mirror's project has no quota. What makes it real: a large private or proxying upstream mirrored without a bound in
 such an installation, filling the store until client publishes fail at the store itself (R-STOR-036).
@@ -20286,7 +20269,7 @@ Component: the discovery of R-REPO-051. Subject: the outbound request volume of 
 its passes. The patterns bound
 which names are asked for, and the byte bound what is stored, but not how many names a feed or a listing returns under an admitted
 prefix: an upstream that lists millions of names below `@acme/` makes each pass ask for each of their documents. The requests go to
-that upstream only, under the window of R-REPO-054. Live since R-REPO-053 is built (phase 6b). What makes it real: a mirror of an upstream
+that upstream only, under the window of R-REPO-054. Live since R-REPO-053 is built. What makes it real: a mirror of an upstream
 that an attacker controls or has compromised, with a broad admitted prefix.
 
 *Kept on 2026-12-02 by the development agent (decision #74):* the requests go only to that upstream, under the window of R-REPO-054, and
@@ -20370,7 +20353,7 @@ longer than the 2 s, so it is cut at any point. It closes when a staged part can
 Component: R-REPO-078 rule 1, `moving` of [takeover.go](../../internal/proxy/takeover.go). Subject: a client that is held
 ([Q-REPO-733](#q-repo-733--a-client-that-gets-no-byte-early-waits-as-long-as-the-background-fetch-moves)) while a background fetch transfers its file over a connection that still sends, but far slower than a new one would.
 **Live**, and rare: it needs one bad connection to an upstream that is otherwise fast. The client waits for the slow transfer, where a
-take-over used to begin anew. What makes it real: a lossy path to one address of a content network. Nothing wrong is stored. It closes with a
+take-over would begin anew. What makes it real: a lossy path to one address of a content network. Nothing wrong is stored. It closes with a
 least pace measured against the remote's other transfers.
 
 ### H-5145 · The first client of a staged fill above the window paces it
