@@ -960,7 +960,7 @@ Status: **Built**: the job, [build.go](../../../internal/formats/rubygems/build.
 [formatdata/rubygems/enqueue.go](../../../internal/formatdata/rubygems/enqueue.go) and the hooks of `wire_rubygems_index.go`; the build served,
 [handlers_built.go](../../../internal/formats/rubygems/handlers_built.go); the key `rubygems.virtual_index_interval`,
 [config/rubygems.go](../../../internal/config/rubygems.go); unit `TestR_GEMS_020_*` (`rubygems`, `config`), integration `rubygemsvirtual`
-`TestR_GEMS_020_TheVirtualIndex`. The reindex (GEMS-REINDEX): `KeepsIndex` and `Reindex` of
+`TestR_GEMS_020_TheVirtualIndex`. The reindex: `KeepsIndex` and `Reindex` of
 [formatdata/rubygems/build.go](../../../internal/formatdata/rubygems/build.go), `RunIndex`'s `whole`; unit
 `TestR_GEMS_020_AReindexRewritesTheBuildWhole`, `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed`. Very many versions and
 damaged input: [build_state.go](../../../internal/formats/rubygems/build_state.go),
@@ -1369,7 +1369,7 @@ R-REPO-066's preset repository and R-OPS-049's row; the ecosystems of R-VULN-003
 `vulnerabilities.matching.public_upstreams` of R-VULN-010, R-EP-018's formats and the runtimes table of api-and-ui.md; the job
 kind `rubygems-index` in architecture.md's jobs; `include=platforms` of R-API-029's version list in
 [api-and-ui.md](../api-and-ui.md); `CommitEvent.Verified` in R-ARCH-008's contract block and Q-ARCH-1381 in
-[architecture.md](../architecture.md) (GEMS-RACE).
+[architecture.md](../architecture.md).
 
 ## Deferred
 

@@ -1,13 +1,10 @@
 # CRAN repositories
 
-Status: specified on 2026-12-20 by the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"), to be built after
-Conan and after the open security gaps of the following week. Built: the leaves of R's DCF, names, versions and dependencies (in
-part R-CRAN-003 to R-CRAN-005), of R's serialization (in part R-CRAN-005, R-CRAN-009 and R-CRAN-018), the reader of a package
-file (R-CRAN-004), the format with its local class and its uploads and the local's reads: the indexes, `Archive/` and
-`Meta/archive.rds` (R-CRAN-005, R-CRAN-008, R-CRAN-009), the setup, the guide and the screens (R-CRAN-023, R-CRAN-024), and the e2e set `cran` (R-CRAN-022, R-CRAN-028). R 4.6.2 installed a package with its dependency from a local
-repository by `options(repos, netrc)`, and an older version through `Meta/archive.rds` and `Archive/` (run once by hand). Every
-requirement names the package of [cran-plan.md](../../projektplan/plans/cran-plan.md) that builds it (`CRAN-<n>`); no package changes
-the platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at `d489f5349` (2026-12-20).
+Status: specified on 2026-12-20 by the owner's order of that day ("CRAN, Editor-Erweiterungen und Hex so einplanen"). Built: the three classes,
+the setup, the guide, the screens and the e2e set `cran`; what is missing stands at its requirement. R 4.6.2 installed a package with its
+dependency from a local
+repository by `options(repos, netrc)`, and an older version through `Meta/archive.rds` and `Archive/` (run once by hand). Facts marked [V] were
+read in the code at `d489f5349` (2026-12-20).
 
 This page specifies how Quader serves R packages to R: the format `cran` with the classes `local`, `remote` and `virtual`; the repository
 layout R reads below a repository root (`src/contrib` with its index in three forms, `Archive/` and `Meta/archive.rds`, the binary trees
@@ -80,14 +77,14 @@ Quader's code over the bytes named (CRAN's `Meta/archive.rds`, fetched once); [I
 | A package name matches `[[:alpha:]][[:alnum:].]*[[:alnum:]]`; a version `([[:digit:]]+[.-]){1,}[[:digit:]]+`; `1.0-2` equals `1.0.2`, `01.2` equals `1.2`, `1.2` equals `1.2.0`, `1.0.10` is above `1.0.2.9000`; a version of one part is refused | [V-doc] `.standard_regexps()`; [V-run] | R-CRAN-003, Q-CRAN-4 |
 | `write_PACKAGES` writes the standard fields (`Package`, `Version`, `Priority`, `Depends`, `Imports`, `LinkingTo`, `Suggests`, `Enhances`, `License`, `License_is_FOSS`, `License_restricts_use`, `OS_type`, `Archs`, `MD5sum`, and `NeedsCompilation` for sources or `Built` for binaries), the three forms, `PACKAGES.rds` a character matrix saved by `saveRDS` (version 3, the names of the packages as row names, the fields as column names); `readRDS` reads a gzip-compressed file as well | [V-doc] `tools/R/packages.R`, `utils.R`; [V-run] | R-CRAN-005, Q-CRAN-6 |
 | Credentials: R 4.6's libcurl sends the user and password of a URL as preemptive Basic and prints the URL with them ("trying URL 'http://ci-user:<token>@…'"); after such a URL, later requests to the same host in the session carried Basic too; `options(netrc = <file>)` (new in R 4.6) sends a netrc file's credentials; `headers = c(Authorization = …)` given to `install.packages` reached the index and the files; no credential follows a redirect to another host | [V-doc] `NEWS.Rd`, `libcurl.c`; [V-run] | R-CRAN-006, Q-CRAN-11 |
-| R sends `User-Agent: libcurl/8.24.0` (R drops its own agent string from libcurl's request), `Accept: */*`, no `Accept-Encoding` and no conditional request; on `401` it tries all three forms and says "cannot open URL '…/PACKAGES': HTTP status was '401 Unauthorized'"; a body is never shown. `install.packages` prints only "unable to access index for repository <url>: cannot open URL '…/PACKAGES'" and "package '<pkg>' is not available", without the status | [V-doc] `libcurl.c`; [V-run]; [V-run] CRAN-12's case 1 | R-CRAN-007, Q-CRAN-12 |
-| remotes 2.5.0 `install_version` reads the index, then `src/contrib/Meta/archive.rds` (`readRDS`, no credential header of its own), then `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz`; it uses only the row names `<pkg>/<pkg>_<ver>.tar.gz` and their order; without the file it says "couldn't find package". It joins the repository and `/src/contrib/Meta/archive.rds` with a slash of its own, so a repository URL that ends in `/` asks `…//src/contrib/…`; a failed read of the file passes as an empty archive, and the install stops with "version '<ver>' is invalid for package '<pkg>'" | [V-doc] `install-version.R`; [V-run] with URL credentials and with `options(netrc)`; [V-run] CRAN-12 | R-CRAN-009, Q-CRAN-9, Q-CRAN-95 |
+| R sends `User-Agent: libcurl/8.24.0` (R drops its own agent string from libcurl's request), `Accept: */*`, no `Accept-Encoding` and no conditional request; on `401` it tries all three forms and says "cannot open URL '…/PACKAGES': HTTP status was '401 Unauthorized'"; a body is never shown. `install.packages` prints only "unable to access index for repository <url>: cannot open URL '…/PACKAGES'" and "package '<pkg>' is not available", without the status | [V-doc] `libcurl.c`; [V-run] | R-CRAN-007, Q-CRAN-12 |
+| remotes 2.5.0 `install_version` reads the index, then `src/contrib/Meta/archive.rds` (`readRDS`, no credential header of its own), then `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz`; it uses only the row names `<pkg>/<pkg>_<ver>.tar.gz` and their order; without the file it says "couldn't find package". It joins the repository and `/src/contrib/Meta/archive.rds` with a slash of its own, so a repository URL that ends in `/` asks `…//src/contrib/…`; a failed read of the file passes as an empty archive, and the install stops with "version '<ver>' is invalid for package '<pkg>'" | [V-doc] `install-version.R`; [V-run] with URL credentials and with `options(netrc)`; [V-run] | R-CRAN-009, Q-CRAN-9, Q-CRAN-95 |
 | renv 1.3.1 uses the `curl` program where one is installed, else R's libcurl; sends `User-Agent: renv (1.3.1); R (4.6.2 …)`; reads `PACKAGES.rds` first; tries a pinned version at `src/contrib/<pkg>_<ver>.tar.gz`, then at `src/contrib/Archive/<pkg>/`; reads `Meta/archive.rds` for a name no longer current; writes `"Repositories": [{"Name", "URL"}]` into `renv.lock` with the URL's credentials removed, and each package's `"Repository"` by name; takes custom headers from `options(renv.download.headers = function(url) …)` | [V-doc] `available-packages.R`, `download.R`; [V-run] | R-CRAN-022, R-CRAN-023 |
-| renv 1.3.1's `restore` of a version the index does not list asks `https://crandb.r-pkg.org/<pkg>/<ver>` for its description before it reads the archived file (`renv_graph_description_crandb`, called whatever `crandb.enabled` says), and goes on when that fails; a version the index lists it fetched from `Archive/<pkg>/` at once | [V-doc] renv's namespace; [V-run] CRAN-12: 60 s until R's timeout where the connection is dropped | R-CRAN-022, H-4613 |
+| renv 1.3.1's `restore` of a version the index does not list asks `https://crandb.r-pkg.org/<pkg>/<ver>` for its description before it reads the archived file (`renv_graph_description_crandb`, called whatever `crandb.enabled` says), and goes on when that fails; a version the index lists it fetched from `Archive/<pkg>/` at once | [V-doc] renv's namespace; [V-run]: 60 s until R's timeout where the connection is dropped | R-CRAN-022, H-4613 |
 | pak 0.11.2 reads `PACKAGES.gz` (then `PACKAGES`), never `.rds`, sends `User-Agent: R (4.6.2 …)` and `Accept-Encoding: deflate, gzip`, keeps an ETag per file and asks with `If-None-Match`; a repository URL with a user name and no password takes the password from a netrc file (`PKG_NETRC_PATH`, `NETRC`, `~/.netrc`) or the system keyring and sends Basic ("Found credentials for repo … (.netrc)") | [V-doc] pkgcache `metadata-cache.R`, `auth.R`; [V-run] | R-CRAN-022, Q-CRAN-35 |
 | pak adds a repository `CRAN` of its own default host whenever `options(repos)` names none, adds Bioconductor's repositories unless `pkg.use_bioconductor` is `FALSE`, asks `<pkg.cran_metadata_url>src/contrib/METADATA2.gz` for the repository named `CRAN` (another host by default; a `404` is passed over), and updates its system-requirements database from a Git repository unless `pkg.sysreqs_db_update` is `FALSE` | [V-doc] pkgcache `metadata-cache.R`, `platform.R`, pkgdepends `sysreqs2.R`, `zzz-pkgdepends-config.R`; [V-run] with the metadata URL pointed at the stand-in | R-CRAN-023, Q-CRAN-35 |
-| pkgcache of pak 0.11.2 fetches `https://github.com/r-lib/pkgcache/raw/HEAD/inst/bioc-sysreqs.dcf.gz` at every metadata update, whatever `pkg.use_bioconductor` and `pkg.sysreqs_db_update` say, and goes on when that fails; it joins `pkg.cran_metadata_url` and `src/contrib/METADATA2.gz` without a slash of its own | [V-doc] pkgcache `cmc__update_replica_pkgs`, `cran_metadata_url`; [V-run] CRAN-12: 19 s where the connection is dropped | Q-CRAN-35, Q-CRAN-95, H-4614 |
-| pak's worker trusts the certificate authorities of the bundle pak ships (`curl-ca-bundle.crt`), not `CURL_CA_BUNDLE`; `options(async_http_cainfo = "<file>")`, which pak hands to its worker, names another | [V-doc] pak's `.onLoad`, `remote()`; [V-run] CRAN-12 | R-CRAN-022 |
+| pkgcache of pak 0.11.2 fetches `https://github.com/r-lib/pkgcache/raw/HEAD/inst/bioc-sysreqs.dcf.gz` at every metadata update, whatever `pkg.use_bioconductor` and `pkg.sysreqs_db_update` say, and goes on when that fails; it joins `pkg.cran_metadata_url` and `src/contrib/METADATA2.gz` without a slash of its own | [V-doc] pkgcache `cmc__update_replica_pkgs`, `cran_metadata_url`; [V-run]: 19 s where the connection is dropped | Q-CRAN-35, Q-CRAN-95, H-4614 |
+| pak's worker trusts the certificate authorities of the bundle pak ships (`curl-ca-bundle.crt`), not `CURL_CA_BUNDLE`; `options(async_http_cainfo = "<file>")`, which pak hands to its worker, names another | [V-doc] pak's `.onLoad`, `remote()`; [V-run] | R-CRAN-022 |
 | pak tried `src/contrib/Archive/<pkg>/<pkg>_<ver>.tar.gz` before `src/contrib/<pkg>_<ver>.tar.gz` for a current version and passed over the `404`; for `<pkg>@<ver>` it fetched the archived file, and its solver then refused with "dependency conflict" against the stand-in, cause not found | [V-run] | R-CRAN-009, R-CRAN-028 |
 | R 4.6 packages may carry `SHA256` (lines `<sha256> <size> <path>` for every file but itself, `SHA256.sig` and `MD5`) and `SHA256.sig`, a detached OpenPGP signature of `SHA256` made by `gpg`; R checks the sums at install and the signature against `R_HOME/etc/keyrings/*.gpg` and `~/.R/keyrings/*.gpg`; `_R_INSTALL_REQUIRE_SIGNED_` asks for one; `R CMD build` and `R CMD INSTALL --build` sign on request | [V-doc] `sign.R`, `sha256.R`, `install.R`, `build.R`, `NEWS.Rd` | R-CRAN-027, Q-CRAN-34 |
 | `R CMD INSTALL --build` writes `SHA256` by default and names the binary `<pkg>_<ver>_R_<R_PLATFORM>.tar.gz` on Linux, `<pkg>_<ver>.tgz` on macOS and, on Windows, `<pkg>_<ver>.zip` with `MD5`; `R CMD build --md5 --sha256` adds both to a source package; R installs a package whose sums fail and only leaves out its line "sums checked" | [V-doc] `install.R`, `build.R`; [V-run] `pkgfile/testdata/make.sh` | R-CRAN-004, Q-CRAN-46 |
@@ -107,12 +104,12 @@ Priority: **P2** · Covers: PKG-CRAN-001
 
 Status: **Built in part** (2026-12-21): the format and its local class, [format.go](../../../internal/formats/cran/format.go) (the descriptor,
 `RawDeployer`, no runtime), [bastion.go](../../../internal/formats/cran/bastion.go) (the shape `text`) and [view.go](../../../internal/formats/cran/view.go) (R's order and its stored
-key); kit `TestR_CRAN_001_Conformance`. Since package CRAN-6 the `ScreenPublisher` ([screen.go](../../../internal/formats/cran/screen.go))
-and the package signature with its check ([signatures.go](../../../internal/formats/cran/signatures.go),
-[Q-CRAN-61](#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own)). Since package CRAN-7 the remote
-class, [remote.go](../../../internal/formats/cran/remote.go) (the probe path, the digests, `ChecksumAlwaysVerified`, the probe, the download unit) and
-[presets.go](../../../internal/formats/cran/presets.go). Since package CRAN-9 the virtual class, [virtual.go](../../../internal/formats/cran/virtual.go) (the
-`VirtualAdapter`) and [names.go](../../../internal/formats/cran/names.go) (the remote's `NameServer`). Since package CRAN-10 the view data, the
+key); kit `TestR_CRAN_001_Conformance`. The `ScreenPublisher` ([screen.go](../../../internal/formats/cran/screen.go)) and the package signature
+with its check ([signatures.go](../../../internal/formats/cran/signatures.go),
+[Q-CRAN-61](#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own)). The remote class,
+[remote.go](../../../internal/formats/cran/remote.go) (the probe path, the digests, `ChecksumAlwaysVerified`, the probe, the download unit) and
+[presets.go](../../../internal/formats/cran/presets.go). The virtual class, [virtual.go](../../../internal/formats/cran/virtual.go) (the
+`VirtualAdapter`) and [names.go](../../../internal/formats/cran/names.go) (the remote's `NameServer`). The view data, the
 dependencies, the version lines, the ecosystem `CRAN` of the `VulnerabilityAdapter` and the exposure (R-CRAN-025, R-CRAN-026).
 
 - **The format** `cran` (Q-CRAN-1): repositories of the classes `local`, `remote` and `virtual`, served at `/api/cran/<p>/<r>/`; every
@@ -133,10 +130,10 @@ Acceptance criteria:
 ### R-CRAN-002 · The repository URL and the paths below it
 Priority: **P2** · Covers: PKG-CRAN-002, PKG-CRAN-016
 
-Status: **Built in part** (2026-12-21): every path classified, [paths.go](../../../internal/formats/cran/paths.go) (the grammar) and
+Status: **Built**: every path classified, [paths.go](../../../internal/formats/cran/paths.go) (the grammar) and
 [routes.go](../../../internal/formats/cran/routes.go) (the routes, of which the indexes and `Meta/archive.rds` are of the kind Computed,
 [Q-CRAN-53](#q-cran-53--the-indexes-and-metaarchiverds-are-computed-routes)); a stored file answered at its path, a `PUT` below `<repo>` and at
-`/files/`, the reindex `405`, the indexes, `Meta/archive.rds` and `Archive/` of a local; tests `TestR_CRAN_002_Paths`,
+`/files/`, the reindex `422 not_applicable`, the indexes, `Meta/archive.rds` and `Archive/` of a local; tests `TestR_CRAN_002_Paths`,
 `TestR_CRAN_002_FileNames` and the integration area `cranlocal`; a remote's file below a `Path` and every path of a remote (integration area `cranremote`).
 
 | Path below `<repo>` | Method | Kind | Answer |
@@ -160,14 +157,14 @@ Status: **Built in part** (2026-12-21): every path classified, [paths.go](../../
   bytes of one path by the client's `User-Agent` is not (H-4411).
 - The raw path `/files/<p>/<r>/…` serves the stored files, and a `PUT` there at a package's path is the same upload as below `<repo>`
   (R-STOR-007, `RawDeployer`, as Conda's); a `PUT` of another path there answers R-CRAN-010's `422` or `404`.
-- The recalculation of R-REPO-016 (PKG-CRAN-008) answers `405` for the format: every index is rendered from rows or from a stored
+- The recalculation of R-REPO-016 (PKG-CRAN-008) answers `422 not_applicable` for the format: every index is rendered from rows or from a stored
   upstream document (R-CRAN-008, R-CRAN-016).
 
 Acceptance criteria:
 
 - Unit (`cran`, `TestR_CRAN_002_Paths`): every path of the table classified, the boundaries of the grammar (`4.6`, `4.10`, `4`,
   `windows` as a system, `contrib` as a build, a file with `\`, 256 bytes), `Meta/current.rds` `404`.
-- Integration (`cranlocal`): each kind answered once; the reindex `405`; a raw `PUT` at a package's path listed as an upload.
+- Integration (`cranlocal`): each kind answered once; the reindex `422 not_applicable`; a raw `PUT` at a package's path listed as an upload.
 
 ### R-CRAN-003 · Names and versions
 Priority: **P2** · Covers: PKG-CRAN-002
@@ -281,8 +278,8 @@ whose bytes R 4.6.2 read back field for field; the writer of the `.rds` form, `M
 directory, [render.go](../../../internal/formats/cran/render.go), with their headers, [index.go](../../../internal/formats/cran/index.go)
 ([Q-CRAN-56](#q-cran-56--an-entry-holds-rs-standard-fields-as-write_packages-writes-them-the-license-as-written),
 [Q-CRAN-59](#q-cran-59--an-entry-whose-value-would-not-read-back-is-left-out-of-every-form)); unit `TestR_CRAN_005_ThreeForms` against
-the matrices R 4.6.2 wrote ([testdata/make.R](../../../internal/formats/cran/testdata/make.R)), integration area `cranlocal`. Since
-package CRAN-6 a source package without `NeedsCompilation` gets it at the upload, `descriptionJSON` of
+the matrices R 4.6.2 wrote ([testdata/make.R](../../../internal/formats/cran/testdata/make.R)), integration area `cranlocal`. A source package
+without `NeedsCompilation` gets it at the upload, `descriptionJSON` of
 [upload.go](../../../internal/formats/cran/upload.go)
 ([Q-CRAN-60](#q-cran-60--a-source-package-without-needscompilation-gets-it-from-its-src-directory)); unit
 `TestR_CRAN_005_NeedsCompilationDerived`. A remote's served index is R-CRAN-016's.
@@ -546,7 +543,6 @@ Status: **Built**: [screen.go](../../../internal/formats/cran/screen.go) names `
 opens the dialog **Upload R package**, which reads the file's `DESCRIPTION` in the browser and proposes the path
 ([Q-CRAN-62](#q-cran-62--the-screen-reads-the-description-in-the-browser-and-proposes-the-path)),
 `cran-upload-dialog.ts` and `cran-api.ts` of `web/src/app/`, rendered as `repository-cran-upload`; integration `TestR_CRAN_013_R_CRAN_014_TheScreensUploadDeleteRestoreCopyAndMove`.
-The package's other screens are CRAN-11's.
 
 - **The screen's upload** (`ScreenPublisher`, Q-CRAN-16; relative to `/files/`, where the screen appends the path) takes a package file,
   reads it (R-CRAN-004) and proposes its path: a source package `src/contrib/<file>`; a binary by its `Built` and its archive (`.zip`
@@ -649,7 +645,7 @@ Priority: **P2** · Covers: PKG-CRAN-012
 Status: **Built**: `servedIndex` and `heldFiles` of [served.go](../../../internal/formats/cran/served.go), the entry's check of
 [upstream.go](../../../internal/formats/cran/upstream.go); unit `TestR_CRAN_016_ServedIndex`, integration area `cranremote`. A dropped entry is logged with the
 remote; the screen that counts it is R-CRAN-024's. The view of a caller who may not fill the remote: `storedOnly` of `served.go`
-(2026-12-26, package GAP-36, [Q-CRAN-5271](#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it)).
+(2026-12-26, package [Q-CRAN-5271](#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it)).
 
 The three forms of R-CRAN-005 are rendered from the stored document per request, through the rendition cache (Q-CRAN-19):
 
@@ -701,8 +697,9 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-CRAN-009, PKG-CRAN-012
 
 Status: **Built** (2026-12-23): the strict reader, [read.go](../../../internal/formats/cran/rds/read.go), and `ReadArchive` over it, [archive.go](../../../internal/formats/cran/rds/archive.go), unit `TestR_CRAN_018_StrictReader` and
-`TestR_CRAN_018_AnArchiveIsReadFrameByFrame`, fuzz `FuzzR_CRAN_018_StrictReader`; since package CRAN-7 the remote's
-document with its periods and absences and the join with the stored versions, `handleRemoteArchive` and `joinedArchive` of [served.go](../../../internal/formats/cran/served.go); integration area `cranremote`.
+`TestR_CRAN_018_AnArchiveIsReadFrameByFrame`, fuzz `FuzzR_CRAN_018_StrictReader`; the remote's document with its periods and absences and the
+join with the stored versions, `handleRemoteArchive` and `joinedArchive` of [served.go](../../../internal/formats/cran/served.go); integration
+area `cranremote`.
 
 - `src/contrib/Archive/<pkg>/<file>` is fetched as a file (R-CRAN-015).
 - **`Meta/archive.rds`** is a document of the remote with the index's periods, read by the strict reader of the leaf `cran/rds`
@@ -982,7 +979,7 @@ Priority: **P2** · Covers: PKG-CRAN-001, PKG-CRAN-011
 
 Status: **Built**: the creation flows with the presets and the connection test,
 the local's upload, the package and version pages ([cran-facts.ts](../../../web/src/app/views/packages/cran-facts.ts), the
-blocks of `package-version-view` and `package-detail-view`) over the view data of CRAN-10 (R-CRAN-025); the client setup's clients in
+blocks of `package-version-view` and `package-detail-view`) over the view data (R-CRAN-025); the client setup's clients in
 `clients.ts`; renders `new-cran-*`, `setup-cran-*`, `repository-cran-upload`, `package-cran-versions`, `package-cran-cached` (the one
 version the remote of CRAN's cloud mirror holds, without a mark), `package-cran-current-in` (two versions Current, each mark naming its
 repository, Q-UI-2576), `package-version-cran*` and `cleanup-editor-cran`; the mark by
@@ -1056,8 +1053,8 @@ R-API-086, [Q-CRAN-72](#q-cran-72--a-name-a-field-names-twice-is-one-dependency-
 [source.go](../../../internal/vuln/advisory/source.go); unit `TestR_CRAN_025_Ranges`, `TestR_CRAN_025_Uses`,
 `TestR_CRAN_025_AVersionsFactsAreItsDescriptionAndItsFiles`, `TestR_CRAN_025_TheAdvisoriesNameThePackageAsWrittenInRsOrder`,
 `TestR_CRAN_025_TheDependenciesAreThePackagesOfTheFiveFields`, kit `TestR_CRAN_001_Conformance` (the ranges and the lines), integration
-`TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`. Not built: the facts of a remote's version not yet stored, from its
-index entry, which come with the remote class; a remote's stored file is read as a local's.
+`TestR_CRAN_025_R_CRAN_026_AdvisoriesFactsDependenciesAndAnEndpoint`. Not built: the facts of a remote's version not yet stored, from its index
+entry: the upstream view names such a version and nothing else of it. A remote's stored file is read as a local's.
 
 ```mermaid
 flowchart LR
@@ -1158,18 +1155,18 @@ Acceptance criteria:
 ### R-CRAN-028 · Test suites and their cost
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (2026-12-21; the e2e set with CRAN-12): the tiers below, the set `cran` of
+Status: **Built** : the tiers below, the set `cran` of
 [deploy/dev/e2e.sh](../../../deploy/dev/e2e.sh), the leg `e2e (cran)` of Test and Release and `format-cran` of the nightly.
 
-By the owner's rule "Tests stay runnable" of 2026-11-20 ([test-cost.md](../../developer/test-cost.md)), each behaviour once, at the cheapest tier that shows it:
+By the owner's rule "Tests stay runnable" of 2026-11-20, each behaviour once, at the cheapest tier that shows it:
 
 | Tier | Cases | Data | Seconds [I] |
 |---|---|---|---|
 | Unit and kit | names, versions and dependencies (R 4.6.2's answers as a table), R's DCF, the RDS writer and the strict reader, the package files of each kind, the index's three forms, the served index of a remote, the merges, the hints, the snippets, the signature; the kit's checks | package files of a few hundred bytes built in the test; R 4.6.2's RDS fixtures (under 2 KB each, made once by `testdata/make.R`); CRAN's first 30 index entries and its 15 `Path` entries (11,661 bytes); OSV's `CRAN/all.zip` (11,944 bytes) | about 6 |
 | Integration `cranlocal` | R-CRAN-002 to R-CRAN-014, R-CRAN-025 to R-CRAN-027 | package files under 1 KB built in the test | about 8 |
-| Integration `cranremote` | R-CRAN-015 to R-CRAN-018, R-CRAN-019's mirror, shadowing, connection test and file host, the upload beside an offline remote (CRAN-FIX) | the counting stub `test/cranstub` (Q-CRAN-37) with two names, one archived version and one binary, each file under 1 KB, and a second host name for files | 5.0, of which CRAN-8's four cases 0.32 [M, CRAN-8, one local run] and CRAN-FIX's case 0.08 [M, CRAN-FIX, one local run] |
+| Integration `cranremote` | R-CRAN-015 to R-CRAN-018, R-CRAN-019's mirror, shadowing, connection test and file host, the upload beside an offline remote | the counting stub `test/cranstub` (Q-CRAN-37) with two names, one archived version and one binary, each file under 1 KB, and a second host name for files | 5.0, of which R-CRAN-019's four cases 0.32 and the offline remote's 0.08 [M, one local run] |
 | Integration `cranvirtual` | R-CRAN-020, R-CRAN-021 | the counting stub with five names and one archived version, and a local; three uploads under 1 KB | about 4 |
-| e2e `e2e (cran)` | three cases, one per thing a client does differently (R-CRAN-022) | the client image (R 4.6.2 with renv, remotes and pak, 995 MB on `linux/arm64`); two source packages of one R function, built by the test (a few hundred bytes each); the stub as upstream | the go test 39.7 s, the step 114 s [M, CRAN-12]; the leg about 10 runner-minutes [I, [test-cost.md](../../developer/test-cost.md)] |
+| e2e `e2e (cran)` | three cases, one per thing a client does differently (R-CRAN-022) | the client image (R 4.6.2 with renv, remotes and pak, 995 MB on `linux/arm64`); two source packages of one R function, built by the test (a few hundred bytes each); the stub as upstream | the go test 39.7 s, the step 114 s [M]; the leg about 10 runner-minutes [I] |
 
 - **The e2e cases** (Q-CRAN-36), in the client pod with a home of its own per case, the stack's CA mounted and named in `CURL_CA_BUNDLE`
   (and in `async_http_cainfo` for pak), the netrc line and the profiles the client setup renders, and `repos = c(CRAN = <virtual>)` over
@@ -1192,7 +1189,7 @@ By the owner's rule "Tests stay runnable" of 2026-11-20 ([test-cost.md](../../de
   client image (`test/e2e/cranclients`, the set `cran` of `.github/scripts/client-images.sh`).
 - **Not a test**: pak's `<pkg>@<ver>` (its solver refused the stand-in's archived version, cause not found [V-run]); the binary types
   and `R_PLATFORM_PKGTYPE`, whose requests R 4.6.2 sent were logged on 2026-12-20 [V-run] and are proven in the integration tier; CRAN's
-  full index and `archive.rds` through the renderers, a measurement taken once by CRAN-7 and written down in H-4425, never a test.
+  full index and `archive.rds` through the renderers, a measurement taken once and written down in H-4425, never a test.
 
 ## Changes to other pages
 
@@ -1428,8 +1425,8 @@ server says.
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-007, R-CRAN-027.
 
-*Amended on 2026-12-21 ([Q-CRAN-51](#q-cran-51--a-refusals-line-carries-its-code-and-a-missing-path-answers-as-every-missing-resource)):* the
-line carries the code before the sentence, and a missing path answers as every missing resource.
+The line carries the code before the sentence, and a missing path answers as every missing resource
+([Q-CRAN-51](#q-cran-51--a-refusals-line-carries-its-code-and-a-missing-path-answers-as-every-missing-resource)).
 
 ### Q-CRAN-13 · An upload is a `PUT` at the path R reads; no deploy route of its own
 
@@ -1977,11 +1974,11 @@ candidate without its check is shown as **Scheme not supported** on every versio
 
 | Option | For | Against |
 |---|---|---|
-| (a) `NoSignatures` with its reason, R-SIG-002's row marked not built, until CRAN-6 declares the scheme with its check (chosen) | No badge says something the check has not decided | The version's page shows no signature until CRAN-6 |
+| (a) `NoSignatures` with its reason, R-SIG-002's row open, until the format declares the scheme with its check (chosen; settled by Q-CRAN-61) | No badge says something the check has not decided | The version's page shows no signature until then |
 | (b) Declare the candidates now, unchecked | The scheme in the descriptor from the start | Every signed package shows an unsupported scheme that is supported a package later |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-001. *Ended on 2026-12-21 by package CRAN-6, which declares the signature with its check
-([Q-CRAN-61](#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own)).*
+**Choice:** (a). **Applied in the spec:** R-CRAN-001. The signature is declared with its check
+([Q-CRAN-61](#q-cran-61--the-signature-is-openpgp-over-the-content-r-sha256-not-a-scheme-of-its-own)).
 
 ### Q-CRAN-53 · The indexes and `Meta/archive.rds` are Computed routes
 
@@ -2016,9 +2013,8 @@ members.
 | (b) The same with R's license standardization | R's exact `License` | R's license database and its analysis to keep in step with R; a license dropped to `NA` hides it from every client |
 | (c) The union of the entries' fields as columns, `File` only where R needs it | Smaller matrices | Never R's bytes, so no byte comparison with R's own; the spec's first wording |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-005. *Changed on 2026-12-21 by package CRAN-6: a source package without
-`NeedsCompilation` gets it at the upload, from its `src/` directory
-([Q-CRAN-60](#q-cran-60--a-source-package-without-needscompilation-gets-it-from-its-src-directory)).*
+**Choice:** (a). **Applied in the spec:** R-CRAN-005. A source package without `NeedsCompilation` gets it at the upload, from its `src/`
+directory ([Q-CRAN-60](#q-cran-60--a-source-package-without-needscompilation-gets-it-from-its-src-directory)).
 
 ### Q-CRAN-57 · A caller whose read depends on the name gets a list rendered at the request
 
@@ -2035,10 +2031,10 @@ gives no fingerprint of the caller's view to key a rendition by. Conda renders s
 | (b) The cached rendition cut while sent | No render per caller | Works for `PACKAGES` alone; the other two forms would be decompressed and written again, which is a render |
 | (c) A rendition per caller in the cache | Rendered once per caller and revision | No fingerprint of a view to key it; every restricted caller's copy weighs on the cache of all |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-008, R-CRAN-009. *Changed on 2026-12-29 by package GAP-54: the read scope states a read set
-since [Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry), so (c) has
-its key and is taken for every caller with one ([Q-CRAN-21610](#q-cran-21610--a-filtered-list-is-kept-under-the-callers-read-set));
-(a) holds for a caller without one, whose `ETag` hashes the bytes alone.*
+**Choice:** (a). **Applied in the spec:** R-CRAN-008, R-CRAN-009. The read scope states a read set
+([Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)), so (c) has its key and
+is taken for every caller with one ([Q-CRAN-21610](#q-cran-21610--a-filtered-list-is-kept-under-the-callers-read-set)); (a) holds for a caller
+without one, whose `ETag` hashes the bytes alone.
 
 ### Q-CRAN-58 · A removal reaches the lists through the items and the directory's revision
 
@@ -2047,13 +2043,13 @@ the owner objects. Built: `OnItemsRemoved` and `OnItemsRestored` of [index.go](.
 `CranDirectoryFiles`.
 
 Context: the trash can sets `items.trashed_at` and keeps the row; a delete for good removes the item, and `cran_files` goes with it
-(00327_cran.sql) [V]. The rows' state and a version's removal are R-CRAN-014's, package CRAN-6. A rendition is keyed by the directory's
+(00327_cran.sql) [V]. The rows' state and a version's removal are R-CRAN-014's. A rendition is keyed by the directory's
 revision, which only a commit raised.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The lists read only files whose items are live in the repository; the removal and restore hooks raise the revision of each directory a file was in (chosen) | A delete through the items API or `/files/` reaches the next index on every replica at once, before CRAN-6; CRAN-6 adds the rows and the versions to the same hooks | Two hooks that do part of R-CRAN-014's work until CRAN-6 |
-| (b) Leave removals to CRAN-6 | One package per hook | Until then a deleted file stays in every cached index and its `304`s |
+| (a) The lists read only files whose items are live in the repository; the removal and restore hooks raise the revision of each directory a file was in (chosen) | A delete through the items API or `/files/` reaches the next index on every replica at once; the rows and the versions join the same hooks | Two hooks that do part of R-CRAN-014's work |
+| (b) Leave removals to R-CRAN-014 | One step per hook | Until then a deleted file stays in every cached index and its `304`s |
 | (c) A fingerprint of the directory's live items in the key | No hook | A scan of the directory on every request, `304`s included |
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-008, R-CRAN-009.
@@ -2083,7 +2079,7 @@ the owner objects. Built: `descriptionJSON` of [upload.go](../../../internal/for
 
 Context: `R CMD build` always writes `NeedsCompilation` [V-run]; a source package made by hand may lack it, and R 4.6.2's
 `write_PACKAGES` then derives it from the archive's `src/` [V-doc `tools/R/packages.R`]. The upload reads every member's name anyway
-(R-CRAN-004). The gap was H-4536.
+(R-CRAN-004).
 
 | Option | For | Against |
 |---|---|---|
@@ -2181,7 +2177,7 @@ once it is archived, and `src/contrib/<path>/<file>` where an entry's `Path` nam
 ### Q-CRAN-66 · A direct remote's index is the stored one for every reader; the stored-files view is a virtual's
 
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
-the owner objects. Changed on 2026-12-26: a direct remote lists what it stores to a caller who may not fill it
+the owner objects. A direct remote lists what it stores to a caller who may not fill it
 ([Q-CRAN-5271](#q-cran-5271--a-direct-remote-lists-what-it-stores-to-a-caller-who-may-not-fill-it)).
 
 Context: R-CRAN-016 said a caller who may not fill the remote is served the entries whose files are stored. The engine serves such a
@@ -2201,16 +2197,16 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 the owner objects. Built: [catalogue.go](../../../internal/formats/cran/catalogue.go), the hint `cranIndex` (Q-ARCH-1458); kit
 `TestR_CRAN_001_Conformance`, unit `TestR_CRAN_019_SearchNamesTheSpelledNameFirst`.
 
-Context: the plan put the catalogue, the probe and the presets in CRAN-8. The kit holds a format with the class remote to its catalogue,
+Context: the kit holds a format with the class remote to its catalogue,
 its version probe and its delivery (checks 22, 23, 24), so the remote does not register without them. A catalogue that is not stored keeps
 the upstream's parsed form per replica (Q-CUR-296), and a form over a quarter of the keeper's 32 MiB is answered but not kept: on CRAN, the
 parsed `archive.rds` was, so every lookup fetched its 5.9 MB again [V-run 2026-12-21].
 
 | Option | For | Against |
 |---|---|---|
-| (a) The catalogue in CRAN-7, keeping two lists: each name's versions of the source index (2.0 MB for CRAN's 26,163 entries) and of `archive.rds` (3.2 MB for its 185,580 files), counted by their bytes [M] (chosen) | Both stay kept; on CRAN the first lookup took 1.0 s with one fetch of `archive.rds` (342 ms), the next ones 16 to 52 ms with no request upstream [M] | A list of its own beside the served index's parsed form |
+| (a) The catalogue with the remote class, keeping two lists: each name's versions of the source index (2.0 MB for CRAN's 26,163 entries) and of `archive.rds` (3.2 MB for its 185,580 files), counted by their bytes [M] (chosen) | Both stay kept; on CRAN the first lookup took 1.0 s with one fetch of `archive.rds` (342 ms), the next ones 16 to 52 ms with no request upstream [M] | A list of its own beside the served index's parsed form |
 | (b) A larger keeper bound | No new form | Every format's catalogue may hold more; the parsed archive took 166 MB while it was read [M] |
-| (c) The catalogue in CRAN-8 and the kit's checks skipped | The plan's cut | The format registers no remote |
+| (c) The catalogue later and the kit's checks skipped | A smaller step | The format registers no remote |
 
 **Choice:** (a). Search orders the name the term spells first, as Conan's and RubyGems' do. **Applied in the spec:** R-CRAN-019's catalogue.
 
@@ -2343,14 +2339,14 @@ test (H-4571). **Applied in the spec:** R-CRAN-019's connection test.
 
 ### Q-CRAN-77 · The shadowing check reads the source index the remote stores, filled by a job
 
-Status: **Decided by the development agent** on 2026-12-21, the offline case added in package CRAN-FIX —
-selected from the options below; it stands until the owner objects. Built: [names.go](../../../internal/formats/cran/names.go),
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until the owner objects. Built:
+[names.go](../../../internal/formats/cran/names.go),
 `RemoteIndexes`, `OpenDocument` and the job `cran-remote-index` of [formatdata/cran](../../../internal/formatdata/cran/remote_index.go),
 the query `CranRemoteIndexes`. Tests: `TestR_CRAN_019_TheShadowingCheckReadsTheSourceIndex`, `…_TheShadowingCheckReadsEveryStoredList`,
 `…_AnOfflineRemoteServesOnlyWhatItStores`, `…_ALostListIsFetchedAgain`, `…_TheFillAsksTheDirectoriesItIsGiven`, the integration area
 `cranremote`.
 
-Amended: every stored list decides, not the source list alone. A name can stand in the list of built packages of a platform and R
+Every stored list decides, not the source list alone. A name can stand in the list of built packages of a platform and R
 version and in no source list. The check fetches the source list where none is stored, and a stored list whose bytes are lost.
 
 Context: a CRAN root has no document per package, so the check needs a `NameServer` (R-REPO-048, Q-ARCH-1342). A remote stores its source
@@ -2374,8 +2370,8 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 the owner objects. Built: the stage `file` names the host as the fact `fileHost`; the stub's second host, `cranstub.FileHost`. Tests: the
 integration area `cranremote` (the connection test and the fetch of a file served from the second host).
 
-Context: R-CRAN-019 planned the hint `cran_file_host` for R-universe, whose files answer `302` to `r2.ropensci.org` [V-live], and H-4413
-said a remote needs that host as an extra host. A remote follows a redirect to any host the egress rules admit (R-REPO-039); `extraHosts`
+Context: R-universe's files answer `302` to `r2.ropensci.org` [V-live]. A remote follows a redirect to any host the egress rules admit
+(R-REPO-039); `extraHosts`
 governs the URLs an upstream's documents name (R-REPO-043). The integration case fetched a file the stub redirected to a second host
 through a remote without an extra host [V-run].
 
@@ -2448,8 +2444,8 @@ was kept would leave a remote's entry of the claimed name in the index until a m
 | (a) The kept merge holds every claim answer it asked; a hit asks them again and renders anew when one differs; a merge a member was left out of, or that a caller's read narrows, is not kept (chosen) | A new claim takes effect at the next request; a hit asks only the names two members list | A hit asks the claims of those names |
 | (b) The claims in the key | No question on a hit | The key would need every claim of every member's names before the cache is read |
 
-**Choice:** (a). **Applied in the spec:** R-CRAN-020. *Changed on 2026-12-29 by package GAP-54: a merge that a caller's read narrows is kept
-as well, for the callers with the same reads of the members (Q-CRAN-21610).*
+**Choice:** (a). **Applied in the spec:** R-CRAN-020. A merge that a caller's read narrows is kept as well, for the callers with the same reads
+of the members (Q-CRAN-21610).
 
 ### Q-CRAN-90 · The netrc line is appended by printf, as every format's
 
@@ -2608,7 +2604,7 @@ Status: **Decided by the development agent** on 2026-12-23 — selected from the
 the owner objects. Built: `index.columns` and `index.rds` of [render.go](../../../internal/formats/cran/render.go).
 
 Context: Q-CRAN-68 bounds the matrix of one upstream's index. A virtual repository joins several, each within the bound, and their fields
-add up. The matrix was built for every form, though only `PACKAGES.rds` needs it.
+add up. Only `PACKAGES.rds` needs the matrix.
 
 | Option | For | Against |
 |---|---|---|
@@ -2815,7 +2811,7 @@ Component: the remote's archive (R-CRAN-018). Subject: an upstream without `Meta
 
 Component: the remote's archive (R-CRAN-018, Q-CRAN-21). Subject: a remote of CRAN. **Live**: a miss reads 38 MB inflated [V-live] with
 the strict reader and writes it anew. The read of the file of 2026-12-23 (5,414,253 bytes, 185,695 files of 28,876 names) took 283 ms and
-held 25.5 MB at its peak, 20.9 MB of it kept, with 30.3 MB charged; read whole, as before Q-CRAN-121, it held 160 MB [M]. The writer took 0.24 s for 5,189,577 bytes of gzip [M]. Measured once by CRAN-7 on the files of 2026-12-21 [M]: the read of
+held 25.5 MB at its peak, 20.9 MB of it kept, with 30.3 MB charged; read whole it holds 160 MB [M]. The writer took 0.24 s for 5,189,577 bytes of gzip [M]. Measured once on the files of 2026-12-21 [M]: the read of
 `archive.rds` (5,862,648 bytes, 185,580 files of 28,861 names) 309 ms; the join with the stored versions and the write 304 ms for
 5,155,978 bytes; the index (26,163 entries) read in 153 ms and rendered as `PACKAGES` (7,479,335 bytes) in 33 ms, `PACKAGES.gz`
 (2,061,281) in 93 ms and `PACKAGES.rds` (1,974,860) in 83 ms. Through a remote on a workstation: R's first `PACKAGES.rds` 361 ms, the
@@ -2859,13 +2855,12 @@ sums that hold [V-run].
 
 ### H-4660 · A package's page over several repositories can mark two versions Current
 
-Component: the version list of a package's page (R-CRAN-024, Q-CRAN-120). Subject: a package that more than one repository the reader sees
-holds. **Live** where a local repository and a remote hold different versions of one name: each repository's current version is marked
-**Current**, and the mark does not say of which repository. Each mark is true for the repository that holds the version; which one an
-`install.packages` takes depends on the URL R is set up with. **Closed on 2026-12-22** by package POLISH-1: the API names each Current
-version's repositories (`currentIn`), and the mark says "in <repository>" beside its badge where more than one version is Current
-([Q-UI-2576](../api-and-ui.md#q-ui-2576--a-current-mark-names-its-repository)). A Bastion with **Hide repositories** names no repository
-by R-BAS-131, so its page keeps two unnamed marks; the data it serves keep the keys, as H-2439 records.
+Component: the version list of a package's page (R-CRAN-024, Q-CRAN-120). Subject: a visitor of a Bastion with **Hide repositories**, on the
+page of a package that more than one repository holds. **Live** where a local repository and a remote hold different versions of one name: both
+are marked **Current**, and neither mark names its repository, since such a Bastion names none (R-BAS-131). Each mark is true for the repository
+that holds the version; which one an `install.packages` takes depends on the URL R is set up with. Everywhere else the mark says "in
+<repository>" beside its badge where more than one version is Current
+([Q-UI-2576](../api-and-ui.md#q-ui-2576--a-current-mark-names-its-repository)).
 
 ### H-4661 · The mark of a virtual repository reads no routing rule
 

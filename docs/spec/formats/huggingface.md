@@ -1,18 +1,11 @@
 # Hugging Face models and datasets
 
-Status: L1 built on 2026-12-11, L3 on 2026-12-14 (block L of [FULL.md](../../projektplan/FULL.md#l--local-llm-models-first-after-the-beta-features),
-rows L1 and L3). Package HF-12 built the format with its class
-`remote` on 2026-12-11, tested at the unit and kit tier; HF-4 built the screens, the test upstream and the integration area,
-the e2e leg with `hf` and llama.cpp and HF-7 the model card the same day. Each requirement names what is built. This page
-specifies phase L1: a remote repository of the Hub's read API for models, without Xet; what L1 needs of the platform is on the
-owning pages (R-REPO-078, R-STOR-114). L3 (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81, specified on 2026-12-13 by package FC-10 of the
-formats completion plan, built on 2026-12-14 by FC-11 to FC-20) adds the classes local and virtual: uploads by `hf upload` through the
+Status: built: L1, L3 and the datasets; each requirement names what is built. L1 is a remote repository of the Hub's read API for models,
+without Xet; what L1 needs of the platform is on the
+owning pages (R-REPO-078, R-STOR-114). L3 (R-HF-020 to R-HF-039, Q-HF-62 to Q-HF-81) adds the classes local and virtual: uploads by `hf upload`
+through the
 LFS batch or Xet, branches and tags, removal, and Xet downloads of files above 50 GB. Datasets (R-HF-040 to R-HF-051, Q-HF-137 to
-Q-HF-150, H-4300 to H-4305) were specified on 2026-12-19: the Hub's second repository type, served by the same repositories in every
-class, each requirement naming its package of [huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md)
-(`HFDS-<n>`); HFDS-1 built a dataset's names, paths and routes the same day (R-HF-041, R-HF-042), the remote's datasets
-without Xet and their probe (R-HF-043 in part, R-HF-044), the local's datasets with their writes, LFS and Xet (R-HF-045, the rest of
-R-HF-043), the virtual's datasets and the catalogue's (R-HF-046, R-HF-048), the dataset card's facts (R-HF-047), the screens and the setup of datasets with the client `datasets` (R-HF-049, R-HF-050).
+Q-HF-150, H-4300 to H-4305) are the Hub's second repository type, served by the same repositories in every class.
 
 This page specifies how Quader serves the Hugging Face Hub's read API: the format `huggingface` for remote repositories of
 `huggingface.co` or a Hub-compatible upstream; how a branch or tag resolves to a commit and why everything addressed by a commit is
@@ -244,7 +237,7 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-HF-004, PKG-HF-009
 
 Status: **Built**: [names.go](../../../internal/formats/huggingface/names.go); unit `TestR_HF_002_NamesAndRevisions` and the kit's
-path cases. 96 characters a segment and the trailing `.git` since SW-8
+path cases. 96 characters a segment and the trailing `.git`
 ([Q-HF-124](#q-hf-124--a-model-id-is-what-the-pinned-clients-validate_repo_id-takes)), the model columns of a local repository widened
 to 193 bytes by [00276](../../../internal/meta/postgres/migrations/00276_huggingface_model_width.sql).
 
@@ -526,7 +519,7 @@ document never reach a client, because Quader writes its own headers (R-HF-006),
 ([Q-HF-188](#q-hf-188--an-infos-xet-members-are-left-out-of-its-text-at-each-read)).
 
 L3 makes one exception and nothing else: the `HEAD` of a file above `huggingface.xet_read_threshold` carries Quader's own two signals,
-which lead to Quader's Xet token and reconstruction (R-HF-033, R-HF-034, built by FC-16 and FC-17). Every other answer stays as above,
+which lead to Quader's Xet token and reconstruction (R-HF-033, R-HF-034). Every other answer stays as above,
 and no upstream signal ever passes.
 
 Acceptance criteria (integration, `huggingfaceremote`: the stub sends every Xet signal of the research's live capture; no answer of Quader
@@ -535,9 +528,9 @@ carries one. e2e: the `hf` client image has `hf_xet` installed and downloads by 
 ### R-HF-009 · Credentials: the client's and the upstream's
 Priority: **P2** · Covers: PKG-HF-003, PKG-HF-013
 
-Status: **Built**: `whoami-v2`, unit `TestR_HF_009_WhoamiNamesTheCaller`, `Volatile` since 2026-12-26 so that a Bastion answers
+Status: **Built**: `whoami-v2`, unit `TestR_HF_009_WhoamiNamesTheCaller`, `Volatile` so that a Bastion answers
 each caller its own name ([Q-BAS-10460](../bastion.md#q-bas-10460--an-answer-that-names-its-caller-is-volatile-and-the-kit-asks-two-signed-in-callers)); the upstream's token is the engine's `authMode: bearer`.
-Integration `TestR_HF_009_TheRemotesTokenReadsAModelOnlyItsAccountMayRead`. The Hub spelling (HF-TOK): every route declares
+Integration `TestR_HF_009_TheRemotesTokenReadsAModelOnlyItsAccountMayRead`. The Hub spelling: every route declares
 `Route.HubTokenSpelling` ([format.go](../../../internal/formats/huggingface/format.go)); unit
 `TestR_HF_009_EveryRouteOfTheFormatReadsTheHubSpelling` (the dispatcher), `TestR_HF_009_TheHubSpellingIsAQuaderTokenOnlyOnARouteThatDeclaresIt`
 (the stage), integration `TestR_HF_009_APrivateRemoteReadsATokenInTheHubsSpelling`, e2e
@@ -667,7 +660,7 @@ Priority: **P2** · Covers: PKG-HF-008
 Status: **Built**: [setup.go](../../../internal/formats/huggingface/setup.go) and the guide's five sections; llama.cpp's snippet
 sets `MODEL_ENDPOINT` and `HF_TOKEN` with `export` as `hf`'s does, and its version is a comment, because `-hf` loads what `main` names;
 the Python use is in the guide's configure section. The e2e clients run the snippets as the API renders them. Both snippets write
-`HF_TOKEN` in the Hub's spelling (HF-TOK), and the guide says why; unit `TestR_HF_013_TheSnippetsHFTokenIsTheTokenInTheHubsSpelling`
+`HF_TOKEN` in the Hub's spelling, and the guide says why; unit `TestR_HF_013_TheSnippetsHFTokenIsTheTokenInTheHubsSpelling`
 runs the line in sh, bash and zsh.
 
 The setup snippets ([Q-HF-13](#q-hf-13--the-setup-names-the-endpoint-and-the-token-no-timeouts)), each with the repository URL and the
@@ -708,7 +701,7 @@ replica's cache of stored documents (Q-HF-54); integration `TestR_HF_014_AModels
 latest is the commit its `main` names, read by the repository's id and class the host passes with each version (`repoOfVersion` of
 [formathost/view.go](../../../internal/formathost/view.go), `Topology.Version` of the read model); unit
 `TestR_HF_014_TheLatestVersionIsAskedWithItsRepositorysClass`. The order of
-the commits (HF-SORT, Q-HF-55): the column **Committed** and its key in [package-versions-model.ts](../../../web/src/app/views/packages/package-versions-model.ts),
+the commits (Q-HF-55): the column **Committed** and its key in [package-versions-model.ts](../../../web/src/app/views/packages/package-versions-model.ts),
 `newestCommitsFirst` of [commit-name.ts](../../../web/src/app/views/packages/commit-name.ts) for an opened model. The Bastion's list
 (Q-HF-91): the builder's `versions` of [builder.go](../../../internal/bastionmain/catalogue/builder.go) and the model's documents
 in its fingerprint ([bastion.md](../bastion.md) Q-BAS-566); integration
@@ -1042,30 +1035,28 @@ Acceptance criteria:
 Priority: **P2** · Covers: PKG-HF-005, PKG-HF-018
 
 Status: **Built**: [routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) declares every row;
-each write declares the class local, to which `Routes` adds the class virtual (R-HF-035), `create_pr` 400 on every one. FC-12 built the
-rows of R-HF-022 to R-HF-026, the LFS rows of R-HF-027 and R-HF-028, the Xet write rows of R-HF-029 and R-HF-030; the Xet
-token and the Xet reads answer since FC-17 (R-HF-029, R-HF-034); the pages redirect since FC-19
+each write declares the class local, to which `Routes` adds the class virtual (R-HF-035), `create_pr` 400 on every one; the pages redirect
 ([Q-HF-115](#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing)); unit
 `TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual` and the kit's route checks, whose check 9 drives every built write. The class
 virtual's half of each row is R-HF-035's.
 
-| Request (below `<repo URL>`) | Classes | Action | Requirement, package |
+| Request (below `<repo URL>`) | Classes | Action | Requirement |
 |---|---|---|---|
 | the reads of R-HF-003 | all | read | R-HF-020, R-HF-035 |
-| `POST api/repos/create`, `DELETE api/repos/delete` | local, virtual | `deploy`, `delete` | R-HF-022, FC-12 |
-| `POST api/validate-yaml` | local, virtual | read, a write's kind (Q-HF-88) | R-HF-025, FC-12 |
-| `POST api/models/{org}/{name}/preupload/{rev}` | local, virtual | `deploy` | R-HF-024, FC-12 |
-| `POST api/models/{org}/{name}/commit/{rev}` | local, virtual | `deploy` | R-HF-025, FC-12 |
-| `POST`, `DELETE api/models/{org}/{name}/branch/{branch}`; `POST …/tag/{rev}`, `DELETE …/tag/{tag}` | local, virtual | `deploy`, `delete` | R-HF-026, FC-12 |
-| `POST {org}/{name}.git/info/lfs/objects/batch` | local, virtual | `deploy` | R-HF-027, FC-13 |
-| `PUT`, `POST {org}/{name}.git/info/lfs/objects/{oid}/{size}[/{part}]`, `POST …/{size}/verify` | local, virtual | `deploy`, by an upload grant | R-HF-028, FC-13 |
-| `GET api/models/{org}/{name}/xet-write-token/{rev}` | local, virtual | `deploy` | R-HF-029, FC-15 |
-| `GET`, `POST api/xet/write/{org}/{name}/{session}/…` | local, virtual | `deploy`, by a Xet token | R-HF-030, FC-15 |
-| `GET api/models/{org}/{name}/xet-read-token/{rev}` | all | read | R-HF-029, FC-17 |
-| `GET api/xet/read/{id}/{commit}/v1/reconstructions/{sha256}`, `GET …/v2/reconstructions/{id}`; `GET api/xet/read/{id}/{commit}/xorbs/{sha256}/{n}` | all | read, by a Xet token; by a grant | R-HF-034, FC-17 (Q-HF-98, Q-HF-100) |
-| `GET {org}/{name}`, `GET {org}/{name}/commit/{commit}` | all | read | a redirect to the model's or the commit's page, R-HF-037, FC-19 |
+| `POST api/repos/create`, `DELETE api/repos/delete` | local, virtual | `deploy`, `delete` | R-HF-022 |
+| `POST api/validate-yaml` | local, virtual | read, a write's kind (Q-HF-88) | R-HF-025 |
+| `POST api/models/{org}/{name}/preupload/{rev}` | local, virtual | `deploy` | R-HF-024 |
+| `POST api/models/{org}/{name}/commit/{rev}` | local, virtual | `deploy` | R-HF-025 |
+| `POST`, `DELETE api/models/{org}/{name}/branch/{branch}`; `POST …/tag/{rev}`, `DELETE …/tag/{tag}` | local, virtual | `deploy`, `delete` | R-HF-026 |
+| `POST {org}/{name}.git/info/lfs/objects/batch` | local, virtual | `deploy` | R-HF-027 |
+| `PUT`, `POST {org}/{name}.git/info/lfs/objects/{oid}/{size}[/{part}]`, `POST …/{size}/verify` | local, virtual | `deploy`, by an upload grant | R-HF-028 |
+| `GET api/models/{org}/{name}/xet-write-token/{rev}` | local, virtual | `deploy` | R-HF-029 |
+| `GET`, `POST api/xet/write/{org}/{name}/{session}/…` | local, virtual | `deploy`, by a Xet token | R-HF-030 |
+| `GET api/models/{org}/{name}/xet-read-token/{rev}` | all | read | R-HF-029 |
+| `GET api/xet/read/{id}/{commit}/v1/reconstructions/{sha256}`, `GET …/v2/reconstructions/{id}`; `GET api/xet/read/{id}/{commit}/xorbs/{sha256}/{n}` | all | read, by a Xet token; by a grant | R-HF-034 (Q-HF-98, Q-HF-100) |
+| `GET {org}/{name}`, `GET {org}/{name}/commit/{commit}` | all | read | a redirect to the model's or the commit's page, R-HF-037 |
 
-- A write route on a remote answers 405 `method_not_allowed`: a remote is read-only (Q-HF-19 revised). On a virtual without a deployment
+- A write route on a remote answers 405 `method_not_allowed`: a remote is read-only (Q-HF-19). On a virtual without a deployment
   target it answers 405 `no_deploy_target` (R-REPO-021).
 - `create_pr=1` on any write answers 400: pull requests are not offered
   ([Q-HF-81](#q-hf-81--what-l3-does-not-offer-pull-requests-git-copies-from-another-repository-the-cards-check)).
@@ -1124,8 +1115,8 @@ A create needs `deploy` on the model's path, a delete `delete`, both the model's
 caller may not read answers 404 `RepoNotFound` (R-AUTHZ-016).
 Both are audited as a publish and a removal are.
 
-Acceptance criteria: unit: the ID's placement, the 409's body, the refusal of `private`; integration (`huggingfacelocal`, within FC-12's
-3 s): `create_repo` with `exist_ok` twice, `delete_repo` and then `RepoNotFound`.
+Acceptance criteria: unit: the ID's placement, the 409's body, the refusal of `private`; integration (`huggingfacelocal`): `create_repo` with
+`exist_ok` twice, `delete_repo` and then `RepoNotFound`.
 
 ### R-HF-023 · How a file is named in a commit: regular or LFS
 Priority: **P2** · Covers: PKG-HF-005
@@ -1668,8 +1659,7 @@ Below `<repo URL>/api/xet/read/{id}/{commit}`, the read token's `casUrl`
 
 Acceptance criteria: unit (milliseconds): the answer for a range across a xorb's end, the last short chunk, the 416, a link's bytes
 decoded by R-HF-032; integration (`huggingfacelocal` and `huggingfaceremote`, about 1.5 s): with the threshold at 1 MiB a stored 2 MiB
-file's reconstruction and links decode to the file, and an expired link answers 403; e2e (R-HF-039): `hf download` of a 2 MiB file by
-Xet. This closes H-2921 for both classes.
+file's reconstruction and links decode to the file, and an expired link answers 403; e2e (R-HF-039): `hf download` of a 2 MiB file by Xet.
 
 ### R-HF-035 · The class virtual
 Priority: **P2** · Covers: PKG-HF-001, PKG-HF-014
@@ -1682,8 +1672,8 @@ the class virtual and runs it on the deployment target (`onTarget`), every read 
 `TestR_EP_023_AXetTokensRequestThroughAVirtualRepositoryGrantsLinksBelowIt`; integration
 `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers` ([huggingfacevirtual](../../../test/integration/huggingfacevirtual)). A
 write keeps the virtual as the addressed repository
-([Q-HF-112](#q-hf-112--a-write-through-a-virtual-runs-on-the-target-and-keeps-the-virtual-as-the-addressed-repository)). The Xet write
-rows of FC-15 get the class and the target the same way, with no code of their own.
+([Q-HF-112](#q-hf-112--a-write-through-a-virtual-runs-on-the-target-and-keeps-the-virtual-as-the-addressed-repository)). The Xet write rows get
+the class and the target the same way, with no code of their own.
 
 ```mermaid
 flowchart LR
@@ -1736,7 +1726,7 @@ integration `TestR_HF_036_AModelRemovedOnTheScreenGoesToTheTrashWhole`.
 | What | How | The trash (R-STOR-022) |
 |---|---|---|
 | a model | `delete_repo`, or its delete on the screen | every commit, file, branch and tag in one trash operation; the removal of its last file trashes a commit that holds no file with them (Q-HF-126, Q-HF-128) |
-| a commit | the version's delete on the screen or the API (R-STOR-018), a cleanup rule | its files and its version row; a commit a branch or a tag names answers 409 naming them, and a cleanup rule keeps it (the protection `ref` of R-HF-004, which reads the local's refs once FC-11 stores them) |
+| a commit | the version's delete on the screen or the API (R-STOR-018), a cleanup rule | its files and its version row; a commit a branch or a tag names answers 409 naming them, and a cleanup rule keeps it (the protection `ref` of R-HF-004, which reads the local's refs) |
 | a branch, a tag | R-HF-026 | none: a name holds no content |
 | a file | `deletedFile`, `deletedFolder` in a commit | none: the new commit leaves it out, earlier commits keep it |
 
@@ -1762,7 +1752,7 @@ integration `TestR_HF_036_AModelRemovedOnTheScreenGoesToTheTrashWhole`.
   ([storage.md](../storage.md#q-stor-801--a-move-journals-its-sources-removal-on-its-own-artifactmoved) Q-STOR-801).
 - A remote's cache bypasses the trash (Q-STOR-745).
 
-Acceptance criteria: unit: the 409 for a commit a ref names; integration (`huggingfacelocal`, with M8-P1's trash): `delete_repo`, the model
+Acceptance criteria: unit: the 409 for a commit a ref names; integration (`huggingfacelocal`, with the trash can): `delete_repo`, the model
 gone from every route, the replay of its `artifact.deleted` entries answering 404 and of its restore's `artifact.restored` entry 200 again,
 and a restore refused once the ID exists again.
 
@@ -1862,11 +1852,10 @@ Acceptance criteria: unit per row; R-ARCH-028's fuzz targets over the NDJSON rea
 ### R-HF-039 · The test suites of L3
 Priority: **P2** · Covers: quader-only
 
-Status: **Built** (the renders FC-46): the tiers below; the e2e case
+Status: **Built**: the tiers below; the e2e case
 `TestHuggingFace_R_HF_039_HfUploadsBranchesAndReadsByXetAndThroughAVirtual`
 ([huggingface_upload_test.go](../../../test/e2e/huggingface_upload_test.go)), with the threshold at 1 MiB in the dev profile
-([values-dev.yaml](../../../deploy/dev/values-dev.yaml)). Seconds measured on the development machine
-([test-cost.md](../../developer/test-cost.md#49-what-l3s-client-cases-add-fc-20-2026-12-14), sections 44 to 47).
+([values-dev.yaml](../../../deploy/dev/values-dev.yaml)). Seconds measured on the development machine.
 
 | Tier | What | Data | Seconds |
 |---|---|---|---|
@@ -1890,8 +1879,7 @@ the Bastion's reads with a body in the descriptor ([format.go](../../../internal
 (R-HF-043), a model and a dataset of one ID two packages through one remote (integration
 `TestR_HF_043_ARemoteServesTheHubsDatasets`); the local's half (R-HF-045), a model and a dataset of one ID two packages of one
 local repository (integration `TestR_HF_045_ALocalDatasetIsWrittenBesideTheModelOfItsID`); the virtual's half (R-HF-046); the
-client `datasets` in the descriptor (R-HF-050, HFDS-6; `TestR_API_053_EveryFormatNamesItsClients`). Specified on 2026-12-19 with
-[huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md); R-HF-040 to R-HF-051 say what is a dataset's own,
+client `datasets` in the descriptor (R-HF-050; `TestR_API_053_EveryFormatNamesItsClients`). R-HF-040 to R-HF-051 say what is a dataset's own,
 and every requirement above holds for a dataset, with "dataset" for "model", where these do not say otherwise.
 
 Quader MUST serve the Hub's datasets (`repo_type="dataset"`) as the format's second repository type, beside the model, in the classes
@@ -1963,7 +1951,7 @@ Priority: **P2** · Covers: PKG-HF-006, PKG-HF-007, PKG-HF-018
 
 Status: **Built**: `datasetRoutes` of [format.go](../../../internal/formats/huggingface/format.go) makes every twin from its
 model route, its grammar the model route's on the path with the type's prefix taken out, its handler the model route's; the names of
-[routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) and format.go. Since HFDS-3 every twin acts as its model route,
+[routes_l3.go](../../../internal/formats/huggingface/routes_l3.go) and format.go. Every twin acts as its model route,
 the writes, the LFS routes, the Xet token and the Xet reads included (R-HF-045). Unit `TestR_HF_042_EveryModelRouteHasADatasetTwin`,
 `TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins` (with a file's Xet signals and its reconstruction),
 `TestR_HF_021_WriteRoutesServeTheClassesLocalAndVirtual`; the kit's route checks with an example of every twin and a content case of
@@ -2010,7 +1998,7 @@ datasets of R-HF-051 show it; integration `TestR_HF_043_RecordedDatasetSequences
 `load_dataset` and `HfFileSystem` (by `main`, again from the cache, streaming by ranges, by `refs/convert/parquet`) with each answer's
 status, `X-Repo-Commit`, error code and range, and `TestR_HF_043_ARemoteServesTheHubsDatasets` the refs' `converts` filtered by a delivery
 rule, the gated dataset read with the remote's account and refused with 403 `GatedRepo` naming the dataset without, a model and a dataset
-of one ID. A dataset's file above the threshold is read by Xet as a model's since HFDS-3: `writeXetSignals` of
+of one ID. A dataset's file above the threshold is read by Xet as a model's: `writeXetSignals` of
 [xet_read.go](../../../internal/formats/huggingface/xet_read.go) names its signals and the Xet read twins answer (unit
 `TestR_HF_042_ADatasetsReadsAnswerThroughItsTwins`, the kit's content cases of a remote's dataset); a remote that passes files through
 serves a dataset's over HTTP only, as a model's (R-HF-033).
@@ -2264,15 +2252,12 @@ Status: **Built**: the test upstream's datasets (unit `TestR_HF_051_TheStubsData
 [test/hfstub](../../../test/hfstub/stub_test.go)), the cases of `huggingfaceremote` (R-HF-043, R-HF-044), the local's unit, kit and
 `huggingfacelocal` cases (R-HF-045), the virtual's unit and `huggingfacevirtual` cases (R-HF-046), the card's and the catalogue's unit
 cases (R-HF-047, R-HF-048), and the e2e case `TestHuggingFace_R_HF_051_HfReadsADatasetAndUploadsOne`
-([huggingface_datasets_test.go](../../../test/e2e/huggingface_datasets_test.go), HFDS-7; 9.0 s, up to 18 s under load,
-[test-cost.md](../../developer/test-cost.md#68-what-the-hugging-face-datasets-client-case-adds-hfds-7-2026-12-19)); its two
+([huggingface_datasets_test.go](../../../test/e2e/huggingface_datasets_test.go)); its two
 `hf download` lines are the setup's for the kind dataset (`hf.install.dataset`, `hf.install.dataset.local`), as R-HF-001's are the
-model's, so a change of the snippet is what the client runs (HFDS-FOLLOW; 10.4 s with the two reads,
-[test-cost.md](../../developer/test-cost.md#72-what-a-commands-buttons-name-pythons-colours-the-panels-height-and-the-dataset-cases-commands-add-hfds-follow-2026-12-19)). The web unit tests and the renders of R-HF-049 and
+model's, so a change of the snippet is what the client runs. The web unit tests and the renders of R-HF-049 and
 R-HF-050.
 
-Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seconds estimated [I] until the packages measure them in
-[test-cost.md](../../developer/test-cost.md):
+Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seconds estimated [I]:
 
 | Tier | What | Data | Seconds [I] |
 |---|---|---|---|
@@ -2293,7 +2278,7 @@ Each behaviour once, at the cheapest tier that shows it; payloads of bytes; seco
 - With 25 formats nothing changes for another format: the cases stay in the format's own areas and its own leg, which no shared push
   starts, and the leg's images are unchanged.
 
-Acceptance criteria: the rows above; the format's section of test-cost.md with the measured seconds.
+Acceptance criteria: the rows above.
 
 ## Test plan
 
@@ -2340,29 +2325,29 @@ renders; no other format's leg gains a second.
 ## Changes to other pages
 
 Other pages hold what this format adds to them: R-REPO-078, Q-REPO-510 to Q-REPO-513, H-2927 and H-2928 ([repositories-and-proxy.md](../repositories-and-proxy.md)),
-R-STOR-114, Q-STOR-700, Q-STOR-701 and H-2926 ([storage.md](../storage.md)), H-2929 ([malware-scanning.md](../malware-scanning.md)), the
-row and the protocol line of this page in [spec/README.md](../README.md); the
+R-STOR-114, Q-STOR-700, Q-STOR-701 and H-2926 ([storage.md](../storage.md)), R-MAL-044 ([malware-scanning.md](../malware-scanning.md)), the row
+and the protocol line of this page in [spec/README.md](../README.md); the
 format's row in R-OPS-049's table, in R-REPO-062's preset table and R-REPO-066's list of presets, in R-REPO-065's probe table, in
 R-SIG-063's table, R-ARCH-003's tree line, and the catalog fact `DefaultMaxArtifactBytes` beside `DefaultMetadataTTLSeconds` (Q-HF-11).
 
-L3, made in its specification: [security/huggingface.md](../../security/huggingface.md) and its row in
-[security/README.md](../../security/README.md), this page among R-STOR-117's users ([storage.md](../storage.md)), [ADR-486](../../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token);
-| Page | Change | Package |
-|---|---|---|
-| [architecture.md](../architecture.md) R-ARCH-008 | `Route.UploadGrant`, `Host.UploadGrants` and the held session's methods of `UploadSessions`; `Route.XetToken`, `Host.XetTokens` and `RegistryTokenGrant` allowed on a `XetToken` route outside `v2/`; `UploadSessions.FindBound` and `Read`, `GroupedBinding`, `BindingPackage` | FC-13, FC-15, FC-17, made |
-| [endpoints.md](../endpoints.md) R-EP-021, R-EP-023 | the upload grant beside the download grant; a Xet token's request gets a grant for the xorb link | FC-13; FC-17 |
-| [storage.md](../storage.md) R-STOR-011, R-STOR-117 | the session held for a later commit (ADR-537); this page among R-STOR-117's built users; the grouped binding, `FindBound` and `Read` (ADR-541, made by FC-15) | FC-13, FC-15, made |
-| [formats/oci.md](oci.md) R-OCI-005, [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001 | the registry token's kind Xet (claim `x`), accepted only on `XetToken` routes, made by FC-17 and written down with FC-15's `push` | FC-15, made |
-| [storage.md](../storage.md) Q-STOR-741 | Hugging Face declares `NoCopy` for its commits, no longer for "no local class" | FC-11, made |
-| [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-078 | the format's classes; the catalog fact `DefaultMaxArtifactBytes` 161,061,273,600 | FC-11, FC-16 |
+L3 adds [security/huggingface.md](../../security/huggingface.md) and its row in
+[security/README.md](../../security/README.md), this page among R-STOR-117's users ([storage.md](../storage.md)),
+[ADR-486](../../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token) and: |
+Page | What it holds | |---|---| | [architecture.md](../architecture.md) R-ARCH-008 | `Route.UploadGrant`, `Host.UploadGrants` and the held
+session's methods of `UploadSessions`; `Route.XetToken`, `Host.XetTokens` and `RegistryTokenGrant` allowed on a `XetToken` route outside `v2/`;
+`UploadSessions.FindBound` and `Read`, `GroupedBinding`, `BindingPackage` | | [endpoints.md](../endpoints.md) R-EP-021, R-EP-023 | the upload
+grant beside the download grant; a Xet token's request gets a grant for the xorb link |
+| [storage.md](../storage.md) R-STOR-011, R-STOR-117 | the session held for a later commit (ADR-537); this page among R-STOR-117's built users; the grouped binding, `FindBound` and `Read` (ADR-541) |
+| [formats/oci.md](oci.md) R-OCI-005, [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001 | the registry token's kind Xet (claim `x`), accepted only on `XetToken` routes |
+| [storage.md](../storage.md) Q-STOR-741 | Hugging Face declares `NoCopy` for its commits |
+| [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-078 | the format's classes; the catalog fact `DefaultMaxArtifactBytes` 161,061,273,600 |
 
-Datasets, made in their specification (2026-12-19): R-REPO-065's row of the format names a dataset's probes
-([repositories-and-proxy.md](../repositories-and-proxy.md)); the route and index rows of this page in [spec/README.md](../README.md);
-| Page | Change | Package |
-|---|---|---|
-| [security/huggingface.md](../../security/huggingface.md) | the package name in a write's bindings; H-4300 and H-4301 named where the setup is | HFDS-3, HFDS-6, made |
-| [developer/test-cost.md](../../developer/test-cost.md), [developer/e2e.md](../../developer/e2e.md) | the seconds of R-HF-051's rows; the dataset case of the set `huggingface` | HFDS-7 |
-| the manual's page [hugging-face.md](../../manual/formats/hugging-face.md) | datasets: download, upload, `load_dataset` | HFDS-6, made |
+For datasets, R-REPO-065's row of the format names a dataset's probes
+([repositories-and-proxy.md](../repositories-and-proxy.md)); the route and index rows of this page in [spec/README.md](../README.md), and: |
+Page | What it holds | |---|---| | [security/huggingface.md](../../security/huggingface.md) | the package name in a write's bindings; H-4300 and
+H-4301 named where the setup is |
+| [developer/e2e.md](../../developer/e2e.md) | the dataset case of the set `huggingface` |
+| the manual's page [hugging-face.md](../../manual/formats/hugging-face.md) | datasets: download, upload, `load_dataset` |
 
 ## Deferred
 
@@ -2437,10 +2422,9 @@ can write itself.
 
 **Applied in the spec:** R-HF-001, [Deferred](#deferred), [Catalog coverage](#catalog-coverage).
 
-**Revised** on 2026-12-13 (package FC-10 of the formats completion plan): L3 specifies (b) and the class `virtual` (R-HF-020 to
-R-HF-039); datasets stay deferred. **Revised** on 2026-12-19 by
-[Q-HF-137](#q-hf-137--a-dataset-is-a-second-repository-type-of-the-format-huggingface-on-this-page-and-at-the-same-endpoint): datasets are
-specified in every class (R-HF-040 to R-HF-051).
+L3 adds (b) and the class `virtual` (R-HF-020 to R-HF-039), and
+[Q-HF-137](#q-hf-137--a-dataset-is-a-second-repository-type-of-the-format-huggingface-on-this-page-and-at-the-same-endpoint) the datasets in
+every class (R-HF-040 to R-HF-051).
 
 ### Q-HF-3 · The repository URL is the client's endpoint, with a path, and L1 binds no host root
 
@@ -2472,7 +2456,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Applied in the spec:** R-HF-005, R-HF-006, R-HF-008.
 
-**Revised** on 2026-12-13: L3 builds (c) above the client's 50 GB alone, with xorbs synthesized from the stored file and
+L3 builds (c) above the client's 50 GB alone, with xorbs synthesized from the stored file and
 no hashing of Xet's own ([Q-HF-67](#q-hf-67--xet-reads-serve-xorbs-synthesized-from-the-stored-file-without-a-chunk-index)); below the
 threshold (a) stands, and no upstream signal passes in any level.
 
@@ -2569,9 +2553,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a).
 
-**Applied in the spec:** R-HF-001, R-HF-011; the catalog fact and its storing in [R-REPO-040](../repositories-and-proxy.md#r-repo-040--size-and-concurrency-limits) (built, HF-1; the format declares its value when it registers).
+**Applied in the spec:** R-HF-001, R-HF-011; the catalog fact and its storing in [R-REPO-040](../repositories-and-proxy.md#r-repo-040--size-and-concurrency-limits) (built; the format declares its value when it registers).
 
-**Revised** on 2026-12-13: with Xet reads the value becomes 161,061,273,600 (150 GiB), the most an upload session and a
+With Xet reads the value is 161,061,273,600 (150 GiB), the most an upload session and a
 staged fill hold at the default part size
 ([Q-HF-68](#q-hf-68--xet-reads-start-at-the-clients-50-gb-and-a-new-repository-holds-150-gib)).
 
@@ -2644,19 +2628,19 @@ carries code, a pickle that imports functions it calls on load.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) ClamAV alone | Large files released by hand under the switch | Nothing to build | The switch and model remotes exclude each other; pickles served unread |
-| (b) A model check of Quader's own whose verdict counts (chosen) | safetensors and GGUF: the header read and bounded, no code possible (a GGUF file's chat template is judged since 2026-12-27, Q-MAL-45600); a pickle (`.bin`, `.pt`, `.ckpt`, `.pkl`, PyTorch's zip): its opcodes walked once as a stream, every import named, `malicious` for one outside a list of what weights need (since 2026-12-11 for a malicious one, Q-MAL-147); ClamAV still scans what it can | Reads what makes a model file dangerous; the switch works for models; one pass, no memory of the file's size | A verdict that is not ClamAV's; the list of allowed imports needs care |
+| (b) A model check of Quader's own whose verdict counts (chosen) | safetensors and GGUF: the header read and bounded, no code possible (a GGUF file's chat template is judged, Q-MAL-45600); a pickle (`.bin`, `.pt`, `.ckpt`, `.pkl`, PyTorch's zip): its opcodes walked once as a stream, every import named, `malicious` for one outside a list of what weights need (for a malicious one, Q-MAL-147); ClamAV still scans what it can | Reads what makes a model file dangerous; the switch works for models; one pass, no memory of the file's size | A verdict that is not ClamAV's; the list of allowed imports needs care |
 | (c) The format's weight files exempt from the switch | Served whatever the switch says | No work | Opens the gap the switch exists to close |
 
-**Choice:** (b), package HF-6 of Hugging Face L1.
+**Choice:** (b).
 
 **Applied in the spec:** PKG-HF-017 above; [malware-scanning.md](../malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)
-R-MAL-044 and Q-MAL-143 to Q-MAL-146, built on 2026-12-11, which close H-2929. The owner narrowed what is `malicious`
-the same day ("Es ist natürlich nur infected was auch infected ist."): an import is malicious by the list of what is malicious, and every
+R-MAL-044 and Q-MAL-143 to Q-MAL-146. The owner narrowed what is `malicious` on 2026-12-11 ("Es ist natürlich nur infected was auch infected
+ist."): an import is malicious by the list of what is malicious, and every
 other import is the verdict's detail (Q-MAL-147 to Q-MAL-152).
 
 ### Q-HF-17 · A second segment that is a word of the routes is no model name
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-12.
+Status: **Decided by the development agent on 2026-12-11**.
 
 `gpt2/resolve/main/x` and `api/models/gpt2/refs` name a one-segment model; a two-segment ID `gpt2/resolve` would make the same path read
 two ways.
@@ -2670,7 +2654,7 @@ two ways.
 
 ### Q-HF-18 · A commit's listing is stored page by page and kept merged in the replica's cache
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-12.
+Status: **Decided by the development agent on 2026-12-11**.
 
 The engine stores what the upstream answers per request and does not keep a `Link` header; a listing of a large model spans pages.
 
@@ -2684,7 +2668,7 @@ R-HF-001, R-HF-005, R-HF-007.
 
 ### Q-HF-19 · A write to a path of no route answers 404
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-12.
+Status: **Decided by the development agent on 2026-12-11**.
 
 | Option | For | Against |
 |---|---|---|
@@ -2693,12 +2677,12 @@ Status: **Decided by the development agent on 2026-12-11**, building HF-12.
 
 **Choice:** (a) for L1; L3 adds the class `local`, whose writes are routes of their own. **Applied in the spec:** R-HF-003.
 
-**Revised** on 2026-12-13: the write routes of L3 are declared for every class, so on a remote they answer 405
+The write routes of L3 are declared for every class, so on a remote they answer 405
 `method_not_allowed`, the cause (b) wanted named; a write to any other path still answers 404 (R-HF-021).
 
 ### Q-HF-39 · A commit's page lists the first 1,000 files of its listing
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-4.
+Status: **Decided by the development agent on 2026-12-11**.
 
 A listing may name 100,000 files (R-HF-005); the version's details carry the files of the page in one answer.
 
@@ -2712,7 +2696,7 @@ A listing may name 100,000 files (R-HF-005); the version's details carry the fil
 
 ### Q-HF-40 · The refs of a commit are read from the stored model infos and refs
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-4.
+Status: **Decided by the development agent on 2026-12-11**.
 
 The remote stores the model info of each revision a client asked for, and the refs when a client listed them; the Hub can move a branch.
 
@@ -2726,7 +2710,7 @@ The remote stores the model info of each revision a client asked for, and the re
 
 ### Q-HF-41 · A model's pages learn of its background download from the remote's queue
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-4.
+Status: **Decided by the development agent on 2026-12-11**.
 
 A model's page reads itself again fast while a background download of the model runs (R-UI-213); the pages are views the Bastion composes
 too, which have no remote repository's queue (R-UI-223).
@@ -2794,7 +2778,7 @@ R-API-029.
 
 ### Q-HF-47 · The model card is fetched with the commit
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-7.
+Status: **Decided by the development agent on 2026-12-11**.
 
 llama.cpp fetches one weight file and `from_pretrained` the configuration and the weights; neither fetches `README.md`, so a commit a
 remote holds would have no card for most models.
@@ -2811,7 +2795,7 @@ first request of a commit in practice. A failure of the card fails none of the f
 
 ### Q-HF-48 · A model's page shows the card of the commit `main` names
 
-Status: **Decided by the development agent on 2026-12-11**, building HF-7.
+Status: **Decided by the development agent on 2026-12-11**.
 
 A model's versions are commits; the "latest version" of the package list is the greatest hash, which says nothing of a commit's age.
 
@@ -2833,7 +2817,7 @@ an. Dasselbe Token, dieselbe Prüfsumme, kein neues Secret; der Setup-Snippet gi
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Keep H-3068 open | llama.cpp reads a public repository; the guide names `hf download` and `llama-cli -m` | Nothing changes | llama.cpp's `-hf` cannot read an internal or private repository |
+| (a) Keep the gap open | llama.cpp reads a public repository; the guide names `hf download` and `llama-cli -m` | Nothing changes | llama.cpp's `-hf` cannot read an internal or private repository |
 | (b) The Hub spelling of the same token on the format's routes (chosen) | `hf_qdr<type><rest>`, mapped back by the stage where `Route.HubTokenSpelling` says so | One secret; the checksum still rejects look-alikes offline; no new type, INV-8 unchanged | A second pattern for secret scanners; the shell line of the snippet is longer |
 | (c) A token type of its own with an `hf_` prefix | A second secret, issued for this format | A form the Hub's own scanners know | A second secret per user, a prefix outside `qdr_`, and a type that exists for one client's form check |
 
@@ -2933,7 +2917,7 @@ params, config), and its GGUF is the repository's LFS file ([formats/ollama.md](
 
 ### Q-HF-60 · A model card's failure fails no background download
 
-Status: **Decided by the development agent on 2026-12-13**, building FU-8; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-13**; it stands until the owner objects.
 
 The card rode last on every probe of a commit (Q-HF-47), and the background download fails its row at the first file that fails other
 than by a refusal ([background_download.go](../../../internal/formathost/background_download.go) [V]): a card the upstream answered with a
@@ -2949,7 +2933,7 @@ than by a refusal ([background_download.go](../../../internal/formathost/backgro
 
 ### Q-HF-62 · A file is stored whole by its SHA-256; a xorb lives only in its upload
 
-Status: **Decided by the development agent on 2026-12-13** (package FC-10 of the formats completion plan) — selected from the options
+Status: **Decided by the development agent on 2026-12-13** — selected from the options
 below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
@@ -3022,7 +3006,7 @@ objects.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Synthesized xorbs (chosen) | Chunks of 65,536 bytes stored with scheme 0, 1,000 chunks a xorb, hashes derived from the file's SHA-256 and the xorb's number | Nothing computed or stored ahead; every offset is arithmetic; the bytes are read from the stored file by range; hf_xet checks no hash on a download [V-code] | A hf_xet that checks hashes would refuse them ([H-3517](#h-3517--a-hf_xet-that-checks-hashes-on-download-refuses-quaders-synthesized-xorbs)); no dedup in the client's chunk cache |
-| (b) A chunk index per file | Content-defined chunks with their BLAKE3 hashes, computed once per file above the threshold | Xet's real hashes | A chunker, BLAKE3 Merkle hashing, an index per file and its backfill (the plan's FC-16), for files above 50 GB alone |
+| (b) A chunk index per file | Content-defined chunks with their BLAKE3 hashes, computed once per file above the threshold | Xet's real hashes | A chunker, BLAKE3 Merkle hashing, an index per file and its backfill, for files above 50 GB alone |
 | (c) The Hub's CAS for reads | The Hub's signals passed | Nothing at Quader | Q-HF-4 (b)'s objections: nothing cached or verified, the client needs the Hub |
 
 **Choice:** (a). 65,536 bytes is within the client's 128 KiB a chunk, and 1,000 chunks (65,536,000 bytes, 65,544,000 with their headers)
@@ -3217,8 +3201,8 @@ objects.
 | (c) git over HTTP | `git clone` of a model | git's tools | A git server: objects, packs, pointer files |
 | (d) `validate-yaml` checks the card | The Hub's warnings | — | The Hub's metadata schema to keep in step; Quader reads the card bounded where it shows it (R-HF-019) |
 
-**Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-025, [Deferred](#deferred). **Revised** on 2026-12-19 by
-[Q-HF-137](#q-hf-137--a-dataset-is-a-second-repository-type-of-the-format-huggingface-on-this-page-and-at-the-same-endpoint): datasets are
+**Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-025, [Deferred](#deferred). With
+[Q-HF-137](#q-hf-137--a-dataset-is-a-second-repository-type-of-the-format-huggingface-on-this-page-and-at-the-same-endpoint) datasets are
 offered (R-HF-042); the rest of (a) stands for them too.
 
 ### Q-HF-82 · A cleanup rule keeps the commit each name resolves to in the remote's stored documents
@@ -3327,7 +3311,7 @@ objects.
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
-R-HF-021's table is declared whole by FC-11 so that the packages beside it own only their handlers.
+R-HF-021's table is declared whole, so that a later change brings only its handler.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3338,8 +3322,8 @@ R-HF-021's table is declared whole by FC-11 so that the packages beside it own o
 `POST api/validate-yaml` is a step of a commit: it has the kind upload with the action read, so a virtual sends it to its deployment
 target with the commit and a Bastion refuses it as a write.
 
-**Choice:** (a). **Applied in the spec:** R-HF-021. The Xet token and the Xet reads answer since package FC-17 (R-HF-029, R-HF-034); the
-pages redirect since FC-19 ([Q-HF-115](#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing)).
+**Choice:** (a). **Applied in the spec:** R-HF-021. Every route has its handler: the Xet token and the Xet reads answer (R-HF-029, R-HF-034),
+and the pages redirect ([Q-HF-115](#q-hf-115--a-models-and-a-commits-url-answer-302-to-its-page-and-read-nothing)).
 
 ### Q-HF-97 · Only a file in LFS signals Xet
 
@@ -3381,9 +3365,8 @@ objects.
 | (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored (chosen) | R-REPO-065's probe and its background download | The download starts one request earlier; what the remote fetches is decided as for every probe (`downloadOnProbe`, the cache's `storeArtifacts`, the delivery rules) | A remote with `downloadOnProbe` off starts nothing (settled by [Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)) |
 | (b) A link fetches the file itself | — | Works whatever the settings | A fetch of up to 150 GiB inside one xorb request, retried by six clients' links at once |
 
-**Choice:** (a). **Applied in the spec:** R-HF-034. *Amended on 2026-12-14 by SW-8
-([Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)):* the reconstruction and its links
-are downloads, not probes, so `downloadOnProbe` no longer holds the download back.
+**Choice:** (a). **Applied in the spec:** R-HF-034. The reconstruction and its links are downloads, not probes, so `downloadOnProbe` does not
+hold the download back ([Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)).
 
 ### Q-HF-100 · Every Xet read is volatile
 
@@ -3395,10 +3378,10 @@ objects.
 | (a) The token route, both reconstructions and the xorb route have the kind `Volatile` (chosen) | Passed per request, kept by no Bastion or cache (R-BAS-013) | A token and a link with a grant are one caller's; a xorb is bytes the format writes, with no content address of a stored item (kit check 3); no Bastion keeps a token; a xorb stays a transfer of the download limits, admitted by `ItemStore.OpenRange` ([usage-and-limits.md](../usage-and-limits.md) R-LIM-007) | A Bastion fetches every xorb again |
 | (b) The token `Computed`, the reconstruction `Metadata`, the xorb `Download` | The kinds of their shapes | — | A Bastion would keep one caller's token and grants for the next; a `Download` must serve a stored item through `Items.Serve` |
 
-**Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-034. *Amended on 2026-12-14 by FC-45
-([Q-HF-118](#q-hf-118--a-bastions-ask-for-a-xorbs-source-is-answered-with-the-stored-file)):* the xorb route stays `Volatile`, and a
-Bastion's ask for its source is answered with the stored file, which the Bastion keeps; its "Against" no longer holds for a file within
-the Bastion's largest object. *Amended on 2026-12-30:* volatile is the response's class; the decision is an artifact's
+**Choice:** (a). **Applied in the spec:** R-HF-021, R-HF-034. The xorb route stays `Volatile`, and a Bastion's ask for its source is answered
+with the stored file, which the Bastion keeps, so the "Against" holds only for a file above the Bastion's largest object
+([Q-HF-118](#q-hf-118--a-bastions-ask-for-a-xorbs-source-is-answered-with-the-stored-file)). Volatile is the response's class; the decision is
+an artifact's
 ([architecture.md](../architecture.md) Q-ARCH-140600).
 
 ### Q-HF-101 · A Xet read counts one download at the reconstruction of the file's first byte
@@ -3455,7 +3438,7 @@ The Hub's recursive tree lists a folder as an entry with a git tree's id. Quader
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The files alone, as FC-11 built (chosen) | No folder entry in a recursive tree; a non-recursive tree derives its folders | No client of L3 needs them: `snapshot_download` keeps the files of the tree, `list_repo_files` (which `hf upload --delete` reads) too, and `hf upload` reads preupload's `oid` [V-code] `_snapshot_download.py`, `hf_api.py` | A client that counts folders sees none |
+| (a) The files alone (chosen) | No folder entry in a recursive tree; a non-recursive tree derives its folders | No client of L3 needs them: `snapshot_download` keeps the files of the tree, `list_repo_files` (which `hf upload --delete` reads) too, and `hf upload` reads preupload's `oid` [V-code] `_snapshot_download.py`, `hf_api.py` | A client that counts folders sees none |
 | (b) Folder entries with an `oid` of Quader's own | The Hub's entry count | — | An `oid` that is no git tree's id, which no client can check |
 | (c) git tree ids computed per commit | The Hub's answer | — | git's object model for one field no client reads |
 
@@ -3519,8 +3502,8 @@ Xet token's `casUrl`. Each is built from the request's addressed repository.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The local handler on the target as a member of the virtual: `Request.Member`, the virtual stays the addressed repository (chosen) | One wrapper around every write row (`onTarget`) | The URLs, grants and tokens name the virtual with no line in a handler; FC-13's and FC-15's rows serve through the virtual unchanged; a write is decided on the target as the dispatcher decided it, through the virtual's gate as a read through it is | A token scope must still name the target for the write: the lift of Q-AUTHZ-163 is a read's alone |
-| (b) `Request.WriteTarget`, as OCI and Ollama do | The target as if addressed directly | A read inside a write is decided on the target alone | Every handler that builds a URL, a grant or a token needs the virtual's key passed beside the request; FC-15's rows would need code of their own |
+| (a) The local handler on the target as a member of the virtual: `Request.Member`, the virtual stays the addressed repository (chosen) | One wrapper around every write row (`onTarget`) | The URLs, grants and tokens name the virtual with no line in a handler; the LFS and the Xet rows serve through the virtual unchanged; a write is decided on the target as the dispatcher decided it, through the virtual's gate as a read through it is | A token scope must still name the target for the write: the lift of Q-AUTHZ-163 is a read's alone |
+| (b) `Request.WriteTarget`, as OCI and Ollama do | The target as if addressed directly | A read inside a write is decided on the target alone | Every handler that builds a URL, a grant or a token needs the virtual's key passed beside the request; the Xet rows would need code of their own |
 | (c) A 307 to the target's address | No delegation | Nothing to build | The client parses the answers below the endpoint it was given [V-code], so it would build its next requests on the target's address |
 
 **Choice:** (a). **Applied in the spec:** R-HF-035.
@@ -3589,7 +3572,7 @@ with the caller's upload token of five minutes (Q-ANS-140); a Hugging Face repos
 |---|---|---|---|
 | (a) The browser calls create, branch, preupload, the LFS batch and its grants, and the commit, as `hf upload` does, with the upload token (chosen) | `huggingface-api.ts`; `ScreenPublish` of the format answers its protocol base | Every check of a commit is the client's: no second write path; a virtual sends it to its deployment target as it sends a client's | A file by LFS is hashed in the browser, whole in memory: the screen takes up to 1 GB a file and names `hf upload` above it |
 | (b) A management API route that takes the files and commits on the server | One request | Any size, streamed | A second write path whose checks, audit and claims must stay the commit's |
-| (c) The Xet upload from the browser | — | The client's default way | Needs FC-15's routes and a Xet client in the browser |
+| (c) The Xet upload from the browser | — | The client's default way | Needs the Xet write routes and a Xet client in the browser |
 
 **Choice:** (a). **Applied in the spec:** R-HF-037. *The bound of 1 GB ended on 2026-12-16: the browser hashes a file in slices
 ([Q-HF-135](#q-hf-135--the-screen-hashes-a-file-in-slices-with-a-sha-256-of-its-own)).*
@@ -3599,19 +3582,20 @@ with the caller's upload token of five minutes (Q-ANS-140); a Hugging Face repos
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
-H-3626: `huggingface_hub` reads a file above the threshold by Xet alone, and a Bastion reads no Xet token. The brief asked whether plain
+`huggingface_hub` reads a file above the threshold by Xet alone, and a Bastion reads no Xet token of its own. The question was whether plain
 HTTP is the simplest correct answer.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The Bastion drops the Xet signals and serves the file by plain HTTP | As for a file below the threshold | Nothing new in the Bastion | The client refuses a plain download above 50,000,000,000 bytes [V-code] `constants.py` `MAX_HTTP_DOWNLOAD_SIZE`: it answers only an installation that lowered the threshold, never the default |
-| (b) The Bastion serves Xet: it reads the Xet token, forwards the read token's question, and serves the reconstruction and the xorbs from the file it keeps | R-HF-034 at the Bastion | Closes H-3626 for every size | More than a day: a credential kind of the Bastion's own, grants it mints, a new interface version (bastion.md R-BAS-019, R-BAS-052) |
-| (c) The gap stays, stated exactly, and (b) is a package of its own (chosen) | H-3626's text names what ends it | No half answer ships | A file above 50 GB is read from the main installation |
+| (b) The Bastion serves Xet: it reads the Xet token, forwards the read token's question, and serves the reconstruction and the xorbs from the file it keeps | R-HF-034 at the Bastion | Right for every size | A larger change: a credential kind of the Bastion's own, grants it mints, a new interface version (bastion.md R-BAS-019, R-BAS-052) |
+| (c) The gap stays, stated exactly, and (b) is a change of its own (chosen; settled by Q-BAS-570) | The gap's text names what ends it | No half answer ships | A file above 50 GB is read from the main installation |
 
-**Choice:** (c), with (b) the recommendation for a package of its own. **Applied in the spec:** H-3626. *Option (b) built on 2026-12-14 by
-FC-45 ([bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570), without the Bastion's own credential kind and grants of the "Against": the main installation answers
+**Choice:** (c), with (b) the recommendation for a change of its own. Option (b) is built
+([bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps)
+Q-BAS-570), without the Bastion's own credential kind and grants of the "Against": the main installation answers
 the token and the reconstruction and verifies every xorb's grant. What remains is the Bastion's
-([security/bastion.md](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb) H-3649).*
+([security/bastion.md](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb) H-3649).
 
 ### Q-HF-115 · A model's and a commit's URL answer 302 to its page and read nothing
 
@@ -3722,7 +3706,7 @@ A remote's file above the Xet threshold that is not stored is fetched only by th
 
 **Choice:** (a). The links' 503 keeps `Retry-After: 30`. **Applied in the spec:** R-HF-034; [repositories-and-proxy.md](../repositories-and-proxy.md)
 R-REPO-065 step 1; [ADR-578](../../decisions.md#adr-578--a-request-that-downloads-a-file-starts-its-background-download-whatever-downloadonprobe-says).
-It closes H-3625 for a remote that stores its files; one that passes them through serves them over HTTP only
+A remote that passes files through serves them over HTTP only
 (R-HF-033).
 
 ### Q-HF-124 · A model ID is what the pinned client's `validate_repo_id` takes
@@ -3800,7 +3784,7 @@ replica's spool about 2.3 times (its base64 line and its decoded copy) against t
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Read the body line by line through `Ingestor.Bound`, which counts its bytes against the upload limit; spool each regular file once (chosen) | The limit as before, checked as the bytes arrive | Each file staged once, nothing of the body | The contract grows by one method (ADR-629) |
-| (b) Spool the body whole, then read it | As built by FC-12 | No contract change | A file staged 2.3 times |
+| (b) Spool the body whole, then read it | One pass after another | No contract change | A file staged 2.3 times |
 | (c) Read the body unbounded, each file's spool bounded alone | — | No contract change | 100,000 lines of 16 MiB pass; no 413 for the body |
 
 **Choice:** (a). The answer stays: a body past the repository's `storage.maxUploadSize` and `storage.upload.max_size` answers 413 in the
@@ -3873,10 +3857,10 @@ download above 50,000,000,000 bytes.
 | (b) The Bastion forwards every `HEAD` of a Hugging Face file | — | Nothing changes at the main installation | One request to the main installation per `HEAD`, which the cache exists to save |
 | (c) The Bastion writes the signals itself | — | No request | The threshold, the listing's LFS rule and the token route of the format written again in the Bastion |
 
-**Choice:** (a). *Amended on 2026-12-15 (LO-50 rework):* the `200` carries `X-Linked-Etag` and `X-Linked-Size` too, so a kept entry answers the
+**Choice:** (a). The `200` carries `X-Linked-Etag` and `X-Linked-Size` too, so a kept entry answers the
 `HEAD` with the identity and size `huggingface_hub` keys its cache by, as the main installation's `HEAD` does; the format's replay headers
-already named both. A remote's `GET` reads the listing from the cache view alone, so a cached file is still served without a request to the
-upstream (R-REPO-029, conformance check 24). **Applied in the spec:** R-HF-033; H-3649 (its last row closed); [bastion.md](../bastion.md) Q-BAS-575;
+name both. A remote's `GET` reads the listing from the cache view alone, so a cached file is served without a request to the
+upstream (R-REPO-029, conformance check 24). **Applied in the spec:** R-HF-033; [bastion.md](../bastion.md) Q-BAS-575;
 `commitWriter` and `writeEntryHeaders` of [handlers.go](../../../internal/formats/huggingface/handlers.go), `remoteEntryHeaders` of
 [xet_read.go](../../../internal/formats/huggingface/xet_read.go), the replay headers of [format.go](../../../internal/formats/huggingface/format.go).
 
@@ -4095,7 +4079,7 @@ Status: **Decided by the development agent on 2026-12-19** — selected from the
 
 Context: what only a client shows is how it reads Quader's answers; the `hf` image has `huggingface_hub` with `HfFileSystem` and fsspec
 ([constraints-hf.txt](../../../test/e2e/huggingfaceclients/constraints-hf.txt) [V]); transformers' requests are replayed in
-`huggingfaceremote` without a framework image ([test-cost.md](../../developer/test-cost.md) section 28).
+`huggingfaceremote` without a framework image.
 
 | Option | For | Against |
 |---|---|---|
@@ -4663,8 +4647,8 @@ the request; the guide says both.
 
 Stage: the setup (R-HF-013, R-HF-050). Subject: a reader who has the setup's `HF_TOKEN`. `list_dataset_parquet_files`, which
 `hf datasets parquet` calls, asks `https://datasets-server.huggingface.co/parquet` whatever `HF_ENDPOINT` says, with the token `HF_TOKEN`
-names [V-doc]; `hf datasets sql` hands the token to DuckDB's `hf` extension, whose destination is not verified [NV]. Live since the setup of
-HF-12 for anyone who runs those commands with it. What makes it real: Hugging Face receives a Quader token, which it refuses; its holder
+names [V-doc]; `hf datasets sql` hands the token to DuckDB's `hf` extension, whose destination is not verified [NV]. Live for anyone who runs
+those commands with it. What makes it real: Hugging Face receives a Quader token, which it refuses; its holder
 could use it against Quader. The guide says that both commands ask the Hub.
 
 ### H-4302 · A dataset whose card names data on another host is read from that host

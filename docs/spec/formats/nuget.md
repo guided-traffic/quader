@@ -3590,7 +3590,7 @@ and the NuGet stub's v2 face [v2.go](../../../test/nugetstub/v2.go). Built: v2 t
 [search_v2.go](../../../internal/formats/nuget/search_v2.go) with `v2SearchRequest` of
 [remote_v2.go](../../../internal/formats/nuget/remote_v2.go), and the listing of a feed of more pages, `recordV2Listing` there. Built: the mirror discovery, `MirrorMethods` of
 [mirror.go](../../../internal/formats/nuget/mirror.go) and `v2MirrorPlan` of [mirror_plan.go](../../../internal/formats/nuget/mirror_plan.go).
-Built (NV2-FOLLOW): what a v2 remote holds seen as a v3 remote's, `refreshV2Feed` of
+Built: what a v2 remote holds seen as a v3 remote's, `refreshV2Feed` of
 [view_refresh.go](../../../internal/formats/nuget/view_refresh.go), `v2Nuspec` of
 [handlers_embedded.go](../../../internal/formats/nuget/handlers_embedded.go) and `commitFill` of
 [remote_fill.go](../../../internal/formats/nuget/remote_fill.go).
@@ -3709,7 +3709,7 @@ flowchart LR
   rows --> e
 ```
 
-**What a remote of a v2 upstream holds** is seen as a v3 remote's (NV2-FOLLOW): every path that reads a remote's cached versions reads
+**What a remote of a v2 upstream holds** is seen as a v3 remote's: every path that reads a remote's cached versions reads
 them whatever the upstream speaks, from what the remote stores.
 
 | Path | A remote of a v3 upstream | A remote of a v2 upstream |
@@ -8598,7 +8598,7 @@ answers of a feed held in part is
 
 ### Q-NUGET-256 · A v2 remote answers the .nuspec of a cached version out of its .nupkg
 
-Status: **Decided by the development agent** on 2026-12-19 (NV2-FOLLOW); it stands until the owner objects. **Built:** `remoteFetch` of
+Status: **Decided by the development agent** on 2026-12-19; it stands until the owner objects. **Built:** `remoteFetch` of
 [handlers_remote.go](../../../internal/formats/nuget/handlers_remote.go), `v2Nuspec` and `servedPackage` of
 [handlers_embedded.go](../../../internal/formats/nuget/handlers_embedded.go), `StoredNuspec` of the data port
 ([embedded.go](../../../internal/formatdata/nuget/embedded.go)). Tests: `TestR_NUGET_045_TheNuspecOfAV2RemoteIsItsCachedPackages` (unit),
@@ -8623,7 +8623,7 @@ remote member answers it 404. **Applied in the spec:** R-NUGET-015, R-NUGET-045.
 
 ### Q-NUGET-257 · A v2 remote's screen renews every page of the feed the remote stores
 
-Status: **Decided by the development agent** on 2026-12-19 (NV2-FOLLOW), building Q-NUGET-215 for a v2 upstream; it stands until the
+Status: **Decided by the development agent** on 2026-12-19, building Q-NUGET-215 for a v2 upstream; it stands until the
 owner objects. **Built:** `ViewPages`, `RefreshPage` and `refreshV2Feed` of [view_refresh.go](../../../internal/formats/nuget/view_refresh.go).
 Tests: `TestR_NUGET_045_AScreenOfAV2RemoteRenewsTheFeedsStoredPages` (unit), the NuGet row of
 `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`),

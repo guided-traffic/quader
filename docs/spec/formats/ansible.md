@@ -6020,7 +6020,7 @@ its levels and their enforcement are R-AUTHZ-034's and appear on [permissions.md
 Component: the populate check of an Ansible remote's API root, role lookup and role search (R-ANS-003, R-ANS-056,
 [Q-ANS-168](#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search)),
 directly and as a member of a virtual. Subject: a caller who may read some roles or collections of a remote whose `cacheFillAction` is
-`deploy`, and deploy only others. Live since NAME-INDEX. `namesRead` asks these three fetches with `formats.Request.WithRepositoryFill`
+`deploy`, and deploy only others. Live. `namesRead` asks these three fetches with `formats.Request.WithRepositoryFill`
 for such a caller, and the engine's populate check of a path in no package is then decided anywhere in the repository
 (`populate.on` of [remote.go](../../../internal/formathost/remote.go)), for `Metadata` (the root and the lookup, kept for their period)
 and `Query` (the search, kept per replica for its TTL) alike: the remote asks the upstream though no one role has both. What it is served
@@ -6029,9 +6029,11 @@ to other roles than `read`.
 
 A Helm remote's index (R-HELM-013, [Q-HELM-43](helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts)) is the
 same case, directly and as a member of a virtual (R-HELM-017): a path in no chart, so a caller with `read` of some charts and `deploy` of
-others makes the remote fetch the upstream's index; what it is served stays the charts it reads, and an archive is decided on its chart. The
-same gap of Conda is [conda.md](conda.md#h-4166--a-caller-with-read-of-some-names-and-deploy-of-others-fills-a-frozen-conda-remotes-indexes)
-H-4166.
+others makes the remote fetch the upstream's index; what it is served stays the charts it reads, and an archive is decided on its chart. A Conda
+remote's indexes and shards (R-CONDA-015,
+[Q-CONDA-68](conda.md#q-conda-68--a-caller-whose-read-depends-on-the-name-fills-a-remotes-indexes-and-shards-when-it-may-fill-the-remote-anywhere))
+are the same case too, directly and as a member of a virtual (R-CONDA-017, Q-CONDA-74): what the caller is served stays the names it reads, and
+a file is decided on its name.
 
 ### H-5060 · An import task read through a virtual repository asks no `read` on the deployment target
 

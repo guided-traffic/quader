@@ -1,10 +1,9 @@
 # Debian and Ubuntu APT repositories
 
-Status: specification — built (phase T-17, closed; FULL.md block D row "Debian / APT repositories"): local, remote (modes `pullThrough` and `mirror`) and virtual repositories for
+Status: specification — built: local, remote (modes `pullThrough` and `mirror`) and virtual repositories for
 `apt` and `apt-get` on Debian and Ubuntu; what stays is in [Deferred](#deferred) and in the gaps below.
 [R-DEB-036](#r-deb-036--the-upstream-catalogue-and-the-delivery-rules-of-a-debian-remote), the upstream catalogue and the delivery
-rules of a Debian remote ([remote-curation.md](../remote-curation.md)), is built, since 2026-12-10 with the long descriptions in
-the search and **Read the index**
+rules of a Debian remote ([remote-curation.md](../remote-curation.md)), is built, with the long descriptions in the search and **Read the index**
 ([Q-CUR-269](../remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5),
 [Q-CUR-270](../remote-curation.md#q-cur-270--read-the-index-is-a-row-of-the-download-queue-charged-to-who-starts-it-parsed-in-its-run)).
 
@@ -54,8 +53,7 @@ Project and repository keys used in examples (# example): the project `web` with
 (virtual over `deb-local` and `debian`, deploy target `deb-local`). A source line therefore reads
 `deb [signed-by=/etc/apt/keyrings/quader-web-apt.asc] https://quader.example.com/api/deb/web/apt stable main`.
 
-Priorities: every requirement below is **P2** (block D of the roadmap), built now because the owner set the APT registry as
-task T-17 of the owner (2026-11-07); what this phase leaves to FULL.md is in [Deferred](#deferred).
+Priorities: every requirement below is **P2**; the owner ordered the APT registry on 2026-11-07. What it leaves out is in [Deferred](#deferred).
 
 ## Client and library behaviour this page relies on
 
@@ -79,7 +77,7 @@ Verified by the two reviews of the plan with probe scripts in containers (`debia
 | `sqv` and `gpgv` read the module's algorithm-22 signatures: with keys made by the module (v1.5.2; EdDSALegacy, key created now − 1 h, `Date` and signature now − 60 s), one key verifies; an `InRelease` co-signed by k1 and k2 (`clearsign.EncodeMulti`) verifies with a keyring of k1 or of k1 and k2; a `Release.gpg` alone (`ArmoredDetachSign`, no `InRelease`) verifies; a foreign keyring fails | `apt-get update --error-on=any` on Debian 13 (`sqv` 1.3.0), Debian 12 (`gpgv` 2.2.40), Ubuntu 24.04 (`gpgv` 2.4.4) and Ubuntu 22.04 (`gpgv` 2.2.27) | R-DEB-015 to R-DEB-017, Q-DEB-10, Q-DEB-11 |
 | `sqv` checks the signing key against its binding self-signature at the data signature's time and refuses a data signature older than every binding self-signature ("Signing key … is not bound: No binding signature at time …"), even when the key's creation time is older; `gpgv` accepts it | A key created an hour back whose only self-signature is fresh, signing at now − 60 s | The self-signature carries the key's creation time; signatures wait for `BoundSince` (R-DEB-015, R-DEB-016, Q-DEB-40) |
 | The OpenPGP module v1.5.2 requires `github.com/cloudflare/circl` v1.6.3; the OpenPGP module and `github.com/ulikunitz/xz` v0.5.17 are BSD-licensed, `circl` v1.6.3 is BSD-3-Clause | `go mod graph` and the modules' licence files | Q-DEB-24 |
-| The signer of `internal/openpgp` (built 2026-11-08, stage 1 of T-17) makes documents the four clients accept: an `InRelease` (`ClearSign`) and a `Release.gpg` alone (`DetachSign`) by one key, co-signed by two keys with a keyring of the first or of the second, and by an imported key whose only self-signature is 30 s old and which signs 29 s after the key was bound; a keyring holding another key fails with the missing key named | `apt-get update --error-on=any` against `file:` repositories with `signed-by=<armored key>` on `debian:13` (APT 3.0 with `sqv`), `debian:12`, `ubuntu:24.04` and `ubuntu:22.04` (all with `gpgv`) | R-DEB-015 to R-DEB-017, Q-DEB-40 |
+| The signer of `internal/openpgp` makes documents the four clients accept: an `InRelease` (`ClearSign`) and a `Release.gpg` alone (`DetachSign`) by one key, co-signed by two keys with a keyring of the first or of the second, and by an imported key whose only self-signature is 30 s old and which signs 29 s after the key was bound; a keyring holding another key fails with the missing key named | `apt-get update --error-on=any` against `file:` repositories with `signed-by=<armored key>` on `debian:13` (APT 3.0 with `sqv`), `debian:12`, `ubuntu:24.04` and `ubuntu:22.04` (all with `gpgv`) | R-DEB-015 to R-DEB-017, Q-DEB-40 |
 | The counting stub archive (`test/debstub`) is read by the same four clients: its `InRelease` as `gpg` frames it (the signed text lacks the final line ending), its indexes, the flat directory `deb <url> binary/`, the flat root `deb <url> ./` and the suite `testing` with `contrib`; `apt-get install` of its packages installs them and the installed script prints its line. A flat directory's Release names `Suite: binary`, or APT warns "Conflicting distribution" | `apt-get update --error-on=any` and `apt-get install` against `file:` copies of the stub's tree on the four images | R-DEB-035, Q-DEB-73 |
 | `internal/openpgp` accepts Debian 13's archive keyring as `deb.upstreamKeys`: package `debian-archive-keyring` 2025.1 holds 9 certificates, 55,918 bytes binary and 75,803 bytes armored without armor headers (75,839 with the headers of `gpg --enarmor`) | The keyring file of `debian:13` through `ParseCertificates` | R-DEB-020, R-DEB-034 |
 
@@ -537,8 +535,8 @@ CREATE TABLE deb_generations (              -- the published and the retained ge
 | `mirror` | remote | R-DEB-024 | | |
 
 - A change of `architectures`, `compression`, `origin`, `label`, `suites` or `components` reaches the indexes with the next build: in a
-  local repository it raises `change_seq` of every suite in its transaction (built 2026-12-25, package SRF-DEBROOTSUM-1,
-  `IndexSettingsChanged`), in a virtual one it enqueues the build, whose fingerprint holds the repository's `serving_version` (R-DEB-026).
+  local repository it raises `change_seq` of every suite in its transaction (`IndexSettingsChanged`), in a virtual one it enqueues the build,
+  whose fingerprint holds the repository's `serving_version` (R-DEB-026).
 
 Acceptance criteria:
 
@@ -615,7 +613,11 @@ The indexes of a suite are signed and stored in several compressed variants, so 
 - **The job.** Kind `deb-index`, queue `index`, `coalesce` under the key `index:<repository id>` (the key R-REPO-016 uses), enqueued
   in the transaction of every change of a suite with the delay `deb.index_delay`. An upload, a change of coordinates and a delete
   raise the suites' `change_seq` and enqueue in the transaction's pre-commit step, once per transaction, so the two rows every upload
-  of the repository writes are held for the commit only ([Q-DEB-157](#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step)). A change during a build leaves one job waiting,
+  of the repository writes are held for the commit only
+  ([Q-DEB-157](#q-deb-157--a-change-of-a-suite-raises-its-change_seq-and-enqueues-the-index-build-in-the-transactions-pre-commit-step)): the
+  commit step of a publish runs one at a time per repository
+  ([Q-ARCH-1118](../architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)).
+  A change during a build leaves one job waiting,
   which builds what the running one missed. An enqueue whose run time is earlier than the waiting job's moves the waiting job to
   that earlier time, so "without delay" never waits behind a delayed job (Q-ARCH-384, built in the job queue).
 - **A build** takes the suites whose `change_seq` exceeds their `built_seq` (every suite for a full build) one after another
@@ -794,7 +796,7 @@ Acceptance criteria:
 ### R-DEB-014 · Index state and recalculation
 Priority: **P2** · Covers: PKG-DEB-016
 
-The state is the shared index state of [api-and-ui.md](../api-and-ui.md) R-API-090 (since 2026-12-17): each suite is a
+The state is the shared index state of [api-and-ui.md](../api-and-ui.md) R-API-090: each suite is a
 unit, and what only a suite has stands in its member `deb`. The screen is the shared panel of R-UI-291.
 
 | Method and path | Purpose | Permission |
@@ -2116,7 +2118,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Built: [scripts.go](../../../internal/formats/deb/debfile/scripts.go) (the reader),
-[contents.go](../../../internal/formatdata/deb/contents.go) (the job). Since 2026-12-29 the text's rules, the
+[contents.go](../../../internal/formatdata/deb/contents.go) (the job). The text's rules, the
 rows, the operation and the page's rows are the host's ([api-and-ui.md](../api-and-ui.md) R-UI-221); Debian's words are in
 [script-words.ts](../../../web/src/app/views/packages/script-words.ts) and `runNotes` of
 [version-metadata.ts](../../../web/src/app/views/packages/version-metadata.ts) (the page).
@@ -2492,8 +2494,8 @@ against PostgreSQL, Valkey with Sentinel and S3 plus the conformance kit, and e2
 
 ## Catalog coverage
 
-Every entry of the catalog page, with what this phase does (Q-DEB-2). "Built" means specified on this page and built in T-17;
-"FULL.md" means it stays in the FULL.md row for a later phase; "Not offered" means Quader decided against it.
+Every entry of the catalog page, with what the format does (Q-DEB-2). "Built" means specified on this page and built; "FULL.md" means it is left
+for a later phase; "Not offered" means Quader decided against it.
 
 <details>
 <summary>PKG-DEB-001 to PKG-DEB-028</summary>
@@ -2663,7 +2665,7 @@ a version holds only a relation without a constraint, and a name only another ve
 ## Cleanup rules
 
 A cleanup rule ([storage.md](../storage.md) R-STOR-038, [ADR-331](../../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)) offers no condition over a Debian version's major and minor: the upstream part is free text (`2024a`, a date
-`20230311`), and the owner chose on 2026-12-05 (O3 of W-82, answer "a") that Debian keeps the conditions of age, downloads, the newest N
+`20230311`), and the owner chose on 2026-12-05 that Debian keeps the conditions of age, downloads, the newest N
 and the patterns only; a rule that names one of the two is refused with `formats.NoVersionLine`. In a local repository the newest version
 of a package that each suite lists per component and architecture is protected (R-DEB-009, `CleanupProtected` of
 [cleanup.go](../../../internal/formats/deb/cleanup.go)). A rule removes the package files of every architecture of a version at once;
@@ -2892,8 +2894,7 @@ installation must hold its keys in an HSM.
 
 ### Q-DEB-10 · EdDSALegacy (algorithm 22) over Ed25519 in version 4 keys, SHA-512 signatures; imports also RSA of at least 3072 bits
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revised
-after the review of 2026-11-08, which found the first wording ("version 4 Ed25519") ambiguous and its likely reading unreadable.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Its entry in the decision log: [ADR-171](../../decisions.md#adr-171--every-debian-local-and-virtual-repository-has-its-own-eddsalegacy-signing-key-generated-by-quader-and-sealed-with-the-stored-secret-key-ring-rotation-by-a-co-signing-next-key-the-journal-withholds-keys-and-never-erases-them).
 
@@ -3129,9 +3130,9 @@ development agent would revisit (b) if operators find the suite list a burden.
 
 ### Q-DEB-22 · Deletions, removed coordinates and key changes are journaled, and the replay withholds
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revised
-after the review of 2026-11-08: the first version let the replay erase a retired key's private key. The events of the files and their
-coordinates are superseded by [Q-DEB-302](#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed); the keys' stand.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The events of the files and
+their coordinates are superseded by
+[Q-DEB-302](#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed); the keys' stand.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3165,8 +3166,7 @@ archives when one is needed offline.
 
 ### Q-DEB-24 · Libraries: an OpenPGP module, the module it requires, and an xz module; the `ar` reader in `untrusted`
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revised
-after the review of 2026-11-08: the OpenPGP module brings a third module.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3176,7 +3176,7 @@ after the review of 2026-11-08: the OpenPGP module brings a third module.
 | (d) `gpg` or `sqv` as a subprocess | The verifiers clients use | Same code as clients | A binary in the image, a keyring on disk and a process per signature |
 
 **Choice:** (a). The OpenPGP use sits behind the leaf package `internal/openpgp`, so no other package imports the module; the
-generator asks the module for algorithm 22 explicitly (Q-DEB-10). Since 2026-12-23 the xz module's own reader opens no foreign stream: it
+generator asks the module for algorithm 22 explicitly (Q-DEB-10). The xz module's own reader opens no foreign stream: it
 allocates the dictionary a block declares, so Quader parses the container and hands the module the LZMA2 chunks alone
 ([Q-ARCH-1560](../architecture.md#q-arch-1560--a-foreign-stream-decodes-with-a-dictionary-or-window-of-at-most-64-mib)).
 
@@ -3356,8 +3356,7 @@ retention jobs add noticeable queue load.
 
 ### Q-DEB-34 · Trust narrowings are journaled: removed upstream keys and removed coordinates
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08 (the class of narrowings F-72 and F-74 dealt with).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3376,18 +3375,18 @@ the change, and no file is left without any.
 
 ### Q-DEB-35 · Remote release checks: no rollback between verified releases, no Date more than ten minutes ahead, keys valid now
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08.
-
-| Option | What it means | For | Against |
-|---|---|---|---|
-| (a) `PrepareFill` refuses a `Date` more than 10 minutes after the database's time; the anti-rollback keeps the stored release only when both releases verified; a signing key must be valid now and at the signature's time, created before it, and the signature time no more than 10 minutes ahead; the `Hash` armor header is checked only when present (chosen) | Bounded checks | One forged or mistaken far-future release can no longer freeze a remote for good; an expired key left in the set cannot sign a backdated release; archives that omit the deprecated header work | A clock error upstream of more than 10 minutes is refused until it is fixed |
-| (b) Anti-rollback by `Date` for every release, keys valid at signature time (the first version) | Simple | Strict | A far-future `Date` (forged on an unverified HTTP remote, or an upstream clock error) makes every genuine release "older" forever; a backdated signature by an expired key passes |
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. | Option | What it means |
+For | Against | |---|---|---|---| | (a) `PrepareFill` refuses a `Date` more than 10 minutes after the database's time; the anti-rollback keeps
+the stored release only when both releases verified; a signing key must be valid now and at the signature's time, created before it, and the
+signature time no more than 10 minutes ahead; the `Hash` armor header is checked only when present (chosen) | Bounded checks | One forged or
+mistaken far-future release can no longer freeze a remote for good; an expired key left in the set cannot sign a backdated release; archives
+that omit the deprecated header work | A clock error upstream of more than 10 minutes is refused until it is fixed |
+| (b) Anti-rollback by `Date` for every release, keys valid at signature time | Simple | Strict | A far-future `Date` (forged on an unverified HTTP remote, or an upstream clock error) makes every genuine release "older" forever; a backdated signature by an expired key passes |
 | (c) No anti-rollback | Nothing to freeze | Simple | A replayed older release replaces a newer one for every client |
 
-**Choice:** (a). Ten minutes is far beyond APT's own 10 s, so Quader refuses no release a client would accept for clock reasons. Since
-2026-12-25 a signature with a critical notation counts for nothing
-([Q-SIG-1250](../signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)). Since 2026-12-26 "valid now" has one
+**Choice:** (a). Ten minutes is far beyond APT's own 10 s, so Quader refuses no release a client would accept for clock reasons. A signature
+with a critical notation counts for nothing
+([Q-SIG-1250](../signatures.md#q-sig-1250--an-openpgp-signature-with-a-critical-notation-is-not-read)). "Valid now" has one
 named exception, a remote its administrator calls an archive
 ([Q-RPM-14500](rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own)).
 
@@ -3408,8 +3407,8 @@ after the review of 2026-11-08.
 | (c) Parse pdiffs | Incremental | Fewer bytes | A pdiff applier in Quader for no client need |
 
 **Choice:** (a). The parse job is `coalesce` per index path and reads the hash the stored release names when it runs, so a
-release stored during a run is parsed by the waiting job and no trigger is lost (revised after the second review of
-2026-11-08). Which suites of the Debian archive publish pdiffs is not verified; the rule holds either way.
+release stored during a run is parsed by the waiting job and no trigger is lost. Which suites of the Debian archive publish pdiffs is not
+verified; the rule holds either way.
 
 **Rationale:** the rows describe the release the remote serves. The development agent would revisit (c) if full-index fetches
 cost noticeable upstream traffic.
@@ -3418,8 +3417,8 @@ cost noticeable upstream traffic.
 
 ### Q-DEB-37 · The shadowing check asks a remote in the scope of the virtual repository
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added
-after the review of 2026-11-08. **Revised** 2027-01-01: the scope is what V's settings name, which is
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The scope is what V's
+settings name, which is
 what a remote member is merged into
 ([Q-DEB-76400](#q-deb-76400--a-remote-member-is-merged-into-the-suites-of-the-settings-alone)).
 
@@ -3511,27 +3510,28 @@ after the second review of 2026-11-08.
 **Rationale:** the check may admit a deploy holder's upload only on facts stored in PostgreSQL. The development agent would revisit
 (c) if the 503 window shows up in practice.
 
-**Revised on 2026-12-12** by [Q-REPO-270](../repositories-and-proxy.md#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository),
-after the window showed up for Helm: the upload waits for the fetch and the parse it enqueued, at most 10 s; they stay in the
+With
+[Q-REPO-270](../repositories-and-proxy.md#q-repo-270--a-format-without-a-package-document-answers-the-shadowing-check-from-its-index-rows-in-the-scope-of-the-virtual-repository)
+the upload waits for the fetch and the parse it enqueued, at most 10 s; they stay in the
 background job, so the facts are still PostgreSQL's.
 
-**Revised on 2026-12-16**: the check enqueues the fetch and the parse of an unsettled suite at each of its questions
-while it waits, and each enqueue moved a job that failed and waits for its retry to now. The enqueue now keeps a waiting retry's run
+The check enqueues the fetch and the parse of an unsettled suite at each of its questions while it waits, and the enqueue keeps a waiting
+retry's run
 time (`EnqueueSpec.KeepRetry`, Q-ARCH-384), as the gate's parse does
 ([Q-DEB-163](#q-deb-163--the-gate-parses-a-scope-again-only-after-the-not-found-period)): a failing upstream is asked on the job's
 backoff, whatever the number of checks. `EnsureParsed` of [remote_store.go](../../../internal/formatdata/deb/remote_store.go); test:
 the last case of `TestR_DEB_023_TheShadowingCheckAsksTheRowsOfTheScopeAndEnqueuesWhatSettlesIt` (integration).
 
-**Extended on 2026-12-29** by [Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now):
-a release or an `absent` record settles a suite only at the address it was fetched from; one of another address, or without one, leaves it
+With [Q-REPO-85600](../repositories-and-proxy.md#q-repo-85600--what-a-name-server-reads-is-of-the-address-the-remote-has-now) a release or an
+`absent` record settles a suite only at the address it was fetched from; one of another address, or without one, leaves it
 undetermined.
 
-**Revised on 2026-12-31** by [Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served):
-names parsed before decide until the parse of a renewed release ended. An `absent` record counts a minute at least, also where
+With [Q-REPO-192010](../repositories-and-proxy.md#q-repo-192010--the-check-renews-a-stored-index-before-it-answers-not-served) names parsed
+before decide until the parse of a renewed release ended. An `absent` record counts a minute at least, also where
 `notFoundTtlSeconds` is 0, and no longer than until the remote's credential or headers change.
 
-**Extended on 2027-01-01** by [Q-REPO-206350](../repositories-and-proxy.md#q-repo-206350--a-suite-or-a-root-recorded-as-missing-carries-the-time-its-404-was-asked):
-an `absent` record carries the time the upstream was asked, and the miss of an offline remote records none.
+With [Q-REPO-206350](../repositories-and-proxy.md#q-repo-206350--a-suite-or-a-root-recorded-as-missing-carries-the-time-its-404-was-asked) an
+`absent` record carries the time the upstream was asked, and the miss of an offline remote records none.
 
 **Applied in the spec:** R-DEB-019, R-DEB-023; Q-REPO-270.
 
@@ -3624,7 +3624,7 @@ source package: `VersionPath(name, version)` cannot name a path from the package
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The skeleton has none; the local class decides it with its package screens (chosen) | The kit's fixture holds no pool path of the form `<package>_<version>_<arch>.<ext>` until then; H-720 stated the gap (settled by [authorization.md](../authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path) Q-AUTHZ-343) | No wrong answer is frozen into the contract of the format; the skeleton has no version rows to list | A gap until the local class lands |
+| (a) The skeleton has none; the local class decides it with its package screens (chosen) | The kit's fixture holds no pool path of the form `<package>_<version>_<arch>.<ext>` until then (settled by [authorization.md](../authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path) Q-AUTHZ-343) | No wrong answer is frozen into the contract of the format; the skeleton has no version rows to list | A gap until the local class lands |
 | (b) A guessed path (`pool/<p>/<name>/<name>_<version>_all.deb`) | A path that is right for nothing but `all` files with source = package | The kit is satisfied | A pattern that hides the real file would not hide the version |
 | (c) A second optional interface that names every file of a version | The contract grows | Exact | A contract change before a second format needs it |
 
@@ -3635,7 +3635,8 @@ data port (`Find`), with the architecture reviewer; the development agent would 
 
 **Applied in the spec:** none until the local class lands. Code: the fixture of `internal/formats/deb/conformance_test.go`.
 
-Revised by [Q-DEB-47](#q-deb-47--the-versionpath-of-a-debian-version-is-the-architecture-independent-file-of-a-source-package-of-the-packages-name).
+[Q-DEB-47](#q-deb-47--the-versionpath-of-a-debian-version-is-the-architecture-independent-file-of-a-source-package-of-the-packages-name) decides
+it for a source package.
 
 ### Q-DEB-47 · The `VersionPath` of a Debian version is the architecture-independent file of a source package of the package's name
 
@@ -3647,7 +3648,7 @@ file per architecture below the pool directory of its source package.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) No `VersionPather`; the version is decided on the package only | Nothing is guessed | No wrong path | A path pattern on a version's file never hides the version, for any package (the gap H-720 described) |
+| (a) No `VersionPather`; the version is decided on the package only | Nothing is guessed | No wrong path | A path pattern on a version's file never hides the version, for any package |
 | (b) The path `pool/<prefix>/<name>/<name>_<version without epoch>_all.deb` (chosen) | The file of the source package that bears the package's name, for architecture `all` | A pattern that addresses the package by name or the version by its file name hides the version; no contract change | A pattern that addresses a binary package by the directory of another source package, or one architecture, does not hide the version (settled by [authorization.md](../authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path) Q-AUTHZ-343) |
 | (c) A second optional interface that names every file of a version | The contract grows (ADR-141) | Exact | A change of the frozen contract for one format; the decision point would read the data port |
 
@@ -3738,7 +3739,7 @@ Context: R-DEB-012 says "the last three whatever their age". It does not say whe
 **Rationale:** the by-hash files are small and a client that is slow loses an `apt-get update`. The development agent would revisit it if
 the retained files grew a cost.
 
-**Applied in the spec:** R-DEB-012. Code: `Retain` in `internal/formats/indexbuild/retention.go` (shared since package RPM-2, R-REPO-081). Test: `TestR_DEB_012_Retention`, `TestR_REPO_081_Retain`.
+**Applied in the spec:** R-DEB-012. Code: `Retain` in `internal/formats/indexbuild/retention.go` (shared, R-REPO-081). Test: `TestR_DEB_012_Retention`, `TestR_REPO_081_Retain`.
 
 ### Q-DEB-52 · A build without a usable key marks its suites failed and succeeds; any other failure is retried
 
@@ -3813,7 +3814,7 @@ Context: R-DEB-014 lists the states `pending`, `current` and `failed` and a `wai
 **Rationale:** the upload answer carries the suite and its number, so a client never waits for a suite it did not just write. The
 development agent would revisit it if a client had to wait before it wrote.
 
-**Applied in the spec:** R-DEB-014. Code: `buildStore.Suites`, `WaitPublished`, `GetIndexState` (the shared read of R-API-090 since package RPM-2).
+**Applied in the spec:** R-DEB-014. Code: `buildStore.Suites`, `WaitPublished`, `GetIndexState` (the shared read of R-API-090).
 
 ### Q-DEB-56 · The Release lists the checksums of each Packages before its compression
 
@@ -3887,8 +3888,8 @@ between two events inside the database's clock and needs neither a cluster nor a
 | (a) An integration test with three in-process replicas, run per change at a small load (every upload published, the p50) and by `make test-performance` with `QUADER_PERF_GATE=1` at the reference load (10,000 files in three suites, ten uploads per second for 90 s), with and without Valkey (chosen) | The same tier as P-13 and P-14 (Q-ARCH-220) | One clock; the nightly job `latency` already runs it on the large runner after the kind legs; no cluster | Not the chart's three pods: a replica here is a process of the test |
 | (b) The e2e set `deb-long` on the kind cluster | What the spec names | The real chart | Timing on a shared cluster says nothing about the bound; the set is WP10's and does not exist yet |
 
-**Choice:** (a). The set `deb-long` keeps what needs a cluster: the drain during a build (R-DEB-031). Since 2026-11-23 there is no set
-`deb-long`: a build stopped before its commit is an integration case of R-DEB-010, and the release of a job at a drain is the job
+**Choice:** (a). No set `deb-long` is needed (R-DEB-031): a build stopped before its commit is an integration case of R-DEB-010, and the release
+of a job at a drain is the job
 worker's, run in the nightly's drain legs ([deb.md](../../developer/deb.md#what-is-built-and-what-is-not)).
 
 **Rationale:** Q-ARCH-293 puts a wall-clock target where its cause can be isolated. The development agent would revisit it if the nightly numbers differed
@@ -3991,7 +3992,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) A hook of the claims service that enqueues the builds | `repository.Hooks` gets `OnClaimsChanged` | A claim reaches the index at once | A change of the repository package for one format; the claims of an automatic claim fall inside a publication that builds anyway |
 | (c) Build every time the task runs | No fingerprint | Simple | Signs a new generation every period; by-hash files pile up |
 
-**Choice:** (a), and (b) since 2026-11-28 for manual claims: `repository.RegisterClaimsChangedHook` runs in the claims write's
+**Choice:** (a), and (b) for manual claims: `repository.RegisterClaimsChangedHook` runs in the claims write's
 transaction and enqueues the builds; an automatic claim falls inside a publication that builds anyway.
 
 **Rationale:** the signed generation changes only when what it vouches for changes; a claim reaches the index at once.
@@ -4012,7 +4013,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** a build that fails for a member is the case an operator has to see. The development agent would revisit (c) if the e2e sets needed to wait for a virtual build.
 
-**Applied in the spec:** R-DEB-014. Code: `GetIndexState` in [index_state.go](../../../internal/api/v1/index_state.go) (the shared read of R-API-090 since package RPM-2).
+**Applied in the spec:** R-DEB-014. Code: `GetIndexState` in [index_state.go](../../../internal/api/v1/index_state.go) (the shared read of R-API-090).
 
 ### Q-DEB-67 · An upload through a virtual repository needs no code of the format
 
@@ -4029,7 +4030,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Applied in the spec:** R-DEB-028. Tests: the unit tests `TestR_NPM_029_EveryKindOfWriteToAVirtualRepositoryGoesToItsDeployTarget` (the dispatcher) and `TestE1_3_AuthorizationCases` (R-AUTHZ-009 rule 5).
 
-**Amended 2026-12-12 ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)):** the decision point's refusal of a virtual repository without a target is itself the 405 `no_deploy_target`; the against of (a) is gone.
+The decision point's refusal of a virtual repository without a target is itself the 405 `no_deploy_target` ([Q-REPO-549](../repositories-and-proxy.md#q-repo-549--every-formats-write-to-a-virtual-repository-without-a-deploy-target-answers-405)), which settles the against of (a).
 
 ### Q-DEB-68 · A virtual build is enqueued by a publication of a member, by a change of the repository or a member, at creation, and by the period
 
@@ -4045,8 +4046,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** the period is the safety net and the events the speed.
 
-**Amended 2026-12-21 ([Q-DEB-174](#q-deb-174--a-local-members-build-enqueues-the-virtual-builds-in-the-transaction-that-commits-its-generation)):**
-the publication of a local member enqueues in its transaction, (c); the other triggers stay as in (a).
+The publication of a local member enqueues in its transaction, (c)
+([Q-DEB-174](#q-deb-174--a-local-members-build-enqueues-the-virtual-builds-in-the-transaction-that-commits-its-generation)); the other triggers
+are as in (a).
 
 **Applied in the spec:** R-DEB-026. Code: [virtual_build.go](../../../internal/formatdata/deb/virtual_build.go), [wire_deb_virtual.go](../../../internal/app/wire_deb_virtual.go), [refresh_virtual.go](../../../internal/formatdata/deb/refresh_virtual.go).
 
@@ -4321,13 +4323,11 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Create package and version rows as npm does | Package screens work at once | Uniform with npm | The Debian identity of a file is a path and an architecture; the version rows belong to the screens (R-DEB-030) and are not needed to serve |
 | (c) Refuse | As the hook did for a raw deploy | Unchanged | Every fill would answer 409 |
 
-**Choice:** (a). **Revised on 2026-11-19** ([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-330): the fill of a pool
-file now writes the generic package and version rows of option (b), named by the parsed index row of its path, so that a Debian remote lists
-what was fetched through it as every format's remote does (R-API-081); it still writes no row of the local class (`deb_binaries`, the
-coordinates, the suites), and a file no parsed index lists gets no row. **Revised again on 2026-11-25** (R-DEB-037,
-[Q-DEB-135](#q-deb-135--a-package-file-a-remote-cached-is-described-by-a-job-that-reads-its-control-archive)): a cached file has its row of
-`deb_binaries`, written by the job the fill queues, so that its version is described as a local one; it still has no coordinates and no
-suite, and nothing builds an index of a remote. **Revised on 2026-11-30** (R-DEB-036): the rows are named by the file's own control
+**Choice:** (a). The fill of a pool file writes the generic package and version rows of option (b)
+([repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-330), so that a Debian remote lists
+what was fetched through it as every format's remote does (R-API-081). A cached file has its row of
+`deb_binaries`, written by the job the fill queues, so that its version is described as a local one (R-DEB-037, Q-DEB-135); it has no
+coordinates and no suite, and nothing builds an index of a remote. The rows are named (R-DEB-036) by the file's own control
 data, which the fill reads, so a file no parsed index lists has them too; only a file whose control data Quader refuses is named by its
 index row, and has none without one.
 
@@ -4345,8 +4345,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) A process-wide counter in the format | Counts everything | Complete | The format keeps no state outside its replica value (R-ARCH-032) |
 | (c) Return the failure to the engine for counting | One place | Complete | The engine knows no Debian reasons |
 
-**Choice:** (a). **Revised on 2026-12-03** ([Q-DEB-146](#q-deb-146--a-failed-verification-is-counted-wherever-it-is-met-and-its-event-is-claimed-once-an-hour-for-the-cluster)):
-the jobs count too, and the hour is claimed for the cluster.
+**Choice:** (a). The jobs count too, and the hour is claimed for the cluster
+([Q-DEB-146](#q-deb-146--a-failed-verification-is-counted-wherever-it-is-met-and-its-event-is-claimed-once-an-hour-for-the-cluster)).
 
 **Rationale:** The label is the reason of `openpgp.Reason`; it never carries key material.
 
@@ -4522,9 +4522,8 @@ the format. The development agent revisits this when the dialog offers a variant
 ### Q-DEB-91 · The index step of a pass runs in its first page, through the data port, and the names and plans read the rows
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror.
-**Amended** on 2026-12-21: the step runs before the first page, index by index, and the packages of the indexes read
-are stored meanwhile ([Q-DEB-182](#q-deb-182--a-pass-lists-its-indexes-then-reads-them-one-by-one-while-the-packages-of-the-ones-read-are-stored)); that
-the pass parses through the data port and that names and plans read the rows stands.
+The step runs before the first page, index by index, and the packages of the indexes read are stored meanwhile
+([Q-DEB-182](#q-deb-182--a-pass-lists-its-indexes-then-reads-them-one-by-one-while-the-packages-of-the-ones-read-are-stored)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4684,7 +4683,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-118. The merge of a virtual repository read, for `main/binary-amd64/Packages`, only the members' `main/binary-amd64/Packages`. The archives of Debian and Ubuntu list their `all` packages in every architecture index and in `binary-all`, so nothing was lost through them; an upstream that keeps them in `binary-all` only (the test archive does) lost them from the merged architecture index. Reproduced on 2026-11-09 (`TestR_DEB_025_ThePackagesOfArchitectureAllOfARemoteMemberAreInEveryArchitectureIndex`): `quader-config`, an `all` package of the stub, was in the merged `binary-all` and missing from the merged `binary-amd64`. The merged `Release` lists `binary-all` among its hashed files and does not list `all` under `Architectures`, as a local repository's does not.
+Context: the archives of Debian and Ubuntu list their `all` packages in every architecture index and in `binary-all`; an upstream can keep them in `binary-all` only, as the test archive does (`TestR_DEB_025_ThePackagesOfArchitectureAllOfARemoteMemberAreInEveryArchitectureIndex`). A merge that reads, for `main/binary-amd64/Packages`, only the members' `main/binary-amd64/Packages` leaves them out of the merged architecture index. The merged `Release` lists `binary-all` among its hashed files and does not list `all` under `Architectures`, as a local repository's does not.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4710,7 +4709,7 @@ Context: `TestR_DEB_025_AReleaseNoCurrentKeyVerifiesIsNotMerged` failed in Test 
 | (b) Wait for the build job of the virtual repository that started after the change to end, then assert the suite once (chosen) | `failedWith` takes the database clock at the change (`mark`) and waits for a `deb-index` job with the key `index:<id>` that started after it and ended; the assertion (state `failed`, reason prefix, generation unchanged, the last index still served) is the one of before and runs at once | A slow runner makes the test late and not red; a build that ends with another result fails at once with that result; the bound (5 minutes) is the hang of a job that never ends | Reads the job table of the stack, as other tests of the integration tier do |
 | (c) Call `rebuild()` and poll | Trigger the build by hand | Looks explicit | A second build next to the one the change enqueued; the change's own path, which the test is about, is not the one that runs |
 
-**Choice:** (b), in `failedWith` and `buildAfter` ([members_test.go](../../../test/integration/debvirtual/members_test.go)); the rollback test (`member_rollback`) uses the same helper. Revised by [Q-DEB-134](#q-deb-134--a-test-that-waits-for-the-build-a-change-enqueued-waits-for-every-build-enqueued-before-the-change-answered): a build that started between the mark and the change's commit was accepted.
+**Choice:** (b), in `failedWith` and `buildAfter` ([members_test.go](../../../test/integration/debvirtual/members_test.go)); the rollback test (`member_rollback`) uses the same helper. [Q-DEB-134](#q-deb-134--a-test-that-waits-for-the-build-a-change-enqueued-waits-for-every-build-enqueued-before-the-change-answered) says from when a build counts.
 
 **Rationale:** The event is the end of the job; the state the test asserts is its result. The development agent would revisit the choice if the job's retries (a failed attempt returns it to the queue) were to make a build that failed for another reason look unfinished: the 5-minute bound would then report the hang.
 
@@ -4720,7 +4719,7 @@ Context: `TestR_DEB_025_AReleaseNoCurrentKeyVerifiesIsNotMerged` failed in Test 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the task `deb-index-refresh` failed three times with `closed pool` in Test and Release 42894886354 (shard c, `debvirtual`, 20:46:04 to 20:46:11), while the replica of the test was running and no shutdown had begun (its `shutting down` line is at 20:46:47). Verified in the code: `registerDebRemoteRefresh` appended a closure over the App to a process-wide list (`RegisterRefreshHook`) every time an App was built, and `RunRefreshJob` ran the whole list. A process that builds one replica per test, as the integration tests do, therefore ran the part of every replica built before it, on the pools those replicas had closed at their shutdown. Only a test that lasts past a minute boundary meets it, because the task is cron-scheduled every minute: `TestR_DEB_025_AReleaseNoCurrentKeyVerifiesIsNotMerged` took 106 s. In production a process holds one App, so the list held one part; the defect was the shape of the registration, which let a stopped replica's part run. Reproduced on the old code by a test that registers a failing part and then a good one: the task returns the first error.
+Context: the task `deb-index-refresh` runs a part for the remotes. A process-wide list of parts runs, in a process that builds one replica per test as the integration tests do, the part of every replica built before, on the pools those replicas closed at their shutdown. In production a process holds one App.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4730,7 +4729,10 @@ Context: the task `deb-index-refresh` failed three times with `closed pool` in T
 
 **Choice:** (a), in [jobs.go](../../../internal/formatdata/deb/jobs.go) and [refresh.go](../../../internal/formatdata/deb/refresh.go); the composition root hands the part over in `debHandlers` ([wire_deb_remote.go](../../../internal/app/wire_deb_remote.go)).
 
-**Rationale:** A value that belongs to one replica must be held by the registry that replica builds, not by a global. The development agent would revisit the choice if a second kind of task part appeared that is not tied to a replica: it would then be a field of the same struct. The bound indexer (`BindIndexer`) is still one per process; a process that runs two replicas at once uses the last one's builder for the index jobs (not a production shape; closed by [Q-DEB-121](#q-deb-121--the-index-builder-is-held-by-the-replica-that-builds-it-not-by-the-process)).
+**Rationale:** A value that belongs to one replica must be held by the registry that replica builds, not by a global. The development agent
+would revisit the choice if a second kind of task part appeared that is not tied to a replica: it would then be a field of the same struct. The
+bound indexer (`BindIndexer`) is still one per process; a process that runs two replicas at once uses the last one's builder for the index jobs
+(not a production shape; settled by [Q-DEB-121](#q-deb-121--the-index-builder-is-held-by-the-replica-that-builds-it-not-by-the-process)).
 
 **Applied in the spec:** none (R-DEB-010 and R-DEB-026 are unchanged). Test: `TestR_DEB_010_TheRefreshTaskRunsTheRemotePartOfItsOwnRegistryOnly` ([refresh_test.go](../../../internal/formatdata/deb/refresh_test.go)).
 
@@ -4764,7 +4766,7 @@ came to build two indexers (one per queue, say), which would then be two fields 
 ### Q-DEB-122 · A HEAD of a package file is the one probe of APT
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. That a request
-naming exactly one version without fetching it starts its download is the owner's (2026-11-19, W-25,
+naming exactly one version without fetching it starts its download is the owner's (2026-11-19,
 [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-065).
 
 Context: APT reads `InRelease` and the indexes of whole components, which name every package of a suite, and then fetches the package
@@ -4846,15 +4848,14 @@ agent would revisit the choice if a test's repository had a build queued with a 
 
 ### Q-DEB-135 · A package file a remote cached is described by a job that reads its control archive
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Found by W-30
-(G1) on 2026-11-25 and reproduced on the integration stack: a package file fetched through a remote was listed (Q-REPO-330), and its
-version answered no control field within 30 seconds, because the fill wrote no row of `deb_binaries` (Q-DEB-85). W-30's plan had the
-commit write the row from the parsed index row; that row holds the package, the version, the architecture, the path, the digest, the size,
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. A package file fetched
+through a remote is listed (Q-REPO-330), and its version answers its control fields only from a row of `deb_binaries` (Q-DEB-85). The parsed
+index row holds the package, the version, the architecture, the path, the digest, the size,
 `Provides` and the short description, not the paragraph.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The commit writes the row from the parsed index row (`deb_remote_entries`) | W-30's plan | No read of the file | The row holds no `Depends`, `Maintainer`, `Section` or long description: the version would stay undescribed |
+| (a) The commit writes the row from the parsed index row (`deb_remote_entries`) | The row of the index, copied | No read of the file | The row holds no `Depends`, `Maintainer`, `Section` or long description: the version would stay undescribed |
 | (b) The parse stores every paragraph of an index (R-DEB-023) | The paragraph is at hand at the commit | No read of the file | Every paragraph of every index a remote parses, for the few files clients fetch: tens of megabytes per architecture and suite of a full archive |
 | (c) A fill hook reads the `.deb` before it is stored | The pattern of NuGet's `.nupkg` | The row exists with the commit | The engine holds every byte of a package file with a hook until the whole of it is fetched; apt waits for a large file with no byte arriving |
 | (d) A job queued by the fill reads the stored file's ar headers and control archive with ranged reads and writes the row (chosen) | `deb-remote-describe` (R-DEB-037) | The paragraph of the file itself, read as an upload's is (R-DEB-007) and never the data archive; no blob read in a transaction; the fill path unchanged | The row exists seconds after the fill; one more job kind |
@@ -4865,7 +4866,7 @@ requests at the head of the file, and the fill keeps streaming. The ranged reads
 paragraph is display text, and the file was checked against its index's digest when it was stored (R-DEB-022). Revisit if the parse of
 R-DEB-023 keeps paragraphs for another reason.
 
-**Applied in the spec:** R-DEB-030, R-DEB-037, Q-DEB-85 (revised), [api-and-ui.md](../api-and-ui.md) R-API-029. Code:
+**Applied in the spec:** R-DEB-030, R-DEB-037, Q-DEB-85, [api-and-ui.md](../api-and-ui.md) R-API-029. Code:
 [describe.go](../../../internal/formatdata/deb/describe.go), `commitFill` and `removeCached` in
 [hooks.go](../../../internal/formats/deb/hooks.go), `Describe` in [view_store.go](../../../internal/formatdata/deb/view_store.go). Tests:
 `TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph` (integration, area `debremote`), the queue and the removal in
@@ -4873,8 +4874,8 @@ R-DEB-023 keeps paragraphs for another reason.
 
 ### Q-DEB-140 · The data archive is read after the file is stored, by a job, under bounds of its own
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. W-30 (G8),
-2026-11-25: the owner's rule that documentation a format regularly carries is shown, and Debian policy, which puts a changelog and a
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It follows the owner's rule
+that documentation a format regularly carries is shown, and Debian policy, which puts a changelog and a
 copyright file into every package, revise R-DEB-007's "the data archive is never decompressed".
 
 | Option | What it means | For | Against |
@@ -4889,7 +4890,7 @@ while it runs, and the page reads itself again until the row exists (R-UI-213). 
 exported, and a reader version lets a later reader read every file again. Revisit if a client of the format needs the facts with the
 upload's answer.
 
-**Applied in the spec:** R-DEB-007 (revised), R-DEB-030, R-DEB-034, R-DEB-037, R-DEB-039. Code:
+**Applied in the spec:** R-DEB-007, R-DEB-030, R-DEB-034, R-DEB-037, R-DEB-039. Code:
 [contents.go](../../../internal/formatdata/deb/contents.go), [debfile/contents.go](../../../internal/formats/deb/debfile/contents.go),
 migration [00132_deb_contents](../../../internal/meta/postgres/migrations/00132_deb_contents.sql).
 
@@ -4915,8 +4916,7 @@ through. Revisit if a package of the owner's exceeds a bound.
 
 ### Q-DEB-142 · The keyword of a Debian search is the source package
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. W-30's plan
-asks that the source package links to the list of its binaries.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5016,13 +5016,13 @@ with `cache_fill: false`) was shown every file of the member's upstream and got 
 | (b) An index per combination of fillable members | Exact per caller | Lists what each caller can fetch | 2ⁿ indexes for n remote members |
 | (c) Keep, and document the `404` | Nothing | No work | The contract's rule stays broken for Debian |
 
-**Choice:** (a), amended the same day (below): the cached-only index is built for every suite a remote member takes part in. A caller for
+**Choice:** (a): the cached-only index is built for every suite a remote member takes part in. A caller for
 whom the request's plan holds a remote member it may not fill reads it once the build wrote it; until then, and for every other caller, the
 suite's own index answers.
 
-**Amendment of 2026-12-03 (#14b, by the development agent under the contract's rule "every version a document lists can be downloaded").**
-The choice first built the index only where a remote member's `cacheFillAction` is not `read` or an endpoint has `cache_fill: false`.
-Callers who never fill for another reason (a session cookie, the certificate subject, a link, an anonymous caller through a Bastion,
+**Why every suite** (the contract's rule "every version a document lists can be downloaded"). Callers who never fill for another reason than a
+`cacheFillAction` other than `read` or an endpoint's `cache_fill: false` (a session cookie, the certificate subject, a link, an anonymous caller
+through a Bastion,
 R-AUTHZ-008) exist wherever readers exist, and the rules that make a reader such a caller change at runtime, so a list of triggers lags
 behind them and leaves those callers the `404` the decision removes. Every virtual repository with a remote member therefore builds it; the
 cost stays two signatures and a small index per suite.
@@ -5126,11 +5126,11 @@ same transaction raise each suite once. A key change and a journal replay still 
 `SetCoordinates` and `leaveRow` in [local_store.go](../../../internal/formatdata/deb/local_store.go) (the result is complete once the
 transaction committed). Test: `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` (`deblocal`).
 
-**Revised on 2026-12-16 ([Q-REPO-624](../repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)):** the step runs in the stage of the repository's
-rows, after the work of every step of the transaction, so the suites are no longer held while an auto claim is checked. The body's
-`DebEnsureSuite` reads a suite that exists and inserts nothing: its insert's conflict check waited for the transaction that held the
-suite's row from the raise to its commit, and under the delay load of R-DEB-010 the uploads queued there in their bodies (lock waits
-up to 2.6 s, measured).
+The step runs in the stage of the repository's rows, after the work of every step of the transaction, so the suites are not held while an auto
+claim is checked
+([Q-REPO-624](../repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).
+The body's `DebEnsureSuite` reads a suite that exists and inserts nothing: an insert's conflict check would wait for the transaction that holds
+the suite's row from the raise to its commit.
 
 ### Q-DEB-158 · A copied package file keeps its coordinates, and the target creates the suites and components it lacks
 
@@ -5147,7 +5147,7 @@ the target's canonical pool path (Q-DEB-5).
 | (b) The request names the target's coordinates | Exact control | A field of the copy API only one format reads; the copy dialog has none (R-UI-013) |
 | (c) Refuse a file whose suites the target lacks | Nothing unexpected in the target | Every first promotion into an empty repository fails |
 
-**Choice:** (a), and since 2026-12-25 a remote's file its fill could not read is refused before the copier runs
+**Choice:** (a), and a remote's file its fill could not read is refused before the copier runs
 ([Q-DEB-1170](#q-deb-1170--a-package-file-the-upload-refuses-is-marked-at-its-fill-and-stays-in-the-remote)). **Rationale:** an upload creates a suite by naming it; a copy names what the source lists, so it behaves as the upload
 that put the file into the source. The coordinates can be changed afterwards (R-DEB-009). The target's build lists and signs the copy with
 its own key: no `dists/` file travels, since those are generated items (`generated_item`). A source file in no suite has nothing to
@@ -5204,7 +5204,7 @@ sequenceDiagram
 |---|---|---|
 | **(a) Enqueue the parses of the indexes of the file's component and architecture that lack rows, in every release directory, and wait until none waits for its first run or runs, at most 10 s (chosen)** | No path-to-suite map is needed; a parse that ends without rows (a release no key verifies) or fails ends the wait at once, not at the bound; the parse is the one a client's fetch of the index enqueues | Parses the component's index in every suite the remote stored a release of, of which only one may list the file |
 | (b) As (a), waiting until the rows of the path exist | One question per poll | A file no index lists, or a parse that fails, waits the whole bound |
-| (c) Answer at once and enqueue the parse for the next request | No wait | The request that found no row is still stored unverified or refused, the case H-3651 named |
+| (c) Answer at once and enqueue the parse for the next request | No wait | The request that found no row is still stored unverified or refused |
 
 **Choice:** (a), bounded at 10 s, the bound the shadowing check waits for its fill (repositories-and-proxy.md Q-REPO-270), polled at 50 ms
 doubling to 1 s; a parse that has not ended answers as before. The wait is shared per replica, repository, component and architecture, and
@@ -5229,21 +5229,20 @@ objects. **Built.** R-DEB-022, Q-DEB-160.
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The parse fetches what is gone through the background path, as for a client's fetch of the index (chosen)** | The code RS-28 built for an index whose release went; one path for every trigger | The request waits for two upstream fetches |
+| **(a) The parse fetches what is gone through the background path, as for a client's fetch of the index (chosen)** | The code that fetches an index whose release went; one path for every trigger | The request waits for two upstream fetches |
 | (b) Only an index whose release document is still stored is parsed | No extra fetch | The usual case after the cleanup, a release no client read within the period, gives no digest |
 
 **Choice:** (a). **Applied:** `usableRelease` and `parseIndex` of [remote_parse.go](../../../internal/formatdata/deb/remote_parse.go), unchanged.
 
 ### Q-DEB-162 · A flat directory's index is read by its hash, and its by-hash path is a by-hash file of the remote
 
-Status: **Decided by the development agent on 2026-12-14**, revised the same day after FC-50's measurement — selected
+Status: **Decided by the development agent on 2026-12-14** — selected
 from the options below; it stands until the owner objects. **Built.** R-DEB-021, R-DEB-023.
 
-Context: the parse read every index by hash when its release said `Acquire-By-Hash`, at `path.Dir` of the file plus `by-hash/`. For a
+Context: an index is read by hash when its release says `Acquire-By-Hash`, at `path.Dir` of the file plus `by-hash/`. For a
 file at the top of a flat directory that is `binary/./by-hash/SHA256/<hex>` (`./by-hash/…` at the flat root): the background fill
-refuses a path with a `.` segment (R-ARCH-005), so no flat remote's index got rows, and its package files were stored unverified or
-refused. The remote took a by-hash path for one only below `dists/`; in a flat directory it was a package file's path, which no digest
-verifies. Measured on 2026-12-14 against the stub's flat directory and flat root, both with `Acquire-By-Hash: yes`: APT 2.6.2
+refuses a path with a `.` segment (R-ARCH-005). A by-hash path of a flat directory has no `dists/` above it that tells it from a package file's
+path. Measured on 2026-12-14 against the stub's flat directory and flat root, both with `Acquire-By-Hash: yes`: APT 2.6.2
 (Debian 12), 2.8.4 (Ubuntu 24.04) and 3.0.4 (Debian 13) all fetch the index by hash, `binary/by-hash/SHA512/<hex>` and
 `./by-hash/SHA512/<hex>` (`apt-get --print-uris update` prints the plain path all the same), then the release and the package file.
 
@@ -5264,9 +5263,8 @@ statements on the flat root's copies).
 
 ### Q-DEB-163 · The gate parses a scope again only after the not-found period
 
-Status: **Decided by the development agent on 2026-12-14**, revised the same day (a parse that waits for
-its retry had been remembered as ended) and on 2026-12-16 (a fill moved a waiting retry to now; the same day its
-enqueue also keeps a retry, closing the window between the read and the enqueue) — selected from the options below; it stands until the owner objects. **Built.** R-DEB-022, Q-DEB-160.
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects. **Built.**
+R-DEB-022, Q-DEB-160.
 
 Context: an index that never gets rows (no key verifies its release, the upstream lacks it) left the gate of Q-DEB-160 enqueueing one
 `deb-remote-parse` per request of a package file of its component and architecture, each reading the release from the upstream again.
@@ -5606,7 +5604,7 @@ that is cut leaves it for the next (Q-DEB-179). What cannot be deleted, and a st
 ### Q-DEB-177 · The unfinished generation of an index carries the cursor a resumed parse continues at
 
 Status: **Decided by the development agent on 2026-12-21**, applying the owner's rule that a long run is built so that it
-is taken up again without much loss. **Built**, the parse that continues from it with package DEB-RESUME (Q-DEB-179).
+is taken up again without much loss. **Built**, with the parse that continues from it (Q-DEB-179).
 
 | The question of a resumed pass | Where the answer is |
 |---|---|
@@ -5682,8 +5680,7 @@ that several runs write needs each run to read the same file.
 
 **Choice:** (a). An archive without `Acquire-By-Hash` offers an index at its plain path only, a metadata document of at most 128 MiB that
 stays in memory; the merge of a virtual repository streams its members' indexes the same way (R-DEB-025). Measured with `main/binary-amd64`
-of Debian stable (9.2 MiB, 54 MiB decompressed, 68,829 paragraphs): a parse holds 15 MiB at a batch, 20 MiB before; the time is the same
-([test-cost.md](../../developer/test-cost.md#129-what-the-resumed-index-step-of-a-debian-mirror-adds-deb-resume-2026-12-21)).
+of Debian stable (9.2 MiB, 54 MiB decompressed, 68,829 paragraphs): a parse holds 15 MiB at a batch.
 **Applied:** `fetchIndex` and `checkIndex` of [remote_parse.go](../../../internal/formatdata/deb/remote_parse.go); `discover.OpenArtifact`.
 
 ### Q-DEB-182 · A pass lists its indexes, then reads them one by one while the packages of the ones read are stored
@@ -5754,8 +5751,8 @@ remote would be "not served" for a name its clients install.
 
 **Choice:** (a). **Applied:** the query `DebRemoteHoldsName`.
 
-*Amended on 2027-01-01 by [Q-DEB-105270](#q-deb-105270--a-remote-serves-the-names-of-the-package-files-it-holds-whatever-its-indexes-list):*
-the rule holds for every remote and every scope.
+The rule holds for every remote and every scope
+([Q-DEB-105270](#q-deb-105270--a-remote-serves-the-names-of-the-package-files-it-holds-whatever-its-indexes-list)).
 
 ### Q-DEB-105270 · A remote serves the names of the package files it holds, whatever its indexes list
 
@@ -6930,8 +6927,8 @@ time, and holds one slot of the replica's queue `index` meanwhile; a second buil
 
 ### H-620 · A holder of the stored-secret key ring and a database copy can sign for every Debian repository
 
-The private signing keys of local and virtual Debian repositories are sealed with the stored-secret key ring of R-ARCH-021
-(R-DEB-015, built in T-17). Whoever holds a key file of the ring and a copy of the database or of a backup can open every signing
+The private signing keys of local and virtual Debian repositories are sealed with the stored-secret key ring of R-ARCH-021 (R-DEB-015). Whoever
+holds a key file of the ring and a copy of the database or of a backup can open every signing
 key and sign indexes that every client of those repositories accepts, without Quader recording anything. Clients still download
 from Quader over TLS, so a forged index helps only an attacker who can also serve it (a party on the client's path or a compromised
 mirror of Quader's content). The custody is the platform's (R-REPO-080), so the same holds for the keys of every format that

@@ -1870,9 +1870,9 @@ R-SIG-017; version 3 packets in the OpenPGP check and openSUSE's key as the anch
 R-SIG-017, Q-SIG-516 and Q-SIG-517, and the preset's row of R-REPO-062 (PGP-V3); R-EP-012's validation and matching, R-EP-018's formats and validators, Q-EP-115 and the contract's
 `ExposureDimensions.Whole` and `Documents` (ADR-722), the signing on the request path on
 [repository-signing-keys.md](../../security/repository-signing-keys.md), R-EP-018's cached-only rule for RPM (Q-RPM-96) and RPM's sentence
-of it on [repository-model.md](../../security/repository-model.md) (RPM-EP); SUSE's keys as the anchor `suse-keys` and openSUSE's
+of it on [repository-model.md](../../security/repository-model.md); SUSE's keys as the anchor `suse-keys` and openSUSE's
 Backports keys in `opensuse-keys`, signatures.md R-SIG-017, Q-SIG-519 and Q-SIG-520, and the preset's row of R-REPO-062; the same rule for a caller who may not fill on every endpoint
-(Q-RPM-98), the contract's `RenditionCache.Load` ([architecture.md](../architecture.md) Q-ARCH-1360, ADR-725) (RPM-CUT).
+(Q-RPM-98), the contract's `RenditionCache.Load` ([architecture.md](../architecture.md) Q-ARCH-1360, ADR-725).
 
 ## Deferred
 
