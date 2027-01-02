@@ -494,10 +494,10 @@ func TestR_VULN_010_ScopeOfARemote(t *testing.T) {
 	}
 }
 
-// recorder is an evaluator that records its calls; noneOpen says that no finding of a removed version is open.
+// recorder is an evaluator that records its calls; silent says that it has nothing to run after a removal.
 type recorder struct {
-	calls    []string
-	noneOpen bool
+	calls  []string
+	silent bool
 }
 
 func (r *recorder) OnVersionCommitted(_ context.Context, _ meta.Tx, c vuln.CommittedVersion) error {
@@ -511,7 +511,7 @@ func (r *recorder) VersionsRemoving(_ context.Context, _ meta.Tx, ids []int64) (
 		s[i] = strconv.FormatInt(id, 10)
 	}
 	r.calls = append(r.calls, "removing:"+strings.Join(s, ","))
-	if r.noneOpen {
+	if r.silent {
 		return nil, nil
 	}
 	return func(context.Context) error {
@@ -564,12 +564,12 @@ func TestR_VULN_011_HooksOrder(t *testing.T) {
 		t.Errorf("calls\n got %s\nwant %s", got, want)
 	}
 
-	none := &recorder{noneOpen: true}
+	none := &recorder{silent: true}
 	if err := Hooks(innerHooks{log: none}, none).OnItemsRemoved(ctx, nil, removed); err != nil {
 		t.Fatal(err)
 	}
 	if got := strings.Join(none.calls, " "); got != "removing:5,6 inner:removed" {
-		t.Errorf("a removal without an open finding: %s", got)
+		t.Errorf("a removal after which the evaluator runs nothing: %s", got)
 	}
 
 	failing := &recorder{}

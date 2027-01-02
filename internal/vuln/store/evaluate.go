@@ -412,7 +412,7 @@ func (e *Eval) Resolve(ctx context.Context, ids []string, reason vuln.ResolvedRe
 	return out, nil
 }
 
-// FindingsOfVersions returns the ids of the findings of the versions that are not resolved.
+// FindingsOfVersions returns the ids of the findings of the versions, resolved ones too.
 func (e *Eval) FindingsOfVersions(ctx context.Context, versionIDs []int64) ([]string, error) {
 	ids, err := e.qs.VulnFindingsOfVersions(ctx, versionIDs)
 	if err != nil {
@@ -421,8 +421,8 @@ func (e *Eval) FindingsOfVersions(ctx context.Context, versionIDs []int64) ([]st
 	return ids, nil
 }
 
-// ResolveRemovedVersions resolves, of the findings of ids and those of the versions, the ones whose version is not stored any more, with
-// version_removed.
+// ResolveRemovedVersions resolves, of the findings of ids and those of the versions, the ones that are open and whose version is not stored
+// any more, with version_removed.
 func (e *Eval) ResolveRemovedVersions(ctx context.Context, ids []string, versionIDs []int64) ([]Resolved, error) {
 	rows, err := e.qs.VulnResolveRemovedVersions(ctx, q.VulnResolveRemovedVersionsParams{Ids: ids, VersionIds: versionIDs})
 	if err != nil {

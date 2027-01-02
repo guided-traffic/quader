@@ -217,10 +217,11 @@ func joinsOwn(c vuln.CommittedVersion, ver store.StoredVersion, ofVersion []stor
 	return c.Copied && ver.Fetched && !slices.ContainsFunc(ofVersion, func(f store.Finding) bool { return f.Status != vuln.StatusResolved })
 }
 
-// VersionsRemoving implements [vuln.Evaluator]: it reads the open findings of the versions a file is removed from, and after resolves
-// those whose version the format's hook took (delete, unpublish, cache eviction) with version_removed, in the removing transaction
-// (R-VULN-011, Q-VULN-93710). A version that is still stored keeps its findings, whichever of its files went. A resolved finding keeps its
-// identity: the version stored again re-detects it with the earlier status.
+// VersionsRemoving implements [vuln.Evaluator]: it reads the findings of the versions a file is removed from, and after resolves the open
+// ones whose version the format's hook took (delete, unpublish, cache eviction) with version_removed, in the removing transaction
+// (R-VULN-011, Q-VULN-93710). The resolved ones are read too, and after always runs: the evaluation job may open or insert one meanwhile
+// (Q-VULN-109880). A version that is still stored keeps its findings, whichever of its files went. A resolved finding keeps its identity:
+// the version stored again re-detects it with the earlier status.
 func (s *Service) VersionsRemoving(ctx context.Context, tx meta.Tx, versionIDs []int64) (after func(context.Context) error, err error) {
 	if len(versionIDs) == 0 {
 		return nil, nil
@@ -229,12 +230,12 @@ func (s *Service) VersionsRemoving(ctx context.Context, tx meta.Tx, versionIDs [
 	if err != nil {
 		return nil, err
 	}
-	open, err := ev.FindingsOfVersions(ctx, versionIDs)
-	if err != nil || len(open) == 0 {
+	findings, err := ev.FindingsOfVersions(ctx, versionIDs)
+	if err != nil {
 		return nil, err
 	}
 	return func(ctx context.Context) error {
-		done, err := ev.ResolveRemovedVersions(ctx, open, versionIDs)
+		done, err := ev.ResolveRemovedVersions(ctx, findings, versionIDs)
 		if err != nil {
 			return err
 		}

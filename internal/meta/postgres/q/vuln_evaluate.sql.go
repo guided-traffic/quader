@@ -1189,11 +1189,11 @@ func (q *Queries) VulnFindingsOfRepoNames(ctx context.Context, arg VulnFindingsO
 const vulnFindingsOfVersions = `-- name: VulnFindingsOfVersions :many
 SELECT f.id::text AS id
   FROM vuln_finding f
- WHERE f.version_id = ANY($1::bigint[]) AND f.status <> 'resolved'
+ WHERE f.version_id = ANY($1::bigint[])
 `
 
-// The findings of the versions that are not resolved, read before a removal's format hook: a version row it deletes clears their version_id.
-// vuln_finding_version_id serves it.
+// The findings of the versions, resolved ones too, read before a removal's format hook: a version row it deletes clears their version_id,
+// and the evaluation may open a resolved one until then. vuln_finding_version_id serves it.
 func (q *Queries) VulnFindingsOfVersions(ctx context.Context, versionIds []int64) ([]string, error) {
 	rows, err := q.db.Query(ctx, vulnFindingsOfVersions, versionIds)
 	if err != nil {

@@ -297,11 +297,11 @@ UPDATE vuln_finding f
 RETURNING f.id::text AS id, old.status::text AS old_status;
 
 -- name: VulnFindingsOfVersions :many
--- The findings of the versions that are not resolved, read before a removal's format hook: a version row it deletes clears their version_id.
--- vuln_finding_version_id serves it.
+-- The findings of the versions, resolved ones too, read before a removal's format hook: a version row it deletes clears their version_id,
+-- and the evaluation may open a resolved one until then. vuln_finding_version_id serves it.
 SELECT f.id::text AS id
   FROM vuln_finding f
- WHERE f.version_id = ANY(sqlc.arg(version_ids)::bigint[]) AND f.status <> 'resolved';
+ WHERE f.version_id = ANY(sqlc.arg(version_ids)::bigint[]);
 
 -- name: VulnResolveRemovedVersions :many
 -- Removal of versions (R-VULN-011), after the format's hook, which decides whether a version whose file went is still stored: of the

@@ -511,7 +511,7 @@ func TestR_VULN_012_TheHistoryDoesNotGrowByModificationsOrByAFlappingCache(t *te
 	evict := func() {
 		t.Helper()
 		id := e.st.Number(`SELECT pv.id FROM package_versions pv JOIN packages p ON p.id = pv.package_id WHERE p.name = 'quader-test-flap'`)
-		e.removal(svc, db, []int64{id}, `DELETE FROM package_versions WHERE id = $1`, id)
+		e.removal(svc, db, []int64{id}, "", `DELETE FROM package_versions WHERE id = $1`, id)
 	}
 	for range 3 {
 		evict()

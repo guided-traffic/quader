@@ -27088,10 +27088,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-291 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+292 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 291 questions</summary>
+<summary>Q-VULN: 292 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -27386,6 +27386,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-79610](spec/vulnerability-scanning.md#q-vuln-79610--the-last-failure-of-the-image-scans-names-no-image-its-repository-keeps-from-the-caller) | The last failure of the image scans names no image its repository keeps from the caller | Decided by the development agent on 2027-01-01 | (a), by the question every list of stored files asks (`malwareScope.withholds`), so a name under a global claim ([repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-023) is kept the same way. | — |
 | [Q-VULN-93710](spec/vulnerability-scanning.md#q-vuln-93710--a-finding-ends-with-its-versions-row) | A finding ends with its version's row | Decided by the development agent on 2027-01-01 | (b), and no new lead. | — |
 | [Q-VULN-94670](spec/vulnerability-scanning.md#q-vuln-94670--the-grades-of-a-package-are-read-1000-versions-at-a-time-each-tag-by-its-whole-key) | The grades of a package are read 1,000 versions at a time, each tag by its whole key | Decided by the development agent on 2027-01-01 | (a) Each step of the statements is a lookup by a whole key in an order the statement fixes, and the report asks for 1,000 versions at a time | — |
+| [Q-VULN-109880](spec/vulnerability-scanning.md#q-vuln-109880--a-removal-reads-the-resolved-findings-of-its-versions-too-and-takes-no-further-lock) | A removal reads the resolved findings of its versions too, and takes no further lock | Decided by the development agent on 2027-01-02 | (b). | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

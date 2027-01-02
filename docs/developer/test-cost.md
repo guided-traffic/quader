@@ -16362,3 +16362,13 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `npm` | three `PATCH` in the subtest of a copy out of the remote beside, in `TestR_REPO_048_TheFirstOwnVersionOfACopiedNameIsAFirstPublish` | under 0.3 s | none more | none measurable |
 
 With 25 formats the same: one rule decides it for every format.
+
+## 1112. What the cases of a finding written while its version is removed add (SRF-FINDINGRACE-1, 2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnfindings` | `TestR_VULN_011_AFindingDetectedAgainWhileItsVersionIsDeletedEndsResolved`, three cases on one stack | 1 s, 0.3 s of it past the stack | three versions, three findings, one wheel of a few hundred bytes | the `integration` leg 1 s |
+
+With 25 formats the same: a removal's evaluation is every format's.
