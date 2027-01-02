@@ -3159,7 +3159,8 @@ Content-Type: application/json
   patterns, and its upload limit for the files the remote holds. A unit refused there is reported with that refusal, also where the
   source would have refused it too, and nothing is fetched for it. After the fetch the whole unit is decided, the fetched files included
   ([Q-STOR-79990](#q-stor-79990--a-copy-asks-what-the-target-refuses-before-it-fetches-and-a-look-at-a-repository-leaves-no-record)). The upstream's
-  404 copies the unit as it is. A file the remote holds after the fetch is judged as every stored one
+  404 copies the unit as it is; the format may say a note at it (Helm, for a version its upstream no longer lists,
+  [Q-HELM-15280](formats/helm.md#q-helm-15280--the-provenance-file-of-a-held-chart-the-index-dropped-is-asked-for-at-its-recorded-address-and-a-copy-without-it-says-so)). A file the remote holds after the fetch is judged as every stored one
   ([Q-STOR-21870](#q-stor-21870--a-copys-fetch-is-done-exactly-when-the-remote-holds-the-file)); any other failure refuses the
   unit with the format's code, and its message says what the copy lacks, why the fetch failed, whose failure it was and whether copying again
   can help, in `text` and in the member `fetch`

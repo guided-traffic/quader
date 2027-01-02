@@ -467,8 +467,9 @@ M8-7: the copy and the move, `OnItemsCopied` of [copy.go](../../../internal/form
 `TestR_HELM_012_ACopiedProvenanceFileThatReplacedAnotherIsRefused`, the kit's check 31, integration
 `TestR_HELM_012_ACopiedChartKeepsItsDigestItsProvenanceAndItsDeprecation`; LO-111: a copy out of a remote fetches the `.prov` first,
 `CopyFetches` of [copy.go](../../../internal/formats/helm/copy.go) and storage.md's Q-STOR-808, unit
-`TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks`, integration `TestR_HELM_013_ARemoteServesAnUpstreamIndex`, its case
-R-HELM-012).
+`TestR_HELM_012_ACopyOutOfARemoteFetchesTheProvenanceFileItLacks`, integration `TestR_HELM_013_ARemoteServesAnUpstreamIndex`, its cases
+R-HELM-012; a chart its upstream's index dropped (Q-HELM-15280), unit
+`TestR_HELM_012_ACopyOfAChartItsUpstreamDroppedSaysThatItsSignatureIsNotKnown`).
 
 - `DELETE <repo>api/charts/<name>/<version>` (ChartMuseum's) and the platform's delete of the version or its folder remove the archive and
   its `.prov` together (`ItemsEvent.Cascade`); a delete of the `.prov` alone removes only it. The caller needs `delete` (R-AUTHZ-006). The
@@ -494,8 +495,13 @@ R-HELM-012).
   | The upstream answers | The copy |
   |---|---|
   | the `.prov` | stores it in the remote and copies the version with it |
-  | 404 | copies the version unsigned |
-  | anything else, or it was not asked (the remote is offline, a limit, a rule, the checksum policy) | refuses the version `helm_provenance_unavailable` and says why, whose failure it was and whether copying again can help (Q-STOR-21860) |
+  | 404, and its index lists the version | copies the version unsigned |
+  | 404, or no address is recorded, and its index no longer lists the version | copies the version without a `.prov` and says `helm_provenance_unknown` at it: whether the chart was signed is not known ([Q-HELM-15280](#q-helm-15280--the-provenance-file-of-a-held-chart-the-index-dropped-is-asked-for-at-its-recorded-address-and-a-copy-without-it-says-so)) |
+  | anything else, or it was not asked (the remote is offline, the circuit is open, the caller may not fill the remote, a limit, a rule, a host `extraHosts` does not name, the checksum policy) | refuses the version `helm_provenance_unavailable`, a listed version and one the index dropped alike, and says why, whose failure it was and whether copying again can help (Q-STOR-21860) |
+
+  A version the index dropped is asked for at the address the index last named for it (R-HELM-013). A `.prov` that comes from there and
+  signs other bytes refuses the version as every such file does (Q-HELM-900); the chart stays served by the remote, and its archive can be
+  downloaded and uploaded.
 
   | Target holds | Outcome |
   |---|---|
@@ -524,6 +530,10 @@ Acceptance criteria:
   a copy leaves no package of a refused version.
 - Integration (`helmremote`): a chart a remote holds without its `.prov` is copied into a local repository with the `.prov`, which the
   upstream is asked for once; a second copy is `unchanged`; an unsigned chart, whose `.prov` the upstream answers 404, is copied alone.
+- Integration (`helmremote`): a held chart the index dropped is copied with the `.prov` its upstream still has, asked once; one whose
+  `.prov` is gone is copied alone with the note, in the dry run too; offline it is refused.
+- Unit (`helm`): the note is said again for the unchanged version, and not for a listed chart, a chart whose `.prov` the copy brings or a
+  local source.
 - Unit (`helm`): a chart copied out of a remote states its own `Chart.yaml`, not the upstream's entry, in both indexes, and keeps the
   entry's `deprecated: true`; an archive an upload would refuse stays in the remote.
 
@@ -605,7 +615,12 @@ sequenceDiagram
 - **Periods**: the index is fresh for `cache.metadataTtlSeconds` (`600`, Q-HELM-16) and revalidated with its `ETag` after it; an archive
   or `.prov` the index does not name is remembered `1800` s. An archive and a `.prov` never change.
 - **A provenance file** is fetched when a client asks for it (`--verify`) and stored beside its archive; Quader fetches none in the
-  background. It belongs to the archive's version whichever of the two was fetched first.
+  background. It belongs to the archive's version whichever of the two was fetched first. Of a version the index no longer lists it is
+  asked for as well, while the remote holds that version's archive, at the address the index last named
+  ([Q-HELM-15280](#q-helm-15280--the-provenance-file-of-a-held-chart-the-index-dropped-is-asked-for-at-its-recorded-address-and-a-copy-without-it-says-so)):
+  `helm pull --verify`, also through a virtual repository, and a copy get the signature of a chart the remote kept. It is held to the
+  stored archive as any (`require`: at its fill; else at a copy). An archive the remote does not hold is never asked for once its version
+  left the index, nor is its `.prov`.
 - **What a remote stores** besides: a package and a version row for each archive it stored (the fill's `OnFill`), so that the screens and
   the cleanup rules see a remote's versions as a local's.
 - **Who reads what is stored** is Quader's alone: an upstream's account decides only what the remote may fetch; once stored, an archive is
@@ -623,6 +638,9 @@ Acceptance criteria:
   for a batch's tree; read by charts and read whole, any text gives the same entries (a fuzz target).
 - Unit (`helm`, `TestR_HELM_013_ARowAnotherFillChangedIsMappedAtTheNextFill`, HELM-5): a row that a concurrent fill wrote without its
   URL map rows is written again by the next fill, which records its address (Q-HELM-34).
+- Unit (`helm`, `TestR_HELM_013_TheProvenanceFileOfAHeldArchiveIsAskedAfterTheIndexDroppedIt`): the `.prov` of a held chart the index
+  dropped passes the remote's gate; an archive, a chart never held, another spelling and a chart in the trash are `404`; under `require`
+  the file is held to the stored archive.
 
 **The mark of a version the chart repository no longer offers** ([R-REPO-079](../repositories-and-proxy.md#r-repo-079--a-version-the-upstream-no-longer-offers-says-so)): a stored `index.yaml` names every chart of the repository with
 its versions, so a held version it leaves out is marked, a held chart it does not name has every version marked, and one it names again
@@ -1623,6 +1641,9 @@ is the host's to say ([Q-STOR-21860](../storage.md#q-stor-21860--why-a-copys-fet
 `.prov` is read in the target as every file there is, by the target's permissions alone (the owner's rule of 2026-12-10). **Applied in
 the spec:** R-HELM-012.
 
+*Changed on 2027-01-02 ([Q-HELM-15280](#q-helm-15280--the-provenance-file-of-a-held-chart-the-index-dropped-is-asked-for-at-its-recorded-address-and-a-copy-without-it-says-so)):* the 404 of a version the index no longer lists
+says nothing of a signature; such a version is copied with the note `helm_provenance_unknown`.
+
 ### Q-HELM-42 · A version's README and values are read once and kept with its row
 
 Status: **Decided by the development agent on 2026-12-15** (package LO-49, [oci-image-facts.md](../../security/oci-image-facts.md)
@@ -2014,6 +2035,33 @@ that names another digest is not remembered, since a renewed index may announce 
 ([Q-REPO-744](../repositories-and-proxy.md#q-repo-744--a-replica-remembers-for-five-minutes-that-it-refused-a-file)). **Applied in the
 spec:** R-HELM-013, R-HELM-023, H-3300, R-REPO-041, R-CUR-034. Tests: `TestR_HELM_013_RequireHoldsAProvenanceFile` and
 `TestR_HELM_013_RequireHoldsAProvenanceFileToTheStoredArchive` of `internal/formats/helm`, `helmremote`.
+
+### Q-HELM-15280 · The provenance file of a held chart the index dropped is asked for at its recorded address, and a copy without it says so
+
+Status: **Decided by the development agent on 2027-01-02** (package SRF-PROVWITHDRAWN-1) — selected from the options below; it stands until
+the owner objects. **Built:** `droppedFile` of [remote.go](../../../internal/formats/helm/remote.go), `heldArchive` of
+[remote_fill.go](../../../internal/formats/helm/remote_fill.go), `sayUnknownProvenance` of [copy.go](../../../internal/formats/helm/copy.go).
+
+Context: a remote stores a `.prov` only when a client asked for it, and it keeps the archive of a version its upstream's index leaves out.
+Such an index names no address for the `.prov` any more, but the one it named before is still recorded: a fill removes no row of the URL map.
+An upstream's 404 for a listed version says that the chart is unsigned; for a version its index dropped it says nothing of a signature.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A dropped chart without a `.prov` is not copied | Nothing arrives unsigned | The copy that rescues a dropped chart never works |
+| (b) It is copied, and the copy says that the signature is not known; the `.prov` is not asked for | Small | A signature the upstream still has is lost, and `helm pull --verify` of a version the remote lists fails |
+| (c) The `.prov` is asked for at the recorded address while the remote holds the archive; a copy that got none is made and says so (chosen) | The signature arrives wherever it exists; "not known" is said only where nobody can know | One request per held, dropped chart and 1800 s; a dropped chart is refused where the file is not asked or not answered, as a listed one |
+| (d) As (c), with a confirmation in the request | The caller decides each time | A field and a dialog step for a rare case, and who may copy may upload the bare archive anyway |
+
+**Choice:** (c). The request passes every check a listed chart's passes; what it drops is "the index names it now", which held nothing for a
+file the index announces no digest for. The file is held to the stored archive instead. A failed fetch still refuses
+([Q-HELM-41](#q-helm-41--a-copy-out-of-a-remote-fetches-the-provenance-file-first-and-refuses-the-version-when-it-cannot-learn-whether-one-exists));
+the note stands only after the upstream's 404 or without an address, where no later copy learns more. A target with
+`signatures.onlyVerified` serves a chart without a provenance file under no option.
+
+**Revisit when:** charts are refused at remotes that are offline for good. **Applied in the spec:** R-HELM-012, R-HELM-013, Q-HELM-41,
+R-REPO-043, R-REPO-029, R-STOR-019. Tests: `TestR_HELM_013_TheProvenanceFileOfAHeldArchiveIsAskedAfterTheIndexDroppedIt`,
+`TestR_HELM_012_ACopyOfAChartItsUpstreamDroppedSaysThatItsSignatureIsNotKnown`, `helmremote`, the render `copy-helm-provenance`.
 
 ## What this does not cover
 

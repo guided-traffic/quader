@@ -417,6 +417,7 @@ export function copyNotes(): Record<Exclude<CopyNoteCode, 'shadows_remote'>, str
     go_copied_unverified: $localize`:@@copy.note.go-unverified:No checksum database has verified it, so virtual repositories with this target treat its module as private (GONOSUMDB). To change that, download the version with the go command through a remote whose checksum database holds it, then copy it from there.`,
     go_copied_unverified_not_owner: $localize`:@@copy.note.go-unverified-not-owner:No checksum database has verified it here, so virtual repositories with this target treat its module as private (GONOSUMDB). An owner of the module in the target, or someone who manages the target, can change that by copying the version again from this source.`,
     conan_metadata_missing: $localize`:@@copy.note.conan-metadata:The copy may lack files below metadata/ (build logs, software bills of materials): the source could not read them all from its upstream. The package itself is whole. Copy the version again later to add them.`,
+    helm_provenance_unknown: $localize`:@@copy.note.helm-provenance-unknown:The source's upstream no longer lists this version, and its provenance file could not be had there. Whether the chart was signed is not known; the copy has none from the source. If you hold the provenance file, upload it to the target.`,
   };
 }
 

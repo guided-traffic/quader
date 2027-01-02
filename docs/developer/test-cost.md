@@ -16256,3 +16256,16 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `valkey` | one more take in the test of a flush of 1,000 ended downloads | one round trip | one set member | none measurable |
 
 With 25 formats the same: no format is in it.
+
+## 1104. What a chart its upstream no longer lists adds (SRF-PROVWITHDRAWN-1, 2027-01-02)
+
+Measured on the first development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/helm` | two tests ([withdrawn_test.go](../../internal/formats/helm/withdrawn_test.go)): what the remote's gate asks for after a refresh left a held chart out, and the note of its copy | 0.01 s together | an index of three entries, archives of a few hundred bytes | none measurable |
+| Web unit, `copy-model.spec.ts` | one assertion more: the sentence of the note | none measurable | none | none measurable |
+| Integration, `helmremote` | one subtest on the installation the test has: two charts the index dropped are copied, one with its provenance file, one with the note, and one is refused offline | 2.0 s on a loaded host | two charts of about 260 bytes, four requests more at the stub | its own area's shard, 2.0 s |
+| Render, `copy-helm-provenance` | the note in the dry run's report and in the copy's | part of its leg of `ui-layout` | none | one screen of the renders |
+
+With 25 formats the same: it is one format's capability.

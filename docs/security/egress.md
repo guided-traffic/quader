@@ -326,7 +326,8 @@ The engine builds the upstream URL of a fetch from three sources, and each passe
 `request`) before a request is sent: the repository's URL and the canonical path; the URL map (`remote_url_map`), which names the URL a document
 recorded for a path of its own package, for an artifact and for a metadata path alike (R-REPO-043); and, for a format whose addressing follows a
 discovery document, the addresses that document names (the format's adapter reads them from the parsed document the engine hands it,
-Q-ARCH-268). No client path chooses a host. A discovery document is a cache entry like any other: a caller who may not fill the cache never causes
+Q-ARCH-268). No client path chooses a host. A Helm remote asks the recorded address of a provenance file after the index dropped its
+version, while it holds the version's archive; `Client.Allowed` decides by the settings of that moment (Q-HELM-15280). A discovery document is a cache entry like any other: a caller who may not fill the cache never causes
 its fetch, and a probe of the shadowing check resolves it as the system, so a first publish can cause one request to the upstream's discovery
 document and store it. The probe and the fetches of a copy that runs as a job leave from the `worker`, under the same rules and the same
 upstream clients ([Q-ARCH-26810](../spec/architecture.md#q-arch-26810--a-workers-jobs-ask-the-one-format-host-the-worker-has)); none leaves from `api`, which hands

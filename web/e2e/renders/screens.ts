@@ -136,7 +136,7 @@ import { assistantSavesIssuer, assistantSavesServiceAccount } from './assistant-
 import { badgeHead, clientHead, formsHead, headLoading, longReadmeHead, longestName, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { abandonedSuggestion, deprecatedCollection, deprecatedHit, deprecatedNpm, deprecationActs, deprecationRefused } from './deprecations';
 import { yankActs, yankRefused, yankedNpm, yankedVersions } from './yanks';
-import { commitTagCopy, fileMove, folderCopy, goUnverifiedCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
+import { commitTagCopy, fileMove, folderCopy, goUnverifiedCopy, helmProvenanceCopy, imageCopy, notDescribedCopy, pypiStaleCopy, versionCopy } from './copies';
 import { adminTrash, deletionFiles, imageTrash, modelTrash, repositoryTrash } from './trash';
 import { pypiProject, pypiRepos } from './pypi';
 import { rpmFinding, rpmKeysAndIndex, rpmLongList, rpmPackage, rpmRemoteForm, rpmRemoteIndex, rpmRemoteSetup, rpmRemoteTest, rpmRemoteTree, rpmRemoteUnchecked, rpmRepos, rpmScripts, rpmScriptStates, rpmSetupFolder, rpmUpload, rpmVirtualForm, rpmVirtualIndex } from './rpm';
@@ -7947,6 +7947,9 @@ export const screens: readonly Screen[] = [
   { id: 'copy-go-unverified', path: `${P}/repositories/${goRepos.cache}/files/${goPrefix}`, kinds: ['power'], walk: goUnverifiedCopy, de: true, expected: [
     { match: /^GET \/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/children\?.* answered 404$/, why: 'the target the dialog opens on does not hold the folder yet, which it offers to create' },
   ] },
+  // A chart copied out of the Helm remote whose upstream no longer lists it, without a provenance file (formats/helm.md Q-HELM-15280,
+  // copies.ts): the note under its line in the dry run's report and in the copy's, at every width, in both schemes.
+  { id: 'copy-helm-provenance', path: ver(P, helmChart, helmChart.version), kinds: ['power'], walk: helmProvenanceCopy, de: true },
   // The trash can (R-UI-014, Q-UI-2076, trash.ts): a repository's with a folder and a taken path, a row's details and the restore that
   // meets the taken path; the images' with an image named by its tag and its checksums; the admin area's with Empty trash can.
   {

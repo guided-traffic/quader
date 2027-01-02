@@ -417,9 +417,11 @@ func (remoteAdapter) Rewrite(_ context.Context, _ formats.RemoteContext, _ forma
 // BeforeArtifact is the road every archive and provenance file of a remote takes (R-HELM-013): a file the remote holds is served as it
 // is stored, with the digest of its item and no request to the upstream; for any other the index is read through the engine (fresh,
 // revalidated or fetched, which records the file's address), and the entry's digest is the one an archive's fill is held to. A version
-// the index does not list is 404, its archive and its `.prov`; an entry without a digest announces none (H-3300), nor does a `.prov`,
-// which names the archive's digest itself and is held to it under the checksum policy require (heldProvenance); with that policy the
-// `.prov` of an entry without a digest is refused before it is asked for, as its archive is. The cache view never contacts the upstream and announces nothing.
+// the index does not list is 404, its archive and its `.prov`; but while the remote holds the archive, its `.prov` is asked for at the
+// address the index last named, which the URL map keeps (Q-HELM-15280). An entry without a digest announces none (H-3300), nor does a
+// `.prov`, which names the archive's digest itself and is held to it under the checksum policy require (heldProvenance); with that policy
+// the `.prov` of an entry without a digest is refused before it is asked for, as its archive is. The cache view never contacts the
+// upstream and announces nothing.
 func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *formats.Request, p formats.Path) (formats.Digests, error) {
 	a, prov, ok := remoteFile(p.Path)
 	if !ok || rq.CacheView {
@@ -435,7 +437,7 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 	case err != nil:
 		return formats.Digests{}, err
 	case !found:
-		return formats.Digests{}, notFound(pathBase(p.Path))
+		return formats.Digests{}, droppedFile(ctx, h, rq, a, prov, p)
 	case prov && !e.HasDigest && requiresDigest(formats.RemoteContext{Repo: rq.Repo}):
 		return formats.Digests{}, errs.E(errs.UpstreamFailed, errs.CodeUpstreamDigestMissing, "The checksum policy of the remote requires a "+
 			"SHA-256 the upstream announces, and its index names none for the chart, so Quader did not ask for the file.")
@@ -443,6 +445,21 @@ func (remoteAdapter) BeforeArtifact(ctx context.Context, h formats.Host, rq *for
 		return formats.Digests{}, nil
 	}
 	return formats.Digests{SHA256: e.SHA256[:]}, nil
+}
+
+// droppedFile decides a file of a version the index does not list: nil for the provenance file of an archive the remote holds, which the
+// engine then asks for at its recorded address, else the 404.
+func droppedFile(ctx context.Context, h formats.Host, rq *formats.Request, a archive, prov bool, p formats.Path) error {
+	if prov {
+		st, err := hostPort(h)
+		if err != nil {
+			return err
+		}
+		if _, held, err := heldArchive(ctx, st, rq.RepoRef().ID, a); err != nil || held {
+			return err
+		}
+	}
+	return notFound(pathBase(p.Path))
 }
 
 // listedEntry reads the index through the engine and the row of the archive's version; found is false for a version the index does not

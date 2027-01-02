@@ -297,7 +297,10 @@ the one that was asked about; a file replaced in between is `source_gone`.
 A copy out of a remote may ask its upstream before the transaction: a file the source's format names as missing from a version (a Helm
 chart's `.prov`) is fetched through the remote as a GET of the caller, after its `read` on the path, through the populate check, the
 delivery rules and the remote's limits, as a client's read of it; a failure other than the upstream's 404 refuses the version, so a
-signature is never dropped unseen (Q-STOR-808, Q-HELM-41). A file the version is whole without, one below a Conan revision's `metadata/`,
+signature is never dropped unseen (Q-STOR-808, Q-HELM-41). A Helm chart its upstream no longer lists is asked for at the address the
+index last named; where that answers 404 or none is recorded, the copy is made and says that the signature is not known
+([Q-HELM-15280](../spec/formats/helm.md#q-helm-15280--the-provenance-file-of-a-held-chart-the-index-dropped-is-asked-for-at-its-recorded-address-and-a-copy-without-it-says-so)).
+A target with `signatures.onlyVerified` does not serve it. A file the version is whole without, one below a Conan revision's `metadata/`,
 refuses nothing: the copy's result says that one is missing (Q-CONAN-10500). A needed file that was fetched and could
 not be stored refuses the version as well (Q-STOR-21870). The
 refusal says why, in the request's answer and in the job's stored result, and names neither the upstream's address nor its headers or words,

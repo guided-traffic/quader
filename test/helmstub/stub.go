@@ -63,6 +63,8 @@ type Chart struct {
 	NoDigest bool
 	// Tampered serves bytes that differ from Body in their last byte, while the index states Body's digest.
 	Tampered bool
+	// Unlisted serves the version's files and leaves it out of the index, as an upstream that prunes its index and keeps its files.
+	Unlisted bool
 	// Throttled answers the archive 429 Too Many Requests with Retry-After, as an upstream over its rate limit.
 	Throttled bool
 }
@@ -267,6 +269,9 @@ func Index(dirName, port string, charts []Chart) []byte {
 	b.WriteString("apiVersion: v1\nentries:\n")
 	prev := ""
 	for _, c := range charts {
+		if c.Unlisted {
+			continue
+		}
 		if c.Name != prev {
 			b.WriteString("  " + c.Name + ":\n")
 			prev = c.Name

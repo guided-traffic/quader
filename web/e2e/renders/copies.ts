@@ -2,6 +2,7 @@ import { Page, expect } from '@playwright/test';
 import { Schema, amend, answer } from './answer';
 import { cachedNpm } from './cached';
 import { goPrefix, goRepos } from './go';
+import { helmChart, helmRepos } from './helm';
 import { pypiProject, pypiRepos } from './pypi';
 import { cachedSources, mainProject, otherProject, remoteSource } from './seed';
 
@@ -278,5 +279,71 @@ export async function* goUnverifiedCopy(page: Page): AsyncGenerator<string> {
   await expect(dialog(page).locator('[data-testid="copy-note"]')).toHaveCount(2);
   yield 'report';
   await page.keyboard.press('Escape');
+  await page.unroute(copy);
+}
+
+/**
+ * A chart version copied out of the Helm remote whose upstream no longer lists it, without a provenance file (formats/helm.md
+ * Q-HELM-15280), as a power user meets it: the version's Copy to… into the payments team's local repository, the dry run's note under the
+ * version, and the report of the copy, which stays open to say it again. The seed's remote reads an index that lists every chart, so the
+ * version is read as one the remote alone holds and both answers are given in the browser: no copy runs, the seed stays as the other
+ * screens expect it.
+ */
+export async function* helmProvenanceCopy(page: Page): AsyncGenerator<string> {
+  const { name, version } = helmChart;
+  const source = `${mainProject}/${helmRepos.cache}`;
+  const detail = `**/api/v1/packages/*/versions/${version}`;
+  await page.route(detail, (r) =>
+    amend<'PackageVersion'>(r, (b) => ({
+      ...b,
+      repositories: b.repositories.slice(0, 1).map((h) => ({ ...h, key: source, class: 'remote' as const, arrivedBy: 'fetch' as const })),
+    })),
+  );
+  const copy = `**/api/v1/projects/*/repositories/${helmRepos.cache}/packages/${name}/versions/${version}/copy`;
+  await page.route(copy, (r) =>
+    r.request().method() !== 'POST'
+      ? r.fallback()
+      : answer<'CopyResult'>(r, {
+          files: 1,
+          folders: 0,
+          unchanged: 0,
+          bytes: 1_204,
+          messages: [],
+          versions: [
+            {
+              package: name,
+              version,
+              targetPackage: name,
+              targetVersion: version,
+              outcome: 'done',
+              files: 1,
+              notes: [
+                {
+                  code: 'helm_provenance_unknown',
+                  text:
+                    `The upstream of ${source} no longer lists ${name} ${version}, and ${source} got no provenance file of it: whether the ` +
+                    'chart was signed is not known.',
+                },
+              ],
+            },
+          ],
+          unreadable: 0,
+        }),
+  );
+  await page.reload();
+  const acts = page.locator('main [data-testid="version-acts"]');
+  await expect(acts).toBeVisible();
+  await acts.click();
+  await page.locator('.cdk-overlay-container [data-testid="version-copy"]').click();
+  await dialogReady(page);
+  await dialog(page).locator('#copy-target').selectOption(`${otherProject}/${helmRepos.local}`);
+  await dryRun(page);
+  await expect(dialog(page).locator('[data-testid="copy-note"]')).toHaveCount(1);
+  yield 'dry-run';
+  await dialog(page).locator('[data-testid="copy-run"]').click();
+  await expect(dialog(page).locator('[data-testid="copy-note"]')).toHaveCount(1);
+  yield 'report';
+  await page.keyboard.press('Escape');
+  await page.unroute(detail);
   await page.unroute(copy);
 }

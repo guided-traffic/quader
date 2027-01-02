@@ -39070,7 +39070,9 @@ components:
         virtual repository that contains the target answers checksum lookups of its module as for a private module (formats/go.md
         R-GO-009). `go_copied_unverified_not_owner`: the same, and the source holds the verification: an owner of the module in the target,
         or who manages the target, brings it by copying the version again (Q-GO-23372). `conan_metadata_missing`: the version came out of a remote whose upstream has files below `metadata/` that the copy lacks,
-        or whose list of them could not be read; its recipe and its binaries are whole (formats/conan.md Q-CONAN-10500). `shadows_remote`: the
+        or whose list of them could not be read; its recipe and its binaries are whole (formats/conan.md Q-CONAN-10500). `helm_provenance_unknown`: the
+        version came out of a remote whose upstream no longer lists it and that got no provenance file of it, from the address the index
+        last named or because none is recorded, so whether the chart was signed is not known (formats/helm.md Q-HELM-15280). `shadows_remote`: the
         package's first version in the target stands in front of the one a remote repository serves, and the caller manages the target
         (repositories-and-proxy.md Q-REPO-219780); `inFront` says where. The list is closed: `TestR_STOR_019_EveryNoteOfACopierIsInTheAPIsList` holds the copiers to it, and the copy dialog
         has a sentence for each (`copyNotes` of copy-model.ts).
@@ -39078,6 +39080,7 @@ components:
             - go_copied_unverified
             - go_copied_unverified_not_owner
             - conan_metadata_missing
+            - helm_provenance_unknown
             - shadows_remote
     # >>> M8-P2 trash can
     TrashOperationList:

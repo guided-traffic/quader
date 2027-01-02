@@ -45728,6 +45728,15 @@
         <target>Der Kopie fehlen eventuell Dateien unter metadata/ (Build-Protokolle, Stücklisten): Die Quelle konnte nicht alle von ihrem Upstream lesen. Das Paket selbst ist vollständig. Kopieren Sie die Version später erneut, um sie zu ergänzen.</target>
       </segment>
     </unit>
+    <unit id="copy.note.helm-provenance-unknown">
+      <notes>
+        <note category="location">src/app/features/repositories/content/copy-model.ts:420</note>
+      </notes>
+      <segment>
+        <source>The source&apos;s upstream no longer lists this version, and its provenance file could not be had there. Whether the chart was signed is not known; the copy has none from the source. If you hold the provenance file, upload it to the target.</source>
+        <target>Der Upstream der Quelle führt diese Version nicht mehr, und ihre Provenienzdatei war dort nicht zu bekommen. Ob das Chart signiert war, ist nicht bekannt; die Kopie hat keine aus der Quelle. Wenn Sie die Provenienzdatei haben, laden Sie sie im Ziel hoch.</target>
+      </segment>
+    </unit>
     <unit id="cran.upload.title">
       <notes>
         <note category="location">src/app/features/repositories/content/cran-upload-dialog.ts:55,56</note>

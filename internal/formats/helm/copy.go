@@ -19,7 +19,8 @@ var (
 
 // CopyFetches implements formats.CopyFetcher (R-HELM-012, Q-HELM-41): a remote caches a chart's provenance file only when a client
 // asked for it, so a copied version whose archive the remote holds without its `.prov` has the `.prov` fetched through the remote first.
-// The upstream's 404 says the chart is unsigned, and it is copied without one.
+// The upstream's 404 says that a version its index lists is unsigned, and it is copied without one; of a version the index dropped it says
+// nothing of a signature, and the copy says so (sayUnknownProvenance).
 func (*Format) CopyFetches(_ context.Context, _ formats.DataPorts, _ formats.RepoRef, paths []string) ([]formats.CopyFetch, error) {
 	held := make(map[string]bool, len(paths))
 	for _, p := range paths {
@@ -53,7 +54,8 @@ func (*Format) CopyFetchFailed(path string) error {
 //     copied from the source's row (the platform's deprecation included), and package.published with the source repository.
 //
 // A version whose archive its remote did not read as an upload reads it is refused before a row of the target is written
-// (checkCopiedChart, Q-HELM-901).
+// (checkCopiedChart, Q-HELM-901). One its remote's upstream no longer lists, which brought no provenance file, is taken with a note
+// (sayUnknownProvenance, Q-HELM-15280).
 //
 // The provenance file the copy brings is held to the archive as an upload's is, whatever class the source has (checkCopiedProv,
 // Q-HELM-900). It signs the archive's bytes and file name, which the copy keeps, so it verifies in the target as in the source. A version the target holds with the same archive is the same copy again: it takes a provenance file it lacked, and refuses another
@@ -74,6 +76,9 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		return err
 	}
 	if err := checkCopiedProv(ctx, st, e, lead, prov); err != nil {
+		return err
+	}
+	if err := sayUnknownProvenance(ctx, tx, st, e, prov); err != nil {
 		return err
 	}
 	name, ver := e.TargetPackage, e.TargetVersion
@@ -153,6 +158,25 @@ func checkCopiedProv(ctx context.Context, st Store, e formats.CopyEvent, lead, p
 	if why := foreignProvenance(pf, e.TargetPackage, e.SourceVersion.DisplayVersion, sum32(lead.SHA256)); why != "" {
 		return untrusted.UploadRefusedBecause(file, why)
 	}
+	return nil
+}
+
+// noteProvenanceUnknown: the version came out of a remote whose upstream no longer lists it, without a provenance file.
+const noteProvenanceUnknown = "helm_provenance_unknown"
+
+// sayUnknownProvenance says of a version copied out of a remote without a provenance file that its signature is not known, where the
+// upstream's index no longer lists it (Q-HELM-15280): of a listed one the upstream's 404 says that it is unsigned.
+func sayUnknownProvenance(ctx context.Context, tx formats.Tx, st Store, e formats.CopyEvent, prov *formats.CopiedItem) error {
+	if e.Source.Class != formats.Remote || prov != nil {
+		return nil
+	}
+	entry, found, err := st.RemoteEntry(ctx, tx, e.Source.ID, e.Package, e.Version)
+	if err != nil || found && entry.Display == e.SourceVersion.DisplayVersion {
+		return err
+	}
+	remote := e.Source.Name.String()
+	e.Say(formats.CopyNote{Code: noteProvenanceUnknown, Text: "The upstream of " + remote + " no longer lists " + e.Package + " " +
+		e.SourceVersion.DisplayVersion + ", and " + remote + " got no provenance file of it: whether the chart was signed is not known."})
 	return nil
 }
 

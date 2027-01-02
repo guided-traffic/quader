@@ -34,8 +34,8 @@ func digest(b []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// Integration, area helmremote: one installation, five remotes over the stub (one whose upstream index is above 128 MiB, one with an
-// account, one a mirror, one a member of a virtual repository beside a local), eleven chart versions of about 300 bytes on three hosts
+// Integration, area helmremote: one installation, ten remotes over the stub (one whose upstream index is above 128 MiB, one with an
+// account, one a mirror, one a member of a virtual repository beside a local), 22 chart versions of about 300 bytes on three hosts
 // (R-HELM-013 to R-HELM-016). The stub's counts show the index asked once per freshness period, an archive once and the account sent to
 // the index host alone; the rows show a refresh writing what changed, the shadowing check's fill, the mirror's archives and the purge
 // leaving nothing.
@@ -81,7 +81,8 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 	signed := helmstub.Chart{Name: "signed", Version: "0.1.0", Body: chart(t, "signed", "0.1.0", "m")}
 	signed.Prov = provenance(t, signed)
 	unsigned := helmstub.Chart{Name: "unsigned", Version: "0.1.0", Body: chart(t, "unsigned", "0.1.0", "n")}
-	e.stub.SetCharts("signed", signed, unsigned)
+	dropped := droppedCharts(t)
+	e.stub.SetCharts("signed", signed, unsigned, dropped.kept, dropped.gone)
 	e.repo("helm-signed", "signed")
 	e.st.Repository("helm-release", "local", "helm", "")
 	// R-CUR-008, Q-CUR-296: a remote the catalogue browses before any client read its index.
@@ -426,6 +427,11 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		}
 	})
 
+	t.Run("R-HELM-012 a held chart the index dropped is copied with its provenance file, or says that its signature is not known", func(t *testing.T) {
+		e := e.at(t)
+		copiesDroppedCharts(t, e, dropped, signed, unsigned)
+	})
+
 	t.Run("R-REPO-041 under require a provenance file is held to the digest the index announces for its archive", func(t *testing.T) {
 		e := e.at(t)
 		requireHoldsProvenance(t, e, require)
@@ -454,6 +460,80 @@ func TestR_HELM_013_ARemoteServesAnUpstreamIndex(t *testing.T) {
 		e := e.at(t)
 		purgeAndRefetch(t, e)
 	})
+}
+
+// dropped are two charts of a remote whose upstream leaves them out of its index after the remote fetched their archives: it keeps the
+// files of one and removes those of the other.
+type dropped struct{ kept, gone helmstub.Chart }
+
+func droppedCharts(t *testing.T) dropped {
+	t.Helper()
+	d := dropped{
+		kept: helmstub.Chart{Name: "pruned", Version: "0.1.0", Body: chart(t, "pruned", "0.1.0", "v")},
+		gone: helmstub.Chart{Name: "removed", Version: "0.1.0", Body: chart(t, "removed", "0.1.0", "w")},
+	}
+	d.kept.Prov = provenance(t, d.kept)
+	return d
+}
+
+// copiesDroppedCharts copies both charts out of helm-signed once its index, which lists the charts of listed alone, no longer names them
+// (Q-HELM-15280): the one whose files the upstream keeps is refused while the remote is offline and then copied with its provenance file,
+// which the upstream is asked for once; the other is copied alone, with the note that its signature is not known, in the dry run as in the
+// copy, and the upstream is asked once too.
+func copiesDroppedCharts(t *testing.T, e *tenv, d dropped, listed ...helmstub.Chart) {
+	t.Helper()
+	copyOut := func(c helmstub.Chart, dry bool) testenv.Answer {
+		t.Helper()
+		a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/helm-signed/packages/"+c.Name+"/versions/"+c.Version+
+			"/copy", e.admin, map[string]any{"target": project + "/helm-release", "dryRun": dry})
+		if a.Status != http.StatusOK {
+			t.Fatalf("the copy of %s: %d %s", c.Name, a.Status, a.Body)
+		}
+		return a
+	}
+	holds := func(what string, a testenv.Answer, parts ...string) {
+		t.Helper()
+		for _, p := range parts {
+			if !bytes.Contains(a.Body, []byte(p)) {
+				t.Errorf("%s: %s, want %s", what, a.Body, p)
+			}
+		}
+	}
+	for _, c := range []helmstub.Chart{d.kept, d.gone} {
+		if a := e.get("helm-signed", helm.ArchivePath(c.Name, c.Version)); a.Status != http.StatusOK {
+			t.Fatalf("%s: %d %.200s", c.Name, a.Status, a.Body)
+		}
+	}
+	kept := d.kept
+	kept.Unlisted = true
+	e.stub.SetCharts("signed", append(slices.Clone(listed), kept)...)
+	e.expire("helm-signed")
+	index(t, e.get("helm-signed", "index.yaml"))
+	if n := e.count("helm_remote_entries", "helm-signed"); n != int64(len(listed)) {
+		t.Fatalf("%d rows of the upstream's entries after the refresh, want %d", n, len(listed))
+	}
+
+	e.availability("helm-signed", "offline")
+	holds("the copy out of the offline remote", copyOut(d.kept, false), `"helm_provenance_unavailable"`, `"not_cached_offline"`)
+	e.availability("helm-signed", "online")
+	holds("the copy of the chart whose files the upstream keeps", copyOut(d.kept, false), `"files":2`)
+	prov := helm.ArchivePath(d.kept.Name, d.kept.Version) + ".prov"
+	if a := e.get("helm-release", prov); a.Status != http.StatusOK || !bytes.Equal(a.Body, d.kept.Prov) {
+		t.Errorf("the target's .prov: %d %q", a.Status, a.Body)
+	}
+	second := copyOut(d.kept, false)
+	holds("the second copy", second, `"unchanged":2`)
+	if bytes.Contains(second.Body, []byte("helm_provenance_unknown")) {
+		t.Errorf("a chart copied with its .prov says that its signature is not known: %s", second.Body)
+	}
+	for _, dry := range []bool{true, false} {
+		holds("the copy of the chart whose files are gone", copyOut(d.gone, dry), `"files":1`, `"helm_provenance_unknown"`)
+	}
+	for _, c := range []helmstub.Chart{d.kept, d.gone} {
+		if n := e.requests(helmstub.KindProv, "/signed/"+c.File()+".prov"); n != 1 {
+			t.Errorf("the stub was asked for the .prov of %s %d times, want once", c.Name, n)
+		}
+	}
 }
 
 // required are the charts of a remote with integrity.checksumPolicy require: one signed, one not, one whose provenance file names another

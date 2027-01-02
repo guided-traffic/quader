@@ -96,6 +96,7 @@ describe('A report that takes nothing (R-UI-013)', () => {
     expect(copyNotes().go_copied_unverified).toContain('treat its module as private (GONOSUMDB). To change that, download the version');
     expect(copyNotes().go_copied_unverified_not_owner).toContain('An owner of the module in the target, or someone who manages the target, can change that by copying the version again');
     expect(copyNotes().conan_metadata_missing).toContain('The package itself is whole.');
+    expect(copyNotes().helm_provenance_unknown).toContain('Whether the chart was signed is not known; the copy has none from the source.');
     const r = reportOf(copyResult({ versions: [noted] }));
     expect([r.leftOut, r.refused.length, refusedAll(r, false)]).toEqual([0, 0, false]);
     expect(outcomeOf(noted)).toBe('done');

@@ -4622,7 +4622,8 @@ Outcome classification:
   format registers, R-REPO-003), n is gone from R. What R holds of n stays served; a request for
   anything of n that R does not hold MUST answer 404 without an upstream request, and R asks its
   upstream for nothing of n but the package document (R-REPO-025, gone packages). A 2xx for the
-  package document clears the mark.
+  package document clears the mark. Helm has no package document: what its remote asks of a version the index dropped is
+  [formats/helm.md](formats/helm.md) R-HELM-013's.
 ```mermaid
 flowchart LR
   Q["request for n"] --> S{"stored?"}
@@ -6087,7 +6088,8 @@ Priority: **MVP** · Covers: quader-only
   project page) or the repository's one document (Helm's `index.yaml`). Its URL map row is then the only address: when the map holds none,
   the engine fills that document first, under the document's own period, negative cache and flight, and reads the map again; still none
   answers `404` without an upstream request. The address the format derives from `url` is never asked for such a path, so its row is
-  kept even where it equals that address.
+  kept even where it equals that address. A later document that leaves the path out removes no row: whether the path is still asked is the
+  format's gate (`BeforeArtifact`; Helm asks the `.prov` of an archive it holds, [formats/helm.md](formats/helm.md) Q-HELM-15280).
   Built (packages PY-P1, HELM-P1): `documentFirst` of [engine.go](../../internal/proxy/engine.go) fills the document `NamingDocument`
   names before a client's fetch, a lost item's refill and a mirror pass's fill; `buildRequest` of [fetch.go](../../internal/proxy/fetch.go)
   refuses such a path without a row before the format derives a request; `recordsRow` of [metadata.go](../../internal/proxy/metadata.go)

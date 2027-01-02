@@ -126,19 +126,24 @@ func archiveSum(ctx context.Context, rc formats.RemoteContext, a archive) (sum [
 	if err != nil {
 		return sum, false, err
 	}
-	repo, ver := rc.Repo.NumericID(), canonical(a.version)
-	held, found, err := st.Version(ctx, nil, repo, a.name, ver)
-	if err != nil {
-		return sum, false, err
+	repo := rc.Repo.NumericID()
+	if held, found, err := heldArchive(ctx, st, repo, a); err != nil || found {
+		return held.SHA256, found, err
 	}
-	if found && held.State == rows.StateLive && held.Display == a.version {
-		return held.SHA256, true, nil
-	}
-	e, found, err := st.RemoteEntry(ctx, nil, repo, a.name, ver)
+	e, found, err := st.RemoteEntry(ctx, nil, repo, a.name, canonical(a.version))
 	if err != nil || !found || e.Display != a.version || !e.HasDigest {
 		return sum, false, err
 	}
 	return e.SHA256, true, nil
+}
+
+// heldArchive is the version row of an archive the remote repo holds live under the path's spelling; found is false for none.
+func heldArchive(ctx context.Context, st Store, repo int64, a archive) (held rows.Version, found bool, err error) {
+	held, found, err = st.Version(ctx, nil, repo, a.name, canonical(a.version))
+	if err != nil || !found || held.State != rows.StateLive || held.Display != a.version {
+		return rows.Version{}, false, err
+	}
+	return held, true, nil
 }
 
 // provenanceNotHeld is the refusal of a provenance file the policy require does not store.

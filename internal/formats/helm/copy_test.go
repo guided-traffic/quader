@@ -34,6 +34,13 @@ func copyPair(t *testing.T) (src, dst *formattest.Host) {
 // transaction for the copy's caller.
 func copyChart(t *testing.T, src, dst *formattest.Host, name, ver string) error {
 	t.Helper()
+	_, err := copyChartSaying(t, src, dst, name, ver)
+	return err
+}
+
+// copyChartSaying is copyChart with what the copier says of the version.
+func copyChartSaying(t *testing.T, src, dst *formattest.Host, name, ver string) (said []formats.CopyNote, err error) {
+	t.Helper()
 	ctx := context.Background()
 	sp, sv, ok := src.VersionRows(name, ver)
 	if !ok {
@@ -41,7 +48,7 @@ func copyChart(t *testing.T, src, dst *formattest.Host, name, ver string) error 
 	}
 	ev := formats.CopyEvent{
 		Source: src.Ref(), Target: dst.Ref(), Package: name, Version: ver, TargetPackage: name, TargetVersion: ver,
-		SourcePackage: sp, SourceVersion: sv, Actor: "alice", Data: dst.FormatData(ID),
+		SourcePackage: sp, SourceVersion: sv, Actor: "alice", Data: dst.FormatData(ID), Note: func(n formats.CopyNote) { said = append(said, n) },
 	}
 	archive := ArchivePath(name, sv.DisplayVersion)
 	for _, p := range []string{archive, archive + suffixProvenance} {
@@ -80,10 +87,11 @@ func copyChart(t *testing.T, src, dst *formattest.Host, name, ver string) error 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return dst.WriteCopy(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
+	err = dst.WriteCopy(ctx, rq, func(tx formats.Tx, w formats.PackageWriter) error {
 		ev.Packages = w
 		return New().OnItemsCopied(ctx, tx, ev)
 	})
+	return said, err
 }
 
 // TestR_HELM_012_ACopyIsDecidedAsAnUploadOfTheSameArchive: a signed chart version copied into another repository is listed by its
