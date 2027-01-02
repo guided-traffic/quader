@@ -28,7 +28,7 @@ flowchart LR
 
 | Tool | Where the pin is | How it gets on the machine |
 |---|---|---|
-| Go | the `go` line of [go.mod](../../go.mod) | `brew install go`; must print the pinned version |
+| Go | the `go` line of [go.mod](../../go.mod) | `brew install go`; must print the pinned version. The `godebug` line below it keeps `SSL_CERT_FILE` of your shell from replacing macOS's trust store ([tls.md](tls.md#the-system-roots), [Q-REPO-680](../spec/repositories-and-proxy.md#q-repo-680--the-system-roots-are-the-platforms-own-trust-store)) |
 | Node.js and npm | [web/.nvmrc](../../web/.nvmrc) | `brew install node` when Homebrew's version is the pin, otherwise the pinned release; a linked `node@<n>` hides it (`brew unlink node@<n> && brew link --overwrite node`); `web/` uses `npm ci`, no pnpm (pnpm appears only as a client in the npm e2e image) |
 | kind, kubectl, Helm | `KIND_VERSION`, `KUBECTL_VERSION`, `HELM_VERSION` in [tools/versions.env](../../tools/versions.env) | `brew install kind kubernetes-cli helm` |
 | trivy | the tag of `TRIVY_IMAGE` in [tools/versions.env](../../tools/versions.env) | `brew install trivy` from Homebrew core, not a vendor's tap; optional, but `versions-check` compares it when it is on `PATH` |

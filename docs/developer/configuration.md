@@ -156,7 +156,8 @@ The `backup` section ([backup.go](../../internal/config/backup.go), [backup.md](
 `revocation_journal.*` (`enabled`, `ship_interval`, `replay_margin`), each with the default of R-BAK-011 and R-HA-054. `Backup.Validate` refuses the combinations R-BAK-011 names (the lease
 against the heartbeat and the finalize timeout, `migration_wait` against `stall_timeout`, the target prefix and endpoint, the credential and SSE modes), and `Config.validateBackupCoupling`
 refuses a target on the blob store's endpoint and bucket unless `allow_same_bucket` is set (R-BAK-002). The command `quader backup` loads the configuration as `CommandBackup`, which requires
-`backup.target.bucket`; a configuration error exits 2. The platform keys `recovery_window` and `object_versioning` of R-HA-023 are not in the section yet.
+`backup.target.bucket`; a configuration error exits 2. `recovery_window` (`0s`: undeclared) and `object_versioning` (`false`) state what the platform keeps (R-HA-023);
+`Config.validateRecoveryWindow` refuses a window above `storage.gc.grace_period` without `object_versioning` (R-HA-024).
 
 ## Bastion keys
 
@@ -362,7 +363,7 @@ proxy:
 npm:
   publish:
     max_tarball_size: 256MiB         # default; at least 1KiB and at most storage.upload.max_size (R-NPM-007)
-    max_unpacked_size: 2GiB          # default; at least 1KiB
+    max_unpacked_size: 2GiB          # default; at least 1KiB; a tarball with a file of 8 GiB or more is refused whatever the value (Q-ARCH-48930)
     max_tar_entries: 100000          # default; 1 to 10000000
     manifest_consistency: reject     # default; reject | warn
     retry_window: 10m                # default; 0s to 24h, 0s turns the acknowledged retry off

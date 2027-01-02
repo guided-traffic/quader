@@ -54,7 +54,7 @@ only writer is `Member` (Q-ARCH-252, [Q-AUTHZ-165](../spec/authorization.md)).
   (`tiers.filesRoute`, [Q-GENERIC-46](../spec/formats/generic.md#q-generic-46--a-remote-member-of-the-files-protocol-is-filled-by-its-formats-route)).
 - **The contract is frozen** ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): an addition to its
   exported surface is a decision block (`Q-`) of the specification or an ADR, a breaking change is an ADR, and
-  [testdata/contract.txt](../../internal/formats/testdata/contract.txt) is regenerated in the same change ([Changing the contract](#changing-the-contract)). `formats.ContractVersion` is 48; its comment in
+  [testdata/contract.txt](../../internal/formats/testdata/contract.txt) is regenerated in the same change ([Changing the contract](#changing-the-contract)). The comment of `ContractVersion` in
   [formats.go](../../internal/formats/formats.go) names each version with its ADR or its decision.
 - **A format keeps nothing parsed of its own.** What is worth keeping of a stored document from one request to the next goes through
   `Host.Readings()` with `formats.LoadReading`: the key is the document's digest, the weight the bytes the reading holds, the budget
@@ -1316,15 +1316,17 @@ Q-SIG-156): a future format whose clients check a registry's signature reads the
 
 ## Changing the contract
 
-The contract is frozen since the end of M3 (E3.3; version 1, and version 2 since the project model, ADR-156, [ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): it only grows.
-An addition is a decision block (`Q-`) of the specification or an ADR; a breaking change is an ADR (R-ARCH-025, Q-ARCH-256, Q-ARCH-280). Ordered steps for a new behaviour:
+The contract is frozen ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)): it only grows.
+An addition is a decision block (`Q-`) of the specification or an ADR; a breaking change is an ADR (R-ARCH-025, Q-ARCH-256, Q-ARCH-280).
 
 The additions of [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions)
 show the three kinds: `Host.Uploads()` and `Ingestor.Link` are services (the production host implements both over `internal/uploads` and
 the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host implements `Link` and takes an `UploadSessions` in `HostOptions.Uploads`),
-`Authenticator` and `Revalidator` are optional interfaces, and `catalog.Facts.RegistryRoot`, `DefaultCredentialHosts` (since version 4
-`UpstreamPresets`, [ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)),
+`Authenticator` and `Revalidator` are optional interfaces, and `catalog.Facts.RegistryRoot`, `UpstreamPresets`
+([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)),
 `Refusal.Base` and `SetupData.ImagePrefix` are facts that every layer reads.
+
+Ordered steps for a new behaviour:
 
 1. Ask first whether it is a service a format calls (a method of `Host`, `PackageWriter` or a store): adding one breaks no format. Do that, with the in-memory twin in
    [store.go](../../internal/formats/formattest/store.go) and the production implementation in `internal/formathost`, and stop.
@@ -1337,7 +1339,7 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
    (`TestR_ARCH_008_TheTablesOfOptionalInterfacesNameWhatCapabilitiesOfReads` fails otherwise).
 5. Add the kit check, or extend one, with a named defect in `testformat` that fails it.
 6. Raise `ContractVersion` only if the meaning of an existing method changed, a signature changed or a member left, and apply that to every format in the same change.
-7. Write the ADR, and regenerate the surface file in the same change: `go test ./internal/formats -run TestR_ARCH_025 -update-contract`. Until then
+7. Write the decision block, or the ADR of a breaking change, and regenerate the surface file in the same change: `go test ./internal/formats -run TestR_ARCH_025 -update-contract`. Until then
    `TestR_ARCH_025_TheFrozenContractChangesOnlyWithItsSurfaceFile` fails with one `-`/`+` line per changed member of
    [testdata/contract.txt](../../internal/formats/testdata/contract.txt); an exported function or value also needs its name on a spec page
    (`TestR_ARCH_008_EveryExportedFunctionAndValueOfTheContractIsNamedInTheSpec`).
@@ -1468,6 +1470,15 @@ and writes its row there.
    version also needs the version of a client's unit resolved, as the OCI data port's `DownloadVersions` does.
    It also declares `Descriptor.MaxDocumentBytes`, the largest document it reads (`Register` refuses a remote format without it): the engine
    stops a larger one while its bytes arrive, so `PrepareFill` needs no size check of its own (R-ARCH-028, R-REPO-040).
+   At its fill it handles every member of an upstream's document that can name another host, at any depth: an address left as it came
+   sends a client past the record, the scans and the gates.
+
+   | The client gets | What to do | Example |
+   |---|---|---|
+   | the document as Quader renders it | put the repository's own address in the member's place; fetch the file from a further host only where `remote.extraHosts` allows it | npm's `dist.tarball` ([R-NPM-025](../spec/formats/npm.md#r-npm-025--tarball-urls-and-tarball-fetching)), Conda's `base_url` of a shard index (R-CONDA-012) |
+   | the upstream's bytes unchanged | refuse the document before it is stored | Conda's classic index ([Q-CONDA-79](../spec/formats/conda.md#q-conda-79--a-remote-reads-a-changed-classic-index-to-its-end-before-it-stores-it), Q-CONDA-80), RPM's metadata ([Q-RPM-212](../spec/formats/rpm.md#q-rpm-212--a-repository-whose-metadata-send-its-clients-to-another-server-is-refused)), Alpine's `pkgname-spec` (Q-APK-84), an image's foreign layer (R-OCI-056) |
+
+   Name the members and their treatment on the format's spec page, and give each a case in a unit test. **Not held.**
    What `Prepared.Data` holds beyond a few names is charged with `workmem.Hold`: the fetch ends the charge. Kit check 24 asks for it, or for
    the reason in `Fixture.SmallData`.
    A format's own bound on what an upstream sends (bytes of a document, descriptors, entries, lines) is marked with `errs.WithBound`

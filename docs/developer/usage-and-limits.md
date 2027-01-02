@@ -86,7 +86,7 @@ Migrations: [00081_limits.sql](../../internal/meta/postgres/migrations/00081_lim
 the built-in rule set, ceilings, project maxima, settings, blocks, the change area `limits`),
 [00082_usage.sql](../../internal/meta/postgres/migrations/00082_usage.sql),
 [00085_limits_request_bursts.sql](../../internal/meta/postgres/migrations/00085_limits_request_bursts.sql) (the built-ins' request
-figures from the measurement of Q-LIM-59; `BuiltinProfiles` in `model.go` holds the same numbers),
+figures from the measurement of Q-LIM-59; those of today are in `BuiltinProfiles` of `model.go`),
 [00087_usage_via.sql](../../internal/meta/postgres/migrations/00087_usage_via.sql) (`usage_bucket.via_repository_id` in the row's key,
 Q-LIM-63) and [00141_limits_parallel_transfers.sql](../../internal/meta/postgres/migrations/00141_limits_parallel_transfers.sql) (the
 figure `parallelDownloads` renamed `parallelTransfers` in the column, the overrides and the limit events, Q-LIM-293; the built-ins'

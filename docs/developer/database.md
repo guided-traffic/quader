@@ -26,7 +26,8 @@ per-connection statement cache), which works with and without `max_prepared_stat
 login and the setting. Direct and session-mode connections send all of them, plus `tcp_keepalives_*`, as startup
 parameters, and wrap pgx's dial with client keepalive and `TCP_USER_TIMEOUT` (Linux).
 
-`Open` checks, with the retry below: server version >= 16, `UTF8`, a database that orders and classifies text like C (`LC_COLLATE` and
+`Open` checks, with the retry below: PostgreSQL 18 or newer (`minServerVersion` of
+[preflight.go](../../internal/meta/postgres/preflight.go), R-HA-013), `UTF8`, a database that orders and classifies text like C (`LC_COLLATE` and
 `LC_CTYPE` `C` or `POSIX`, the provider `libc` or `builtin` with `C`; `localeFits`, Q-HA-510), runtime role not superuser unless
 `database.preflight.allow_superuser`, and on `worker`/`all` that the session endpoint keeps session state
 (five `pg_backend_pid()` calls; a pooler that refuses the startup parameters gives the same

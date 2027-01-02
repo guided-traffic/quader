@@ -420,7 +420,7 @@ admits the request (Q-BAS-94). The exempt networks are the configuration's canon
   address for `duration`, doubled for each earlier block within 24 h, up to `max_duration`. The decision is serialized in the process **per address**
   ([keyedlock.go](../../internal/bastion/guard/keyedlock.go): a lock that exists only while somebody holds or waits for it, so the Valkey round
   trips of one address's decision hold no other address back, Q-BAS-128); across replicas two blocks can race, and the later one raises the level.
-- The built-in figures (R-BAS-092) are set from the measurement of real clients of usage-and-limits.md Q-LIM-59 and are held by
+- The built-in figures hold one normal command of every client on a cold Bastion (R-BAS-092 has each figure with its measurement) and are held by
   `TestR_BAS_092_TheDefaultsHoldOneNormalCommandOfEveryClient` ([defaults_test.go](../../internal/bastion/guard/defaults_test.go)), which
   reads them from the built-in configuration (`settings.Builtin`) and plays each measured command against a cold Bastion; the other tests of
   the guard count against small figures of their own (`figures` in [guard_test.go](../../internal/bastion/guard/guard_test.go)) so that they
