@@ -59,7 +59,7 @@ The stage **Signature** of **Test connection**, for any other remote:
 
 | The upstream | **Upstream keys** (in **Advanced settings**) | The stage |
 |---|---|---|
-| signs its `repomd.xml` | empty, or all expired | fails, and shows the key Quader ships, else the one the upstream publishes: compare its fingerprint with the vendor's, then **Use this key**, or **Enter the keys yourself** |
+| signs its `repomd.xml` | empty, or all expired | fails, since TLS alone would vouch for the metadata, and shows the key Quader ships, else the one the upstream publishes: compare its fingerprint with the vendor's, then **Use this key**, or **Enter the keys yourself** |
 | signs its `repomd.xml` | a key that verifies it | passes and names the key |
 | signs nothing | empty | passes |
 
@@ -76,10 +76,11 @@ A package whose metadata Quader cannot read is left out; the log says why. Yum o
 Beside packages it serves what `repomd.xml` names, key files, `.treeinfo` and `.discinfo`; boot images need a
 [generic](files-remote-and-virtual.md) remote.
 
-A saved remote without **Upstream keys** whose upstream signs says so under **Upstream**. Paste the vendor's key file: one valid key suffices.
+A saved remote without **Upstream keys** whose upstream signs says so under **Upstream**. Paste the vendor's key file: one valid
+key suffices, expired ones are passed over. RSA keys outside 2048 to 8192 bits and DSA keys below 2048 are refused.
 
 If all have expired, find a newer file; only for an unchanging archive, switch on
-**Accept signatures of expired keys**. Leap 15.6's Backports need it from 2027-05-09. It is about the index: AlmaLinux 8's packages
+**Accept signatures of expired keys**: they verify what they signed while valid. Leap 15.6's Backports need it from 2027-05-09. It is about the index: AlmaLinux 8's packages
 built before 2024, their key expired, pass no signature gate.
 
 The tab **Upstream** lists the folders a lookup reads (a preset's, else the address), **Read the index** beside unread ones. A
@@ -96,7 +97,7 @@ different folders or fewer packages.
 | Tab | What it shows |
 |---|---|
 | **Files** | each `.rpm` with its folder; source packages too |
-| **Details** | the description; **Dependencies**, requirements and provides of one architecture (over 200: some per kind, counted); the five newest changes; **Package details**; each scriptlet rpm runs as root, when, its text up to 128 KiB, whether rpm changes it |
+| **Details** | the description; **Dependencies**, requirements and provides of one architecture (over 200: some per kind, counted); the five newest changes; **Package details** (architectures, build time, source package, installed size, vendor, packager, group); each scriptlet rpm runs as root, when, its text up to 128 KiB, whether rpm changes it |
 | **Signatures** | the header signature and its key: **Verified · public** for Rocky Linux, AlmaLinux 9 and 10, CentOS Stream and openSUSE; a remote's own **Upstream keys** match a signature and trust no signer |
 
 A remote's version shows the same seconds after its first download. One Quader cannot read shows only its file name and `rpm.unread`.
@@ -108,7 +109,7 @@ signed with the repository's key: `.repo` and key file stay. Under `/files/` a v
 
 - Versions compare as in rpm: `<2.0` hides every release of 2.0, `>=1:0` keeps epoch 1 and above.
 - A hidden package answers `404`. Groups, advisories and modules are not served there (`dnf group list`, `dnf updateinfo`).
-- A remote is exposed whole; for a part, narrow a virtual repository over it.
+- A remote is exposed whole, and a rule on it takes no names or versions; for a part, narrow a virtual repository over it.
 - Without cache fill (a further endpoint's default) a virtual repository lists only cached remote packages.
   One fetched elsewhere appears within `virtual.mergedMetadataTtlSeconds`, at most an hour.
 
@@ -126,7 +127,7 @@ Such metadata are cut at the request; a replica keeps a cut file up to an eighth
 | EPEL 9 | 26,820 | `filelists`, 17.6 MB | about 141 MB |
 
 The default of 256 MiB keeps both; every format and endpoint shares it. More needs a larger
-`packages.resources.limits.memory`. Against `503 server_busy`, [add `packages` replicas or
+`packages.resources.limits.memory`: a cut of EPEL's size holds about 150 MiB of heap, and a replica makes three at a time. Against `503 server_busy`, [add `packages` replicas or
 memory](../operate/maintenance.md#scale-the-roles).
 
 ## Vulnerabilities and cleanup

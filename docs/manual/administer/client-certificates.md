@@ -27,7 +27,7 @@ Quader encrypts the key when it stores it and never shows it again. A refused up
 | `encrypted_key_unsupported` | Remove the key's password first, such as `openssl pkey -in key.pem -out plain.pem` |
 | `key_mismatch` | Put the certificate that belongs to the key first |
 | `invalid_certificate` | Give PEM blocks of certificates and one private key, nothing else |
-| `invalid_pattern` at **Hosts** | Give host names without port or path |
+| `validation_failed` at **Hosts** | Give host names without port or path |
 
 A certificate's name opens its page: subject, issuer, the hosts it is presented to, validity and the remote repositories that name it.
 The SHA-256 fingerprint is behind the button beside the subject, with a copy action. There is no edit, of the hosts neither: store a
