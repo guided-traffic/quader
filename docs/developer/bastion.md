@@ -822,7 +822,7 @@ refuses a table that fails `HandshakeFormats.Validate`: the handshake fails and 
 A measurement before landing, once (R-BAS-060), not a test. Measured on 2026-11-22 on an arm64 workstation (Docker Desktop, 20 CPUs)
 against a stack of its own: PostgreSQL 18.6, Valkey 9.1.3 and SeaweedFS 4.51 of `tools/versions.env` in a compose project, the main
 installation (`quader serve --role all`, `server.base_url` `https://quader.bas-c.test:38443`, the Bastion's base URL in
-`server.additional_base_urls`, the Bastion's address in `bastions.trusted_proxies`, `audit.record_downloads`) and one Bastion replica
+`server.additional_base_urls`, the Bastion's address in `server.trusted_proxies`, `audit.record_downloads`) and one Bastion replica
 (`quader serve --role bastion`, the volume backend, `server.base_url` `https://packages.bas-c.test:38444`, the limits raised) on the
 host, TLS everywhere with a CA of the measurement. Every client ran in a container of the repository's pinned image with the CA mounted
 and the Bastion's host mapped to the host gateway; nothing was changed on the host. The credential was an administrator's service

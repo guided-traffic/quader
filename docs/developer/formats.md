@@ -470,7 +470,7 @@ of [format-capabilities.md](format-capabilities.md#repositories-and-clients).
 
 ### The texts in both languages
 
-The form shows a schema's texts in the reader's language (R-UI-088, Q-UI-79 as amended on 2026-12-03). The schema stays the one source of
+The form shows a schema's texts in the reader's language (R-UI-088, Q-UI-79). The schema stays the one source of
 the English; a generator turns each text into a unit of the web's translation, so a German text is written once, by hand, beside every other.
 
 ```mermaid
@@ -575,9 +575,8 @@ caller meets the conditional duty with an `ETag` of its body and `304` to `If-No
 ([publish.go](../../internal/formats/npm/publish.go)) and OCI's `tagsReply` ([handlers_tags.go](../../internal/formats/oci/handlers_tags.go)) do.
 A format that needs a path family INV-6 does not have, or a host root beyond the bound-host prefixes of R-EP-006, needs a decision.
 
-**Read shapes per package: kit check 21.** A Bastion will serve a reader of one package that package's documents and artifacts from its
-cache ([R-BAS-080 to R-BAS-088](../spec/bastion.md#read-shapes-per-package); the check is built, the Bastion's and the marking's sides are
-not yet). The main installation learns the package of a response from the rights decisions your handlers make through the host, with no code
+**Read shapes per package: kit check 21.** A Bastion serves a reader of one package that package's documents and artifacts from its
+cache ([R-BAS-080 to R-BAS-088](../spec/bastion.md#read-shapes-per-package), [bastion-package-shapes.md](bastion-package-shapes.md)). The main installation learns the package of a response from the rights decisions your handlers make through the host, with no code
 of yours: `Host.Authorize` with `Target.Package`, `Host.WikiReadable`, `Host.PathsAllowed` and the `MayRead` rows of the read scope (a
 read set's names are rows, its fingerprint is a decision without a package)
 ([R-BAS-081](../spec/bastion.md#r-bas-081--the-package-of-a-response)). Kit check 21
@@ -1670,6 +1669,5 @@ and writes its row there.
   behaves like the in-memory one is tested by the integration tests of `test/integration/files`, not by the kit.
 - The remote engine, package ownership, the namespace auto claim and the virtual engine are built and bound by the composition root ([wire_formats.go](../../internal/app/wire_formats.go)). The virtual engine exists ([virtual.md](virtual.md)) and the Host takes it as `Options.Resolver`
   through `formathost.NewResolver`; `MemberDocument.Restricted` and `ShadowOutcome.Refusal`/`Shadowed` are the two fields it added to the contract.
-- What the contract lacked for NuGet (a hook on a remote fill, discovery documents, a pass-through for volatile requests, validation of remote settings, an `Inspect` on the raw routes) was the work package of
-  roadmap M3, "Contract additions before the freeze" ([roadmap.md](../coverage/roadmap.md)), whose every row is built or decided. A format never approximates such a seam over `rq.Repo.Members()` and the stores: that skips the per-member read check (R-AUTHZ-009 rule 2) and the pin and claim rules.
+- A format never approximates a seam the contract lacks over `rq.Repo.Members()` and the stores: that skips the per-member read check (R-AUTHZ-009 rule 2) and the pin and claim rules.
 - The dormant methods that could not be implemented as frozen (`IndexBuilder.Rebuild`, `RemoveVersion`, `VersionGroup`, `Enqueue`, the `RepositoryIndex` descriptor field) are not in the frozen contract, and `OnItemsRestored` is an optional interface (Q-ARCH-256); they join it by the rule below.

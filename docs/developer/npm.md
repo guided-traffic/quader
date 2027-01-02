@@ -234,7 +234,7 @@ and the items API. Its writer is bound to no request and asks no ownership quest
 of an npm repository is decided on the package and the version `Classify` gives it, and the repository's name patterns are matched against that package (Q-AUTHZ-160).
 `removeVersions` takes versions out of a locked package: tags first (the format holds the SemVer order), then `Store.Tombstone` for the versions the document holds, then `TrashOrDeleteVersion`. A version
 that is stored and tombstoned (a restore's replay sets the tombstone before the files go, R-NPM-047) loses its row and keeps its tombstone. The route calls `removeVersions` itself for a version whose files were not there. `OnItemsRestored` clears the
-tombstone of a version that is stored again with the integrity the tombstone holds, and gives a package without `latest` the highest version, also when the replay removed the tombstone before it (the trash can is P1; the kit drives it). A restored provenance bundle whose tarball is gone
+tombstone of a version that is stored again with the integrity the tombstone holds, and gives a package without `latest` the highest version, also when the replay removed the tombstone before it (the kit drives it). A restored provenance bundle whose tarball is gone
 brings no version back: `keepOut` puts the version into the trash can again (Q-NPM-136).
 
 ## Exposure
@@ -341,7 +341,7 @@ tested once in [test/integration/proxy](../../test/integration/proxy/).
 
 | What | Where |
 |---|---|
-| The routes `npm.keys.get` (`-/npm/v1/keys`) and `npm.attestations.get` (`-/npm/v1/attestations/<name>@<version>`), `Metadata` of every class; no longer deferred endpoints | [routes.go](../../internal/formats/npm/routes.go), [handlers_signatures.go](../../internal/formats/npm/handlers_signatures.go) |
+| The routes `npm.keys.get` (`-/npm/v1/keys`) and `npm.attestations.get` (`-/npm/v1/attestations/<name>@<version>`), `Metadata` of every class | [routes.go](../../internal/formats/npm/routes.go), [handlers_signatures.go](../../internal/formats/npm/handlers_signatures.go) |
 | Keys: a remote's upstream document through the engine (404 is no keys); a local repository Quader's keys from the data port (`RegistryKeys`, none while no signing identity is current, R-SIG-050); a virtual one the union by `keyid` in member order of its remote members' and, once for its first enabled local member, Quader's | `handleKeys`, `remoteKeys`, `localKeys`, `virtualKeys`, `unionKeys` |
 | A remote's keys document stored with other content has the registry signatures the remote attaches checked again (R-SIG-006, Q-SIG-80730) | `OnFill` of [remote.go](../../internal/formats/npm/remote.go), `KeysStored` of [store.go](../../internal/formatdata/npm/store.go) |
 | Quader's registry signatures of a local version: `dist.signatures` of the full, the abbreviated and the version document, from `rows.LocalVersion.Signatures` (the JSON array the document's statement read, R-SIG-050, Q-SIG-159) | [document/document.go](../../internal/formats/npm/document/document.go) `prepare` |

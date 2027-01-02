@@ -76,8 +76,7 @@ the rendered environment names it as unknown.
 
 A path pool takes `routed: false` to render without its route, the first of two applies that add a pool (Q-HA-90). With an autoscaler a Deployment renders the live `spec.replicas` read through `lookup`, so switching the autoscaler on keeps the replicas (Q-HA-91). A provider of `config.auth.oidc.providers` that has a client secret and no entry in `secrets.oidc` fails the render (Q-HA-93).
 
-The chart renders neither `--role web` nor `--role all`; the bridge of the upgrade from the shape before the cut, with its values
-`web.*`, its guard and its alert, is gone, and the schema refuses the key `web`
+The chart renders neither `--role web` nor `--role all`, and the schema refuses the key `web`
 ([Q-HA-315](../spec/ha-and-helm.md#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests)).
 
 The HTTPRoute of R-HA-038 loops over the same table, see [The HTTPRoute](#the-httproute).
@@ -368,7 +367,7 @@ What the chart does with them:
 - **NetworkPolicy** is unchanged.
 - **ServiceMonitor**: see [The ServiceMonitor](#the-servicemonitor).
 
-<a id="adding-a-kind-of-pod"></a>**Adding a kind of pod with a pair of its own** (the malware scanner of R-HA-068 was added this way):
+<a id="adding-a-kind-of-pod"></a>**Adding a kind of pod with a pair of its own** (as the malware scanner of R-HA-068):
 
 1. Its name: a kind that exists to run one third-party tool is `<purpose>-scanner-<tool>` (`vuln-scanner-grype`, `vuln-scanner-trivy`,
    `malware-scanner-clamav`), or `<purpose>-<function>-<tool>` when it scans nothing (`malware-updater-freshclam`,
@@ -506,7 +505,7 @@ spread, the security context) and none of the secrets, the shared extras (`extra
 | environment | `vuln-scanner.yaml` | the downward API, the runtime and spool variables, `<block>.extraEnv` (the container `quader` only); the loader's kind, operations listener and budget (`QUADER_VULNERABILITIES_IMAGES_DATABASE_DIR_BUDGET` from `database.sizeLimit`); nothing from a Secret |
 | managed keys | `quader.scannerManagedConfig`, `quader.scannerManagedPaths` | `vulnerabilities.images.scanner.url` = `https://<fullname>-vuln-scanner-<tool>.<namespace>.svc:8080`, `vulnerabilities.images.registry.url` = `https://<fullname>-packages-scan.<namespace>.svc:8082`, the names of the kinds (`quader.tlsName`: the worker requires the scanner, the scanner admits the worker, the scanner requires `packages`, and `vulnerabilities.images.registry.client_name`, the name by which the scan listener records the image scanner's report of itself, R-OPS-048), `server.scan_clients` (`quader.scanClients`: every kind of scanner of `quader.tlsKindTable`), `server.internal_tls.ca_file` = `/var/run/secrets/quader/tls/ca.crt`; set by hand they fail the render |
 | the other pods | `quader.linkNeedsCA`, `quader.scanListenEnv`, `quader.scanListenPort` | the item `ca.crt` of the pod's own Secret in every `worker` pod and the main `packages` pods; `QUADER_SERVER_SCAN_LISTEN=:8082` and the port `scan` on the main `packages` Deployment only |
-| checks | `quader.validateVulnScanner`, `quader.validateRoles`, `quader.validate` | the tool, the scanner's spool of Q-HA-318 (the worker's spool is no longer checked for the image scanning, ADR-229), the database volume of at least 8Gi for Grype (Q-HA-550) and 4Gi for Trivy (Q-HA-380), the replicas; the scanner's Secret with `tls.existingSecrets` |
+| checks | `quader.validateVulnScanner`, `quader.validateRoles`, `quader.validate` | the tool, the scanner's spool of Q-HA-318 (the worker's spool is not checked for the image scanning, ADR-229), the database volume of at least 8Gi for Grype (Q-HA-550) and 4Gi for Trivy (Q-HA-380), the replicas; the scanner's Secret with `tls.existingSecrets` |
 | alert | [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl) | `QuaderVulnerabilityImageScannerUnavailable`; `QuaderReplicasNotReady` covers `<fullname>-vuln-scanner-grype` and `<fullname>-vuln-scanner-trivy` (Q-HA-341) |
 
 The tests are [vuln_scanner_test.go](../../test/chart/vuln_scanner_test.go) (about 2 s together on a quiet machine, measured on 2026-11-20; the init container's assertions of R-HA-070 added about 0.2 s on 2026-11-21; `TestR_VULN_057_OneScannerToolPerInstallationGrypeByDefault` holds the default, Grype's unit and the choice of Trivy; most render Trivy's unit by `config.vulnerabilities.images.scanner.tool=trivy` where they assert its init container) and the scanner's rows of
@@ -562,7 +561,7 @@ updater's pods need, and only they among Quader's pods need, DNS (port 53 to the
 `database.clamav.net`, which Cloudflare serves from addresses that change (a policy by address admits Cloudflare's published ranges, a
 policy by name needs an engine that matches names); the host and port of `malwareUpdaterFreshclam.privateMirror`; or the host and port of
 `malwareUpdaterFreshclam.proxy`. Admit them by a label of `malwareUpdaterFreshclam.podLabels`
-([security/malware-scanning.md](../security/malware-scanning.md) H-1106). The worker no longer needs a way to ClamAV's network.
+([security/malware-scanning.md](../security/malware-scanning.md) H-1106). The worker needs no way to ClamAV's network.
 
 ## Network policy
 
@@ -604,7 +603,7 @@ and template. `_validate.tpl` checks the rest and fails with a message that name
 tests in `chart_test.go` assert both, row by row.
 
 <details>
-<summary>R-HA-029 rows: implemented and not yet</summary>
+<summary>R-HA-029 rows and their state</summary>
 
 | Row | State |
 |---|---|
@@ -710,7 +709,7 @@ Service and no Valkey policy selects them) and mount no volume but `/tmp`, the e
 | CronJob `<fullname>-backup-verify` ([backup.yaml](../../deploy/helm/quader/templates/backup.yaml)) | with `backup.enabled` | `quader backup verify --latest --trigger schedule` on `backup.verify.schedule` (default `0 7 * * *`), without a key, recorded in `backup_verification` with the replicas' database login, which the backup's own login cannot write (Q-BAK-85, H-555). `suspend` is `backup.verify.suspend` or a restore; resources, grace period and ServiceAccount are `backup.verify.*`, placement and extension values (`nodeSelector` to `extraVolumeMounts`) the backup's. Its failure policy fails the Job on 2, 5 and 6 |
 | Job `<fullname>-restore` ([restore.yaml](../../deploy/helm/quader/templates/restore.yaml)) | with `restore.enabled` | `quader backup restore <restore.backupId>`, `--skip-revocation-journal` with `restore.skipRevocationJournal`, `--accept-unauthenticated` with `restore.acceptUnauthenticated`, then `restore.extraArgs`. An ordinary Job, not a hook. After a failure for good the operator deletes it and runs the same `helm upgrade` again, which creates it anew (R-HA-060) |
 | ServiceAccounts `<fullname>-backup`, `<fullname>-backup-verify`, `<fullname>-restore` | with their Job; `backup.serviceAccount.*`, `backup.verify.serviceAccount.*`, `restore.serviceAccount.*` | no token; the annotations carry a workload identity, which is how the target's and the blob bucket's rights differ per Job (R-BAK-015) |
-| NetworkPolicies `<fullname>-backup`, `<fullname>-backup-verify`, `<fullname>-restore` | with their Job and `networkPolicy.enabled` | `policyTypes: [Ingress]` and `ingress: []`; the Jobs open no port and need no rule, and the target is reached outbound, which the chart never restricts (ADR-154). The backup pod's plain-HTTP metrics listener, which no policy admitted, is gone (Q-BAK-85) |
+| NetworkPolicies `<fullname>-backup`, `<fullname>-backup-verify`, `<fullname>-restore` | with their Job and `networkPolicy.enabled` | `policyTypes: [Ingress]` and `ingress: []`; the Jobs open no port and need no rule, and the target is reached outbound, which the chart never restricts (ADR-154). |
 | the pod and the failure policy ([_backup.tpl](../../deploy/helm/quader/templates/_backup.tpl)) | `quader.jobPod`, `quader.jobPodFailurePolicy` | one template for the Jobs, which takes the verify pod's merged values as `values`. The policy ignores `DisruptionTarget` first, so a drain or a preemption never consumes `backoffLimit`, then fails the Job on exit 2, 3, 4 and 6 (R-BAK-013), the verify pod's on 2, 5 and 6; 75 and 1 are retried. `safe-to-evict: "false"` is always set |
 
 Secrets are scoped by the argument `scope` of `quader.secretMounts` ([_secrets.tpl](../../deploy/helm/quader/templates/_secrets.tpl)):

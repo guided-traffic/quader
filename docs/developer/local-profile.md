@@ -26,9 +26,9 @@ flowchart LR
 | Component | Where | What | Pinned by (`tools/versions.env`) |
 |---|---|---|---|
 | kind cluster `quader` | Docker | `quader-control-plane` and `quader-worker`, `quader-worker2`, `quader-worker3` in zones `quader-zone-a`, `-b`, `-c`; pod CIDR `10.244.0.0/16` | `KIND_VERSION`, `DEV_KIND_NODE_IMAGE` |
-| HAProxy Ingress | namespace `ingress-controller` | Ingress controller, class `haproxy` (default), two replicas pinned to the control-plane node (never drained by the tests, and the source of every proxied request is that node's pod range, which `config.server.trusted_proxies` names); NodePort 30443 (HTTPS) mapped to `localhost:8080` (`QUADER_DEV_HTTP_PORT`); the owner's production chart pin, 0.16.3 since 2026-10-30 (controller image v0.16.3, which runs HAProxy 2.8.31) | `DEV_HAPROXY_INGRESS_CHART_VERSION` and `DEV_HAPROXY_INGRESS_IMAGE`, one release (`make versions-check`) |
+| HAProxy Ingress | namespace `ingress-controller` | Ingress controller, class `haproxy` (default), two replicas pinned to the control-plane node (never drained by the tests, and the source of every proxied request is that node's pod range, which `config.server.trusted_proxies` names); NodePort 30443 (HTTPS) mapped to `localhost:8080` (`QUADER_DEV_HTTP_PORT`); chart 0.16.3 (controller image v0.16.3, which runs HAProxy 2.8.31) | `DEV_HAPROXY_INGRESS_CHART_VERSION` and `DEV_HAPROXY_INGRESS_IMAGE`, one release (`make versions-check`) |
 | cert-manager | namespace `cert-manager` | issues every certificate from one self-signed root (`Issuer` `quader-dev-ca`, [pki.yaml](../../deploy/dev/pki.yaml)). trust-manager is not installed: no consumer needs a distributed bundle, each reads the `ca.crt` of its own Secret | `DEV_CERT_MANAGER_CHART_VERSION` and `DEV_CERT_MANAGER_*_IMAGE`, one release (`make versions-check`) |
-| internal-secrets-operator | namespace `internal-secrets-operator-system` | generates the Secrets of [secrets.yaml](../../deploy/dev/secrets.yaml) from annotations; its memory limit is 512 MiB, because it caches every Secret of the cluster and its chart's 128 MiB OOM-killed it on a long-lived cluster (F-127), and every helm release of the profile keeps two revisions (`HELM_MAX_HISTORY`, [lib.sh](../../deploy/dev/lib.sh)) | `DEV_ISO_CHART_VERSION` and `DEV_ISO_IMAGE`, one version (`make versions-check`) |
+| internal-secrets-operator | namespace `internal-secrets-operator-system` | generates the Secrets of [secrets.yaml](../../deploy/dev/secrets.yaml) from annotations; its memory limit is 512 MiB, because it caches every Secret of the cluster and its chart's 128 MiB do not hold those of a long-lived cluster, and every helm release of the profile keeps two revisions (`HELM_MAX_HISTORY`, [lib.sh](../../deploy/dev/lib.sh)) | `DEV_ISO_CHART_VERSION` and `DEV_ISO_IMAGE`, one version (`make versions-check`) |
 | Valkey operator | namespace `valkey-operator-system` | owns the `Valkey` resource and its StatefulSets | `DEV_VALKEY_OPERATOR_CHART_VERSION` and `DEV_VALKEY_OPERATOR_IMAGE`, one version (`make versions-check`) |
 | CloudNativePG operator | namespace `cnpg-system` | operator only | `CNPG_CHART_VERSION`, `DEV_CNPG_OPERATOR_IMAGE` |
 | PostgreSQL 18 | namespace `quader` | CloudNativePG `Cluster` `quader-db`: 2 instances (primary and standby), synchronous replication with `dataDurability: preferred`, database and owner `quader` with `localeCollate` and `localeCType` `C` (R-HA-013; `up.sh` refuses a cluster of other settings), TLS, `max_connections` 400 (the chart's budget of the roles is 303, 323 in the scatter profile; R-HA-016, Q-HA-87); memory limit 3Gi, sized for that budget: under the npm load of the drain per role a packages pod's connections held 120 to 155 MiB of the primary (at least 6 to 8 MiB per connection), and at 1Gi the primary was OOM-killed when the drain of packages ran a fourth packages pod beside the three, which held every request that needed the database for about 16 s (the restart, then its startup probe and the standby's return before a synchronous commit went through); `log_min_duration_statement` 50 ms for the role `quader` (set by `ALTER ROLE` in the bootstrap's `postInitApplicationSQL`: the role survives the upgrade set's `DROP DATABASE`, and the operator's own statements run as `postgres`, so they stay out; a slow statement or commit shows in the primary's log, which the cluster state keeps; the bootstrap runs once, so a cluster created before this setting has none: recreate it with `make dev-down && make dev-up`, or run `kubectl -n quader exec <primary> -c postgres -- psql -U postgres -c "ALTER ROLE quader SET log_min_duration_statement = '50ms'"` once), `log_parameter_max_length` 0 (no bound value in that log) and `track_wal_io_timing` on (the WAL write and fsync times in `pg_stat_io`), both cluster-wide for the readings of the clients-first test ([Q-REPO-236](../spec/repositories-and-proxy.md#q-repo-236--the-next-reading-of-clients-first-records-the-databases-waits-the-standbys-lag-the-runners-pressure-the-tests-events-and-the-slot-wait)) | `DEV_CNPG_POSTGRES_IMAGE` |
@@ -98,9 +98,8 @@ worktree (`dev-agent-ad1e31c7c074a10f7`), or `QUADER_DEV_TAG` when it is set ([Q
 It names the Quader image (`make image`, `make image-marked` with `-marked`, `up.sh`, `restore-ns.sh`, `release-values.sh`), the
 Bastion's image (`make image-bastion`, `bastion.sh`, `QUADER_BASTION_IMAGE`), the e2e driver and every test upstream (`make *-stub-image`, `e2e.sh`, the stubs' manifests through
 `render`), every clients image (`test/e2e/*/build.sh`, `make *-clients-image`, `e2e.sh`, `client-images.sh`) and the analyser's and
-ClamAV's images of the `vuln` profile. The images live in the one Docker daemon of the machine, and before the tag a builder's
-worktree and the main checkout that built at the same time tagged over each other, and each profile ran whichever was tagged last
-(F-059). The main checkout keeps `dev`, so the pipeline's names and the owner's are unchanged. The kind cluster, its edge port and its
+ClamAV's images of the `vuln` profile. The images live in the one Docker daemon of the machine, so without the tag a
+worktree and the main checkout that build at the same time would tag over each other. The main checkout keeps `dev`. The kind cluster, its edge port and its
 kubeconfig are the checkout's too ([below](#one-cluster-port-and-kubeconfig-per-checkout)).
 
 ### One cluster, port and kubeconfig per checkout
@@ -376,7 +375,7 @@ verification: remove them with `quader backup delete`, or start with a new clust
 
 [valkey.yaml](../../deploy/dev/valkey.yaml) is a `Valkey` resource of the Valkey operator (`vko.gtrfc.com/v1`); the
 operator writes the StatefulSets, Services, ConfigMaps, the certificate request and the PodDisruptionBudgets
-(Q-HA-15 option (d) is now "the operator"). Facts worth knowing, verified on the running profile:
+(Q-HA-15). Facts worth knowing, verified on the running profile:
 
 - TLS only: `port 0`, `tls-port 16379` (Valkey) and `36379` (Sentinel), `tls-replication yes`, `tls-auth-clients
   optional`. A plaintext connection is refused. One certificate, `quader-valkey-tls`, for both tiers.
@@ -418,7 +417,7 @@ therefore deviates from R-HA-056 and R-ARCH-031, in the dev profile only:
 | a Sentinel credential separate from the data credential (R-HA-056) | `secrets.valkeySentinel` points at the same Secret, `quader-valkey-auth` | integration stack |
 | `maxmemory` set on Valkey (R-HA-056) | not set; the container limit (320 MiB) bounds it and the pod would be OOM-killed and restart empty, which costs cache warmth only (INV-3) | integration stack |
 
-This is an owner decision pending (operator feature or another route); until then E0.12 on this profile proves the
+E0.12 on this profile proves the
 connection names, TLS only, the start-up cases and the failovers, not the ACL.
 
 ### The anonymous rate limit
@@ -591,9 +590,8 @@ Not verified here, or not configured:
   the operator's own rolling restart (ADR 0030 of the operator, not exercised here) and SeaweedFS at its next restart.
   Quader re-reads the Valkey CA per handshake and the S3 CA per request.
 - The operators' amd64 images run under qemu on an arm64 host; their timing there says nothing about production.
-- WAL archiving to `quader-pg-archive` (point-in-time recovery is M5), a run of the backup CronJob against the profile and the
-  restore drill (the chart renders both, `make chart-test` checks the render; the runs are the end-to-end suite's), the Playwright journeys of R-UI-047 (E1.11): the harness has no browser; the e2e tests drive the login with an HTTP
-  client ([e2e.md](e2e.md#m1-tests)), and `TestE1_11Journeys` runs the suite as soon as `web/e2e` exists.
+- WAL archiving to `quader-pg-archive` (point-in-time recovery), a run of the backup CronJob against the profile and the
+  restore drill (the chart renders both, `make chart-test` checks the render; the runs are the end-to-end suite's).
 
 ## The production platform
 
@@ -603,11 +601,8 @@ them and does not bundle them:
 |---|---|---|
 | Ingress with TLS to the backend | HAProxy Ingress (chart `haproxy-ingress`, `haproxy-ingress.github.io/` annotations) | the Ingress and the `secure-*` backend keys the chart renders |
 | PostgreSQL | [CloudNativePG](https://cloudnative-pg.io/documentation/) | the application Secret with `username` and `password`, and `ca.crt` for verification |
-| Valkey with Sentinel, TLS only | [guided-traffic valkey-operator](https://github.com/guided-traffic/valkey-operator) | the password Secret and the CA; Sentinel addresses and the primary name. *Pending: ACL users, a separate Sentinel password and `maxmemory` are not in the operator yet; see [Q-HA-15](../spec/ha-and-helm.md#q-ha-15--valkey-with-sentinel-in-the-local-profile-and-ci)* |
+| Valkey with Sentinel, TLS only | [guided-traffic valkey-operator](https://github.com/guided-traffic/valkey-operator) | the password Secret and the CA; Sentinel addresses and the primary name. *Not provided: ACL users, a separate Sentinel password and `maxmemory` are not in the operator; see [Q-HA-15](../spec/ha-and-helm.md#q-ha-15--valkey-with-sentinel-in-the-local-profile-and-ci)* |
 | Generated Secrets (passwords, key ring) | [guided-traffic internal-secrets-operator](https://github.com/guided-traffic/internal-secrets-operator) | Secrets whose keys the chart reads; Quader reads a 32-byte raw key file or base64 text, the `bytes` type gives raw bytes |
 | Buckets and object-store credentials | [guided-traffic stackit-s3-provisioner](https://github.com/guided-traffic/stackit-s3-provisioner) (STACKIT); SeaweedFS in the local profile | a Secret with `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT` |
-| OIDC client credentials (M1) | [guided-traffic dex-operator](https://github.com/guided-traffic/dex-operator) | the client ID and secret of Quader's OIDC client. *Not used before M1* |
+| OIDC client credentials (M1) | [guided-traffic dex-operator](https://github.com/guided-traffic/dex-operator) | the client ID and secret of Quader's OIDC client. |
 | Certificates | [cert-manager](https://cert-manager.io/docs/) | the `kubernetes.io/tls` Secret of the listeners, with `ca.crt` |
-
-The local profile uses the same operators where they exist; [local-profile.md](local-profile.md) states which
-parts are in place today and which are pending.

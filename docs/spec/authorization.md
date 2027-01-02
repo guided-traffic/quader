@@ -803,10 +803,10 @@ of CI mappings (R-CI-013), the members and the deployment target of a virtual re
 (`@any-local:npm`, `npm-*:npm`), and it is evaluated against the repositories of the project and of no other.
 
 - A bare key or key pattern in an instance context is refused, never read as a selector that matches nothing:
-  422 `invalid_pattern` in a policy, a CI mapping and an exposure rule, 422 `invalid_scope` in a token scope
+  422 `validation_failed` with the reason `pattern` in a policy, a CI mapping and an exposure rule, 422 `invalid_scope` in a token scope
   ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-024), `scope_malformed` in the
   exchange's `scope` (R-CI-007). A selector with a `/` in a project context is refused with 422
-  `invalid_pattern` (a virtual repository's member with 422 `key`): a project's objects name no
+  `validation_failed` and the reason `pattern` (a virtual repository's member with 422 `key`): a project's objects name no
   repository of another project.
 - Pattern and class selectors are dynamic: a repository created later is covered as soon as the
   replicas have picked up the change (R-AUTHZ-028), without touching the policy.
@@ -842,7 +842,7 @@ Acceptance criteria:
   (`--registry https://quader.example.com/api/npm/web/npm-team-x/`) through any replica, without any change to the
   policy. A repository `npm-team-y` of project `mobile` is not covered.
 - A global policy with the selector `*/npm-remote` covers `web/npm-remote` and `mobile/npm-remote`; one with the
-  selector `npm-internal` answers 422 `invalid_pattern`, and so does a policy of project `web` with the selector
+  selector `npm-internal` answers 422 `validation_failed` with the reason `pattern`, and so does a policy of project `web` with the selector
   `mobile/npm-internal`.
 - Repository `npm-old` of project `web` is named by key (`web/npm-old`) in global policy `legacy`, then deleted and
   created again. `GET /api/v1/permission-policies/legacy` reports `"inert": true` and grants nothing on the new
@@ -894,7 +894,7 @@ Each dimension has an `include` and an `exclude` list. Matching rules:
   whose selectors cover the repository, regardless of its patterns. Results that list items are
   then filtered per item (R-AUTHZ-016), a package on the path of its package document.
 - Limits: each pattern 1 to 1024 characters, at most 256 patterns per list, at most 5,000 patterns in all policies of one project
-  (R-AUTHZ-021). Invalid syntax is rejected with 422 `invalid_pattern`.
+  (R-AUTHZ-021). Invalid syntax is rejected with 422 `validation_failed` with the reason `pattern`.
 
 Normalized package names come from the format plug-in (R-REPO-003). For the MVP formats:
 
@@ -920,7 +920,7 @@ NuGet or OCI repository has to cover its package document and its files: `@acme/
 and folders, never a version or a file of one (Q-AUTHZ-255): a version is decided as its package, on the package document's
 path, wherever it is shown, and a policy, an exposure rule, a token scope and a CI inline grant refuse a path pattern that
 covers a repository whose format places it inside a package (`<name>/-/**`, `acme.core/1.0.0/**`, `team/app/_tags/v2`, a
-single file of a package) with 422 `invalid_pattern` (422 `invalid_scope` for a token scope) at the pattern; a pattern the
+single file of a package) with 422 `validation_failed` with the reason `pattern` (422 `invalid_scope` for a token scope, 422 `invalid_pattern` for a CI inline grant) at the pattern; a pattern the
 format cannot place in a package decides on the paths it matches. A format whose packages have no document, and so no path (Debian,
 the ClamAV definitions: `catalog.Facts.NoPackageDocument`), takes no path pattern that restricts: the same writers refuse every exclude
 pattern and every include pattern of a list without `**` that covers such a repository, and the sentence says why and that package names
@@ -930,7 +930,7 @@ Q-AUTHZ-253). NuGet stores lower-case paths (R-NUGET-005), and the path dimensio
 lower case, pattern and path alike, whenever the pattern was written and whatever selector brings it to the repository
 (Q-AUTHZ-254): `Acme.Secret/**` excludes `acme.secret`. A policy, an exposure rule, a token scope and a CI inline grant
 whose resource set covers a NuGet repository when it is written refuse a path pattern with an upper-case letter, 422
-`invalid_pattern` (422 `invalid_scope` for a token scope) at the pattern, so its writer sees the pattern as it is applied
+`validation_failed` with the reason `pattern` (422 `invalid_scope` for a token scope, 422 `invalid_pattern` for a CI inline grant) at the pattern, so its writer sees the pattern as it is applied
 (Q-AUTHZ-253). For a token scope and a CI inline grant, these three refusals count only the repositories the caller or the token's
 owner, or the mapping's saver, may read: a pattern that is wrong only for a hidden one is taken and named nowhere
 ([Q-AUTHZ-466](#q-authz-466--a-path-pattern-that-is-wrong-only-for-a-hidden-repository-is-taken-and-names-nothing), [Q-AUTHZ-468](#q-authz-468--the-refusal-of-a-tokens-path-pattern-counts-what-its-owner-or-the-caller-reads)).
@@ -964,9 +964,9 @@ Preconditions on coordinates:
 | paths exclude `@secret/**` | a coordinate that names the package `@acme/ui` and no path (Q-AUTHZ-250) | no |
 | paths include `acme.core/**` | NuGet protocol: a registration leaf of `acme.core` (path `acme.core/.registration/index.json`) | yes |
 | paths exclude `hidden` | a listing row `hidden@2.0.0` (path `hidden`, the package document's) | no (Q-AUTHZ-255) |
-| paths exclude `hidden/-/hidden-2.0.0.tgz` | an npm repository the policy covers | refused at the save, 422 `invalid_pattern` (Q-AUTHZ-255) |
-| paths exclude `acme.secret/2.0.0/**` | a NuGet repository the policy covers | refused at the save, 422 `invalid_pattern` |
-| paths include `pool/main/**` | a Debian repository the policy covers | refused at the save, 422 `invalid_pattern` (Q-AUTHZ-343) |
+| paths exclude `hidden/-/hidden-2.0.0.tgz` | an npm repository the policy covers | refused at the save, 422 `validation_failed` with the reason `pattern` (Q-AUTHZ-255) |
+| paths exclude `acme.secret/2.0.0/**` | a NuGet repository the policy covers | refused at the save, 422 `validation_failed` with the reason `pattern` |
+| paths include `pool/main/**` | a Debian repository the policy covers | refused at the save, 422 `validation_failed` with the reason `pattern` (Q-AUTHZ-343) |
 | paths include `**` | a Debian package `hello` (no path) | yes (Q-AUTHZ-343) |
 | no include lists | anything in the selected repositories | yes |
 
@@ -985,9 +985,9 @@ Acceptance criteria:
   (npm: kit check 13 and `TestR_AUTHZ_005_APathPatternDecidesAPackageOnItsPath`; NuGet:
   `TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`).
 - A policy whose `paths.exclude` holds `hidden/-/hidden-2.0.0.tgz` and whose selectors cover an npm repository is refused at the
-  save with 422 `invalid_pattern` at that pattern and a sentence that names the package's path `hidden`; `hidden` itself is taken,
+  save with 422 `validation_failed` with the reason `pattern` at that pattern and a sentence that names the package's path `hidden`; `hidden` itself is taken,
   and hides the package with every version. The same holds for `acme.secret/2.0.0/**` on NuGet, `team/app/_tags/v2` on OCI, an
-  exposure rule, a token scope (422 `invalid_scope`) and a CI inline grant
+  exposure rule, a token scope (422 `invalid_scope`) and a CI inline grant (422 `invalid_pattern`)
   (`TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave`, `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage`).
 - A write is decided on every file it writes or removes: a grant whose decision refuses one of them refuses the whole write and
   stores or removes nothing, and so does a removal whose version folder holds a file the route does not name that the caller
@@ -2616,7 +2616,7 @@ Acceptance criteria:
   within `cluster.epoch_poll_interval` plus 1 s while Valkey is stopped.
 - `GET /api/v1/permission-policies?principal=user:alice` returns `team-web-publish` (through
   `group:team-web`); with `expandGroups=false` it does not.
-- `POST /api/v1/permission-policies` with the selector `npm-internal` answers 422 `invalid_pattern`; with
+- `POST /api/v1/permission-policies` with the selector `npm-internal` answers 422 `validation_failed` with the reason `pattern`; with
   `web/npm-internal` it answers 201. A policy `team-web-publish` created with
   `POST /api/v1/projects/web/policies` and the selector `npm-internal` exists beside it, reads back with
   `"project": "web"`, and `GET /api/v1/permission-policies?project=web` lists it and not the global one.
@@ -4014,7 +4014,7 @@ Acceptance criteria (integration area `upstream`, about 2 s):
   `POST /api/v1/projects/upstream/service-accounts` and `PUT /api/v1/projects/upstream/visibility` each answer 409
   `managed_by_product`; a direct `INSERT INTO project_member` for the project fails with SQLSTATE `AI010`.
 - An administrator's global policy `ci-read-upstream` on the selector `upstream/npmjs` is stored by the repository's ID; a policy of
-  project `web` with the selector `upstream/npmjs` answers 422 `invalid_pattern`.
+  project `web` with the selector `upstream/npmjs` answers 422 `validation_failed` with the reason `pattern`.
 - An internal user who reads no repository of `upstream` does not find the project in `GET /api/v1/projects` and gets 404 on
   `GET /api/v1/projects/upstream`; once `upstream/npmjs` is `active` and `internal`, both list and read it, and the list names
   `upstream` first, before a project with the key `alpha`.
@@ -4945,11 +4945,11 @@ Status: **Decided by the development agent** — selected from the options below
 | Question | Options | Choice |
 |---|---|---|
 | Does `releases/**` match `releases` itself? | (a) yes, `**` is zero or more segments; (b) no, at least one | (a), as in common glob libraries; a file named `releases` is rare, and a stricter rule would make `a/**/c` fail to match `a/c` |
-| May `**` be part of a path segment (`a**b/c`)? | (a) as a run of characters; (b) invalid | (b): R-AUTHZ-005 says "as a whole segment", and a pattern that reads like a name glob but behaves differently is the kind of surprise a grant must not have; `422 invalid_pattern` names it. In package-name patterns `**` is allowed anywhere |
+| May `**` be part of a path segment (`a**b/c`)? | (a) as a run of characters; (b) invalid | (b): R-AUTHZ-005 says "as a whole segment", and a pattern that reads like a name glob but behaves differently is the kind of surprise a grant must not have; 422 `validation_failed` with the reason `pattern` names it. In package-name patterns `**` is allowed anywhere |
 | Does a package-name `*` cross a slash? | (a) yes; (b) no | (b), per the table of R-AUTHZ-005 (`@acme/*` must not match `@acme/a/b`; `*` matches one unscoped name) |
 | Case folding | (a) all formats; (b) NuGet only | (b): the pattern and the name are lower-cased for repositories of the format `nuget`, decided per repository at the build |
 
-**Choice:** `**` is zero or more whole segments (so `releases/**` matches `releases`), `**` inside a segment is `422 invalid_pattern`, a package-name `*` does not cross a slash, and only the repositories of the format `nuget` fold case.
+**Choice:** `**` is zero or more whole segments (so `releases/**` matches `releases`), `**` inside a segment is 422 `validation_failed` with the reason `pattern`, a package-name `*` does not cross a slash, and only the repositories of the format `nuget` fold case.
 
 **Rationale:** each choice is the narrower reading where the text is silent, because a grant that matches too much cannot be seen from the policy. The development agent would revisit the first row if a format page defines paths where a directory and a file share a name.
 
@@ -6692,7 +6692,7 @@ key no longer names one repository.
 | (d) A glob that crosses `/` | `web*` or `**` reach into the key | One glob | `web*` covers `web/x` and `webshop/x`; the project boundary becomes a matter of quoting |
 
 **Choice:** (a). A key selector, both parts literal, must name an existing repository and is stored by its ID; it keeps
-naming the repository when it moves. The refusal is 422 `invalid_pattern` where selectors are validated as patterns
+naming the repository when it moves. The refusal is 422 `validation_failed` with the reason `pattern` where selectors are validated as patterns
 (policies, CI mappings, exposure rules), 422 `invalid_scope` in a token scope and `scope_malformed` in the CI exchange,
 which keep the error each surface already answers for a malformed selector.
 
@@ -7058,7 +7058,7 @@ pattern such as `Acme.Secret/**` names nothing there. The writer of the grant ha
 | (b) Fold path patterns on such formats | Compare lower-cased | Also covers later repositories and templates | A different matching rule per format; the future `.symbols/<entry path>` keeps its file names' case (R-NUGET-021, P1): chosen in addition by Q-AUTHZ-254, which folds both sides |
 | (c) Warn only | A warning on upper case | No refusal | An exclude that does nothing is saved |
 
-**Choice:** (a). The refusal is 422 `invalid_pattern` at the pattern for a policy, an exposure rule and a CI inline grant,
+**Choice:** (a). The refusal is 422 `validation_failed` with the reason `pattern` at the pattern for a policy and an exposure rule, 422 `invalid_pattern` for a CI inline grant,
 422 `invalid_scope` for a token scope; letters inside a template (`{{…}}`) are judged when it is rendered. The warning is
 given whatever the pattern's shape: telling a folder pattern from a finer one needs the format's layout of files, which
 the catalog does not carry. The refusal cannot see a repository that is created after the
@@ -7131,7 +7131,7 @@ package's folder names files of one version, while the package's documents descr
   serves or writes on that file's path (Q-AUTHZ-250), and a write decides every file it writes or removes (Q-AUTHZ-256).
 - **A pattern inside a package is refused at the save.** The writers of a policy, an exposure rule, a token scope and a CI inline
   grant refuse a path pattern that covers a repository of a format that can tell it lies inside a package, with 422
-  `invalid_pattern` at the pattern (422 `invalid_scope` for a token scope, as every scope refusal) and a sentence that names the
+  `validation_failed` and the reason `pattern` at the pattern (422 `invalid_scope` for a token scope, as every scope refusal, 422 `invalid_pattern` for a CI inline grant) and a sentence that names the
   package's path. The test (`catalog.Entry.InPackage`) is derived from each format's own `Classify` and `PackageDocumentPath`: the
   pattern becomes probe paths (every wildcard `x`, a whole-segment `**` one segment, a trailing `/**` also the folder above it); a
   probe is inside when the format places it in a package and it is neither the package's document nor a folder above it (for a
@@ -8380,8 +8380,8 @@ path set whose include holds it admits a package without a path too.
 
 | Writer | Refusal | Sentence |
 |---|---|---|
-| Policy (global, project), `validate-policy` | 422 `invalid_pattern` at `/resources/paths/{include,exclude}/<i>`, each restricting pattern, `repository` on the problem | names the repository, the format's reason, and package names as the way to narrow |
-| Exposure rule (endpoint, a Bastion's endpoint) | 422 `invalid_pattern` at `/paths/…/<i>`, `repository` on the entry | the rule exposes the repository whole where the format narrows no package on an endpoint (ClamAV) |
+| Policy (global, project), `validate-policy` | 422 `validation_failed` with the reason `pattern` at `/resources/paths/{include,exclude}/<i>`, each restricting pattern, `repository` on the problem | names the repository, the format's reason, and package names as the way to narrow |
+| Exposure rule (endpoint, a Bastion's endpoint) | 422 `validation_failed` with the reason `pattern` at `/paths/…/<i>`, `repository` on the entry | the rule exposes the repository whole where the format narrows no package on an endpoint (ClamAV) |
 | Token scope (personal, technical) | 422 `invalid_scope` | as for a policy |
 | CI inline grant (system, project) | 422 `invalid_pattern` at `/grants/inline/<n>/paths/…/<i>`, `repository` on the entry; a template restricts whatever it renders to | as for a policy |
 

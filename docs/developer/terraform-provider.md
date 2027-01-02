@@ -63,7 +63,7 @@ flowchart LR
 | [terraform/provider/examples](../../terraform/provider/examples/provider/provider.tf), [templates/index.md.tmpl](../../terraform/provider/templates/index.md.tmpl) | one example per resource and data source, an `import.sh` per resource; the index page with the sign-in and the known gaps |
 | [terraform/provider/docs](../../terraform/provider/docs/index.md) | generated, committed; `make generate-check` fails when it differs |
 | [hack/release/terraform-provider.sh](../../hack/release/terraform-provider.sh), [hack/release/tfpack](../../hack/release/tfpack/main.go) | the release files of a tag (below) |
-| [hack/release/terraform-provider-publish.sh](../../hack/release/terraform-provider-publish.sh) | the upload into the owner's installation, signed in with the job's ID token |
+| [hack/release/terraform-provider-publish.sh](../../hack/release/terraform-provider-publish.sh) | the upload into a Quader installation, signed in with the job's ID token |
 
 ## The repository's members are generated
 

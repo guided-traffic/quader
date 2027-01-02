@@ -290,7 +290,7 @@ R-NPM-033 withhold every name any claim or pin rule covers).
 | `PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `manage` on the repository, `x-quader-if-match: required` | replaces the manual set; `removeAuto` lists automatic claims to drop; 428 without `If-Match` (the shared step), 412 with `currentEtag` when stale; the tag of either form with the owners is taken (`claimsPrecondition`) |
 
 `Service.PutClaims(ctx, caller, key, pre, in, guard)` runs in one transaction. On plain reads it compares `claims_version`, counts the two
-lists and checks every pattern and scope (`readClaimsWrite`: `invalid_pattern`, `invalid_value`, `out_of_range`, `not_applicable`). Then
+lists and checks every pattern and scope (`readClaimsWrite`: 422 `validation_failed` at each entry). Then
 under `(4, 5)` and the row `FOR NO KEY UPDATE` (`LockRepositoryForClaims`, which a publish's key share does not hold back): compare
 `claims_version` again, check the removals and the owners of the reservations, each reference resolved once (`resolveReservations`), call `guard` when the request adds, keeps,
 narrows or removes a global claim, write (one statement over arrays for each kind of row: `DeleteClaims`, `UpsertManualClaims`, `DeleteClaimOwners`,
@@ -326,7 +326,7 @@ created a claim and leaves its repository above the limit of one kind is printed
 ## Patterns
 
 A claim or pin-rule pattern is an exact name, or a literal (possibly empty) followed by one trailing `*` or `**`
-(`ParseClaimPattern`); everything else is `invalid_pattern`. It has at most 1,024 bytes (`MaxClaimPatternLength`, the bound of every
+(`ParseClaimPattern`); everything else is refused with the reason `pattern`. It has at most 1,024 bytes (`MaxClaimPatternLength`, the bound of every
 pattern), and so has every format's name, so each name can be claimed (Q-REPO-746). The pattern is folded with the format's name rule
 before it is parsed and stored (`parseFolded`) and matches what the matcher of permissions and include lists matches (R-AUTHZ-005), by
 comparing the literal: `*` stops at `/`, so a bare `*` claims unscoped names only. Specificity is `rank()`: exact beats prefix,

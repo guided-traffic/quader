@@ -392,7 +392,7 @@ Priority: **MVP** · Covers: REPO-011, RMT-034
   other caller (Q-AUTHZ-162). A name a global claim keeps from a remote is answered more narrowly there: R-REPO-023 "Remote refusal".
 - Changing patterns MUST NOT delete stored items.
 - Limits: at most 100 patterns per list, each at most 1024 characters; violations answer 422
-  `invalid_pattern`.
+  `validation_failed`.
 - A change that narrows a list (an exclude pattern added, an include pattern taken out of a list that keeps restricting, a
   first include pattern) records `repository.narrowed`, so a restore keeps it narrowed (R-REPO-061).
 
@@ -1773,7 +1773,7 @@ is covered there by a claim or a pin rule on either ([formats/oci.md](formats/oc
 Claim and pin-rule patterns are matched by the R-AUTHZ-005 matcher like every name pattern, but
 are limited to an exact name or a literal (possibly empty) followed by one trailing `*` or `**`,
 the forms for which most specific wins is a total order; any other pattern answers 422
-`invalid_pattern`. A bare `*` therefore claims or pins every unscoped npm name and no scoped one.
+`validation_failed` with the reason `pattern`. A bare `*` therefore claims or pins every unscoped npm name and no scoped one.
 
 **Namespace claims (local repositories).** A local repository holds a list of claimed name
 patterns.
@@ -1917,7 +1917,7 @@ patterns.
   search results). When none of them has the package, the answer is 404.
 - Rule members MUST be in V's effective member list. A rule may name a remote member, for a partner
   registry that owns a scope; that is the only way a claimed name reaches a remote repository. A pattern
-  appears in one rule of V only (422 `invalid_pattern`), so the most specific pattern selects one rule; a rule
+  appears in one rule of V only (422 `validation_failed` with the reason `pattern`), so the most specific pattern selects one rule; a rule
   with no members answers 404 for its names; the members of a rule are kept in the order of V's member list
   ([Q-REPO-107](#q-repo-107--pin-rule-edge-cases-one-pattern-one-rule-an-empty-rule-is-a-block-and-a-detach-keeps-it)).
 - Pin rules take precedence over claims; claims over priority members (R-REPO-022).
@@ -3775,7 +3775,7 @@ token service again.
     unique among the format's presets, and none of the format's upstream presets of R-REPO-062 (`invalid_value`: that registry has
     its button already).
   - `extraHosts`: the further hosts of R-REPO-024 (`pattern`, `sendCredentials`), at most 20, each pattern once, stored in lower case
-    (`invalid_pattern`, `out_of_range`, `invalid_value`). The registry's token service is one of them, with `sendCredentials: true`
+    (422 `validation_failed` at the entry otherwise). The registry's token service is one of them, with `sendCredentials: true`
     where it is to receive a project's credential.
   A member that is not one of the four (`authMode`, `username`, `password`, a cache period, a format setting) is refused by the
   strict reading of the body: `400 malformed_request` (R-API-003). No credential can be stored in a preset.
@@ -9111,7 +9111,7 @@ Context: "The most specific pattern over all rules of V selects its rule" has no
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Refuse a pattern in two rules; an empty rule answers 404 for its names; a detach leaves the rule; members are kept in member-list order | `invalid_pattern` "already used by rule n"; the rule is a deliberate block; a read returns a rule's members in the order of the member list | Total order, no accident; a detach never opens a name to the upstream; a document compares equal to itself | A rule that lost its members must be removed by an editor |
+| (a) Refuse a pattern in two rules; an empty rule answers 404 for its names; a detach leaves the rule; members are kept in member-list order | the reason `pattern` "already used by rule n"; the rule is a deliberate block; a read returns a rule's members in the order of the member list | Total order, no accident; a detach never opens a name to the upstream; a document compares equal to itself | A rule that lost its members must be removed by an editor |
 | (b) Earlier rule wins | Duplicates allowed | No new error | Order of rules becomes meaning |
 | (c) A detach drops an emptied rule | The rule goes with its last member | No dead rules | A name that was pinned to a partner registry falls through to the claims and the upstream: the opposite of the purpose |
 

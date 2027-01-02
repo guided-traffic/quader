@@ -11,9 +11,9 @@ the settings schema and the data port with its tables; the scheme `Token` is in 
 publishes, serves the read operations and the download, records the import tasks, deletes with tombstones and replays them, reindexes,
 sweeps old tasks, takes the signatures a client posts and reads its rows for the package screens. The remote class with its mirror and the
 hub exchange ([ansible-remote.md](ansible-remote.md)), the virtual class ([ansible-virtual.md](ansible-virtual.md)), a version's
-documentation ([ansible-docs.md](ansible-docs.md)), the setup, the guide, the screens and the end-to-end set are built too. Every class
+documentation ([ansible-docs.md](ansible-docs.md)), the setup, the guide, the screens and the end-to-end set are built. Every class
 registers a handler for every route it serves; the 501 `ansible_not_implemented` of a route without one is the safety net of a new class
-and no route answers it today. [What is built and what is not](#what-is-built-and-what-is-not) names what is left.
+and no route answers it. [The state of the format](#the-state-of-the-format) names what is left.
 
 ## What has to be in your head first
 
@@ -235,7 +235,7 @@ row a remote keeps names its source there: one read from the archive references 
    `queries/ansible_local.sql` and `make generate`, and into `Store.PutVersion` and `RebuildStep`, so the reindex restores it.
 3. The tests: the crafted archive in `collectiontest`, the golden file, and the integration test that reads the document.
 
-## What is built and what is not
+## The state of the format
 
 Built: the skeleton, the leaves, the scheme, the tables, the data port, the local, remote and virtual classes, the setup, the guide, the
 screens (the import tasks and tombstones tabs, the package details; `web/src/app/features/repositories/ansible-*.ts`), the mirror, the hub

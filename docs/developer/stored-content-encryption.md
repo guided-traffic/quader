@@ -306,7 +306,7 @@ formats the cost is the same: no format sees a connection, a key or the pool.
 | Defence | Taken out as | Failed |
 |---|---|---|
 | a new data key at a copy between two encrypted connections | the source's ciphertext and record copied as stored | the encrypted-to-encrypted case and the changed-segment case of `TestR_STOR_087_TheReconciliationsFourCases` |
-| the scrub's mark for each reason that marks | each of `format`, `record`, `size`, `commitment`, `segment`, `final`, `digest` judged not to mark, one at a time | that reason's case of `TestR_STOR_087_TheScrubOverEncryptedCopies` (the `digest` case was added when its take-out passed) |
+| the scrub's mark for each reason that marks | each of `format`, `record`, `size`, `commitment`, `segment`, `final`, `digest` judged not to mark, one at a time | that reason's case of `TestR_STOR_087_TheScrubOverEncryptedCopies` |
 | `unknown_key` not marking | judged corrupt | its case of `TestR_STOR_087_TheScrubOverEncryptedCopies` |
 | the sweep placing an object only under the name of the digest its record binds | the name not compared | two cases of `TestR_STOR_087_TheOrphanSweepPlacesAnObjectByItsRecord` |
 | the sweep never deleting an object below `keyed/` it cannot place | such an object deleted | the sweep's case of `TestR_STOR_087_TheJobsOnAnEncryptedConnection` (integration) |

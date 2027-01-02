@@ -342,8 +342,7 @@ commit as the lock would (Q-ARCH-1314). The lock diagnostics read the repository
 4. Work must restart from a persisted cursor; the next run starts fresh.
 
 There is no fencing token. Fencing is "the singleton's writes run on the lease's own session" (R-HA-006): a holder that lost the lock has
-no session to write on, and `Tx` proves the lock with `pg_locks` before the first statement. (An `xid8` token was removed: it is not
-monotonic across an asynchronous failover and nothing consumed it.) The loss of a lease (failed `SELECT 1` of the check loop every `database.lease_check_interval`, or a
+no session to write on, and `Tx` proves the lock with `pg_locks` before the first statement. The loss of a lease (failed `SELECT 1` of the check loop every `database.lease_check_interval`, or a
 failing statement on a closed connection) cancels `Held.Context()`, counts `quader_lease_lost_total{task}`, and destroys the connection with `postgres.Destroy`:
 its socket closes at once, without waiting for the driver's cancel request, so the server ends the session and its lock as soon as it reads the close and
 another replica takes the lease at its next try ([Q-HA-582](../spec/ha-and-helm.md#q-ha-582--a-cut-transactions-socket-closes-before-its-caller-returns-so-the-server-ends-it-without-the-cancel-request),

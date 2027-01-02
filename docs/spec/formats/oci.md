@@ -2689,7 +2689,7 @@ Status: **Built** (2026-12-13): [exposure.go](../../../internal/formats/oci/expo
 | Dimension ([endpoints.md](../endpoints.md) R-EP-012) | For OCI |
 |---|---|
 | `packages` | image names |
-| `paths` | the image name is the package's path; a pattern inside a name (`app/_manifests/*`) is refused 422 `invalid_pattern` |
+| `paths` | the image name is the package's path; a pattern inside a name (`app/_manifests/*`) is refused 422 `validation_failed` with the reason `pattern` |
 | `versions` | globs over tags; `range`: comparators `>`, `>=`, `<`, `<=`, `=` with versions of the tag order, joined by single spaces (`>=1.25 <1.27`), at most 256 bytes; a tag that is no version (`latest`) lies in no range and is no pre-release, so only globs match it ([Q-OCI-331](#q-oci-331--a-tag-that-is-no-version-is-matched-by-globs-alone)) |
 | `prereleases` | the tag order's pre-release (Q-OCI-270) |
 | `distTags` | not offered: a tag is a version |

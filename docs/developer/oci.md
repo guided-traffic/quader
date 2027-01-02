@@ -8,7 +8,7 @@ remote class, the mirror and the virtual class, then the configuration, the test
 registry. The specification is [formats/oci.md](../spec/formats/oci.md); the decision for the contract is
 [ADR-161](../decisions.md#adr-161--the-format-contract-gains-the-registry-root-the-upstream-handshake-head-revalidation-and-upload-sessions).
 The user's and the administrator's view is the manual page [Container images (OCI)](../manual/formats/container-images.md); the security views are the `oci-*.md` pages of
-[docs/security](../security/README.md). Everything below is built; [What is built and what is not](#what-is-built-and-what-is-not)
+[docs/security](../security/README.md). Everything below is built; [The state of the format](#the-state-of-the-format)
 names what is missing.
 
 ## What has to be in your head first
@@ -544,55 +544,41 @@ insert 3 to 4 s), then `ANALYZE`. The rows were deleted after each run, and the 
 builders beside it; the load average stands beside each set. The plans come from a second replica of the same run with `auto_explain`
 (`log_analyze`, `log_buffers`) on the test's database, whose instrumentation makes each statement slower than in the timings.
 
-| Request (as the reader, `GET`) | Before, median of 3 (12:05 to 12:07, load 49 to 23) | After Q-API-417, Q-API-428, Q-OCI-267, median of 3 (14:59, load 19) |
-|---|---|---|
-| `/api/v1/packages?limit=50&repository=it/oci-anon` (the package list) | 11.0 s | 0.99 s |
-| `/api/v1/packages/{id}/versions?limit=50&…` (the first page of the tags) | 16.6 s | 43 ms (30 to 59) |
-| the same with the cursor of the 50,000th tag (a page in the middle) | 16.7 s | 40 ms |
-| the first page with `limit=500` | 17.5 s (one run) | 35 ms |
-| `/api/v1/packages/{id}/versions/m050000` (one tag's detail) | not measured | 36 ms |
+| Request (as the reader, `GET`) | Median of 3 (load 19) |
+|---|---|
+| `/api/v1/packages?limit=50&repository=it/oci-anon` (the package list) | 0.99 s |
+| `/api/v1/packages/{id}/versions?limit=50&…` (the first page of the tags) | 43 ms (30 to 59) |
+| the same with the cursor of the 50,000th tag (a page in the middle) | 40 ms |
+| the first page with `limit=500` | 35 ms |
+| `/api/v1/packages/{id}/versions/m050000` (one tag's detail) | 36 ms |
 
-The steps between, each measured with the same set-up: the keyset statement through the view and the service's paging gone, 1.7 s a page
-(load 18), the planner still sorting every tag of the name; the stored `tag_name` and `tag` with their index, 0.33 s (load 13), of which
-0.26 s was the JIT compilation of `PackageViewCandidates`; the view's statements without JIT, 26 ms.
-
-The statements before, from the plans of the first run (11:51 to 11:52, load average about 19 to 25):
-
-| Statement | Request | Time | What the plan does |
-|---|---|---|---|
-| `PackageViewVersions` | both | 2.3 to 2.8 s | No keyset, no limit: all 100,001 rows of the image (`Index Scan using remote_cache_entries_blob`, the tag filter `path ~~ '%/\_tags/%' AND regexp_match(…) IS NOT NULL` on each), two subplans per row (size, downloads), `Sort Method: external merge Disk: 11168kB`; the top node estimated at 1 row where 100,001 came, and a JIT compile of 0.51 s |
-| `PackageViewList` | package list | 2.3 s | the same rows to count the versions, `GroupAggregate` after an external sort (13 MB); its top node also estimated at 1 row, and also a JIT compile of 0.51 s |
-| `OCITagSizes`, `SignatureVersionBlobs` | tags | 1.3 s, 1.5 s | the page's 50 tags by `t.id = ANY(…)`, the view's id being `-e.id`: no index serves it, so all 100,001 entries are read through the blob index and filtered; that scan alone takes 0.8 to 1.2 s of each statement |
-| `PackageViewCandidates` | both | 0.25 to 0.33 s | the triples of the repository with patterns; almost all of it JIT |
-
-The statements after (plans of the last run, 14:59, load average 19): a page of tags is `PackageViewTagPageDesc`, `Index Scan Backward
-using remote_cache_entries_tag_time` with `Index Cond: ((repo_id = …) AND (tag_name = …) AND (ROW(fetched_at, tag) < …))`, 64 rows read for
+A page of tags is `PackageViewTagPageDesc`, `Index Scan Backward using remote_cache_entries_tag_time` with
+`Index Cond: ((repo_id = …) AND (tag_name = …) AND (ROW(fetched_at, tag) < …))`, 64 rows read for
 a page of 64, 1.1 ms; `PackageViewVersions` for the page's versions 4.6 ms; `OCITagSizes` 2.6 ms; no statement of a tag page above 5 ms.
-The package list's `PackageViewList` (0.74 s) and `PackageViewVersionNames` (0.42 s) still read every tag row of the image
+The package list's `PackageViewList` (0.74 s) and `PackageViewVersionNames` (0.42 s) read every tag row of the image
 ([H-829](../spec/formats/oci.md#h-829--the-package-list-of-a-remote-reads-every-tag-entry-of-an-image-to-count-it), [api-and-ui.md](../spec/api-and-ui.md)
-H-1683). Not measured that day: tags that point at 100,000 different manifests (here every tag names one manifest), and a local package with as
-many versions; both were measured on 2026-11-24 (below, and [packages.md](packages.md#a-package-with-100000-versions-h-1683-measured)).
+H-1683). Here every tag names one manifest; tags of different manifests are measured below, a local package with as
+many versions in [packages.md](packages.md#a-package-with-100000-versions-h-1683-measured).
 
 **100,000 tags that point at 100,000 different manifests** (2026-11-24, the same stack and remote after the pull of `library/alpine:3.19`):
 100,000 rows of `oci_manifests` (the pulled manifest's row with the digest `sha256('m<g>')`), as many live `blobs` rows and 100,000 tag entries
 `library/alpine/_tags/0.<g/1000>.<g%1000>` that name them (`background_sha256` set, fetched `g` seconds before the pulled tag), inserted in 5 to 7 s,
 then `ANALYZE`; the median of three requests as the reader.
 
-| Request (as the reader, `GET`) | Before (03:10, load 21) | After Q-API-429 (03:53, load 11 to 16) |
-|---|---|---|
-| `/api/v1/packages?limit=50&repository=it/oci-anon` (the package list) | 1.24 s | 414 ms |
-| `/api/v1/packages/{id}` (the image) | 1.25 s | 412 ms |
-| `/api/v1/packages/{id}/versions?limit=50` (the first page of the tags) | 21 ms | 32 ms |
-| the same with `include=digest` | 50 ms | 32 ms |
-| `…&sort=-version` (the order of the tags) | 581 ms | 23 ms |
-| `/api/v1/packages/{id}/versions/0.50.1` (one tag) | 26 ms | 24 ms |
+| Request (as the reader, `GET`) | Median of 3 (load 11 to 16) |
+|---|---|
+| `/api/v1/packages?limit=50&repository=it/oci-anon` (the package list) | 414 ms |
+| `/api/v1/packages/{id}` (the image) | 412 ms |
+| `/api/v1/packages/{id}/versions?limit=50` (the first page of the tags) | 32 ms |
+| the same with `include=digest` | 32 ms |
+| `…&sort=-version` (the order of the tags) | 23 ms |
+| `/api/v1/packages/{id}/versions/0.50.1` (one tag) | 24 ms |
 
-The difference to the set of one manifest is the join of the view `oci_remote_tags` with `oci_manifests`: 100,001 manifest rows read and a probe of
-the cache entries per manifest. After [Q-API-429](../spec/api-and-ui.md#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row)
+By [Q-API-429](../spec/api-and-ui.md#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row)
 the latest tag is `PackageViewLatest`, the first visible entry of `remote_cache_entries_tag_key` (0.1 ms, one entry), the order of the tags is
 `PackageViewTagKeyDesc` (51 entries a page), and the downloads of the page's images come from the files that were downloaded, not from a second read
 of the tags. `PackageViewList` took 0.49 s under `EXPLAIN ANALYZE`: 0.27 s reading the 100,001 tag entries with their listing rules, 0.18 s sorting
-them for the count (an external merge of 6.5 MB), 0.2 ms the downloads. The count is what is left ([H-829](../spec/formats/oci.md#h-829--the-package-list-of-a-remote-reads-every-tag-entry-of-an-image-to-count-it)).
+them for the count (an external merge of 6.5 MB), 0.2 ms the downloads. The count is what costs ([H-829](../spec/formats/oci.md#h-829--the-package-list-of-a-remote-reads-every-tag-entry-of-an-image-to-count-it)).
 
 ### The list by content of an image with 100,000 tags (Q-API-432, H-1900), measured
 
@@ -614,10 +600,9 @@ A page of images whose tags each lead their own manifest costs about what the pl
 64 probes, one read of the page's aliases and downloads). The tags that lead nothing cost one request per 1,024 of them, 100 to 230 ms each:
 16 batches of 64, each a keyset batch, a lead check and a read of siblings without a key, in their own short transactions
 ([H-1900](../spec/api-and-ui.md#h-1900--the-end-of-a-list-by-content-whose-versions-lead-no-image-costs-a-request-per-1024-of-them)).
-Two defects the measurement found were repaired before it was taken again: the lead check took the candidates by subscripting the four
-arrays per row (55 ms for 64 candidates; joined unnests now, 0.7 ms), and a page the budget ended before any image led read every
-version of the package for its summaries (`PackageViewVersions` reads every version when it is asked for none; about 1 s a page). A first
-run also left `oci_manifests` without statistics, and the plain per-tag page then took 562 ms: the numbers hold for a database whose
+The lead check takes its 64 candidates as joined unnests (0.7 ms). `PackageViewVersions` reads every version when it is asked for
+none (about 1 s a page), so a page that the budget ends before an image leads does not ask it. Without statistics of
+`oci_manifests` the plain per-tag page takes 562 ms: the numbers hold for a database whose
 statistics are current, as autovacuum keeps them.
 
 ## The mirror (R-OCI-026)
@@ -720,7 +705,7 @@ the test asks (`autoClaim`). The security view is [oci-virtual.md](../security/o
 | [oci_upload_test.go](../../test/integration/files/oci_upload_test.go), [handlers_upload_test.go](../../internal/formats/oci/handlers_upload_test.go) | The upload protocol and the mount: see [Blob uploads and the mount](#blob-uploads-and-the-mount-r-oci-011-r-oci-012) |
 | `TestR_OCI_02[1-5]_…` ([remote_test.go](../../internal/formats/oci/remote_test.go)) | The upstream request per kind and prefix, the four `Accept` types, the `HEAD` derived from the `GET`, schema 1 by type and by content, the announced digest against the bytes, the alias of a tag, the inspection of a manifest by digest, the token request (scope from the request, realm and service from the challenge, Basic is no handshake, a bad realm), the token document, the cut tags list, the tags list windows and the pass-through, referrers with the filter and 404 |
 | `TestR_OCI_02[1-5]_…` ([test/integration/ociremote](../../test/integration/ociremote)) | Against the stack and the stub: the credential only to the realm of a credential host and the token only to the registry, a foreign realm refused, one challenged request per replica, tokens reused and not shared, one manifest `GET` per tag, `HEAD` revalidation and a moved tag, the digest of a fetched tag without a request, a wrong digest and its security event, a missing tag, a layer of two names fetched once and nothing sent to the CDN, tags list windows, referrers, `library/` |
-| [test/integration/files/oci_fixture_test.go](../../test/integration/files/oci_fixture_test.go) | The seams for the OCI tests of the area `files` that stage what a replica cannot (a removal holding the package lock, the delete job's guard, a standing session): the real dispatcher, item store, hooks and S3 with the format mounted at `/api/oci/` through a wrapper. The protocol criteria that used to run here run over `/v2/` in `test/integration/oci` ([Q-OCI-214](../spec/formats/oci.md#q-oci-214--the-protocol-criteria-run-in-testintegrationoci-against-replicas-of-the-whole-application)) |
+| [test/integration/files/oci_fixture_test.go](../../test/integration/files/oci_fixture_test.go) | The seams for the OCI tests of the area `files` that stage what a replica cannot (a removal holding the package lock, the delete job's guard, a standing session): the real dispatcher, item store, hooks and S3 with the format mounted at `/api/oci/` through a wrapper. The protocol criteria run over `/v2/` in `test/integration/oci` ([Q-OCI-214](../spec/formats/oci.md#q-oci-214--the-protocol-criteria-run-in-testintegrationoci-against-replicas-of-the-whole-application)) |
 | [test/integration/oci](../../test/integration/oci) | The protocol criteria and the conformance suite: see [The protocol tests and the conformance suite](#the-protocol-tests-and-the-conformance-suite) |
 | `TestR_OCI_015_…`, `TestR_OCI_016_…`, `TestR_OCI_018_…` and the setup tests ([handlers_lists_test.go](../../internal/formats/oci/handlers_lists_test.go), [handlers_delete_test.go](../../internal/formats/oci/handlers_delete_test.go), [hooks_remove_test.go](../../internal/formats/oci/hooks_remove_test.go), [setup_test.go](../../internal/formats/oci/setup_test.go), [setup_models_test.go](../../internal/formats/oci/setup_models_test.go)) | The lists, the deletion routes, the cascade and the refusals of the hook against an in-memory twin of the data port ([store_twin_test.go](../../internal/formats/oci/store_twin_test.go)), and the setup snippets |
 | [test/integration/ocilocal](../../test/integration/ocilocal) | Against the stack: a raw delete of an index through a running replica (cascade, events, journal entries), the sweep (grace, sessions, the lock against a push, a manifest without its row, the job on a worker), the untagged-manifest retention and `GET`/`PUT /api/v1/settings/oci` ([untagged_test.go](../../test/integration/ocilocal/untagged_test.go)), the examination's leftovers at a discard (Q-CUR-140), the task `remote-cache-cleanup` (R-STOR-045). But for the replay's case, the state is what a push leaves (items committed through the item store, the rows by SQL), so the sweep and a raw delete can be staged exactly |
@@ -1104,7 +1089,7 @@ index a tag names holds the digest. The block is [earlier-images.ts](../../web/s
 "Set a tag back" is [guide/set-back.md](../../internal/formats/oci/guide/set-back.md). The renders seed 150 rows by SQL
 ([web/e2e/renders/earlier-images.ts](../../web/e2e/renders/earlier-images.ts)).
 
-## What is built and what is not
+## The state of the format
 
 Built: the contract additions and their production host; the three migrations, the key grammar of every format and the configuration
 keys; the descriptor, the grammars, the storage layout, the error shape, the route table and the settings schema (`oci.mirror`); the
@@ -1117,11 +1102,9 @@ discovery through a virtual one), the counting stub registry, and the end-to-end
 (`docker`, `podman`, Buildx, Kubernetes with an image pull secret, the Docker Engine mirror on a bound host, the drain during a push;
 [e2e.md](e2e.md#the-oci-tests)).
 
-Built: the exposure rules ([above](#exposure-rules-r-oci-057)). The
-redirect of a blob download to a signed link of the object store is built at the core's serve point ([download-links.md](download-links.md)).
+The redirect of a blob download to a signed link of the object store is built at the core's serve point ([download-links.md](download-links.md)).
 
 ## What this page does not cover
 
-A mirror's pass asks for the signatures of each kept tag (above, R-SIG-025); the platforms' own signatures stay pull-through (Q-SIG-33). The
-platform's trash can, which drives the hook's trash of an attachment with its image, is not built (R-STOR-022). The children of an index inside an index are not read. The end-to-end rows with real clients on several replicas are described
+A mirror's pass asks for the signatures of each kept tag (above, R-SIG-025); the platforms' own signatures stay pull-through (Q-SIG-33). The children of an index inside an index are not read. The end-to-end rows with real clients on several replicas are described
 in [e2e.md](e2e.md#the-oci-tests).

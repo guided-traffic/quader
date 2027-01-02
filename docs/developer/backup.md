@@ -317,7 +317,7 @@ The CronJob `<fullname>-backup` runs `quader backup create --trigger schedule`, 
 `quader backup verify --latest --trigger schedule` (Q-BAK-85), the Job `<fullname>-restore` runs `quader backup restore <id>`
 (with `restore.enabled`); they read the shared `quader.yaml`, run as a ServiceAccount of their own and take the exit codes of
 [exit.go](../../internal/backup/exit.go) as their failure policy (2, 3, 4 and 6 fail the Job, for the verify pod 2, 5 and 6; an eviction
-is ignored, 75 and 1 are retried). None opens a port: the backup pod's metrics listener is gone (Q-BAK-85), and every family of R-BAK-014
+is ignored, 75 and 1 are retried). None opens a port (Q-BAK-85); every family of R-BAK-014
 is a replica's. Both are rendered only with their switch, `backup.enabled` (off by default, Q-HA-17) and `restore.enabled`. The alerts of R-BAK-014
 (with `backup.enabled` only) and those of the journal are rules of the chart over the metric names of [metrics.go](../../internal/backup/metrics.go) and
 [journal/metrics.go](../../internal/journal/metrics.go): a renamed family fails `TestPrometheusRule`. What the chart renders, the Secrets of

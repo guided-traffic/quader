@@ -183,7 +183,7 @@ hand an anonymous caller more than its author meant:
 
 **A project's mapping** is bounded like a project policy ([Q-CI-26](../spec/ci-federation.md), [Q-CI-37](../spec/ci-federation.md)):
 its name is a name within the project (the principal is `<issuer>/<projectKey>/<name>`), its policies are the project's, it has no groups, its
-selectors are bare keys of the project (a qualified selector is refused as `invalid_pattern`), a literal repository of an inline grant is a
+selectors are bare keys of the project (a qualified selector is refused with the reason `pattern`), a literal repository of an inline grant is a
 repository of the project, and every contribution of the token names the project, so the evaluator compiles `@any` and patterns
 against the project's repositories only; the token carries the selectors in their instance form (`web/npm-*`). A policy name that is not the project's, existing or not, answers the same
 (`policy_outside_project`). A create in the tier locks the project row, so a project cannot be deleted under a mapping. A name is unique within

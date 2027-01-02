@@ -41,7 +41,7 @@ The screens are in [web-ui.md](web-ui.md#ci-identity). The tests exchange agains
 - **One selector grammar.** `claims` has no grammar of its own: `claims/selector.go` reads every selector with `qname.ParseSelector` in a context
   (R-CI-007, Q-AUTHZ-216). The scope items of the exchange and the grants of a system mapping are instance selectors (`<projectGlob>/<keyGlob>[:<format>]`,
   `@any…`); the grants of a project mapping are bare keys of the project. A bare key in an instance context is `scope_malformed` in the exchange and
-  `invalid_pattern` at the save of a mapping, a qualified one in a project's mapping `invalid_pattern`; a template is read with a stand-in for each
+  `validation_failed` with the reason `pattern` at the save of a mapping, and so is a qualified one in a project's mapping; a template is read with a stand-in for each
   substitution (`Template.Skeleton`), so a template of the wrong shape is refused at the save. `Freeze` writes the selectors of a project mapping in their instance
   form (`instanceForm`: `npm-*` becomes `web/npm-*`, `@any` becomes `web/*`), so the token carries one grammar and the engine and `NarrowFrozen` read it alike.
 - **Stored JSON is the wire JSON.** `ci_mappings.match`, `.grants`, `.options` hold the lowerCamelCase forms of the `claims` types.

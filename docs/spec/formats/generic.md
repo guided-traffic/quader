@@ -270,7 +270,7 @@ number of segments, `\` escapes, by the matcher of R-AUTHZ-005.
   storage and remain visible to the management items API, so an administrator can remove them
   (R-REPO-005).
 - Changing patterns never deletes items (R-REPO-005). Limits: at most 100 patterns per list, each at
-  most 1024 characters; violations answer 422 `invalid_pattern`.
+  most 1024 characters; violations answer 422 `validation_failed`.
 
 Acceptance criteria:
 

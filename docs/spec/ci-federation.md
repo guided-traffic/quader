@@ -1527,10 +1527,10 @@ three, before `scope` narrowing:
   bundle keep the ID ([authorization.md](authorization.md) R-AUTHZ-002): a deleted group drops out of the mapping's list, and a
   group created again under the name is another principal that the mapping does not list and whose grants no token of the mapping
   carries.
-- `inline`: grants defined in the mapping. A mapping holds at most 256 inline grants (422 `invalid_pattern` at the list). Each has a set of
+- `inline`: grants defined in the mapping. A mapping holds at most 256 inline grants (422 `validation_failed` with the reason `pattern` at the list). Each has a set of
   `repositories`, selectors of [authorization.md](authorization.md) R-AUTHZ-004 in the form of the mapping's tier ([Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)): a
   system mapping's are an instance context (`web/npm-internal`, `web/npm-*`, `*/npm-remote`, `@any-local:npm`; a bare
-  key is 422 `invalid_pattern`), as in the example above; a project tier's are a project context (`npm-internal`,
+  key is 422 `validation_failed` with the reason `pattern`), as in the example above; a project tier's are a project context (`npm-internal`,
   `npm-*`, `@any-local:npm`), evaluated against the project's repositories only (R-CI-019). Each has exactly one of `packages` or `paths` (include/exclude patterns), `actions` from
   `read`, `annotate`, `deploy`, `overwrite`, `delete`, and `ownership` (`bind_project` or
   `none`, see R-CI-015). Patterns may be templated (R-CI-014). Quader renders inline grants once
@@ -2101,7 +2101,7 @@ and R-CI-011 (`pin_required`, `unprotected_write`, `unpinned_write`, `catch_all_
 - the project's tier holds at most `ci.mappings.max_per_project` mappings of an issuer (422 `mapping_limit_reached`, Q-CI-49);
 - inline grants reach the project's repositories only: their selectors are the bare keys, key patterns and classes of a
   project context, which the evaluator compiles against the project's repositories, so `@any` means every repository of
-  the project ([Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)); a selector with `/` is 422 `invalid_pattern`, and a key selector that names no
+  the project ([Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)); a selector with `/` is 422 `validation_failed` with the reason `pattern`, and a key selector that names no
   repository of the project answers as in a project policy ([authorization.md](authorization.md) R-AUTHZ-026);
 - `policies` name policies of the project by their name within it (422 `policy_outside_project` for a name that is no
   policy of the project, Q-CI-37), `groups` are refused (422
@@ -5599,7 +5599,7 @@ contributions of a system mapping and of any number of projects' mappings, so on
 **Choice:** (a). The exchange's `scope`, the stored scope and the dry run show `<project>/<key>` for the items a project's
 mapping gives; `Frozen.InlineScope` is in the request grammar. A template of a system mapping names the project (`web/{{ … }}-npm`), one of a
 project's mapping a bare key, and the save reads the template with a stand-in for every substitution, so a template of the wrong shape is 422
-`invalid_pattern` and never a selector that matches nothing.
+`validation_failed` with the reason `pattern` and never a selector that matches nothing.
 
 **Rationale:** the token is the one place where tiers meet, so it speaks the one grammar of the instance. Revisit when a tier's
 selector gains a form that has no instance spelling (then (b)).

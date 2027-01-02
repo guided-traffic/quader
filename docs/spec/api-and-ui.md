@@ -4069,7 +4069,7 @@ Acceptance criteria:
 - After creating a policy that grants group `team-a` `read` and `deploy` on `web/npm-team-a` for
   `@team-a/**`, a member of `team-a` can `npm publish` `@team-a/ui` there and gets 403 for
   `@team-b/x`.
-- A policy of no project with the selector `npm-team-a` (a bare key) answers 422 `invalid_pattern`; the same selector in
+- A policy of no project with the selector `npm-team-a` (a bare key) answers 422 `validation_failed` with the reason `pattern`; the same selector in
   `POST /api/v1/projects/web/policies` is accepted.
 - Unbinding the last administrator answers 204; the installation then runs without one until the local administrator binds a new one.
 
@@ -7231,8 +7231,8 @@ Acceptance criteria:
 Priority: **P1** · Covers: STOR-032, STOR-033
 
 The owner's decision of 2026-11-22 ([storage.md](storage.md) R-STOR-014): one switch of the installation in the admin area, off by
-default, the minimum size, the link's life and the public host behind a disclosure. Built on 2026-11-23 (package 3 of
-[developer/download-links.md](../developer/download-links.md#work-packages)), in the page of R-UI-262:
+default, the minimum size, the link's life and the public host behind a disclosure. Built on 2026-11-23
+([developer/download-links.md](../developer/download-links.md)), in the page of R-UI-262:
 [download-links-section.ts](../../web/src/app/features/settings/storage/download-links-section.ts).
 
 - **Where** ([Q-UI-950](#q-ui-950--the-switch-is-the-first-section-of-the-storage-settings-page)). `/admin/settings/storage`, the page of

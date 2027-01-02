@@ -1371,7 +1371,7 @@ Acceptance criteria:
   `acme.open` is served through the protocol and `acme.secret` answers 404
   (`TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`).
 - A policy with `paths.exclude: ["acme.secret/2.0.0/**"]` that covers a NuGet repository is refused at the save with 422
-  `invalid_pattern` ([authorization.md](../authorization.md) Q-AUTHZ-255). A hard delete whose decision refuses one of the files
+  `validation_failed` and the reason `pattern` ([authorization.md](../authorization.md) Q-AUTHZ-255). A hard delete whose decision refuses one of the files
   it would remove, the `.nuspec`, a stored or an absent `.snupkg`, gets 403 and removes nothing
   (`TestR_NUGET_013_ADeleteThatWouldRemoveAFileTheCallerMayNotDeleteIsRefusedWhole`).
 
@@ -3010,7 +3010,7 @@ document:
   NuGet client's range parser refuses, floating versions included. The version names of a rule's
   `versions` include and exclude lists are not ranges: they are compared literally with the
   canonical form the format asks about, the normalized lower-case URL form (`2.1.0-beta.1`); an entry
-  written as `2.1` or `2.1.0-Beta.1` is refused `422 invalid_pattern` with that form named (Q-NUGET-62, Q-EP-69).
+  written as `2.1` or `2.1.0-Beta.1` is refused 422 `validation_failed` with the reason `pattern` and that form named (Q-NUGET-62, Q-EP-69).
 - **Validators.** The ETag of R-NUGET-002 includes the endpoint and its exposure fingerprint. For
   the documents of local, remote and virtual repositories it is derived from the filtered
   rendering, not from the package's revision, the stored upstream digests or the merge

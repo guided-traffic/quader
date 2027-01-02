@@ -435,10 +435,10 @@ key gets from `evaluate` (401 for anonymous, 403 only where the repository does 
 replays is the main installation's own.
 
 A question about the repository alone, a coordinate without a package and a path, matches every grant and token scope whatever its patterns
-say (R-AUTHZ-005). So the wiki and the fill of a frozen mirror are not decided on such a coordinate alone: the build of R-BAS-080 found that
+say (R-AUTHZ-005). So the wiki and the fill of a frozen mirror are not decided on such a coordinate alone. For
 an external user with a grant on `@a/*` of a repository whose artifacts are `public` and whose wiki is `internal`, an internal user's token
-scoped to `@a/*` there, and a reader whose `deploy` on a frozen mirror is narrowed to `@acme/*` were `ReachFull`, while the wiki of another
-package, or its fill, was refused. They are partial now (`readShapeOf` with `PartWiki`, `actsEverywhere`); the subjects `ext`, `carol scoped
+scoped to `@a/*` there, and a reader whose `deploy` on a frozen mirror is narrowed to `@acme/*`, the wiki of another package, or its fill,
+is refused, so these three are partial (`readShapeOf` with `PartWiki`, `actsEverywhere`); the subjects `ext`, `carol scoped
 to @a/*` and `filler` of `reachFixture` hold it.
 
 `Engine.PackageReachOn(ctx, idx, sub, repo, pkgs)` ([reach_package.go](../../internal/authz/reach_package.go)) answers R-BAS-080: the

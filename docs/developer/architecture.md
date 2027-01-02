@@ -346,7 +346,7 @@ table. At start-up the composition root runs two checks over it: `Document.Check
 through the registry's enforcement point and its uncleaned prefix, below `/.well-known/` nothing but the bound paths the formats
 declare (`Dispatcher.BoundPaths`), no wildcard first segment, no pattern a scratch ServeMux serves a path of `/v2/` with, no fallback handler, R-HA-041,
 R-EP-006, Q-ARCH-390). A violation stops start-up and names the pattern. Every endpoint has its own router and the checks run over each: `CheckSurface`
-(no route of a family outside the endpoint's surface) and `CheckRouteTable`, which now also reserves `/.well-known/`
+(no route of a family outside the endpoint's surface) and `CheckRouteTable`, which also reserves `/.well-known/`
 (R-EP-006). The `Document.CheckRoutes` comparison runs for the endpoints that serve `api`.
 
 ### Client address and base URL
@@ -477,9 +477,8 @@ long as it is read (the backup's referenced-blob stream is named `BackupReferenc
 of the backup bypass the tracer and are not recorded. pgx's own `begin`, `commit` and `rollback` are labelled by their verb.
 The blob store exports `quader_spool_used_bytes{kind}`, `quader_spool_free_bytes` and `quader_gc_last_success_timestamp_seconds`
 ([internal/blob/metrics.go](../../internal/blob/metrics.go)); the image scanner, which has no blob store, exports the two spool gauges of its
-own spool through `blob.NewSpoolMetrics` and `blob.WithSpoolRoom` ([wire_scanner.go](../../internal/app/wire_scanner.go), Q-OPS-237). Not exported: `quader_db_pool_resets_total` (no mechanism resets a pool
-yet), the inventory gauges and every `quader_backup_*` and `quader_revocation_journal_pending` (the backup and the revocation journal are
-phase 7). The PrometheusRule of the chart reads these names ([helm-chart.md](helm-chart.md#the-prometheusrule), Q-HA-135).
+own spool through `blob.NewSpoolMetrics` and `blob.WithSpoolRoom` ([wire_scanner.go](../../internal/app/wire_scanner.go), Q-OPS-237). Not exported: `quader_db_pool_resets_total` (no mechanism resets a pool)
+and the inventory gauges. The PrometheusRule of the chart reads these names ([helm-chart.md](helm-chart.md#the-prometheusrule), Q-HA-135).
 
 ## Shutdown
 

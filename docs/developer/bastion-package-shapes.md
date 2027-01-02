@@ -92,7 +92,7 @@ The clients' runs are in [The real clients through a Bastion](bastion.md#the-rea
 - **The kubelet** was not measured apart from crictl on the same containerd.
 - **A download's one statement with a package shape.** R-ARCH-027: computing the package shape adds no database statement. Shown by
   construction, not by a test: `PackageReachOn` runs on the request's in-memory index and takes no transaction runner; the area `querybudget`
-  has no case through a recognized Bastion request, and none was added.
+  has no case through a recognized Bastion request.
 - **Decisions before the status line.** Kit check 21 shows it for every format's content cases on a local repository and through a virtual
   one, its `Remote` documents and its merges; what it does not run is in
   [H-1383](../spec/bastion.md#h-1383--per-package-sharing-rests-on-the-cores-notes-and-kit-check-21).
