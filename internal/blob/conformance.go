@@ -704,7 +704,7 @@ func WithAwaitBackoff(initial, max time.Duration) AwaitOption {
 // AwaitStartupCheck repeats StartupCheck until it passes. A configuration or
 // permission error (AccessDenied, NoSuchBucket, an invalid region) ends it with
 // that error, so the process stops with a clear message. A transient error
-// (timeout, connection error, 5xx, throttling, an open circuit) is retried with
+// (timeout, connection error, 5xx, throttling, an open circuit) and the refusal of a full store (R-STOR-036) are retried with
 // exponential backoff capped at 30 s for as long as it lasts, logged once per
 // minute; the replica stays not ready and does not exit, so a store outage does
 // not turn into a crash loop.
@@ -712,7 +712,13 @@ func AwaitStartupCheck(ctx context.Context, s object.Store, prefix, replica stri
 	return await(ctx, func(ctx context.Context) error { return StartupCheck(ctx, s, prefix, replica) }, log, opts...)
 }
 
-// await repeats check until it passes, returns a configuration error at once and retries a transient one with backoff, as
+// passes reports a failure of the start check that ends without a change of the configuration: a transient one, an open circuit, or a
+// store that is full, which refuses the probe's write until an administrator has freed space.
+func passes(err error) bool {
+	return object.IsTransient(err) || object.IsFull(err) || errors.Is(err, object.ErrCircuitOpen)
+}
+
+// await repeats check until it passes, returns a configuration error at once and retries one that passes by itself with backoff, as
 // AwaitStartupCheck says.
 func await(ctx context.Context, check func(context.Context) error, log *slog.Logger, opts ...AwaitOption) error {
 	o := awaitOptions{initial: 500 * time.Millisecond, max: 30 * time.Second}
@@ -729,7 +735,7 @@ func await(ctx context.Context, check func(context.Context) error, log *slog.Log
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if !object.IsTransient(err) && !errors.Is(err, object.ErrCircuitOpen) {
+		if !passes(err) {
 			return err
 		}
 		if time.Since(lastLog) >= time.Minute {

@@ -516,7 +516,7 @@ func checkPeerCopies(ctx context.Context, e *ConformanceEnv) error {
 // AwaitConnections runs the start check of every connection at once, each repeated with backoff while it fails transiently
 // (R-STOR-035), stores what each found (StartCheckOptions.Record) and returns when the replica may become ready (R-STOR-060,
 // Q-STOR-242): the check passed on one connection without drain and every connection without drain has passed or failed
-// transiently once, so it has no configuration error. A configuration error of a connection without drain is returned at once
+// transiently (or as a full store) once, so it has no configuration error. A configuration error of a connection without drain is returned at once
 // and stops the process; a draining connection's is logged and changes nothing else. A check that still fails transiently goes
 // on after the return until it passes or ctx ends.
 func AwaitConnections(ctx context.Context, conns *Connections, o StartCheckOptions) error {
@@ -553,7 +553,7 @@ func AwaitConnections(ctx context.Context, conns *Connections, o StartCheckOptio
 					}
 					return nil
 				}
-				if first && (object.IsTransient(err) || errors.Is(err, object.ErrCircuitOpen)) && bg.Err() == nil {
+				if first && passes(err) && bg.Err() == nil {
 					first = false
 					results <- outcome{c: c, err: err}
 				}

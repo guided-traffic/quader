@@ -692,6 +692,17 @@ func TestR_STOR_035_TheStartCheckPerConnection(t *testing.T) {
 		if recorded.Load() != 1 {
 			t.Fatalf("%d capabilities recorded", recorded.Load())
 		}
+		full := blobtest.New()
+		full.SetFault(func(op, _ string) error {
+			if op == "put" {
+				return &object.StoreError{Op: op, Code: "XMinioStorageFull", Status: 507, Kind: object.KindFull}
+			}
+			return nil
+		})
+		cs, _ = blob.NewConnections(blob.NewConnection(element("one", "a"), blobtest.New()), blob.NewConnection(element("two", "b"), full))
+		if err := blob.AwaitConnections(ctx, cs, o); err != nil {
+			t.Fatalf("one connection full: %v", err)
+		}
 		denied := blobtest.New()
 		denied.SetFault(func(op, _ string) error {
 			return &object.StoreError{Op: op, Code: "AccessDenied", Status: 403, Kind: object.KindConfig}

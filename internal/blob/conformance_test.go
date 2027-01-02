@@ -181,6 +181,19 @@ func TestStartupCheck(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	t.Run("R-STOR-035 R-STOR-036 a full store is waited for like an unreachable one: the replica does not exit, and starts once there is room", func(t *testing.T) {
+		m := blobtest.New()
+		var n atomic.Int32
+		m.SetFault(func(op, _ string) error {
+			if op == "put" && n.Add(1) <= 3 {
+				return &object.StoreError{Op: "PutObject", Code: "XMinioStorageFull", Status: 507, Kind: object.KindFull}
+			}
+			return nil
+		})
+		if err := blob.AwaitStartupCheck(context.Background(), m, "quader", "r1", log, fast); err != nil {
+			t.Fatal(err)
+		}
+	})
 	t.Run("R-STOR-035 a configuration error (no such bucket, access denied) ends the wait with that error", func(t *testing.T) {
 		for _, code := range []string{"NoSuchBucket", "AccessDenied"} {
 			m := blobtest.New()

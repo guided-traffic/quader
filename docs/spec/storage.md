@@ -4854,7 +4854,8 @@ connections agree in time or order. Operators MUST use stores that satisfy them.
   errors (`AccessDenied`, `NoSuchBucket`, invalid region) stop the process with a clear message.
   Transient errors (timeouts, connection errors, `5xx`, throttling) are retried with exponential
   backoff capped at 30 s for as long as they last; the replica stays not ready, MUST NOT exit, and
-  logs the failing step once per minute. Exiting would turn a store outage into a crash loop whose
+  logs the failing step once per minute. A store that is full or over its quota refuses the probe's write and is waited for in the same way
+  (R-STOR-036), since an administrator ends it in the store and not in the configuration. Exiting would turn a store outage into a crash loop whose
   restart back-off (up to five minutes in Kubernetes) delays readiness after the store returns;
   [ha-and-helm.md](ha-and-helm.md) R-HA-008 and R-HA-034 treat a wait for the schema the same way.
 - **Conformance check**: `quader admin storage check [--connection <id>]` runs, on each connection or the one named, the startup check
@@ -5738,7 +5739,7 @@ Priority: **P1** · Covers: STOR-012
   The check `objectStore` of [operations-and-observability.md](operations-and-observability.md) R-OPS-001 covers every connection. **First
   readiness:** the start check (R-STOR-035) has passed on at least one connection with `drain: false`, and no connection with
   `drain: false` has a configuration error (a configuration error of such a connection stops the process, as for one store today); a
-  connection that fails only transiently does not hold a replica back. A replica that starts while one of two connections is down
+  connection that fails only transiently, or whose store is full, does not hold a replica back. A replica that starts while one of two connections is down
   therefore becomes ready and serves from the other; a replica that starts while every connection is down stays not ready, as one with
   one store does today (Q-STOR-1). **Afterwards** the check is reported: `degraded` while any configured connection's circuit is open on
   the replica, with the connections named in its reason (`"unavailable: secondary"`); with `health.require_object_store: true` it gates
