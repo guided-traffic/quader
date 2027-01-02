@@ -5640,7 +5640,7 @@ a stored content document itself. No migration.
 [remote_fill.go](../../../internal/formats/ansible/remote_fill.go), `roleReadme` of
 [docs_job.go](../../../internal/formatdata/ansible/docs_job.go). Tests: `TestR_ANS_018_WhatARemoteShowsOfARemovedArchiveGoesWithIt`,
 `TestR_ANS_018_ACachedArchivesDocumentationIsFetchedAgain` (unit), `TestR_ANS_018_WhatARemoteKeepsOfAVersionGoesWithWhatItWasReadFrom`
-(integration `ansibleremote`).
+and `TestR_ANS_018_R_STOR_045_ARemovalBesideTheCleanupWaitsForItAndLeavesNoRow` (integration `ansibleremote`).
 
 ### Q-ANS-20240 · The documentation's similar names come from the vocabulary, which its writer fills
 

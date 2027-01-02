@@ -17709,7 +17709,9 @@ default) is dropped, the first client as every reader. How much one caller holds
 
 Status: **Decided by the development agent on 2026-12-26** (package SRF-VIRTUALCACHE502-1) — selected from the options below; it stands
 until the owner objects. **Built:** `walkMisses.passes` and `Stored` of [virtual/artifact.go](../../internal/virtual/artifact.go). Tests:
-`TestR_REPO_019_AFailedCheckOfAStoredItemLetsTheWalkGoOn`, `TestR_SIG_068_StoredAnswersTheFirstStoredHitWithoutServingIt`.
+`TestR_REPO_019_AFailedCheckOfAStoredItemLetsTheWalkGoOn`, `TestR_SIG_068_StoredAnswersTheFirstStoredHitWithoutServingIt`; integration
+`TestR_REPO_019_ATarballWhoseMemberCannotCheckItIsServedByTheNextMember` (npm),
+`TestR_REPO_019_AnArchiveWhoseMemberCannotCheckItIsServedByTheNextMember` (ansiblevirtual).
 
 Context: a remote member's format can check a stored item before it is served, and the check can fail for the upstream's sake. Tier (b) of
 R-REPO-019 then ended the walk with the `502`, while tier (c) went on at the same member's same `502` for a file it did not hold.

@@ -15726,3 +15726,24 @@ Measured on the first development machine beside other runs (`darwin/arm64`) [V]
 | Integration, `composerremote` | one case more: a virtual repository over two remotes, two rules, three archives asked through it | 1.5 s | archives under 400 bytes | 1.5 s in `integration` |
 
 With 25 formats the same: a format whose paths name their versions adds nothing.
+
+## 1060. What the second reads, the locks and the roads past a member add (NV4-12, 2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V]. Each run time holds the start of the test's own
+replica, which is most of it.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `apkremote` | `TestR_APK_015_R_STOR_019_WhatARemoteRecordsOfAMarkedPackage`: a marked package's rows, and the second read of the stored files | 2.3 to 3.9 s | packages of a kilobyte | the area's shard as much |
+| Integration, `cargoremote` | `TestR_STOR_019_ACrateReadASecondTimeHasWhatAFetchGivesIt` | 2.1 s | one crate of a few hundred bytes | the area's shard as much |
+| Integration, `composerremote` | `TestR_STOR_019_AnArchiveReadASecondTimeHasWhatAFetchGivesIt` | 2.0 s | one archive of a few hundred bytes | the area's shard as much |
+| Integration, `debremote` | `TestR_VULN_010_ACopiedDebianPackageOfAClaimedNameIsMatchedByItsSource` | 2.2 s | one package and one advisory of a few hundred bytes | the area's shard as much |
+| Integration, `ansibleremote` | `TestR_ANS_018_R_STOR_045_ARemovalBesideTheCleanupWaitsForItAndLeavesNoRow`: both orders of the locks | 2.1 s | rows alone | the area's shard as much |
+| Integration, `npm` | `TestR_REPO_019_ATarballWhoseMemberCannotCheckItIsServedByTheNextMember` | 2.0 s | one tarball of a few hundred bytes | the area's shard as much |
+| Integration, `ansiblevirtual` | `TestR_REPO_019_AnArchiveWhoseMemberCannotCheckItIsServedByTheNextMember` | 2.2 s | one archive of a few hundred bytes | the area's shard as much |
+| Integration, `goremote` | `TestR_GO_012_ADeployByChecksumTakesNoUnverifiedVersion` | 1.9 s | one zip of 259 bytes | the area's shard as much |
+| Integration, `bastion` | `TestR_BAS_070_R_HA_026_AMissingObjectIsNoAnswerOfABastionWhileTheLinksAreOff` | 2.4 s | one file of a kilobyte | the area's shard as much |
+
+Together about 20 s, spread over the shards of the integration tests; no end-to-end leg gains anything. With 25 formats the same: a
+format whose second read writes through the statements of its first fetch needs no case of its own, and neither does one whose check of a
+stored item returns the upstream's error as it is.

@@ -16764,7 +16764,9 @@ owner objects.
 `RemoteContext.Reread`, npm's second read in [describe.go](../../internal/formatdata/npm/describe.go). Tests: kit check 39 for apk, Debian,
 Maven, pub, PyPI, RPM and RubyGems; unit `TestR_STOR_019_AMarkedFileIsDueForEachReleaseAndItsLimitsOnce`,
 `TestR_STOR_019_ASecondReadWritesNothingItCannotStandFor`; integration `TestR_STOR_019_TheMarkedFilesThatAreDue` (postgres),
-`TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied` (npm), a step of `TestR_GEMS_015_ARemoteOfRubygemsOrg` (rubygemsremote).
+`TestR_STOR_019_ATarballTheRemoteCouldNotReadIsNotCopied` (npm), a step of `TestR_GEMS_015_ARemoteOfRubygemsOrg` (rubygemsremote),
+`TestR_APK_015_R_STOR_019_WhatARemoteRecordsOfAMarkedPackage` (apkremote), `TestR_STOR_019_ACrateReadASecondTimeHasWhatAFetchGivesIt`
+(cargoremote), `TestR_STOR_019_AnArchiveReadASecondTimeHasWhatAFetchGivesIt` (composerremote).
 
 Context: the mark of [Q-STOR-2210](#q-stor-2210--a-remote-marks-a-file-an-upload-would-refuse-and-no-copy-takes-it) says what the reader of
 one release, with the limits of that day, refused. A later release may take the file, and nothing read it again: a fetch of a stored file
@@ -16827,7 +16829,8 @@ Status: **Decided by the development agent on 2026-12-26** (GAP-12) — selected
 **Built:** `Store.SwitchOff` of [downloadlinks/store.go](../../internal/downloadlinks/store.go), `checkStorage` of
 [postrestore.go](../../internal/backup/postrestore/postrestore.go), wired in
 [admin_postrestore.go](../../cmd/quader/admin_postrestore.go). Tests: unit `TestR_HA_026_LinksGoOffUnlessEveryCopyWasFound`; integration
-(area `blob`) a case of `TestR_STOR_014_TheSwitchReachesEveryReplica`.
+(area `blob`) a case of `TestR_STOR_014_TheSwitchReachesEveryReplica`; (area `bastion`)
+`TestR_BAS_070_R_HA_026_AMissingObjectIsNoAnswerOfABastionWhileTheLinksAreOff`.
 
 Context: at a recovery site whose bucket the store replicates, the database can say `present` for an object that has not arrived
 ([ha-and-helm.md](ha-and-helm.md) R-HA-026). A streamed download finds that out and answers `503`; a link sent the client to the store,
