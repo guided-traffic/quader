@@ -1617,8 +1617,8 @@ Acceptance criteria:
 ### R-API-023 · Repository batch operations and quick setup
 Priority: **P1** · Covers: API-053, API-055, API-064
 
-Built: the four batch operations (package RS-7, [repositories_batch_api.go](../../internal/api/v1/repositories_batch_api.go)) and
-quick setup (package RS-8, [repositories_quick_setup_api.go](../../internal/api/v1/repositories_quick_setup_api.go)).
+Built: the four batch operations ([repositories_batch_api.go](../../internal/api/v1/repositories_batch_api.go)) and
+quick setup ([repositories_quick_setup_api.go](../../internal/api/v1/repositories_quick_setup_api.go)).
 
 Owned by [repositories-and-proxy.md](repositories-and-proxy.md):
 
@@ -1761,12 +1761,11 @@ Acceptance criteria:
 ### R-API-027 · Copy, move and trash can
 Priority: **P1** · Covers: API-023, API-024, API-111
 
-Built: the copy, the move and the version's copy (package M8-P3) in [copy_api.go](../../internal/api/v1/copy_api.go) (`200` with
-the result, `202` with the job above `storage.delete.max_sync_items` items or where the role `api` would have to ask an upstream, [Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)), and the trash can's routes (package M8-P2) in
+Built: the copy, the move and the version's copy in [copy_api.go](../../internal/api/v1/copy_api.go) (`200` with
+the result, `202` with the job above `storage.delete.max_sync_items` items or where the role `api` would have to ask an upstream, [Q-ARCH-33160](architecture.md#q-arch-33160--what-api-would-have-to-ask-an-upstream-for-becomes-its-job)), and the trash can's routes in
 [trash_api.go](../../internal/api/v1/trash_api.go): the restore answers `200` with the result or `202` with the job `trash-restore`, the
-purge `202` with the job `trash-purge` and its result `{purged, failed}`, the settings' read (package M8-P5, Q-API-539) the trash's two settings; a selection names exactly one of a deletion, entry ids and a repository's path, else
-`422 validation_failed`. A refusal for a file the source remote could not fetch carries `fetch` in its message and at its version
-(package SRF-COPYFETCHSIDE-1): the class, side, step, code, status, bound, recourse and trace ID of R-CUR-036, without the upstream's
+purge `202` with the job `trash-purge` and its result `{purged, failed}`, the settings' read (Q-API-539) the trash's two settings; a selection names exactly one of a deletion, entry ids and a repository's path, else
+`422 validation_failed`. A refusal for a file the source remote could not fetch carries `fetch` in its message and at its version: the class, side, step, code, status, bound, recourse and trace ID of R-CUR-036, without the upstream's
 address, headers or words ([Q-STOR-21860](storage.md#q-stor-21860--why-a-copys-fetch-failed-is-classified-once-in-the-format-host-and-its-details-end-at-the-trace-id)).
 
 Owned by [storage.md](storage.md):
@@ -3613,11 +3612,10 @@ Built (2026-12-01, package L1): [file_links_api.go](../../internal/api/v1/file_l
 ### R-API-089 · The signing keys of a repository
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-1), with Debian as the one declaring format: [signing_keys.go](../../internal/api/v1/signing_keys.go),
+Built, with Debian as the one declaring format: [signing_keys.go](../../internal/api/v1/signing_keys.go),
 the paths `/signing-keys` of [openapi.yaml](../../api/openapi.yaml). Tests: `TestR_API_089_*` of
 [signing_keys_test.go](../../internal/api/v1/signing_keys_test.go) (unit) and of the integration area
-[repokeys](../../test/integration/repokeys). Alpine declares the kind `rsa` (package APK-3,
-[Q-API-600](#q-api-600--the-signing-keys-and-the-index-state-carry-alpines-rsa-keys-and-directories)). The format catalog
+[repokeys](../../test/integration/repokeys). Alpine declares the kind `rsa` ([Q-API-600](#q-api-600--the-signing-keys-and-the-index-state-carry-alpines-rsa-keys-and-directories)). The format catalog
 (`GET /api/v1/formats`) names each format's `signingKeys` (its kind and rotation model, or `null`), which decides where the panel of R-UI-290 shows. The keys of
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-080, for every format that declares them, below `/api/v1/projects/{projectKey}/repositories/{repoKey}`; they replace Debian's
 `…/deb/signing-keys` operations (R-DEB-015 to R-DEB-018), whose behaviour they keep:
@@ -3645,12 +3643,11 @@ Acceptance criteria:
 ### R-API-090 · The index state of a repository
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-2), with Debian as the one format that builds its index: [index_state.go](../../internal/api/v1/index_state.go),
+Built, with Debian as the one format that builds its index: [index_state.go](../../internal/api/v1/index_state.go),
 `indexStates` of [wire_deb_api.go](../../internal/app/wire_deb_api.go), the path `/index` of [openapi.yaml](../../api/openapi.yaml). Tests:
 `TestR_API_090_*` of [index_state_test.go](../../internal/api/v1/index_state_test.go) and
 [indexbuild_test.go](../../internal/formats/indexbuild/indexbuild_test.go) (unit); Debian's state cases of the integration areas
-`deblocal`, `debvirtual` and `bastion`, moved to the shared operation. Alpine's unit is an architecture directory (package APK-3,
-`apkIndex` of [wire_apk_index.go](../../internal/app/wire_apk_index.go), integration area `apklocal`). The format catalog (`GET /api/v1/formats`) names each format's
+`deblocal`, `debvirtual` and `bastion`, moved to the shared operation. Alpine's unit is an architecture directory (`apkIndex` of [wire_apk_index.go](../../internal/app/wire_apk_index.go), integration area `apklocal`). The format catalog (`GET /api/v1/formats`) names each format's
 `indexState`, true where the composition root wired a state for the format
 ([Q-REPO-648](repositories-and-proxy.md#q-repo-648--the-catalogs-indexstate-comes-from-the-composition-root-not-from-the-formats-contract)),
 for which the page of a repository asks this read; the panel of R-UI-291 stands where it answers. The answer's shape is
@@ -5007,7 +5004,7 @@ Priority: **MVP** · Covers: UI-001, UI-004
   that stands alone (R-UI-226); none while the installation has neither text.
 - A "Skip to main content" link is the first focusable element.
 - Before the session expires, a non-modal dialog warns and offers to sign in again (WCAG 2.2.1);
-  timeouts are those of R-AUTH-011. Built (package RS-20, [Q-UI-2104](#q-ui-2104--the-warning-before-the-session-ends-stands-five-minutes-before-its-end-confirmed-by-whoami)):
+  timeouts are those of R-AUTH-011. Built ([Q-UI-2104](#q-ui-2104--the-warning-before-the-session-ends-stands-five-minutes-before-its-end-confirmed-by-whoami)):
   five minutes before the end that `whoami` states (`credential.expiresAt`, Q-AUTH-686), **Your session ends soon** with the end's time,
   **Not now** and **Sign in again**, at the top end under the top bar, announced, taking no focus
   ([session-expiry.ts](../../web/src/app/core/session-expiry.ts), [session-expiry-dialog.ts](../../web/src/app/shared/session-expiry-dialog.ts)).
@@ -5940,7 +5937,7 @@ Acceptance criteria:
 ### R-UI-013 · Copy and move dialog
 Priority: **P1** · Covers: UI-014
 
-Built (package M8-P4): `CopyDialog` of [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts) with the targets,
+Built: `CopyDialog` of [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts) with the targets,
 the report and the refusals of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts), over `CopyApi` of
 [copy-api.ts](../../web/src/app/api/copy-api.ts); opened by **Copy to…** and **Move to…** of a folder's menu
 ([repository-files.ts](../../web/src/app/features/repositories/content/repository-files.ts)) and of a file's menu beside its **Delete**
@@ -6023,7 +6020,7 @@ with the note, in the dry run and after the copy, whose answer is given in the b
 ### R-UI-014 · Trash can
 Priority: **P1** · Covers: UI-018
 
-Built (package M8-P5) in [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts),
+Built in [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts),
 [repository-trash.ts](../../web/src/app/features/repositories/trash/repository-trash.ts),
 [admin-trash.ts](../../web/src/app/features/repositories/trash/admin-trash.ts) and
 [trash-model.ts](../../web/src/app/features/repositories/trash/trash-model.ts), over R-STOR-023's routes and
@@ -6762,7 +6759,7 @@ Acceptance criteria:
 - With the keyboard only, a user adds two members, reorders them and saves; the API shows that order.
 
 Built as [Q-UI-210](#q-ui-210--the-member-editor-is-a-tab-with-its-own-save-offers-what-the-api-accepts-and-explains-the-saved-order),
-with virtual members and the chains since [Q-UI-2101](#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one) (package RS-10); the journey is `R-UI-022` in [18-virtual-members.spec.ts](../../web/e2e/tests/18-virtual-members.spec.ts).
+with virtual members and the chains since [Q-UI-2101](#q-ui-2101--the-picker-offers-the-virtual-repositories-of-the-format-that-do-not-contain-this-one); the journey is `R-UI-022` in [18-virtual-members.spec.ts](../../web/e2e/tests/18-virtual-members.spec.ts).
 
 ### R-UI-023 · Quick repository setup
 Priority: **P1** · Covers: UI-033, REPO-008
@@ -7177,7 +7174,7 @@ Priority: **P1** · Covers: UI-038, UI-042
 - Multi-factor authentication, password expiry and password rules belong to the identity provider
   (INV-7); the screen says so instead of offering controls.
 
-Built (package RS-20) on `/admin/settings/auth`, the page of R-UI-031
+Built on `/admin/settings/auth`, the page of R-UI-031
 ([Q-UI-2105](#q-ui-2105--the-sign-in-protection-is-part-of-the-authentication-settings-no-page-sign-in)): the identity provider's
 sentence under the page's title; under **Local administrator** **Locked until** with **Unlock** for an administrator (the operation's
 `role: admin`) and the rule "Locks for 15 minutes after 5 failed sign-ins within 15 minutes" (Q-AUTH-687); the status section opens by
@@ -7220,12 +7217,10 @@ storage settings of [storage.md](storage.md)) and the global offline mode of
 outbound proxies and client certificates ([repositories-and-proxy.md](repositories-and-proxy.md)).
 The UI-only limits (`ui.deploy.max_upload_bytes`, `ui.browser.page_size`) are shown read-only.
 
-Built of it: the trash can's two settings, the section **Trash** after **Capacity** (package M8-P5, R-UI-014); the global offline
-mode, the section **Offline** after **Trash** (package RS-2,
-[offline-section.ts](../../web/src/app/features/settings/storage/offline-section.ts),
+Built of it: the trash can's two settings, the section **Trash** after **Capacity** (R-UI-014); the global offline
+mode, the section **Offline** after **Trash** ([offline-section.ts](../../web/src/app/features/settings/storage/offline-section.ts),
 [Q-UI-2094](#q-ui-2094--the-section-offline-is-a-check-box-and-a-reason-confirmed-only-when-it-stops-the-remotes)); the links to the
-outbound proxies and the client certificates, in the hint of the section **Connections** (package RS-26,
-[Q-UI-2113](#q-ui-2113--the-storage-page-links-the-client-certificates-in-the-sentence-that-links-the-outbound-proxies)).
+outbound proxies and the client certificates, in the hint of the section **Connections** ([Q-UI-2113](#q-ui-2113--the-storage-page-links-the-client-certificates-in-the-sentence-that-links-the-outbound-proxies)).
 
 Acceptance criteria:
 
@@ -7463,7 +7458,7 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   screens and routes are those of [Q-UI-99](#q-ui-99--the-ci-screens-sit-under-identity-and-a-projects-ci-screens-are-the-same-components-under-the-project);
   the bulk revoke and the detail of an issuance are Q-UI-100; the bulk revoke is offered only while every applied filter is one
   the request carries, and the day filters are the local day (Q-UI-102).
-- **Provisioning pipelines** ([ci-federation.md](ci-federation.md) R-CI-040, built 2026-12-10, package TFP-2): a page of the admin
+- **Provisioning pipelines** ([ci-federation.md](ci-federation.md) R-CI-040, built 2026-12-10): a page of the admin
   area's Identity group beside CI identity (`/admin/ci/provisioning`, [Q-UI-1911](#q-ui-1911--the-provisioning-pipelines-are-a-page-of-identity-beside-ci-identity)).
   A row per choice names the picked repository, its issuer, branch and environment, never the condition
   ([Q-UI-1912](#q-ui-1912--a-provisioning-choice-is-named-by-its-repository-branch-and-environment)), what it administers and its last
@@ -7472,7 +7467,7 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   dialog open with it ([Q-UI-1913](#q-ui-1913--a-choice-saved-with-a-warning-keeps-the-dialog-open-with-it)). **Remove** asks first and
   says that its tokens end. The issuer's Mappings tab leaves the choices out, and the CI view's row of a choice leads to this page
   ([Q-UI-1914](#q-ui-1914--a-provisioning-choice-is-managed-on-its-own-page-and-addressed-by-its-own-route)).
-- **Pipelines that administer the project** ([ci-federation.md](ci-federation.md) R-CI-041, built 2026-12-14, package RS-19): a section
+- **Pipelines that administer the project** ([ci-federation.md](ci-federation.md) R-CI-041, built 2026-12-14): a section
   of the project's CI page below its mappings, never a step of creating the project
   ([Q-UI-2088](#q-ui-2088--a-projects-provisioning-pipelines-are-a-section-of-its-ci-page)). A row per choice names the repository,
   branch and environment as Q-UI-1912 does, who chose it (and a warning while that person is no longer the Owner, since the choice
@@ -7481,7 +7476,7 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   project with the Owner's role instead of asking which projects
   ([Q-UI-2089](#q-ui-2089--the-projects-dialog-says-what-the-pipeline-administers-instead-of-asking)). **Remove** is offered to the
   Owner and to `ci:write`.
-- **The delegate's snippet** ([ci-federation.md](ci-federation.md) R-CI-027, built 2026-12-14, package RS-19): the editor of a delegated
+- **The delegate's snippet** ([ci-federation.md](ci-federation.md) R-CI-027, built 2026-12-14): the editor of a delegated
   mapping offers the delegate the same snippet as an administrator, from the issuer's snippet route with `tier=delegation:<id>`.
 
 Acceptance criteria:
@@ -15815,7 +15810,7 @@ gefunden werden können." A publisher makes and ends a link ([storage.md](storag
   there is one; the section reads when it is opened, a page at a time with **Load more**, and again every 30 seconds while it is open.
 - **Not there.** An expiry, a link to a folder or a version, a budget per link, a landing page (Q-STOR-539).
 
-*Built on 2026-12-31 (package SRF-LINKSOFREPO-1):* [repository-links.ts](../../web/src/app/features/file-links/repository-links.ts) in
+*Built:* [repository-links.ts](../../web/src/app/features/file-links/repository-links.ts) in
 [repository-detail.html](../../web/src/app/features/repositories/repository-detail.html), with the dialog's row
 [file-link-row.ts](../../web/src/app/features/file-links/file-link-row.ts), its shown link
 [file-link-shown.ts](../../web/src/app/features/file-links/file-link-shown.ts) and its acts
@@ -16210,7 +16205,7 @@ By "simple by default, details on demand" (R-UI-067) and "a hash is a detail" (R
   block reads no packaging; a fact the model does not name is left out, never shown empty.
 - A parameter count never stands without its word: the facts line writes "744B parameters" ("744B Parameter"), never "744B" with the
   label only as a title, as a bare count beside a size, or in its place on a cloud model's page (formats/ollama.md R-OLL-018), reads as
-  bytes (orchestrator, 2026-12-18, package OLL-LOOKUP). The other facts of the line stand as the model names them, their label as the
+  bytes (orchestrator, 2026-12-18). The other facts of the line stand as the model names them, their label as the
   title; Details names every fact by its label.
 - A model's facts are content of its config: who may not read the config reads the kind and the files (by their roles where only the
   config names the paths), not the facts, and Details says the facts are shown to whoever may pull the model (Q-OCI-273).
@@ -16538,7 +16533,7 @@ bei jedem Verbindungstest den ein Admin wählen kann pflicht sein ohne dass ich 
   the directories of an Alpine tree, where who tests may change the setting
   ([Q-APK-108080](formats/alpine.md#q-apk-108080--the-connection-test-reads-the-trees-directories-and-offers-likely-ones)). Nothing is filled without the click ([Q-UI-2378](#q-ui-2378--a-stage-that-names-a-missing-setting-leads-to-its-field)).
 
-Built (package CT-1): the stages and their recorder in [conntest.go](../../internal/outbound/conntest.go) and
+Built: the stages and their recorder in [conntest.go](../../internal/outbound/conntest.go) and
 [probe.go](../../internal/outbound/probe.go), measured on the outbound factory's client of the test's purpose; the API's
 `ConnectionTestResult`, its stages streamed as they are decided by `streamConnectionTest` of
 [conntest_stream.go](../../internal/api/v1/conntest_stream.go) ([Q-UI-2244](#q-ui-2244--a-connection-tests-stages-arrive-as-they-are-decided-in-an-event-stream));
@@ -16550,7 +16545,7 @@ of `internal/agent`, the subtests `R-AGENT-001 R-UI-288 …` of `TestR_AGENT_001
 `agent`), `connection-test.spec.ts` and `agent-settings.spec.ts`, the render walk `admin-assistant` (`tested`, `test-failed`,
 `tool-call-failed`).
 
-Built (package CT-2): the upstream tests of a remote's settings, the creation flow and an upstream registry's account, with the stages
+Built: the upstream tests of a remote's settings, the creation flow and an upstream registry's account, with the stages
 HTTP, Credential and Format after the four of the connection ([Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format),
 [Q-REPO-628](repositories-and-proxy.md#q-repo-628--the-upstream-tests-answer-is-its-stages)) in
 [probe.go](../../internal/proxy/upstream/probe.go), streamed by `upstream_api.go`; **Allow <host>** and **Try a file** under the failed
@@ -16559,24 +16554,24 @@ stage's reason. Tests: `TestR_UI_288_TheStagesOfAnUpstreamTest` and the probe te
 `upstream-registry.spec.ts`, `server-texts.spec.ts`, the render walks `upstream-oci`, `upstream-registry-tests`, `new-generic-remote`,
 `failure-repository-settings` and `failure-upstream-registry`.
 
-Built (package SRF-TESTEXPIRED-1): a form whose upstream keys have expired is tested, not refused, and a Debian remote's test has the stage
+Built: a form whose upstream keys have expired is tested, not refused, and a Debian remote's test has the stage
 Signature ([Q-DEB-1321](formats/debian.md#q-deb-1321--the-connection-test-of-a-debian-remote-judges-its-upstream-keys)). Tests: named there, the case
-"R-UI-288 …" of `connection-test.spec.ts` and of `repository-create.spec.ts`. Built (package SRF-EXPIREDARCHIVE-1): such a stage names the
+"R-UI-288 …" of `connection-test.spec.ts` and of `repository-create.spec.ts`. Built: such a stage names the
 setting for an archive too, and with it on it passes and says since when the key has expired ([Q-RPM-14500](formats/rpm.md#q-rpm-14500--a-remote-of-an-archive-accepts-keys-that-have-expired-since-by-a-setting-of-its-own)).
-Built (package SRF-DEBVALIDUNTIL-1): a Debian remote's stage states the release's `Valid-Until`, and one that has passed fails it with the setting for
+Built: a Debian remote's stage states the release's `Valid-Until`, and one that has passed fails it with the setting for
 an archive ([Q-DEB-23062](formats/debian.md#q-deb-23062--the-connection-test-states-the-valid-until-and-fails-on-one-that-has-passed)).
-Built (package SRF-DEBTESTWRONGKEY-1): a Debian remote's test asks a release and checks it with the keys; where no suite is known the skipped
+Built: a Debian remote's test asks a release and checks it with the keys; where no suite is known the skipped
 stage is followed by **Try a suite** ([Q-DEB-76160](formats/debian.md#q-deb-76160--the-connection-test-asks-a-release-so-that-a-key-that-is-not-the-archives-fails-it)).
-Built (package SRF-TESTOFFERKEY-1): the keys Quader ships are offered beside expired keys and, for Debian, below a test without keys.
+Built: the keys Quader ships are offered beside expired keys and, for Debian, below a test without keys.
 
-Built (package CT-3): the CI issuer's test with the stages Discovery and Keys, a broken rule of a create failing Address, an issuer's
+Built: the CI issuer's test with the stages Discovery and Keys, a broken rule of a create failing Address, an issuer's
 own CA bundle named by its reference ([ci-federation.md](ci-federation.md) Q-CI-145 to Q-CI-147,
 [issuers_test_connection.go](../../internal/ci/issuers_test_connection.go)), on the issuer form (`issuer-form.ts`). Tests:
 `TestR_CI_002_R_UI_288_TheIssuerTestShowsItsStages` of `internal/ci`, the subtests `R-CI-002 R-UI-288 …` of
 `TestR_CI_002_TheConnectionTestOfAnUnsavedIssuer` (integration area `ci`), the case "R-CI-002 R-UI-288 …" of `ci-issuer-screens.spec.ts`,
 the render walk `admin-ci-new-systems` (`github`, `github-test-failed`).
 
-Built (package RPM-KEYS-FORM): a stage's `offer` ([Q-REPO-678](repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key))
+Built: a stage's `offer` ([Q-REPO-678](repositories-and-proxy.md#q-repo-678--the-stage-signature-asks-the-key-file-beside-the-signature-and-may-offer-its-key))
 and the asked setting under a failed stage of the upstream test in
 [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts), on the creation flow and a remote's settings;
 RPM's reason `rpm_upstream_keys_missing` ([formats/rpm.md](formats/rpm.md) Q-RPM-94). Tests: the cases "R-RPM-018 R-UI-288 …" of
@@ -16665,7 +16660,7 @@ Acceptance criteria:
 ### R-UI-290 · The signing keys panel
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-1): [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts),
+Built: [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts),
 shown by [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) for a local or virtual repository whose format
 has `signingKeys` in the catalog, and for a remote one where `signingKeys.remotes` is true (2026-12-21, package HEX-1, Q-HEX-4; no format
 declares it before Hex, so the remote's panel is held by a web unit case of `repository-detail.spec.ts` alone); the days of the rotation in the promotion (2026-12-19, package SPEC-FOLLOW, Q-UI-2406). Tests:
@@ -16691,50 +16686,49 @@ details of every repository whose format declares keys (R-API-089), made from De
 ### R-UI-291 · The index panel
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-17, package RPM-2): [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) over
+Built: [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts) over
 [index-state-api.ts](../../web/src/app/api/index-state-api.ts), shown by
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts). Tests: `repository-index-state.spec.ts` (web unit,
 9 cases, about 0.4 s), the Debian cases of `repository-detail.spec.ts`. Rendered for Debian (`repository-settings-deb-index`) and apk, whose
 directories show their package counts (`repository-settings-apk-index`,
 [Q-UI-2366](#q-ui-2366--the-index-panel-names-apks-units-directories-with-their-package-counts)); RPM's words and renders come with RPM's
-screens (package RPM-11). One panel, **Indexes**, in the details of every repository whose format builds its index (R-API-090), made from
+screens. One panel, **Indexes**, in the details of every repository whose format builds its index (R-API-090), made from
 Debian's (`deb-index-state.ts`), which it replaces
 ([Q-UI-2318](#q-ui-2318--the-index-panel-names-the-units-in-the-formats-words),
 [Q-UI-2319](#q-ui-2319--a-formats-own-facts-of-a-unit-are-columns-of-that-format-alone),
 [Q-UI-2320](#q-ui-2320--the-index-panel-shows-by-the-catalogs-indexstate)).
 
-Built (2026-12-19, package INDEX-PANEL): the section stands where the server answers, and its rebuild is
+Built: the section stands where the server answers, and its rebuild is
 [repository-index-rebuild.ts](../../web/src/app/features/repositories/repository-index-rebuild.ts) for every format
 ([Q-REPO-682](repositories-and-proxy.md#q-repo-682--the-index-state-is-read-where-the-reindex-rebuilds),
 [Q-UI-2407](#q-ui-2407--every-reindex-the-server-accepts-is-offered-in-the-section-indexes)). Tests: `repository-index-rebuild.spec.ts`
 (web unit, 6 cases, about 0.3 s), the cases "Indexes" of `repository-detail.spec.ts` (4 cases, about 1 s). Rendered:
 `repository-settings-apk-virtual` (no section), `repository-settings-conda-index`, `repository-settings-rubygems-index`.
 
-Built (2026-12-19, package INDEX-FOLLOW): the section's hint says what it shows (`indexHint` of
+Built: the section's hint says what it shows (`indexHint` of
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts)), and the page reads `GET …/reindex` once for the
 rebuild and npm's and NuGet's **Package metadata** ([reindex-read.ts](../../web/src/app/features/repositories/reindex-read.ts),
 [Q-UI-2408](#q-ui-2408--the-page-reads-the-newest-reindex-once-for-every-panel-that-shows-it)). Tests: `reindex-read.spec.ts` (web unit,
 4 cases, about 0.2 s), the cases "hint" and "one read" of `repository-detail.spec.ts` (2 cases, about 0.3 s).
 
-Built (2026-12-22, package INDEX-WAIT-2): `member_withheld` has its sentence, with the member's name where the code gives it: "After a restore
+Built: `member_withheld` has its sentence, with the member's name where the code gives it: "After a restore
 the index of the member m is built again first, then this one follows by itself. If it stays this way, that member's settings say why under
 Indexes." Test: the case of the member reasons in `repository-index-state.spec.ts`. Rendered: `repository-settings-deb-virtual`, state `index`.
 
-Built (2027-01-01, package SRF-BUILDSPOOLSHARE-1): `spool_busy` and `spool_too_small`
+Built: `spool_busy` and `spool_too_small`
 ([Q-REPO-190590](repositories-and-proxy.md#q-repo-190590--an-index-build-without-temporary-room-waits-for-it-one-at-a-time)) have their
 sentences: what the server lacked, and who can help. Test: a case of `repository-index-state.spec.ts`.
 
-Built (2026-12-27, package GAP-30): a Debian remote's list is
+Built: a Debian remote's list is
 [repository-upstream-index.ts](../../web/src/app/features/repositories/repository-upstream-index.ts), read again every 30 s. Tests:
 `repository-upstream-index.spec.ts` (web unit, 4 cases, about 0.3 s), one case "Indexes" of `repository-detail.spec.ts`. Rendered:
 `repository-settings-deb-remote-index`.
 
-Built (2026-12-28, package GAP-31): the same component lists an RPM remote's folders
+Built: the same component lists an RPM remote's folders
 ([Q-UI-28100](#q-ui-28100--an-rpm-remotes-folders-show-a-refusal-in-their-state)). Tests: one case more in
-`repository-upstream-index.spec.ts` (under 0.1 s). Rendered: `repository-settings-rpm-remote-index`. Built (2026-12-30, package
-SRF-RPMREVISIONBACK-1): the state **Older than before**, one case more, the same render.
+`repository-upstream-index.spec.ts` (under 0.1 s). Rendered: `repository-settings-rpm-remote-index`. Built: the state **Older than before**, one case more, the same render.
 
-Built (2027-01-02, package SRF-INDEXBUILDAGAIN-1): `store_full` ("The object store is full, so the index cannot be written. It is built by
+Built: `store_full` ("The object store is full, so the index cannot be written. It is built by
 itself once there is room.") and `store_unavailable` ("The object store does not answer. The index is built by itself once it does.") have
 their sentences, and the rebuild shows a build that waits for the object store
 ([Q-STOR-15330](storage.md#q-stor-15330--a-job-that-nothing-starts-again-waits-for-the-object-store)). Tests: one case each of
@@ -16783,14 +16777,14 @@ es in Menü packen, viel Platz in der Höhe jeder Karte sparen könnten." Of the
 zu bleiben, aber der Size-Balken bitte unter die Size, nicht daneben. Und wir bauen auch B1, für den Fall das für C zu wenig Platz ist und
 wir Karten brauchen." ([Q-UI-2332](#q-ui-2332--the-repository-list-stays-a-table-longer-and-stacks-as-compact-cards)).
 
-Built (2026-12-17, package UI-4): [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts) and its template,
+Built: [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts) and its template,
 `fact` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), the compact card in
 [_list-screens.scss](../../web/src/styles/_list-screens.scss), `meter="under"` of
 [quota-size.ts](../../web/src/app/shared/quota/quota-size.ts), the one line of
 [row-description.ts](../../web/src/app/shared/ui/row-description.ts). Used by a project's repositories, the list of every project and the
 system repositories of `upstream` (R-UI-192), which are the same component.
 
-Built (2026-12-17, package UI-5): the shared columns and Set up client of
+Built: the shared columns and Set up client of
 [repository-class.ts](../../web/src/app/features/repositories/repository-class.ts), used by
 [guide-format.ts](../../web/src/app/features/guides/guide-format.ts), [search-results.ts](../../web/src/app/features/search/search-results.ts)
 and the Bastion's [project-repositories-page.ts](../../web/src/bastion/pages/project-repositories-page.ts); the facts of
@@ -16837,7 +16831,7 @@ buttons); a card was 165 px before. Where the list is narrower than 40 rem the b
 (the built-in project's level, the dash) is left off the line of facts, as an empty field is left off a card
 ([Q-UI-2346](#q-ui-2346--a-fact-without-a-value-is-left-off-a-cards-line-of-facts)).
 
-**The other lists (package UI-5).** Every list that shows repositories looks and acts as the repository list
+**The other lists.** Every list that shows repositories looks and acts as the repository list
 ([Q-UI-2339](#q-ui-2339--every-list-of-repositories-takes-its-columns-and-set-up-client-from-one-place)): its columns from
 [repository-class.ts](../../web/src/app/features/repositories/repository-class.ts), **Set up client** the icon button wherever the row has
 a client to set up, the description one line in the table
@@ -16935,7 +16929,7 @@ aber nur die Farben beinhalten." ([Q-UI-2420](#q-ui-2420--two-themes-cold-and-wa
   Cold's was 3.0 from Warm's dark accent, and a High finding's icon read as a link. The light mark stays Cold's `#9c1e18`, 6.4 from
   Warm's light link; the owner accepts that it looks like a link and keeps it (2026-12-20).
 
-Built (2026-12-20, package THEME-1): the shared forms of [_tokens.scss](../../web/src/styles/_tokens.scss), Warm's colours in
+Built: the shared forms of [_tokens.scss](../../web/src/styles/_tokens.scss), Warm's colours in
 [_theme-warm.scss](../../web/src/styles/_theme-warm.scss), the pill of [_controls.scss](../../web/src/styles/_controls.scss) and its uses;
 [theme-store.ts](../../web/src/app/core/theme-store.ts), the mode in
 [preferences-store.ts](../../web/src/app/core/preferences-store.ts), the control in
@@ -16992,7 +16986,7 @@ Unset everywhere, it is `warm`. A reader's own choice (R-UI-293) wins over all t
   written `<time>`"; the theme stays editable. `GET` and `PUT` answer `managedBy` to a caller with `settings:read` and to a request
   that marks; nobody else is told that a pipeline manages the theme.
 
-Built (2026-12-20, package THEME-1): `ui.default_theme` of [ui.go](../../internal/config/ui.go), [theme.go](../../internal/sysstate/theme.go),
+Built: `ui.default_theme` of [ui.go](../../internal/config/ui.go), [theme.go](../../internal/sysstate/theme.go),
 `GetSystemTheme` and `PutSystemTheme` of [system_state_api.go](../../internal/api/v1/system_state_api.go), the event, the section of
 [general-settings.html](../../web/src/app/features/settings/general-settings.html), the read with the banner
 ([banner-store.ts](../../web/src/app/core/banner-store.ts)), the resource of [theme.go](../../internal/tfprovider/theme.go) and its page
@@ -17102,9 +17096,9 @@ gerade in den Downloads aus. Hier fehlt leider auch der Fortschrittsbalken."
 - **One scrollbar** (R-UI-215): the stages, the attempts and the upstream's answer wrap in the row; nothing in it scrolls by itself.
 - **No reload** (R-UI-213): an opened row reads its details again while it is seen, as the tab reads its rows.
 
-Status: **Built** (packages DL-WHY-5, DL-WHY-6, DL-WHY-9 and DL-PROGRESS).
+Status: **Built**.
 
-Built (package DL-WHY-5): `<quader-stages>` in [stages.ts](../../web/src/app/shared/ui/stages.ts), taken out of
+Built: `<quader-stages>` in [stages.ts](../../web/src/app/shared/ui/stages.ts), taken out of
 [connection-test.ts](../../web/src/app/shared/ui/connection-test.ts); the sentence, the stages' and the attempts' words and **Copy
 report**'s text in [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts) (`failureSentence`,
 `notRetriedText`, `followText`, `downloadStageRows`, `attemptLines`, `downloadReport`); the opened row's details in
@@ -17117,7 +17111,7 @@ server's English words stood in the German sentence too).
 Renders: `remote-downloads-failed` (an Ollama remote, as an administrator, who reads what a Maintainer reads, and as a Reader) and
 `repository-npm-remote-downloads`.
 
-Built (package DL-WHY-6): the tab **Upstream**'s cache cell of a failed version
+Built: the tab **Upstream**'s cache cell of a failed version
 ([upstream-package.html](../../web/src/app/features/repositories/upstream/upstream-package.html)) and the panel's finished row
 ([upstream-downloads-panel.html](../../web/src/app/shared/upstream-downloads/upstream-downloads-panel.html)) say the sentence of the class
 and the code: their answers carried nothing more (until DL-WHY-9, below). **Details** and **Show in
@@ -17131,7 +17125,7 @@ too. A mirror's list is
 Renders: `upstream-version-failed`, `download-preview-failed`, `upstream-downloads-panel-failed`, `mirror-failures`,
 `failure-repository-mirror`.
 
-Built (package DL-WHY-9): the version row and the panel say `failureSentence` of the failure their answers now carry in the list's form
+Built: the version row and the panel say `failureSentence` of the failure their answers now carry in the list's form
 ([remote-curation.md](remote-curation.md) Q-CUR-331); `classCodeSentence` is gone. A bound's words are `boundWords`, a record over the
 API's enum `RemoteDownloadBoundKey` with English and German words; a key it does not know reads without a name (Q-CUR-330). A bulk's
 failure draws the stages of `requestStageRows` (Q-UI-2505). Where the API withholds an upstream's host, the panel's waiting line says "the
@@ -17141,7 +17135,7 @@ and the attempt's line wraps between its parts (Q-UI-2506).
 Renders: `remote-downloads-failed` (the bulk's stages), `upstream-version-failed`, `upstream-downloads-panel-failed`, `mirror-failures`,
 `repository-oci-upstream-unknown-host` (as an administrator and as a Reader).
 
-Built (package DL-PROGRESS): the columns **State** and **Failure** are one column **Status** (`rowStatus`, `rowAttemptText` of
+Built: the columns **State** and **Failure** are one column **Status** (`rowStatus`, `rowAttemptText` of
 [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts)); **Progress** draws a running row's
 `<quader-progress-bar>` ([progress-bar.ts](../../web/src/app/shared/ui/progress-bar.ts)) and `<quader-transfer-figures>`
 ([transfer-figures.ts](../../web/src/app/shared/upstream-downloads/transfer-figures.ts)), the panel's figures and words
@@ -20632,7 +20626,7 @@ checkbox if the API grows an operation to rotate the stored secret.
 ### Q-UI-124 · Test connection probes the unsaved section and shows the answer in words
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The result's form
-below the choice is revisited by [Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format) (package CT-2):
+below the choice is revisited by [Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format):
 the test shows its stages, and the codes are a stage's reasons.
 
 | Option | What it means | For | Against |
@@ -21792,14 +21786,14 @@ Context: the review of Q-UI-173 found two things that the number of scans (`MaxS
 
 ### Q-UI-2613 · The check of a JPEG avatar steps over stray bytes between segments, as the decoder does
 
-Status: **Decided by the development agent on 2026-12-23** (package SRL-AVATAR-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects. Built: `walkJPEG` of [process.go](../../internal/avatar/process.go). Test:
 `TestR_API_055_CountsWhatFollowsAStrayByteInAJPEG`.
 
 Context: `walkJPEG` ended at a byte that is not `0xFF` where a marker is expected, and `image/jpeg` skips such a byte and reads on. One
 byte before the frame header or between two segments hid every scan after it from the bounds of
 [Q-UI-174](#q-ui-174--the-scans-of-a-jpeg-are-bounded-by-block-visits-and-the-decoders-input-is-read-in-short-pieces), and the components
-and the progressive mode from the memory estimate (SR-063).
+and the progressive mode from the memory estimate.
 
 | Option | Effect | For | Against |
 |---|---|---|---|
@@ -22051,7 +22045,7 @@ Context: the project's settings were a card of keys and values with an **Edit pr
 
 ### Q-UI-8320 · The side bar slides when the viewer opens or closes it, and stands at once when it comes with the page
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-RELOADSETTLE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. Built: `sidebarSlides` of [app.ts](../../web/src/app/app.ts), read by
 [app.html](../../web/src/app/app.html). Tests: `app.spec.ts`, the walk of the screen `sidebar-admin`, the render check `load-moved`.
 
@@ -24742,7 +24736,7 @@ agent revisits (b) if the walkthrough shows that users miss the folded chips.
 
 ### Q-UI-2134 · The first chip always stands, squeezed where it does not fit whole
 
-Status: **Decided by the development agent on 2026-12-14** (package RS-31) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects.
 
 In German at 390 px the file search's one chip (**Eigenschaft: qa.status=passed**) did not fit beside **+1 weitere**, so the row
@@ -25027,7 +25021,7 @@ version has an address of its own is the owner's (2026-11-18).
 **Choice:** (a). **Rationale:** readable, sendable, unambiguous for every format Quader has. No redirect from `?version=`
 (pre-alpha, no backward compatibility). The development agent revisits it when a format's names or versions may hold an `@`.
 
-**Revised on 2026-12-20** by the development agent (package CONAN-5), the revisit condition met: a Conan version carries its user and
+**Revised on 2026-12-20** by the development agent, the revisit condition met: a Conan version carries its user and
 channel, `hello@1.0.0@acme/stable`. No format's names hold an `@` after their first character, so the first `@` after it separates name
 and version, also where the version has a `/` of its own.
 
@@ -25221,7 +25215,7 @@ is the owner's (W-26, 2026-11-19); the border is the development agent's. Revise
 [Q-LIM-4](usage-and-limits.md#q-lim-4--in-audit-nothing-on-a-protocol-path-is-refused-or-slowed-the-package-classes-of-r-api-016-included) (b): in Audit nothing on a protocol path is refused or slowed.
 
 Context: the owner's figures count every request to a repository. R-API-016 had classes for `/api/v1/`, `/files/` and
-`/api/<format>/` and none for `/v2/` (finding F-155), keyed by the token ID first, so every personal token had a budget of its own,
+`/api/<format>/` and none for `/v2/`, keyed by the token ID first, so every personal token had a budget of its own,
 against the owner's rule that a PAT counts against its user.
 
 | Option | What it means | For | Against |
@@ -25638,7 +25632,7 @@ repository, and a visitor browses a public generic repository's folders there al
 
 ### Q-API-631 · A path glob holds at most 32 star wildcards
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-GLOB-1) — it stands until the owner objects. Built: `compileGlob` of
+Status: **Decided by the development agent on 2026-12-24** — it stands until the owner objects. Built: `compileGlob` of
 [search_items_api.go](../../internal/api/v1/search_items_api.go). Test: `TestR_API_028_AGlobCompiles`.
 
 Context: a glob's only bound was 1024 bytes, which hold 341 `**/`. Its expression runs against the path of every file the other filters
@@ -25695,7 +25689,7 @@ Code: `api/openapi.yaml` (`HeldBlob`, `BackupVerification.blobs`, `SystemInfo.ve
 
 ### Q-API-531 · The storage settings answer their revision as the ETag but no 304
 
-Status: **Decided by the development agent** on 2026-12-13 (package M8-P1); it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-13; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -25804,7 +25798,7 @@ only as its `ETag` (with an activity suffix, R-API-012), and the repository docu
 
 ### Q-API-539 · Every signed-in caller reads the trash's two settings
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-P5) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `GetTrashSettings` of [trash_api.go](../../internal/api/v1/trash_api.go), `GET /api/v1/trash-can/settings`.
 
 Context: the delete dialog says whether a deletion goes to the trash can and for how many days (R-UI-014). Whoever may delete reads it;
@@ -25841,7 +25835,7 @@ Context: a quick setup creates three repositories in one call (R-REPO-015) and i
 
 ### Q-API-540 · An image's deletion is named by its tag
 
-Status: **Decided by the development agent** on 2026-12-14 (package M8-P5) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner
 objects. Built: `unitOf` of [items/trash.go](../../internal/items/trash.go) and `AddToTrashOperation` of
 [trash.sql](../../internal/meta/postgres/queries/trash.sql).
 
@@ -25948,7 +25942,7 @@ other settings reads are.
 
 ### Q-API-553 · The cache flush's body is optional, and one that drops nothing is refused
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-14 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until
 the owner objects. Built: `FlushCaches` of [system_caches_api.go](../../internal/api/v1/system_caches_api.go), `Flush` of
 [cache_flush.go](../../internal/sysstate/cache_flush.go).
 
@@ -26167,7 +26161,7 @@ announced.
 
 ### Q-API-581 · The handler timeout defaults to 25 s and is held on every start
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-7) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner
 objects. Built: `validateHandlerTimeout` of [finalize.go](../../internal/config/finalize.go), the default of `api.handler_timeout` in
 [m1.go](../../internal/config/m1.go) and the chart's [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl). Test:
 `TestR_API_017_TheHandlerTimeoutFitsTheShutdownTimeout` (unit).
@@ -26266,7 +26260,7 @@ objects. Built: `suggestWiki` of [suggest.go](../../internal/packages/view/sugge
 
 **Choice:** (a). A suggestion shows its package and nothing of the wiki; the 200 versions are the ones the format stored last, so a
 package whose matching versions are all older than those 200 is not suggested and the list still finds it.
-**Applied in the spec:** R-API-062, R-API-064. *Amended on 2026-12-16 by the development agent* (package LO-54): the hook
+**Applied in the spec:** R-API-062, R-API-064. *Amended on 2026-12-16 by the development agent*: the hook
 answers the versions it stored last (`formats.ViewWikiFinder`, `TerraformDocFind` orders by the version's id, highest first); before, it
 answered the first it stored, so a package's new versions went unsuggested behind 200 old ones of another. Test: the subtest `R-API-062 the search by a resource's name answers the versions stored
 last …` of `TestR_TF_024_TheDocumentationStatementsReadTheirIndexes` (integration `postgres`, 0.02 s, two versions of one page each).
@@ -26331,7 +26325,7 @@ row, and a new reservation where package ownership is off was refused with `422 
 
 ### Q-API-575 · A reindex refuses a class with 400 and a format with 405
 
-Status: **Decided by the development agent** on 2026-12-15 (sweep package SW-18) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects. **Superseded by [Q-ARCH-1519](architecture.md#q-arch-1519--an-operation-that-does-not-apply-to-a-repository-is-422-not_applicable)**
 on 2026-12-22: both answer 422. Built: `reindexerOf` of [reindex.go](../../internal/api/v1/reindex.go). Test:
 `TestR_REPO_016_OnlyARepositoryWithAnIndexOfItsOwnIsReindexed` (unit).
@@ -26349,7 +26343,7 @@ without an index of its own. The reindex answered `405 not_applicable` for those
 
 ### Q-API-580 · A reindex refuses a body that asks for anything
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-46) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. Built: `asksNothing` of [reindex.go](../../internal/api/v1/reindex.go). Test:
 `TestR_REPO_016_AReindexRefusesABodyThatAsksForAnything` (unit).
 
@@ -26384,7 +26378,7 @@ R-VULN-020, R-VULN-030.
 
 ### Q-API-576 · The list and the read of links answer a schema without the link
 
-Status: **Decided by the development agent** on 2026-12-15 (sweep package LO-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects. Built: `FileLink` and `RevealedFileLink` of [openapi.yaml](../../api/openapi.yaml), `fileLinkView` and
 `revealedFileLinkView` of [file_links_api.go](../../internal/api/v1/file_links_api.go). Test:
 `TestR_API_088_OnlyTheAnswersThatRevealALinkStayUncompressed` (unit).
@@ -26404,7 +26398,7 @@ went out uncompressed although they never hold a link.
 
 ### Q-API-577 · The reveal of a link that ended answers 404
 
-Status: **Decided by the development agent** on 2026-12-15 (sweep package LO-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects. Built: `RevealFileLink` of [file_links_api.go](../../internal/api/v1/file_links_api.go). Test:
 `TestR_API_088_OnlyASessionMakesAndRevealsALink` (unit).
 
@@ -26951,8 +26945,7 @@ Test: "R-UI-010 a file shows its name once" in [repository-files.spec.ts](../../
 
 ### Q-UI-515 · A copy or a move chooses its target repository from a list and its folder by browsing it
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Built (package
-M8-P4, R-UI-013).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Built (R-UI-013).
 
 Context: Browse's tree reached every repository of the project, so a copy into another repository could have been a drag in it.
 Without the tree (ADR-203) the dialog has to offer the target.
@@ -26973,7 +26966,7 @@ known place.
 ### Q-UI-516 · The trash can of a repository is a page of the repository; the installation's is the administrator's
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Built
-(package M8-P5, R-UI-014): [repository-trash.ts](../../web/src/app/features/repositories/trash/repository-trash.ts) and
+(R-UI-014): [repository-trash.ts](../../web/src/app/features/repositories/trash/repository-trash.ts) and
 [admin-trash.ts](../../web/src/app/features/repositories/trash/admin-trash.ts).
 
 | Option | What it means | For | Against |
@@ -34435,7 +34428,7 @@ holders as `repositories` and its downloads (`PackageViewImageDownloads`: the fi
 once, a tag item only while its version is visible). Only `sort=-version` and no `prerelease`: another order would need another lead
 than the first in the list, and the package's page sorts and filters in the browser.
 
-*The images by what names them* (2026-12-31, package SRF-REPOIMAGEORDER-1):
+*The images by what names them* (2026-12-31):
 
 | Option | For | Against |
 |---|---|---|
@@ -34926,7 +34919,7 @@ so for that reason.
 
 ### Q-UI-1225 · A test says the server's verdict with one tone table
 
-Status: **Superseded by [Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)** (package CT-2, 2026-12-17): the upstream test answers its stages, each passed or failed;
+Status: **Superseded by [Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)** (2026-12-17): the upstream test answers its stages, each passed or failed;
 the verdicts and their tones are gone. The text below is the record of the superseded decision.
 
 Context: two screens of the connection test (a project's remote repository and the admin area's upstream registries) each built the
@@ -34951,7 +34944,7 @@ case: an accepted account at a token registry, and the same registry without one
 ### Q-UI-1226 · A test's result shows what it learned, in one shared component with Copy report
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Revisited by
-[Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)** (package CT-2, 2026-12-17): the one component is `<quader-connection-test>` of R-UI-288, and every fact below is a
+[Q-UI-2258](#q-ui-2258--the-upstream-tests-own-stages-are-http-credential-and-format)** (2026-12-17): the one component is `<quader-connection-test>` of R-UI-288, and every fact below is a
 fact of a stage: **Outbound proxy** and **Source address** of Address; **Certificate** of TLS; **Address asked** and **HTTP status** of
 HTTP (`request`, `status`); **Credential sent**, **Token service** with whether the repository may reach it and whether it receives the
 credential, **Login address**, **Service** and **Login** of Credential; the reason and the server's text of the failed stage; the
@@ -35639,7 +35632,7 @@ asked), the journey `21-visibility`.
 
 ### Q-UI-2156 · The README the server answers decides the README tab, for every format by one rule
 
-Status: **Decided by the development agent** on 2026-12-15 (package SW-42) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
 objects. **Built.**
 
 Context: R-UI-218, Q-UI-1245. A render showed NuGet versions without a README offering the tab **README**: that is Q-UI-1245's choice, and
@@ -36561,7 +36554,7 @@ H-2494 and H-2496 of [status-badges.md](../security/status-badges.md).
 
 ### Q-API-14910 · A kept badge's fingerprint is the one of its pictures
 
-Status: **Decided by the development agent on 2027-01-01** (package BF-BADGELOOK-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects.
 
 Context: the job `status-badges` compared an address's states with the states its row was drawn from. A release that draws the same states
@@ -39544,9 +39537,9 @@ title takes the whole line and the acts take theirs under it, as before. The ren
 words, not as text, so it pairs the acts with the line wrapped under the name; that finding is allowed for the head's acts of the Bastions
 screens, one line below and no more (`allowed` of [layout.ts](../../web/e2e/renders/layout.ts)).
 
-*Amended on 2026-12-22 (package WORDS-2):* in the narrow layout too, every line of the head after the name (the hosts, the state badge,
+*Amended on 2026-12-22:* in the narrow layout too, every line of the head after the name (the hosts, the state badge,
 the marks and the acts) starts where the name starts, after the chevron, the column of the open card's body; the state and the acts
-stood 24 px further left, under the chevron. The acts take that line and wrap in it (package POLISH-4): the three German acts of a
+stood 24 px further left, under the chevron. The acts take that line and wrap in it: the three German acts of a
 Bastion whose soft disable drains stood 21 px past the panel at 390 px, their box as wide as they are.
 
 ### Q-UI-1642 · The token's acts say what they do, and stand among the tokens
@@ -40449,7 +40442,7 @@ content; the review renders of rule 11 stay uncommitted.
 | (d) A pixel comparison (`toHaveScreenshot`) | Catches colour too | Text is drawn differently on macOS and the Linux runners |
 
 **Choice:** (a). A shot is a region of a screen the renders already show, so its check costs the renders no picture: the snapshot of the
-region at 1,024 px, milliseconds. *Reviewed on 2026-12-22 (package RENDER-TOOLS):* a comparison of the pictures on macOS alone was measured and not built
+region at 1,024 px, milliseconds. *Reviewed on 2026-12-22:* a comparison of the pictures on macOS alone was measured and not built
 ([Q-ARCH-1506](architecture.md#q-arch-1506--a-docs-shots-picture-is-not-compared-its-snapshot-stays-the-check), the gap
 [H-4681](#h-4681--a-docs-shots-picture-can-change-while-its-snapshot-stays-the-same)). The picture shows the region from its top, at most 560 px high, with the window grown so the region
 stands whole in it.
@@ -40459,7 +40452,7 @@ The format: PNG, recompressed losslessly, until the 6 MiB bound was reached (6,0
 
 ### Q-UI-2548 · The manual's pictures are lossless WebP, encoded by Playwright's libwebp
 
-Status: **Decided by the development agent on 2026-12-21** (package DOCS-WEBP) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. R-UI-276. As PNG the pictures filled the 6 MiB of Q-UI-1674. Measured on all 206 of them:
 
 | Option | Counted by the bound, KiB | With the setup shots, KiB | For | Against |
@@ -40485,7 +40478,7 @@ sharpness costs nothing. `make docs-shots` encodes each capture so ([webp.ts](..
 [illustrations.go](../../internal/manual/illustrations.go) takes no other format: a PNG or a lossy picture under `shots/` stops the docs
 test. A fixture of [docs-shots-mask.spec.ts](../../web/e2e/renders/docs-shots-mask.spec.ts) fails when a new Playwright no longer
 carries the function; (b) is then the way on. The bound of one picture fell from 120 to 64 KiB (the largest has 40). *Reviewed on
-2026-12-22 (package RENDER-TOOLS), kept:* the fixture is enough. It runs in `make ui-layout-test`, first in every `make ui-renders`, and
+2026-12-22, kept:* the fixture is enough. It runs in `make ui-layout-test`, first in every `make ui-renders`, and
 in the job `ui-layout-fixtures` of every push, so the pull request that moves `@playwright/test` (Renovate merges no npm package of `web/`
 by itself) turns red before a shot is taken with it; it holds the three functions, the lossless header and the pixels, so a codec that
 moved, vanished or turned lossy fails there, and `recompress` throws rather than write another picture. A `cwebp` now would be a second
@@ -41992,7 +41985,7 @@ and when the server answers it anyway (the capabilities changed meanwhile) the s
 section **Malware scan** beside it has none; the audit event carries `block: lifted` (R-VULN-002). While `enabled` is off the other fields
 are disabled: they act on nothing.
 
-*Amended on 2026-12-16 (package LO-10)*: on a repository of images the choices are **Every image** and **No image**
+*Amended on 2026-12-16*: on a repository of images the choices are **Every image** and **No image**
 ([Q-UI-2178](#q-ui-2178--a-repository-of-images-offers-every-image-or-no-image-against-public-advisories)).
 
 **Applied in the spec:** R-UI-087, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002. Code:
@@ -42346,7 +42339,7 @@ and visually hidden text of an element that is not hidden, inert or a tooltip's 
 
 ### Q-UI-2147 · The render check contrast measures every text and icon against what it is painted on, in both schemes
 
-Status: **Decided by the development agent on 2026-12-15** (package SW-28) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects.
 
 Context: the icon of a principal's chip (**Reserved for**, a group's members, a CI mapping) and the neutral badge **Pre-release** stood
@@ -42978,7 +42971,7 @@ a format whose files differ by more than their platform declares its keys the sa
 ### Q-UI-2076 · The trash can lists one row per deletion, named by what was deleted
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P5, R-UI-014): [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts).
+(R-UI-014): [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts).
 
 Context: R-UI-014's table listed paths with the deletion's time and actor. One deletion of a version is many items (an OCI image's
 manifests and blobs are named `_blobs/sha256:<hex>`), so a table of paths names rows by hashes, against R-UI-283, and a restore of one
@@ -42999,7 +42992,7 @@ disabled). **Applied in the spec:** R-UI-014.
 ### Q-UI-2077 · A copy in a format with package names asks only for the target repository
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P4, R-UI-013).
+(R-UI-013).
 
 Context: R-UI-013's dialog chooses the target repository, browses its folders and previews the full path (Q-UI-515). In a format with
 package names the target path is the source's ([storage.md](storage.md) Q-STOR-742), so a folder and a path field would offer what the
@@ -43094,8 +43087,7 @@ objects. Built: the field **Outbound proxy** of
 
 ### Q-UI-2082 · Copy to… is offered to every signed-in reader, and the dialog finds the targets
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P4): `copyable` and `movable` of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts),
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built: `copyable` and `movable` of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts),
 `mayCopy` of [package-version.ts](../../web/src/app/features/packages/package-version.ts), the targets' resource of
 [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts).
 
@@ -43113,8 +43105,7 @@ this to." is the answer (c) would hide.
 
 ### Q-UI-2083 · The target is another repository until the caller chooses, and the browse shows eight folders
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P4): `chosen` and `BROWSE_FOLDERS` of [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts),
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built: `chosen` and `BROWSE_FOLDERS` of [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts),
 `groupTargets` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts).
 
 Context: R-UI-013 lists the source's own repository first and defaults the folder to the source's. Together they would open the dialog on
@@ -43131,8 +43122,7 @@ has (R-UI-215).
 
 ### Q-UI-2084 · Copy to… stands in the version menu of the main installation, not in the shared view
 
-Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built
-(package M8-P4): the menu of [package-version.ts](../../web/src/app/features/packages/package-version.ts), `openCopy`.
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built: the menu of [package-version.ts](../../web/src/app/features/packages/package-version.ts), `openCopy`.
 
 Context: the version page's view, [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), is shared with the
 Bastion (R-UI-223), which has no session, no dialog that changes anything and no call of the main installation's API. The deprecation's and the yank's acts already reach the view
@@ -43148,7 +43138,7 @@ from the main installation's page through its menu.
 ### Q-UI-2085 · Trash can in a repository's menu is decided anywhere in the repository
 
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(package M8-P5, R-UI-014): `seesTrash` of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts),
+(R-UI-014): `seesTrash` of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts),
 `can` of [repository-trash.ts](../../web/src/app/features/repositories/trash/repository-trash.ts).
 
 Context: Q-UI-516 shows **Trash can** to a caller who sees entries there, and R-STOR-022 decides that per path: `deploy` or `manage` on
@@ -43167,7 +43157,7 @@ took that check for one at the repository's root; the probe of Q-API-549 showed 
 ### Q-UI-2086 · A deletion's details show its first eight files and count the rest
 
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(package M8-P5, R-UI-014): `DETAIL_FILES` of [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts).
+(R-UI-014): `DETAIL_FILES` of [trash-list.ts](../../web/src/app/features/repositories/trash/trash-list.ts).
 
 Context: a deletion is restored or removed whole (Q-UI-2076), so its files confirm what it is; they are not a selection. A folder's
 deletion holds hundreds of files, an image's a manifest and its blobs. R-UI-215 allows no list that scrolls in a row.
@@ -43183,8 +43173,7 @@ the proof of what it holds.
 
 ### Q-UI-2088 · A project's provisioning pipelines are a section of its CI page
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(package RS-19): [project-provisioning-list.ts](../../web/src/app/features/ci/project-provisioning-list.ts) in
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built: [project-provisioning-list.ts](../../web/src/app/features/ci/project-provisioning-list.ts) in
 [project-ci.ts](../../web/src/app/features/ci/project-ci.ts).
 
 Context: R-CI-041 lets a project's Owner choose a pipeline that administers the project. The installation's choices have a page of
@@ -43202,8 +43191,7 @@ from, and an Owner who never needs it scrolls past one heading.
 
 ### Q-UI-2089 · The project's dialog says what the pipeline administers instead of asking
 
-Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built
-(package RS-19): [provisioning-dialog.ts](../../web/src/app/features/ci/provisioning-dialog.ts), `data.project`.
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built: [provisioning-dialog.ts](../../web/src/app/features/ci/provisioning-dialog.ts), `data.project`.
 
 Context: the installation's dialog of R-CI-040 asks in a fieldset which projects the pipeline administers (all, or a list). A
 project's choice administers that project and no other (R-CI-041, the server refuses anything else).
@@ -43343,7 +43331,7 @@ removal goes with it; the list follows the store. **Applied in the spec:**
 
 ### Q-UI-2098 · Invalidate cache is a closed section of the settings, and its question invalidates everything unless Advanced says otherwise
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-14 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until
 the owner objects. Built: `RemoteCacheInvalidation` and `CacheInvalidateDialog` of
 [remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts), `cacheInvalidationSection` of
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts).
@@ -43361,7 +43349,7 @@ and a scope (`metadata` by default); the product rule keeps what only an expert 
 repository offers no control, as its operation refuses. The answer is shown as a status line that counts the entries. **Applied in the
 spec:** R-UI-011's table.
 
-*Amended on 2026-12-16 (package LO-10)*: the section's sentence names what the format's cache holds (`introOf` of
+*Amended on 2026-12-16*: the section's sentence names what the format's cache holds (`introOf` of
 [remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts)): for OCI the tag lists, the manifest each tag names and the
 images and tags it did not have; for Ollama the manifest each tag of a model names and the models and tags it did not have; for Hugging
 Face a model's information, the commit each branch and tag names and the models and files it did not have (its datasets are deferred,
@@ -43372,7 +43360,7 @@ packages it did not have.
 
 ### Q-UI-2099 · No screen offers the installation-wide cache flush
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-14 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until
 the owner objects.
 
 Context: R-OPS-047 adds `POST /api/v1/system/caches/flush`. No screen of this page names it; the maintenance screens are the admin
@@ -43580,7 +43568,7 @@ scanned or counted) has to stand where it is set.
 
 **Choice:** (a). **Applied in the spec:** R-UI-011's table.
 
-*Amended on 2026-12-16 (package LO-10)*: the other direction holds too. While the remote passes its artifacts through, each choice the
+*Amended on 2026-12-16*: the other direction holds too. While the remote passes its artifacts through, each choice the
 save would refuse beside it ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-595, Q-REPO-617) stands read-only with the
 reason as its tooltip: the malware scan's **Only checked artifacts can be downloaded from this repository** and the gate **Only artifacts
 with a verified signature can be downloaded from this repository** unchecked ("This repository keeps no copy of downloaded artifacts, and
@@ -44047,7 +44035,7 @@ meter at 0 %, whose bar is drawn without words, and a switch whose word "On" kee
 
 ### Q-UI-2177 · The help of Keep a copy names what the format's clients meet without a copy
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner
 objects. Built: `costOf`, `keepHelp` and `manual` of [remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts). Tests:
 the cases "R-REPO-044 the help names what the format's clients meet …" and "R-UI-050 under the box a link opens the manual's page …" of
 [remote-cache.spec.ts](../../web/src/app/features/repositories/remote-cache.spec.ts) (web unit). Rendered: the state `help` of
@@ -44081,7 +44069,7 @@ is a sentence in a bubble and holds no link, and the page says what the help can
 
 ### Q-UI-2178 · A repository of images offers every image or no image against public advisories
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner
 objects. Amends [Q-UI-1880](#q-ui-1880--a-repositorys-vulnerability-scanning-is-a-closed-section-of-its-settings-its-defaults-in-the-fields).
 Built: `matches`, `matchTitle` and `matchSentence` of
 [repository-vulnerabilities.ts](../../web/src/app/features/repositories/repository-vulnerabilities.ts). Tests: the case "R-VULN-010 a
@@ -44111,7 +44099,7 @@ until its scan has finished.". **Block malicious packages** is
 
 ### Q-UI-2179 · A repository of images shows no Block malicious packages
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner
 objects. Amends [Q-UI-1880](#q-ui-1880--a-repositorys-vulnerability-scanning-is-a-closed-section-of-its-settings-its-defaults-in-the-fields).
 Built: the `@if (!images())` around the box in
 [repository-vulnerabilities.ts](../../web/src/app/features/repositories/repository-vulnerabilities.ts). Tests: the case "R-VULN-010 a
@@ -44339,7 +44327,7 @@ replace the defaults and Helm has none; their local guides stay as they are.
 
 ### Q-UI-2191 · Below 1,024 px the render check sideways finds a data table that scrolls in its region
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-15) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner
 objects. Built: the branch of `sideways` below 1,024 px in `layoutFindings` of [layout.ts](../../web/e2e/renders/layout.ts); the fixtures
 "a data table at a phone's width" and the dialog's table of 900 px of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts)
 (Chromium, Firefox and WebKit, under a second each).
@@ -44372,7 +44360,7 @@ scroll, is now found.
 
 ### Q-UI-2192 · An overlay hung from a control keeps 16 px from each edge of the window, whatever the CDK's push does
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-15) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner
 objects. Built: `keepInsideGutters` and `OVERLAY_GUTTER` of [overlay-gutters.ts](../../web/src/app/shared/ui/overlay-gutters.ts), used by
 [detail-popover.ts](../../web/src/app/shared/ui/detail-popover.ts) and by `placePanel` of
 [client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts) (a client's commands, the status badges); the gutter of
@@ -44398,7 +44386,7 @@ fault cannot come back unseen.
 
 ### Q-UI-2193 · A stacked list without a sort button shows no head row
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-15) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-16 — selected from the options below; it stands until the owner
 objects. Revises [Q-UI-391](#q-ui-391--a-stacked-list-keeps-its-sort-buttons-in-a-row-above-its-blocks). Built: the stacked head of
 [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 
@@ -44471,7 +44459,7 @@ plainly so that nobody deletes a version a lock file still needs. The date is th
 
 ### Q-UI-2577 · A revision its upstream no longer lists carries the version's mark in its row
 
-Status: **Decided by the development agent** on 2026-12-22 in building package CONAN-13 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: `upstreamGoneOf` and `upstreamGoneTitle` of [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts),
 the tab **Revisions** of [package-version-view.html](../../web/src/app/views/packages/package-version-view.html), `upstreamGone` of
 [conan-facts.ts](../../web/src/app/views/packages/conan-facts.ts). Tests: `conan-delete-act.spec.ts`, `conan-facts.spec.ts`,
@@ -44491,7 +44479,7 @@ Context: a Conan remote marks each recipe revision and each binary's newest pack
 
 ### Q-UI-2206 · A screen reads again every 3 s while a remote renews the upstream's page it shows
 
-Status: **Decided by the development agent** on 2026-12-16 (package LO-63), building the owner's "(b) Ansicht lädt nach" of 2026-12-15
+Status: **Decided by the development agent** on 2026-12-16, building the owner's "(b) Ansicht lädt nach" of 2026-12-15
 ([formats/pypi.md](formats/pypi.md) Q-PYPI-70) — selected from the options below; it stands until the owner objects. Built: `renewing` of
 [live-refresh.ts](../../web/src/app/core/live-refresh.ts), read by
 [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts) and
@@ -44514,7 +44502,7 @@ summary's stamp. **Applied in the spec:** R-UI-213.
 
 ### Q-API-592 · The assistant's usage is one list per period, sorted and paged, with its sums
 
-Status: **Decided by the development agent on 2026-12-16** (package AG-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects. Built: [agent_usage_api.go](../../internal/api/v1/agent_usage_api.go). Tests: `TestR_AGENT_009_TheUsagePeriodIsNamedOrFromTo`,
 `TestR_AGENT_009_TheUsagePagesWalkEveryCallerOnceInEverySort` (`internal/api/v1`).
 
@@ -44529,7 +44517,7 @@ objects. Built: [agent_usage_api.go](../../internal/api/v1/agent_usage_api.go). 
 
 ### Q-API-593 · The assistant's status says whether the caller may use it, and answers every caller
 
-Status: **Decided by the development agent on 2026-12-16** (package AG-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects. Built: `GetAgentStatus` of [agent_api.go](../../internal/api/v1/agent_api.go).
 
 The panel of [agent.md](agent.md) R-AGENT-013 reads `GET /api/v1/agent` to decide whether to show its button. With the lists and the
@@ -44546,7 +44534,7 @@ visitors' switch of R-AGENT-001 and R-AGENT-002, "on" no longer means "on for yo
 
 ### Q-UI-2223 · The assistant's access: the two boxes in the plain form, the lists where they are needed
 
-Status: **Decided by the development agent on 2026-12-16** (package AG-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects. Built: [agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts). Test: `agent-settings.spec.ts`.
 
 "Simple by default, details on demand" (R-UI-067): the plain path of the setting is whether the assistant is on and for whom.
@@ -44561,7 +44549,7 @@ objects. Built: [agent-settings.ts](../../web/src/app/features/settings/agent-se
 
 ### Q-UI-2224 · The assistant's usage is a page under its setting
 
-Status: **Decided by the development agent on 2026-12-16** (package AG-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects. Built: [agent-usage-page.ts](../../web/src/app/features/settings/agent-usage-page.ts), the route
 `/admin/settings/assistant/usage`. Test: `agent-usage-page.spec.ts`; renders `admin-assistant-usage`.
 
@@ -44641,7 +44629,7 @@ picture at 1,440 px; nothing per format.
 Status: **Reversed in part by the owner on 2026-12-17**: the service's sentence of (a) is removed, "Hier wird mit:
 "[…]" ein interner Endpunkt an User exposed. Entferne den Abschnitt: […] vollständig."; the panel names no service
 ([agent.md](agent.md#q-agent-60--the-panel-names-the-service-the-questions-go-to-a-name-of-the-setting-the-endpoints-host-by-default)
-Q-AGENT-60). The rest was decided by the development agent on 2026-12-16 (package AG-11) from the options below and stands until the
+Q-AGENT-60). The rest was decided by the development agent on 2026-12-16 from the options below and stands until the
 owner objects. Built: [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts). Tests: the `R-AGENT-013` tests of
 [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts); renders `new-npm-assistant` (the state `panel`) and
 `projects-anonymous-assistant`.
@@ -44674,7 +44662,7 @@ to `available` and `allowed`. The decision as it stood:
 
 ### Q-API-596 · Unconfirmed terms answer `422 upstream_terms_required` with the terms and the preset
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `CodeUpstreamTermsRequired` of [codes.go](../../internal/errs/codes.go), `termsRequired` of
 [terms.go](../../internal/repository/terms.go), the parameter `TermsAccepted` and the schema `RepositoryBatchTerms` of
 [openapi.yaml](../../api/openapi.yaml). Tests: `TestR_REPO_062_AWriteThatLetsARemoteUseTermsAsksForThem` (unit), integration `upstream`.
@@ -44693,7 +44681,7 @@ write.
 
 ### Q-API-597 · A preset and a well-known repository carry the terms that bind their address
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `genTerms` of [repositories_api.go](../../internal/api/v1/repositories_api.go), `UpstreamItem.Terms` of
 [upstream_ops.go](../../internal/repository/upstream_ops.go), the schema `UpstreamPresetTerms`.
 
@@ -44709,7 +44697,7 @@ Context: the mark of the terms stands in the creation flow, the upstream registr
 
 ### Q-UI-2242 · A unit test fails on Angular's warnings of a fault, kept in one guard
 
-Status: **Decided by the development agent on 2026-12-16** (package LO-153) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects. Built:
 [angular-warnings.ts](../../web/src/app/testing/angular-warnings.ts), called by [test-setup.ts](../../web/src/test-setup.ts),
 `seriousViolations` of [axe.ts](../../web/src/app/testing/axe.ts), and [german.ts](../../web/src/app/testing/german.ts). Tests: the `R-UI-047` tests of
 [angular-warnings.spec.ts](../../web/src/app/testing/angular-warnings.spec.ts) and [axe.spec.ts](../../web/src/app/testing/axe.spec.ts).
@@ -44751,7 +44739,7 @@ that of `make ui-states` from 97,001 to 510.
 
 ### Q-UI-2243 · A version's file is told apart by its path and its address
 
-Status: **Decided by the development agent on 2026-12-16** (package LO-153) — it stands until the owner objects. Built: the files'
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects. Built: the files'
 table and the malware banners of [package-version-view.html](../../web/src/app/views/packages/package-version-view.html). Test: `R-UI-274 a
 refused artifact's banner says the repository in place of its key, once for an artifact two repositories refuse` of
 [repositories-shown.spec.ts](../../web/src/app/views/packages/repositories-shown.spec.ts).
@@ -44769,7 +44757,7 @@ Context: the page treats a version's files as the files of the repositories that
 
 ### Q-UI-2244 · A connection test's stages arrive as they are decided, in an event stream
 
-Status: **Decided by the development agent on 2026-12-17** (package CT-1) — it stands until the owner objects. Built: `streamConnectionTest` of
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `streamConnectionTest` of
 [conntest_stream.go](../../internal/api/v1/conntest_stream.go) over `SSE` of [sse.go](../../internal/httpserver/sse.go), read by
 `runConnectionTest` of [connection-test.ts](../../web/src/app/api/connection-test.ts) over `postEventStream` of
 [event-stream.ts](../../web/src/app/api/event-stream.ts). Tests: the subtest `R-AGENT-001 R-UI-288 the test of an unsaved endpoint streams
@@ -44810,7 +44798,7 @@ turn's stream writes the same keep-alive (`SSE.KeepAliveDuring`), so a model sil
 
 ### Q-UI-2245 · A stage's reason is a code the UI words; the server's sentence is folded
 
-Status: **Decided by the development agent on 2026-12-17** (package CT-1) — it stands until the owner objects. Built: the tables of
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: the tables of
 [connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts), the reasons of [conntest.go](../../internal/outbound/conntest.go)
 and [endpointcheck.go](../../internal/agent/endpointcheck.go). Test: `connection-test.spec.ts`.
 
@@ -44826,7 +44814,7 @@ and [endpointcheck.go](../../internal/agent/endpointcheck.go). Test: `connection
 
 Status: **Decided by the owner on 2026-12-17**, at a picture of **Upstream registries**: "In dieser Darstellung steht neben dem Toggle
 (welches schon eindeutig als on oder off zu identifizieren ist redundant ein "on" oder "off"". Where the spinner of a switch that saves
-stands was decided by the development agent the same day (package UI-1) and stands until the owner objects. Built:
+stands was decided by the development agent the same day and stands until the owner objects. Built:
 [switch.ts](../../web/src/app/shared/ui/switch.ts); the exposure rules of an endpoint lose their word **enabled** or **disabled** beside
 their check box ([endpoint-detail.html](../../web/src/app/features/endpoints/endpoint-detail.html)). Tests: the `R-UI-187` tests of
 [switch.spec.ts](../../web/src/app/shared/ui/switch.spec.ts), `R-UI-217 a switch whose answer is open shows the spinner in its knob` of
@@ -44854,7 +44842,7 @@ the tests: two unit tests rewritten, the layout check's fixtures fewer.
 
 Status: **Decided by the owner on 2026-12-17**, at a picture of a level's icon whose tooltip read only "Internal": "Wenn wir schon ein
 Icon für "internal" nutzen, könnte im Tooltip wenigstens eine kurze Erklärung zur jeweiligen visibility stehen anstatt nur noch
-"internal"". The wording and what a screen reader gets were decided by the development agent the same day (package UI-1) and stand
+"internal"". The wording and what a screen reader gets were decided by the development agent the same day and stand
 until the owner objects. Built: `levelMeaning` and `<quader-visibility-icon [subject] [project]>` of
 [visibility-icon.ts](../../web/src/app/shared/ui/visibility-icon.ts). Test: `R-UI-054 R-UI-055 the tooltip and the description of the
 icon say …` of [visibility-level.spec.ts](../../web/src/app/shared/ui/visibility-level.spec.ts).
@@ -44887,7 +44875,7 @@ in the level controls. **Cost:** seven texts in the first page's bundle, one uni
 
 ### Q-UI-2258 · The upstream test's own stages are HTTP, Credential and Format
 
-Status: **Decided by the development agent on 2026-12-17** (package CT-2) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [probe.go](../../internal/proxy/upstream/probe.go), [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
 Tests: `TestR_UI_288_TheStagesOfAnUpstreamTest`, `upstream-settings.spec.ts`, `repository-create.spec.ts`.
 
@@ -44910,7 +44898,7 @@ the first KiB of the answer with every encoded form of the credential and a toke
 
 ### Q-UI-2271 · Upstream registries stand side by side as cards where the table would stack
 
-Status: **Decided by the owner on 2026-12-17** (package UI-2). Built: the cards of
+Status: **Decided by the owner on 2026-12-17**. Built: the cards of
 [upstream-registries.ts](../../web/src/app/features/upstream/upstream-registries.ts) and `stackedElsewhere` of
 [data-table.ts](../../web/src/app/shared/ui/data-table.ts).
 
@@ -44952,7 +44940,7 @@ gaps between them, so the block showed stripes of fill with bare gaps.
 
 ### Q-UI-2300 · The signing keys panel names the key file below the protocol path
 
-Status: **Decided by the development agent on 2026-12-17** (package RPM-1) — it stands until the owner objects. Built: `keyFileUrl` of
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `keyFileUrl` of
 [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts), from `protocolPath` of
 [server-address.ts](../../web/src/app/core/server-address.ts). Test: `repository-signing-keys.spec.ts`.
 
@@ -44967,7 +44955,7 @@ Status: **Decided by the development agent on 2026-12-17** (package RPM-1) — i
 
 ### Q-UI-2318 · The index panel names the units in the format's words
 
-Status: **Decided by the development agent on 2026-12-17** (package RPM-2) — it stands until the owner objects. Built: `unitWords` and
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `unitWords` and
 `unitName` of [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts). Test:
 `repository-index-state.spec.ts`.
 
@@ -44983,7 +44971,7 @@ does not call a release.
 
 ### Q-UI-2319 · A format's own facts of a unit are columns of that format alone
 
-Status: **Decided by the development agent on 2026-12-17** (package RPM-2) — it stands until the owner objects. Built: `columns` and the
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `columns` and the
 template of [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts). Test:
 `repository-index-state.spec.ts` (the Debian release column is absent for another format).
 
@@ -44998,7 +44986,7 @@ template of [repository-index-state.ts](../../web/src/app/features/repositories/
 
 ### Q-UI-2320 · The index panel shows by the catalog's indexState
 
-Status: **Decided by the development agent on 2026-12-17** (package RPM-2) — it stands until the owner objects. Built: `indexFormat` of
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `indexFormat` of
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts). Tests: the Debian cases of
 `repository-detail.spec.ts` (settings and consumer view).
 
@@ -45015,7 +45003,7 @@ and the keyboard's focus in it marks it as the pointer does.*
 
 ### Q-UI-2310 · Every list that stacks shows its rows as cards side by side
 
-Status: **Decided by the owner on 2026-12-17** (package UI-3). Built: [_list-screens.scss](../../web/src/styles/_list-screens.scss)
+Status: **Decided by the owner on 2026-12-17**. Built: [_list-screens.scss](../../web/src/styles/_list-screens.scss)
 (Stacked rows) and [data-table.ts](../../web/src/app/shared/ui/data-table.ts).
 
 Context: the owner sent three pictures of stacked lists, **Repositories**, **Projects** and the repositories of the project **Upstream**,
@@ -45099,7 +45087,7 @@ derives a table's roles from its display would read the cards as text, and Firef
 
 ### Q-UI-2332 · The repository list stays a table longer and stacks as compact cards
 
-Status: **Decided by the owner on 2026-12-17** (package UI-4). Built: [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts),
+Status: **Decided by the owner on 2026-12-17**. Built: [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts),
 [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 
 Context: after the cards of [Q-UI-2310](#q-ui-2310--every-list-that-stacks-shows-its-rows-as-cards-side-by-side) the owner wrote of the
@@ -45135,7 +45123,7 @@ card's buttons are 40 px. **Applied in the spec:** R-UI-292, R-UI-174.
 
 ### Q-UI-2334 · The repository and the project hold 10 rem each
 
-Status: **Decided by the owner on 2026-12-17** (package UI-4). Built:
+Status: **Decided by the owner on 2026-12-17**. Built:
 [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts).
 
 Context: the brief asked that the list of every project be a table at 1,100 px with the side bar; its columns need 807 px at 10 rem and
@@ -45189,7 +45177,7 @@ Status: **Decided by the development agent on 2026-12-17** — it stands until t
 
 ### Q-UI-2339 · Every list of repositories takes its columns and Set up client from one place
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-5) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [repository-class.ts](../../web/src/app/features/repositories/repository-class.ts) (`repositoryKeyColumn`, `repositoryProjectColumn`,
 `repositoryVisibilityColumn`, `repositoryClassColumn`, `repositoryActionsColumn`, `setupClientTip`, `setupClientLabel`).
 
@@ -45206,7 +45194,7 @@ a project's at a Bastion kept 14 and 11 rem, the word **Set up client** and the 
 
 ### Q-UI-2340 · A list of compact cards shows the name's description in one line in its table
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-5) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 `.fact-cards:not(.stacked)` in [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 
 | Option | For | Against |
@@ -45219,7 +45207,7 @@ Status: **Decided by the development agent on 2026-12-17** (package UI-5) — it
 
 ### Q-UI-2341 · The search's repositories offer Set up client
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-5) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [search-results.ts](../../web/src/app/features/search/search-results.ts).
 
 Context: the search's **Repositories** offered no row action (Q-UI-426, Q-UI-430). R-UI-292 asks that a repository act the same wherever
@@ -45236,7 +45224,7 @@ offers its Set up client while **ClamAV definition updates** is on; the search a
 
 ### Q-UI-2342 · The projects list's level and size are the facts of a compact card
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-5) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [projects-home.ts](../../web/src/app/features/projects/projects-home.ts), `td[data-label]` of the compact card in
 [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 
@@ -45257,7 +45245,7 @@ R-UI-292, R-UI-174.
 
 ### Q-UI-2344 · A page header's actions are centred on the heading's line also where a button is higher than the line
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-6) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 `.page-header-actions` of [page-header.ts](../../web/src/app/shared/ui/page-header.ts).
 
 Context: the heading's line is its size at a line of 1.25, the size `clamp(1.5rem, …, 1.875rem)`: below about 880 px of window the line is
@@ -45275,7 +45263,7 @@ action.
 
 ### Q-UI-2345 · The documentation's header keeps the site's name on one line; the search gives up the room
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-6) — it stands until the owner objects. Built: `.brand` of
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `.brand` of
 [docs.scss](../../web/src/docs/docs.scss).
 
 Context: between 600 and 1,023 px the header holds the navigation's button, the mark and "Quader Docs", the search, the version, the
@@ -45291,7 +45279,7 @@ theme toggle and **Open Quader**. The name shrank with the search and broke unde
 
 ### Q-UI-2346 · A fact without a value is left off a card's line of facts
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-6) — it stands until the owner objects. Built: `emptyCell` of
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `emptyCell` of
 [data-table.ts](../../web/src/app/shared/ui/data-table.ts).
 
 Context: the built-in project shows no level of its own: its cell is the dash, heard as "Each registry has its own visibility."
@@ -45311,7 +45299,7 @@ R-UI-292, R-UI-174.
 
 ### Q-UI-2347 · The search and the guides offer Set up client of `upstream/clamav` while it answers its clients
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-6) — it stands until the owner objects. Built: `systemRowsClosed`
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `systemRowsClosed`
 of [system-clients.ts](../../web/src/app/core/system-clients.ts), used by
 [search-results.ts](../../web/src/app/features/search/search-results.ts), [guide-format.ts](../../web/src/app/features/guides/guide-format.ts)
 and [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts).
@@ -45332,7 +45320,7 @@ system repository out (Q-UI-901), so ClamAV's guide said that the reader could u
 
 ### Q-UI-2348 · A list of identifiers in a cell is one piece per item
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-7) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [id-list.ts](../../web/src/app/shared/ui/id-list.ts), `.id-item` of [_list-screens.scss](../../web/src/styles/_list-screens.scss), the
 check `broken` of [layout.ts](../../web/e2e/renders/layout.ts).
 
@@ -45352,7 +45340,7 @@ could break at it, in a card and in a table's column that wraps.
 
 ### Q-UI-2349 · The lists of identifiers that take the pieces, and those that stay text
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-7) — it stands until the owner objects. Built: the screens below.
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: the screens below.
 
 Context: Q-UI-2348 gives a list of identifiers its pieces. A list's cell holds a joined list in more places, and not every one is a list
 of identifiers.
@@ -45373,7 +45361,7 @@ spec:** R-UI-171.
 
 ### Q-UI-2350 · A table's column of a list of identifiers holds its widest item
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-7) — it stands until the owner objects. Built: `.id-item` of
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `.id-item` of
 [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 
 Context: in a table a column that wraps takes its least width from its longest word (Q-UI-563); a policy's repository "web/generic-local"
@@ -45389,7 +45377,7 @@ broke at its hyphen there. A column that never wraps (an endpoint's surface) kep
 
 ### Q-UI-2355 · A row's check box stands at its card's head whichever control draws it
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-8) — it stands until the owner objects. Built: the selection
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: the selection
 column's rule of Stacked rows in [_list-screens.scss](../../web/src/styles/_list-screens.scss), the check `stacked-place` of
 [layout.ts](../../web/e2e/renders/layout.ts).
 
@@ -45409,7 +45397,7 @@ that draws it in another way is found in its renders. **Applied in the spec:** R
 
 ### Q-UI-2356 · A label and its count never part: a no-break space after the colon
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-8) — it stands until the owner objects. Built: the texts of
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: the texts of
 [policy-list.ts](../../web/src/app/features/permissions/policy-list.ts), [token-table.ts](../../web/src/app/shared/access/token-table.ts)
 and nine more, the German file, `brokenCounts` and `brokenCountsInTargets` of
 [count-space-rule.mjs](../../web/scripts/count-space-rule.mjs).
@@ -45433,7 +45421,7 @@ A label of two words still wraps between them ("Service" / "accounts: 1"). **App
 
 ### Q-UI-2357 · An action or a list in a card stands a paragraph's space under the box before it
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-8) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [system-status.html](../../web/src/app/features/system/system-status.html), [system-status.scss](../../web/src/app/features/system/system-status.scss)
 (`.job-line`), [tasks-card.ts](../../web/src/app/features/system/tasks-card.ts).
 
@@ -45453,7 +45441,7 @@ after it; the page's rhythm is a paragraph's (1 em, 14 px) and a heading's. The 
 
 ### Q-UI-2358 · Which of the three faults a check finds
 
-Status: **Decided by the development agent on 2026-12-17** (package UI-8) — it stands until the owner objects. Built: the check
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: the check
 `stacked-place` of [layout.ts](../../web/e2e/renders/layout.ts), the lint of [count-space-rule.mjs](../../web/scripts/count-space-rule.mjs).
 
 Context: the three faults were seen in the renders of UI-7, not found by their checks. A check is worth adding where it is cheap and would
@@ -45469,7 +45457,7 @@ have failed here.
 
 ### Q-API-600 · The signing keys and the index state carry Alpine's RSA keys and directories
 
-Status: **Decided by the development agent on 2026-12-17** (package APK-3) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [openapi.yaml](../../api/openapi.yaml) (`FormatSigningKeys`, `SigningKey`, `SigningKeyList`, `IndexUnit`).
 
 Context: Alpine's keys are bare RSA keys ([alpine.md](formats/alpine.md) R-APK-010), fingerprinted by the lower-case SHA-256 of their
@@ -45486,7 +45474,7 @@ upper-case fingerprint in `signedBy` and a unit of 255 characters, less than a d
 
 ### Q-API-601 · The test of an unsaved upstream takes the format's settings member
 
-Status: **Decided by the development agent on 2026-12-17** (package APK-4) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [openapi.yaml](../../api/openapi.yaml) (`UpstreamTestRequest.settings`), `UpstreamTestUnsaved` of
 [upstream.go](../../internal/repository/upstream.go). Tests: `TestR_APK_017_TheUnsavedTestCarriesTheFormatsMember` (unit, `repository`),
 `TestR_APK_017_TheConnectionTestVerifiesTheIndexWithTheKeys` (integration, `apkremote`).
@@ -45505,7 +45493,7 @@ Context: the stage `signature` of an apk remote verifies the probe's index with 
 
 ### Q-UI-2325 · The stage Signature and the apk search hint have words of their own
 
-Status: **Decided by the development agent on 2026-12-17** (package APK-4) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [connection-test-words.ts](../../web/src/app/shared/ui/connection-test-words.ts) (the stage `signature`, the reasons
 `apk_upstream_signature_invalid` and `apk_index_unreadable`, the facts `signedBy`, `keyId`, `packages`),
 [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts) (`apkIndex`),
@@ -45521,7 +45509,7 @@ Status: **Decided by the development agent on 2026-12-17** (package APK-4) — i
 
 ### Q-UI-2321 · The terms are confirmed in a dialog that opens on the server's refusal
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8), after the owner's decision of the dialog's content (R-REPO-062:
+Status: **Decided by the development agent** on 2026-12-17, after the owner's decision of the dialog's content (R-REPO-062:
 "Anaconda-Dialog genau so wie du es beschrieben hast ! Perfekt") — it stands until the owner objects. Built: `TermsDialog` and
 `TermsConfirm` of [terms-dialog.ts](../../web/src/app/features/repositories/terms-dialog.ts), around the create, the settings' save and the
 switch of a repository, and the switch and the address of a well-known one. Test: `terms-dialog.spec.ts`.
@@ -45563,7 +45551,7 @@ Q-UI-2321 still states the full condition and its link where the terms are confi
 
 ### Q-UI-2329 · The button that confirms a provider's terms keeps its words and wraps on a phone
 
-Status: **Decided by the development agent** on 2026-12-17 (package CONDA-8) — it stands until the owner objects. Built: the dialog's
+Status: **Decided by the development agent** on 2026-12-17 — it stands until the owner objects. Built: the dialog's
 width of 40rem and the button's wrapping in [terms-dialog.ts](../../web/src/app/features/repositories/terms-dialog.ts); the allowed finding
 `broken` of that button below 400 px in [layout.ts](../../web/e2e/renders/layout.ts). Renders: `new-conda-remote-terms`,
 `admin-upstream-registry-terms`.
@@ -45582,7 +45570,7 @@ the 40rem.
 
 ### Q-UI-2351 · A Cargo repository shows its publish line where an upload would stand
 
-Status: **Decided by the development agent on 2026-12-17** (package CARGO-9) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts) (`cargoPublish`) and its template.
 
 Context: a crate is published with `cargo publish`, whose body frames the JSON Cargo writes from the crate's `Cargo.toml` beside the
@@ -45598,7 +45586,7 @@ PKG-CARGO-007 is the `.crate` read without it. Other formats' clients publish wh
 **Choice:** (a). A reader and a remote get no line. **Applied in the spec:** R-UI-012, [formats/cargo.md](formats/cargo.md) R-CARGO-023.
 ### Q-API-610 · A signing key of the kind rsa names its key id
 
-Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [openapi.yaml](../../api/openapi.yaml) (`SigningKey.keyId`), `RSAKeyIDOf` of [rsa.go](../../internal/repokeys/rsa.go),
 [signing_keys.go](../../internal/api/v1/signing_keys.go). Tests: `TestR_APK_010_TheKeyIDIsTheOneApkPrints` (unit, `repokeys`).
 
@@ -45615,7 +45603,7 @@ the public key, and the key file's name, which holds the id's first eight digits
 
 ### Q-UI-2364 · apk's two clients are named by their distribution
 
-Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [clients.ts](../../web/src/app/features/setup/clients.ts).
 
 Context: the format offers the clients `apk` and `apk-openwrt` ([formats/alpine.md](formats/alpine.md) R-APK-021, Q-APK-6); both run the
@@ -45630,7 +45618,7 @@ program apk.
 
 ### Q-UI-2365 · The signing keys panel speaks the kind of the format's keys
 
-Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts). Tests: `repository-signing-keys.spec.ts`.
 
 Context: the panel named OpenPGP's `signing-key.asc` as the key file, asked for an armored secret key and explained a refused import by
@@ -45645,7 +45633,7 @@ OpenPGP's rules. apk serves one PEM file per served key at `-/keys/<keyName>` an
 
 ### Q-UI-2366 · The index panel names apk's units directories, with their package counts
 
-Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [repository-index-state.ts](../../web/src/app/features/repositories/repository-index-state.ts). Tests: `repository-index-state.spec.ts`.
 
 Context: the panel names a unit by its format's word (Q-UI-2318); apk's unit is an architecture directory, and its unit carries its package
@@ -45660,7 +45648,7 @@ count (Q-REPO-673).
 
 ### Q-UI-2367 · A new apk remote and virtual say which key their clients trust
 
-Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 `classTrustHint` of [repository-class.ts](../../web/src/app/features/repositories/repository-class.ts). Tests: `repository-create.spec.ts`.
 
 Context: a class of a Debian repository says whom its clients trust (R-DEB-029); apk refuses an index no trusted key signed as APT does: a
@@ -45675,7 +45663,7 @@ remote passes the upstream's signed indexes, a virtual signs its merged indexes 
 
 ### Q-UI-2368 · The connection test of an unsaved remote sends the form's format member
 
-Status: **Decided by the development agent on 2026-12-17** (package APK-8) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 `upstreamTestBody` of [upstream-model.ts](../../web/src/app/features/repositories/upstream-model.ts), `test` of
 [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts). Tests: `upstream-settings.spec.ts`.
 
@@ -45691,7 +45679,7 @@ the stage `signature` though the form held keys.
 
 ### Q-API-609 · The client setup takes the folder a client reads
 
-Status: **Decided by the development agent on 2026-12-17** (package RPM-11) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [openapi.yaml](../../api/openapi.yaml) (the query `root`, `ClientSetup.root` and `roots`), `setupFacts` of
 [setup_facts.go](../../internal/api/v1/setup_facts.go). Tests: `TestR_RPM_025_TheClientSetupNamesTheFolderAskedFor` (unit, `api/v1`).
 
@@ -45707,7 +45695,7 @@ snippets' address must name one, and the screen must offer the ones there are.
 
 ### Q-UI-2359 · The setup page asks for the folder where a format reads one
 
-Status: **Decided by the development agent on 2026-12-17** (package RPM-11) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built:
 [client-setup.ts](../../web/src/app/features/setup/client-setup.ts) and its template (the field `#setup-folder`, the query `folder`).
 Tests: `client-setup.spec.ts` (the folder, R-RPM-025).
 
@@ -45721,7 +45709,7 @@ Tests: `client-setup.spec.ts` (the folder, R-RPM-025).
 
 ### Q-UI-2360 · A virtual's settings of its members stand under Members
 
-Status: **Decided by the development agent on 2026-12-17** (package RPM-11) — it stands until the owner objects. Built: the inputs `only`
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: the inputs `only`
 and `omit` of [format-settings.ts](../../web/src/app/features/repositories/format-settings.ts), `memberSettings` of
 [repository-create.ts](../../web/src/app/features/repositories/repository-create.ts). Tests: `repository-create.spec.ts` (R-RPM-026).
 
@@ -45737,7 +45725,7 @@ without one; R-RPM-026 asks for it once a remote member is chosen.
 
 ### Q-UI-2369 · A row's quiet action stands in its action cell on the system pages too
 
-Status: **Decided by the development agent on 2026-12-18** (package FIX-2) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built:
 [tasks-card.ts](../../web/src/app/features/system/tasks-card.ts), [job-table.ts](../../web/src/app/features/system/job-table.ts),
 [backups-page.html](../../web/src/app/features/system/backups/backups-page.html).
 
@@ -45756,7 +45744,7 @@ jobs' **Cancel** and the backups' two **Details** were plain cells as well.
 
 ### Q-UI-2370 · A time in a stacked card breaks between its pieces
 
-Status: **Decided by the development agent on 2026-12-18** (package FIX-2) — it stands until the owner objects. Built: `td[data-label] time`
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built: `td[data-label] time`
 of [_list-screens.scss](../../web/src/styles/_list-screens.scss); the check `broken` of [layout.ts](../../web/e2e/renders/layout.ts) measures
 such a time on one line against its box, as it measures an identifier against its field.
 
@@ -45775,7 +45763,7 @@ scheduled task's **Next run** (390 px) break too: on one line they were longer t
 
 ### Q-API-612 · The format catalog names the keys a format refuses and why
 
-Status: **Decided by the development agent on 2026-12-18** (package CONDA-12) — it stands until the owner objects. Built: `refusedKeys`
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built: `refusedKeys`
 and `refusedKeysReason` of `FormatDescriptor` in [openapi.yaml](../../api/openapi.yaml) and of `ListFormats` in
 [repositories_api.go](../../internal/api/v1/repositories_api.go). Tests: `TestR_REPO_002_TheDescriptorNamesTheKeysAFormatRefuses` (unit,
 `api/v1`), the subtest `R_REPO_002 …` of the integration area `condalocal`.
@@ -45795,7 +45783,7 @@ reserved_name`.
 
 ### Q-API-616 · One mechanism holds the pictures of users, projects and repositories
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built:
 [internal/avatar](../../internal/avatar), the table `avatars` (migration `00352`). Tests: R-API-055.
 
 Context: only a user could have a picture. The owner asked on 2026-12-23 for the same for projects and repositories: "Das soll in Zukunft
@@ -45825,7 +45813,7 @@ What becomes of the owner's decision of 2026-11-07:
 
 ### Q-API-617 · The browser reduces the picture, the server keeps it whole and cuts the icon
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built:
 [cut.go](../../internal/avatar/cut.go), [process.go](../../internal/avatar/process.go), [orient.go](../../internal/avatar/orient.go). The
 browser's part comes with the crop dialog.
 
@@ -45860,7 +45848,7 @@ stored and answered: the clamped zoom, x = (left + side / 2) / w, y = (top + sid
 
 ### Q-API-618 · The bounds of a decode are smaller, and count what a JPEG's decoder pads
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: `decodeCost`,
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built: `decodeCost`,
 `walkJPEG` and the constants of [process.go](../../internal/avatar/process.go). Tests:
 `TestR_API_055_BoundsTheMemoryOfADecodeFromTheHeader`, `TestR_API_055_TheEstimateCoversWhatAPictureAllocates`,
 `TestR_API_055_CountsTheBlocksTheDecoderVisits`.
@@ -45906,7 +45894,7 @@ for eight colours and 2.1 s for twelve, against 7 ms at the default level. A pho
 
 ### Q-API-619 · A picture has the same five calls below each owner's path
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built:
 [openapi.yaml](../../api/openapi.yaml), [avatar_api.go](../../internal/api/v1/avatar_api.go). Test: `TestR_API_055_AChangeOfTheCut`.
 
 | Option | For | Against |
@@ -45924,7 +45912,7 @@ Two changes with the same tag therefore cannot overwrite each other unseen (R-AP
 
 ### Q-API-620 · The picture of a project or a repository is read under its owner's own rule
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: `projectInSight` of
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built: `projectInSight` of
 [projects_api.go](../../internal/api/v1/projects_api.go), `repositoryInSight` of
 [repositories_api.go](../../internal/api/v1/repositories_api.go). Test: `TestR_API_055_APictureTellsNobodyThatItsOwnerExists`.
 
@@ -45941,7 +45929,7 @@ user's icon alone. The source is read only by whoever may change the picture, wi
 
 ### Q-API-621 · The reads of pictures have a rate class of their own
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: `classify` of
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built: `classify` of
 [ratelimit.go](../../internal/api/v1/ratelimit.go), `api.rate_limits.image`. Tests: `TestR_API_016_EveryCredentialKindLandsInItsClass`,
 `TestR_API_055_ThePicturesOfAProjectAndARepository`.
 
@@ -45960,7 +45948,7 @@ public list would see broken pictures.
 
 ### Q-API-622 · Who changes an owner's name and description changes its picture
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: the declarations of
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built: the declarations of
 [openapi.yaml](../../api/openapi.yaml), `RefusePictureOfUpstream` of [upstream.go](../../internal/project/upstream.go), the guard `AI010` of
 the table `avatars`. Test: `TestR_API_055_WhoSetsAPicture`.
 
@@ -45984,7 +45972,7 @@ settings. A CI provisioning token and the Terraform provider cannot set a pictur
 
 ### Q-API-623 · A repository's tag follows its picture, its revision does not
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: `repositoryETag` of
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built: `repositoryETag` of
 [repositories_api.go](../../internal/api/v1/repositories_api.go). Test: `TestR_API_012_TheTagOfARepositoryReadFollowsItsActivityTime`.
 
 | Record | `avatarUrl` | What follows the picture |
@@ -46004,7 +45992,7 @@ Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — 
 
 ### Q-API-626 · A JPEG with a second frame header is refused before a slot is taken
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built: `walkJPEG` of
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built: `walkJPEG` of
 [process.go](../../internal/avatar/process.go). Test: `TestR_API_055_RefusesAJPEGWithASecondFrameHeader`.
 
 Context: the walk over a JPEG's markers took the frame from the last header it met, the decoder allocates by the first and refuses the file
@@ -46031,7 +46019,7 @@ A thumbnail inside an Exif segment and a second picture after the end of the fir
 
 ### Q-API-628 · A wait for a number the unit has not been given ends at once
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-SLOWREADS-1) — it stands until the owner objects. Built: `Wait` of
+Status: **Decided by the development agent on 2026-12-24** — it stands until the owner objects. Built: `Wait` of
 [units.go](../../internal/formatdata/indexjob/units.go), to which Debian, RPM and Alpine pass both numbers of the unit's row. Tests:
 `TestR_API_090_AWaitForANumberTheUnitHasNotBeenGivenEndsAtOnce` (unit),
 `TestR_DEB_014_WaitForANumberTheSuiteHasNotBeenGivenAnswersAtOnce` (integration `deblocal`).
@@ -46052,7 +46040,7 @@ answers after its commit, so the number it gave is never above the row's [V].
 
 ### Q-API-28600 · A wait for an index ends when its build failed and none is due
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-94) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the
 owner objects. Built: `Wait` and `BuildDue` of [units.go](../../internal/formatdata/indexjob/units.go), `DueTx` of
 [queue.go](../../internal/jobs/queue.go); Debian, RPM and Alpine share them. Tests:
 `TestR_API_090_AWaitEndsWhenTheBuildFailedAndNoneIsDue` (unit), a step of the root without a signing key (integration `rpmlocal`), the case
@@ -46083,7 +46071,7 @@ last build may have published in between.
 
 ### Q-API-36300 · The links of a file are a paged list, those nobody revoked first
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-97) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the
 owner objects. Built: `ListFileLinks` of [file_links_api.go](../../internal/api/v1/file_links_api.go), `FileLinksOfRepository` of
 [file_links.sql](../../internal/meta/postgres/queries/file_links.sql). Tests: `TestR_API_088_TheLinksAreReadPageByPage` (unit), a subtest
 of `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted` (integration `files`).
@@ -46108,7 +46096,7 @@ Context: the list of links was the one list of the API that was not paged (R-API
 
 ### Q-API-630 · A filter by a repository no one has is the empty page of a hidden one
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-083, SR-091) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `repositoryIDFilter` of [repository_id_filter.go](../../internal/api/v1/repository_id_filter.go). Tests:
 `TestR_AUTHZ_016_TheRepositoryIDFilterOfAList`, `TestR_AUTHZ_016_AListsRepositoryFilterTellsNoHiddenRepository`, and a case of the
 integration areas `malware` and `signatures`.
@@ -46129,7 +46117,7 @@ is not promised (Q-AUTHZ-152). **Applied in the spec:** R-API-011; [malware-scan
 
 ### Q-API-109330 · A command leaves the example for a name that starts with a dash
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-TEXTCODE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects. Built: `renderSnippets` of [setup_snippets.go](../../internal/api/v1/setup_snippets.go). Test:
 `TestR_API_030_ACommandLeavesTheExampleForADisplayNameThatStartsWithADash` (unit).
 
@@ -46148,7 +46136,7 @@ words may start with `-`.
 
 ### Q-API-632 · The suggestions leave out by id what a request's examination withholds
 
-Status: **Decided by the development agent on 2026-12-24** (package SRL-SUGGEST-1) — it stands until the owner objects. Built: `Suggest` and
+Status: **Decided by the development agent on 2026-12-24** — it stands until the owner objects. Built: `Suggest` and
 `suggestReadable` of [suggest.go](../../internal/packages/view/suggest.go), `IDs` of
 [withheld.go](../../internal/remotecuration/withheld.go). Tests: `TestR_API_061_ASuggestionNamesOnlyWhatTheCallerMayRead` (integration
 `search`), `TestR_API_061_ASuggestionStoredDuringTheReadIsWithheld` and `TestR_CUR_015_WhatARequestsExaminationWithholds` (unit).
@@ -46169,7 +46157,7 @@ examined package, and with it told that the upstream has the name [V].
 
 ### Q-API-633 · A replica keeps a refused badge address by its hash
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-231) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
 Built: `refusalKey` and `keptBadge` of [status_badges_api.go](../../internal/api/v1/status_badges_api.go). Tests:
 `TestR_API_087_ARefusalKeepsNoneOfItsAddress`, `TestR_API_087_AKeptPictureHoldsItsOwnAddressAlone`.
 
@@ -46188,7 +46176,7 @@ public, in strings of their own and not as parts of the request. The row of a pi
 
 ### Q-API-650 · A badge's row is keyed by the hash of its subject
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-BADGEPATH-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects. Built: migration 00354 and [status_badges.sql](../../internal/meta/postgres/queries/status_badges.sql). Test:
 `TestR_API_087_AKeptBadgeCostsNoStatementAndAfterAChangeOneRow` (integration `querybudget`).
 
@@ -46207,7 +46195,7 @@ because the job reads the address from it. **Applied in the spec:** R-API-087.
 
 ### Q-API-651 · A badge's row takes the longest subject a path allows
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-BADGEPATH-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects. Built and tested with Q-API-650; migration 00364 moved the check with the path's bound.
 
 | Option | For | Against |
@@ -46221,7 +46209,7 @@ bound (256 characters) stays. **Applied in the spec:** R-API-087.
 
 ### Q-API-634 · A value inside a string of a snippet is plain or refused
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-189) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
 Built: `formats.SetupTemplate.InString`, `writesInString`, `checkPlain` and `plainValue` of
 [setup_snippets.go](../../internal/api/v1/setup_snippets.go), the templates of [cran](../../internal/formats/cran/setup.go) and
 [pub](../../internal/formats/pub/setup.go), kit check 8. Tests: `TestR_API_030_AHostileValueIsOneArgumentOfEveryInstallCommand`,
@@ -46247,7 +46235,7 @@ R-ARCH-010 (check 8).
 
 ### Q-API-635 · The placeholders of an install snippet are replaced in one pass
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-190) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
 Built: `substitutePackage` of [setup_snippets.go](../../internal/api/v1/setup_snippets.go). Test:
 `TestR_API_030_AWrittenValueIsNotReadAgain`.
 
@@ -46263,7 +46251,7 @@ quotes inside its own. A format's name rule takes any text with a pattern charac
 
 ### Q-API-636 · Every language without quoting of its own takes plain values only
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-191) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
 Built: `writesInString` of [setup_snippets.go](../../internal/api/v1/setup_snippets.go). Test:
 `TestR_API_030_AStringTakesPlainValuesOnly`.
 
@@ -46279,7 +46267,7 @@ directives, where a quote ends the string and what follows is code of the build 
 
 ### Q-API-637 · A scope holds the characters of npm's scopes and Debian's suites
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-242) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
 Built: `setupScope` of [packages_api.go](../../internal/api/v1/packages_api.go). Test:
 `TestR_API_030_TheClientSetupRefusesWhatASnippetCannotCarry`.
 
@@ -46296,7 +46284,7 @@ space changes what the line says.
 
 ### Q-API-638 · A value of the client setup holds no direction mark and no token placeholder
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-195, SR-269) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `setupValues` of [packages_api.go](../../internal/api/v1/packages_api.go). Test:
 `TestR_API_030_TheValuesOfARequestAreChecked`.
 
@@ -46313,7 +46301,7 @@ Context: a command is offered for copying. An invisible bidirectional control in
 
 ### Q-API-639 · The verify command quotes the image as one word
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-090) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner objects.
 Built: `verifySnippet` of [setup_verify.go](../../internal/api/v1/setup_verify.go). Test:
 `TestR_SIG_055_TheImageOfTheVerifySnippetIsOneShellWord`.
 
@@ -46329,7 +46317,7 @@ character.
 
 ### Q-API-652 · A signing key names who created, promoted and retired it to an internal caller
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-224) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `signingKeyRep` of [signing_keys.go](../../internal/api/v1/signing_keys.go). Test:
 `TestR_API_089_AKeyNamesWhoRotatedItToInternalCallersOnly` (unit).
 
@@ -46356,7 +46344,7 @@ Status: **Decided by the development agent** — selected from the options below
 `TestR_API_007_EveryWriteThatWidensAPrincipalsRightsAsksForARecentSignIn` (unit), a case in each screen's spec.
 
 Context: a session left open could add a trust anchor, lift a block, send every remote through another proxy or bring in a signing key
-without a new sign-in, while the switch beside the anchors asked for one (SR-094).
+without a new sign-in, while the switch beside the anchors asked for one.
 
 | Option | For | Against |
 |---|---|---|
@@ -46385,7 +46373,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: a session left open could switch the malware gate off, send signed links or the assistant's requests to another address, allow a
 project for a Bastion, delete a group that marks its members external, return a withheld key to signing, or empty the trash can, while the
-settings beside them asked for a recent sign-in (SR-252, SR-253, SR-255, SR-327).
+settings beside them asked for a recent sign-in.
 
 | Option | For | Against |
 |---|---|---|
@@ -46409,7 +46397,7 @@ the reasons of `rightsNotWidening` in
 [recent_auth_membership_test.go](../../internal/api/v1/recent_auth_membership_test.go).
 
 Context: a release lets one refused artifact past the malware or the signature gate, as a triage status lifts a finding's block. None of
-them asks for a recent sign-in (SR-255).
+them asks for a recent sign-in.
 
 | Option | For | Against |
 |---|---|---|
@@ -46421,7 +46409,7 @@ them asks for a recent sign-in (SR-255).
 
 ### Q-UI-2371 · The form says why a format refuses a key in the reader's language
 
-Status: **Decided by the development agent on 2026-12-18** (package CONDA-12) — it stands until the owner objects. Built: `keyRefused` and
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built: `keyRefused` and
 `refusedKeyText` of [repository-model.ts](../../web/src/app/features/repositories/repository-model.ts), `keyRefusal` of
 [repository-create.ts](../../web/src/app/features/repositories/repository-create.ts), `keyError` of
 [repository-set-create.ts](../../web/src/app/features/repositories/repository-set-create.ts). Tests: `repository-create.spec.ts`
@@ -46439,7 +46427,7 @@ Context: `refusedKeysReason` is the server's English sentence (Q-API-612); the f
 
 ### Q-UI-2374 · The render check sideways names what pushes the panel, not what a box inside it holds
 
-Status: **Decided by the development agent** on 2026-12-18 (package FIX-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `panelOverflow` and `panelSideways` of [layout.ts](../../web/e2e/renders/layout.ts), which
 [render.spec.ts](../../web/e2e/renders/render.spec.ts) reads; the fixture "the panel that scrolls sideways" of
 [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) (Chromium, Firefox and WebKit, under a second each).
@@ -46459,7 +46447,7 @@ that pushed the panel went unnamed.
 
 ### Q-UI-2375 · The render check card-overflow measures a card's content against its frame
 
-Status: **Decided by the development agent** on 2026-12-18 (package FIX-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `card-overflow` in `layoutFindings` of [layout.ts](../../web/e2e/renders/layout.ts); the fixture "a value that runs past
 its card's frame" of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) (Chromium, Firefox and WebKit, under a second
 each).
@@ -46485,7 +46473,7 @@ in German only, in three places, and the renders of those screens at every width
 
 ### Q-UI-2376 · settle of the renders ends its quiet only when no timer of the page is due soon
 
-Status: **Decided by the development agent** on 2026-12-18 (package FIX-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `settle` of [settle.ts](../../web/e2e/renders/settle.ts); the case "settle waits for a timer of a chain that a starved
 page runs late" of [requests.spec.ts](../../web/e2e/renders/requests.spec.ts) (Chromium, Firefox and WebKit, about 3 s each).
 
@@ -46506,7 +46494,7 @@ describes it.
 
 ### Q-UI-2377 · A card's name keeps 10 rem of its head's line, and actions that leave it less take a line under it
 
-Status: **Decided by the development agent** on 2026-12-18 (package FIX-3) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: the rule of the name's cell in a card in [_list-screens.scss](../../web/src/styles/_list-screens.scss) (Stacked rows);
 the fixture "a card's name keeps 10 rem of its head's line" of [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts)
 (Chromium, Firefox and WebKit, under a second each), which fails with the rule taken off (the name 83 px wide of a line of 348).
@@ -46535,7 +46523,7 @@ cards keep their spacing. **Applied in the spec:** R-UI-174.
 
 ### Q-UI-2378 · A stage that names a missing setting leads to its field
 
-Status: **Decided by the development agent on 2026-12-18** (package RPM-KEYS-FORM) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built:
 `askedSetting`, `useOffer` and `openSetting` of [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts), its
 `reveal` output taken by `reveal` of [repository-create.ts](../../web/src/app/features/repositories/repository-create.ts) and by the
 format section of the repository's settings; `folded` of [format-settings.ts](../../web/src/app/features/repositories/format-settings.ts)
@@ -46566,7 +46554,7 @@ flowchart LR
 
 ### Q-UI-2379 · A remote whose stored upstream signature no key checks says so under Upstream
 
-Status: **Decided by the development agent on 2026-12-18** (package RPM-KEYS-FORM, rework) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** (rework) — it stands until the owner objects. Built:
 `UncheckedRoots` of [remote_unchecked.go](../../internal/formats/rpm/remote_unchecked.go) (the rule of Q-RPM-94 over what is stored),
 `RemoteSignatures` of [formatdata/rpm/remote.go](../../internal/formatdata/rpm/remote.go), `GET …/upstream-signatures`
 (`getUpstreamSignatures`, [upstream_signatures.go](../../internal/api/v1/upstream_signatures.go)) with the descriptor's `upstreamSignatures`,
@@ -46604,7 +46592,7 @@ Since 2026-12-28 the setup's snippets say it too (Q-RPM-27620).
 
 ### Q-UI-2380 · The npm remote's tab Upstream renders as two screens, so that neither runs into the five minutes of a test
 
-Status: **Decided by the development agent** on 2026-12-18 (package UI-HANG) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `upstreamTabWalk` and `upstreamRefusedWalk` of [upstream.ts](../../web/e2e/renders/upstream.ts), the screens
 `repository-npm-remote-upstream` and `repository-npm-remote-upstream-refused` of [screens.ts](../../web/e2e/renders/screens.ts).
 
@@ -46633,7 +46621,7 @@ each screen would take about half of the five minutes (derived, not measured on 
 
 ### Q-UI-2381 · A quader the renders start reaches no host but this machine's, and a screen whose call it refused fails
 
-Status: **Decided by the development agent** on 2026-12-18 (package UI-HANG) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner
 objects. Built: `UI_LOOPBACK_ONLY` of [config.sh](../../deploy/ui-dev/config.sh), set by [renders.sh](../../deploy/ui-dev/renders.sh) for
 the quader it starts; `egressDenied` of [egress.ts](../../web/e2e/renders/egress.ts), read by `watch` of
 [render.spec.ts](../../web/e2e/renders/render.spec.ts); the case "a call the server passed on to a host outside this machine fails its
@@ -46661,7 +46649,7 @@ passed, and the check found nothing. **Applied in the spec:** none (development 
 
 ### Q-UI-2387 · A cloud model in the lookup carries its badge and says that nothing is downloaded where its size would stand
 
-Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: the flag `cloud` in `flagText` of [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts)
 and the size line of [upstream-package.html](../../web/src/app/features/repositories/upstream/upstream-package.html); web unit "R-OLL-016
 a cloud model of Ollama …" of `remote-upstream.spec.ts`; render `repository-ollama-upstream-lookup` (`cloud`, `many-tags`).
@@ -46684,7 +46672,7 @@ row, so the column Cache says **Not stored** alone ([remote-curation.md](remote-
 
 ### Q-UI-2388 · A cloud model's page says where it runs in place of its size
 
-Status: **Decided by the development agent** on 2026-12-18 (package OLL-LOOKUP) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `cloudNote` of [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), `cloudText` of
 [ollama-model.ts](../../web/src/app/views/packages/ollama-model.ts); web unit "R-OLL-018 a cloud model says where it runs …" of
 `package-version.spec.ts`; render `package-version-ollama-cloud`.
@@ -46699,7 +46687,7 @@ owner objects. Built: `cloudNote` of [package-version-view.ts](../../web/src/app
 
 ### Q-UI-2389 · A name no index lists says what Quader read and how an index is read
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built:
 `notIndexedText` of [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts) and its block
 `upstream-not-indexed`; the message of `catalogue_not_indexed` in
 [problem-messages-downloads.ts](../../web/src/app/core/http/problem-messages-downloads.ts). Test: the case "R-CUR-007 a name no index
@@ -46720,7 +46708,7 @@ only when the read did not find the name ([Q-UI-2391](#q-ui-2391--a-first-lookup
 
 ### Q-UI-2390 · The version a looked-up text names stands in the filter's field
 
-Status: **Decided by the development agent on 2026-12-18** (package LOOKUP-AUDIT) — it stands until the owner objects. Built: `load`
+Status: **Decided by the development agent on 2026-12-18** — it stands until the owner objects. Built: `load`
 of [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts) (`askedVersion`, `shownFor`). Test: the
 case "R-CUR-029 a copied command is looked up as the package it names …" of `remote-upstream.spec.ts`.
 
@@ -46736,7 +46724,7 @@ Context: the lookup answers `askedVersion` where the text named a version, and t
 
 ### Q-UI-2391 · A first lookup loads the index it reads in place and answers when it is in
 
-Status: **Decided by the development agent on 2026-12-19** (package INDEX-ON-DEMAND) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-19** — it stands until the owner objects. Built:
 `firstIndex`, `firstRead`, `offerFirstRead`, `readFirstIndex`, `startFirstRead`, `followFirstRead` and the input `asked` of
 [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts) with its blocks `upstream-first-read`,
 `upstream-first-read-start` and `upstream-first-read-failed`; `askedHere` of
@@ -46764,7 +46752,7 @@ the spec:** [remote-curation.md](remote-curation.md) R-CUR-007.
 
 ### Q-UI-2392 · A list read in part says what is read so far and is read on in place
 
-Status: **Decided by the development agent on 2026-12-19** (package OCI-PAGES) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Built: `readingOn` and `readingOnText` of
 [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts) with its block `upstream-reading-on`. Tests:
 the case "R-CUR-008 R-UI-213 a lookup answered with the part of a list …" of `remote-upstream.spec.ts`; the render
@@ -46782,7 +46770,7 @@ next call reads on ([remote-curation.md](remote-curation.md) Q-CUR-299).
 
 ### Q-UI-2394 · The roots and directories of an RPM or apk remote are its levels, each with whether its index is read
 
-Status: **Decided by the development agent on 2026-12-19** (package LOOKUP-ROOTS) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-19** — it stands until the owner objects. Built:
 `childText` and `levelsOnly` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts) and the button
 `upstream-index-read-again` of its template; `levelKindText` of
 [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts); `readsDone` of
@@ -46812,7 +46800,7 @@ which sends `again`, while the lookup goes on to the next level (Q-UI-20610); th
 
 ### Q-UI-2395 · An image's commit tags stand behind a button or a disclosure, and a thing they alone name reads "Commit tag"
 
-Status: **Decided by the development agent on 2026-12-19** (package HASH-TAGS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. The order on the package's page is the owner's of 2026-12-26 (below). Built:
 [commit-tag.ts](../../web/src/app/shared/commit-tag.ts) (the rule of [formats/oci.md](formats/oci.md) Q-OCI-356 for the stored tags), [image-tags.ts](../../web/src/app/views/packages/image-tags.ts), `versionName` and `commitTagFacts` of
 [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), `latestName` of
@@ -46862,7 +46850,7 @@ The page reads the whole list once and orders it in the browser (Q-UI-452), so t
 
 ### Q-UI-2418 · A commit tag's name reads as a sentence, with today's word in lower case
 
-Status: **Decided by the development agent on 2026-12-19** (package COMMIT-TAG-WORDS) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until
 the owner objects. Built: `commitTagName` of [commit-tag.ts](../../web/src/app/shared/commit-tag.ts), the option `inSentence` and
 `isToday` of [time-format.ts](../../web/src/app/shared/time-format.ts). Tests: `commit-tag.spec.ts` (every form of a time, English and
 German, today and another day), `time-format.spec.ts`; the renders `package-version-oci-commit-tag` and `copy-oci-commit-tag`.
@@ -46882,7 +46870,7 @@ date before a word that takes none.
 
 ### Q-UI-2419 · Today's word is lower case after a sentence's words, and keeps its capital after a colon
 
-Status: **Decided by the development agent on 2026-12-19** (package TODAY-WORDS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Built: `followsWords`, `stampParts` and `stampSentence` of [time-format.ts](../../web/src/app/shared/time-format.ts), the
 words of the pipe `time` ([time-pipe.ts](../../web/src/app/shared/time-pipe.ts)); used by a model's commit (`commitParts` of
 [commit-name.ts](../../web/src/app/views/packages/commit-name.ts), [formats/huggingface.md](formats/huggingface.md) Q-HF-183), a commit
@@ -46919,7 +46907,7 @@ reader's day, and a page is read on another day than it was written.
 Status: **Decided by the owner on 2026-12-19**, at a picture of the project `upstream`'s page **Repositories** whose rows almalinux,
 alpine, anaconda-main, anaconda-msys2, anaconda-r and bioconda each carried the badge **Off**: "Quader soll im Admin-Space ausgeschaltete
 Repositories im UserSpace nicht anzeigen, da stören sie wirklich nur." Built as he wrote it, with no setting for it (the working rules,
-§5). How it is applied, below, was decided by the development agent the same day (package REPO-OFF) and stands until the owner objects.
+§5). How it is applied, below, was decided by the development agent the same day and stands until the owner objects.
 **Supersedes in part** [Q-AUTHZ-306](authorization.md#q-authz-306--a-repository-of-upstream-that-does-not-serve-is-listed-and-suggested-only-to-the-holders-of-repositoriesread-config)
 (a registry that is off is listed to nobody, a holder of `repositories:read-config` included),
 [Q-UI-832](#q-ui-832--the-picker-offers-the-upstream-registries-of-the-format-as-a-group-of-their-own) (the picker offers only the
@@ -46951,7 +46939,7 @@ R-UI-189, R-UI-190; [authorization.md](authorization.md) R-AUTHZ-041; [ADR-770](
 
 ### Q-UI-2397 · The page of a registry that is off, reached by its address, answers with its notice
 
-Status: **Decided by the development agent on 2026-12-19** (package REPO-OFF) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-UI-2396 takes a registry that is off out of every list of the main area. Its pages still have addresses: a bookmark, a link in
@@ -46969,7 +46957,7 @@ unasked. The page's package list is empty, as the package views leave the regist
 
 ### Q-UI-2406 · The promotion counts the days of the rotation from when the repository took the next key
 
-Status: **Decided by the development agent on 2026-12-19** (package SPEC-FOLLOW) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Built: `rotationSpanText` of [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts).
 Tests: `repository-signing-keys.spec.ts`.
 
@@ -46989,7 +46977,7 @@ that took it; a failed build shows in the index panel (R-UI-291). Under one day 
 
 ### Q-UI-2405 · The index panel offers the rebuild where GET …/reindex answers
 
-Status: **Decided by the development agent on 2026-12-19** (package RPM-REINDEX) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Built: `reindexRead` of [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts) since
 [Q-UI-2407](#q-ui-2407--every-reindex-the-server-accepts-is-offered-in-the-section-indexes), `latestReindex` of
 [index-state-api.ts](../../web/src/app/api/index-state-api.ts). Tests: the cases "Indexes" of `repository-detail.spec.ts` (web unit).
@@ -47010,7 +46998,7 @@ a virtual apk repository merges at each request and answered the button with `40
 
 ### Q-UI-2407 · Every reindex the server accepts is offered in the section Indexes
 
-Status: **Decided by the development agent on 2026-12-19** (package INDEX-PANEL) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Built: `reindex` of the catalog (`ListFormats` of [repositories_api.go](../../internal/api/v1/repositories_api.go)),
 `reindexRead`, `indexFormat` and `reindexFormat` of [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts),
 [repository-index-rebuild.ts](../../web/src/app/features/repositories/repository-index-rebuild.ts). Tests:
@@ -47035,7 +47023,7 @@ NuGet's panel keeps its own words and outcome. **Applied in the spec:** R-UI-291
 
 ### Q-UI-2408 · The page reads the newest reindex once for every panel that shows it
 
-Status: **Decided by the development agent on 2026-12-19** (package INDEX-FOLLOW) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Built: `reindexRead` of [reindex-read.ts](../../web/src/app/features/repositories/reindex-read.ts), `reindex` of
 [repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts), the input `reindex` of
 [repository-index-rebuild.ts](../../web/src/app/features/repositories/repository-index-rebuild.ts) and
@@ -47061,7 +47049,7 @@ the page opens asks nothing more. **Applied in the spec:** R-UI-291; [formats/nu
 
 ### Q-UI-2409 · A refusal of the request as it was asked offers no Retry
 
-Status: **Decided by the development agent** on 2026-12-19 (package STORED-PATH-2) — it stands until the owner objects. Code:
+Status: **Decided by the development agent** on 2026-12-19 — it stands until the owner objects. Code:
 `refusedAsAsked` of [error-notice.ts](../../web/src/app/shared/error-notice.ts); the sentence of
 [virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts) (`explainRefusal`). Tests: `error-notice.spec.ts`,
 `virtual-members.spec.ts` (web unit).
@@ -47080,7 +47068,7 @@ R-UI-022.
 
 ### Q-UI-2410 · What the explanation read, and a refused read's own sentence
 
-Status: **Decided by the development agent** on 2026-12-19 (package EXPLAIN-FOLLOW) — it stands until the owner objects. Code:
+Status: **Decided by the development agent** on 2026-12-19 — it stands until the owner objects. Code:
 `readPath` of [virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts), `itemRefusal` of
 [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts), `documentationRefusal` of
 [search-results.ts](../../web/src/app/features/search/search-results.ts), `malformed_request` of
@@ -47111,7 +47099,7 @@ refuse were checked against the code:
 
 ### Q-UI-2411 · A version page reads the README from another copy of the same content
 
-Status: **Decided by the development agent on 2026-12-19** (package CARD-COPY) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Built: `readmeCopy`, `firstWithReadme` and `fillFromCopy` of [view/service.go](../../internal/packages/view/service.go),
 `ViewData.ContentKey` of [formats/view.go](../../internal/formats/view.go), `contentKey` of
 [screens.go](../../internal/formats/huggingface/screens.go). Tests: `TestR_API_029_AVersionsReadmeIsReadFromACopyOfTheSameContent`,
@@ -47139,7 +47127,7 @@ looks for another copy. **Applied in the spec:** R-API-029;
 
 ### Q-UI-2413 · An incomplete copy is described by a complete copy of the same content
 
-Status: **Decided by the development agent on 2026-12-19** (package CARD-FOLLOW) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Built: `ViewData.Incomplete` of [formats/view.go](../../internal/formats/view.go); `lacks`, `lacksReadme`, `firstLender` and
 `fillFromCopy` of [view/service.go](../../internal/packages/view/service.go); the keys of [cargo/view.go](../../internal/formats/cargo/view.go),
 [npm/view.go](../../internal/formats/npm/view.go) and [ollama/view_model.go](../../internal/formats/ollama/view_model.go). Tests:
@@ -47167,7 +47155,7 @@ R-API-029; [formats/cargo.md](formats/cargo.md) R-CARGO-023; [formats/npm.md](fo
 
 ### Q-UI-2414 · A copy refused for a moment is offered again
 
-Status: **Decided by the development agent on 2026-12-19** (package COPY-CODE) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Built: `passesInAMoment` and `refusedAll` of
 [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts), `offeredAgain` of
 [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts). Tests: `copy-model.spec.ts`, `copy-dialog.spec.ts`
@@ -47200,7 +47188,7 @@ a first run does, and one that refuses again shows its report with the button. A
 
 ### Q-UI-2412 · A filter chip's name is never cut, and the renders find a control's words cut by an ellipsis
 
-Status: **Decided by the development agent** on 2026-12-19 (package AUDIT-FILTER) — it stands until the owner objects. Code:
+Status: **Decided by the development agent** on 2026-12-19 — it stands until the owner objects. Code:
 `ListHead.fit` of [list-head.ts](../../web/src/app/shared/ui/list-head.ts), `.list-filters` and `.chip-squeezed` of
 [_list-screens.scss](../../web/src/styles/_list-screens.scss), the check `label-cut` of [layout.ts](../../web/e2e/renders/layout.ts).
 Tests: the fixtures of `label-cut` in `layout-checks.spec.ts`; the renders `admin-audit-unknown-filter`, `packages-chips`,
@@ -47228,7 +47216,7 @@ now "EPSS mindestens", the name under which the list's rows show the value.
 
 ### Q-UI-2415 · A version refused for a moment is "not yet", not "refused"
 
-Status: **Decided by the development agent on 2026-12-19** (package COPY-NOTYET) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Built: `outcomeOf` and `outcomeText` of [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts),
 the line's class `not-yet` in [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts). Tests: `copy-model.spec.ts`,
 `copy-dialog.spec.ts` (web unit); the render `copy-npm-not-described`.
@@ -47255,7 +47243,7 @@ said to try again in a moment and the dialog offered **Copy again**. Red says so
 
 ### Q-UI-2417 · A panel hung below its button is as tall as the shown tab
 
-Status: **Decided by the development agent on 2026-12-19** (package HFDS-FOLLOW) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-19** — selected from the options below; it stands until the
 owner objects. Revisits the height of Q-UI-1240's "every command at once". Built: `POSITIONS` of
 [client-command-menu.ts](../../web/src/app/views/packages/client-command-menu.ts) (also the status badge's panel), the rule
 `hung-below` of [tabs.ts](../../web/src/app/shared/ui/tabs.ts). Tests: `tabs.spec.ts`, `client-command-menu.spec.ts` (web unit); the
@@ -47286,7 +47274,7 @@ layout. Every other `<quader-tab-group>` has no `keepAll` and shows only the cho
 
 ### Q-UI-2416 · The checks clipped and label-cut measure the whole page, and a cut link or option offers its whole text
 
-Status: **Decided by the development agent** on 2026-12-19 (package LABEL-SCOPE) — it stands until the owner objects. Code: the walk of
+Status: **Decided by the development agent** on 2026-12-19 — it stands until the owner objects. Code: the walk of
 `clipped` and `label-cut` and the controls of `label-cut` in `layoutFindings` of [layout.ts](../../web/e2e/renders/layout.ts); the
 titles in [project-switcher.ts](../../web/src/app/features/projects/project-switcher.ts),
 [search-field.html](../../web/src/app/features/search/search-field.html), [principal-field.ts](../../web/src/app/shared/ui/principal-field.ts),
@@ -47321,7 +47309,7 @@ now offers its whole text as its title.
 
 ### Q-UI-2420 · Two themes, Cold and Warm, that differ in colour alone, and Warm's forms for both
 
-Status: **Decided by the owner on 2026-12-20** (package THEME-1). The order: "Bitte integriere jetzt das warm-theme in unser Produkt. Es
+Status: **Decided by the owner on 2026-12-20**. The order: "Bitte integriere jetzt das warm-theme in unser Produkt. Es
 muss für User möglich sein unter Benutzereinstellungen / Präferenzen das präferierte Theme auszuwählen. Unser aktuelles heißt "cold", das
 neue "warm", der Default ist über HelmValues, Terraform oder im Admin-Menü einstellbar mit den bekannten Regeln. Die Themes sollen aber
 nur die Farben beinhalten. Alle anderen Design Elemente wie die das neue Design der Pille wird vom neuen warm-theme auch in das cold-theme
@@ -47344,7 +47332,7 @@ schemes, Cold's dark one in its existing field outline grey: with it every form 
 
 ### Q-UI-2421 · The mode is the scheme, the colours are the theme
 
-Status: **Decided by the development agent on 2026-12-20** (package THEME-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects. Built: `data-scheme` and `scheme` of [preferences-store.ts](../../web/src/app/core/preferences-store.ts), the documentation's
 [scheme.ts](../../web/src/docs/scheme.ts) and the Bastion's [app.ts](../../web/src/bastion/app.ts); `data-theme` of
 [theme-store.ts](../../web/src/app/core/theme-store.ts); migration 00320.
@@ -47362,7 +47350,7 @@ code, API, configuration and UI never mix up with it. Before the first stable re
 
 ### Q-UI-2426 · The download into the cache is a framed icon button at the row's end
 
-Status: **Decided by the owner on 2026-12-20** (package OLL-FACTS; his words in
+Status: **Decided by the owner on 2026-12-20** (his words in
 [Q-CUR-305](remote-curation.md#q-cur-305--a-versions-size-is-a-column-and-its-download-a-button-at-the-rows-end)): a small download
 button at the right end of the row with the tooltip "In den Cache laden". The form is the development agent's.
 
@@ -47375,7 +47363,7 @@ button at the right end of the row with the tooltip "In den Cache laden". The fo
 
 ### Q-UI-2427 · A model's formats are badges of its tag, what every tag shares is said once
 
-Status: **Decided by the development agent on 2026-12-20** (package OLL-FACTS) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects. **Built:** `formatWords` and `modelFacts` of
 [version-facts.ts](../../web/src/app/features/repositories/upstream/version-facts.ts).
 
@@ -47390,7 +47378,7 @@ objects. **Built:** `formatWords` and `modelFacts` of
 
 ### Q-UI-2428 · A sync of an Ollama model says in its note that new tags come with a lookup
 
-Status: **Decided by the development agent on 2026-12-20** (package OLL-FACTS) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects. **Built:** the sentence `@@upstream.preview.sync-lookup` of
 [download-preview-dialog.ts](../../web/src/app/features/repositories/upstream/download-preview-dialog.ts) over the preview's
 `sync.listedAtLookup` ([remote-curation.md](remote-curation.md) R-CUR-027). Tested by "R-OLL-016 the sync of a model whose tags only a
@@ -47411,7 +47399,7 @@ lookup gets the sentence by its capability. German: "Neue Tags werden gefunden, 
 
 ### Q-API-1160 · A file leaves as it is stored, and the check for a token sees across writes
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-COMPRESS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `AnswerStage` passes the content routes and every transfer by the compression, and `Compress` looks for a token across the
@@ -47455,7 +47443,7 @@ character's boundary. The search is not cut, so a list may show a package for a 
 
 ### Q-UI-143050 · A snippet that is a part of a file is copied, not downloaded
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-SNIPPETPART-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until the
 owner objects.
 
 Context: a snippet with a file name is an editor window. Some are the whole file (an `.npmrc`, Maven's `settings.xml`), others lines for
@@ -47478,7 +47466,7 @@ trigger, a job of a pipeline, a user's own `~/.npmrc`. An addition to the format
 
 ### Q-UI-128540 · What a virtual repository serves of its remote members is filled from the members, and an empty setting is said
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-DEBLOCALSUITESCOPE-1) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2027-01-01** — it stands until the owner objects. Built:
 [remote-scope.ts](../../web/src/app/features/repositories/remote-scope.ts),
 [member-scope.ts](../../web/src/app/features/repositories/member-scope.ts), used by the creation form, the set's form, the settings page and
 the repository's page. Tests: [remote-scope.spec.ts](../../web/src/app/features/repositories/remote-scope.spec.ts); rendered
@@ -47514,7 +47502,7 @@ Context: a remote member of a virtual Debian repository contributes to the suite
 
 ### Q-UI-142330 · A stored backup reads "Signed" only when a trusted key signed it
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-BAKUI-1) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2027-01-01** — it stands until the owner objects. Built:
 [backups-page.html](../../web/src/app/features/system/backups/backups-page.html),
 [backups-model.ts](../../web/src/app/features/system/backups/backups-model.ts). Tests: `backups-page.spec.ts`,
 `TestR_BAK_034_AKeptBackupIsRecordedWithWhatIsKnownOfItsSignature`, `TestR_API_050_BackupSummary`; rendered
@@ -47548,7 +47536,7 @@ backup's Jobs one configuration file.
 
 ### Q-UI-142340 · A very long name is cut where it is shown and whole on demand
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-LONGTITLE-1) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2027-01-01** — it stands until the owner objects. Built:
 [page-header.ts](../../web/src/app/shared/ui/page-header.ts), [breadcrumb-step.ts](../../web/src/app/shared/ui/breadcrumb-step.ts), the
 measure [cut.ts](../../web/src/app/shared/ui/cut.ts). Tests: `page-header.states.spec.ts` (in a browser), `page-header.spec.ts`,
 `breadcrumb-step.spec.ts`; rendered `package-npm-longest-name`, `package-version-longest-name`.
@@ -47577,7 +47565,7 @@ breadcrumb stands above it on every page of the package.
 
 ### Q-API-109820 · A version's sort key has one bound, held once for every format
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-KEYTEXT-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until the
 owner objects.
 
 Context: every index that orders a package's versions holds the sort key
@@ -47603,7 +47591,7 @@ conformance test, `TestR_STOR_003_EveryKeyHoldsItsLongestTexts`.
 
 ### Q-API-125340 · A filter by a virtual repository asks for the right to read it
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-VIRTUALFILTER-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands
 until the owner objects.
 
 Context: a virtual repository has a level and grants of its own, apart from its members' ([authorization.md](authorization.md) R-AUTHZ-009),
@@ -47891,7 +47879,7 @@ built so later.
 
 ### Q-UI-2424 · A mark and its act say the word of the format's own client
 
-Status: **Decided by the development agent on 2026-12-20** (package PUB-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects. Built: `deprecatedWord` and `yankedWord` of [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts),
 [act-words.ts](../../web/src/app/features/packages/act-words.ts), the dialogs of a yank and a deprecation.
 
@@ -47909,7 +47897,7 @@ named the state on their own.
 
 ### Q-UI-2425 · A version of a virtual repository says where it is retracted
 
-Status: **Decided by the development agent on 2026-12-20** (package PUB-10) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects. Built: `changedIn` of [package-version.ts](../../web/src/app/features/packages/package-version.ts).
 
 Context: the operations of R-API-085 change a local repository and answer `409 not_applicable` for a virtual and a remote
@@ -47927,7 +47915,7 @@ reason.
 
 ### Q-UI-2429 · A search cut by an upstream that counts no hits says how far it reaches
 
-Status: **Decided by the development agent on 2026-12-20** (package PUB-11) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects. Built: `totalText` of [remote-upstream.ts](../../web/src/app/features/repositories/upstream/remote-upstream.ts).
 
 Context: the tab **Upstream** said "11,235 hits; the upstream shows at most the first 5,250" where the upstream counts its hits. pub.dev and
@@ -47945,7 +47933,7 @@ R-PUB-017.
 
 ### Q-UI-2430 · The manual says what works with which format, generated from the format's code
 
-Status: **Decided by the development agent on 2026-12-20** (package DOCS-GEN) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects. Built: `overviewPage` of [refdocs/formats.go](../../internal/tools/refdocs/formats.go) writes
 [reference/formats.md](../manual/reference/formats.md); `HELP_TOPICS` of [help-topics.ts](../../web/src/app/core/help-topics.ts) has a line
 for every format a person can create. Tests: `TestR_UI_050_TheFormatsPages` (unit, `internal/tools/refdocs`) and
@@ -47967,7 +47955,7 @@ spec:** R-UI-050 (Entry, Reference); the developer page [manual.md](../developer
 
 ### Q-UI-2432 · A deleted Conan revision is named by its time
 
-Status: **Decided by the development agent on 2026-12-20** (package CONAN-9) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the owner
 objects. Built: `revisedAt` of `TrashOperation` in `api/openapi.yaml`, filled by `ListTrashOperations` of
 [trash_restore.sql](../../internal/meta/postgres/queries/trash_restore.sql); `deletedPart` of
 [trash-model.ts](../../web/src/app/features/repositories/trash/trash-model.ts). Test: `The trash model` in
@@ -47987,7 +47975,7 @@ R-UI-014.
 
 ### Q-UI-2450 · The upload of an apk and a Conda package asks only for the directories of its path
 
-Status: **Decided by the development agent on 2026-12-20** (package UI-SMALL) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the
 owner objects. Built: [apk-upload-dialog.ts](../../web/src/app/features/repositories/content/apk-upload-dialog.ts),
 [conda-upload-dialog.ts](../../web/src/app/features/repositories/content/conda-upload-dialog.ts), [apk-api.ts](../../web/src/app/api/apk-api.ts),
 [conda-api.ts](../../web/src/app/api/conda-api.ts), `UPLOAD_FORMATS` of
@@ -48012,7 +48000,7 @@ R-CONDA-022.
 
 ### Q-UI-2451 · A check box or a group that a field follows keeps a field's room before it
 
-Status: **Decided by the development agent on 2026-12-20** (package UI-SMALL) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the
 owner objects. Built: the form's rhythm in [_controls.scss](../../web/src/styles/_controls.scss), the layout check `field-apart` of
 [layout.ts](../../web/e2e/renders/layout.ts). Tests: the fixtures of `field-apart` in `layout-checks.spec.ts`; `make ui-states`.
 
@@ -48037,7 +48025,7 @@ placed absolute, fixed or in the top layer), which takes no room. In `make ui-st
 
 ### Q-UI-2455 · A Go module's retracted version is Retracted
 
-Status: **Decided by the development agent on 2026-12-20** (package FOLLOW-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the
 owner objects. Built: `yankedWord` of [deprecation-mark.ts](../../web/src/app/shared/ui/deprecation-mark.ts), the yank's banner of
 [package-version-view.html](../../web/src/app/views/packages/package-version-view.html). Tests: the `R-GO-009` cases of
 `deprecation-mark.spec.ts` and `go-retraction.spec.ts` (web unit, about 0.3 s).
@@ -48055,7 +48043,7 @@ directive and pkg.go.dev say "retracted", never "yanked"; the page said "Yanked.
 
 ### Q-UI-2456 · A name in a page's heading breaks after its marks before it breaks inside a word
 
-Status: **Decided by the development agent on 2026-12-20** (package FOLLOW-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-20** — selected from the options below; it stands until the
 owner objects. Built: `named` and the input `version` of [page-header.ts](../../web/src/app/shared/ui/page-header.ts), `NAME_MARKS` of
 [break-parts.ts](../../web/src/app/shared/break-parts.ts). Test: the R-UI-171 case of `page-header.spec.ts` (web unit, about 0.1 s).
 
@@ -48089,7 +48077,7 @@ connection's ([connection-test-words.ts](../../web/src/app/shared/ui/connection-
 
 **Choice:** (a). The states and the exchange's form are the connection test's; a download's stage names and reasons have their words in
 [download-words.ts](../../web/src/app/features/repositories/downloads/download-words.ts). **Applied in the spec:** R-UI-299, R-UI-288.
-Built (package DL-WHY-5): [stages.ts](../../web/src/app/shared/ui/stages.ts) takes rows already in words (`StageRow`: title, state,
+Built: [stages.ts](../../web/src/app/shared/ui/stages.ts) takes rows already in words (`StageRow`: title, state,
 time, reason, facts, the failed stage's detail and exchange); the copied text stays with each user, the connection test's report and
 the download's **Copy report**, since each holds more than its stages.
 
@@ -48109,11 +48097,11 @@ sentence, the server's detail folded, and a list of facts.
 | (c) A dialog of details | Room | One more layer; the row's place in the list is lost |
 
 **Choice:** (a). The filter **Failure** keeps the classes, so a reader still finds every row of one class. **Applied in the spec:** R-UI-299,
-[remote-curation.md](remote-curation.md) R-CUR-018. Built (package DL-WHY-5) for a row and a bulk's line of the tab **Downloads**.
+[remote-curation.md](remote-curation.md) R-CUR-018. Built for a row and a bulk's line of the tab **Downloads**.
 
 ### Q-UI-2490 · A failure the API answers without stages is shown in three stages of its request
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-UI-299 shows a failure as stages. A row's failure has them (R-CUR-035); a preview's problem and a mirror's package carry the
@@ -48130,11 +48118,11 @@ failure without stages ([remote-curation.md](remote-curation.md) R-CUR-036,
 steps `resolve`, `connect`, `tls` and Quader's `request` fail the connection; the upstream's `request`, `status` and `body` the answer;
 `parse` and `verify` the content; `plan`, `gate` and `store` the content when an answer came, otherwise no stages. The stages before the
 failed one passed, with the host or the status they learned; the failed one has the sentence, the received, expected and bound facts and
-its exchange folded; the ones after it were not reached. **Applied in the spec:** R-UI-299, R-REPO-086. Built (package DL-WHY-6).
+its exchange folded; the ones after it were not reached. **Applied in the spec:** R-UI-299, R-REPO-086. Built.
 
 ### Q-UI-2495 · The project switcher shows no visibility level
 
-Status: **Decided by the owner on 2026-12-21** (package SWITCH-1), at renders of the side bar's project switcher with and without the
+Status: **Decided by the owner on 2026-12-21**, at renders of the side bar's project switcher with and without the
 project's visibility icon before its name: "Option A". Built: the button of
 [project-switcher.ts](../../web/src/app/features/projects/project-switcher.ts). Test: the R-UI-041 case of `app.projects.spec.ts` (web
 unit, milliseconds).
@@ -48154,7 +48142,7 @@ the spec:** R-UI-002, R-UI-054, R-UI-190.
 
 ### Q-UI-2505 · A bulk's failure shows the stages of its one request
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: a bulk fails before its first row where the upstream's versions could not be read: one request, which the API answers without
@@ -48172,7 +48160,7 @@ Tested by `remote-downloads.spec.ts`; render `remote-downloads-failed`.
 
 ### Q-UI-2506 · The German list of downloads stays a table at 1,440 px
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: a list stacks its rows where the least widths of its columns do not fit its room (R-UI-174). The list of downloads on the tab
@@ -48196,7 +48184,7 @@ two units that break only between them, "Not retried" and why is a sentence that
 
 ### Q-UI-2510 · The web says blob_unreadable in its own words, and the storage page names a damaged read Damaged
 
-Status: **Decided by the development agent on 2026-12-21** (package BLOB-WHY-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: the case `blob_unreadable` of [problem-messages.ts](../../web/src/app/core/http/problem-messages.ts), the cases
 `corrupt` and `no_copy` of `reasonWord` in [storage-history.ts](../../web/src/app/features/settings/storage/storage-history.ts); web
 unit, the R-UI-299 case of `problem-messages.spec.ts` and "The words of a reason" of `timeline.spec.ts` (milliseconds).
@@ -48215,7 +48203,7 @@ size marks it as well, and showed `no_copy` raw.
 
 ### Q-UI-2513 · A format whose name is a plural stands before a noun in the singular
 
-Status: **Decided by the development agent** on 2026-12-21 in building package VSX-9 — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `formatModifier` of [format-names.ts](../../web/src/app/core/format-names.ts), used by the titles of
 [repository-create.ts](../../web/src/app/features/repositories/repository-create.ts),
 [repository-set-model.ts](../../web/src/app/features/repositories/repository-set-model.ts),
@@ -48267,7 +48255,7 @@ after: 0 of 20 each failed without provocation before (and `trash-deletion` 0 of
 
 ### Q-UI-2521 · One column Status says a row's present, and a running row never its earlier failure
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the owner's model ran its next attempt while its row read "attempt 1 of 5" and the earlier attempt's failure in the column
@@ -48289,7 +48277,7 @@ row's status") and `remote-downloads.spec.ts`; render `remote-downloads-running`
 
 ### Q-UI-2522 · One progress bar for a running download, moving without a whole size
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the panel drew a bar only with a total, and the tab **Downloads** none at all (the owner, 2026-12-21: "Hier fehlt leider auch
@@ -48310,7 +48298,7 @@ without end, and the panel did not close while one ran.
 
 ### Q-UI-2523 · A running download's figures each say what they are, and the time left stands beside the time it runs
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-PROGRESS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the panel's line "12.5 GiB of 30.1 GiB · 22.5 MiB/s · 9 min 7 s" named none of its figures (the owner, 2026-12-21: "Diese Werte
@@ -48330,7 +48318,7 @@ come at the current speed, "about 13 min 58 s left". **Applied in the spec:** R-
 
 ### Q-UI-2527 · The workers are a section of the tab Status, the work by its kind first
 
-Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the owner, 2026-12-21: "Irgendwie wäre eine Anzeige der aggregierten Download-Geschwindigkeit pro Worker auch ganz nett im Admin
@@ -48347,7 +48335,7 @@ in the spec:** R-UI-038.
 
 ### Q-UI-2528 · Each number of the workers says what it leaves out
 
-Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 | Option | For | Against |
@@ -48359,7 +48347,7 @@ owner objects.
 
 ### Q-UI-2529 · A number typed and not saved stays while the section is read again
 
-Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 | Option | For | Against |
@@ -48395,7 +48383,7 @@ drawn, in Chromium, Firefox and WebKit, and with reduced motion. **Applied in th
 
 ### Q-UI-2550 · A count and its sentence are one input of the shared components
 
-Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the owner's rule R-UI-300 for every screen, after a pill "50" beside **Upstream registries**: "Im Admin Bereich wird eine Pille
@@ -48413,7 +48401,7 @@ R-UI-142.
 
 ### Q-UI-2551 · Upstream registries shows the formats and the central registries, each with its word
 
-Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) on the owner's words of the same day: "Es soll seperat die
+Status: **Decided by the development agent on 2026-12-21** on the owner's words of the same day: "Es soll seperat die
 Anzahl der Registry-Formate und die Anzahl der mitgelieferten Zentralen Registry angezeigt werden." It stands until the owner objects.
 
 | Option | For | Against |
@@ -48428,7 +48416,7 @@ search shows. A page with more than one count beside its title takes the same fo
 
 ### Q-UI-2552 · A number under every row's name is said once, by the column's help
 
-Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: lists show a file's size under its path and a version's under its name, without a column of their own (Q-UI-450), and a
@@ -48445,7 +48433,7 @@ severity with its CVSS score. A tooltip on each would be one tab stop per row.
 
 ### Q-UI-2553 · A bulk's state and its failure are one column Status, as a row's
 
-Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) on the owner's words: "Das Feld Fehler, sollte "Status"
+Status: **Decided by the development agent on 2026-12-21** on the owner's words: "Das Feld Fehler, sollte "Status"
 heißen". It stands until the owner objects.
 
 | Option | For | Against |
@@ -48459,7 +48447,7 @@ status. **Applied in the spec:** R-CUR-018 ([remote-curation.md](remote-curation
 
 ### Q-UI-2554 · A text rule refuses a bare number in a pill; the shared components' types hold the rest
 
-Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 | Option | For | Against |
@@ -48473,7 +48461,7 @@ whose name says nothing of a number, or one a component draws from TypeScript. *
 
 ### Q-UI-2555 · A number inside a control is no tab stop; the control's focus shows its sentence
 
-Status: **Decided by the development agent on 2026-12-21** (package NUM-WHY) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 | Option | For | Against |
@@ -48485,7 +48473,7 @@ owner objects.
 
 ### Q-UI-2557 · A refused field says in the page's language what to do
 
-Status: **Decided by the development agent on 2026-12-21** (package SETTING-WORDS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. Built: `fieldWords` of [field-words.ts](../../web/src/app/shared/field-words.ts), `fieldMessage` of
 [field-errors.ts](../../web/src/app/shared/field-errors.ts); unit `field-words.spec.ts`.
 
@@ -48504,7 +48492,7 @@ in the singular for one; the checks of a signing identity keep their words of R-
 
 ### Q-UI-2558 · The error of a field leaves once its value changes
 
-Status: **Decided by the development agent on 2026-12-21** (package SETTING-WORDS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. **Superseded in part by [Q-UI-2564](#q-ui-2564--a-shared-fields-error-is-its-check-as-it-stands-a-refusal-reaches-it-only-with-its-pointer)**:
 no shared field hides an error by its sentence any more. Built: `settle` and `refusedFields` of [problem.ts](../../web/src/app/api/problem.ts),
 `SettlesOnEdit` of [field-edit.ts](../../web/src/app/shared/field-edit.ts), the listener of `ErrorSummary` in
@@ -48528,7 +48516,7 @@ refusal of fields alone that stands at the form's fields is no notice besides th
 
 ### Q-UI-2562 · A shared field is given the answer and its pointer
 
-Status: **Decided by the development agent on 2026-12-22** (package WORDS-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `standingFieldError` of [field-errors.ts](../../web/src/app/shared/field-errors.ts), the inputs `refusal` and
 `pointer` of the text and select fields of [fields.ts](../../web/src/app/shared/access/fields.ts), of the principal field, the
 visibility level, the size field and the archive keys; sixteen forms without a summary given them (the dialogs of a project, a
@@ -48551,7 +48539,7 @@ The dialog **New project** shows no notice for a refusal of its key, display nam
 
 ### Q-UI-2563 · A form's own words for a refused problem go to the shared field
 
-Status: **Decided by the development agent on 2026-12-22** (package WORDS-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `ProblemWords` of [field-errors.ts](../../web/src/app/shared/field-errors.ts) and the input `words` of the shared
 fields; given by the forms whose sentence says more than the code's (a token lifetime's bound, an owner's kind, a delegation's or a
 policy's bounds, the dismissal of a finding, a CI mapping's patterns, the empty grant of **Every job of this issuer**, `everyJobWords` of
@@ -48571,7 +48559,7 @@ code's bounds in seconds. A field given the answer and its pointer said only the
 
 ### Q-UI-2564 · A shared field's error is its check as it stands; a refusal reaches it only with its pointer
 
-Status: **Decided by the development agent on 2026-12-22** (package WORDS-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `standingFieldError` and `noticeBeside` of [field-errors.ts](../../web/src/app/shared/field-errors.ts); `editedAway`
 removed from [field-edit.ts](../../web/src/app/shared/field-edit.ts); about 35 forms given `refusal` and `pointer`. Unit
 `field-errors.spec.ts` (the forms' notices as one table); the dialog states `user-new-invalid-corrected` and
@@ -48596,7 +48584,7 @@ spec:** R-UI-044.
 
 ### Q-UI-2565 · A German title names a format of several words after the noun
 
-Status: **Decided by the development agent on 2026-12-22** (package WORDS-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: the units `*.words` of `newRepositoryHeading`, `newSetHeading`, `formatSettingsHeading` and
 `formatRepositoriesHeading` of [format-names.ts](../../web/src/app/core/format-names.ts); test `format-titles.spec.ts` (web unit, every
 format's four titles in English and German).
@@ -48657,7 +48645,7 @@ of it. What would end it: the check holds the click back until the answer is the
 
 ### Q-UI-2566 · field-apart holds the form's rhythm of 12 px
 
-Status: **Decided by the development agent on 2026-12-22** (package RENDER-TOOLS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `field-apart` of [layout.ts](../../web/e2e/renders/layout.ts); the fields of a download limits profile
 ([figure-fields.ts](../../web/src/app/features/limits/figure-fields.ts)) and of a filter drawer's group
 ([_list-screens.scss](../../web/src/styles/_list-screens.scss)). Tests: the fixtures of `field-apart` in `layout-checks.spec.ts`
@@ -48681,7 +48669,7 @@ none; [ui-style-guide.md](../developer/ui-style-guide.md#forms) and [web-ui.md](
 
 ### Q-UI-2567 · hash-primary reads a hash as a step of a path in a link's or a button's text
 
-Status: **Decided by the development agent on 2026-12-22** (package RENDER-TOOLS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `PATH_STEP` and `ACTS` of `hashPrimary` in [layout.ts](../../web/e2e/renders/layout.ts). Tests: the fixture "a hash as
 a step of a path in a link's or a button's text or name is found" of `layout-checks.spec.ts` (`make ui-layout-test`, about 0.1 s an engine).
 
@@ -48701,7 +48689,7 @@ a link or a button reads as before. **Applied in the spec:** R-UI-283.
 
 ### Q-UI-2568 · The project switcher's field takes the focus once its panel is drawn
 
-Status: **Decided by the development agent on 2026-12-22** (package RENDER-TOOLS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `toggle` of [project-switcher.ts](../../web/src/app/features/projects/project-switcher.ts). Tests: "R-UI-002 the
 switcher is a disclosure" of `app.projects.spec.ts` (web unit, about 0.1 s). Rendered: `sidebar-recent` (state `switcher`).
 
@@ -48721,7 +48709,7 @@ R-UI-002.
 
 ### Q-UI-2569 · A header of one word breaks where its translation puts a soft hyphen
 
-Status: **Decided by the development agent on 2026-12-22** (package RENDER-FIX) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: the header of [data-table.ts](../../web/src/app/shared/ui/data-table.ts), its last part joined as
 [Q-UI-2583](#q-ui-2583--a-list-that-stands-as-cards-for-a-headers-word-names-the-word-and-a-header-breaks-at-its-soft-hyphen-in-every-engine)
 corrected; `vuln.col.severity` of
@@ -48750,7 +48738,7 @@ was no break. A plain user, without the select column, needed 662 and kept the t
 
 ### Q-UI-2570 · The renders and the docs shots are of a quader without scanners; one with them is refused
 
-Status: **Decided by the development agent on 2026-12-22** (package RENDER-FIX) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: [renders.sh](../../deploy/ui-dev/renders.sh). No test added; the rule is in [manual.md](../developer/manual.md#illustrations) and [web-ui.md](../developer/web-ui.md).
 
 Context: a render pass and `make docs-shots` start a quader without scanners (`UI_SCANNERS=0`,
@@ -48771,7 +48759,7 @@ stopped where it expects no updater; how many files a shot shows scanned depends
 
 ### Q-UI-2571 · The audit log's walk opens the second row once the first row's items have folded
 
-Status: **Decided by the development agent on 2026-12-22** (package RENDER-FIX) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `auditRows` of [audit-rows.ts](../../web/e2e/renders/audit-rows.ts). No test added; the rule is
 [Q-UI-2519](#q-ui-2519--a-walk-acts-on-what-stands-still).
 
@@ -48829,7 +48817,7 @@ row has a protocol on one side, whose clients read the status it fixes; within t
 
 ### Q-UI-2572 · The setting is the deployment target in every text a reader meets
 
-Status: **Decided by the development agent on 2026-12-22** in building packages HEX-12 and POLISH-1 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: the error `no_deploy_target` of [codes.go](../../internal/errs/codes.go) ("No deployment target"), the
 explanations of [explain.go](../../internal/authz/explain.go), the refusals of the cran, ollama, pub, rubygems and vsx formats, the field
 details of [members.go](../../internal/repository/members.go) and [validate_virtual.go](../../internal/repository/validate_virtual.go), the
@@ -48854,7 +48842,7 @@ glossary's German word is *Veröffentlichungsziel*; package HEX-12 gave the tab 
 
 ### Q-UI-2573 · A title or sentence that names a format takes a form made for its place
 
-Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: `newRepositoryHeading`, `newSetHeading`, `formatSettingsHeading` and `formatRepositoriesHeading` of
 [format-names.ts](../../web/src/app/core/format-names.ts); the sentences of `repository-set-create.html`,
 [repository-download-links.ts](../../web/src/app/features/repositories/repository-download-links.ts) and `namespace-page.html`. Tests:
@@ -48875,7 +48863,7 @@ titles it knew; sentences still pasted a display name before a noun ("VS Code ex
 
 ### Q-UI-2574 · Key created says why it stands an hour before the key's state
 
-Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: `keyCreatedHelp` of [public-keys.ts](../../web/src/app/features/repositories/public-keys.ts), the
 column help of [repository-signing-keys.ts](../../web/src/app/features/repositories/repository-signing-keys.ts) and
 [terraform-signing-keys.ts](../../web/src/app/features/repositories/terraform-signing-keys.ts). Tests: `repository-signing-keys.spec.ts`,
@@ -48895,7 +48883,7 @@ a client whose clock runs behind refuses a signature from a key made "in the fut
 
 ### Q-UI-2575 · New user takes the shared dialog's width
 
-Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: `create` of [user-list.ts](../../web/src/app/features/users/user-list.ts). Tests: the states of
 `access.states.spec.ts` (English and German).
 
@@ -48914,7 +48902,7 @@ block; R-UI-215 stands as written.
 
 ### Q-UI-2576 · A Current mark names its repository
 
-Status: **Decided by the development agent on 2026-12-22** in building package POLISH-1 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: `CurrentIn` of [model.go](../../internal/packages/view/model.go) filled by `currentState` of
 [current.go](../../internal/packages/view/current.go), `currentIn` of the version list ([openapi.yaml](../../api/openapi.yaml)),
 `cranMark` of [package-detail-view.ts](../../web/src/app/views/packages/package-detail-view.ts) and `cranVersionMark` of
@@ -48934,7 +48922,7 @@ Context: a package that a local repository and a remote hold in different versio
 
 ### Q-UI-2559 · A dialog that can show a failure takes at least the shared width
 
-Status: **Decided by the development agent on 2026-12-22** in building package POLISH-2 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: the openers and dialog states of 21 dialogs (New group, the service accounts, the Bastions, Connect and
 Disconnect of a CI account, Block a signer, Deprecate, Yank, Add a signature, a folder, the delivery mode, the cache, a download's
 preview, Limit versions, a storage finding, Resume deletions, a pipeline's inline grant, a technical token's description), the rule
@@ -48957,7 +48945,7 @@ passed as a variable and a width in `vw` are not seen. **Applied in the spec:** 
 
 ### Q-UI-2560 · A column's help stands once above the cards where a list stacks
 
-Status: **Decided by the development agent on 2026-12-22** in building package POLISH-2 — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: the class `explains` of a header with help in [data-table.ts](../../web/src/app/shared/ui/data-table.ts)
 and the head of a stacked list in [_list-screens.scss](../../web/src/styles/_list-screens.scss). Tests: `data-table.spec.ts` (web unit,
 milliseconds), `data-table.states.spec.ts` (states tier, under 1 s in each language).
@@ -48979,7 +48967,7 @@ list's head in R-UI-002.
 
 ### Q-UI-2578 · A picker's click is an edit, and a grant refused as a whole leaves on an edit of either part
 
-Status: **Decided by the development agent on 2026-12-22** (package WORDS-4) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `announceEdit` of [field-edit.ts](../../web/src/app/shared/field-edit.ts), called by the CI name picker
 ([name-picker.ts](../../web/src/app/features/ci/name-picker.ts), which takes `refusal`, `pointer` and `words` as the other shared fields)
 and the principal field on an add, a removed chip and Backspace; the form of **Every job of this issuer**
@@ -49003,7 +48991,7 @@ policies, but no member below `/grants` the form does not edit (a group the API 
 
 ### Q-UI-2579 · A namespace's page names a format of several words after the noun in German
 
-Status: **Decided by the development agent on 2026-12-22** (package WORDS-4) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `namespaceDescription` and `namespacePublishingIntro` of [format-names.ts](../../web/src/app/core/format-names.ts),
 the units `ns.description.*.words` and `ns.publishing.intro.words`; test `format-titles.spec.ts` (web unit, every format's three
 sentences in German).
@@ -49023,7 +49011,7 @@ test reads it in both languages. Dart and Flutter (pub) has no namespaces, so no
 
 ### Q-UI-2580 · The mapping editor says a refusal of the whole condition once
 
-Status: **Decided by the development agent on 2026-12-22** (package WORDS-4) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: [mapping-editor.html](../../web/src/app/features/ci/mapping-editor.html); in POLISH-3 the group's select **Match**
 and the JSON view's field are read with the sentence (`aria-describedby` of
 [condition-builder.ts](../../web/src/app/features/ci/condition-builder.ts), `jsonDescribedBy`). Tests: `ci-delegation-screens.spec.ts`,
@@ -49041,7 +49029,7 @@ under the top group **Match**, whose pointer is `/match` (`pointerOf`). So it wa
 
 ### Q-UI-2581 · An extension's dependency takes the tab Upstream's mark of its delivery decision
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `vsxDependencies` of [vsx-facts.ts](../../web/src/app/views/packages/vsx-facts.ts) with `stateBadge` of
 [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts), the entry's `status` of
 [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) drawn by
@@ -49064,7 +49052,7 @@ neutral pills. **Applied in the spec:** none beyond this block; R-VSX-021 and R-
 
 ### Q-UI-2582 · A file's fact names a registry's signature by its check and whose it is
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-3) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects; supersedes [Q-SIG-530](signatures.md#q-sig-530--a-registrys-signature-alone-never-reads-as-no-signature-above-it) in part.
 Built: `registryFact` of [file-view.ts](../../web/src/app/views/files/file-view.ts); `registrySignatureMark`, `registrySignatureWhose` and
 `registryEntryOf` of [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), whose words the platforms of an extension
@@ -49089,7 +49077,7 @@ details at once in the same way, for the words of a weak algorithm
 
 ### Q-UI-2583 · A list that stands as cards for a header's word names the word, and a header breaks at its soft hyphen in every engine
 
-Status: **Decided by the development agent on 2026-12-22** (package RENDER-CHECKS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: the check `header-word`, `headerWords` of [layout.ts](../../web/e2e/renders/layout.ts), run by `shoot` of
 [render.spec.ts](../../web/e2e/renders/render.spec.ts); the header of [data-table.ts](../../web/src/app/shared/ui/data-table.ts) and
 `.th-join` of [_list-screens.scss](../../web/src/styles/_list-screens.scss). Tests: the five fixtures "a list that stands as cards for a
@@ -49151,7 +49139,7 @@ reaches; CI's legs of `ui-layout` render English, where the check answers at onc
 
 ### Q-UI-2584 · A walk's click whose target moves between its press and its release fails its screen
 
-Status: **Decided by the development agent on 2026-12-22** (package RENDER-CHECKS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: the check `press-moved`, [presses.ts](../../web/e2e/renders/presses.ts), set up for every screen by
 [render.spec.ts](../../web/e2e/renders/render.spec.ts). Tests: the three cases of `presses.spec.ts` (`make ui-layout-test`, 0.1 to 1.4 s each
 an engine).
@@ -49183,7 +49171,7 @@ moves it).
 
 ### Q-UI-8322 · A fold slides from the viewer's first act on it, and is drawn as it stands before
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-RELOADSETTLE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. Built: the class `still` of [_controls.scss](../../web/src/styles/_controls.scss), set by
 [disclosure.ts](../../web/src/app/shared/ui/disclosure.ts), the side bar's groups
 ([nav-state.ts](../../web/src/app/core/nav-state.ts)) and [bastion-card.ts](../../web/src/app/features/bastions/bastion-card.ts). Tests:
@@ -49207,7 +49195,7 @@ fill opens stands open at once. **Applied in the spec:** R-UI-067, R-UI-002.
 
 ### Q-UI-8321 · A load that animates a size or a place fails its screen, and a walk needs no wait for it
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-RELOADSETTLE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. Built: the check `load-moved` of [presses.ts](../../web/e2e/renders/presses.ts). Tests: five cases of
 `presses.spec.ts` (`make ui-layout-test`).
 
@@ -49248,7 +49236,7 @@ viewer opens it. **Applied in the spec:** none; [web-ui.md](../developer/web-ui.
 
 ### Q-UI-51540 · The walk of a Debian version's maintainer scripts opens each script once the screen stands still
 
-Status: **Decided by the development agent on 2026-12-28** (package SRF-DEBSCRIPTSPRESS-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands
 until the owner objects. Built: `openScripts` of [debdocs.ts](../../web/e2e/renders/debdocs.ts), used by the walks of
 `package-version-deb-details`, `-relations`, `-scripts` and `-refused`. No test added: `press-moved`
 ([Q-UI-2584](#q-ui-2584--a-walks-click-whose-target-moves-between-its-press-and-its-release-fails-its-screen)) judges every press of the
@@ -49274,7 +49262,7 @@ every screen, and of every toggle that it stands still while its own region open
 
 ### Q-UI-2587 · A row's name and its marks share one line with one gap, held by the lint
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-4) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `.name-line` of [_list-screens.scss](../../web/src/styles/_list-screens.scss) around the name and its marks in the
 lists of issuers, mappings, policies, a project's policies, endpoints and a Terraform module's inputs and outputs; the lint rule
 [name-mark-rule.mjs](../../web/scripts/name-mark-rule.mjs). Tests: `lint-rules.test.mjs` (milliseconds); rendered: `admin-ci-issuers`,
@@ -49296,7 +49284,7 @@ secret, **This session** under its time). **Applied in the spec:** R-UI-171.
 
 ### Q-UI-2588 · A click that changes a mapping's grants or condition settles what the server refused of them
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-4) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `grantsEdited` and `setMatch` of [mapping-editor.ts](../../web/src/app/features/ci/mapping-editor.ts), whose form carries
 `[quaderSettles]`. Test: `ci-editor-screens.spec.ts` (web unit, about 0.2 s).
 
@@ -49314,7 +49302,7 @@ not by another value. **Applied in the spec:** R-UI-044.
 
 ### Q-UI-2589 · A mirror's scope shows an example the format's mirror can use
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-4) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `mirrorExample` of [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts), shown by the
 hint of **Mirror only these packages** and the notice of an unbounded mirror
 ([mirror-settings.ts](../../web/src/app/features/repositories/mirror-settings.ts)); `MIRROR_REACH` of `format-names.fixture.ts`, which
@@ -49339,7 +49327,7 @@ fails for a format that mirrors and has none, or whose example bounds no mirror 
 
 ### Q-UI-2590 · A registry's signature says at its own entry what its check found
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-4) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `registryEntryMark` and `entrySentence` of
 [signature-words.ts](../../web/src/app/views/signatures/signature-words.ts), shown by
 [signature-report.html](../../web/src/app/views/signatures/signature-report.html). Test: `signatures.spec.ts` (web unit); rendered:
@@ -49360,7 +49348,7 @@ signature keeps its words. **Applied in the spec:** R-SIG-009, R-SIG-035, [forma
 
 ### Q-UI-2591 · The server says what a format's mirror does with a pattern, and the scope's hint says that
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-5) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `Reach` and the method `MirrorReach` of [discover.go](../../internal/mirror/discover/discover.go), answered by every
 format's lister; `mirrorReach` of `GET /api/v1/formats`; the four hints of
 [mirror-settings.ts](../../web/src/app/features/repositories/mirror-settings.ts); the column **Names for a mirror** of
@@ -49390,7 +49378,7 @@ spec:** R-UI-021, Q-UI-2589.
 
 ### Q-UI-2592 · The room under a strip of tabs is the strip's own
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-5) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `.tab-nav` of [_controls.scss](../../web/src/styles/_controls.scss) and [tabs.ts](../../web/src/app/shared/ui/tabs.ts).
 Rendered: `admin-ci-issuers`, `admin-ci-issuer`, `search-results` and the other tabbed pages.
 
@@ -49406,7 +49394,7 @@ that set none had none: the three tabs of the CI identity, an issuer's page and 
 
 ### Q-UI-2593 · A refused save brings the first refused field into view and gives it the focus
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-5) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `RefusedFocus` of [refused-focus.ts](../../web/src/app/shared/refused-focus.ts), told by the shared fields
 (`standingFieldError`), by `[quaderSettles]` and by the error summary. Tests: `refused-focus.spec.ts` (web unit), `refused-focus.states.spec.ts` (the
 states' browser); rendered: the state `refused`
@@ -49428,7 +49416,7 @@ typed on, moves nothing. A save that the form's own check stops moves the same w
 
 ### Q-UI-2594 · The render check card-overflow measures every framed box
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-5) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `card-overflow` of [layout.ts](../../web/e2e/renders/layout.ts). Test: "R-UI-174 a control or a panel that runs past an
 ordinary card's frame is found …" of `layout-checks.spec.ts` (`make ui-layout-test`, six fixtures).
 
@@ -49452,7 +49440,7 @@ renders, 20 min): two findings, both real, and no false one.
 
 ### Q-UI-2595 · The lines of a wrapped number header end on one edge, the help sign beside the last
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-5) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `th.wrap-label` of [_list-screens.scss](../../web/src/styles/_list-screens.scss). Rendered: `cleanup-admin` in German.
 
 Context: the right-aligned header **Vorgemerkt** of the cleanup rules broke into "Vor-" and "gemerkt" with the help sign after it. The sign stood in
@@ -49467,7 +49455,7 @@ the text's line and pushed "gemerkt" in, so "Vor-" ended above the sign.
 
 ### Q-UI-2585 · A read refused for a value has the sentence of one that cannot be read
 
-Status: **Decided by the development agent on 2026-12-22** in building package STATUS-RULES — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: `refusedRead` and `not_applicable` of
 [problem-messages.ts](../../web/src/app/core/http/problem-messages.ts), `documentationRefusal` of
 [search-results.ts](../../web/src/app/features/search/search-results.ts), `filterRequired` of
@@ -49489,7 +49477,7 @@ operation's alone, while its sentence named "this setting".
 
 ### Q-UI-2586 · The dialogs of a deprecation, a yank and a signature say a refused member at its field
 
-Status: **Decided by the development agent on 2026-12-22** in building package STATUS-RULES — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: [deprecation-dialog.ts](../../web/src/app/features/packages/deprecation-dialog.ts),
 [yank-dialog.ts](../../web/src/app/features/packages/yank-dialog.ts),
 [signature-add-dialog.ts](../../web/src/app/features/packages/signature-add-dialog.ts). Tests: `deprecation-dialog.spec.ts`,
@@ -49509,7 +49497,7 @@ R-UI-044 asks for it.
 
 ### Q-UI-2596 · A visitor's mode is kept while it differs from the system's
 
-Status: **Decided by the development agent on 2026-12-22** in building package BASTION-MENU — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: [scheme.ts](../../web/src/bastion/data/scheme.ts). Test: `bastion.spec.ts` (web unit).
 
 Context: the owner wants the main installation's toggle and the system's mode as the default (R-UI-227). The main installation's toggle
@@ -49526,7 +49514,7 @@ again on every page they open.
 
 ### Q-UI-2597 · The Bastion's list of languages comes with the page, their names from the browser
 
-Status: **Decided by the development agent on 2026-12-22** in building package BASTION-MENU — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: [languages.ts](../../web/src/bastion/data/languages.ts),
 [render.go](../../internal/bastion/gui/page/render.go). Tests: `bastion.spec.ts` (web unit), `TestR_BAS_121_…` (Go unit).
 
@@ -49544,7 +49532,7 @@ Context: the list has to follow the languages that are served; a third language 
 
 ### Q-UI-2598 · A script of the Bastion's head shows the kept mode before the first paint
 
-Status: **Decided by the development agent on 2026-12-22** in building package BASTION-MENU — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands
 until the owner objects. Built: [scheme.js](../../web/src/bastion/public/scheme.js),
 [build-embed.mjs](../../web/scripts/build-embed.mjs). Test: `bastion.spec.ts` (web unit).
 
@@ -49562,7 +49550,7 @@ after the first paint: a visitor who chose dark on a light system saw a light pa
 
 ### Q-UI-2600 · A list of identifiers wraps in every cell, so it never asks for its whole length
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Amends [Q-UI-2350](#q-ui-2350--a-tables-column-of-a-list-of-identifiers-holds-its-widest-item). Built: `quader-id-list` of
 [_list-screens.scss](../../web/src/styles/_list-screens.scss). Test: `data-table.states.spec.ts` (Chromium, no stack). Rendered:
 `admin-endpoints`, `policies`.
@@ -49586,7 +49574,7 @@ length as the column's least width.
 
 ### Q-UI-2601 · A link that begins with an icon is text with an inline icon, not a flex box
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: the links below, with `.material-icons.inline` of
 [_catalog-screens.scss](../../web/src/styles/_catalog-screens.scss). Rendered: `bastion-packages`, `bastion-terraform-provider-docs`,
 `bastion-terraform-provider-doc-page`.
@@ -49612,7 +49600,7 @@ the box's baseline is its first item's, the icon's. Each of these places had wri
 
 ### Q-UI-2602 · Grants nothing says why, in one mark for both lists of policies
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-6) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `<quader-inert-policy-mark>`
 ([inert-policy-mark.ts](../../web/src/app/features/permissions/inert-policy-mark.ts)). Test: `policy-list-table.spec.ts` (web unit).
 Rendered: `policies`, `admin-permissions` (the seed's policy `nightly-exports-readers-of-the-reporting-team`).
@@ -49630,13 +49618,13 @@ of the project had two words for it. No render had shown the mark.
 **Choice:** (a). An empty **Repositories** or **Actions** cell is the value for none (Q-UI-561), where it was an empty cell. **Applied in the
 spec:** R-UI-027.
 
-Looked at open on 2026-12-22 (package POLISH-7), in Chromium, Firefox and WebKit, by the pointer, the focus and a tap. Two faults, both of
+Looked at open on 2026-12-22, in Chromium, Firefox and WebKit, by the pointer, the focus and a tap. Two faults, both of
 every tooltip: a mark with the focus had the browser's blue ring, now the product's (R-UI-044, 2.4.7), and the sentence's last word stood
 alone on its line, now the bubble's lines are of like length (`text-wrap: balance`).
 
 ### Q-UI-2604 · A list of every project's policies or accounts is in the order of the names it shows
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `pagePolicies` of [project_policies_api.go](../../internal/api/v1/project_policies_api.go);
 `IdentityListServiceAccounts` and `account_list_key` ([00346](../../internal/meta/postgres/migrations/00346_account_list_order.sql)).
 Tests: `TestR_AUTHZ_021_PoliciesAreInTheOrderOfTheNamesTheyShow` (Go unit), `TestR_AUTH_020_ProjectServiceAccountsOfTheDomain`
@@ -49666,7 +49654,7 @@ R-UI-026, R-UI-027, [authorization.md](authorization.md) R-AUTHZ-021,
 
 ### Q-UI-2605 · A group's heading starts where its content does, by one rule
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `legend` of [main.scss](../../web/src/styles/main.scss). Test: none; a render shows it.
 
 Context: a browser gives a `<legend>` 2 px of padding at either side. Nineteen stylesheets took it away; the headings without that line,
@@ -49683,7 +49671,7 @@ words, and the words start where the fields do. No picture of the documentation 
 
 ### Q-UI-2606 · A second click on a menu's button closes the menu in Safari
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-7) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `provideMenuTriggerPress` of [menu-trigger-press.ts](../../web/src/app/core/menu-trigger-press.ts), in both
 applications. Test: `menu-trigger-press.spec.ts` (web unit).
 
@@ -49700,7 +49688,7 @@ followed opened it again. Every menu of the product did so.
 
 ### Q-UI-2607 · A list offers only the orders its server takes, checked by the types of the API description
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `SortOf` of [types.ts](../../web/src/app/api/types.ts), `knownSort` of [query.ts](../../web/src/app/api/query.ts),
 [sort-rule.mjs](../../web/scripts/sort-rule.mjs); `IdentityListUsersDesc` and `IdentityListGroupsDesc`. Tests: `lint-rules.test.mjs`
 (R-UI-024), `TestR_AUTH_016_DisableEnableDelete` and `TestAPIOperations` (integration `identity`).
@@ -49720,7 +49708,7 @@ two lists read the index of the name (20,000 users: 4.3 ms a page of 50 either w
 
 ### Q-UI-2608 · The usage lists sort by the name they show
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `orderByShown` of [usage_api.go](../../internal/api/v1/usage_api.go), also for the assistant's usage. Tests:
 `TestR_LIM_034_TheUsageListSortsByTheNameItShows`, `TestR_AGENT_009_TheUsagePagesWalkEveryCallerOnceInEverySort` (Go unit).
 
@@ -49738,7 +49726,7 @@ Context: the usage overview and the assistant's usage show a user's display name
 
 ### Q-UI-2609 · A radio's size, a framed heading and an icon before its sentence each have one rule
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-8) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: the check box and the radio of [_controls.scss](../../web/src/styles/_controls.scss), `legend.in-frame` of
 [main.scss](../../web/src/styles/main.scss), `.material-icons.inline` in the templates. Test: `layout-rules.spec.ts` (R-UI-145) for the
 size; a render shows the other two.
@@ -49758,7 +49746,7 @@ size; a render shows the other two.
 
 ### Q-UI-2610 · The users are in the order of the names the list shows
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `IdentityListUsers`, `IdentityListUsersDesc` and `IdentityGroupMemberPage` of
 [identity.sql](../../internal/meta/postgres/queries/identity.sql), the columns `display_fold` and `list_key` of `app_user`
 ([00349](../../internal/meta/postgres/migrations/00349_user_list_order.sql)). Tests:
@@ -49803,7 +49791,7 @@ R-AUTH-016 and R-AUTH-018, [ha-and-helm.md](ha-and-helm.md) Q-HA-511.
 
 ### Q-UI-2611 · A column that sorts by what its list does not take does not compile
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `SortableColumn`, `TableSort`, `sortValue` and `tableSortOf` of
 [data-table.ts](../../web/src/app/shared/ui/data-table.ts), `SortKey` of [types.ts](../../web/src/app/api/types.ts),
 [sort-rule.mjs](../../web/scripts/sort-rule.mjs). Tests: `data-table.spec.ts`, `lint-rules.test.mjs` (R-UI-024).
@@ -49823,7 +49811,7 @@ order without a word.
 
 ### Q-UI-2612 · A press can also be judged by the answers of the calls that were open at it
 
-Status: **Decided by the development agent on 2026-12-22** (package POLISH-9) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
 owner objects. Built: `judgeCalls` of [presses.ts](../../web/e2e/renders/presses.ts) and `unanswered` of
 [requests.ts](../../web/e2e/renders/requests.ts), asked for with `UI_RENDERS_PRESS_CALLS=1` and not in the pipeline
 ([H-4701](#h-4701--a-load-that-moves-a-walks-target-without-an-animation-is-judged-only-when-the-pass-asks-for-it)). Tests: three cases of
@@ -49857,7 +49845,7 @@ which did not name them.
 
 ### Q-UI-2624 · A stored source key says in a line of its own that another address asks for it again
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRF-KEEP-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects. Built: `addressDiffers` of `upstream-model.ts`, `askedAgain` of `source-access.ts`. Test: `upstream-settings.spec.ts`.
 
 Context: a save with another address keeps no stored key of the module sources (Q-REPO-740), while the field said "Stored. Leave empty to
@@ -49873,7 +49861,7 @@ keep it."
 
 ### Q-UI-2625 · A file its upstream names by a content address is named by what it is built for
 
-Status: **Decided by the development agent on 2026-12-24** (package SRF-GEMPLATFORM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until
 the owner objects. Built: `formats.FileNamer` and `FileNames` of [file_names.go](../../internal/formats/rubygems/file_names.go), the member
 `label` ([file_labels.go](../../internal/api/v1/file_labels.go)), `fileTitle` of [blob-name.ts](../../web/src/app/shared/blob-name.ts) and
 the shape of `hashPrimary` in [layout.ts](../../web/e2e/renders/layout.ts). Tests: `TestR_GEMS_024_AFileAtAContentAddressIsNamedByWhatItIsBuiltFor`,
@@ -49909,7 +49897,7 @@ name outside a detail; `acme-20251224.gem`, whose digits are its version, stays 
 
 ### Q-UI-2626 · A search field cuts a longer text at the server's bound and says so
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRL-LISTTEXT-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: `SearchText` and `SearchTextHint` of [search-text.ts](../../web/src/app/shared/ui/search-text.ts), used by the lists'
 head, the top bar's search, the audit log's search, the principal field, the search of a Debian package's files, the packages' **Keyword**,
 the filter of the delivery rules, the pick lists of CI (100) and the search in a version's documentation (512). Tests: web unit
@@ -49945,7 +49933,7 @@ R-UI-095, R-UI-098, R-UI-100, R-UI-150.
 
 ### Q-UI-2720 · A shown curl command quotes every value, and is shown for any project
 
-Status: **Decided by the development agent** on 2026-12-24 (package SRI-SHELLTEXT-1, SR-318) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands
 until the owner objects. Built: `shellQuote` of [shell-quote.ts](../../web/src/app/shared/shell-quote.ts), used by `curlOf` of
 [repository-model.ts](../../web/src/app/features/repositories/repository-model.ts) and by a file's page. Test: web unit
 `repository-model.spec.ts`.
@@ -49962,7 +49950,7 @@ which nothing holds to the form of a project key.
 
 ### Q-UI-3430 · Code in a rendered document loses its direction marks
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRL-READMEBIDI-1, SR-195) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands
 until the owner objects. Built: `codeOrder` and `plain` of [render.go](../../internal/packages/readme/render.go). Test:
 `TestR_UI_008_CodeReadsInTheOrderItIsCopied` (unit).
 
@@ -49981,7 +49969,7 @@ version went to 4, so every document is rendered again. **Applied in the spec:**
 
 ### Q-UI-3431 · Sanitized HTML over the size limit is shown as its source
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRL-READMEBIDI-1, SR-303) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands
 until the owner objects. Built: `sanitize` of [render.go](../../internal/packages/readme/render.go). Test:
 `TestR_UI_008_SanitizedHTMLStaysWithinTheLimit` (unit).
 
@@ -49997,7 +49985,7 @@ several times, so an answer and its cache entry could be several MiB.
 
 ### Q-UI-3432 · A page runs a script by its nonce, never by its origin
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRL-CSP-1, SR-192) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands
 until the owner objects. Built: `buildCSP` of [csp.go](../../internal/webui/csp.go), `checkIndex` of
 [webui.go](../../internal/webui/webui.go), `csp` of [site.go](../../internal/manual/site.go) with
 [layout.html](../../internal/manual/layout.html), `CSP` of [gui.go](../../internal/bastion/gui/gui.go). Tests (unit): `TestIndexNonce`,
@@ -50020,7 +50008,7 @@ a stored script and a stored stylesheet that a page was made to name are refused
 
 ### Q-UI-3433 · A file of the UI or the documentation opened by itself runs nothing
 
-Status: **Decided by the development agent** on 2026-12-25 (package SRL-CSP-1, SR-193) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands
 until the owner objects. Built: `FileCSP` of [csp.go](../../internal/webui/csp.go), set by `serveFile` of
 [webui.go](../../internal/webui/webui.go) and of [docserver.go](../../internal/docserver/docserver.go) and by
 [internal/docsite](../../internal/docsite/handler.go). Test: `TestR_UI_001_AFileOpenedByItselfRunsNothing` (unit).
@@ -50039,7 +50027,7 @@ name would have run in the installation's origin when opened at its address.
 
 ### Q-UI-3550 · Explain a path says when a member's delivery rules refuse
 
-Status: **Decided by the development agent on 2026-12-25** (package SRI-RESOLUTION-1, SR-309) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. **Built:** `decisionText` of
 [virtual-members.ts](../../web/src/app/features/repositories/virtual-members.ts). Test: `virtual-members.spec.ts` (web unit).
 
@@ -50055,7 +50043,7 @@ Context: the explanation has the decision `not-allowed`
 
 ### Q-UI-7500 · A Debian package's scripts are one note and a closed row each
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-98) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `runNotes` of
 [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts),
 [package-scripts.html](../../web/src/app/views/packages/package-scripts.html).
@@ -50082,7 +50070,7 @@ spec:** R-UI-221.
 
 ### Q-UI-8410 · What a version runs is one member of its answer
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `ViewData.Runs` of [view.go](../../internal/formats/view.go), `runNotes` of
 [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts)
 ([ADR-948](../decisions.md#adr-948--a-version-says-what-it-runs-where-it-is-installed-or-built)).
@@ -50102,7 +50090,7 @@ runs on the developer's machine without a step of its own.
 
 ### Q-UI-8411 · A fact that holds for every package of a format is said on every page
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `Describe` of [conan/view.go](../../internal/formats/conan/view.go) and
 [hex/view.go](../../internal/formats/hex/view.go).
 
@@ -50117,7 +50105,7 @@ Context: every Conan version is a recipe the client runs, and every Hex package 
 
 ### Q-UI-68050 · The scripts a package file carries are one facility of the host
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** [scripttext](../../internal/formats/scripttext/scripttext.go),
 [packages/scripts](../../internal/packages/scripts/scripts.go), [formats/scripts.go](../../internal/formats/scripts.go),
 [package_scripts.go](../../internal/api/v1/package_scripts.go), [package-scripts.ts](../../web/src/app/views/packages/package-scripts.ts)
@@ -50139,7 +50127,7 @@ the whole. **Applied in the spec:** R-UI-221, R-API-029, [formats/debian.md](for
 
 ### Q-UI-68060 · A backup carries the scripts of the package files
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** [tables_scripts.go](../../internal/meta/postgres/tables_scripts.go).
 
 Context: Debian's rows were left out of a backup, because a task reads its files again after a restore. A format that reads its package
@@ -50155,7 +50143,7 @@ files as they are stored has no such task.
 
 ### Q-UI-76560 · A script's name and program follow the rule of its text, and the texts of a file have one bound
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-3) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. **Built:** `Label` and `Kept` of [scripttext.go](../../internal/formats/scripttext/scripttext.go), called by the one
 writer [packages/scripts](../../internal/packages/scripts/scripts.go) and by the kit.
 
@@ -50176,7 +50164,7 @@ replacement never counts for the new ones. **Applied in the spec:** R-UI-221, R-
 
 ### Q-API-60450 · The scripts of a package file have an operation of their own
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-INSTALLSCRIPTS-2) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands
 until the owner objects. It replaces the member `maintainerScripts` of `…/contents` ([formats/debian.md](formats/debian.md) Q-DEB-6672).
 
 | Option | For | Against |
@@ -50190,7 +50178,7 @@ until the owner objects. It replaces the member `maintainerScripts` of `…/cont
 
 ### Q-API-69930 · A package name has one bound, 1,024 bytes, wherever it is kept or asked for
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-LONGNAME-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until the
 owner objects. Built: `MaxName` of [dependents.go](../../internal/packages/dependents/dependents.go), migration
 [00407](../../internal/meta/postgres/migrations/00407_dependency_name_bytes.sql), `dependsOnFilter`, `namesFilter` and `namespaceFilter` of
 `internal/api/v1`, `MaxNameBytes` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go), `maxPackage` of
@@ -50213,7 +50201,7 @@ name. **Applied in the spec:** R-API-086.
 
 ### Q-API-640 · A search text holds at most 256 characters in every list
 
-Status: **Decided by the development agent** on 2026-12-24 (SR-205, SR-222, SR-249, SR-308) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands
 until the owner objects. Built: `CheckFilter` and `ParseList` of [list.go](../../internal/api/edge/list.go), `Pattern` of
 [textfold.go](../../internal/textfold/textfold.go), `restSearchParams` of [restsearch.go](../../internal/formats/vsx/restsearch.go). Tests:
 `TestR_API_011_AListHoldsItsFiltersToTheirBounds`, `TestR_API_011_TheUsageListsBoundTheirSearch`,
@@ -50237,7 +50225,7 @@ the bound that holds. What reads its question elsewhere:
 | Where | Bound | Beyond it |
 |---|---|---|
 | Open VSX's search of a VS Code repository, `query` and `category` | 511 characters, as the gallery's query ([formats/vsx.md](formats/vsx.md) R-VSX-010) | 400 with the format's sentence |
-| SCIM's `startIndex` (SR-249) | 2,147,483,647, what a page of a list can start at; more was an internal error | Read as that number: `200` with the total and no resources ([R-AUTH-039](identity-and-authentication.md)) |
+| SCIM's `startIndex` | 2,147,483,647, what a page of a list can start at; more was an internal error | Read as that number: `200` with the total and no resources ([R-AUTH-039](identity-and-authentication.md)) |
 | `textfold.Pattern`, for a search no request's bound reached | 1,024 code points | The pattern that matches nothing. A text cut to the bound would find what it does not name |
 
 **Bodies follow the same rule for a NUL** (SRI-BODYTEXT-1, SR-320, SR-323, decided on 2026-12-24 by the development agent; it stands until the
@@ -50258,7 +50246,7 @@ A Bastion's download event holds its client's path, in which `%00` is a U+0000, 
 
 ### Q-API-1240 · A repeated request has the same query and precondition too
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-IDEMPOTENCY-1, SR-259) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it
 stands until the owner objects. **Built:** `requestSHA256` of [idempotency.go](../../internal/api/v1/idempotency.go), `MayAddOwner` of
 [ownership.go](../../internal/authz/ownership.go). Tests: `TestR_API_014_ARepeatedRequestHasTheSameQueryPreconditionAndBody`,
 `TestR_AUTHZ_019_ANarrowedTokenChangesOwnersOnlyWhereItsScopeListsManage`,
@@ -50279,7 +50267,7 @@ answer another token of its person had received.
 
 ### Q-API-2110 · The cursor of every list is sealed with the installation's key
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-CURSOR-1, SR-095, SR-229, SR-230, SR-280, SR-322) — selected
+Status: **Decided by the development agent on 2026-12-25** — selected
 from the options below; it stands until the owner objects. **Built:** [cursor.go](../../internal/api/edge/cursor.go), `ParseList` and
 `EncodeCursor` of [list.go](../../internal/api/edge/list.go), `listPaging` of [wire_keys.go](../../internal/app/wire_keys.go). Tests:
 `TestR_API_010_ACursorIsSealed`, `TestR_API_010_AListWithoutCursorKeysIsNotServed`.
@@ -50334,7 +50322,7 @@ limit. **Applied in the spec:** R-API-055, Q-API-211, Q-UI-173.
 
 ### Q-API-7500 · The kinds read row by row compare the text with the names themselves
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-67a) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the
 owner objects. **Built:** [likeness.go](../../internal/textfold/likeness.go), [search_match.go](../../internal/api/v1/search_match.go),
 the statements `SearchUsers`, `SearchGroups`, `SearchServiceAccounts` and `SearchTokens` of
 [search.sql](../../internal/meta/postgres/queries/search.sql). Tests: `TestR_API_062_AMisspelledNameIsFoundInEveryKind`,
@@ -50359,7 +50347,7 @@ principal fields leave the choice to ↓ or the pointer (R-UI-150), the audit lo
 
 ### Q-API-7501 · A list in the order of the name answers similar names only when no name holds the text
 
-Status: **Decided by the development agent on 2026-12-26** (package GAP-67a) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the
 owner objects. **Built:** `listRepositories`, `ListProjects`. Test: `TestR_API_062_AMisspelledNameIsFoundInEveryKind`.
 
 Context: the results page reads `GET /api/v1/repositories?q=` and `GET /api/v1/projects?q=`, which are in the order of the name, not of the
@@ -50379,7 +50367,7 @@ filters of the admin area's lists (users, groups, service accounts) are unchange
 
 ### Q-API-13410 · A word one edit away is found by an edit distance beside the trigrams
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-67b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
 owner objects. **Built:** [00376_search_one_edit.sql](../../internal/meta/postgres/migrations/00376_search_one_edit.sql), `SearchSimilarWords`
 and the statements of the kinds read row by row in [search.sql](../../internal/meta/postgres/queries/search.sql),
 [near.go](../../internal/textfold/near.go), [likeness.go](../../internal/textfold/likeness.go). Tests: `TestR_API_062_AWordOneEditAway`,
@@ -50415,7 +50403,7 @@ runs. Reading 50,000 users row by row takes 387 ms, 147 of them for the edit dis
 
 ### Q-API-13411 · A misspelled word is found only when it is the whole text
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-67b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
 owner objects.
 
 Context: the similar rung takes a text of one word (Q-API-500). A text of several words, or with a separator, such as `web/frnotend`, has none.
@@ -50459,7 +50447,7 @@ operation's failure is not stored, as no 5xx is: the wait changed nothing, and a
 
 ### Q-API-20900 · A kept badge belongs to the endpoint it was asked on
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-40) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the
 owner objects. Built: migration 00391, `badgeReaders` of [wire_status_badges.go](../../internal/app/wire_status_badges.go), `badgeVisible`
 and `refusalKey` of [status_badges_api.go](../../internal/api/v1/status_badges_api.go). Test:
 `TestR_API_087_ABadgeIsReadOnTheEndpointItNames` (integration `endpoints`).
@@ -50480,7 +50468,7 @@ version's state, and a refusal kept on one endpoint made another answer **not fo
 
 ### Q-API-15270 · Who keeps a setting of the installation is told to an internal caller only
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-EDITORNAME-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until the
 owner objects. Tests: the unit tests `ASettingNamesWhoKeepsItToInternalCallersOnly`, `AProjectsLimitNamesItsWriterToItsOwner` and
 `ANoteThatIsWithheldOutlivesAWrite` of [release_names_test.go](../../internal/api/v1/release_names_test.go), and
 `WhoStartedAJobIsToldToInternalCallersAndToThemselves` of [jobs_api_test.go](../../internal/api/v1/jobs_api_test.go) and
@@ -50519,7 +50507,7 @@ R-EP-016, R-BAS-134, R-LIM-031 to R-LIM-033, R-UI-179. Code: `nameFor` of
 
 ### Q-API-20901 · A repository's Bastions say whether their web interface is on
 
-Status: **Decided by the development agent on 2026-12-28** (package GAP-40) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the
 owner objects. Built: `webInterface` of `RepositoryBastion` in [openapi.yaml](../../api/openapi.yaml), `badgeHosts` of
 [status-badges.ts](../../web/src/app/views/packages/status-badges.ts). Tests: `TestR_BAS_134_…` (integration `bastionreg`, unit
 `internal/api/v1`), the cases R-API-087 of `status-badges.spec.ts` and `status-badge-menu.spec.ts`.
@@ -50540,7 +50528,7 @@ R-REPO-004.
 
 ### Q-UI-13410 · Every suggestion that only resembles the text says Similar name
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-67b) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
 owner objects. **Built:** [search-model.ts](../../web/src/app/features/search/search-model.ts),
 [similar-mark.ts](../../web/src/app/features/search/similar-mark.ts), `similarNames` of
 [search_match.go](../../internal/api/v1/search_match.go), and `similar` of `PackageSuggestion`, `PackageSummary` and
@@ -50567,7 +50555,7 @@ one mark stands at its own name: two in one line would cut both names short on a
 
 ### Q-UI-20610 · A lookup names the levels it left out, and the tab reads a root or directory it does not list
 
-Status: **Decided by the development agent on 2026-12-27** (package GAP-44) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
 owner objects. Built: [failed-indexes.ts](../../web/src/app/features/repositories/upstream/failed-indexes.ts), `passed` of
 [upstream-package.ts](../../web/src/app/features/repositories/upstream/upstream-package.ts),
 [other-level.ts](../../web/src/app/features/repositories/upstream/other-level.ts). Tests: the cases R-CUR-007 and R-CUR-018 of
@@ -50592,7 +50580,7 @@ what that level lists. And a root no preset names, such as Rocky's HighAvailabil
 
 ### Q-UI-28100 · An RPM remote's folders show a refusal in their state
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-31) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Built: `rpmColumns` and `refusalText` of
 [repository-upstream-index.ts](../../web/src/app/features/repositories/repository-upstream-index.ts).
 
@@ -50613,7 +50601,7 @@ objects. Built: `rpmColumns` and `refusalText` of
 
 ### Q-UI-28110 · The failed test of a tree's top offers a folder to try
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-31) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Built: `triedWords` and `probePathOf` of
 [upstream-model.ts](../../web/src/app/features/repositories/upstream-model.ts), `tryFile` of
 [upstream-settings.ts](../../web/src/app/features/repositories/upstream-settings.ts).
@@ -50628,7 +50616,7 @@ folder again. **Applied in the spec:** R-UI-288; [formats/rpm.md](formats/rpm.md
 
 ### Q-UI-35810 · The dialog says how many links a file has and loads more on demand
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-97) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner
 objects. Built: [file-link-dialog.ts](../../web/src/app/features/file-links/file-link-dialog.ts).
 
 | Option | For | Against |
@@ -50642,7 +50630,7 @@ pages shown again in place, as the re-read every 30 seconds does. **Applied in t
 
 ### Q-API-44100 · A project's members are a paged list with a search, the best match first
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-69) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: `ListProjectMembers` of [projects_api.go](../../internal/api/v1/projects_api.go), `ProjectMemberPage` of
 [project.sql](../../internal/meta/postgres/queries/project.sql). Tests: `TestR_AUTHZ_026_TheMembersArePagedAndSearched` (unit), a subtest
 of the integration area `projects`.
@@ -50669,7 +50657,7 @@ search them in the browser.
 
 ### Q-UI-43610 · The Files drawer searches the repositories as they are typed
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-69) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: [search-files.ts](../../web/src/app/features/search/search-files.ts), the kind `repository` of
 [principal-field.ts](../../web/src/app/shared/ui/principal-field.ts).
 
@@ -50686,7 +50674,7 @@ repository the reader may not read. The address keeps `repository=<project>/<key
 
 ### Q-UI-43620 · A list declares the least width of its cards
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-69) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: `leastCard` of [data-table.ts](../../web/src/app/shared/ui/data-table.ts),
 [_list-screens.scss](../../web/src/styles/_list-screens.scss).
 
@@ -50704,7 +50692,7 @@ outer list's. **Applied in the spec:** R-UI-174, Q-UI-2311 amended.
 
 ### Q-UI-43630 · The person field asks the members read, and the members screen reads every page
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-69) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: [principal-field.ts](../../web/src/app/shared/ui/principal-field.ts) (`source`),
 [project-members.ts](../../web/src/app/features/projects/project-members.ts).
 
@@ -50717,7 +50705,7 @@ owner objects. Built: [principal-field.ts](../../web/src/app/shared/ui/principal
 R-UI-142, R-UI-150; Q-UI-1731 amended.
 ### Q-API-51940 · The list by content takes a text one of its tags holds
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-70) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: `imageWalk`, `imagesHolding` and `imageTags` of [images.go](../../internal/packages/view/images.go),
 `PackageViewImageTags` of [package_view.sql](../../internal/meta/postgres/queries/package_view.sql), `versionListQuery` of
 [packages_api.go](../../internal/api/v1/packages_api.go). Tests: `TestR_API_029_AnImageIsFoundByATagPastTheHundredItsEntryNames` (area
@@ -50748,7 +50736,7 @@ Context: an entry names at most 100 other tags, so a page that filtered what it 
 
 ### Q-UI-51470 · Filter tags asks the server only for an image with more tags than its row names
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-70) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: `tagSearch` of [package-detail-view.ts](../../web/src/app/views/packages/package-detail-view.ts), `searchesTags` of
 [package-reads.ts](../../web/src/app/api/package-reads.ts). Tests: the cases R-UI-110 of
 [package-detail.spec.ts](../../web/src/app/features/packages/package-detail.spec.ts); rendered `package-oci-tags-beyond`.
@@ -50769,7 +50757,7 @@ tags an image ([bastion.md](bastion.md) R-BAS-130), and there is no server to as
 
 ### Q-UI-51480 · A version's changelog is the one of the first readable repository that keeps one, and says whose it is
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-70) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: `docsRead.changelog` of [ansible_docs.go](../../internal/api/v1/ansible_docs.go), `changelogRepository` of
 [ansible-docs.ts](../../web/src/app/views/packages/ansible-docs.ts). Tests: the cases R-ANS-036 of
 [ansible_docs_links_test.go](../../internal/api/v1/ansible_docs_links_test.go), the cases R-UI-060 of
@@ -50792,7 +50780,7 @@ names a repository is never shown another's (Q-ANS-5391). The changelog's head n
 
 ### Q-API-52000 · The projects list filters by level and leaves the built-in project out
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: `ListProjects` of [projects_api.go](../../internal/api/v1/projects_api.go). Test:
 `TestR_API_057_TheProjectsAreFilteredByTheirLevel` (unit).
 
@@ -50808,7 +50796,7 @@ R-API-057.
 
 ### Q-UI-51530 · The projects list has a choice of the visibility where its levels differ
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: [projects-home.ts](../../web/src/app/features/projects/projects-home.ts).
 
 | Option | For | Against |
@@ -50822,7 +50810,7 @@ is chosen (Q-API-52000). **Applied in the spec:** R-UI-041, R-UI-166.
 
 ### Q-UI-51531 · The box for everything below says how much it reaches
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-66) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: [properties-dialog.ts](../../web/src/app/features/properties/properties-dialog.ts).
 
 | Option | For | Against |
@@ -50837,7 +50825,7 @@ owner objects. Built: [properties-dialog.ts](../../web/src/app/features/properti
 
 ### Q-UI-59600 · box-apart measures the space under a box that draws its edge
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-80) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: `box-apart` of [layout.ts](../../web/e2e/renders/layout.ts). Tests: its fixtures in `layout-checks.spec.ts`
 (`make ui-layout-test`), `make ui-states`.
 
@@ -50868,7 +50856,7 @@ screen puts it ([ui-style-guide.md](../developer/ui-style-guide.md)). A section'
 
 ### Q-UI-59601 · An interpolation after a template's label is a count until the template says otherwise
 
-Status: **Decided by the development agent** on 2026-12-28 (package GAP-80) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the
 owner objects. Built: `brokenTemplateLabels` and `NAME_AFTER_LABEL` of [count-space-rule.mjs](../../web/scripts/count-space-rule.mjs).
 Tests: `lint-rules.test.mjs`.
 
@@ -50886,7 +50874,7 @@ Context: the lint knew a count by the name of its `$localize` placeholder
 
 ### Q-UI-85430 · A figure of a Bastion's state says whose it is: the replicas', one replica's, or one deployment's
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects. R-UI-240, R-UI-241, [bastion.md](bastion.md) R-BAS-137. It replaces
 [Q-UI-1489](#q-ui-1489--the-state-line-takes-the-cache-once-adds-up-each-replicas-own-figures-and-counts-a-blocked-address-once) and the
 place and words of
@@ -50914,7 +50902,7 @@ R-UI-240)" of [bastions.spec.ts](../../web/src/app/features/bastions/bastions.sp
 
 ### Q-UI-85440 · Replicas lists what runs, with how a replica is out of step; the earlier ones stand behind one closed line
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSTATESHOWN-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-010, R-BAS-133.
 
 Context: the replicas a rollout replaced are kept for 7 days. Mixed with those that run they hid the one that matters: the silent one, the one
@@ -50936,7 +50924,7 @@ most running replicas have, the newest of several. The line of the earlier repli
 
 ### Q-UI-114460 · The creation form shows what a remote of files delivers
 
-Status: **Decided by the development agent** on 2026-12-29 (package SRF-FLUTTERRULES-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until the
 owner objects. R-UI-021.
 
 Context: the preset **Flutter SDK** brings the folders its remote delivers ([formats/generic.md](formats/generic.md) Q-GENERIC-31150). A
@@ -50955,7 +50943,7 @@ default is a value in its field, and rules are no part of the plain path (R-UI-0
 
 ### Q-UI-104530 · A repository's links are a closed section of its details
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-LINKSOFREPO-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the
 owner objects. R-UI-278.
 
 Context: a link has no end and opens its file to whoever holds it; the dialog of a file lists that file's links, and the API the
@@ -50972,7 +50960,7 @@ repository's (R-API-088).
 
 ### Q-UI-94880 · A Bastion's signs stand first on its card, and the acts that help stand once under them
 
-Status: **Decided by the development agent** on 2026-12-30 (package SRF-BASTIONSIGNCARD-1) — selected from the options below; it
+Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it
 stands until the owner objects. R-UI-240, [bastion.md](bastion.md) R-BAS-9350.
 
 Context: the main installation notices what no Bastion does, and only the API and an alert said so. Who opens the page after the alert asks what
@@ -51014,7 +51002,7 @@ rule: `line-height: 1` gives it in every font.
 
 ### Q-UI-115200 · An opened image lists the images a name names first, and a filtered row names the tags that match
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-REPOIMAGEORDER-1, row SRF-FILTEREDTAGS-1) — selected from the
+Status: **Decided by the development agent on 2026-12-31** (row SRF-FILTEREDTAGS-1) — selected from the
 options below; it stands until the owner objects. Built: `namedImagesFirst` of [package-reads.ts](../../web/src/app/api/package-reads.ts)
 and of the Bastion's [reads.ts](../../web/src/bastion/data/reads.ts), `match` of
 [image-tags.ts](../../web/src/app/views/packages/image-tags.ts).
@@ -51048,7 +51036,7 @@ filtered has up to a hundred tags beside the one a reader typed.
 
 ### Q-UI-125540 · A manager who is not told a reservation's owners reads why the names cannot be changed
 
-Status: **Decided by the development agent** on 2026-12-31 (packages SRF-NAMESWHY-1, SRF-APPLIESCUT-1) — selected from the options below;
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below;
 it stands until the owner objects. R-UI-087, [Q-API-629](repositories-and-proxy.md#q-api-629--for-whom-a-prefix-is-reserved-is-configuration).
 
 Context: the server withholds a reservation's owners also when it could not read the caller's rights at that moment. A save writes every claim,
@@ -51069,7 +51057,7 @@ phone's field; its sentence stands behind the help sign.
 
 ### Q-UI-125575 · A shared style rule asks a named part of the page what it holds
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-BASTIONPAGEPACE-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands
 until the owner objects. R-UI-174, R-UI-240.
 
 Context: a list measures itself as a table and stands as cards again, so its class changes several times while a page opens. A rule with
@@ -51092,7 +51080,7 @@ holds the shared style sheets; a component's own rule with `:has()` loads with t
 
 ### Q-UI-128010 · A download's row names a model's commit by the refs and the date the API answers with it
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-DOWNLOADCOMMIT-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects.
 
 Context: a row of the download queue and of the panel **Downloads** holds a version by its name in the protocol, which of a model is a
@@ -51128,7 +51116,7 @@ R-UI-283 of `remote-downloads.spec.ts`, `remote-upstream.spec.ts` and `upstream-
 
 ### Q-UI-125460 · A field for a key shows each line of the key as one line
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-KEYFIELDMONO-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the
 owner objects. R-UI-175, Q-UI-1211.
 
 Context: a person compares a pasted key with the one its owner published line by line. An armored or PEM block has lines of 64 characters.
@@ -51145,7 +51133,7 @@ Context: a person compares a pasted key with the one its owner published line by
 
 ### Q-UI-125465 · An unlisted remote shows the tabs of its queue only to whom the queue answers
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-QUEUETABS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the
 owner objects. R-UI-052, R-GENERIC-018, R-CUR-005.
 
 Context: the queue and the catalogue of an unlisted remote answer `404` to who reads it only by its level. The reader's view of the
@@ -51164,7 +51152,7 @@ repository says `unlisted`, not by which right the reader reads.
 
 ### Q-UI-125475 · A full Alpine directory and a full Conda list are said by what is full, whose the limit is and what helps
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-FULLWORDS-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until the
 owner objects. R-UI-214, R-APK-009, R-CONDA-008.
 
 Context: `apk_directory_full` carries the directory and the limit in bytes. `conda_name_full` carries the package, the subdir and the limit,
@@ -51182,7 +51170,7 @@ in bytes or in values; which of the two stands in its English text.
 
 ### Q-UI-125480 · The filters of a drawer stand one gap apart, whatever draws them
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-PERSONFIELDROOM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. R-UI-085, Q-UI-423.
 
 Context: a drawer lays its filters out with a gap of 20 px. A field component keeps 12 px below itself, the room of a form.
@@ -51199,7 +51187,7 @@ from what is above and below it, as in a dialog. Code: `.filter-body` of [_list-
 
 ### Q-UI-125485 · The form of a new CI issuer says at its audiences that the server's address could not be read
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-ADDRESSREADRETRY-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. R-UI-035, R-UI-216, R-CI-002.
 
 Context: a new issuer's audiences start with two values made of this server's address. A failed read of it leaves the field empty.
@@ -51216,7 +51204,7 @@ whose failure is the page's. Code: `addressFailure` of [issuer-form.ts](../../we
 
 ### Q-UI-125490 · The question before the delete of a virtual repository speaks of its members' claims
 
-Status: **Decided by the development agent** on 2026-12-31 (package SRF-VIRTDELETEWORDS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options below; it stands until
 the owner objects. R-REPO-013, R-REPO-048,
 [Q-REPO-530](repositories-and-proxy.md#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first).
 
@@ -51301,7 +51289,7 @@ get.
 
 ### Q-UI-141890 · The sign is written where the application writes a text
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-SHOWNTEXTMARKS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects. R-UI-14180.
 
 Context: every format's texts reach the screens through the same answers and stand in dozens of templates, more with every format.
@@ -51321,7 +51309,7 @@ isolated from their neighbours: a right-to-left letter moves its neighbours with
 
 ### Q-UI-141891 · A zero-width character has no sign
 
-Status: **Decided by the development agent** on 2027-01-01 (package SRF-SHOWNTEXTMARKS-1) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2027-01-01 — selected from the options below; it stands until
 the owner objects. R-UI-14180.
 
 | Option | For | Against |
@@ -51335,7 +51323,7 @@ between its digits and has no letter. Alone among other characters they move dig
 
 ### Q-UI-142690 · A copy's failed fetch leads to its download, and a dialog without a target says why
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-COPYFETCHDETAILS-1) — it stands until the owner objects. R-UI-013,
+Status: **Decided by the development agent on 2027-01-01** — it stands until the owner objects. R-UI-013,
 R-UI-299. Built: [copy-fetch-facts.ts](../../web/src/app/features/repositories/content/copy-fetch-facts.ts),
 [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts),
 [copy-model.ts](../../web/src/app/features/repositories/content/copy-model.ts). Tests: `copy-dialog.spec.ts`, `copy-model.spec.ts`, the
@@ -51358,7 +51346,7 @@ connection's: a refusal of Quader's own fetched nothing.
 
 ### Q-UI-142700 · A Conan folder is copied under its recipe's name
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-CONANCOPYTITLE-1) — it stands until the owner objects. R-UI-283,
+Status: **Decided by the development agent on 2027-01-01** — it stands until the owner objects. R-UI-283,
 R-UI-013. Built: `fileTitle` of [blob-name.ts](../../web/src/app/shared/blob-name.ts),
 [copy-dialog.ts](../../web/src/app/features/repositories/content/copy-dialog.ts). Tests: `blob-name.spec.ts`, `copy-dialog.spec.ts`, the
 dialog state `copy-dialog-conan-refused`.
@@ -51377,7 +51365,7 @@ by the last part of its path.
 
 ### Q-UI-143390 · The files of a Conan repository name a revision by its time and a package by its settings
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-CONANHASHNAMES-1) — it stands until the owner objects. R-UI-283,
+Status: **Decided by the development agent on 2027-01-01** — it stands until the owner objects. R-UI-283,
 R-CONAN-027. Built: [folder-names.ts](../../web/src/app/shared/folder-names.ts) for
 [folder-view.ts](../../web/src/app/views/files/folder-view.ts), [files-head.ts](../../web/src/app/views/files/files-head.ts) and the
 questions of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts); `pathNames` of an item,
@@ -51404,7 +51392,7 @@ address, the copy's **Lands at** and the command of the client keep them. The li
 
 ### Q-UI-143400 · The names a first publish claimed are listed and removed in the section Names
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-AUTOCLAIMREMOVE-1) — it stands until the owner objects. R-UI-087,
+Status: **Decided by the development agent on 2027-01-01** — it stands until the owner objects. R-UI-087,
 R-REPO-023. Built: [automatic-names.ts](../../web/src/app/features/repositories/automatic-names.ts) in
 [repository-names.ts](../../web/src/app/features/repositories/repository-names.ts) and on the page of
 [repository-automatic-names.ts](../../web/src/app/features/repositories/repository-automatic-names.ts),
@@ -51586,7 +51574,7 @@ check `card-over-mark` of [layout.ts](../../web/e2e/renders/layout.ts). Tests: t
 
 ### Q-UI-174090 · A relative time counts calendar days to 13, then whole weeks, months and years
 
-Status: **Decided by the development agent** on 2027-01-02 (package SRF-RELATIVETIME-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands
 until the owner objects. It adds to
 [Q-UI-431](#q-ui-431--a-time-in-a-list-is-relative-with-the-absolute-time-as-its-title-a-log-writes-the-moment).
 

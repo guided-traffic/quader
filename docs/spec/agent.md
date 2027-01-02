@@ -94,15 +94,15 @@ sequenceDiagram
 ### R-AGENT-001 · The model endpoint and who may use the assistant are an instance setting, and without an endpoint the assistant is off
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-7): the setting in [settings.go](../../internal/agent/settings.go) over the table `agent_settings` (migration
+Built: the setting in [settings.go](../../internal/agent/settings.go) over the table `agent_settings` (migration
 `00292_agent`), the operations in [agent_api.go](../../internal/api/v1/agent_api.go), the page **Admin area › Settings › Assistant** in
 [agent-settings.ts](../../web/src/app/features/settings/agent-settings.ts). Tests: `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting`
 (integration area `agent`), the unit tests `TestR_AGENT_001_*` of `internal/agent` and the web test `agent-settings.spec.ts`.
-Built (package CT-1): the endpoint test in stages, `TestEndpoint` of [endpointcheck.go](../../internal/agent/endpointcheck.go) on the
+Built: the endpoint test in stages, `TestEndpoint` of [endpointcheck.go](../../internal/agent/endpointcheck.go) on the
 stages of R-UI-288. Tests: `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages` of `internal/agent`, the subtests `R-AGENT-001
 R-UI-288 …` of `TestR_AGENT_001_TheModelEndpointIsAnInstanceSetting` (integration area `agent`), the `R-AGENT-001 R-UI-288` test of
 `agent-settings.spec.ts`.
-Built (package AG-10): who may use it, the switch and the lists in the table `agent_access` (migration `00293_agent_access`) and the rule `Decide` of
+Built: who may use it, the switch and the lists in the table `agent_access` (migration `00293_agent_access`) and the rule `Decide` of
 [access.go](../../internal/agent/access.go), checked by `Runner.Admit` of [loop.go](../../internal/agent/loop.go). Tests: the subtests
 `R-AGENT-001` of `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`),
 `TestR_AGENT_001_TheSwitchAndTheListsDecideWhoUsesTheAssistant` and the admissions of `internal/agent`, the web tests of
@@ -179,15 +179,15 @@ Acceptance criteria:
 ### R-AGENT-002 · A turn is one streamed request of a UI session or of a visitor
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-7): `CreateAgentTurn` of [agent_api.go](../../internal/api/v1/agent_api.go), the history's checks in
+Built: `CreateAgentTurn` of [agent_api.go](../../internal/api/v1/agent_api.go), the history's checks in
 [history.go](../../internal/agent/history.go), the events in [events.go](../../internal/agent/events.go). Tests:
 `TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession` (integration area `agent`), `TestR_AGENT_002_*` of `internal/agent`. The keep-alive: `SSE.KeepAliveDuring` of [sse.go](../../internal/httpserver/sse.go), test
 `TestR_AGENT_002_R_UI_288_AStreamWritesKeepAlivesWhileItsWorkIsSilent` of `internal/httpserver`.
-Built (package AG-10): the visitors' turn, `agentCaller` and `agentAnonymousOK` of [agent_api.go](../../internal/api/v1/agent_api.go),
+Built: the visitors' turn, `agentCaller` and `agentAnonymousOK` of [agent_api.go](../../internal/api/v1/agent_api.go),
 the bucket of [bucket.go](../../internal/agent/bucket.go), the visitors' prompt of [loop.go](../../internal/agent/loop.go). Tests: the
 subtest `R-AGENT-002` of `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`),
 `TestR_AGENT_002_*` of `internal/agent`.
-Built (package AG-11): the view in words, `ViewContext` of [view.go](../../internal/agent/tools/view.go) and `withView` of
+Built: the view in words, `ViewContext` of [view.go](../../internal/agent/tools/view.go) and `withView` of
 [history.go](../../internal/agent/history.go); the trail of [agent-trail.ts](../../web/src/app/core/agent-trail.ts), sent by
 `AgentViewer.view` of [agent-view.ts](../../web/src/app/features/agent/agent-view.ts). Tests: `TestR_AGENT_002_*` of
 `internal/agent/tools` and `TestR_AGENT_002_TheViewIsInTheLastUserMessageWithoutAToolCall` of `internal/agent`; the subtest
@@ -256,7 +256,7 @@ Acceptance criteria:
 ### R-AGENT-003 · The loop: one dispatch point, read tools on the server, UI tools end the turn
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-7): `Runner` and its one `dispatch` in [loop.go](../../internal/agent/loop.go), on the registry of
+Built: `Runner` and its one `dispatch` in [loop.go](../../internal/agent/loop.go), on the registry of
 [internal/agent/tools](../../internal/agent/tools/tools.go) (R-AGENT-010). Tests: the unit tests of `internal/agent` against the stub of
 [test/agentstub](../../test/agentstub/stub.go), `TestR_AGENT_003_*` of `internal/agent` (a read tool then text, `form_fill`, an unknown
 tool, eleven tool calls, `reasoning_content`, the cut at 32 KiB, a failing endpoint, an endpoint that sends too much in a turn, in one
@@ -309,7 +309,7 @@ Acceptance criteria:
 ### R-AGENT-004 · The agent reads and prepares; the user's click saves
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-8): the tools of [tools.go](../../internal/agent/tools/tools.go); `api_read` runs only the read operations of
+Built: the tools of [tools.go](../../internal/agent/tools/tools.go); `api_read` runs only the read operations of
 R-AGENT-012, and no tool has an argument that submits. Test: `TestR_AGENT_004_NoToolWrites` of `internal/agent/tools`.
 
 - No tool writes ([Q-AGENT-2](#q-agent-2--the-agent-reads-and-prepares-the-user-clicks)): no tool runs an operation with a method
@@ -326,7 +326,7 @@ Acceptance criteria:
 ### R-AGENT-005 · No token value reaches the model
 Priority: **P1** · Covers: quader-only
 
-Built (packages AG-7 and AG-8): a read is an API `GET` of the turn's session, whose answers hold no token's or secret's value
+Built: a read is an API `GET` of the turn's session, whose answers hold no token's or secret's value
 (R-REPO-033), and the session's cookie, its CSRF token and the endpoint's key never enter a message; the registry removes secret
 members by schema ([secret.go](../../internal/agent/tools/secret.go),
 [Q-AGENT-36](#q-agent-36--a-fill-is-checked-leniently-a-reads-answer-strictly)). Tests: the subtest
@@ -357,7 +357,7 @@ Acceptance criteria:
 ### R-AGENT-006 · Every tool runs with the caller's rights; a forged history gains nothing
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-7): `agentReader` of [agent_api.go](../../internal/api/v1/agent_api.go) serves a read tool's `GET` through the
+Built: `agentReader` of [agent_api.go](../../internal/api/v1/agent_api.go) serves a read tool's `GET` through the
 server's own router with the turn's request context, so the operation's `x-quader-permission` decides as for the session; a path
 argument is escaped as one segment. Tests: the subtests `R-AGENT-006` of `TestR_AGENT_002_R_AGENT_006_R_AGENT_011_ATurnOfASession`.
 A visitor's turn (AG-10) reads with the anonymous caller's request context: the subtest `R-AGENT-002` of
@@ -379,7 +379,7 @@ Acceptance criteria:
 ### R-AGENT-007 · The server keeps nothing of a conversation and logs no content
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-7, AG-10): the table `agent_usage` (turns, prompt and completion tokens, tool calls and the last use per caller and
+Built: the table `agent_usage` (turns, prompt and completion tokens, tool calls and the last use per caller and
 day) is all a turn writes; the metrics in
 [metrics.go](../../internal/agent/metrics.go), with the outcomes `answered`, `actions`, `refused`, `bounded`, `limited`, `failed` of a
 turn and `ok`, `error`, `action` of a tool call. Test: the subtest `R-AGENT-007` of
@@ -405,7 +405,7 @@ Acceptance criteria:
 ### R-AGENT-008 · The history lives in the browser, per user and instance, until sign-out
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-9): `AgentChat` of [agent-chat.ts](../../web/src/app/features/agent/agent-chat.ts); the key of
+Built: `AgentChat` of [agent-chat.ts](../../web/src/app/features/agent/agent-chat.ts); the key of
 [agent-history-key.ts](../../web/src/app/core/agent-history-key.ts), removed by `SessionStore`'s sign-out
 ([session-store.ts](../../web/src/app/core/session-store.ts)). Tests: the `R-AGENT-008` tests of
 [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts).
@@ -440,11 +440,11 @@ Acceptance criteria:
 ### R-AGENT-009 · Per-user limits of turns and tokens, and what each user used
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-7): `Usage` of [usage.go](../../internal/agent/usage.go), one conditional upsert per turn that admits only under both
+Built: `Usage` of [usage.go](../../internal/agent/usage.go), one conditional upsert per turn that admits only under both
 budgets and the claim of the user's one running turn in the table `agent_turn`, in one transaction. Tests: `TestR_AGENT_009_AUsersLimits`
 (integration area `agent`: the daily limit, and a turn refused on a second replica while the first runs), `TestR_AGENT_009_*` of
 `internal/agent`.
-Built (package AG-10): the prompt and completion tokens apart, the retention and its task `agent-usage-cleanup` (`Usage.Sweep`), the
+Built: the prompt and completion tokens apart, the retention and its task `agent-usage-cleanup` (`Usage.Sweep`), the
 read `ListAgentUsage` of [agent_usage_api.go](../../internal/api/v1/agent_usage_api.go) and the page
 [agent-usage-page.ts](../../web/src/app/features/settings/agent-usage-page.ts). Tests: the subtest `R-AGENT-009` of
 `TestR_AGENT_001_R_AGENT_002_R_AGENT_009_WhoUsesTheAssistantAndWhatEachUsed` (integration area `agent`, on the roles `web` and `api`),
@@ -491,7 +491,7 @@ Acceptance criteria:
 ### R-AGENT-010 · Every view and every form has an entry of the registry
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-8): the generator [uigen](../../internal/agent/tools/uigen/main.go), run by `make generate`, writes
+Built: the generator [uigen](../../internal/agent/tools/uigen/main.go), run by `make generate`, writes
 [ui.json](../../internal/agent/tools/ui.json) for the server and `web/src/app/core/agent-registry.generated.ts` for the browser; the
 API half is read from the embedded `api/openapi.yaml` with kin-openapi at the first turn that needs it
 ([api.go](../../internal/agent/tools/api.go)). Tests: `TestR_AGENT_010_*` of `internal/agent/tools` and its `uigen`; the web unit test
@@ -515,14 +515,14 @@ Acceptance criteria:
 ### R-AGENT-011 · The UI tools: `ui_state`, `ui_navigate`, `form_fill`
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-8): the server half, in [tools.go](../../internal/agent/tools/tools.go) and
-[catalog.go](../../internal/agent/tools/catalog.go). Built (package AG-9): the browser half, `AgentViewer` of
+Built: the server half, in [tools.go](../../internal/agent/tools/tools.go) and
+[catalog.go](../../internal/agent/tools/catalog.go). Built: the browser half, `AgentViewer` of
 [agent-view.ts](../../web/src/app/features/agent/agent-view.ts) over the forms' fill hooks of
 [agent-fill.ts](../../web/src/app/shared/agent-fill.ts); `ui_navigate` on every view, `form_fill` on two forms, the form of a new
-repository and the dialog of a new project. Built (package AG-12a): the hooks of the 63 other forms of the repositories, projects,
+repository and the dialog of a new project. Built: the hooks of the 63 other forms of the repositories, projects,
 packages, tokens, profile, file links, properties and property sets ([agent-fill-map.ts](../../web/src/app/shared/agent-fill-map.ts));
-built (package AG-12b): the hooks of the 95 forms of the admin area's settings, limits, users, groups, roles, Bastions, upstream
-registries, usage, cleanup rules and endpoints; built (package AG-12c): the hooks of the 60 forms of CI, service accounts, permissions,
+built: the hooks of the 95 forms of the admin area's settings, limits, users, groups, roles, Bastions, upstream
+registries, usage, cleanup rules and endpoints; built: the hooks of the 60 forms of CI, service accounts, permissions,
 vulnerabilities, the command-line sign-in and the signature dialogs
 ([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)). Tests: `TestR_AGENT_011_*` of
 `internal/agent/tools` and of `internal/agent`; the subtest `R-AGENT-011` of the integration area `agent`; the `R-AGENT-011` tests of
@@ -564,7 +564,7 @@ Acceptance criteria:
 ### R-AGENT-012 · The read operations are the `GET` operations of the API that answer JSON
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-8): `api_read` of [tools.go](../../internal/agent/tools/tools.go) over the operations of
+Built: `api_read` of [tools.go](../../internal/agent/tools/tools.go) over the operations of
 [api.go](../../internal/agent/tools/api.go). Tests: `TestR_AGENT_012_*` of `internal/agent/tools`.
 
 - Every `GET` operation of `/api/v1` whose success answer is JSON is a read operation, named by its `operationId`, with its path and
@@ -580,12 +580,12 @@ Acceptance criteria:
 ### R-AGENT-013 · The chat panel
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-9): [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts), loaded when it first opens; the button and
+Built: [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts), loaded when it first opens; the button and
 the availability in [app.html](../../web/src/app/app.html) and [agent-status.ts](../../web/src/app/core/agent-status.ts); the turn's
 stream in [agent-api.ts](../../web/src/app/api/agent-api.ts), which loads with the panel. Tests:
 the `R-AGENT-013` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts); the render screen
 `new-npm-assistant` of [assistant-panel.ts](../../web/e2e/renders/assistant-panel.ts).
-Built (package AG-11): the button by `allowed`, for a visitor too, the visitor's empty panel, in
+Built: the button by `allowed`, for a visitor too, the visitor's empty panel, in
 [agent-status.ts](../../web/src/app/core/agent-status.ts) and [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts). Tests:
 the `R-AGENT-013` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts) (the button, the deny list, a
 visitor); the render screen `projects-anonymous-assistant`.
@@ -627,10 +627,10 @@ Acceptance criteria:
 ### R-AGENT-014 · A form marks what the agent filled until the user changes or saves it
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-9): `AgentMarks` and `<quader-agent-mark>` of [agent-fill.ts](../../web/src/app/shared/agent-fill.ts), on
-the form of a new repository and the dialog of a new project; built (package AG-12a) on the forms of the repositories, projects,
-packages, tokens, profile, file links, properties and property sets, (package AG-12b) on the 95 forms of the admin area's settings,
-limits, identities, Bastions, upstream registries, usage, cleanup rules and endpoints, and (package AG-12c) on the forms of CI, service
+Built: `AgentMarks` and `<quader-agent-mark>` of [agent-fill.ts](../../web/src/app/shared/agent-fill.ts), on
+the form of a new repository and the dialog of a new project; built on the forms of the repositories, projects,
+packages, tokens, profile, file links, properties and property sets, on the 95 forms of the admin area's settings,
+limits, identities, Bastions, upstream registries, usage, cleanup rules and endpoints, and on the forms of CI, service
 accounts, permissions, vulnerabilities, the command-line sign-in and the signature dialogs
 ([Q-AGENT-47](#q-agent-47--every-form-takes-a-fill-through-a-hook-of-its-own-two-forms-in-ag-9-every-other-form-in-ag-12)). Tests: the `R-AGENT-014` tests of
 [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts),
@@ -653,7 +653,7 @@ Acceptance criteria:
 ### R-AGENT-015 · The answer renders without HTML, images or hidden link targets
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-9): [agent-markdown.ts](../../web/src/app/features/agent/agent-markdown.ts), which renders text and links only.
+Built: [agent-markdown.ts](../../web/src/app/features/agent/agent-markdown.ts), which renders text and links only.
 Tests: the `R-AGENT-015` tests of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts).
 
 - The model's text is rendered as Markdown without raw HTML and without images
@@ -866,7 +866,7 @@ Acceptance criteria:
 ### R-AGENT-020 · An installation's agent searches its own pod or the URL its administrator enters
 Priority: **P1** · Covers: quader-only
 
-Built (package AG-7): `MCPDocs` of [docs.go](../../internal/agent/docs.go), behind the interface `Docs`, on the go-sdk's streamable
+Built: `MCPDocs` of [docs.go](../../internal/agent/docs.go), behind the interface `Docs`, on the go-sdk's streamable
 client; the configuration keys `agent.docs_search_url` and `agent.docs_search_ca_file` in
 [agent.go](../../internal/config/agent.go), the clients in `agentClients` of [wire_agent.go](../../internal/app/wire_agent.go). Tests:
 `TestR_AGENT_020_*` of `internal/agent` and the subtest `R-AGENT-020` of the integration area `agent`, against an MCP server of the test
@@ -1436,7 +1436,7 @@ The development agent would revisit this if answers suffer from the missing earl
 
 ### Q-AGENT-28 · The key goes to the endpoint's origin only, and follows no redirect
 
-Status: **Decided by the development agent on 2026-12-16**, amended 2026-12-24 (package SRL-CREDHOST-1, SR-297: a kept key is bound to
+Status: **Decided by the development agent on 2026-12-16**, amended 2026-12-24 (SR-297: a kept key is bound to
 the scheme and the port too) — it stands until the owner objects.
 
 | Option | For | Against |
@@ -1961,7 +1961,7 @@ development agent would revisit this if visitors' turns spent their budget on re
 
 ### Q-AGENT-58 · The view stands in words before the turn's last question, made of the browser's report alone
 
-Status: **Decided by the development agent on 2026-12-16** (package AG-11) — it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
 
 The owner, 2026-12-16: "der Agent muss wissen wohin der Nutzer gerade Navigiert hat und muss daduech in der Lage seine eine Nutzerfrage
 im aktuellen Kontext zu beantworten". Until AG-11 the model saw the view only when it called `ui_state`, which it rarely did for "what
@@ -1989,7 +1989,7 @@ an endpoint in use refused or mangled a user message of this shape.
 
 ### Q-AGENT-59 · The views opened since the previous turn: the last 10, cut and never refused
 
-Status: **Decided by the development agent on 2026-12-16** (package AG-11) — it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -2007,8 +2007,7 @@ under the size of one tool result. The development agent would revisit this if u
 ### Q-AGENT-60 · The panel names the service the questions go to: a name of the setting, the endpoint's host by default
 
 Status: **Reversed by the owner on 2026-12-17**, on his installation, where the panel named an internal host: "Hier wird mit:
-"[…]" ein interner Endpunkt an User exposed. Entferne den Abschnitt: […] vollständig." What holds now (package
-AG-13): the panel names no service; the setting's `serviceName` (migration `00295_agent_no_service_name` drops its column) and the
+"[…]" ein interner Endpunkt an User exposed. Entferne den Abschnitt: […] vollständig." What holds now: the panel names no service; the setting's `serviceName` (migration `00295_agent_no_service_name` drops its column) and the
 status's `service` are removed. Where the questions go is the installation's to say in its privacy notice (R-UI-226, H-3900). The
 decision as it stood:
 
@@ -2030,7 +2029,7 @@ revisit this if administrators wanted the panel to link a privacy notice of the 
 
 ### Q-AGENT-72 · The keys' hint stands on the line of Send
 
-Status: **Decided by the owner on 2026-12-17** (package AG-13): "Bringe den Text: "Enter sends, Shift+Enter starts a new line." auf
+Status: **Decided by the owner on 2026-12-17**: "Bringe den Text: "Enter sends, Shift+Enter starts a new line." auf
 die gleiche Zeile wie Send um Platz zu sparen." Built: [agent-panel.ts](../../web/src/app/features/agent/agent-panel.ts) and its
 styles. Test: the first `R-AGENT-013` test of [agent-panel.spec.ts](../../web/src/app/features/agent/agent-panel.spec.ts).
 
@@ -2044,7 +2043,7 @@ with the field.
 
 ### Q-AGENT-61 · A visitor's conversation is kept in the page's memory only
 
-Status: **Decided by the development agent on 2026-12-16** (package AG-11) — it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-16** — it stands until the owner objects.
 
 | Option | For | Against |
 |---|---|---|
@@ -2060,7 +2059,7 @@ this if visitors asked for a conversation across a reload.
 
 ### Q-AGENT-66 · The assistant's test fails where a turn would fail
 
-Status: **Decided by the development agent on 2026-12-17** (package CT-1) — it stands until the owner objects. Built: `TestEndpoint` of
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `TestEndpoint` of
 [endpointcheck.go](../../internal/agent/endpointcheck.go). Test: `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages` of
 `internal/agent` (against a model stub in process, about 0.5 s).
 
@@ -2081,7 +2080,7 @@ says whether it does. So does a list that was cut before it named the model
 
 ### Q-AGENT-67 · The tool call offers current_time and waits as long as a turn
 
-Status: **Decided by the development agent on 2026-12-17** (package CT-1) — it stands until the owner objects. Built: `toolCall` of
+Status: **Decided by the development agent on 2026-12-17** — it stands until the owner objects. Built: `toolCall` of
 [endpointcheck.go](../../internal/agent/endpointcheck.go). Test: the cases "all stages passed", "no tool call" and "another tool" of
 `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages`.
 
@@ -2099,7 +2098,7 @@ to confirm.
 
 ### Q-AGENT-73 · What the model endpoint and the docs search send is bounded in bytes, a message's tool calls in number
 
-Status: **Decided by the development agent on 2026-12-23** (SR-176) — it stands until the owner objects. Built: `countedBody` and
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built: `countedBody` and
 `assemble` of [model.go](../../internal/agent/model.go), `boundedAnswers` of [docs.go](../../internal/agent/docs.go), `MaxToolCalls` of
 [loop.go](../../internal/agent/loop.go). Tests: `TestR_AGENT_003_AnEndpointThatSendsTooMuchEndsTheTurn`,
 `TestR_AGENT_003_AMessageRunsAtMost32ToolCalls`, `TestR_AGENT_020_AnOversizedDocsAnswerIsAToolErrorWithoutItsText` and a case of
@@ -2127,7 +2126,7 @@ call's number, not the count of calls sent, decides how much is kept. What one e
 
 ### Q-AGENT-74 · A slot of the public endpoint is taken once the request's body is there
 
-Status: **Decided by the development agent on 2026-12-23** (SR-174) — it stands until the owner objects. Built: `gate.ServeHTTP` of
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built: `gate.ServeHTTP` of
 [endpoint.go](../../internal/docssearch/endpoint.go). Test: `TestR_AGENT_022_ASlowBodyHoldsNoSlot`.
 
 Context: the slot was taken before the body was read. One address that announced 16 bodies and sent none held every slot for the 30 s of the
@@ -2145,7 +2144,7 @@ read timeout, within its bucket, and everyone else got `503`.
 
 ### Q-AGENT-75 · One event of the model endpoint is bounded in bytes and values, what a turn keeps of its messages in bytes
 
-Status: **Decided by the development agent on 2026-12-24** (SR-176) — it stands until the owner objects. Built: `eventBody`, `kept` and
+Status: **Decided by the development agent on 2026-12-24** — it stands until the owner objects. Built: `eventBody`, `kept` and
 `onlyRead` of [model.go](../../internal/agent/model.go). Tests: `TestR_AGENT_003_AnEventIsReadUpToItsBounds`,
 `TestR_AGENT_003_ATurnNamesTheBoundItsEndpointCrossed`, `TestR_AGENT_003_OnlyWhatQuaderReadsOfAChunkIsKept` and a case of
 `TestR_AGENT_001_R_UI_288_TheEndpointTestShowsItsStages`.
@@ -2199,7 +2198,7 @@ bounded for the turn, and none of the numbers cuts a real answer. What remains i
 
 ### Q-AGENT-76 · An error of the model endpoint reaches a user as its status, or its type and code
 
-Status: **Decided by the development agent on 2026-12-24** (SR-176) — it stands until the owner objects. Built: `endpointDoer.Do` and
+Status: **Decided by the development agent on 2026-12-24** — it stands until the owner objects. Built: `endpointDoer.Do` and
 `streamedErrorIn` of [model.go](../../internal/agent/model.go), `callError` of [loop.go](../../internal/agent/loop.go), `shown` of
 [endpointcheck.go](../../internal/agent/endpointcheck.go). Tests: `TestR_AGENT_003_AnErrorAnswerNamesItsStatus`,
 `TestR_AGENT_003_AnEmptyErrorMemberIsNoError`, `TestR_AGENT_007_AStreamedErrorShowsItsTypeAndCodeOnly`.
@@ -2221,7 +2220,7 @@ part the status plays for an error answer.
 
 ### Q-AGENT-77 · Quader reads the models list itself, as a stream, up to 8 MiB
 
-Status: **Decided by the development agent on 2026-12-24** (SR-176) — it stands until the owner objects. Built: `readModels` and `listed`
+Status: **Decided by the development agent on 2026-12-24** — it stands until the owner objects. Built: `readModels` and `listed`
 of [endpointcheck.go](../../internal/agent/endpointcheck.go). Tests: `TestR_AGENT_001_TheEndpointTestReadsAModelsListOfAnyLength`,
 `TestR_AGENT_001_TheModelsListGetsTheKeyOnTheEndpointsOriginOnly`.
 
@@ -2308,7 +2307,7 @@ charged to the memory guard: [H-5047](../security/agent.md#h-5047--what-a-turn-h
 
 ### Q-AGENT-18430 · The browser sends the part of a long conversation that one turn takes
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-AGENTREPLYSIZE-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects.
 
 Context: a turn takes 1 MiB and 500 messages (R-AGENT-002). The browser keeps the conversation, and the conversation only grows.

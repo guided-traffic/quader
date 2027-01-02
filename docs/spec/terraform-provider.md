@@ -1316,7 +1316,7 @@ and the marker included. The first `412`, to a request sent once, is never read 
 
 ### Q-TFP-17370 · The entry a mapping writes into its policy is no change of the policy's plan
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-MAPPINGPOLICYPLAN-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects.
 
 Context: a mapping's save adds `ci:<issuer>/<project>/<mapping>` with `read` to each policy of its `grants.policies` (R-CI-013), and an
@@ -1339,7 +1339,7 @@ Tests: `TestR_TFP_009_AMappingsEntryIsTheMappings`, `TestR_TFP_009_AMappingAndIt
 
 ### Q-TFP-27900 · `0` is the null of a limit whose default is a number
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-TFNOPACE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until the
 owner objects.
 
 Context: left out, `remote.limits.max_artifact_bytes` and `max_upstream_requests_per_minute` take the format's or the preset's number; the
@@ -1359,7 +1359,7 @@ API's `null` means the system's bound and no limit. Terraform cannot tell a `nul
 
 ### Q-TFP-30630 · The check for newer versions is a resource with its switch alone
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-TFRELEASECHECK-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects.
 
 Context: `GET /api/v1/system/release-check` answers the switch and, beside it, what the last check found (R-OPS-1080). The installation has

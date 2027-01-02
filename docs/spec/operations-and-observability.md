@@ -8686,7 +8686,7 @@ bound rises to 16 KiB, which holds that with room and still bounds what one requ
 
 ### Q-OPS-480 · A grant's signature is redacted by a fixed rule
 
-Status: **Decided by the development agent** on 2026-12-10, building package TF-2; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-10; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8699,7 +8699,7 @@ spec:** rule 3 of R-OPS-013; [endpoints.md](endpoints.md) R-EP-021. Code: the pa
 
 ### Q-OPS-481 · The registry of log components is every name the code logs under
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-13; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14; it stands until the owner objects.
 
 R-OPS-012 refuses an unknown component and listed sixteen names "at least". Six of them (`api`, `config`, `db`, `gc`, `npm`, `nuget`)
 no code logged under, while the code used about a hundred others that no list held. A replica knew only the components it had built a
@@ -8717,7 +8717,7 @@ whichever replica answers. **Applied in the spec:** R-OPS-012. Code: [components
 
 ### Q-OPS-482 · The override travels in the area `cache`, and its expiry is the database's time
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-13; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14; it stands until the owner objects.
 
 R-OPS-012 named a change area `system_state` that is not registered (Q-OPS-207 put the banner and the maintenance mode in `cache`), and
 left open whose clock sets `expiresAt` and how a replica catches a change it missed.
@@ -8736,7 +8736,7 @@ minute. **Applied in the spec:** R-OPS-012 (propagation), the area table of [arc
 
 ### Q-OPS-483 · A flush entry carries an ID, and a resynchronised area `cache` flushes every cache
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-14; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14; it stands until the owner objects.
 
 R-OPS-047 writes a flush entry to the area `cache`. A replica applies every change of an area up to three times (its own commit, the
 Valkey message, the poll), and a poll that resynchronises an area skips what lies in the gap.
@@ -8752,7 +8752,7 @@ owns the other kinds of the area. **Applied in the spec:** R-OPS-047 (Built). Co
 
 ### Q-OPS-484 · The negative part is one statement and one reload, not a change per repository
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-14; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14; it stands until the owner objects.
 
 R-OPS-047 inserts one invalidation of scope `negative` for every remote repository in one transaction. The payload of
 `cache_invalidation` carries one row ([Q-OPS-154](#q-ops-154--the-change-payload-of-cache_invalidation-carries-the-whole-row)).
@@ -8786,7 +8786,7 @@ reaches files already stored.
 
 ### Q-OPS-485 · One alert warns of a client certificate 14 days before its end and after it
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-26; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14; it stands until the owner objects.
 
 `quader_client_certificate_expiry_timestamp_seconds{name}` is exported by every replica with the snapshot of the client certificates
 (R-REPO-034); the manual gave a PromQL line and the chart shipped no rule. A TLS certificate has two alerts, a warning and a critical
@@ -8805,7 +8805,7 @@ the rule tests of [rules_test.yaml](../../deploy/helm/quader/tests/rules_test.ya
 
 ### Q-OPS-489 · A bundle redacts a value by what it is, besides the name of its field
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-16; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14; it stands until the owner objects.
 
 A bundle leaves the installation by hand. R-OPS-013 scrubs records by the names of their keys and the shapes Quader knows (its tokens,
 `Authorization` values, user information, signed queries, the CI providers' tokens); a bundle also holds free text no logger wrote
@@ -8822,7 +8822,7 @@ A bundle leaves the installation by hand. R-OPS-013 scrubs records by the names 
 
 ### Q-OPS-490 · The configuration export is listed as absent until configuration as code exists
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-16; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14; it stands until the owner objects.
 
 R-OPS-027's cluster part holds "a configuration export without secrets (R-OPS-032)"; R-OPS-029 to R-OPS-032 are not built.
 
@@ -8836,7 +8836,7 @@ R-OPS-027's cluster part holds "a configuration export without secrets (R-OPS-03
 
 ### Q-OPS-491 · One stored deadline, and the last part turns the bundle ready
 
-Status: **Decided by the development agent** on 2026-12-14, building package RS-16; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14; it stands until the owner objects.
 
 R-OPS-027 turns a bundle `ready` when every part exists and `partial` after `support.collect_timeout`; the replicas and a job that a
 drain hands to another worker must agree on that time.
@@ -8854,7 +8854,7 @@ once (neither transaction saw the other's part); it releases itself at a drain; 
 
 ### Q-OPS-492 · A readiness check's own request that passes is logged at debug
 
-Status: **Decided by the development agent** on 2026-12-14, building package SW-12; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14; it stands until the owner objects.
 
 The object store's readiness check sends a `HEAD` on every connection's sentinel key about 27 times a minute per replica, a `404` by
 design. Logged at `info` like every upstream request, it was 70 % of a worker's log on the owner's installation (708 of 1,012 lines in
@@ -8873,7 +8873,7 @@ nothing the readiness endpoint does not. **Applied in the spec:** R-OPS-011. Cod
 
 ### Q-OPS-493 · A Bastion's client listener logs a broken TLS handshake at DEBUG, without the address
 
-Status: **Decided by the development agent** on 2026-12-14, building package SW-5; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14; it stands until the owner objects.
 
 Go's server writes `http: TLS handshake error from <address>: <reason>` for every handshake a client breaks off. An internet-facing
 Bastion met 18 in 26 minutes on two replicas (scanners, a load balancer's probes), each a `WARN` with an address no request line names.
@@ -8891,7 +8891,7 @@ No metric counts them but the refused client certificates (`quader_tls_client_ce
 
 ### Q-OPS-494 · A bundle drops every profiling label at the writer
 
-Status: **Decided by the development agent** on 2026-12-15, building package LO-1; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-15; it stands until the owner objects.
 
 A profiling label is a key and a value that code attaches to a goroutine (`runtime/pprof.Do` and its kin); the runtime copies it into
 every CPU sample of the goroutine and, since Go 1.27, into the goroutine's header in a dump (`goroutine 7 [select] {repository: acme}:`).
@@ -8913,7 +8913,7 @@ R-OPS-027. Code: [profile_labels.go](../../internal/support/profile_labels.go), 
 
 ### Q-OPS-495 · Read-only maintenance without cache filling cuts the fetches already running
 
-Status: **Decided by the development agent** on 2026-12-15 (package LO-81); it stands until the owner objects. Built: `Switch.Hold`
+Status: **Decided by the development agent** on 2026-12-15; it stands until the owner objects. Built: `Switch.Hold`
 of [offline.go](../../internal/proxy/offline/offline.go), `MaintenanceFollower` of
 [maintenance_follower.go](../../internal/sysstate/maintenance_follower.go), started in `wireInfra` of
 [wire_keys.go](../../internal/app/wire_keys.go). Tests: `TestR_OPS_024_AHoldEndsTheEpochAsTheSwitchDoes`,
@@ -8955,7 +8955,7 @@ download should name one ID an administrator searches the logs by (R-UI-299); th
 
 ### Q-OPS-501 · A job's run is a child of its enqueue's span, not a link
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: R-OPS-018 said a job's span links to the trace that enqueued it; Q-OPS-500 chose a run that continues the enqueue's trace. No
@@ -8972,7 +8972,7 @@ the download queue names `trace` and `job` (R-CUR-035). **Applied in the spec:**
 
 ### Q-OPS-502 · A run's lines without its context carry its trace through the run's logger
 
-Status: **Decided by the development agent on 2026-12-21** (package DL-WHY-2) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the log handler adds `trace_id` from a line's context (`InfoContext`); many lines of a job's run are written without one
@@ -8988,7 +8988,7 @@ Context: the log handler adds `trace_id` from a line's context (`InfoContext`); 
 
 ### Q-OPS-503 · A replica's speed is counted once for all its downloads and published with them
 
-Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 Context: the owner wants the aggregated download speed per worker in the admin area. A running download's speed is measured already, over
@@ -9006,7 +9006,7 @@ indexes a run reads; the figure's tooltip says so. **Applied in the spec:** R-OP
 
 ### Q-OPS-504 · What waits is the jobs whose time has come, and the load is one read of PostgreSQL
 
-Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 | Option | For | Against |
@@ -9019,7 +9019,7 @@ worker works, and the replicas every 15 s. **Applied in the spec:** R-OPS-003.
 
 ### Q-OPS-507 · The slots in force and the busy ones are gauges per queue, and a replica's bytes are the counter there is
 
-Status: **Decided by the development agent on 2026-12-21** (package WORKER-SLOTS) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects.
 
 | Option | For | Against |
@@ -9031,7 +9031,7 @@ owner objects.
 
 ### Q-OPS-550 · The request log and the log copy of the audit trail follow no level
 
-Status: **Decided by the development agent** on 2026-12-24 (finding SR-157) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects.
 
 Both are written at `INFO`, so `log.level: warn`, a component's level or an override of `http` silenced them, while R-OPS-010 and R-OPS-015
@@ -9048,7 +9048,7 @@ probe is `DEBUG` and a refused address `WARN` on purpose. **Applied in the spec:
 
 ### Q-OPS-551 · The scrubber reads the decoded strings of a stored record, and nothing decides before it
 
-Status: **Decided by the development agent** on 2026-12-24 (finding SR-290) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the owner
 objects.
 
 `ScrubJSON` ran the scrubber only on a document whose bytes held one of a list of substrings. The list lacked `&` and `;`, behind which the
@@ -9064,7 +9064,7 @@ scrubber redacts a query parameter, and a JSON escape (`&` is `\u0026` as Go wri
 
 ### Q-OPS-600 · The host of an origin is a DNS name or an IP address
 
-Status: **Decided by the development agent on 2026-12-24** (package SRI-SHELLTEXT-1, SR-319) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands
 until the owner objects. Built: `checkOrigin` of [server.go](../../internal/config/server.go).
 
 Context: Go's URL parser accepts a quote, `$`, `(`, `)` and `;` in a host, and only an endpoint that checks its hosts asked for a DNS name.
@@ -9084,7 +9084,7 @@ reported once.
 
 ### Q-OPS-1230 · A failed stage shows a handed-back address without the values of its query
 
-Status: **Decided by the development agent on 2026-12-25** (package SRL-CONNTEST-1, SR-129) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. Built: `exchangeOf`, `headerValue` and `sentence` of [conntest.go](../../internal/outbound/conntest.go).
 
 Context: the last exchange of a failed connection test (R-UI-288) showed a redirect's `Location` as it was sent, and the redirect's body and
@@ -9106,7 +9106,7 @@ scrubber would take a challenge's scheme and first parameter for a bearer token,
 
 ### Q-OPS-2260 · Quader reads the newest released version from its public chart repository once a day
 
-Status: **Decided by the owner on 2026-12-25** (package FEAT-VERSION-1): (a), on by default, with a switch. Built:
+Status: **Decided by the owner on 2026-12-25**: (a), on by default, with a switch. Built:
 [releasecheck](../../internal/releasecheck), [releasecheck.go](../../internal/sysstate/releasecheck.go) of `sysstate`,
 [wire_release_check.go](../../internal/app/wire_release_check.go).
 
@@ -9128,7 +9128,7 @@ administrator. The result is the installation's, not a replica's, so the replica
 
 ### Q-OPS-5530 · A journal entry is stored as its producer wrote it
 
-Status: **Decided by the development agent on 2026-12-25** (package SRF-JOURNALSCRUBNAME-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. Built: `journalEntry` of [recorder.go](../../internal/audit/recorder.go), `scrubbed` of
 [row.go](../../internal/audit/row.go), `emit` of [replayer.go](../../internal/journal/replay/replayer.go). Tests:
 `TestR_HA_054_AJournalEntryIsStoredAsItsProducerWroteIt`, `TestR_OPS_013_WhatAReplayReportsIsScrubbed`, and on the stack
@@ -9165,7 +9165,7 @@ owner can still choose is (d): the entries in the bucket are readable text, as t
 
 ### Q-OPS-9800 · The upstream log has no switch of its own, the level of the component governs it
 
-Status: **Decided by the development agent on 2026-12-26** (package SRF-LOGUPSTREAM-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. Built: the key is gone from [log.go](../../internal/config/log.go); the component of a record is `componentOf` of
 [roundtripper.go](../../internal/outbound/roundtripper.go). Tests: `TestStrictValidation` (the key is unknown),
 `TestR_OPS_011_TheLevelOfTheComponentGovernsTheUpstreamLog` (unit, milliseconds).
@@ -9182,7 +9182,7 @@ Context: the configuration had `log.upstream.enabled`, and no code read it: `fal
 
 ### Q-OPS-20110 · The reason of a 401 or 403 comes from the error, and one function reports it
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-DENYREASON-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands until
 the owner objects. Built: `errs.WithReason` ([errs.go](../../internal/errs/errs.go)), `errs.WithRefusalObserver` and `ProblemFor`
 ([problem.go](../../internal/errs/problem.go)), `Decision.Err` ([errors.go](../../internal/authz/errors.go)), `recordRefusal`
 ([chain.go](../../internal/httpserver/chain.go)), `denyReasonOf` ([requestinfo.go](../../internal/observability/requestinfo.go)). Tests:
@@ -9210,7 +9210,7 @@ Context: R-OPS-010. The permission decision knows why it refuses, the client is 
 
 ### Q-OPS-21280 · The spool's used bytes say what holds them, and the log names who
 
-Status: **Decided by the development agent on 2026-12-31** (package SRF-SPOOLWHO-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2026-12-31** — selected from the options below; it stands
 until the owner objects. **Built:** [spool_held.go](../../internal/blob/spool_held.go),
 [metrics.go](../../internal/blob/metrics.go) (`SpoolMetrics`), [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl). **Tests:**
 `TestSpoolGauges`, `TestR_STOR_004_TheWarningOfAFullSpoolSaysWhatFillsIt` (unit, `internal/blob`),
@@ -9236,7 +9236,7 @@ is `anonymous`, a caller known by its certificate `certificate`. Nothing is said
 
 ### Q-OPS-34420 · A name in an audit event passes the token rules alone
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-AUDITCOLUMNS-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `clipText`, `clipName`, `repositoryName` and `projectKey` of
 [row.go](../../internal/audit/row.go), `ScrubTokens` of [redact.go](../../internal/observability/redact.go). **Test:**
 `TestR_OPS_013_TheColumnsAreScrubbed`, `TestR_OPS_013_ARepositoryKeepsItsNameInTheTrail` (unit, `internal/audit`).
@@ -9257,7 +9257,7 @@ events by them. **Applied in the spec:** R-OPS-013 rule 8.
 
 ### Q-OPS-34430 · The tests hold every event to its schema where it becomes a row
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-AUDITSCHEMATEST-1) — selected from the options below; it stands
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands
 until the owner objects. **Built:** `SetDetailsCheck` of [schema.go](../../internal/audit/schema.go), the `Checker` of
 [audittest](../../internal/audit/audittest/schema.go), set by [testenv](../../test/integration/testenv/auditdetails.go). **Tests:**
 `TestR_OPS_014_DetailsAreHeldToTheirSchema`, `TestR_OPS_014_ADetailsCheckRefusesWhatTheSchemaDoesNotName`,
@@ -9276,7 +9276,7 @@ found; a schema that means to be open says `"additionalProperties": true`. **App
 
 ### Q-OPS-34470 · A long audit event is several whole lines of the log
 
-Status: **Decided by the development agent on 2027-01-01** (package SRF-LOGEVENTLINE-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-01** — selected from the options below; it stands until
 the owner objects. **Built:** [logcopy.go](../../internal/audit/logcopy.go), [logsplit.go](../../internal/audit/logsplit.go),
 `audit.log_line_max_bytes` of [audit.go](../../internal/config/audit.go). **Tests:**
 `TestR_OPS_015_ALongEventIsSeveralWholeLinesOfTheLog`, `TestR_OPS_015_AValueLongerThanALineIsNamedBySizeAndDigest`,
@@ -9299,7 +9299,7 @@ the bytes they take in the line, in the log copy only. **Applied in the spec:** 
 
 ### Q-OPS-12670 · Run now moves the task's waiting job to now
 
-Status: **Decided by the development agent on 2027-01-02** (package SRF-RUNNOWWAITING-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2027-01-02** — selected from the options below; it stands until
 the owner objects. **Built:** `enqueueTask` and `runsAs` of [tasks_api.go](../../internal/api/v1/tasks_api.go), `EnqueueSpec.MoveWaiting`
 of [queue.go](../../internal/jobs/queue.go). **Test:** `TestR_OPS_019_RunNowTakesTheWaitingJob` (integration area `api`).
 
@@ -9317,7 +9317,7 @@ enqueue of an exclusive kind leaves the waiting job as it is. **Applied in the s
 
 ### Q-API-627 · A picture has events of its own for each kind of owner
 
-Status: **Decided by the development agent on 2026-12-23** (package ICON-1) — it stands until the owner objects. Built:
+Status: **Decided by the development agent on 2026-12-23** — it stands until the owner objects. Built:
 [internal/audit](../../internal/audit), `recordSet` and `Remove` of [store.go](../../internal/avatar/store.go).
 
 | Option | For | Against |

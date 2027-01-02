@@ -515,7 +515,7 @@ Status: **Decided by the development agent — selected from the options below; 
 
 ### Q-IMP-50 · The identity is read from the archive, with the reader of the target
 
-Status: **Decided by the development agent** on 2026-12-24 (findings SR-163 and SR-291) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until
 the owner objects.
 
 Context: a source could list a package the operator named and give the archive of another. npm's import compared the two, NuGet's and
