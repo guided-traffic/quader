@@ -16331,3 +16331,12 @@ Measured on the development machine (`darwin/arm64`) beside other runs, with the
 | Web unit | three cases of `bastion-signs.spec.ts` | below 1 s, most of it axe | fixtures of the fake API | none measurable |
 
 With 25 formats the same: a name comes from the dispatcher, not from a format.
+
+## 1109. What the third value of a forward's origin adds (SRF-BASTIONWATCH-W5, 2027-01-02)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/api/bastionmark`, `internal/app` | one request more in `TestR_BAS_013_ForwardedRequestsAreCountedByClass`, one check more in `TestR_BAS_017_TheBastionsForwardedHeadersCountOnlyForARecognizedBastionRequest` | none measurable | a request without a body | none measurable |
+| Chart, `make chart-test` | one series more in the case of `QuaderBastionCallersPooled` | none measurable | one series | none measurable |
+
+With 25 formats the same: no format is part of it.

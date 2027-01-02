@@ -586,13 +586,13 @@ the alert and the report banner agree (R-VULN-004). It is a duration parsed by q
     summary: Replicas name different Valkey primaries.
     description: At least one replica is bound to a demoted primary (Q-OPS-15, R-ARCH-031), so locks, rate limits and cache signals are split between two servers. The registry in GET /api/v1/system/replicas shows each replica's primary; a restart of the replica that names the old one rebinds it.
 - alert: QuaderBastionCallersPooled
-  expr: sum by (bastion) (increase(quader_bastion_forwarded_requests_total{ {{ $ns }},egress="unlisted" }[15m])) > 0
+  expr: sum by (bastion) (increase(quader_bastion_forwarded_requests_total{ {{ $ns }},egress="none" }[15m])) > 0
   for: 15m
   labels:
     severity: warning
   annotations:
     summary: The callers of the Bastion {{ "{{ $labels.bastion }}" }} count as one address.
-    description: The Bastion connects from an address its registration does not list (R-BAS-017, H-2291), so the main installation does not believe the client address it forwards, so all its callers share one anonymous budget, one failed-credential throttle and one block, and the audit log names the Bastion's address. Open the Bastion's card under Admin area, Bastions; it shows the address of each replica's last contact and adds it with one click.
+    description: "The registration lists no address its Bastion connects from (R-BAS-017, H-2291), so the main installation does not believe the client address it forwards: all its callers share one anonymous budget, one failed-credential throttle and one block, and the audit log names the Bastion's address. Open the Bastion's card under Admin area, Bastions; it shows the address of each replica's last contact and adds it with one click. A Bastion at an address missing from a list raises QuaderBastionSuspicious instead."
 - alert: QuaderBastionCatalogueFailing
   expr: sum by (bastion) (increase(quader_bastion_catalogue_failed_units_total{ {{ $ns }} }[2h])) > 0
   for: 3h

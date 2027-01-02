@@ -64,6 +64,17 @@ type Recognition struct {
 	From netip.Addr
 }
 
+// Egress says where the request came from: [EgressListed], [EgressUnlisted] or, of a registration that lists no network, [EgressNone].
+func (r Recognition) Egress() string {
+	switch {
+	case r.FromEgress:
+		return EgressListed
+	case r.EgressListed:
+		return EgressUnlisted
+	}
+	return EgressNone
+}
+
 // Caller is the address a Bastion's word about one of its callers counts for (R-BAS-017, Q-BAS-430, Q-BAS-432): named, the address
 // the Bastion reports, when the request came from its registration's networks, and the address the request came from otherwise. The
 // check's client address (Caller), the download events' client address (CallerAddress) and the address of an anonymous usage row

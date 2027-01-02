@@ -152,7 +152,7 @@ counts no other), beside the gauges `quader_http_memory_slots` (`Metrics.MemoryS
 The main installation's side of the Bastion adds `quader_bastion_interface_requests_total{bastion,operation,outcome}`, counted by the Recognize
 stage for every request on `/api/v1/bastion/…` (the outcome from the status of the answer: `ok`, `refused`, `error`, `not_implemented`; `invalid_token` and
 `interface_mismatch` from the stage's own refusals), `quader_bastion_forwarded_requests_total{bastion,class,egress}`, counted by the marking
-(`egress` `unlisted` when the Bastion connected from outside its registration's networks, which `QuaderBastionCallersPooled` alerts on), and
+(`egress` `listed` from one of its registration's networks, `unlisted` from outside them, `none` where it lists none, which `QuaderBastionCallersPooled` alerts on), and
 `quader_bastion_forwarded_bytes_total{bastion,class}`, the body bytes the marking stage's writer passes for a recognized forward, its `class` the
 caller's (`anonymous`, `authenticated`, R-BAS-090) and not the marking's: whom the main installation accepted, where the rule `over_limits` of R-BAS-9350 counts a request without a credential by what it carries; `quader_bastion_sign_open{bastion,reason,kind}`, 1 while a sign is open (R-BAS-9350, a gauge source of `bastionmain.Signs` that every replica
 reads from PostgreSQL), `quader_bastion_refused_requests_total{bastion,reason}`, what a

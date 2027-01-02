@@ -15,7 +15,7 @@ A card starts folded: name, host, state, a warning and the actions; "+1" counts 
 | **No contact yet** | No replica has completed a handshake | Read its log and the metrics below |
 | **Contact lost** | No replica heard for five minutes, while not disabled | As for `QuaderBastionMainUnreachable` |
 | "No replica has made contact from a listed address." | It connects from another one | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
-| "Different versions" | The replicas run different releases | Wait for the rollout to end |
+| "Different versions" | The replicas run different releases | Wait for the rollout |
 | "Deployment without contact" | One deployment is silent | Look at it |
 | "Address not listed", "No address listed" | Its callers count as one address | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 | "Ingress below the flood figures" | The edge refuses before the Bastion | Raise `edgeLimit.requestsPerSecond` |
@@ -62,8 +62,8 @@ Every replica serves them on port 8081, the ops listener, for the chart's Servic
 | `quader_bastion_main_token_refused` | `0` | The main installation refuses the token |
 | `quader_bastion_token_remaining_seconds` | positive | Seconds the token has left |
 
-`/metrics` asks for no credential by default; the chart's network policy admits only the `monitoring` namespace. For a bearer token
-as well, name its Secret; the ServiceMonitor then sends it and must stand in the release's namespace:
+`/metrics` asks for no credential by default; the chart's network policy admits only the `monitoring` namespace. For a bearer
+token, name its Secret; the ServiceMonitor then sends it and must stand in the release's namespace:
 
 ```yaml
 config:
@@ -116,7 +116,7 @@ thresholds come from the Bastion's gauges, not from chart values.
 | `QuaderBastionTLSCertificateExpiring` | warning | A certificate it serves or trusts ends within 14 days | Check issuer and mounted Secret; a renewed file loads without a restart |
 | `QuaderBastionTLSCertificateExpired` | critical | It has ended and is still served | Renew it at once |
 | `QuaderBastionReplicasNotReady` | warning | Fewer than 2 replicas available for 5 minutes | A drain can cut clients off: find why |
-| `QuaderBastionCallersPooled` (chart `quader`) | warning | It connects from an unlisted address | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
+| `QuaderBastionCallersPooled` (chart `quader`) | warning | No address of it is listed | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 | `QuaderBastionCatalogueFailing` (chart `quader`) | warning | Packages of its web pages not updated for three hours | The workers log each `unit` with the error |
 | `QuaderBastionForbiddenBehaviour` (chart `quader`) | critical | Its token did what no healthy Bastion does | [What helps](#when-a-bastion-does-what-no-bastion-does) |
 | `QuaderBastionSuspicious` (chart `quader`) | warning | It behaves unusually | [What helps](#it-behaves-unusually) |
@@ -157,9 +157,9 @@ API: `GET /api/v1/bastions/{name}` lists the open signs in `signs`, and
 | `over_limits` | Its replicas together took clearly more than twice a limit of the card: requests without a sign-in in five minutes or an hour, or at the same time | More replicas than `bastion.replicas` says | Set it to the number that runs |
 | | | Several restarts within an hour | Find out why; a Valkey of its own keeps the counts |
 | | | The slots were lowered while long transfers ran | Nothing: it ends with them |
-| `checks_refused` | This installation does not know most credentials it asks about | A token was deleted just now | Nothing |
+| `checks_refused` | This installation does not know most credentials it asks about | A token was just deleted | Nothing |
 | | | None | [Renew its token](#renew-the-token), invalidate the old one |
-| `address` | Calls from an unlisted address, though others are listed | Its network has a new or a second way out | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
+| `address` | Calls from an unlisted address, though others are listed | Its network has a new or second way out | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 | | | You do not know the address | Its token may be in use elsewhere: renew it, invalidate the old one |
 
 Otherwise check that its pods run the release you installed.
@@ -173,14 +173,14 @@ Do not disable it first, that locks out every client: look at **Blocks** and tig
 |---|---|
 | `over_throughput` | Clearly more than twice its maximum throughput was sent to it, broken-off downloads included. Without these, check its release |
 | `names_walked` | Many repositories it does not distribute: a search, or clients of a project taken from it |
-| `credentials_tried` | Many refused credentials: somebody tries them, or clients hold a token that ended |
+| `credentials_tried` | Many refused credentials: somebody tries them, or clients hold an ended token |
 
 ## The traffic between the two sides
 
 | Series | Where | What it says |
 |---|---|---|
 | `quader_bastion_forwarded_bytes_total{bastion, class}` | Main installation | Bytes sent to it, by anonymous or authenticated client |
-| `quader_bastion_forwarded_requests_total{bastion, class, egress}` | Main installation | Its requests by answer, and from a `listed` or `unlisted` address |
+| `quader_bastion_forwarded_requests_total{bastion, class, egress}` | Main installation | Its requests by answer and address: `listed`, `unlisted`, or `none` without a list |
 | `quader_bastion_refused_requests_total{bastion, reason}` | Main installation | Its refused requests. `version`, `disabled`, `switched_off` and `not_served` follow an upgrade, a switch or a replica's role; a few of `method` or `path` an upgrade or a changed host. If those two go on, or at any `credential`, look at who uses its token |
 | `quader_bastion_catalogue_failed_units_total{bastion}` | Main installation | Packages of its web pages not updated |
 | `quader_bastion_catalogue_lists_left_out_total{bastion}` | Main installation | Lists above 16 MiB, left out of them |

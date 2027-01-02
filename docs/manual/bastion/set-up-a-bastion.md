@@ -96,9 +96,10 @@ type: Opaque
 The main installation believes the client address and host a Bastion forwards only from the networks its card lists under
 **Addresses this Bastion connects from**. Then its limits, blocks and audit trail apply to each client.
 
-Without a listed address every client through the Bastion counts as the Bastion: one budget, one block, one address in the audit log.
-After the first contact the card's **Limits** warns with the address each replica came from and offers **Add 198.51.100.21** *(example)*. Check it first: a stolen token would show the same. `QuaderBastionCallersPooled` fires after
-15 minutes of such requests.
+Without one every client counts as the Bastion: one budget, one block, one address in the audit log. After the first contact the card's
+**Limits** warns with each replica's address and offers **Add 198.51.100.21** *(example)*. Check it first: a stolen token would show the
+same. `QuaderBastionCallersPooled` fires after 15 minutes without any listed address. Once addresses are listed, a call from another one
+shows **Behaves unusually** on the card.
 
 Edit the list under **Details**: at most 32 addresses or networks such as `198.51.100.16/28`. A network covering every address is
 refused. Never list the address in `server.trusted_proxies` too: that trusts it for every request. A restore to an earlier point

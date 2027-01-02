@@ -156,7 +156,7 @@ What the Recognize stage decides, in order (Q-BAS-115, Q-BAS-116):
    the networks of the token's registration (`RecognizeOptions.Egress`, the replica's `RegistrationSnapshot`); then
    `RecognizeOptions.Forwarded` (the composition root's `bastionForwarded`) resolves the request again with those networks trusted
    (`Resolver.AlsoTrusting`) and replaces the request information (`httpserver.WithResolved`) and the request log's address. Otherwise
-   nothing is re-derived, the request line gets `bastion_egress: "unlisted"`, and the check (`BastionCheck`) takes the address the request
+   nothing is re-derived, the request line gets `bastion_egress` `unlisted`, or `none` where the registration lists no network (`Recognition.Egress`), and the check (`BastionCheck`) takes the address the request
    came from instead of its `clientAddress` (Q-BAS-432).
 5. **Refusal** (R-BAS-014, Q-BAS-87320), over the request as resolved: a forward is judged by `forwardable.Path` and `forwardable.Refused`
    with the handshake's format table (`RecognizeOptions.Formats`) and the binding of its host (`.Binding`), so it answers `404`, `403

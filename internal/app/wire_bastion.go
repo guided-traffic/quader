@@ -198,7 +198,7 @@ func (a *App) bastionRecognize(ep *httpserver.Endpoint, forwarded func(*http.Req
 // (Recognition.FromEgress), the request is resolved again with those networks trusted as well, so the caller's address the
 // Bastion forwards and the Bastion's host count for this request and no other. A recognized request from any other address,
 // and every request of a registration that lists no network, keeps what stage 5 resolved, and its request line carries
-// bastion_egress "unlisted". egress returns a registration's networks.
+// bastion_egress "unlisted", or "none" where the registration lists no network. egress returns a registration's networks.
 func (a *App) bastionForwarded(rt *endpointRuntime, egress func(string) []netip.Prefix) (func(*http.Request) context.Context, error) {
 	res, err := httpserver.NewResolver(rt.cfg.TrustedProxies, rt.cfg.BaseURL, a.cfg.Server.AdditionalBaseURLs,
 		httpserver.WithForwardedHeader(httpserver.ForwardedHeader(a.cfg.Server.ForwardedHeader)), httpserver.ForEndpoint(rt.ep))
@@ -213,7 +213,7 @@ func (a *App) bastionForwarded(rt *endpointRuntime, egress func(string) []netip.
 		}
 		if !rec.FromEgress {
 			// Not one of the registration's networks: what the request forwards does not count, and the line says so.
-			observability.RequestInfoFrom(ctx).SetField("bastion_egress", "unlisted")
+			observability.RequestInfoFrom(ctx).SetField("bastion_egress", rec.Egress())
 			return ctx
 		}
 		info := res.AlsoTrusting(egress(rec.BastionID)).Resolve(r)

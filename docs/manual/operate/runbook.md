@@ -162,7 +162,7 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
-| `QuaderBastionCallersPooled` | W | An unlisted address: its callers share one budget and block | [List the address](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
+| `QuaderBastionCallersPooled` | W | No address of the Bastion is listed: callers share one budget and block | [List the address](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 | `QuaderBastionCatalogueFailing` | W | Packages on its web pages stay old | [The workers' log](../bastion/run-a-bastion.md#alerts) |
 | `QuaderBastionForbiddenBehaviour` | C | Its token did what no Bastion does; `reason` names it | [What to do](../bastion/run-a-bastion.md#when-a-bastion-does-what-no-bastion-does) |
 | `QuaderBastionSuspicious` | W | A Bastion behaves unusually: `over_limits`, `checks_refused`, `address` | [What to do](../bastion/run-a-bastion.md#it-behaves-unusually) |

@@ -1519,12 +1519,13 @@ tests:
               description: "At least one replica is bound to a demoted primary (Q-OPS-15, R-ARCH-031), so locks, rate limits and cache signals are split between two servers. The registry in GET /api/v1/system/replicas shows each replica's primary; a restart of the replica that names the old one rebinds it."
 
   # --- QuaderBastionCallersPooled (R-BAS-017, H-2291) ---------------------------------------------------------------
-  - name: "QuaderBastionCallersPooled fires per Bastion that forwards from an unlisted address for 15 minutes, and not for a listed one"
+  - name: "QuaderBastionCallersPooled fires per Bastion that forwards for 15 minutes while its registration lists no network, and for no other"
     interval: 1m
     input_series:
-      - {series: "quader_bastion_forwarded_requests_total{namespace=\"default\",pod=\"a1\",bastion=\"partners\",class=\"artifact\",egress=\"unlisted\"}", values: "0+3x60"}
+      - {series: "quader_bastion_forwarded_requests_total{namespace=\"default\",pod=\"a1\",bastion=\"partners\",class=\"artifact\",egress=\"none\"}", values: "0+3x60"}
       - {series: "quader_bastion_forwarded_requests_total{namespace=\"default\",pod=\"a1\",bastion=\"edge\",class=\"artifact\",egress=\"listed\"}", values: "0+9x60"}
-      - {series: "quader_bastion_forwarded_requests_total{namespace=\"other\",pod=\"a1\",bastion=\"elsewhere\",class=\"artifact\",egress=\"unlisted\"}", values: "0+9x60"}
+      - {series: "quader_bastion_forwarded_requests_total{namespace=\"default\",pod=\"a1\",bastion=\"edge\",class=\"artifact\",egress=\"unlisted\"}", values: "0+9x60"}
+      - {series: "quader_bastion_forwarded_requests_total{namespace=\"other\",pod=\"a1\",bastion=\"elsewhere\",class=\"artifact\",egress=\"none\"}", values: "0+9x60"}
     alert_rule_test:
       - {eval_time: 10m, alertname: QuaderBastionCallersPooled, exp_alerts: []}
       - eval_time: 30m
@@ -1533,12 +1534,12 @@ tests:
           - exp_labels: {severity: "warning", bastion: "partners"}
             exp_annotations:
               summary: "The callers of the Bastion partners count as one address."
-              description: "The Bastion connects from an address its registration does not list (R-BAS-017, H-2291), so the main installation does not believe the client address it forwards, so all its callers share one anonymous budget, one failed-credential throttle and one block, and the audit log names the Bastion's address. Open the Bastion's card under Admin area, Bastions; it shows the address of each replica's last contact and adds it with one click."
+              description: "The registration lists no address its Bastion connects from (R-BAS-017, H-2291), so the main installation does not believe the client address it forwards: all its callers share one anonymous budget, one failed-credential throttle and one block, and the audit log names the Bastion's address. Open the Bastion's card under Admin area, Bastions; it shows the address of each replica's last contact and adds it with one click. A Bastion at an address missing from a list raises QuaderBastionSuspicious instead."
 
-  - name: "QuaderBastionCallersPooled stays silent once the address is listed and the unlisted counter stops"
+  - name: "QuaderBastionCallersPooled stays silent once a network is listed and the counter without one stops"
     interval: 1m
     input_series:
-      - {series: "quader_bastion_forwarded_requests_total{namespace=\"default\",pod=\"a1\",bastion=\"partners\",class=\"artifact\",egress=\"unlisted\"}", values: "0+3x10 30x60"}
+      - {series: "quader_bastion_forwarded_requests_total{namespace=\"default\",pod=\"a1\",bastion=\"partners\",class=\"artifact\",egress=\"none\"}", values: "0+3x10 30x60"}
       - {series: "quader_bastion_forwarded_requests_total{namespace=\"default\",pod=\"a1\",bastion=\"partners\",class=\"artifact\",egress=\"listed\"}", values: "_x10 0+3x60"}
     alert_rule_test:
       - {eval_time: 60m, alertname: QuaderBastionCallersPooled, exp_alerts: []}

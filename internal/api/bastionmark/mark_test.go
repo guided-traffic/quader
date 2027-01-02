@@ -274,6 +274,10 @@ func newRig(t *testing.T, fs ...formats.Format) *rig {
 				req = req.WithContext(bastionmain.WithRecognition(req.Context(), bastionmain.Recognition{
 					Bastion: "edge-1", Interface: iface.InterfaceVersion, FromEgress: true,
 				}))
+			case "forward-unlisted": // a forward from outside the networks its registration lists
+				req = req.WithContext(bastionmain.WithRecognition(req.Context(), bastionmain.Recognition{
+					Bastion: "edge-1", Interface: iface.InterfaceVersion, EgressListed: true,
+				}))
 			case "forward-offer": // a forward that offered to take a handover per blob (R-BAS-072)
 				req = req.WithContext(bastionmain.WithRecognition(req.Context(), bastionmain.Recognition{
 					Bastion: "edge-1", Interface: iface.InterfaceVersion, Offer: iface.HandoverOffer{MaxSize: 1 << 20}, Offered: true,
@@ -752,14 +756,18 @@ func TestR_BAS_013_ForwardedRequestsAreCountedByClass(t *testing.T) {
 	r.do("PUT", "/api/mk/web/mk-local/f/x.bin", hRecognize, "forward", hCred, "token") // the backstop's refusal is pass
 	r.do("GET", "/api/mk/web/mk-local/f/x.bin", hCred, "token")                        // an ordinary caller is not counted
 	r.do("GET", "/api/mk/web/mk-local/f/x.bin", hRecognize, "forward-listed", hCred, "token")
+	r.do("GET", "/api/mk/web/mk-local/f/x.bin", hRecognize, "forward-unlisted", hCred, "token")
 	for class, want := range map[string]float64{"artifact": 2, "shared": 1, "pass": 1} {
-		if got := counter(t, r.metrics, class, bastionmain.EgressUnlisted); got != want {
+		if got := counter(t, r.metrics, class, bastionmain.EgressNone); got != want {
 			t.Errorf("%s: %v, want %v", class, got, want)
 		}
 	}
-	// R-BAS-017: a forward from a network the registration lists counts as listed, every other as unlisted.
-	if got := counter(t, r.metrics, "artifact", bastionmain.EgressListed); got != 1 {
-		t.Errorf("artifact from a listed network: %v, want 1", got)
+	// R-BAS-017: where the registration lists networks, a forward from one of them counts as listed, one from elsewhere as unlisted;
+	// where it lists none, as none.
+	for _, egress := range []string{bastionmain.EgressListed, bastionmain.EgressUnlisted} {
+		if got := counter(t, r.metrics, "artifact", egress); got != 1 {
+			t.Errorf("artifact, %s: %v, want 1", egress, got)
+		}
 	}
 }
 

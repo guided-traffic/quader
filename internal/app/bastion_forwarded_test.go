@@ -183,9 +183,12 @@ func TestR_BAS_017_TheBastionsForwardedHeadersCountOnlyForARecognizedBastionRequ
 		}
 	})
 	t.Run("a registration without networks re-derives nothing", func(t *testing.T) {
-		h, _, _ := forwardedChain(t, nil)
+		h, _, lines := forwardedChain(t, nil)
 		if c, _ := through(t, h, egress, caller, forwardedBST); c != egress {
 			t.Errorf("client %s", c)
+		}
+		if !strings.Contains(lines.String(), `"bastion_egress":"none"`) {
+			t.Errorf("the request line does not say that no network is listed: %s", lines.String())
 		}
 	})
 }
