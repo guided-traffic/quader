@@ -16466,3 +16466,16 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Render | `trash-conan` (a second picture), `admin-audit-conan` (three), English and German | about 10 s in each language, and 1 s of the seed between two commits | one binary more in the seed, under 1 KB | none: the render job alone |
 
 With 25 formats the same: two formats name folders by a hash.
+
+## 1121. What the lookup behind an outbound proxy and the name in a sign-out's event add (CLOSE-NOW10, 2027-01-02)
+
+Measured on `darwin/arm64` beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/outbound` | two cases of `TestR_UI_288_TheStagesOfAConnection`: a proxy on loopback, a lookup that waits | 0.2 s | bytes, in process | none measurable |
+| Unit, `internal/auth/session`, `internal/auth/oidc` | one comparison in an existing case each | none | none | none |
+| Integration, `login` | the actor compared in two existing cases, with one sign-in and one sign-out of the local administrator more | 0.1 s | none | the area's shard as much |
+| Web unit | one sentence in an existing case of `grade-words.spec.ts` | none | none | none |
+
+With 25 formats the same: no format is part of the first three, and the sentence is Terraform's.

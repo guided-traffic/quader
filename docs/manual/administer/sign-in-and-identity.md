@@ -1,6 +1,6 @@
 # Sign-in and identities
 
-Connect an OpenID Connect provider, turn its claims into users and groups, keep a local administrator, and manage users, groups and service accounts.
+Connect an OpenID Connect provider, map its claims to users and groups, keep a local administrator, and manage identities.
 
 ![A user's page in the admin area: name and e-mail from the identity provider, External user, its ID and origin, then its sections](../shots/admin-user.light.webp)
 
@@ -46,6 +46,7 @@ auth:
         # default; or client_secret_post, none
         client_auth_method: client_secret_basic
         # default; add the scope that releases the groups claim
+        # (Dex: groups)
         scopes: [openid, profile, email]
         order: 0                    # default: the position of the button
         extra_auth_params: {}       # default
@@ -56,9 +57,14 @@ auth:
         max_id_token_age: 10m       # default; 1m to 24h
         use_user_info: true         # default
         discovery_refresh: 24h      # default
-        rp_initiated_logout: true   # default: end the provider session
+        # default: end the provider session too, where the provider offers
+        # it (Dex: with DEX_SESSIONS_ENABLED and the client's
+        # postLogoutRedirectURIs); else Sign out ends Quader's session only
+        rp_initiated_logout: true
         claims:
-          username: preferred_username  # default; a.b reads a nested claim
+          # default; a.b reads a nested claim. A built-in Dex account sends
+          # it only with preferredUsername in its entry; without: email
+          username: preferred_username
           # default; an address read from another claim is never verified
           email: email
           display_name: name        # default
@@ -75,7 +81,7 @@ auth:
         public_issuer: false
 ```
 
-With the Helm chart, list the provider under `secrets.oidc` with its Kubernetes Secret: the chart mounts it and sets
+With Helm, list the provider under `secrets.oidc` with its Kubernetes Secret: the chart mounts it and sets
 `client_secret_file` ([Configuration](../operate/configuration.md)).
 
 ## Users from claims
@@ -85,7 +91,7 @@ updated at every sign-in. A first sign-in resolves in order:
 
 1. The identity (issuer and subject) is linked: that user.
 2. A pending link of this username and provider completes.
-3. Another user holds the username: `username_taken`, or `pending_link_unverified` (below).
+3. Another user holds the username: `username_taken`, or `pending_link_unverified`.
 4. `jit` on: a new user, joining the auto-join groups.
 5. Otherwise `not_provisioned`.
 
@@ -231,7 +237,8 @@ Sign-ins are recorded (`auth.login.succeeded`, `auth.login.failed`); **Sign-in f
 | `flow_expired`, `browser_mismatch`, `provider_mismatch`, `issuer_mismatch` | The sign-in took over 10 minutes, or its callback is another browser's |
 | `id_token_invalid`, `id_token_expired`, `nonce_mismatch`, `userinfo_mismatch` | Check `allowed_signing_algs`, `clock_skew`, clocks, repeated claims |
 | `username_invalid`, `username_taken`, `not_provisioned` | A missing or reserved username, another user's name, or `jit` off without a pre-provisioned user |
-| `pending_link_unverified` | See [Users from claims](#users-from-claims) |
+| `pending_link_unverified` | [Users from claims](#users-from-claims) |
 | `local_administrator` | The identity is linked to the local administrator: check the database |
 | `email_unverified`, `not_in_allowed_group`, `groups_claim_missing` | `require_verified_email`, `login_requires_groups`, `on_missing_claim: deny` |
-| `idp_error`, `token_exchange_failed`, `userinfo_failed`, `provider_unavailable` | The provider answered an error or nothing |
+| `token_exchange_failed` | Check the client secret; the log has the provider's answer (`invalid_client`) |
+| `idp_error`, `userinfo_failed`, `provider_unavailable` | The provider's error or silence |
