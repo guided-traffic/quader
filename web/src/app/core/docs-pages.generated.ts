@@ -126,12 +126,13 @@ export interface DocPages {
     | 'settings';
   'formats/container-images':
     | 'a-docker-engine-mirror-on-a-bound-host'
-    | 'build-caches-webassembly'
     | 'delete'
     | 'image-references'
+    | 'keep-the-images-own-name-a-mirror'
     | 'kubernetes'
     | 'models'
     | 'not-available'
+    | 'podman'
     | 'push-and-pull'
     | 'settings'
     | 'sign-in';
