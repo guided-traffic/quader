@@ -16787,7 +16787,7 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
-| Unit, `internal/formats/ollama` | `TestR_OLL_018_AModelsPageReadsAtMostEightTexts`, `TestR_OLL_018_TheTextsOfAPageAreChargedToTheMemoryGuard` | below 0.05 s | 200 layers of one byte; five of 256 KiB, made in memory | none measurable |
+| Unit, `internal/formats/ollama` | `TestR_OLL_018_AModelsPageReadsAtMostEightTexts`, `TestR_OLL_018_TheTextsOfAPageAreChargedToTheMemoryGuard` | below 0.1 s | nine models: up to 201 layers of one byte; five of 256 KiB, made in memory | none measurable |
 | Web unit | one case of `package-version.spec.ts` | below 0.2 s | a fixture of the fake API | none measurable |
 | Render | the screen `package-version-ollama-texts` | the time of one screen | an answer changed in the browser | none: a part of the renders a change of the page starts |
 

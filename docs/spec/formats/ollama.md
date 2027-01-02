@@ -814,7 +814,7 @@ R-UI-283).
 
 - The facts are the version's `metadata.modelFacts` (R-UI-287), read from the config blob (at most 64 KiB) when the page is shown, and the
   sections from the text layers (each shown up to 256 KiB, a longer one says so and links its download), through the blob store
-  (Q-OLL-14); nothing of them is stored in a table. The page reads at most eight text layers and 1 MiB of them together, and names the
+  (Q-OLL-14); nothing of them is stored in a table. The page reads at most eight text layers and 1 MiB of them together, the licences last, and names the
   number of the others with a link to the tab **Files** ([Q-OLL-15530](#q-oll-15530--a-models-page-reads-at-most-eight-texts-and-1-mib-of-them)).
 - A cloud model (Q-OLL-66) is a model whose config names a `remote_host`: its metadata member `cloud` names the host and the model there
   (content of the config, as `modelFacts` is), and its size is unknown in every list (`ViewSize.Unknown`), never the config's bytes. A
@@ -2091,13 +2091,13 @@ Context: a manifest may name any number of text layers. A model carries up to fi
 
 | Option | For | Against |
 |---|---|---|
-| (a) The first eight in the manifest's order, 1 MiB together; the others are named by their number (chosen) | A model's page is whole; what a page costs has a bound | A ninth text is read by its download |
+| (a) The first eight in the order of the page's sections, the licences last, 1 MiB together; the others are named by their number (chosen) | A model's page is whole; what a page costs has a bound | A ninth text is read by its download |
 | (b) A count alone | One number | Eight texts of 256 KiB are 2 MiB of a page nobody reads |
 | (c) The texts one by one on request | No bound needed | A route and a control for what no model has |
 
 **Choice:** (a).
 
-- The parameters, which the page decodes into its table, are read first where they stand behind the bound.
+- The parameters, which the page decodes into its table, are read first; so a bound leaves out a licence before any other text.
 - The bytes read, the text made of them and the values of the parameters are charged to the request's memory guard before they are read,
   and stay charged until the request ends, or the step of a job that renders the page. A replica without room answers as for the
   manifest.

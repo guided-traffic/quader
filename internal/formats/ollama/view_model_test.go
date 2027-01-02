@@ -166,12 +166,13 @@ func TestR_OLL_018_ALongTextLayerIsShownInPartAndAListByItsChildren(t *testing.T
 	}
 }
 
-// TestR_OLL_018_AModelsPageReadsAtMostEightTexts: of a model with more texts than the page reads, the first eight in the manifest's order
-// are read and the others are named by their number; the parameters behind the bound are among the eight; texts whose sizes come to more
+// TestR_OLL_018_AModelsPageReadsAtMostEightTexts: of a model with more texts than the page reads, the first eight in the order of the
+// page's sections are read, the licences last, and the others are named by their number; the parameters are among the eight; texts whose sizes come to more
 // than 1 MiB end the read before the eighth; and a model of five texts has all of them and no number. Unit, milliseconds; layers of one
 // byte, and one body of 256 KiB and a few bytes five times.
 func TestR_OLL_018_AModelsPageReadsAtMostEightTexts(t *testing.T) {
 	const license, params = "application/vnd.ollama.image.license", "application/vnd.ollama.image.params"
+	template, system := blob{"application/vnd.ollama.image.template", []byte("t")}, blob{"application/vnd.ollama.image.system", []byte("s")}
 	ones := make([]blob, 200)
 	for i := range ones {
 		ones[i] = blob{license, []byte{byte(i)}}
@@ -191,6 +192,9 @@ func TestR_OLL_018_AModelsPageReadsAtMostEightTexts(t *testing.T) {
 		{"many", ones, ones[:8], 192},
 		{"params-behind", append(slices.Clone(ones), temperature), append([]blob{temperature}, ones[:7]...), 193},
 		{"params-within", append([]blob{ones[0], temperature}, ones[1:]...), append([]blob{temperature}, ones[:7]...), 193},
+		{"system-behind", append(slices.Clone(ones[:8]), system), append([]blob{system}, ones[:7]...), 1},
+		{"all-behind", append(slices.Clone(ones[:8]), system, temperature, template), append([]blob{temperature, template, system}, ones[:5]...), 3},
+		{"long-system-behind", append(slices.Clone(long), system), append([]blob{system}, long[:3]...), 2},
 		{"long", long, long[:4], 1},
 		{"long-params-behind", append(slices.Clone(long), temperature), append([]blob{temperature}, long[:3]...), 2},
 		{"five", append(slices.Clone(ones[:4]), temperature), append([]blob{temperature}, ones[:4]...), nil},
@@ -218,6 +222,17 @@ func TestR_OLL_018_AModelsPageReadsAtMostEightTexts(t *testing.T) {
 			}
 			if _, ok := d.Metadata[memberParams]; ok != slices.ContainsFunc(c.layers, func(b blob) bool { return b.mediaType == params }) {
 				t.Errorf("params = %v, want the model's", d.Metadata[memberParams])
+			}
+			texts, _ := d.Metadata[memberTexts].([]viewText)
+			roles := make([]string, 0, len(texts))
+			for _, x := range texts {
+				roles = append(roles, x.Role)
+			}
+			for _, role := range []string{"template", "system"} {
+				has := func(b blob) bool { return b.mediaType == layerTypePrefix+role }
+				if slices.Contains(roles, role) != slices.ContainsFunc(c.layers, has) {
+					t.Errorf("the page shows the texts %v, want the model's %s among them", roles, role)
+				}
 			}
 		})
 	}

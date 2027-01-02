@@ -26,7 +26,7 @@ import (
 //	children    [{digest, mediaType, runner, format}] of a list
 //	modelFacts  [{key, value, plain}] of the config, the platform's block of a model's facts; the first four plain
 //	texts       [{role, text, size, truncated, path}] of the template, the system prompt and the licences, each up to 256 KiB, of the
-//	            eight text layers and 1 MiB the page reads at most
+//	            eight text layers and 1 MiB the page reads at most, the licences last
 //	moreTexts   the number of text layers beyond them, a fact of the manifest
 //	params      [{key, values}] of the params layer's JSON object, by key
 //	cloud       {host, model} of a cloud model, whose config names the host it runs at (cloud.go, Q-OLL-66)
@@ -55,8 +55,9 @@ const (
 	memberParams     = "params"
 )
 
-// textRoles are the layers the page reads, in the order of its sections: the texts, then params, which the page shows as a table.
-func textRoles() []string { return []string{"template", "system", "license", roleParams} }
+// textRoles are the layers the page reads, in the order of its sections: the licences stand last, after params, which the page shows as a
+// table.
+func textRoles() []string { return []string{"template", "system", roleParams, "license"} }
 
 // roleParams is the layer the page decodes into a table.
 const roleParams = "params"
@@ -244,9 +245,9 @@ type layerTexts struct {
 	more int
 }
 
-// textLayers are the text layers the page reads, each layer once: the first maxTexts in the manifest's order whose sizes, each counted up
-// to maxTextBytes, come to at most maxTextsBytes together. The params layer, which the page decodes, is taken first where it stands
-// behind those bounds. more is the number of the others.
+// textLayers are the text layers the page reads, each layer once: the first maxTexts in the order of the page's sections (textRoles), the
+// licences last, whose sizes, each counted up to maxTextBytes, come to at most maxTextsBytes together. The params layer, which the page
+// decodes, is taken before them. more is the number of the others.
 func textLayers(m *Manifest) (read []Descriptor, more int) {
 	var all []Descriptor
 	seen := map[string]bool{}
@@ -256,12 +257,13 @@ func textLayers(m *Manifest) (read []Descriptor, more int) {
 			all = append(all, l)
 		}
 	}
-	n := textsWithin(all)
-	if at := slices.IndexFunc(all, func(l Descriptor) bool { return roleOf(l.MediaType) == roleParams }); at >= n {
+	section := func(l Descriptor) int { return slices.Index(textRoles(), roleOf(l.MediaType)) }
+	slices.SortStableFunc(all, func(a, b Descriptor) int { return section(a) - section(b) })
+	if at := slices.IndexFunc(all, func(l Descriptor) bool { return roleOf(l.MediaType) == roleParams }); at > 0 {
 		params := all[at]
 		all = slices.Insert(slices.Delete(all, at, at+1), 0, params)
-		n = textsWithin(all)
 	}
+	n := textsWithin(all)
 	return all[:n], len(all) - n
 }
 
@@ -276,7 +278,7 @@ func textsWithin(all []Descriptor) int {
 	return len(all)
 }
 
-// textsOf reads the template, the system prompt, the licences and the params as far as the page's bounds (textLayers), in the order of the
+// textsOf reads the template, the system prompt, the params and the licences as far as the page's bounds (textLayers), in the order of the
 // page's sections. What it reads is charged to the request's memory guard before it is read and stays charged until the request ends: the
 // bytes and the text made of them, and of the params the values they hold.
 func textsOf(ctx context.Context, st Store, v formats.ViewVersion, m *Manifest) (out layerTexts, err error) {
