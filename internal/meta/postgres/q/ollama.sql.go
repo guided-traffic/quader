@@ -233,34 +233,40 @@ func (q *Queries) OllamaLockExistingItems(ctx context.Context, arg OllamaLockExi
 const ollamaManifestTags = `-- name: OllamaManifestTags :many
 WITH asked AS MATERIALIZED (
     SELECT DISTINCT k.repo, pr.id AS repo_id, k.name, k.digest
-      FROM (SELECT unnest($3::text[]) AS repo, unnest($4::text[]) AS name, unnest($5::bytea[]) AS digest) k
+      FROM (SELECT unnest($4::text[]) AS repo, unnest($5::text[]) AS name, unnest($6::bytea[]) AS digest) k
       JOIN project rp ON rp.key = split_part(k.repo, '/', 1)
       JOIN repositories pr ON pr.project_id = rp.id AND pr.key = split_part(k.repo, '/', 2)
      WHERE pr.format = 'ollama'
 ), named AS (
-    SELECT a.repo, a.name, a.digest, substr(i.path, length(a.name) + 8)::text AS tag, i.modified_at AS at
+    SELECT a.repo, a.name, a.digest, c.tag, c.at
       FROM asked a
-      JOIN items i ON i.blob_sha256 = a.digest AND i.repo_id = a.repo_id AND i.parent_path = a.name || '/_tags'
-                  AND i.kind = 'file' AND i.trashed_at IS NULL
-    UNION ALL
-    SELECT a.repo, a.name, a.digest, e.tag::text, e.fetched_at
-      FROM asked a
-      JOIN remote_cache_entries e ON e.repo_id = a.repo_id AND e.tag_name = a.name AND e.blob_sha256 = a.digest
-                                 AND e.tag_name IS NOT NULL AND e.kind = 'metadata' AND e.variant = ''
+     CROSS JOIN LATERAL (
+        SELECT substr(i.path, length(a.name) + 8)::text AS tag, i.modified_at AS at
+          FROM items i
+         WHERE i.blob_sha256 = a.digest AND i.repo_id = a.repo_id AND i.parent_path = a.name || '/_tags'
+           AND i.kind = 'file' AND i.trashed_at IS NULL
+        UNION ALL
+        SELECT e.tag::text, e.fetched_at
+          FROM remote_cache_entries e
+         WHERE e.repo_id = a.repo_id AND e.tag_name = a.name AND e.blob_sha256 = a.digest
+           AND e.tag_name IS NOT NULL AND e.kind = 'metadata' AND e.variant = ''
+         LIMIT $7::int) c
 )
 SELECT t.repo::text AS repo, t.name::text AS name, t.digest::bytea AS digest, t.tag::text AS tag
   FROM (SELECT n.repo, n.name, n.digest, n.tag, n.at, row_number() OVER (PARTITION BY n.repo, n.name, n.digest ORDER BY n.at DESC, n.tag) AS place FROM named n) t
- WHERE t.place <= $1::bigint
+ WHERE t.place > $1::bigint AND t.place <= $1::bigint + $2::bigint
  ORDER BY t.place, t.repo, t.name, t.digest
- LIMIT $2::int
+ LIMIT $3::int
 `
 
 type OllamaManifestTagsParams struct {
+	Skip    int64
 	MaxTags int64
 	MaxRows int32
 	Repos   []string
 	Names   []string
 	Digests [][]byte
+	MaxRead int32
 }
 
 type OllamaManifestTagsRow struct {
@@ -272,15 +278,18 @@ type OllamaManifestTagsRow struct {
 
 // The live tags that name each given manifest (the three arrays name one each by their place: the repository's qualified name, the name and
 // the digest): what a screen names a manifest by (formats/ollama.md R-OLL-005, api-and-ui.md R-UI-283). A local tag by the content of its
-// item, a remote's by its stored tag document. The newest first, at most max_tags per manifest and max_rows in all, the first of each
-// manifest before the second of any. Read by the digests: items_blob and remote_cache_entries_tag_digest.
+// item, a remote's by its stored tag document. Of each manifest at most max_read tags are read, and only these are ordered: the newest
+// first, at most max_tags of a manifest after the first skip and max_rows in all, the first of each manifest before the second of any. Read
+// by the digests (items_blob, remote_cache_entries_tag_digest) or by the name's tags (items_children).
 func (q *Queries) OllamaManifestTags(ctx context.Context, arg OllamaManifestTagsParams) ([]OllamaManifestTagsRow, error) {
 	rows, err := q.db.Query(ctx, ollamaManifestTags,
+		arg.Skip,
 		arg.MaxTags,
 		arg.MaxRows,
 		arg.Repos,
 		arg.Names,
 		arg.Digests,
+		arg.MaxRead,
 	)
 	if err != nil {
 		return nil, err

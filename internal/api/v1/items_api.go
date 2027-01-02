@@ -130,10 +130,10 @@ func (s *Server) GetItem(w http.ResponseWriter, r *http.Request, projectKey, rep
 	}
 	out := itemRep{ItemView: view}
 	if err == nil && it.Kind == items.KindFile {
-		err = s.labelFiles(r.Context(), c, []labelledFile{itemLabel(repoKey, it, it.Path, &out.Label)})
+		s.labelFiles(r.Context(), c, []labelledFile{itemLabel(repoKey, it, it.Path, &out.Label)})
 	}
 	if err == nil {
-		out.PathNames, err = s.pathNames(r.Context(), c, repoKey, it)
+		out.PathNames = s.pathNames(r.Context(), c, repoKey, it)
 	}
 	if err == nil {
 		// A cleanup rule's mark of the file or of its version (storage.md Q-STOR-798, Q-STOR-803).
@@ -296,13 +296,11 @@ func (s *Server) ListChildren(w http.ResponseWriter, r *http.Request, projectKey
 			markShown(c.Cleanup, caller.Subject, repoKey)
 		}
 	}
-	if err == nil {
-		err = s.childrenLabels(r.Context(), caller, repoKey, cq.Path, reps)
-	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
+	s.childrenLabels(r.Context(), caller, repoKey, cq.Path, reps)
 	out := Page[childRep]{Items: reps}
 	if page.Next != "" {
 		c := lq.EncodeCursor([]string{page.Next})

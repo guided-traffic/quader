@@ -16220,3 +16220,14 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Integration, `files` | the copy of a signed image asks for the kept rows | nothing | nothing | nothing |
 
 With 25 formats the same: no test names a format.
+
+## 1101. What the names of a manifest with many tags add (SRF-FILETAGNAMES-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit | a case each in `internal/formats/oci` and `internal/formats/ollama`, steps of the cases of `internal/api/v1` | 0.1 s together | rows in memory | none measurable |
+| Integration | `ocilocal`: a statement in the case of the names | milliseconds | none | none measurable |
+
+With 25 formats the same: only a format that names a manifest by its tags has the case.

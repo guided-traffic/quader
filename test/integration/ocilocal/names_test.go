@@ -54,6 +54,11 @@ func TestR_UI_283_TheFilesBrowserNamesAManifestByTheTagsItsCallerIsListed(t *tes
 			}
 		}
 	}
+	// What a further round reads of a manifest begins behind the first.
+	more, err := e.store.ManifestTags(t.Context(), []rows.ManifestName{{Repo: project + "/" + repoLocal, Name: "app", Digest: single.digest}}, 1, 20, 20)
+	if err != nil || len(more) != 1 || more[0].Tag != "latest" {
+		t.Errorf("the tags after the first: %+v, %v, want latest", more, err)
+	}
 
 	shared := e.manifestOf(repoExam, "app", `{"shared":1}`, manifest, nil, "")
 	e.st.Exec(`INSERT INTO packages (repo_id, name, display_name) VALUES ($1, 'app', 'app')`, e.repoID(repoExam))

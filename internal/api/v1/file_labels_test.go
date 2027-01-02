@@ -51,20 +51,19 @@ func TestR_UI_283_AFolderNamesAFileAtAContentAddress(t *testing.T) {
 		}, nil
 	})}}
 	got := reps()
-	if err := s.childrenLabels(context.Background(), files.Caller{}, all, "gems", got); err != nil || calls != 1 {
-		t.Fatalf("error %v after %d reads, want one read", err, calls)
+	if s.childrenLabels(context.Background(), files.Caller{}, all, "gems", got); calls != 1 {
+		t.Fatalf("%d reads, want one", calls)
 	}
 	for i, want := range []string{"arm64-darwin, Ruby 4.0", "", "", "java", "java"} {
 		if l := derefStr(got[i].Label); l != want {
 			t.Errorf("entry %d has the label %q, want %q", i, l, want)
 		}
 	}
-	if err := (&Server{}).childrenLabels(context.Background(), files.Caller{}, all, "gems", reps()); err != nil {
-		t.Errorf("without a namer: %v", err)
-	}
+	(&Server{}).childrenLabels(context.Background(), files.Caller{}, all, "gems", reps()) // without a namer
 	s.o.FileNames = namerFunc(func([]formats.FileRef) (map[formats.FileRef]string, error) { return nil, errors.New("no database") })
-	if err := s.childrenLabels(context.Background(), files.Caller{}, all, "gems", reps()); err == nil {
-		t.Error("a read that failed is answered as a listing without labels")
+	got = reps()
+	if s.childrenLabels(context.Background(), files.Caller{}, all, "gems", got); !reflect.DeepEqual(got, reps()) {
+		t.Errorf("a read that failed: %+v, want the listing without labels", got)
 	}
 }
 
@@ -94,31 +93,32 @@ func TestR_UI_283_AFolderNamedByAHashCarriesWhatNamesIt(t *testing.T) {
 		}),
 	}}
 	reps := []childRep{{Child: items.Child{Path: "a1", Kind: items.KindFolder}}, {Child: items.Child{Path: "b2", Kind: items.KindFolder}}, {Child: items.Child{Path: "a1", Kind: items.KindFile}}}
-	if err := s.childrenLabels(context.Background(), files.Caller{}, repo, "acme/1.0/_/_", reps); err != nil || asked != 2 ||
+	if s.childrenLabels(context.Background(), files.Caller{}, repo, "acme/1.0/_/_", reps); asked != 2 ||
 		reps[0].RevisedAt == nil || !reps[0].RevisedAt.Equal(at) || reps[1].RevisedAt != nil || reps[2].RevisedAt != nil {
-		t.Fatalf("entries = %+v after asking for %d folders, %v", reps, asked, err)
+		t.Fatalf("entries = %+v after asking for %d folders", reps, asked)
 	}
 
 	want := []pathNameRep{{Path: rev, folderName: folderName{RevisedAt: &at}}, {Path: pkg, Label: &words}}
-	got, err := s.pathNames(context.Background(), files.Caller{}, repo, items.Item{Repository: repo, Path: pkg, Kind: items.KindFolder})
-	if err != nil || !reflect.DeepEqual(got, want) || asked != 7 {
-		t.Errorf("a folder's path = %+v, %v after asking for %d folders", got, err, asked)
+	got := s.pathNames(context.Background(), files.Caller{}, repo, items.Item{Repository: repo, Path: pkg, Kind: items.KindFolder})
+	if !reflect.DeepEqual(got, want) || asked != 7 {
+		t.Errorf("a folder's path = %+v after asking for %d folders", got, asked)
 	}
-	got, err = s.pathNames(context.Background(), files.Caller{}, repo, items.Item{Repository: repo, Path: pkg + "/conan_package.tgz", Kind: items.KindFile})
-	if err != nil || !reflect.DeepEqual(got, want) || asked != 7 {
-		t.Errorf("a file's path = %+v, %v after asking for %d folders", got, err, asked)
+	got = s.pathNames(context.Background(), files.Caller{}, repo, items.Item{Repository: repo, Path: pkg + "/conan_package.tgz", Kind: items.KindFile})
+	if !reflect.DeepEqual(got, want) || asked != 7 {
+		t.Errorf("a file's path = %+v after asking for %d folders", got, asked)
 	}
 	for _, it := range []items.Item{{Repository: repo, Kind: items.KindFolder}, {Repository: repo, Path: "notes.txt", Kind: items.KindFile}, {Repository: repo, Path: "acme/1.0", Kind: items.KindFolder}} {
-		if got, err := s.pathNames(context.Background(), files.Caller{}, repo, it); err != nil || got != nil {
-			t.Errorf("%q = %+v, %v; want no member", it.Path, got, err)
+		if got := s.pathNames(context.Background(), files.Caller{}, repo, it); got != nil {
+			t.Errorf("%q = %+v, want no member", it.Path, got)
 		}
 	}
 	s.o.FolderTimes = timerFunc(func([]items.FolderRef) (map[items.FolderRef]time.Time, error) { return nil, errors.New("no database") })
-	if err := s.childrenLabels(context.Background(), files.Caller{}, repo, "", reps); err == nil {
-		t.Error("a read that failed is answered as a listing without times")
+	reps = []childRep{{Child: items.Child{Path: "a1", Kind: items.KindFolder}}}
+	if s.childrenLabels(context.Background(), files.Caller{}, repo, "acme/1.0/_/_", reps); reps[0].RevisedAt != nil {
+		t.Errorf("a read that failed gives the folder the time %v", reps[0].RevisedAt)
 	}
-	if _, err := s.pathNames(context.Background(), files.Caller{}, repo, items.Item{Repository: repo, Path: rev, Kind: items.KindFolder}); err == nil {
-		t.Error("a read that failed is answered as an item without its folders' names")
+	if got := s.pathNames(context.Background(), files.Caller{}, repo, items.Item{Repository: repo, Path: pkg, Kind: items.KindFolder}); len(got) != 1 || got[0].Path != pkg {
+		t.Errorf("a read of the times that failed: the path %+v, want the package's words alone", got)
 	}
 }
 
@@ -148,8 +148,8 @@ func TestR_UI_283_ACommitsFolderCarriesItsRefsAndTime(t *testing.T) {
 		return []childRep{{Child: items.Child{Path: "c1", Kind: items.KindFolder}}, {Child: items.Child{Path: "c2", Kind: items.KindFolder}}, {Child: items.Child{Path: "c1", Kind: items.KindFile}}}
 	}
 	got := reps()
-	if err := s.childrenLabels(context.Background(), files.Caller{}, repo, "models/acme/tiny", got); err != nil || asked != 2 {
-		t.Fatalf("%v after asking for %d folders", err, asked)
+	if s.childrenLabels(context.Background(), files.Caller{}, repo, "models/acme/tiny", got); asked != 2 {
+		t.Fatalf("asked for %d folders, want 2", asked)
 	}
 	b, err := json.Marshal(got[0])
 	var doc struct {
@@ -162,14 +162,14 @@ func TestR_UI_283_ACommitsFolderCarriesItsRefsAndTime(t *testing.T) {
 	if got[1].folderName != (folderName{}) || got[2].folderName != (folderName{}) {
 		t.Errorf("the entries beside it = %+v", got[1:])
 	}
-	names, err := s.pathNames(context.Background(), files.Caller{}, repo, items.Item{Repository: repo, Path: commit + "/config.json", Kind: items.KindFile})
-	if err != nil || len(names) != 1 || names[0].Path != commit || names[0].Refs == nil || names[0].CommittedAt == nil {
-		t.Errorf("the path of a file below it = %+v, %v", names, err)
+	names := s.pathNames(context.Background(), files.Caller{}, repo, items.Item{Repository: repo, Path: commit + "/config.json", Kind: items.KindFile})
+	if len(names) != 1 || names[0].Path != commit || names[0].Refs == nil || names[0].CommittedAt == nil {
+		t.Errorf("the path of a file below it = %+v", names)
 	}
 	fail = errors.New("no database")
 	got = reps()
-	if err := s.childrenLabels(context.Background(), files.Caller{}, repo, "models/acme/tiny", got); err != nil || got[0].folderName != (folderName{}) {
-		t.Errorf("a read of the names that failed: %+v, %v; want the listing without them", got[0], err)
+	if s.childrenLabels(context.Background(), files.Caller{}, repo, "models/acme/tiny", got); got[0].folderName != (folderName{}) {
+		t.Errorf("a read of the names that failed: %+v, want the listing without them", got[0])
 	}
 }
 

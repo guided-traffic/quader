@@ -183,14 +183,14 @@ func (t *twin) TagTargets(ctx context.Context, _ formats.Tx, _ int64, paths []st
 }
 
 // ManifestTags reads the tag items of the bound host by the manifests they hold.
-func (t *twin) ManifestTags(ctx context.Context, of []rows.ManifestName, perManifest, _ int) ([]rows.ManifestTag, error) {
+func (t *twin) ManifestTags(ctx context.Context, of []rows.ManifestName, skip, perManifest, _ int) ([]rows.ManifestTag, error) {
 	var out []rows.ManifestTag
 	for _, m := range of {
 		tags, err := t.TagsPointingAt(ctx, nil, 0, m.Name, m.Digest)
 		if err != nil {
 			return nil, err
 		}
-		for _, tag := range tags[:min(len(tags), perManifest)] {
+		for _, tag := range tags[min(len(tags), skip):min(len(tags), skip+perManifest)] {
 			out = append(out, rows.ManifestTag{ManifestName: m, Tag: tag})
 		}
 	}

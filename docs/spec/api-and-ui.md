@@ -51402,7 +51402,7 @@ version of its own, which an endpoint's exposure, an examination or a rule may k
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The API says each commit's refs and time and each manifest's tags, and of the tags only those the caller is listed (chosen)** | The words of the package's page; two manifests side by side are told apart; a name tells nothing a listing does not | One statement and one question of the caller's rights for a page with such names |
+| **(a) The API says each commit's refs and time and each manifest's tags, and of the tags only those the caller is listed (chosen)** | The words of the package's page; two manifests side by side are told apart; a name tells nothing a listing does not | A statement and a question of the caller's rights for a page with such names, and further ones only where a manifest has many tags |
 | (b) "Commit", "Manifest of image web/app" from the path alone | Nothing to read | Every row of a folder reads alike |
 | (c) The tags of a manifest for everyone who is listed it | No question of the rights | A label could name a version that is kept from the caller |
 
@@ -51411,14 +51411,15 @@ version of its own, which an endpoint's exposure, an examination or a rule may k
 | Entry | Named by | Example |
 |---|---|---|
 | A commit's folder | its branches and tags, else its date, as on the model's page | `main, v1.0` · `Commit from 03.12.2026 10:00` |
-| A manifest with a tag the caller is listed | those tags, the newest first, at most three | `Manifest of 1.4.0, latest` |
+| A manifest with a tag the caller is listed | those tags, at most three: numbered tags first, then the newest (at most 1,000 tags of a manifest and 4,000 on one page are read) | `Manifest of 1.4.0, latest` |
 | A manifest an index lists for a platform | such a tag of the index, and the platform | `Manifest of 1.4.0, linux/arm64` |
 | Any other manifest | its image | `Manifest of image web/app` |
 | A layer or a config | its image, with its size in the row | `Part of image web/app` |
 
 A tag that is a commit and a signature's tag name nothing. The caller's decision is the listings' own (`Listed` of
 [listed.go](../../internal/files/listed.go)), asked in the repository and on the road the row was read: directly, through a virtual
-repository or in its merged folder. A commit whose version is kept from the caller is not named either, also where its folder is listed. An
+repository or in its merged folder. The files of a version's page and the trash ask the repository itself. A listing is answered without
+a name that cannot be read, and the log says so. A commit whose version is kept from the caller is not named either, also where its folder is listed. An
 Ollama list's child lies among the blobs and is named as a part. Where several rows read alike, the button's accessible name adds the
 row's size. The rows stay in the order of their paths.
 

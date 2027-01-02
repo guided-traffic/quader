@@ -84,9 +84,7 @@ func (s *Server) listTrashOperations(r *http.Request) (Page[gen.TrashOperation],
 	for i, op := range page.Items {
 		labels[i] = labelledFile{repo: op.Repo.Name, path: op.Path, to: &out.Items[i].Label}
 	}
-	if err := s.labelFiles(r.Context(), c, labels); err != nil {
-		return Page[gen.TrashOperation]{}, err
-	}
+	s.labelFiles(r.Context(), c, labels)
 	if n := page.Next; n != nil { // the last deletion read, shown or not; the edge seals it (Q-API-2110)
 		cur := lq.EncodeCursor([]string{strconv.FormatInt(n.TrashedAt.UnixMicro(), 10), n.ID})
 		out.NextCursor = &cur
@@ -206,9 +204,7 @@ func (s *Server) listTrashItems(r *http.Request) (Page[gen.TrashEntry], error) {
 	for i, e := range page.Items {
 		labels[i] = labelledFile{repo: e.Repo, path: e.Path, to: &out.Items[i].Label}
 	}
-	if err := s.labelFiles(r.Context(), c, labels); err != nil {
-		return Page[gen.TrashEntry]{}, err
-	}
+	s.labelFiles(r.Context(), c, labels)
 	if page.Next != 0 { // the last entry read, shown or not; the edge seals it (Q-API-2110)
 		cur := lq.EncodeCursor([]string{strconv.FormatInt(page.Next, 10)})
 		out.NextCursor = &cur

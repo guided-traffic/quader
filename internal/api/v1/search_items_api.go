@@ -473,9 +473,7 @@ func (s *Server) fileHits(ctx context.Context, svc *files.Service, c files.Calle
 	for i, h := range page {
 		labels[i] = labelledFile{repo: sc.topo.Name(h.RepoID), through: h.Addressed, path: h.Path, to: &out[i].Label}
 	}
-	if err := s.labelFiles(ctx, c, labels); err != nil {
-		return nil, err
-	}
+	s.labelFiles(ctx, c, labels)
 	return out, s.hitsMalware(ctx, sc, page, out)
 }
 
@@ -587,5 +585,6 @@ func (s *Server) suggestFiles(ctx context.Context, sr suggestRequest) (*gen.File
 	for i, h := range page.Hits {
 		labels[i] = labelledFile{repo: sc.topo.Name(h.RepoID), through: h.Addressed, path: h.Path, to: &out.Items[i].Label}
 	}
-	return out, s.labelFiles(ctx, caller, labels)
+	s.labelFiles(ctx, caller, labels)
+	return out, nil
 }

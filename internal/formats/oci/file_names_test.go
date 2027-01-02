@@ -2,6 +2,7 @@ package oci
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -97,5 +98,41 @@ func TestR_UI_283_AManifestIsNamedByTheTagsTheCallerIsListed(t *testing.T) {
 	reads := st.calls["ManifestTags"]
 	if got, err := New().FileNames(context.Background(), portsOfTwin{st}, others, without()); err != nil || len(got) != 0 || st.calls["ManifestTags"] != reads {
 		t.Errorf("files without a manifest = %v, %v after %d reads", got, err, st.calls["ManifestTags"]-reads)
+	}
+}
+
+// TestR_UI_283_ATagBehindOnesTheCallerIsNotListedNamesTheManifest: a manifest is named by a tag its caller is listed, its own or an index's,
+// however many tags come before it that are kept from the caller or are commits. Unit, some sixty tags in memory, milliseconds.
+func TestR_UI_283_ATagBehindOnesTheCallerIsNotListedNamesTheManifest(t *testing.T) {
+	const name = "web/app"
+	repo := qname.Repo{Project: "platform", Key: "images"}
+	st := newMemStore()
+	st.putManifest(rows.Manifest{Name: name, Digest: digestN(1)})
+	st.putManifest(rows.Manifest{Name: name, Digest: digestN(2)}, rows.Reference{Target: digestN(3), Kind: rows.KindManifest, Platform: "linux/arm64"})
+	st.putManifest(rows.Manifest{Name: name, Digest: digestN(4)})
+	for i := range 20 {
+		st.putTag(name, fmt.Sprintf("draft-%02d", i), digestN(1))
+		st.putTag(name, fmt.Sprintf("draft-i%02d", i), digestN(2))
+		st.putTag(name, fmt.Sprintf("a%039x", i), digestN(4))
+	}
+	st.putTag(name, "stable", digestN(1))
+	st.putTag(name, "testing", digestN(2))
+	st.putTag(name, "weekly", digestN(4))
+	man := func(n byte) formats.FileRef {
+		return formats.FileRef{Repo: repo, Path: ManifestPath(name, digestText(digestN(n)))}
+	}
+	got, err := New().FileNames(t.Context(), portsOfTwin{st}, []formats.FileRef{man(1), man(2), man(3), man(4)}, func(_ context.Context, of []formats.FileRef) ([]bool, error) {
+		out := make([]bool, len(of))
+		for i, f := range of {
+			out[i] = !strings.Contains(f.Path, "/draft-")
+		}
+		return out, nil
+	})
+	want := map[formats.FileRef]string{man(1): "stable", man(2): "testing", man(3): "testing, linux/arm64", man(4): "weekly"}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("names = %v, %v, want %v", got, err, want)
+	}
+	if n := st.calls["ManifestTags"]; n != 2 {
+		t.Errorf("%d reads, want two", n)
 	}
 }

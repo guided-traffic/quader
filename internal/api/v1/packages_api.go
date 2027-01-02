@@ -770,10 +770,7 @@ func (s *Server) GetPackageVersion(w http.ResponseWriter, r *http.Request, id ge
 	if acc, ok := edge.AccessFrom(ctx); ok {
 		c.Access, c.Subject = acc, acc.Subject
 	}
-	if err := s.labelFiles(ctx, c, labels); err != nil {
-		httpserver.Problem(w, r, err)
-		return
-	}
+	s.labelFiles(ctx, c, labels)
 	if format == "ansible" {
 		// The announcement of the documentation is wiki content: absent for a caller who may not read it (R-ANS-036, R-ANS-037).
 		out.Metadata.Docs = s.docsAnnouncement(r, id, version)

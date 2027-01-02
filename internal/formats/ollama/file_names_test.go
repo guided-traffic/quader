@@ -2,7 +2,9 @@ package ollama
 
 import (
 	"context"
+	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,18 +18,25 @@ type taggedStore struct {
 	Store
 	tags  map[rows.ManifestName][]string
 	reads int
+	rows  int
+	// of are the manifests of the last read.
+	of []rows.ManifestName
 }
 
 func (s *taggedStore) FormatData(formats.ID) any { return Store(s) }
 
-func (s *taggedStore) ManifestTags(_ context.Context, of []rows.ManifestName, _, _ int) ([]rows.ManifestTag, error) {
+func (s *taggedStore) ManifestTags(_ context.Context, of []rows.ManifestName, skip, perManifest, limit int) ([]rows.ManifestTag, error) {
 	s.reads++
+	s.of = slices.Clone(of)
 	var out []rows.ManifestTag
 	for _, m := range of {
-		for _, t := range s.tags[m] {
+		tags := s.tags[m]
+		for _, t := range tags[min(skip, len(tags)):min(skip+perManifest, len(tags))] {
 			out = append(out, rows.ManifestTag{ManifestName: m, Tag: t})
 		}
 	}
+	out = out[:min(limit, len(out))]
+	s.rows += len(out)
 	return out, nil
 }
 
@@ -62,5 +71,47 @@ func TestR_UI_283_AModelsManifestIsNamedByTheTagsTheCallerIsListed(t *testing.T)
 	}
 	if got, err := New().FileNames(context.Background(), st, others, nil); err != nil || len(got) != 0 || st.reads != 2 {
 		t.Errorf("files without a manifest = %v, %v after %d reads, want none more", got, err, st.reads)
+	}
+}
+
+// TestR_UI_283_ATagBehindOnesTheCallerIsNotListedNamesTheModelsManifest: a manifest is named by the tags its caller is listed, however many
+// of its tags come before them: a further read asks for the manifests whose tags were not all read and that have no three names yet, and
+// for no other. What is read for one call is bounded. Unit, a few thousand names in memory, milliseconds.
+func TestR_UI_283_ATagBehindOnesTheCallerIsNotListedNamesTheModelsManifest(t *testing.T) {
+	const name = "acme/llama"
+	repo := qname.Repo{Project: "platform", Key: "models"}
+	m := func(n byte) rows.ManifestName {
+		return rows.ManifestName{Repo: repo.String(), Name: name, Digest: [32]byte{n}}
+	}
+	file := func(n byte) formats.FileRef {
+		return formats.FileRef{Repo: repo, Path: ManifestPath(name, fmt.Sprintf("sha256:%02x%s", n, strings.Repeat("0", 62)))}
+	}
+	numbered := func(prefix string, n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = fmt.Sprintf("%s%d", prefix, i)
+		}
+		return out
+	}
+	shown := func(_ context.Context, of []formats.FileRef) ([]bool, error) {
+		out := make([]bool, len(of))
+		for i, f := range of {
+			out[i] = !strings.Contains(f.Path, "/"+dirTags+"/draft")
+		}
+		return out, nil
+	}
+	st := &taggedStore{tags: map[rows.ManifestName][]string{
+		m(1): append(numbered("draft", 20), "8b"), m(2): append([]string{"7b"}, numbered("draft", 5)...), m(3): numbered("open", 30),
+	}}
+	got, err := New().FileNames(t.Context(), st, []formats.FileRef{file(1), file(2), file(3)}, shown)
+	if want := (map[formats.FileRef]string{file(1): "8b", file(2): "7b", file(3): "open0, open1, open2"}); err != nil || !maps.Equal(got, want) {
+		t.Errorf("names = %v, %v, want %v", got, err, want)
+	}
+	if st.reads != 2 || !slices.Equal(st.of, []rows.ManifestName{m(1)}) {
+		t.Errorf("%d reads, the last of %v; want a second one of the first manifest alone", st.reads, st.of)
+	}
+	st = &taggedStore{tags: map[rows.ManifestName][]string{m(1): append(numbered("draft", maxPageTags), "8b")}}
+	if got, err := New().FileNames(t.Context(), st, []formats.FileRef{file(1)}, shown); err != nil || len(got) != 0 || st.rows != maxPageTags {
+		t.Errorf("past the bound of a call: %v, %v after %d tags", got, err, st.rows)
 	}
 }

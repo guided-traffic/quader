@@ -84,10 +84,11 @@ func (s *Server) shownTo(c files.Caller, roads []road) formats.Shown {
 }
 
 // labelFiles sets the member label of the files of one answer that lists stored files the caller may see: one read for all of them, and
-// none where no name ends in a content address. Without the namer no file carries one.
-func (s *Server) labelFiles(ctx context.Context, c files.Caller, files []labelledFile) error {
+// none where no name ends in a content address. Without the namer no file carries one; names that could not be read are logged and left
+// out: a name is an addition to the answer, which stands without it.
+func (s *Server) labelFiles(ctx context.Context, c files.Caller, files []labelledFile) {
 	if s.o.FileNames == nil || len(files) == 0 {
-		return nil
+		return
 	}
 	refs, roads := make([]formats.FileRef, len(files)), make([]road, len(files))
 	for i, f := range files {
@@ -95,20 +96,20 @@ func (s *Server) labelFiles(ctx context.Context, c files.Caller, files []labelle
 	}
 	names, err := s.o.FileNames.FileNames(ctx, refs, s.shownTo(c, roads))
 	if err != nil {
-		return err
+		httpserver.Logger(ctx).Warn("the names of files at a content address could not be read", "error", err)
+		return
 	}
 	for i, f := range files {
 		if l, ok := names[refs[i]]; ok {
 			*f.to = &l
 		}
 	}
-	return nil
 }
 
 // childrenLabels sets what names the entries of a folder's page whose own names are hashes: the member label of its files and folders, and
 // the members revisedAt, refs and committedAt of its folders. A merged folder's entry is its member's file (R-STOR-017), read through the
 // virtual repository.
-func (s *Server) childrenLabels(ctx context.Context, c files.Caller, repo qname.Repo, folder string, reps []childRep) error {
+func (s *Server) childrenLabels(ctx context.Context, c files.Caller, repo qname.Repo, folder string, reps []childRep) {
 	named := make([]labelledFile, 0, len(reps))
 	var folders []labelledFile
 	var at []int
@@ -122,14 +123,11 @@ func (s *Server) childrenLabels(ctx context.Context, c files.Caller, repo qname.
 			folders, at = append(folders, f), append(at, i)
 		}
 	}
-	names, err := s.folderNames(ctx, c, folders)
-	if err != nil {
-		return err
-	}
+	names := s.folderNames(ctx, c, folders)
 	for n, i := range at {
 		reps[i].RevisedAt, reps[i].Refs, reps[i].CommittedAt = names[n].RevisedAt, names[n].Refs, names[n].CommittedAt
 	}
-	return s.labelFiles(ctx, c, named)
+	s.labelFiles(ctx, c, named)
 }
 
 // folderName is what tells a folder whose name is a hash from those beside it: the time of the revision it holds, or what names the commit
@@ -140,9 +138,9 @@ type folderName struct {
 	CommittedAt *time.Time               `json:"committedAt,omitempty"`
 }
 
-// folderNames reads the names of the folders, by their place. The names of commits that could not be read are logged and left out: a
-// listing never fails for them (version_names_api.go).
-func (s *Server) folderNames(ctx context.Context, c files.Caller, folders []labelledFile) ([]folderName, error) {
+// folderNames reads the names of the folders, by their place. Names that could not be read are logged and left out: a listing never fails for
+// them (version_names_api.go).
+func (s *Server) folderNames(ctx context.Context, c files.Caller, folders []labelledFile) []folderName {
 	out := make([]folderName, len(folders))
 	refs, roads := make([]items.FolderRef, len(folders)), make([]road, len(folders))
 	of := make([]formats.FileRef, len(folders))
@@ -150,12 +148,10 @@ func (s *Server) folderNames(ctx context.Context, c files.Caller, folders []labe
 		refs[i], roads[i] = items.FolderRef{Repo: f.repo, Path: f.path}, road{repo: f.repo, through: f.through}
 		of[i] = formats.FileRef{Repo: f.repo, Path: f.path}
 	}
-	times, err := s.folderTimes(ctx, refs)
-	if err != nil {
-		return nil, err
-	}
+	times := s.folderTimes(ctx, refs)
 	var versions map[formats.FileRef]formats.VersionName
 	if s.o.FolderVersions != nil && len(folders) > 0 {
+		var err error
 		if versions, err = s.o.FolderVersions.FolderVersions(ctx, of, s.shownTo(c, roads)); err != nil {
 			httpserver.Logger(ctx).Warn("the names of the commits' folders could not be read", "error", err)
 			versions = nil
@@ -172,14 +168,19 @@ func (s *Server) folderNames(ctx context.Context, c files.Caller, folders []labe
 			}
 		}
 	}
-	return out, nil
+	return out
 }
 
-func (s *Server) folderTimes(ctx context.Context, folders []items.FolderRef) (map[items.FolderRef]time.Time, error) {
+func (s *Server) folderTimes(ctx context.Context, folders []items.FolderRef) map[items.FolderRef]time.Time {
 	if s.o.FolderTimes == nil || len(folders) == 0 {
-		return nil, nil
+		return nil
 	}
-	return s.o.FolderTimes.FolderTimes(ctx, folders)
+	times, err := s.o.FolderTimes.FolderTimes(ctx, folders)
+	if err != nil {
+		httpserver.Logger(ctx).Warn("the times of the revisions' folders could not be read", "error", err)
+		return nil
+	}
+	return times
 }
 
 // pathNameRep is a folder on an item's path whose own name is a hash, with what a person knows it by.
@@ -192,7 +193,7 @@ type pathNameRep struct {
 // pathNames is the member pathNames of an item read through the repository of that name (its own, or a virtual one): the folders on its
 // path, itself among them where it is one, that have a label, a time or a commit's names; nil where every folder has a name of its own. The
 // caller may read the item, which its folders lead to.
-func (s *Server) pathNames(ctx context.Context, c files.Caller, through qname.Repo, it items.Item) ([]pathNameRep, error) {
+func (s *Server) pathNames(ctx context.Context, c files.Caller, through qname.Repo, it items.Item) []pathNameRep {
 	parts := strings.Split(it.Path, "/")
 	if it.Kind != items.KindFolder {
 		parts = parts[:len(parts)-1]
@@ -203,20 +204,15 @@ func (s *Server) pathNames(ctx context.Context, c files.Caller, through qname.Re
 		reps[i].Path = strings.Join(parts[:i+1], "/")
 		folders[i] = itemLabel(through, it, reps[i].Path, &reps[i].Label)
 	}
-	names, err := s.folderNames(ctx, c, folders)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.labelFiles(ctx, c, folders); err != nil {
-		return nil, err
-	}
+	names := s.folderNames(ctx, c, folders)
+	s.labelFiles(ctx, c, folders)
 	var out []pathNameRep
 	for i, r := range reps {
 		if r.folderName = names[i]; r.Label != nil || r.folderName != (folderName{}) {
 			out = append(out, r)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // itemLabel is the file or the folder at p of an item's repository, on the road the item was read.

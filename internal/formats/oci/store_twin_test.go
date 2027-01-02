@@ -284,7 +284,7 @@ func (t *twin) HeldTags(_ context.Context, _ int64, name string) ([]string, erro
 
 // ManifestTags reads the seeded tags (putTag) and the references of the seeded indexes as the port's statement does; the repository of the
 // answer is the one asked for.
-func (t *twin) ManifestTags(_ context.Context, of []rows.ManifestName, perManifest, _ int) ([]rows.ManifestTag, error) {
+func (t *twin) ManifestTags(_ context.Context, of []rows.ManifestName, skip, perManifest, limit int) ([]rows.ManifestTag, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.calls["ManifestTags"]++
@@ -301,12 +301,15 @@ func (t *twin) ManifestTags(_ context.Context, of []rows.ManifestName, perManife
 				}
 			}
 		}
-		n := 0
+		var of []rows.ManifestTag
 		for tag, d := range t.l().tags[m.Name] {
-			if platform, ok := holders[d]; ok && n < perManifest {
-				out, n = append(out, rows.ManifestTag{ManifestName: m, Tag: tag, Platform: platform}), n+1
+			if platform, ok := holders[d]; ok {
+				of = append(of, rows.ManifestTag{ManifestName: m, Tag: tag, Platform: platform})
 			}
 		}
+		slices.SortFunc(of, func(a, b rows.ManifestTag) int { return strings.Compare(a.Platform+" "+a.Tag, b.Platform+" "+b.Tag) })
+		of = of[min(skip, len(of)):]
+		out = append(out, of[:min(perManifest, len(of))]...)
 	}
-	return out, nil
+	return out[:min(limit, len(out))], nil
 }
