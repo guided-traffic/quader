@@ -1,7 +1,6 @@
 # Coverage
 
-> **As of:** 2026-10-29 · **Stage:** specification, every question decided, no code yet · **Yardstick:**
-> [feature catalog](../features/README.md) · **Design:** [specification](../spec/README.md)
+> **Yardstick:** [feature catalog](../features/README.md) · **Design:** [specification](../spec/README.md)
 
 This page answers two questions: how much of the feature catalog Quader implements, and how much
 of it the specification already designs. The per-feature list, with each feature's status and the
@@ -9,10 +8,9 @@ requirements that cover it, is [checklist.md](checklist.md).
 
 The tables between the `coverage-gen` markers are generated from the catalog and spec headings
 (see [How the numbers are produced](#how-the-numbers-are-produced)). The prose around them is
-written by hand, carries the date above, and has to be re-read whenever the tables are
-regenerated.
+written by hand and has to be re-read whenever the tables are regenerated.
 
-## Headline (2026-10-29)
+## Headline
 
 <!-- coverage-gen:begin headline -->
 | Number | Value | Kind |
@@ -26,25 +24,9 @@ regenerated.
 | Requirements covering no catalog feature | 857 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
 
-**What the owner constraints of 2026-10-28 changed.** The tables were regenerated on 2026-10-29,
-after the spec pages took in the constraints of that day: HA PostgreSQL, HA Valkey with Sentinel
-and S3; a load spread over many replicas with node drains that cause no outage; a configurable
-backup job; and no ReadWriteMany volume ([docs/spec/README.md](../spec/README.md#owner-constraints)).
-Against the previous generation of 2026-10-28:
-
-- spec requirements: 553 on 12 pages, up from 491 on 11; the new page is
-  [backup-and-restore.md](../spec/backup-and-restore.md);
-- requirements covering no catalog feature: 81, up from 54;
-- catalog features listed in a `Covers:` line: 662, up from 658. The four new ones are P2 backup
-  and migration entries (OPS-032, OPS-034, OPS-035 and OPS-039);
-- features covered by an MVP requirement: 55 P1 and 10 P2, up from 48 and 6;
-- unchanged: MVP 359 of 359, P1 286 of 521, implemented 0.
-
-In short: nothing is built yet, every MVP catalog entry is claimed by a requirement, and little
-beyond P1 is designed. All 359 MVP features are covered by at least one requirement. For each of
-them, at least one covering requirement is itself MVP, so the spec does not quietly move MVP work
-to a later release. Covered means claimed in a `Covers:` line, not reviewed against the feature;
-see [Honesty notes](#honesty-notes).
+Every MVP catalog entry is claimed by a requirement, and for each of them at least one covering requirement is itself MVP, so the
+spec does not quietly move MVP work to a later release. Covered means claimed in a `Covers:` line, not reviewed against the
+feature; see [Honesty notes](#honesty-notes).
 
 ### By priority
 
@@ -59,13 +41,10 @@ see [Honesty notes](#honesty-notes).
 | **Total** | 2,208 | 1,076 | 1,132 | 48.7% | 478 |
 <!-- coverage-gen:end priority -->
 
-The column *Covered by an MVP requirement* shows where the spec pulls work forward: 55 P1 features
-and 10 P2 features are covered by at least one MVP requirement (48 and 6 before 2026-10-28). In
-those places the first release does more than the priority rubric asks. The new ones come from the owner constraints of 2026-10-28: the backup job and restore
-(OPS-032, OPS-034, OPS-035, OPS-039), the monitoring integration that alerts on a Valkey outage
-(HA-055), and the repository maintenance operations whose cache invalidation became MVP (API-028,
-API-040, API-041, API-043, API-045, API-050). Every table on this page counts them under their
-catalog priority.
+The column *Covered by an MVP requirement* shows where the spec pulls work forward: in those places the first release does more
+than the priority rubric asks. Examples are the backup job and restore (OPS-032, OPS-034, OPS-035, OPS-039), the monitoring
+integration that alerts on a Valkey outage (HA-055), and the repository maintenance operations whose cache invalidation is MVP
+(API-028, API-040, API-041, API-043, API-045, API-050). Every table on this page counts them under their catalog priority.
 
 ### By catalog page
 
@@ -156,7 +135,7 @@ in the catalog defines it, and the summary here is no substitute:
   Quader tokens;
 - PostgreSQL for metadata, S3-compatible object storage for binaries, high availability, and
   deployment through a Helm chart;
-- since 2026-10-28, by owner constraint: HA PostgreSQL, HA Valkey with Sentinel and S3; `web` and
+- by owner constraint (2026-10-28): HA PostgreSQL, HA Valkey with Sentinel and S3; `web` and
   `worker` replicas that share a load one replica cannot carry, with any request on any replica
   and node drains without an outage; Quader's own backup job with restore into an empty
   installation; and no ReadWriteMany volume;
@@ -167,8 +146,7 @@ repositories, webhooks, retention and cleanup policies, the search API, build me
 configuration as code and further CI OIDC providers. One P1 item ships in the first release
 anyway, because MVP acceptance tests depend on it: the local class of generic repositories
 ([roadmap Q-ROAD-1](roadmap.md#q-road-1--generic-local-repositories-in-m1)). Backup and restore
-used to be the second such item. Since 2026-10-28 they are MVP, together with the platform backup
-layer and the revocation journal
+are MVP, together with the platform backup layer and the revocation journal
 ([roadmap Q-ROAD-2](roadmap.md#q-road-2--backup-and-restore-in-the-beta)).
 
 P2, *Later* and *Out of scope* are defined by the same rubric.
@@ -177,10 +155,9 @@ for them.
 
 ## Readiness by audience
 
-Readiness here means *specified versus open*, not *usable*. Nothing is implemented, so no audience
-can use Quader today. The rows show how far the design gets each audience once it is built. Each
-audience counts the MVP and P1 entries of a fixed list of catalog pages, shown below the first
-table.
+Readiness here means *specified versus open*, not *usable*: what is built is in the evidence record
+([How the numbers are produced](#how-the-numbers-are-produced)). Each audience counts the MVP and P1 entries of a fixed list of
+catalog pages, shown below the first table.
 
 <!-- coverage-gen:begin audiences -->
 | Audience | MVP entries | MVP and P1 entries | Most open entries (MVP and P1) |
@@ -200,7 +177,7 @@ Pages counted per audience:
 Pages counted for no audience (39, 267 MVP and P1 entries): [Distribution and release lifecycle](checklist.md#distribution-and-release-lifecycle-dist), [Security scanning and curation](checklist.md#security-scanning-and-curation-sec), [Content API operation catalog](checklist.md#content-api-operation-catalog-api), [Docker image format](checklist.md#docker-image-format-pkg-docker), [OCI images and artifacts](checklist.md#oci-images-and-artifacts-pkg-oci), [Helm chart format](checklist.md#helm-chart-format-pkg-helm), [Maven package format](checklist.md#maven-package-format-pkg-maven), [PyPI package format](checklist.md#pypi-package-format-pkg-pypi), [Go modules format](checklist.md#go-modules-format-pkg-go), [Generic format](checklist.md#generic-format-pkg-generic), [Ansible collection format](checklist.md#ansible-collection-format-pkg-ansible), [Bazel modules package format](checklist.md#bazel-modules-package-format-pkg-bazel), [Gradle, Ivy, sbt and Eclipse P2 formats](checklist.md#gradle-ivy-sbt-and-eclipse-p2-formats-pkg-jvm), [Beyond the baseline: further formats and capabilities](checklist.md#beyond-the-baseline-further-formats-and-capabilities-beyond); plus 25 pages without MVP or P1 entries.
 <!-- coverage-gen:end audiences -->
 
-What the open entries are, on 2026-10-29:
+What the open entries are:
 
 - **npm-only team.** All MVP entries on its pages are specified. The npm page itself is fully
   specified at MVP and P1. All 48 open entries are P1, and most of them fall into two groups:
@@ -208,15 +185,15 @@ What the open entries are, on 2026-10-29:
     - the global search box;
     - artifact browser search;
     - format-specific metadata search fields, through R-NPM-037.
-  - Build metadata: all 15 P1 entries are open, because the page that will own build records is
-    not written yet. The development agent decided that build records get their own page,
-    `builds.md` with prefix `R-BLD`. The page is written before P1 build work starts, in milestone
+  - Build metadata: all 15 P1 entries are open, because the page that owns build
+    records is not written. By the development agent's decision they get their own page,
+    `builds.md` with prefix `R-BLD`, before P1 build work starts, in milestone
     M9 of the [roadmap](roadmap.md). This one decision answers three questions, each with option
     (a): Q-AUTHZ-8 in [authorization.md](../spec/authorization.md), Q-API-5 in
     [api-and-ui.md](../spec/api-and-ui.md) and Q-STOR-3 in [storage.md](../spec/storage.md).
 
   The remaining 12 open entries fall into three groups:
-  - Eight repository settings that matter only once other formats arrive:
+  - Eight repository settings that only other formats have:
     - Maven-family release and snapshot handling, snapshot naming, the deployment checksum policy
       and descriptor checks (REPO-022, REPO-023, REPO-024, REPO-026, REPO-041, RMT-036);
     - Docker tag resolution (REPO-043);
@@ -226,7 +203,7 @@ What the open entries are, on 2026-10-29:
     - the instance-wide package settings screen (FMT-014), which carries a NuGet
       version-normalization switch.
   - Two project entries: REPO-013 *Project assignment and environments* and REPO-045 *Virtual
-    repositories in projects*. Projects themselves are specified at P1 (R-AUTHZ-026, R-API-047),
+    repositories in projects*. Projects themselves are specified at MVP (R-AUTHZ-026, R-API-047),
     but no requirement lists these two (see the priority note under
     [Honesty notes](#honesty-notes)).
 - **.NET team.** The open entries are the same, because the shared pages are the same. The NuGet
@@ -236,7 +213,7 @@ What the open entries are, on 2026-10-29:
     (HA-076);
   - installing without Kubernetes (HA-077);
   - general settings, the container registry addressing method and reverse-proxy rules
-    (OPS-057, OPS-062, OPS-063);
+    (OPS-057, OPS-062, OPS-063), and signed release artifacts (OPS-076);
   - role and environment operations of the administration API (ADMAPI-019, ADMAPI-066,
     ADMAPI-068). [authorization.md](../spec/authorization.md) and
     [api-and-ui.md](../spec/api-and-ui.md) defer them to P2 together with roles and
@@ -310,7 +287,7 @@ and the report formats are in
 
 - **Every feature counts the same.** RMT-004 *Upstream URL* counts as much as HA-001
   *Active-active cluster of identical nodes*. The two operation catalogs list about one entry per
-  API operation, or per small group of operations, which makes them 280 of the 2,239 entries. The shares therefore measure catalog
+  API operation, or per small group of operations. The shares therefore measure catalog
   breadth, not effort and not value to a user.
 - **Specified means a requirement claims the feature, not that it was reviewed.** The generator
   checks that a `Covers:` ID exists. It does not check that the requirement designs everything the
@@ -331,27 +308,21 @@ and the report formats are in
   behavior that documentation leaves out is missing from it. Entries differ in granularity by
   page: one per operation on the API pages, one per protocol capability on the format pages. If
   the catalog grows, every share on this page moves without any change to Quader. The catalog is
-  also a measure of breadth, not of design quality. The 81 `quader-only` requirements
-  (54 before 2026-10-28) are design work it does not measure at all, for example
-  R-REPO-038 *Egress address rules for remote repositories*, R-STOR-013 *Download integrity
-  verification* and R-HA-057 *Valkey failover, outage and degraded mode*. 27 of the 62
-  requirements that the owner constraints of 2026-10-28 added are of this kind, among them the
-  Valkey client with its degraded mode and each page's rules for its state across replicas and in
-  backups, for example R-NPM-046 and R-NPM-047.
+  also a measure of breadth, not of design quality. The `quader-only` requirements are design work it does not
+  measure at all, for example R-REPO-038 *Egress address rules for remote repositories*, R-STOR-013 *Download integrity
+  verification*, R-HA-057 *Valkey failover, outage and degraded mode*, and each page's rules for its state across replicas and in
+  backups, such as R-NPM-046 and R-NPM-047.
 - **Priorities are Quader's own judgement** and can change. When a priority changes, the MVP
-  share changes with it, even if no design or code changes. The owner constraints of 2026-10-28
-  are such a case: they raised eight requirements from P1 to MVP, among them the platform backup
-  layer, the point-in-time restore and the revocation journal (R-HA-023, R-HA-025, R-HA-054),
-  without any change to the catalog. The catalog is not consistent about projects, roles and
+  share changes with it, even if no design or code changes. The catalog is not consistent about projects, roles and
   environments:
 
   | Concept | On the identity page | Elsewhere in the catalog |
   |---|---|---|
-  | Projects | MVP (IAM-051, IAM-052, IAM-057, UI-003, UI-050, UI-051; raised from P2 and P1 on 2026-11-02, beta phase 5a) | P1: project settings of repositories (REPO-013, REPO-045) |
+  | Projects | MVP (IAM-051, IAM-052, IAM-057, UI-003, UI-050, UI-051; the owner, 2026-11-02) | P1: project settings of repositories (REPO-013, REPO-045) |
   | Roles | P2 (IAM-054 global roles, IAM-055 project roles) | P1: role operations (ADMAPI-019, ADMAPI-066) |
   | Environments | P2 (IAM-063) | P1: environment operations (ADMAPI-068); REPO-013 also assigns environments |
 
-  The spec follows the P1 side for projects (R-AUTHZ-026, raised to MVP and moved into the beta on 2026-11-02 as phase 5a of [the roadmap](roadmap.md#after-the-beta-p1)) and the identity page's P2 for roles and
+  The spec follows the identity page for projects (R-AUTHZ-026, MVP) and the identity page's P2 for roles and
   environments. [authorization.md](../spec/authorization.md) and
   [api-and-ui.md](../spec/api-and-ui.md) defer ADMAPI-019, ADMAPI-066 and ADMAPI-068 to P2, each
   with a reason, and the fixed system roles of R-AUTHZ-010 cover P1. Five of the open P1 entries
@@ -360,44 +331,16 @@ and the report formats are in
     the spec.
   - REPO-013 and REPO-045 are assigned to R-AUTHZ-026 by
     [repositories-and-proxy.md](../spec/repositories-and-proxy.md), but no requirement lists them
-    in its `Covers:` line yet. The roadmap places that addition in M10.
-- **Every design decision is the development agent's until the walkthrough.** The development
+    in its `Covers:` line. The roadmap places that addition in M10.
+- **A design decision of the development agent stands until the owner objects.** The development
   agent decided each question on the spec pages and in the roadmap by selecting one of the
-  documented options. The owner reviews the choices at the
-  [walkthrough](roadmap.md#owner-walkthrough) after the MVP milestones. A choice the owner
-  overturns there can move requirements between priorities, and with them every number on this
-  page, without any change to the catalog.
+  documented options. A choice the owner overturns can move requirements between priorities, and
+  with them every number on this page, without any change to the catalog.
 - **Audiences are approximated at page level.** A page counts in full for an audience even when
   some of its entries belong to another team's work. For example, identity-and-access counts for
   the developer teams although most of it is administration. Some pages count for no audience;
-  the line under the audience table lists them. Among them, the content API is the only page with
-  MVP entries, and all 11 of those are specified. The catalog has no audience tag per feature;
-  adding one would make these rows exact.
-
-## Effort
-
-Not estimated. Nothing calibrates one yet: no requirement is implemented and the repository holds
-no code, so there is no measured cost per requirement or per feature. Multiplying the MVP
-requirement count by an assumed cost per requirement would be a guess presented as a derivation.
-
-A defensible estimate needs two steps:
-
-1. Build a first vertical slice: an npm local, remote and virtual repository behind OIDC login and
-   tokens, on PostgreSQL and S3.
-2. Record agent-hours per implemented requirement, by spec page. Extrapolate to the remaining
-   requirements of each page, and use the observed spread as the range.
-
-The size basis on 2026-10-29, from the tables above:
-
-- 408 MVP, 143 P1 and 2 P2 requirements on 12 spec pages, plus the MVP requirements of the
-  generic local class that M1 adds (roadmap Q-ROAD-1);
-- 222 P1 catalog entries that no requirement covers yet.
-
-The 66 MVP requirements that the owner constraints of 2026-10-28 added or raised (Valkey, the
-role split, statelessness, drains, backup and restore, the revocation journal) are mostly
-cross-cutting. Their cost per requirement is likely to differ from that of a protocol
-requirement, so the first slice should include one of them, for example R-ARCH-033 (request
-collapsing through Valkey), before any extrapolation.
+  the line under the audience table lists them, and every MVP entry on
+  those pages is specified. The catalog has no audience tag per feature; adding one would make these rows exact.
 
 ## Related pages
 

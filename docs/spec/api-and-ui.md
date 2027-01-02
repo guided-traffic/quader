@@ -22417,7 +22417,8 @@ Context: R-UI-054 puts the level "after the name and the description" on the one
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-UI-054 lists the caller's projects first, then the others its level admits, and a filter "Your projects" (`membership=true`). The start route used to send a caller with one project into it.
+Context: R-UI-054 lists the caller's projects first, then the others its level admits, and a filter "Your projects"
+(`membership=true`). The start route sends a caller with one project into it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -32606,7 +32607,7 @@ is on every page.
 
 **Applied in the spec:** R-UI-052 (the tabs, the tab Details, the acceptance criteria), R-UI-193, [remote-curation.md](remote-curation.md)
 R-CUR-018 (the strip ends with **Details**). Code: [repository-tabs.ts](../../web/src/app/features/repositories/content/repository-tabs.ts)
-(the strip of every repository, formerly the remote's), [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts)
+(the strip of every repository), [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts)
 (`hasDetails`, `tabStrip`, the view `details`, the way from an address without details to the content), the route `details` of
 [repositories.routes.ts](../../web/src/app/features/repositories/repositories.routes.ts). Tests:
 [repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts) (the strip of a local and of a
@@ -47731,8 +47732,8 @@ for `helm` (one line in `FORMAT_ICONS`).
 
 R-UI-218 turns on a format whose documentation is regularly present; OCI, Debian and generic files keep their table, so a package of theirs
 does not open on its documentation. What some of them carry stands on the version's page: a Helm chart's README (R-OCI-042), an image's
-description (R-OCI-039), a Debian package's long description. A Debian package's files below `/usr/share/doc` are not shown but for its
-copyright file's licences. Leading with any of it needs the owner's word that it is regularly present.
+description (R-OCI-039), a Debian package's long description, changelog and copyright (R-DEB-039).
+Leading with any of it needs the owner's word that it is regularly present.
 
 ### H-2391 · A screen's first load is measured only where a walk holds it
 
