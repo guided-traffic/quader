@@ -9903,7 +9903,7 @@ would revisit this when a proxy-to-Quader setup needs per-client identities, whi
 
 ### Q-ARCH-10760 · A listener admits client certificates by host patterns on their DNS names
 
-Status: **Decided by the development agent on 2026-12-26** (GAP-39) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner objects.
 Built: `client_dns_names`, `ListenerTLS.verifyConnection` of [client_refused.go](../../internal/httpserver/client_refused.go),
 `hostpattern.Match`. Tests: `TestR_ARCH_035_AListenerAdmitsTheNamesItLists`, `TestR_ARCH_035_WhatNarrowsAClientCA`.
 
@@ -9927,7 +9927,7 @@ path stays a CA and a switch. The development agent would revisit this when a fl
 
 ### Q-ARCH-10761 · A loaded revocation list stays in use until a newer one loads
 
-Status: **Decided by the development agent on 2026-12-26** (GAP-39) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner objects.
 Built: `Spec.CRLFiles` and `parseLists` of [revocation.go](../../internal/tlsfiles/revocation.go), the alert
 `QuaderTLSRevocationListStale`. Tests: `TestR_ARCH_035_ALoadedRevocationListStaysInUse`, `TestR_ARCH_035_WhatAFileOfRevocationListsMayHold`.
 
@@ -9952,7 +9952,7 @@ strict reading; (c) is then the way.
 
 ### Q-ARCH-10762 · A revocation list is asked about every certificate below the CA of the bundle
 
-Status: **Decided by the development agent on 2026-12-26** (GAP-39) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner objects.
 Built: `Revocation.Check` of [revocation.go](../../internal/tlsfiles/revocation.go). Tests:
 `TestR_ARCH_035_WhichCertificatesAListIsAskedAbout`, `TestR_ARCH_035_AListenerRefusesARevokedCertificate`.
 
@@ -9970,7 +9970,7 @@ issuer's name and a signature the issuer's certificate verifies; one that carrie
 
 ### Q-ARCH-10763 · The reason of a refused handshake is read from the server's own line
 
-Status: **Decided by the development agent on 2026-12-26** (GAP-39) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner objects.
 Built: `refusals` and `refusalCounter` of [client_refused.go](../../internal/httpserver/client_refused.go). Tests:
 `TestR_ARCH_035_EveryRefusedClientCertificateIsCounted`, `TestR_ARCH_035_OnlyARefusedClientCertificateIsCounted`.
 
@@ -12695,7 +12695,7 @@ statement in a profile.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: finding F-42. Beside the load of several agents on the shared integration stack, two per-change tests failed on
+Context: Beside the load of several agents on the shared integration stack, two per-change tests failed on
 wall-clock bounds. `TestR_NPM_010_ThousandVersions` took 403 ms against 200 ms on a miss and 41 ms against 10 ms from the cache;
 under 60 busy goroutines on 20 cores (reproduced) a miss took 0.8 to 3.5 s, a hit median 40 to 175 ms and a `304` up to 240 ms (the transfer of the 1.5 MiB body is most of a hit, so a hit came within 1.5 times a miss), while
 the same miss over the idle stack takes 37 to 62 ms. The case "a holder that dies without releasing" of `TestCollapse` served its

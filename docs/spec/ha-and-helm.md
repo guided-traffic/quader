@@ -9946,7 +9946,7 @@ route (the `404` branch then never matches).
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Builds
 option (c) of [Q-HA-99](#q-ha-99--the-uis-hashed-assets-across-an-upgrade).
 
-Context: finding F-58. During a rolling upgrade a page takes its `index.html` from a replica of one release and its scripts,
+Context: During a rolling upgrade a page takes its `index.html` from a replica of one release and its scripts,
 stylesheets and fonts, one request each, from replicas of both. Every one of them is named after its content (R-UI-001), so the
 replicas of the other release answer `404` and the page stays blank. R-HA-020 asks that what a client carries between requests is
 understood by both releases; the names an `index.html` hands the browser are such a thing. A tab opened before the upgrade loads the
@@ -10094,7 +10094,7 @@ without the store.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: finding F-65. In the dispatched nightly run 42211913572 (leg `mirror-long`) `clearNode` ([Q-HA-106](#q-ha-106--the-node-of-the-node-loss-scenario-is-chosen-first-and-cleared-not-searched-for))
+Context: In the dispatched nightly run 42211913572 (leg `mirror-long`) `clearNode` ([Q-HA-106](#q-ha-106--the-node-of-the-node-loss-scenario-is-chosen-first-and-cleared-not-searched-for))
 cordoned the node of the pass's process, which hosted the PostgreSQL primary `quader-db-1` and the CloudNativePG operator, deleted the
 operators' pods, and 14 s after the cordon ran `failover.sh`, which logged `switchover quader-db: quader-db-2 -> quader-db-1` and exited 1
 three minutes later: "switchover did not finish in 3 minutes (primary quader-db-2, ready 2, phase 'Cluster in healthy state')". The
@@ -12432,7 +12432,7 @@ names this case apart.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: finding F-130. `TestUpgrade_R_HA_020_RollingFromThePreviousRelease` started from the newest `vX.Y.Z` tag merged into HEAD.
+Context: `TestUpgrade_R_HA_020_RollingFromThePreviousRelease` started from the newest `vX.Y.Z` tag merged into HEAD.
 Since the rename ([ADR-199](../decisions.md#adr-199--the-product-is-renamed-from-trove-to-quader-with-the-token-prefix-qdr_-and-a-new-mark))
 the tags of the former name stay in git while the chart repository no longer lists their charts and Docker Hub no longer has their
 images (`guidedtraffic/trove:0.16.0` and `guidedtraffic/quader:0.16.0` both answer `404` on 2026-11-18); `v0.56.0` to `v0.62.0`
@@ -12498,7 +12498,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Followed** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): option (c), the next change this decision named, is built, except that
 the binary keeps the role `web` for development and tests.
 
-Context: finding F-130. `TestUpgrade_R_HA_064_AcrossTheCut` installed `v0.16.0`, the last release before the cut into roles, and
+Context: `TestUpgrade_R_HA_064_AcrossTheCut` installed `v0.16.0`, the last release before the cut into roles, and
 ran the three steps of R-HA-064 under the loops (exit criterion E6a.7 of the roadmap). That release was published under the former
 name, which [ADR-199](../decisions.md#adr-199--the-product-is-renamed-from-trove-to-quader-with-the-token-prefix-qdr_-and-a-new-mark)
 left without a migration path; the chart repository no longer lists it, and Docker Hub has neither `guidedtraffic/trove:0.16.0` nor

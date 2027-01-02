@@ -667,8 +667,7 @@ fetched files count together ([Q-STOR-21380](#q-stor-21380--a-callers-share-of-t
 - **The refusal** is Quader's own, never the upstream's, and names both figures and the setting.
 - **Per replica, in memory:** what is protected is one replica's budget, and no count across replicas has to be cleaned up after a crash.
 
-Built 2026-12-06 for uploads (W68-C), 2026-12-27 for fetched files (SRF-ARRIVINGHOLD-1), 2026-12-31 for the parts of staged fills
-(SRF-STAGEDPARTS-1): `reserve`, `charge` and `discharge` of [spool.go](../../internal/blob/spool.go), `HoldPart` and `KeepPart` of
+Built 2026-12-06 for uploads (W68-C), 2026-12-27 for fetched files, 2026-12-31 for the parts of staged fills: `reserve`, `charge` and `discharge` of [spool.go](../../internal/blob/spool.go), `HoldPart` and `KeepPart` of
 [spool_part.go](../../internal/blob/spool_part.go), asked by `inStagedRoom` and `stagedRoom` of [staged_bound.go](../../internal/proxy/staged_bound.go), `Retain` and `Release` of [arrival.go](../../internal/blob/arrival.go) and
 [window.go](../../internal/blob/window.go), `spoolKey` of
 [remote.go](../../internal/formathost/remote.go).
@@ -715,7 +714,7 @@ Acceptance criteria:
 ### R-STOR-114 · A remote's fill is bounded by its artifact limit and the spool, not by the upload limit
 Priority: **P2** · Covers: quader-only
 
-Built (package P-STOR of Hugging Face L1): `Store.Ingest` of
+Built: `Store.Ingest` of
 [store.go](../../internal/blob/store.go) lowers an upload's bound to `storage.upload.max_size` and leaves a fill's (`IngestOptions.Fill`, set by
 `fetcher.spool` of [fetch.go](../../internal/proxy/fetch.go)) to the remote's limit; `Spool.Admits` of [spool.go](../../internal/blob/spool.go)
 refuses a body larger than the whole budget, asked by `Spool.Ingest` and by the engine's `admitBody` before a fill's first byte. Needed by
@@ -750,7 +749,7 @@ Acceptance criteria:
 ### R-STOR-117 · An upload session is bounded by a size of its own
 Priority: **P2** · Covers: quader-only
 
-Built (package OM-P1 of the OCI model artifacts; the declared length at the start and the refusal that names its key by package LF-1):
+Built:
 `StorageUploads.MaxSize` and `Validate` of [storage.go](../../internal/config/storage.go); `bound` and `refusal` of
 [bound.go](../../internal/uploads/bound.go), asked by `Start`, `Append` and `Finalize`, which take the declared lengths and the repository's
 limit from the host ([uploads.go](../../internal/formathost/uploads.go)); the column `declared_size` of `upload_sessions`
@@ -817,7 +816,7 @@ Acceptance criteria:
 ### R-STOR-118 · A fill larger than one part is staged in the object store, not in the spool
 Priority: **P2** · Covers: quader-only
 
-Built (package OM-P2 of the OCI model artifacts): `StageFill` and `Fill` of [fill.go](../../internal/uploads/fill.go) on the session code of
+Built: `StageFill` and `Fill` of [fill.go](../../internal/uploads/fill.go) on the session code of
 R-STOR-011; `stages`, `ingest` and `commitStaged` of [staged.go](../../internal/proxy/staged.go), asked by `admitBody` of
 [fetch.go](../../internal/proxy/fetch.go) and `artifactBody` of [artifact.go](../../internal/proxy/artifact.go); the column `origin` of
 `upload_sessions` ([00239](../../internal/meta/postgres/migrations/00239_upload_sessions_origin.sql)). The bound (package LF-2 of the
@@ -5014,17 +5013,17 @@ summarized by [R-STOR-048](#r-stor-048--client-side-encryption-of-stored-content
 | 14 Stages | Several connections, reconciliation and scrub first; encryption second; signed links beside stage 1 | this section, R-STOR-062 |
 
 **Status.** Built, in the packages of [docs/developer/blob-store.md](../developer/blob-store.md#several-connections-the-build-plan).
-Built (package A): the configuration and its validation (R-STOR-050); the records, the fixed properties, the marker and `forget-connection`
+Built: the configuration and its validation (R-STOR-050); the records, the fixed properties, the marker and `forget-connection`
 (R-STOR-051); the copies and the derived content state (R-STOR-052); the commit over the connections with its copy and queue rows
 (R-STOR-053); the reads over the copies (R-STOR-055); the start check and the conformance check per connection with the capabilities
 (R-STOR-035); the breaker, the metrics with `connection`, the readiness and the registry's object-store view (R-STOR-060); the seams of
-R-STOR-062. Built (package B): sessions on their connection (R-STOR-054), collection per copy with the release (R-STOR-057) and the
-orphan sweep per connection with the adoption (R-STOR-026), with the decisions Q-STOR-260 to Q-STOR-264. Built (package C): the
+R-STOR-062. Built: sessions on their connection (R-STOR-054), collection per copy with the release (R-STOR-057) and the
+orphan sweep per connection with the adoption (R-STOR-026), with the decisions Q-STOR-260 to Q-STOR-264. Built: the
 reconciliation with its queue, its pass, the server-side and the streamed copies, the drain, the retirement, the journal pass and its
-metrics (R-STOR-056). Built (package D): the scrub with its repair, the gauge of the overdue copies, the audit event of a detection, the
-list of damaged blobs and the recheck (R-STOR-027), the operator check and `restore-versions` per connection (R-STOR-058). Built (package
-E): the chart's list ([ha-and-helm.md](ha-and-helm.md) R-HA-072), the backup and restore per connection
-([backup-and-restore.md](backup-and-restore.md) R-BAK-030) and the journal per connection (R-STOR-059). Built (package F): the connections in
+metrics (R-STOR-056). Built: the scrub with its repair, the gauge of the overdue copies, the audit event of a detection, the
+list of damaged blobs and the recheck (R-STOR-027), the operator check and `restore-versions` per connection (R-STOR-058). Built:
+the chart's list ([ha-and-helm.md](ha-and-helm.md) R-HA-072), the backup and restore per connection
+([backup-and-restore.md](backup-and-restore.md) R-BAK-030) and the journal per connection (R-STOR-059). Built: the connections in
 the API and the system information (R-STOR-061), the storage summary with its figures per connection, its task and its gauges (R-STOR-028),
 the tab **Storage** of System status and the dashboard's lines ([api-and-ui.md](api-and-ui.md) R-UI-196, R-UI-197), with the decisions
 Q-STOR-370 to Q-STOR-372. One connection behaves as before this section, except that the orphan sweep now walks its `sha256/` too.
@@ -16425,7 +16424,7 @@ and a lost worker's.
 
 ### Q-STOR-870 · The upgrade removes a file at a path over the bound, and the children indexes hold the name
 
-Status: **Decided by the development agent** on 2026-12-24 (SRF-LONGPATH-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-24 — selected from the options below; it stands until the
 owner objects. Built: migration [00364_path_bound](../../internal/meta/postgres/migrations/00364_path_bound.sql).
 
 Context: the bound of a path is 2,048 bytes ([Q-GENERIC-53](formats/generic.md#q-generic-53--a-path-has-at-most-2048-bytes-and-every-key-holds-it)).
@@ -16550,7 +16549,7 @@ Context: the statistics of a file named its last downloader to every reader, on 
 
 ### Q-STOR-1420 · A principal holds a bounded number of live sessions across every repository
 
-Status: **Decided by the development agent on 2026-12-25** (SR-103 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** — selected from the
 options below; it stands until the owner objects. Code: `principalSessions` and `admitStart` of
 [service.go](../../internal/uploads/service.go), `UploadStagedBytes` and `UploadInsertSession` of
 [uploads.sql](../../internal/meta/postgres/queries/uploads.sql). Tests: `TestR_STOR_011_TheSessionsOfAPrincipalAreBoundedAcrossRepositories`,
@@ -16745,7 +16744,7 @@ statements insert with `ON CONFLICT DO NOTHING`: the second value of such a pair
 
 ### Q-STOR-2210 · A remote marks a file an upload would refuse, and no copy takes it
 
-Status: **Decided by the development agent on 2026-12-25** (SR-114 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** — selected from the
 options below; it stands until the owner objects.
 
 **Built:** `formats.PropertyUnread` and `untrusted.UnreadCode`; the marks of PyPI
@@ -16853,7 +16852,7 @@ R-APK-015, R-RPM-016, R-CARGO-015, R-COMPOSER-016.
 
 ### Q-STOR-9110 · A post-restore switches the links off unless it found every copy
 
-Status: **Decided by the development agent on 2026-12-26** (GAP-12) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner objects.
 
 **Built:** `Store.SwitchOff` of [downloadlinks/store.go](../../internal/downloadlinks/store.go), `checkStorage` of
 [postrestore.go](../../internal/backup/postrestore/postrestore.go), wired in
@@ -16882,7 +16881,7 @@ switch and needs none of this: a Bastion that gets the store's `404` asks Quader
 
 ### Q-STOR-15180 · A read Quader does not check takes a verified copy first
 
-Status: **Decided by the development agent on 2026-12-27** (GAP-6) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner objects.
 
 **Built:** `readOrder` of [connections.go](../../internal/blob/connections.go), asked by `Store.Open` and `Connections.ServableOf`; unit
 `TestR_STOR_055_AReadNobodyChecksTakesAVerifiedCopyFirst`.
@@ -16905,7 +16904,7 @@ verified.
 
 ### Q-STOR-15190 · What a copy's job fetches is charged to who asked for the copy
 
-Status: **Decided by the development agent on 2026-12-27** (GAP-6) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner objects.
 
 **Built:** `copyJobCharge` of [wire_files.go](../../internal/app/wire_files.go), `CallerOfJob` and `BeginRead` of
 [httplimit.go](../../internal/limits/httplimit/httplimit.go); unit
@@ -16965,7 +16964,7 @@ R-REPO-026, Q-REPO-13420.
 
 ### Q-STOR-21500 · The files address of a virtual repository goes on past a member by the rule of the format's address
 
-Status: **Decided by the development agent on 2026-12-27** (SRF-FILESWALKON-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Amends Q-STOR-795 option (a).
 
 **Built:** `throughMembers` and `memberWalk` of [files/download.go](../../internal/files/download.go), `servingItems` of
@@ -17006,7 +17005,7 @@ The properties and descriptions of a virtual repository stay those of the first 
 
 ### Q-STOR-21501 · What was found in a member's file is said before its delivery rules let a `/files/` read go on
 
-Status: **Decided by the development agent on 2026-12-27** (SRF-FILESWALKON-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Built: the order of `sgate.Serve` ([serve.go](../../internal/signatures/gate/serve.go)), unchanged.
 
 | Option | For | Against |
@@ -17018,7 +17017,7 @@ objects. Built: the order of `sgate.Serve` ([serve.go](../../internal/signatures
 
 ### Q-STOR-21860 · Why a copy's fetch failed is classified once in the format host, and its details end at the trace ID
 
-Status: **Decided by the development agent on 2026-12-27** (SRF-COPYFETCHSIDE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `copyFetchRefused` and `copyFetchFailure` of [copy_fetch.go](../../internal/formathost/copy_fetch.go), over `proxy.Describe`;
@@ -17057,7 +17056,7 @@ may read those than may copy, and a job's result is stored and read later.
 
 ### Q-STOR-21870 · A copy's fetch is done exactly when the remote holds the file
 
-Status: **Decided by the development agent on 2026-12-27** (SRF-COPYFETCHSIDE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
 owner objects.
 
 **Built:** `CopyFetch` of [formathost/copy.go](../../internal/formathost/copy.go); unit
@@ -17086,7 +17085,7 @@ counted as fetched, and the version was copied without it.
 
 ### Q-STOR-21880 · A copy's job repeats no failed fetch
 
-Status: **Decided by the development agent on 2026-12-27** (SRF-COPYFETCHSIDE-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the
 owner objects. **Built** as it was: a failed fetch is a unit's refusal, and the job succeeds with it in its result.
 
 Context: a fetch failure now says whether another copy can help, so a job could act on it.
@@ -17100,7 +17099,7 @@ Context: a fetch failure now says whether another copy can help, so a job could 
 
 ### Q-STOR-28720 · A staged fill of unknown length reserves what has arrived and one part ahead
 
-Status: **Decided by the development agent on 2026-12-27** (SRF-STAGEDNOLENGTH-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Amends Q-STOR-716.
 
 **Built:** `stagedHold.raise`, `inStagedRoom` and `stagedRoom` of [staged_bound.go](../../internal/proxy/staged_bound.go); `FillOptions.Room` of
@@ -17121,7 +17120,7 @@ by side were refused for room none of them used.
 
 ### Q-STOR-28730 · The first part of a file of unknown length counts on its caller's share of the spool
 
-Status: **Decided by the development agent on 2026-12-27** (SRF-STAGEDNOLENGTH-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. **Built:** `FillOptions.Caller`, set by `ingestStaged` of
 [resume.go](../../internal/proxy/resume.go).
 
@@ -17137,7 +17136,7 @@ R-STOR-004, R-STOR-118.
 
 ### Q-STOR-28740 · The room of a fill of unknown length grows by one part
 
-Status: **Decided by the development agent on 2026-12-27** (SRF-STAGEDNOLENGTH-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 | Option | For | Against |
@@ -17149,7 +17148,7 @@ objects.
 
 ### Q-STOR-28750 · A fill that finds no room for its next part is refused, not held
 
-Status: **Decided by the development agent on 2026-12-27** (SRF-STAGEDNOLENGTH-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
 | Option | For | Against |
@@ -17161,7 +17160,7 @@ objects.
 
 ### Q-STOR-28760 · The refusal for a caller's share of the staged fills answers no other caller
 
-Status: **Decided by the development agent on 2026-12-27** (SRF-STAGEDNOLENGTH-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. **Built:** `stagedRefused`, and `ownShare` of
 [caller_slots.go](../../internal/proxy/caller_slots.go).
 
@@ -17386,7 +17385,7 @@ R-REPO-081, [api-and-ui.md](api-and-ui.md) R-API-014, R-UI-038 and R-UI-291,
 
 ### Q-STOR-3800 · A copy or a move whose target no request could name is refused whole
 
-Status: **Decided by the development agent** on 2026-12-25 (SRF-LONGPATH-1, SRF-COPYPATH-1) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands
 until the owner objects. Built: `checkTarget`, `checkVersionTargets` and `checkUnitTargets` of [copy.go](../../internal/items/copy.go).
 Tests: `TestR_STOR_019_ACopyWhoseTargetIsTooLongIsRefusedWhole` (unit), a step of `TestR_STOR_017_AListingOfAMostlyHiddenFolder`
 (integration, area `files`).
@@ -17624,7 +17623,7 @@ R-OPS-015.
 
 ### Q-STOR-80000 · A property's value keeps its direction marks, and the screens show them
 
-Status: **Decided by the development agent** on 2026-12-31 (with SRF-VALUEBIDI-1) — selected from the options
+Status: **Decided by the development agent** on 2026-12-31 — selected from the options
 below; it stands until the owner objects. **Built:** `<quader-literal-text>` of
 [literal-text.ts](../../web/src/app/shared/ui/literal-text.ts), [direction-marks.ts](../../web/src/app/shared/direction-marks.ts), the block
 and the editor of properties, `validate` of [sets.go](../../internal/properties/sets/sets.go). Tests: unit `TestR_STOR_020_KeysAndValues`,
