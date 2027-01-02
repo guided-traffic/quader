@@ -417,6 +417,7 @@ const (
 	BastionCatalogueFailureSubjectKindDocumentation BastionCatalogueFailureSubjectKind = "documentation"
 	BastionCatalogueFailureSubjectKindFiles         BastionCatalogueFailureSubjectKind = "files"
 	BastionCatalogueFailureSubjectKindPackage       BastionCatalogueFailureSubjectKind = "package"
+	BastionCatalogueFailureSubjectKindPart          BastionCatalogueFailureSubjectKind = "part"
 )
 
 // Valid indicates whether the value is a known member of the BastionCatalogueFailureSubjectKind enum.
@@ -427,6 +428,44 @@ func (e BastionCatalogueFailureSubjectKind) Valid() bool {
 	case BastionCatalogueFailureSubjectKindFiles:
 		return true
 	case BastionCatalogueFailureSubjectKindPackage:
+		return true
+	case BastionCatalogueFailureSubjectKindPart:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BastionCatalogueFailureSubjectPart.
+const (
+	BastionCatalogueFailureSubjectPartAnchors      BastionCatalogueFailureSubjectPart = "anchors"
+	BastionCatalogueFailureSubjectPartFormats      BastionCatalogueFailureSubjectPart = "formats"
+	BastionCatalogueFailureSubjectPartLessThannil  BastionCatalogueFailureSubjectPart = "<nil>"
+	BastionCatalogueFailureSubjectPartPackages     BastionCatalogueFailureSubjectPart = "packages"
+	BastionCatalogueFailureSubjectPartRepositories BastionCatalogueFailureSubjectPart = "repositories"
+	BastionCatalogueFailureSubjectPartScanning     BastionCatalogueFailureSubjectPart = "scanning"
+	BastionCatalogueFailureSubjectPartSetup        BastionCatalogueFailureSubjectPart = "setup"
+	BastionCatalogueFailureSubjectPartSignatures   BastionCatalogueFailureSubjectPart = "signatures"
+)
+
+// Valid indicates whether the value is a known member of the BastionCatalogueFailureSubjectPart enum.
+func (e BastionCatalogueFailureSubjectPart) Valid() bool {
+	switch e {
+	case BastionCatalogueFailureSubjectPartAnchors:
+		return true
+	case BastionCatalogueFailureSubjectPartFormats:
+		return true
+	case BastionCatalogueFailureSubjectPartLessThannil:
+		return true
+	case BastionCatalogueFailureSubjectPartPackages:
+		return true
+	case BastionCatalogueFailureSubjectPartRepositories:
+		return true
+	case BastionCatalogueFailureSubjectPartScanning:
+		return true
+	case BastionCatalogueFailureSubjectPartSetup:
+		return true
+	case BastionCatalogueFailureSubjectPartSignatures:
 		return true
 	default:
 		return false
@@ -17287,7 +17326,7 @@ type BastionCatalogueChanges struct {
 	Reset bool `json:"reset"`
 }
 
-// BastionCatalogueFailing The packages, documentations and repositories of files of a Bastion's public catalogue whose last render failed.
+// BastionCatalogueFailing The packages, documentations, repositories of files and other parts of a Bastion's public catalogue whose last render failed.
 type BastionCatalogueFailing struct {
 	// Count How many there are.
 	Count int `json:"count"`
@@ -17318,24 +17357,34 @@ type BastionCatalogueFailure struct {
 	Since time.Time `json:"since"`
 
 	// State `reduced`: shown, without the vulnerability grades or findings that could not be read. `kept`: shown as it was at `since`.
-	// `withheld`: not shown; downloads are not affected.
+	// `withheld`: not shown; downloads are not affected. A `part` is never `reduced`.
 	State BastionCatalogueFailureState `json:"state"`
 
 	// Status The status it was answered; null where there was no answer.
 	Status  *int `json:"status"`
 	Subject struct {
-		Format string `json:"format"`
+		// Format Null for a `part` without a repository.
+		Format *string `json:"format"`
 
-		// Key The name the package's address uses; null for `files`.
+		// Key The name the package's address uses; null for `files` and `part`.
 		Key *string `json:"key"`
 
-		// Kind A package, the documentation of a version, or the files of a repository.
+		// Kind A package, the documentation of a version, the files of a repository, or a part of the web pages that belongs to no
+		// package, which `part` names.
 		Kind BastionCatalogueFailureSubjectKind `json:"kind"`
 
-		// Name The package's name; null for `files`.
+		// Name The package's name, or the key of the project whose part it is; null for the others.
 		Name *string `json:"name"`
 
-		// Repository The repository of the files, or a public one that holds the package, `<project>/<key>`; null where none is known.
+		// Part Which part it is, null for the other kinds. `formats`: the list of formats. `repositories`: the list of projects and
+		// repositories. `packages`: the list of packages, of the project `name` or of `repository` where one is set. While one of
+		// these three that names neither cannot be read, every page stays as it was. `setup`: the setup instructions of
+		// `repository`. `signatures`: the signature files. `anchors`: what verifies signatures offline. `scanning`: the dates of
+		// the malware signatures and of the vulnerability database.
+		Part *BastionCatalogueFailureSubjectPart `json:"part"`
+
+		// Repository The repository of the files or of the part, or a public one that holds the package, `<project>/<key>`; null where none is
+		// known.
 		Repository *string `json:"repository"`
 
 		// Version The version whose documentation it is; null for the other kinds.
@@ -17349,7 +17398,7 @@ type BastionCatalogueFailure struct {
 	TriedAt time.Time `json:"triedAt"`
 
 	// Until When a `kept` one is withheld if it still fails: an hour after the first failed render of a change. Null while only the times
-	// of its checks are behind, and for the other states.
+	// of its checks are behind, for the other states and for a `part`.
 	Until *time.Time `json:"until"`
 }
 
@@ -17359,11 +17408,19 @@ type BastionCatalogueFailure struct {
 type BastionCatalogueFailureReason string
 
 // BastionCatalogueFailureState `reduced`: shown, without the vulnerability grades or findings that could not be read. `kept`: shown as it was at `since`.
-// `withheld`: not shown; downloads are not affected.
+// `withheld`: not shown; downloads are not affected. A `part` is never `reduced`.
 type BastionCatalogueFailureState string
 
-// BastionCatalogueFailureSubjectKind A package, the documentation of a version, or the files of a repository.
+// BastionCatalogueFailureSubjectKind A package, the documentation of a version, the files of a repository, or a part of the web pages that belongs to no
+// package, which `part` names.
 type BastionCatalogueFailureSubjectKind string
+
+// BastionCatalogueFailureSubjectPart Which part it is, null for the other kinds. `formats`: the list of formats. `repositories`: the list of projects and
+// repositories. `packages`: the list of packages, of the project `name` or of `repository` where one is set. While one of
+// these three that names neither cannot be read, every page stays as it was. `setup`: the setup instructions of
+// `repository`. `signatures`: the signature files. `anchors`: what verifies signatures offline. `scanning`: the dates of
+// the malware signatures and of the vulnerability database.
+type BastionCatalogueFailureSubjectPart string
 
 // BastionCatalogueOutcome What the builder of the public catalogue last did for a registration whose web interface is on (R-BAS-104, R-BAS-105): `built`
 // after a run that built it, `stopped` with the reason it builds nothing, `pending` while no run completed since the switch.
@@ -17374,8 +17431,8 @@ type BastionCatalogueOutcome struct {
 	// CheckedAt The builder's last run for the registration; null while none completed.
 	CheckedAt *time.Time `json:"checkedAt"`
 
-	// Failing What the last render of the builder could not bring up to date, null while there is nothing of it and unless `outcome` is
-	// `built` (bastion.md Q-BAS-182335).
+	// Failing What the builder could not bring up to date, null while there is nothing of it and while `outcome` is `stopped`
+	// (bastion.md Q-BAS-182335).
 	Failing *BastionCatalogueFailing       `json:"failing"`
 	Outcome BastionCatalogueOutcomeOutcome `json:"outcome"`
 

@@ -22,7 +22,7 @@ const clock = (time: string): string => {
 const NOW = Date.parse(clock('14:10'));
 
 const failure = (over: Partial<CatalogueFailure> = {}): CatalogueFailure => ({
-  subject: { kind: 'package', format: 'npm', name: '@acme/sdk', key: '@acme/sdk', version: null, repository: 'acme/npm-local' },
+  subject: { kind: 'package', format: 'npm', name: '@acme/sdk', key: '@acme/sdk', version: null, repository: 'acme/npm-local', part: null },
   state: 'kept',
   since: clock('14:05'),
   until: clock('15:05'),
@@ -35,6 +35,9 @@ const failure = (over: Partial<CatalogueFailure> = {}): CatalogueFailure => ({
   code: 'database_timeout',
   ...over,
 });
+/** A part of the web pages that belongs to no package, as `over` scopes it. */
+const partOf = (part: CatalogueFailure['subject']['part'], over: Partial<CatalogueFailure['subject']> = {}): CatalogueFailure =>
+  failure({ subject: { kind: 'part', format: null, name: null, key: null, version: null, repository: null, part, ...over }, until: null, target: '/api/v1/packages?limit=100' });
 const withFailing = (failing: CatalogueFailing | null, over: Partial<Bastion> = {}): Bastion =>
   sampleBastion({
     asOf: new Date(NOW).toISOString(),
@@ -118,7 +121,7 @@ describe("What a Bastion's web interface does not show up to date (R-UI-240)", (
   });
 
   it('R-UI-240 one package, a repository of files and both are named as what they are; nothing is said while the web interface is off', async () => {
-    const files = failure({ subject: { kind: 'files', format: 'generic', name: null, key: null, version: null, repository: 'acme/files' } });
+    const files = failure({ subject: { kind: 'files', format: 'generic', name: null, key: null, version: null, repository: 'acme/files', part: null } });
     const line = async (b: Bastion): Promise<string | null> => {
       browserStorage.clear('local');
       const { root } = await renderScreen(BastionList, { setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [b]) });
@@ -133,5 +136,81 @@ describe("What a Bastion's web interface does not show up to date (R-UI-240)", (
     const off = withFailing({ count: 1, since, units: [failure()] }, { switches: { handover: false, gui: false, docs: false, hideRepositories: false } });
     expect(await line(off)).toBeNull();
     expect(headWarnings(off, NOW, null, 'en').map((w) => w.kind)).not.toContain('catalogue-failing');
+  });
+
+  it('R-UI-240 a part of the web pages that belongs to no package is named in plain words, with how it stands, in English and in German', async () => {
+    const parts = [
+      partOf('formats'),
+      partOf('repositories'),
+      partOf('packages'),
+      partOf('packages', { name: 'acme' }),
+      partOf('packages', { format: 'npm', repository: 'acme/npm-local' }),
+      partOf('setup', { format: 'npm', repository: 'acme/npm-local' }),
+      partOf('signatures'),
+      partOf('anchors'),
+      partOf('scanning'),
+    ];
+    const withheld = (f: CatalogueFailure): string => failureStands({ ...f, state: 'withheld' }, NOW);
+    const since = clock('14:05');
+    const shown = async (over: Partial<Bastion> = {}): Promise<{ line: string; names: string[]; stands: string[]; help: string; root: HTMLElement }> => {
+      browserStorage.clear('local');
+      const bastion = withFailing({ count: parts.length, since, units: parts }, over);
+      const { root, fixture } = await renderScreen(BastionList, { setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [bastion]) });
+      root.querySelector<HTMLButtonElement>('.head h2 button.fold')?.click();
+      await settle(fixture);
+      root.querySelector<HTMLButtonElement>('quader-bastion-failing quader-disclosure button[aria-expanded="false"]')!.click();
+      await settle(fixture);
+      const units = [...root.querySelectorAll<HTMLElement>('[data-testid="bastion-failing-unit"]')];
+      return {
+        line: text(root.querySelector('[data-testid="bastion-failing"]')!).replace(/^warning/, ''),
+        names: units.map((u) => text(u.querySelector('.name')!)),
+        stands: units.map((u) => text(u.querySelectorAll('p')[1]!)),
+        help: text(units[0]!.querySelectorAll('p')[2]!),
+        root,
+      };
+    };
+    const en = await shown();
+    expect(en.line).toBe('9 parts of the web interface are not up to date on this Bastion, the first since 14:05. Downloads are not affected.');
+    expect(en.names).toEqual([
+      'The list of formats',
+      'The list of projects and repositories',
+      'The list of packages',
+      'acmeList of packages',
+      'acme/npm-localList of packages',
+      'acme/npm-localClient setup',
+      'The signature files',
+      'The keys that verify signatures offline',
+      'The dates of the malware signatures and the vulnerability data',
+    ]);
+    const all = 'Every page is shown as it was at 14:05.';
+    const one = 'Shown as it was at 14:05.';
+    expect(en.stands).toEqual([all, all, all, one, one, one, one, one, one]);
+    expect([parts[1]!, parts[4]!].map(withheld)).toEqual(['No page is shown on the Bastion until it can be read.', 'Not shown on the Bastion since 14:05.']);
+    expect(en.help).toBe("Quader's database took longer than its limit to answer. Quader tries again at 14:20.");
+    expect([...en.root.querySelectorAll('[data-testid="bastion-failing-unit"] .name a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/projects/acme',
+      '/projects/acme/repositories/npm-local',
+      '/projects/acme/repositories/npm-local',
+    ]);
+    expect(await seriousViolations(en.root)).toEqual([]);
+
+    // Before the first build is done the card names it too; one part alone is one part.
+    const first = withFailing({ count: 1, since, units: [parts[1]!] }, { catalogue: { outcome: 'pending', reason: null, checkedAt: null, builtAt: null, failing: { count: 1, since, units: [parts[1]!] } } });
+    browserStorage.clear('local');
+    const { root } = await renderScreen(BastionList, { setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [first]) });
+    expect(text(root.querySelector('[data-testid="bastion-failing"]')!)).toBe('warningA part of the web interface is not up to date on this Bastion since 14:05. Downloads are not affected.');
+
+    loadTranslations(germanTranslations());
+    const de = await shown();
+    expect(de.line).toBe('9 Teile der Weboberfläche sind auf dieser Bastion nicht aktuell, der erste seit 14:05. Downloads sind nicht betroffen.');
+    expect(de.names.slice(0, 6)).toEqual([
+      'Die Liste der Formate',
+      'Die Liste der Projekte und Repositories',
+      'Die Liste der Pakete',
+      'acmeListe der Pakete',
+      'acme/npm-localListe der Pakete',
+      'acme/npm-localClient-Einrichtung',
+    ]);
+    expect(de.stands.slice(0, 4)).toEqual(Array(3).fill('Jede Seite wird angezeigt, wie sie um 14:05 war.').concat('Angezeigt, wie es um 14:05 war.'));
   });
 });

@@ -9822,9 +9822,36 @@
         <target><ph id="0" equiv="address" disp="address"/> eingetragen.</target>
       </segment>
     </unit>
-    <unit id="bastion.failing.reduced-versions">
+    <unit id="bastion.failing.none-shown">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:16</note>
+      </notes>
+      <segment>
+        <source>No page is shown on the Bastion until it can be read.</source>
+        <target>Bis sie lesbar ist, zeigt die Bastion keine Seite.</target>
+      </segment>
+    </unit>
+    <unit id="bastion.failing.all-kept">
       <notes>
         <note category="location">src/app/features/bastions/bastion-failing.ts:17</note>
+      </notes>
+      <segment>
+        <source>Every page is shown as it was <ph id="0" equiv="moment" disp="moment(f.since, now)"/>.</source>
+        <target>Jede Seite wird angezeigt, wie sie <ph id="0" equiv="moment" disp="moment(f.since, now)"/> war.</target>
+      </segment>
+    </unit>
+    <unit id="bastion.failing.part-kept">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:19</note>
+      </notes>
+      <segment>
+        <source>Shown as it was <ph id="0" equiv="moment" disp="moment(f.since, now)"/>.</source>
+        <target>Angezeigt, wie es <ph id="0" equiv="moment" disp="moment(f.since, now)"/> war.</target>
+      </segment>
+    </unit>
+    <unit id="bastion.failing.reduced-versions">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:23</note>
       </notes>
       <segment>
         <source>Shown without the vulnerabilities of some versions since <ph id="0" equiv="time" disp="sinceMoment(f.since, now)"/>.</source>
@@ -9833,7 +9860,7 @@
     </unit>
     <unit id="bastion.failing.reduced">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:18</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:24</note>
       </notes>
       <segment>
         <source>Shown without its vulnerability grades since <ph id="0" equiv="time" disp="sinceMoment(f.since, now)"/>.</source>
@@ -9842,7 +9869,7 @@
     </unit>
     <unit id="bastion.failing.kept">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:21</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:27</note>
       </notes>
       <segment>
         <source>Shown as it was <ph id="0" equiv="moment" disp="moment(f.since, now)"/>; taken off the Bastion&apos;s pages <ph id="1" equiv="end" disp="moment(f.until, now)"/> if it still fails.</source>
@@ -9851,7 +9878,7 @@
     </unit>
     <unit id="bastion.failing.kept-times">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:22</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:28</note>
       </notes>
       <segment>
         <source>Shown as it was <ph id="0" equiv="moment" disp="moment(f.since, now)"/>; only the times of its checks are behind.</source>
@@ -9860,7 +9887,7 @@
     </unit>
     <unit id="bastion.failing.withheld">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:24</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:30</note>
       </notes>
       <segment>
         <source>Not shown on the Bastion since <ph id="0" equiv="time" disp="sinceMoment(f.since, now)"/>.</source>
@@ -9869,7 +9896,7 @@
     </unit>
     <unit id="bastion.failing.reason.database-timeout">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:32</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:43</note>
       </notes>
       <segment>
         <source>Quader&apos;s database took longer than its limit to answer.</source>
@@ -9878,7 +9905,7 @@
     </unit>
     <unit id="bastion.failing.reason.no-answer">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:35</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:46</note>
       </notes>
       <segment>
         <source>Quader&apos;s own answer failed.</source>
@@ -9887,7 +9914,7 @@
     </unit>
     <unit id="bastion.failing.reason.answer-failed">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:36</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:47</note>
       </notes>
       <segment>
         <source>Quader&apos;s own answer failed (<ph id="0" equiv="status" disp="f.status"/>).</source>
@@ -9896,7 +9923,7 @@
     </unit>
     <unit id="bastion.failing.reason.answer-unreadable">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:38</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:49</note>
       </notes>
       <segment>
         <source>The builder could not read Quader&apos;s answer.</source>
@@ -9905,7 +9932,7 @@
     </unit>
     <unit id="bastion.failing.reason.store-failed">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:40</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:51</note>
       </notes>
       <segment>
         <source>The catalogue could not be read or written.</source>
@@ -9914,7 +9941,7 @@
     </unit>
     <unit id="bastion.failing.reason.worker-ended">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:42</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:53</note>
       </notes>
       <segment>
         <source>Quader&apos;s worker ended before this one was built.</source>
@@ -9923,7 +9950,7 @@
     </unit>
     <unit id="bastion.failing.again-due">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:48</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:59</note>
       </notes>
       <segment>
         <source>Quader is about to try again.</source>
@@ -9932,7 +9959,7 @@
     </unit>
     <unit id="bastion.failing.again-only">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:49</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:60</note>
       </notes>
       <segment>
         <source>Quader tries again <ph id="0" equiv="moment" disp="moment(f.nextAt, now)"/>.</source>
@@ -9941,7 +9968,7 @@
     </unit>
     <unit id="bastion.failing.again-files">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:51</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:62</note>
       </notes>
       <segment>
         <source>Quader tries again <ph id="0" equiv="moment" disp="moment(f.nextAt, now)"/> and when a file changes.</source>
@@ -9950,7 +9977,7 @@
     </unit>
     <unit id="bastion.failing.again">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:52</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:63</note>
       </notes>
       <segment>
         <source>Quader tries again <ph id="0" equiv="moment" disp="moment(f.nextAt, now)"/> and when the package changes.</source>
@@ -9959,7 +9986,7 @@
     </unit>
     <unit id="bastion.failing.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:77</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:89</note>
       </notes>
       <segment>
         <source>Which, and why</source>
@@ -9968,7 +9995,7 @@
     </unit>
     <unit id="bastion.failing.request">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:96,97</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:110,111</note>
       </notes>
       <segment>
         <source>Request</source>
@@ -9977,7 +10004,7 @@
     </unit>
     <unit id="bastion.failing.answer">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:100,101</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:114,115</note>
       </notes>
       <segment>
         <source>Answer</source>
@@ -9986,7 +10013,7 @@
     </unit>
     <unit id="bastion.failing.attempts">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:103,104</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:117,118</note>
       </notes>
       <segment>
         <source>Attempts</source>
@@ -9995,16 +10022,34 @@
     </unit>
     <unit id="bastion.failing.tried">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:105,106</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:119,120</note>
       </notes>
       <segment>
         <source>Last attempt</source>
         <target>Letzter Versuch</target>
       </segment>
     </unit>
+    <unit id="bastion.failing.web-part">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:179</note>
+      </notes>
+      <segment>
+        <source>A part of the web interface is not up to date on this Bastion since <ph id="0" equiv="time" disp="since"/>. Downloads are not affected.</source>
+        <target>Ein Teil der Weboberfläche ist auf dieser Bastion seit <ph id="0" equiv="time" disp="since"/> nicht aktuell. Downloads sind nicht betroffen.</target>
+      </segment>
+    </unit>
+    <unit id="bastion.failing.web-parts">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:180</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="formatCount(f.count, this.locale)"/> parts of the web interface are not up to date on this Bastion, the first since <ph id="1" equiv="time" disp="since"/>. Downloads are not affected.</source>
+        <target><ph id="0" equiv="count" disp="formatCount(f.count, this.locale)"/> Teile der Weboberfläche sind auf dieser Bastion nicht aktuell, der erste seit <ph id="1" equiv="time" disp="since"/>. Downloads sind nicht betroffen.</target>
+      </segment>
+    </unit>
     <unit id="bastion.failing.files-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:165</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:184</note>
       </notes>
       <segment>
         <source>The files of a repository are not up to date on this Bastion since <ph id="0" equiv="time" disp="since"/>. Downloads are not affected.</source>
@@ -10013,7 +10058,7 @@
     </unit>
     <unit id="bastion.failing.parts">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:166</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:185</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(f.count, this.locale)"/> packages and repositories are not up to date on this Bastion, the first since <ph id="1" equiv="time" disp="since"/>. Downloads are not affected.</source>
@@ -10022,7 +10067,7 @@
     </unit>
     <unit id="bastion.failing.one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:169</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:188</note>
       </notes>
       <segment>
         <source>1 package is not up to date on this Bastion since <ph id="0" equiv="time" disp="since"/>. Downloads are not affected.</source>
@@ -10031,7 +10076,7 @@
     </unit>
     <unit id="bastion.failing.many">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:170</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:189</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(f.count, this.locale)"/> packages are not up to date on this Bastion, the first since <ph id="1" equiv="time" disp="since"/>. Downloads are not affected.</source>
@@ -10040,16 +10085,88 @@
     </unit>
     <unit id="bastion.failing.more">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:192</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:212</note>
       </notes>
       <segment>
         <source>And <ph id="0" equiv="count" disp="formatCount(more, this.locale)"/> more, which failed later.</source>
         <target>Und <ph id="0" equiv="count" disp="formatCount(more, this.locale)"/> weitere, die später fehlschlugen.</target>
       </segment>
     </unit>
+    <unit id="bastion.failing.part.formats">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:221</note>
+      </notes>
+      <segment>
+        <source>The list of formats</source>
+        <target>Die Liste der Formate</target>
+      </segment>
+    </unit>
+    <unit id="bastion.failing.part.repositories">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:223</note>
+      </notes>
+      <segment>
+        <source>The list of projects and repositories</source>
+        <target>Die Liste der Projekte und Repositories</target>
+      </segment>
+    </unit>
+    <unit id="bastion.failing.part.packages">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:225</note>
+      </notes>
+      <segment>
+        <source>The list of packages</source>
+        <target>Die Liste der Pakete</target>
+      </segment>
+    </unit>
+    <unit id="bastion.failing.part.signatures">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:227</note>
+      </notes>
+      <segment>
+        <source>The signature files</source>
+        <target>Die Signaturdateien</target>
+      </segment>
+    </unit>
+    <unit id="bastion.failing.part.anchors">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:229</note>
+      </notes>
+      <segment>
+        <source>The keys that verify signatures offline</source>
+        <target>Die Schlüssel zum Prüfen von Signaturen ohne Verbindung</target>
+      </segment>
+    </unit>
+    <unit id="bastion.failing.part.scanning">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:231</note>
+      </notes>
+      <segment>
+        <source>The dates of the malware signatures and the vulnerability data</source>
+        <target>Der Stand der Malware-Signaturen und der Schwachstellen-Daten</target>
+      </segment>
+    </unit>
+    <unit id="bastion.failing.setup">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:240</note>
+      </notes>
+      <segment>
+        <source>Client setup</source>
+        <target>Client-Einrichtung</target>
+      </segment>
+    </unit>
+    <unit id="bastion.failing.packages">
+      <notes>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:241</note>
+      </notes>
+      <segment>
+        <source>List of packages</source>
+        <target>Liste der Pakete</target>
+      </segment>
+    </unit>
     <unit id="bastion.failing.files">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:198</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:242</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -10058,7 +10175,7 @@
     </unit>
     <unit id="bastion.failing.documentation">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-failing.ts:199</note>
+        <note category="location">src/app/features/bastions/bastion-failing.ts:243</note>
       </notes>
       <segment>
         <source>Documentation of <ph id="0" equiv="version" disp="s.version ?? &apos;&apos;"/></source>
@@ -12938,7 +13055,7 @@
     </unit>
     <unit id="bastion.replicas.silent-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:398</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:399</note>
       </notes>
       <segment>
         <source>1 of <ph id="0" equiv="count" disp="h.total"/> replicas not heard for <ph id="1" equiv="duration" disp="duration"/></source>
@@ -12947,7 +13064,7 @@
     </unit>
     <unit id="bastion.replicas.silent-some">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:399</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:400</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="silent" disp="count"/> of <ph id="1" equiv="count" disp="h.total"/> replicas not heard for <ph id="2" equiv="duration" disp="duration"/></source>
@@ -12956,7 +13073,7 @@
     </unit>
     <unit id="bastion.replicas.behind-single">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:405</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:406</note>
       </notes>
       <segment>
         <source>The replica has an older configuration</source>
@@ -12965,7 +13082,7 @@
     </unit>
     <unit id="bastion.replicas.behind-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:407</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:408</note>
       </notes>
       <segment>
         <source>1 of <ph id="0" equiv="count" disp="h.total"/> replicas has an older configuration</source>
@@ -12974,7 +13091,7 @@
     </unit>
     <unit id="bastion.replicas.behind">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:408</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:409</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="behind" disp="h.behind"/> of <ph id="1" equiv="count" disp="h.total"/> replicas have an older configuration</source>
@@ -12983,7 +13100,7 @@
     </unit>
     <unit id="bastion.unlisted.heading-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:447</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:448</note>
       </notes>
       <segment>
         <source>1 unlisted contact</source>
@@ -12992,7 +13109,7 @@
     </unit>
     <unit id="bastion.unlisted.heading">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:447</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:448</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n, locale)"/> unlisted contacts</source>
@@ -13001,7 +13118,7 @@
     </unit>
     <unit id="bastion.token.use-none">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:480</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:481</note>
       </notes>
       <segment>
         <source>No replica uses it</source>
@@ -13010,7 +13127,7 @@
     </unit>
     <unit id="bastion.token.use-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:481</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:482</note>
       </notes>
       <segment>
         <source>Used by 1 replica</source>
@@ -13019,7 +13136,7 @@
     </unit>
     <unit id="bastion.token.use">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:481</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:482</note>
       </notes>
       <segment>
         <source>Used by <ph id="0" equiv="count" disp="n"/> replicas</source>
@@ -13028,7 +13145,7 @@
     </unit>
     <unit id="bastion.token.use-silent-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:486</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:487</note>
       </notes>
       <segment>
         <source>Last used by 1 replica, without contact for <ph id="0" equiv="duration" disp="duration"/></source>
@@ -13037,7 +13154,7 @@
     </unit>
     <unit id="bastion.token.use-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:487</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:488</note>
       </notes>
       <segment>
         <source>Last used by <ph id="0" equiv="count" disp="m"/> replicas, without contact for <ph id="1" equiv="duration" disp="duration"/></source>
@@ -13046,7 +13163,7 @@
     </unit>
     <unit id="bastion.token.use-one-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:490</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:491</note>
       </notes>
       <segment>
         <source>Used by 1 replica, <ph id="0" equiv="silent" disp="m"/> without contact for <ph id="1" equiv="duration" disp="duration"/></source>
@@ -13055,7 +13172,7 @@
     </unit>
     <unit id="bastion.token.use-some-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:491</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:492</note>
       </notes>
       <segment>
         <source>Used by <ph id="0" equiv="count" disp="n"/> replicas, <ph id="1" equiv="silent" disp="m"/> without contact for <ph id="2" equiv="duration" disp="duration"/></source>
@@ -13064,7 +13181,7 @@
     </unit>
     <unit id="bastion.invalidate-more">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:506</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:507</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="more"/> more</source>
@@ -13073,7 +13190,7 @@
     </unit>
     <unit id="bastion.invalidate-using">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:510</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:511</note>
       </notes>
       <segment>
         <source>Still used by <ph id="0" equiv="replicas" disp="list(using.map((c) =&gt; c.replica))"/>.</source>
@@ -13082,7 +13199,7 @@
     </unit>
     <unit id="bastion.invalidate-silent">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:515</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:516</note>
       </notes>
       <segment>
         <source>Without contact for <ph id="0" equiv="duration" disp="duration"/>: <ph id="1" equiv="replicas" disp="list(since.map((s) =&gt; s.replica))"/>.</source>
@@ -13091,7 +13208,7 @@
     </unit>
     <unit id="bastion.invalidate-silent-each">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:516</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:517</note>
       </notes>
       <segment>
         <source>Without contact: <ph id="0" equiv="replicas" disp="list(since.map((s) =&gt; `${s.replica} (${s.duration})`))"/>.</source>
@@ -13100,7 +13217,7 @@
     </unit>
     <unit id="bastion.invalidate-restart-one">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:519</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:520</note>
       </notes>
       <segment>
         <source>If it starts again with this token, it cannot reach the main installation until its Secret holds a valid one.</source>
@@ -13109,7 +13226,7 @@
     </unit>
     <unit id="bastion.invalidate-restart">
       <notes>
-        <note category="location">src/app/features/bastions/bastion-state.ts:520</note>
+        <note category="location">src/app/features/bastions/bastion-state.ts:521</note>
       </notes>
       <segment>
         <source>If one of them starts again with this token, it cannot reach the main installation until its Secret holds a valid one.</source>

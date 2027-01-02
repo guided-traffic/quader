@@ -25533,12 +25533,12 @@ export interface components {
              */
             builtAt: string | null;
             /**
-             * @description What the last render of the builder could not bring up to date, null while there is nothing of it and unless `outcome` is
-             *     `built` (bastion.md Q-BAS-182335).
+             * @description What the builder could not bring up to date, null while there is nothing of it and while `outcome` is `stopped`
+             *     (bastion.md Q-BAS-182335).
              */
             failing: components["schemas"]["BastionCatalogueFailing"] | null;
         };
-        /** @description The packages, documentations and repositories of files of a Bastion's public catalogue whose last render failed. */
+        /** @description The packages, documentations, repositories of files and other parts of a Bastion's public catalogue whose last render failed. */
         BastionCatalogueFailing: {
             /** @description How many there are. */
             count: number;
@@ -25554,23 +25554,37 @@ export interface components {
         BastionCatalogueFailure: {
             subject: {
                 /**
-                 * @description A package, the documentation of a version, or the files of a repository.
+                 * @description A package, the documentation of a version, the files of a repository, or a part of the web pages that belongs to no
+                 *     package, which `part` names.
                  * @enum {string}
                  */
-                kind: "package" | "documentation" | "files";
-                format: string;
-                /** @description The package's name; null for `files`. */
+                kind: "package" | "documentation" | "files" | "part";
+                /** @description Null for a `part` without a repository. */
+                format: string | null;
+                /** @description The package's name, or the key of the project whose part it is; null for the others. */
                 name: string | null;
-                /** @description The name the package's address uses; null for `files`. */
+                /** @description The name the package's address uses; null for `files` and `part`. */
                 key: string | null;
                 /** @description The version whose documentation it is; null for the other kinds. */
                 version: string | null;
-                /** @description The repository of the files, or a public one that holds the package, `<project>/<key>`; null where none is known. */
+                /**
+                 * @description The repository of the files or of the part, or a public one that holds the package, `<project>/<key>`; null where none is
+                 *     known.
+                 */
                 repository: string | null;
+                /**
+                 * @description Which part it is, null for the other kinds. `formats`: the list of formats. `repositories`: the list of projects and
+                 *     repositories. `packages`: the list of packages, of the project `name` or of `repository` where one is set. While one of
+                 *     these three that names neither cannot be read, every page stays as it was. `setup`: the setup instructions of
+                 *     `repository`. `signatures`: the signature files. `anchors`: what verifies signatures offline. `scanning`: the dates of
+                 *     the malware signatures and of the vulnerability database.
+                 * @enum {string|null}
+                 */
+                part: "formats" | "repositories" | "packages" | "setup" | "signatures" | "anchors" | "scanning" | null;
             };
             /**
              * @description `reduced`: shown, without the vulnerability grades or findings that could not be read. `kept`: shown as it was at `since`.
-             *     `withheld`: not shown; downloads are not affected.
+             *     `withheld`: not shown; downloads are not affected. A `part` is never `reduced`.
              * @enum {string}
              */
             state: "reduced" | "kept" | "withheld";
@@ -25582,7 +25596,7 @@ export interface components {
             /**
              * Format: date-time
              * @description When a `kept` one is withheld if it still fails: an hour after the first failed render of a change. Null while only the times
-             *     of its checks are behind, and for the other states.
+             *     of its checks are behind, for the other states and for a `part`.
              */
             until: string | null;
             /**

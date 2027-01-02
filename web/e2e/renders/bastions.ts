@@ -1176,12 +1176,13 @@ export async function* bastionSigns(page: Page): AsyncGenerator<string> {
   await page.unroute(projectsUrl);
 }
 
-/** What the builder could not bring up to date of a Bastion's web interface: one of each state, the documentation of a version and files. */
+/** What the builder could not bring up to date of a Bastion's web interface: one of each state, the documentation of a
+ * version, files, and two parts that belong to no package. */
 function failingUnits(): NonNullable<NonNullable<Bastion['catalogue']>['failing']> {
   type Unit = NonNullable<NonNullable<Bastion['catalogue']>['failing']>['units'][number];
   const minutes = (n: number): string => at(n / 1440);
   const unit = (subject: Partial<Unit['subject']>, over: Partial<Unit>): Unit => ({
-    subject: { kind: 'package', format: 'npm', name: '@acme/design-tokens', key: '@acme/design-tokens', version: null, repository: 'platform/npm-open-source', ...subject },
+    subject: { kind: 'package', format: 'npm', name: '@acme/design-tokens', key: '@acme/design-tokens', version: null, repository: 'platform/npm-open-source', part: null, ...subject },
     state: 'reduced',
     since: minutes(-64),
     until: null,
@@ -1195,7 +1196,7 @@ function failingUnits(): NonNullable<NonNullable<Bastion['catalogue']>['failing'
     ...over,
   });
   return {
-    count: 5,
+    count: 7,
     since: minutes(-64),
     units: [
       unit({ format: 'oci', name: 'platform/base-images/debian-slim', key: 'platform/base-images/debian-slim', repository: 'platform/base-images' }, {}),
@@ -1215,13 +1216,22 @@ function failingUnits(): NonNullable<NonNullable<Bastion['catalogue']>['failing'
         { kind: 'files', format: 'generic', name: null, key: null, repository: 'platform/downloads' },
         { state: 'kept', since: minutes(-2), until: minutes(58), reason: 'worker_ended', attempts: 1, triedAt: minutes(-2), nextAt: minutes(1), status: null, code: null, target: null },
       ),
+      unit(
+        { kind: 'part', format: null, name: null, key: null, repository: null, part: 'packages' },
+        { state: 'kept', since: minutes(-6), attempts: 2, triedAt: minutes(-5), nextAt: minutes(0.5), target: '/api/v1/packages?include=vulnerabilities&limit=100' },
+      ),
+      unit(
+        { kind: 'part', name: null, key: null, part: 'setup' },
+        { state: 'kept', since: minutes(-3), reason: 'answer_failed', attempts: 1, triedAt: minutes(-3), nextAt: minutes(12), status: 500, code: 'internal', target: '/api/v1/projects/platform/repositories/npm-open-source/client-setup?credentials=none&bastion=partners&client=npm' },
+      ),
     ],
   };
 }
 
 /**
  * What a Bastion's web interface does not show up to date (bastion.md Q-BAS-182335, R-UI-240): the folded head, the open card with its
- * warning, the list opened with a package of each state, a version's documentation and a repository's files, and the technical details.
+ * warning, the list opened with a package of each state, a version's documentation, a repository's files, the list of
+ * packages and a repository's set-up, and the technical details.
  */
 export async function* bastionFailing(page: Page): AsyncGenerator<string> {
   await clearFolds(page);
@@ -1242,7 +1252,7 @@ export async function* bastionFailing(page: Page): AsyncGenerator<string> {
   const failing = cardOf(page, 'partners').locator('quader-bastion-failing');
   await failing.locator('button[aria-expanded="false"]').first().click();
   await settleAct(page);
-  await expect(failing.locator('[data-testid="bastion-failing-unit"]')).toHaveCount(5);
+  await expect(failing.locator('[data-testid="bastion-failing-unit"]')).toHaveCount(7);
   yield 'units';
   await failing.locator('[data-testid="bastion-failing-unit"]').nth(1).locator('button[aria-expanded="false"]').click();
   await settleAct(page);

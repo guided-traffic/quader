@@ -1328,7 +1328,9 @@ or a file withdrawn from one that stays waits for that one's turn. What the publ
 and with it the set-ups and the indexes of that project or repository; a Bastion hides what the stored set does not name
 ([Q-BAS-376](../spec/bastion.md#q-bas-376--the-public-set-hides-a-package-while-none-of-its-repositories-is-in-it)). Until the run's end stay the rows of a deleted package in the
 indexes of everything else, and until its package's turn the set-up of a version of a package that another public repository holds too. A
-narrowed public set changes the salt, so that run renders every unit again; one that ends early leaves these two to the next. A unit whose render
+narrowed public set changes the salt, so that run renders every unit again; one that ends early leaves these two to the next. A run that
+cannot read the projects and repositories or the index takes no narrowing; the next one comes after 1, 5 and then every 15 minutes, and the
+card names the list. A unit whose render
 fails keeps what was withdrawn inside it for an hour after the first render that left its content behind and until the next run reaches it,
 and has no document then ([H-5306](#h-5306--a-package-whose-render-keeps-failing-has-no-page-on-the-bastion)); the Bastion's card names it
 with its cause, and

@@ -65,18 +65,22 @@ const (
 	SubjectPackage       = "package"
 	SubjectDocumentation = "documentation"
 	SubjectFiles         = "files"
+	SubjectPart          = "part"
 )
 
-// Subject names a unit for who reads its failure: a package, the documentation of a Terraform version, or a repository's files.
+// Subject names a unit for who reads its failure: a package, the documentation of a Terraform version, a repository's files, or a part of
+// the web pages that belongs to the registration as a whole (own.go).
 type Subject struct {
 	Kind   string `json:"kind"`
 	Format string `json:"format"`
-	// Name is the package's name as it is shown, Key the normalized one its address uses.
+	// Name is the package's name as it is shown, or the project whose part it is, Key the normalized one its address uses.
 	Name    string `json:"name,omitempty"`
 	Key     string `json:"key,omitempty"`
 	Version string `json:"version,omitempty"`
-	// Repository is the repository of the files, or one of the public ones that hold the package, `<project>/<key>`.
+	// Repository is the repository of the files or of the part, or one of the public ones that hold the package, `<project>/<key>`.
 	Repository string `json:"repository,omitempty"`
+	// Part is which part of the web pages it is.
+	Part string `json:"part,omitempty"`
 }
 
 // Failure is what is kept of a unit whose last render failed.
@@ -97,8 +101,15 @@ type Failure struct {
 	Subject Subject
 }
 
-// Next is when the unit is tried again without a change of it: after a step that grows with the attempts, and at the end of its hour.
+// Next is when the unit is tried again without a change of it: after a step that grows with the attempts, and at the end of its hour. A part
+// of the web pages waits for ownStep at most, and for no shorter step where the run went on without it.
 func (f Failure) Next() time.Time {
+	switch {
+	case f.Subject.EndsRun():
+		return f.TriedAt.Add(min(retryAfter(f.Attempts), ownStep))
+	case f.Subject.Kind == SubjectPart:
+		return f.TriedAt.Add(ownStep)
+	}
 	next := f.TriedAt.Add(retryAfter(f.Attempts))
 	if f.State == StandsKept && !f.Until.IsZero() && f.Until.Before(next) {
 		return f.Until

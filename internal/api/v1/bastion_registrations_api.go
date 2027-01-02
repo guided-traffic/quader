@@ -109,14 +109,15 @@ func catalogueOutcome(c *bastionmain.CatalogueOutcome) *gen.BastionCatalogueOutc
 		return nil
 	}
 	out := &gen.BastionCatalogueOutcome{Outcome: gen.BastionCatalogueOutcomeOutcomeBuilt, CheckedAt: utcOrNil(c.CheckedAt), BuiltAt: utcOrNil(c.BuiltAt)}
+	if c.Stopped == "" {
+		out.Failing = catalogueFailing(c.Failing)
+	}
 	switch {
 	case c.Stopped != "":
 		reason := gen.BastionCatalogueOutcomeReason(c.Stopped)
 		out.Outcome, out.Reason = gen.BastionCatalogueOutcomeOutcomeStopped, &reason
 	case c.CheckedAt == nil:
 		out.Outcome = gen.BastionCatalogueOutcomeOutcomePending
-	default:
-		out.Failing = catalogueFailing(c.Failing)
 	}
 	return out
 }
@@ -132,9 +133,12 @@ func catalogueFailing(f *catalogue.Failing) *gen.BastionCatalogueFailing {
 			State: gen.BastionCatalogueFailureState(u.State), Since: utc(u.StateAt), Reason: gen.BastionCatalogueFailureReason(u.Reason),
 			TriedAt: utc(u.TriedAt), NextAt: utc(u.Next()), Attempts: u.Attempts, Target: optString(u.Target), Code: optString(u.Code),
 		}
-		x.Subject.Kind, x.Subject.Format = gen.BastionCatalogueFailureSubjectKind(u.Subject.Kind), u.Subject.Format
+		x.Subject.Kind, x.Subject.Format = gen.BastionCatalogueFailureSubjectKind(u.Subject.Kind), optString(u.Subject.Format)
 		x.Subject.Name, x.Subject.Key = optString(u.Subject.Name), optString(u.Subject.Key)
 		x.Subject.Version, x.Subject.Repository = optString(u.Subject.Version), optString(u.Subject.Repository)
+		if u.Subject.Part != "" {
+			x.Subject.Part = refTo(gen.BastionCatalogueFailureSubjectPart(u.Subject.Part))
+		}
 		if !u.Until.IsZero() {
 			x.Until = refTo(utc(u.Until))
 		}

@@ -11,6 +11,12 @@ import { CatalogueFailing, CatalogueFailure, moment, sinceMoment } from './basti
 
 /** How a unit stands on the Bastion's pages, in one sentence (Q-BAS-182335). */
 export function failureStands(f: CatalogueFailure, now: number): string {
+  if (holdsAll(f.subject)) {
+    return f.state === 'withheld'
+      ? $localize`:@@bastion.failing.none-shown:No page is shown on the Bastion until it can be read.`
+      : $localize`:@@bastion.failing.all-kept:Every page is shown as it was ${moment(f.since, now)}:moment:.`;
+  }
+  if (f.subject.kind === 'part' && f.state !== 'withheld') return $localize`:@@bastion.failing.part-kept:Shown as it was ${moment(f.since, now)}:moment:.`;
   switch (f.state) {
     case 'reduced':
       return /\/versions\//.test(f.target ?? '')
@@ -23,6 +29,11 @@ export function failureStands(f: CatalogueFailure, now: number): string {
     case 'withheld':
       return $localize`:@@bastion.failing.withheld:Not shown on the Bastion since ${sinceMoment(f.since, now)}:time:.`;
   }
+}
+
+/** Whether it is one of the three lists a build cannot go on without: every page waits for it (bastion.md Q-BAS-182335). */
+function holdsAll({ kind, part, name, repository }: CatalogueFailure['subject']): boolean {
+  return kind === 'part' && !name && !repository && (part === 'formats' || part === 'repositories' || part === 'packages');
 }
 
 /** What failed, and whose it was. */
@@ -43,27 +54,28 @@ export function failureReason(f: CatalogueFailure): string {
   }
 }
 
-/** When it is tried again: at the next attempt, or already due, and at every change, except of one that ended a worker. */
+/** When it is tried again: at the next attempt, or already due, and at every change, except of one that ended a worker and of a part that belongs to no package. */
 export function failureHelp(f: CatalogueFailure, now: number): string {
   if (Date.parse(f.nextAt) <= now) return $localize`:@@bastion.failing.again-due:Quader is about to try again.`;
-  if (f.reason === 'worker_ended') return $localize`:@@bastion.failing.again-only:Quader tries again ${moment(f.nextAt, now)}:moment:.`;
+  if (f.reason === 'worker_ended' || f.subject.kind === 'part') return $localize`:@@bastion.failing.again-only:Quader tries again ${moment(f.nextAt, now)}:moment:.`;
   return f.subject.kind === 'files'
     ? $localize`:@@bastion.failing.again-files:Quader tries again ${moment(f.nextAt, now)}:moment: and when a file changes.`
     : $localize`:@@bastion.failing.again:Quader tries again ${moment(f.nextAt, now)}:moment: and when the package changes.`;
 }
 
-/** The page of what fails: the package's, the version's whose documentation it is, or the repository's; null where none is known. */
-export function failureLink({ kind, format, key, version, repository }: CatalogueFailure['subject']): string[] | null {
+/** The page of what fails: the package's, the version's whose documentation it is, the repository's or the project's; null where none is known. */
+export function failureLink({ kind, format, name, key, version, repository }: CatalogueFailure['subject']): string[] | null {
+  if (kind === 'part' && name) return ['/projects', name];
   if (!repository) return null;
-  if (kind === 'files') return repositoryCommands(repository);
-  if (!key) return null;
+  if (kind === 'files' || kind === 'part') return repositoryCommands(repository);
+  if (!key || !format) return null;
   const { project } = splitRef(repository);
   return version ? versionCommands(project, format, key, version) : packageCommands(project, format, key);
 }
 
 /**
  * What a Bastion's web interface shows behind the main installation (R-UI-240, bastion.md Q-BAS-182335): a warning of one line under the
- * rows of the web interface, and on demand each package with how it stands, what failed, whose it was and when Quader tries again. The
+ * rows of the web interface, and on demand each package, and each part that belongs to none, with how it stands, what failed, whose it was and when Quader tries again. The
  * read that failed stands under **Technical details**. The list holds the first 20 the API names and says how many more there are.
  */
 @Component({
@@ -79,7 +91,9 @@ export function failureLink({ kind, format, key, version, repository }: Catalogu
         @for (u of units(); track u.id) {
           <li data-testid="bastion-failing-unit">
             <p class="name">
-              @if (u.link; as link) {
+              @if (u.part) {
+                <span>{{ u.part }}</span>
+              } @else if (u.link; as link) {
                 <a [routerLink]="link" translate="no">{{ u.name }}</a>
               } @else {
                 <span translate="no">{{ u.name }}</span>
@@ -160,6 +174,11 @@ export class BastionFailing {
   protected readonly summary = computed(() => {
     const f = this.failing();
     const since = sinceMoment(f.since, this.now());
+    if (f.units.some((u) => u.subject.kind === 'part')) {
+      return f.count === 1
+        ? $localize`:@@bastion.failing.web-part:A part of the web interface is not up to date on this Bastion since ${since}:time:. Downloads are not affected.`
+        : $localize`:@@bastion.failing.web-parts:${formatCount(f.count, this.locale)}:count:\u00a0parts of the web interface are not up to date on this Bastion, the first since ${since}:time:. Downloads are not affected.`;
+    }
     if (f.units.some((u) => u.subject.kind === 'files')) {
       return f.count === 1
         ? $localize`:@@bastion.failing.files-one:The files of a repository are not up to date on this Bastion since ${since}:time:. Downloads are not affected.`
@@ -174,7 +193,8 @@ export class BastionFailing {
     const now = this.now();
     return this.failing().units.map((unit) => ({
       unit,
-      id: [unit.subject.kind, unit.subject.format, unit.subject.key, unit.subject.version, unit.subject.repository].join('\n'),
+      id: [unit.subject.kind, unit.subject.format, unit.subject.key, unit.subject.version, unit.subject.repository, unit.subject.part, unit.subject.name].join('\n'),
+      part: partName(unit.subject),
       name: unit.subject.name ?? unit.subject.repository ?? '',
       what: whatOf(unit.subject),
       link: failureLink(unit.subject),
@@ -193,8 +213,32 @@ export class BastionFailing {
   });
 }
 
+/** The name of a part that belongs to the web interface as a whole; '' for everything that has a name of its own. */
+function partName({ name, repository, part }: CatalogueFailure['subject']): string {
+  if (name || repository) return '';
+  switch (part) {
+    case 'formats':
+      return $localize`:@@bastion.failing.part.formats:The list of formats`;
+    case 'repositories':
+      return $localize`:@@bastion.failing.part.repositories:The list of projects and repositories`;
+    case 'packages':
+      return $localize`:@@bastion.failing.part.packages:The list of packages`;
+    case 'signatures':
+      return $localize`:@@bastion.failing.part.signatures:The signature files`;
+    case 'anchors':
+      return $localize`:@@bastion.failing.part.anchors:The keys that verify signatures offline`;
+    case 'scanning':
+      return $localize`:@@bastion.failing.part.scanning:The dates of the malware signatures and the vulnerability data`;
+    case 'setup':
+    case null:
+      return '';
+  }
+}
+
 /** What of it is meant where it is no package. */
 function whatOf(s: CatalogueFailure['subject']): string {
+  if (s.part === 'setup') return $localize`:@@bastion.failing.setup:Client setup`;
+  if (s.part === 'packages') return s.name || s.repository ? $localize`:@@bastion.failing.packages:List of packages` : '';
   if (s.kind === 'files') return $localize`:@@bastion.failing.files:Files`;
   return s.kind === 'documentation' ? $localize`:@@bastion.failing.documentation:Documentation of ${s.version ?? ''}:version:` : '';
 }

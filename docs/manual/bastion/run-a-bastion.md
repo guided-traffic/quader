@@ -25,7 +25,7 @@ A card starts folded: name, host, state, a warning and the actions; "+1" counts 
 | "4 replicas run, the limits are divided by 3: together they admit more than set" | Without a Valkey, more replicas run for ten minutes than the chart names | Set `replicaCount` in the chart, or give it [a Valkey](set-up-a-bastion.md#a-valkey-of-the-bastions-own) |
 | "1 of 2 replicas cannot reach Valkey and counts alone", "Valkey of the main installation" | They hold their own limits and blocks | Restore Valkey, or give it [one of its own](set-up-a-bastion.md#a-valkey-of-the-bastions-own) |
 | "Web interface not built" | No base URL reported, one missing from `additional_base_urls`, or no request without a credential admitted | [Switch it on](web-interface.md#switch-it-on) |
-| "Web interface not up to date" | Packages failed to build | **Which, and why** names each. If it stays: the worker's log |
+| "Web interface not up to date" | Parts failed to build | **Which, and why** names each. If it stays: the worker's log |
 | "Files through the main installation" | A connection the direct reads cannot use, or whose last direct read failed | [What it needs](direct-reads.md#what-it-needs) |
 | "Token expires soon", "Token expired" | Under 30 days left, or none | [Renew the token](#renew-the-token) |
 
@@ -118,7 +118,7 @@ thresholds come from the Bastion's gauges, not from chart values.
 | `QuaderBastionTLSCertificateExpired` | critical | It has ended and is still served | Renew it at once |
 | `QuaderBastionReplicasNotReady` | warning | Fewer than 2 replicas available for 5 minutes | A drain can cut clients off: find why |
 | `QuaderBastionCallersPooled` (chart `quader`) | warning | No address of it is listed | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
-| `QuaderBastionCatalogueFailing` (chart `quader`) | warning | Packages of its web pages three hours behind | [Its card](#its-state-on-the-card) names each and why |
+| `QuaderBastionCatalogueFailing` (chart `quader`) | warning | Parts of its web pages three hours behind | [Its card](#its-state-on-the-card) names each and why |
 | `QuaderBastionForbiddenBehaviour` (chart `quader`) | critical | Its token did what no healthy Bastion does | [What helps](#when-a-bastion-does-what-no-bastion-does) |
 | `QuaderBastionSuspicious` (chart `quader`) | warning | It behaves unusually | [What helps](#it-behaves-unusually) |
 | `QuaderBastionAttackPassing` (chart `quader`) | warning | Somebody attacks through it | [What helps](#an-attack-passes-through-it) |

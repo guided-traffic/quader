@@ -7889,9 +7889,10 @@ Priority: **P1** · Covers: quader-only
   The documents of the registration as a whole
   (the index, the set-up per repository, the anchors, the signature objects, the state) are rendered in every run and written only where
   their bytes changed ([Q-BAS-360](#q-bas-360--a-unit-is-rendered-again-only-when-its-fingerprint-of-database-facts-changed)). One that
-  cannot be read stays as it was while the others are written, and is read again after 15 minutes; the run counts them as one unit that
-  failed, which the worker's log names and no card does. Without one of before the run fails at its end. Only the index of all packages is read before the units, and a run that cannot
-  read it ends there.
+  cannot be read stays as it was while the others are written, and is read again after 15 minutes. Without one of before the run fails at
+  its end. A run that cannot read the formats, the projects and repositories or the index of all packages ends there, with every page as it
+  was; the next one comes after 1, 5 and then every 15 minutes. The run counts what it could not read as one unit that failed, and the
+  card names each part of it ([Q-BAS-182335](#q-bas-182335--a-package-whose-render-fails-is-shown-without-what-failed-for-at-most-an-hour-as-it-was-and-then-not-at-all)): `bastion_catalogue_unit` keeps its failure under `own/…` until a run reads it.
 - **Writing.** A document is written only when its bytes changed; a path the unit no longer has is marked deleted; a unit gone from the index
   is deleted whole, before the run renders anything. What the public set lost is stored before that, and the set-ups and the indexes of a
   project or a repository that left it are deleted with those units; what it gained is stored at the run's end
@@ -7976,7 +7977,7 @@ Acceptance criteria:
   `TestR_BAS_105_AWithholdingThatCannotBeWrittenIsTriedAgainAtOnce`,
   `TestR_BAS_105_ARunDoesNotRepeatAReadThatKeepsFailing`,
   `TestR_BAS_105_AReducedPackageThatIsDueIsRenderedWhole`,
-  `TestR_BAS_105_ARegistrationsOwnDocumentThatCannotBeReadHoldsBackNoOther`,
+  `TestR_BAS_105_ARegistrationsOwnDocumentThatCannotBeReadHoldsBackNoOther`, `TestR_BAS_105_TheCardNamesARegistrationsOwnDocument`,
   `TestR_MAL_042_AReadThatFailedIsNotAScanningThatIsOff`, milliseconds;
   ([list_test.go](../../internal/bastionmain/catalogue/list_test.go)) `TestR_BAS_105_AListIsHeldWithinTheBoundOfADocument`;
   ([hand_test.go](../../internal/bastionmain/catalogue/hand_test.go)) `TestR_BAS_105_AUnitThatEndedAWorkerIsLeftOut` (the run after it
@@ -22956,8 +22957,11 @@ of a generic repository, the other units, have the same steps and the same hour;
 yet. Today's signatures and vulnerability database are left out of the catalogue's state for an answer that says the scanning is off, and
 for no other failure: then the state keeps what it said. So does every other document of the registration as a whole that cannot be read, and
 the rest is written: with that write a package that is no longer public leaves the index. One that was never written fails the run at its
-end, so that no repository is named without its set-up and its index (Q-BAS-167280). **Applied in the spec:** R-BAS-103, R-BAS-104, R-BAS-105. Code:
-[failure.go](../../internal/bastionmain/catalogue/failure.go), `lose` and `finish` of the unit's writer, migration
+end, so that no repository is named without its set-up and its index (Q-BAS-167280). The Bastion's card names such a document among the
+packages, as the part of the web pages it is: the list of formats, of projects and repositories, or of packages (of all, of a project or of
+a repository), a repository's client setup, the signature files, the keys that verify them offline, the dates of the scanning's data. It
+says so before the first build is done too. **Applied in the spec:** R-BAS-103, R-BAS-104, R-BAS-105. Code:
+[failure.go](../../internal/bastionmain/catalogue/failure.go), [own.go](../../internal/bastionmain/catalogue/own.go), `lose` and `finish` of the unit's writer, migration
 `00446_bastion_catalogue_failures`, [package-state.ts](../../web/src/bastion/data/package-state.ts).
 
 ### Q-BAS-182340 · A unit that ended a worker is left out by the next attempt and tried again alone

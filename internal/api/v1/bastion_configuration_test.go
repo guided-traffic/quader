@@ -163,7 +163,8 @@ func TestR_BAS_104_TheRegistrationSaysTheBuildersLastOutcome(t *testing.T) {
 }
 
 // TestR_BAS_105_TheRegistrationNamesWhatTheBuilderCouldNotRender: the catalogue's outcome of a registration names the failing packages,
-// documentations and files with how they stand, what failed and the next attempt, absent members null; none while the builder stopped.
+// documentations, files and parts of the web pages with how they stand, what failed and the next attempt, absent members null, also before
+// the first build is done; none while the builder stopped.
 // Microseconds, no database.
 func TestR_BAS_105_TheRegistrationNamesWhatTheBuilderCouldNotRender(t *testing.T) {
 	at := time.Date(2026, 11, 27, 9, 30, 0, 0, time.FixedZone("CET", 3600))
@@ -177,6 +178,10 @@ func TestR_BAS_105_TheRegistrationNamesWhatTheBuilderCouldNotRender(t *testing.T
 			State: catalogue.StandsWithheld, Since: at, StateAt: at, TriedAt: at, Attempts: 1, Reason: catalogue.ReasonStoreFailed,
 			Subject: catalogue.Subject{Kind: catalogue.SubjectFiles, Format: "generic", Repository: "acme/files"},
 		},
+		{
+			State: catalogue.StandsKept, Since: at, StateAt: at, TriedAt: at, Attempts: 4, Reason: catalogue.ReasonAnswerFailed, Status: 500,
+			Subject: catalogue.Subject{Kind: catalogue.SubjectPart, Part: catalogue.PartPackages},
+		},
 	}}}
 	got := toBastion(bastionmain.Registration{Catalogue: &state}).Catalogue
 	body, err := json.Marshal(got.Failing)
@@ -185,18 +190,25 @@ func TestR_BAS_105_TheRegistrationNamesWhatTheBuilderCouldNotRender(t *testing.T
 	}
 	want := `{"count":23,"since":"2026-11-27T08:30:00Z","units":[` +
 		`{"attempts":2,"code":"database_timeout","nextAt":"2026-11-27T08:41:00Z","reason":"database_timeout","since":"2026-11-27T08:30:00Z",` +
-		`"state":"kept","status":503,"subject":{"format":"npm","key":"left-pad","kind":"package","name":"left-pad","repository":"acme/npm-local","version":null},` +
+		`"state":"kept","status":503,"subject":{"format":"npm","key":"left-pad","kind":"package","name":"left-pad","part":null,"repository":"acme/npm-local","version":null},` +
 		`"target":"/api/v1/packages/pkg_1","triedAt":"2026-11-27T08:36:00Z","until":"2026-11-27T09:30:00Z"},` +
 		`{"attempts":1,"code":null,"nextAt":"2026-11-27T08:31:00Z","reason":"store_failed","since":"2026-11-27T08:30:00Z",` +
-		`"state":"withheld","status":null,"subject":{"format":"generic","key":null,"kind":"files","name":null,"repository":"acme/files","version":null},` +
+		`"state":"withheld","status":null,"subject":{"format":"generic","key":null,"kind":"files","name":null,"part":null,"repository":"acme/files","version":null},` +
+		`"target":null,"triedAt":"2026-11-27T08:30:00Z","until":null},` +
+		`{"attempts":4,"code":null,"nextAt":"2026-11-27T08:45:00Z","reason":"answer_failed","since":"2026-11-27T08:30:00Z",` +
+		`"state":"kept","status":500,"subject":{"format":null,"key":null,"kind":"part","name":null,"part":"packages","repository":null,"version":null},` +
 		`"target":null,"triedAt":"2026-11-27T08:30:00Z","until":null}]}`
 	if string(body) != want {
 		t.Errorf("the failing units:\n%s\nwant\n%s", body, want)
 	}
 	for _, u := range got.Failing.Units {
-		if !u.State.Valid() || !u.Reason.Valid() || !u.Subject.Kind.Valid() {
+		if !u.State.Valid() || !u.Reason.Valid() || !u.Subject.Kind.Valid() || u.Subject.Part != nil && !u.Subject.Part.Valid() {
 			t.Errorf("a word the document does not know: %+v", u)
 		}
+	}
+	state.CheckedAt = nil
+	if got := toBastion(bastionmain.Registration{Catalogue: &state}).Catalogue; got.Failing == nil || got.Outcome != "pending" {
+		t.Errorf("a first build that fails is %q and names %+v", got.Outcome, got.Failing)
 	}
 	state.Stopped = "bastion_base_url_unknown"
 	if got := toBastion(bastionmain.Registration{Catalogue: &state}).Catalogue; got.Failing != nil {

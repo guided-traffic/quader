@@ -521,3 +521,91 @@ func TestR_MAL_042_AReadThatFailedIsNotAScanningThatIsOff(t *testing.T) {
 		f.run(t, 0)
 	}
 }
+
+// own are the registration's own documents the store names as failing, each with how it stands, its reason, its attempts and the time to its
+// next one, in the order of their names.
+func (f *failing) own(t *testing.T) string {
+	t.Helper()
+	units, err := f.store.Units(t.Context(), regID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for unit, u := range units {
+		if u.Failure == nil || unit == pkgID {
+			continue
+		}
+		s, err := json.Marshal(u.Failure.Subject)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, strings.Join([]string{string(s), string(u.Failure.State), u.Failure.Reason, strconv.Itoa(u.Failure.Attempts), u.Failure.Next().Sub(f.now).String()}, " "))
+	}
+	slices.Sort(out)
+	return strings.Join(out, "\n")
+}
+
+// TestR_BAS_105_TheCardNamesARegistrationsOwnDocument: a document of the registration as a whole that cannot be read is kept as a failure of
+// its own, which the card names: the lists a run cannot go on without, whose attempts come after 1, 5 and 15 minutes, and every other one,
+// which is read again after 15. Since when it stands so stays over the attempts, and the run that reads it takes it off. Unit, milliseconds.
+func TestR_BAS_105_TheCardNamesARegistrationsOwnDocument(t *testing.T) {
+	for name, c := range map[string]struct {
+		target, subject string
+		first, second   string // how it stands, its attempts and its next one after the first run and after the second
+		ends            bool   // the run ends there
+	}{
+		"the formats":                   {"/formats", `{"kind":"part","format":"","part":"formats"}`, "1 1m0s", "2 5m0s", true},
+		"the projects and repositories": {"/projects/acme/repositories", `{"kind":"part","format":"","part":"repositories"}`, "1 1m0s", "2 5m0s", true},
+		"the packages":                  {"?include=vulnerabilities", `{"kind":"part","format":"","part":"packages"}`, "1 1m0s", "2 5m0s", true},
+		"the packages of a project":     {"?project=acme", `{"kind":"part","format":"","name":"acme","part":"packages"}`, "1 15m0s", "2 15m0s", false},
+		"the packages of a repository":  {"?repository=acme%2Fnpm-local", `{"kind":"part","format":"npm","repository":"acme/npm-local","part":"packages"}`, "1 15m0s", "2 15m0s", false},
+		"the set-up of a repository":    {"/repositories/npm-local/client-setup", `{"kind":"part","format":"npm","repository":"acme/npm-local","part":"setup"}`, "1 15m0s", "2 15m0s", false},
+		"the signatures' files":         {"/signatures/objects/" + sigObject, `{"kind":"part","format":"","part":"signatures"}`, "1 15m0s", "2 15m0s", false},
+		"the dates of what scans":       {"/vulnerabilities/database", `{"kind":"part","format":"","part":"scanning"}`, "1 15m0s", "2 15m0s", false},
+	} {
+		t.Run("R-BAS-105 "+name, func(t *testing.T) {
+			f := newFailing(t, 1)
+			f.api.broken = map[string]catalogue.Answer{c.target: problem(http.StatusServiceUnavailable, "database_timeout")}
+			for i, want := range []string{c.first, c.second} {
+				f.now, f.lost = f.now.Add(time.Minute), map[string]int{}
+				rep, err := f.b.Run(t.Context(), []catalogue.Registration{reg(true, true)}, nil)
+				if (err != nil) != c.ends {
+					t.Fatalf("run %d: %v", i, err)
+				}
+				if got, want := f.own(t), c.subject+" kept database_timeout "+want; got != want {
+					t.Errorf("run %d names\n%s, want\n%s", i, got, want)
+				}
+				if rep.Failed != 1 || f.lost["database_timeout"] != 1 || rep.Next.IsZero() {
+					t.Errorf("run %d: %+v, lost %v", i, rep, f.lost)
+				}
+			}
+			units, _ := f.store.Units(t.Context(), regID)
+			for unit, u := range units {
+				if unit != pkgID && u.Failure != nil && !u.Failure.Since.Equal(f.now.Add(-time.Minute)) {
+					t.Errorf("it fails since %s, want the first attempt", u.Failure.Since)
+				}
+			}
+			f.api.broken = nil
+			if rep := f.run(t, time.Minute); f.own(t) != "" || !rep.Next.IsZero() {
+				t.Errorf("read again it is still named: %s, %+v", f.own(t), rep)
+			}
+		})
+	}
+
+	// What the catalogue never held is not shown, and a list read meanwhile is no longer named where the next one fails.
+	f := newFailing(t, 1)
+	slow := problem(http.StatusServiceUnavailable, "database_timeout")
+	f.api.broken = map[string]catalogue.Answer{"/signing/chain.pem": slow}
+	_, _ = f.b.Run(t.Context(), []catalogue.Registration{reg(true, true)}, nil)
+	const anchors = `{"kind":"part","format":"","part":"anchors"} withheld database_timeout 1 `
+	if got := f.own(t); got != anchors+"15m0s" {
+		t.Errorf("the anchors: %s", got)
+	}
+	f.api.broken = map[string]catalogue.Answer{"/formats": slow}
+	_, _ = f.b.Run(t.Context(), []catalogue.Registration{reg(true, true)}, nil)
+	f.api.broken = map[string]catalogue.Answer{"/projects": slow}
+	_, _ = f.b.Run(t.Context(), []catalogue.Registration{reg(true, true)}, nil)
+	if got := f.own(t); got != anchors+"15m0s\n"+`{"kind":"part","format":"","part":"repositories"} kept database_timeout 1 1m0s` {
+		t.Errorf("after the formats were read the card names\n%s", got)
+	}
+}

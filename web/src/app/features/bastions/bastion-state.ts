@@ -165,9 +165,10 @@ export function catalogueNote(bastion: Pick<Bastion, 'switches' | 'catalogue' | 
 export type CatalogueFailing = NonNullable<NonNullable<Bastion['catalogue']>['failing']>;
 export type CatalogueFailure = CatalogueFailing['units'][number];
 
-/** What the web interface of a Bastion shows behind the main installation (R-UI-240); null while it is off and while nothing is. */
+/** What the web interface of a Bastion shows behind the main installation (R-UI-240); null while it is off, while the builder stopped and while nothing is. */
 export function catalogueFailing(bastion: Pick<Bastion, 'switches' | 'catalogue'>): CatalogueFailing | null {
-  return catalogueLine(bastion)?.kind === 'built' ? (bastion.catalogue?.failing ?? null) : null;
+  const line = catalogueLine(bastion);
+  return line && line.kind !== 'stopped' ? (bastion.catalogue?.failing ?? null) : null;
 }
 
 /** The contact with the latest time; null where no replica made contact. */

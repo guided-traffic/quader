@@ -344,6 +344,8 @@ func (b *Builder) Drift(ctx context.Context, regs []Registration) (bool, error) 
 	return false, nil
 }
 
+const formatsTarget = "/api/v1/formats"
+
 // format is what the builder reads of GET /api/v1/formats.
 type format struct {
 	Name             string                `json:"name"`
@@ -380,6 +382,11 @@ type run struct {
 	// holds none of before either (unread).
 	ownUnread bool
 	missing   error
+	// stood are the units as they were before the run, once they are read; own are the failures this run kept of the registration's own
+	// parts, left the parts it left to the next one, by the name of their rows (own.go).
+	stood map[string]Unit
+	own   map[string]Failure
+	left  map[string]bool
 }
 
 // tell hands the losses since the last call to who counts them (Options.Losses), also none.
@@ -415,15 +422,16 @@ func (b *Builder) build(ctx context.Context, reg Registration, h *hand, rep *Rep
 	var fl struct {
 		Formats []format `json:"formats"`
 	}
-	answer, ok, err := r.rd.json(ctx, "/api/v1/formats", &fl)
+	built := !st.CheckedAt.IsZero()
+	answer, ok, err := r.rd.json(ctx, formatsTarget, &fl)
 	if err != nil {
-		return statesLeft{}, err
+		return statesLeft{}, r.ends(ctx, 0, err, built)
 	}
 	if !ok {
 		answer.Body = nil
 	}
 	if r.formatsDoc, err = FormatsDocument(answer.Body); err != nil {
-		return statesLeft{}, err
+		return statesLeft{}, r.ends(ctx, 0, unreadable(formatsTarget, answer, err), built)
 	}
 	r.formats = map[string]format{}
 	for _, f := range fl.Formats {
@@ -441,7 +449,7 @@ func (b *Builder) build(ctx context.Context, reg Registration, h *hand, rep *Rep
 	}
 	public, repos, err := r.publicSet(ctx)
 	if err != nil {
-		return statesLeft{}, err
+		return statesLeft{}, r.ends(ctx, 1, err, built)
 	}
 	pub, err := json.Marshal(public)
 	if err != nil {
@@ -463,7 +471,7 @@ func (b *Builder) build(ctx context.Context, reg Registration, h *hand, rep *Rep
 			return statesLeft{}, err
 		}
 	}
-	later, err := r.units(ctx, repos)
+	later, err := r.units(ctx, repos, built)
 	if err != nil {
 		return statesLeft{}, err
 	}
@@ -613,8 +621,8 @@ func (e entry) subject(kind, version string) Subject {
 	return s
 }
 
-// units deletes the units that are gone, renders every unit whose fingerprint changed, and the documents of the registration as a whole. It answers what is left of the run: the versions' states that take the time of a newer check alone (renderStates).
-func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
+// units deletes the units that are gone, renders every unit whose fingerprint changed, and the documents of the registration as a whole. It answers what is left of the run: the versions' states that take the time of a newer check alone (renderStates). built says that a run completed before.
+func (r *run) units(ctx context.Context, repos []repo, built bool) (statesLeft, error) {
 	store := r.b.o.Store
 	id := r.reg.ID
 	facts, err := store.PackageFacts(ctx)
@@ -644,15 +652,24 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 	if err != nil {
 		return statesLeft{}, err
 	}
+	r.stood = kept
 	global, err := r.open(ctx, "", false, nil)
 	if err != nil {
 		return statesLeft{}, err
 	}
 	entries, err := r.index(ctx, global)
 	if err != nil {
+		return statesLeft{}, r.ends(ctx, 2, err, built)
+	}
+	if err := r.partsRead(ctx, firstParts()...); err != nil {
 		return statesLeft{}, err
 	}
 	want := map[string]bool{"": true}
+	for unit := range kept {
+		if strings.HasPrefix(unit, ownUnits) {
+			want[unit] = true // the failure of a part, which ownStand takes off
+		}
+	}
 	var tasks, docTasks, stateTasks []task
 	for _, e := range entries {
 		want[e.ID] = true
@@ -1166,12 +1183,12 @@ func (r *run) scopedIndexes(ctx context.Context, global *pieces, repos []repo) e
 		}
 	}
 	global.inARow = 0
-	index := func(scope, name string, at iface.CataloguePath) error {
+	index := func(p part, scope, name string, at iface.CataloguePath) error {
 		stay := func() {
-			global.stay(func(p iface.CataloguePath) bool { p.Index = 0; return p == at })
+			global.stay(func(x iface.CataloguePath) bool { x.Index = 0; return x == at })
 		}
 		if global.spent() {
-			r.stays(global, errUntried{}, at.String(), stay)
+			r.stays(global, p, errUntried{}, at.String(), stay)
 			return nil
 		}
 		if err := r.indexPages(ctx, global, withQuery("/api/v1/packages?include=vulnerabilities", scope, name), func(i int) iface.CataloguePath {
@@ -1179,13 +1196,13 @@ func (r *run) scopedIndexes(ctx context.Context, global *pieces, repos []repo) e
 			page.Index = i
 			return page
 		}, nil); err != nil {
-			return r.unread(ctx, global, err, at.String(), stay)
+			return r.unread(ctx, global, p, err, at.String(), stay)
 		}
 		global.inARow = 0
 		return nil
 	}
 	for _, p := range projects {
-		if err := index("project", p, iface.CataloguePath{Kind: iface.CatalogueProjectIndex, Project: p}); err != nil {
+		if err := index(part{name: PartPackages, project: p}, "project", p, iface.CataloguePath{Kind: iface.CatalogueProjectIndex, Project: p}); err != nil {
 			return err
 		}
 	}
@@ -1193,7 +1210,7 @@ func (r *run) scopedIndexes(ctx context.Context, global *pieces, repos []repo) e
 		return nil
 	}
 	for _, rp := range repos {
-		if err := index("repository", rp.name(), iface.CataloguePath{Kind: iface.CatalogueRepositoryIndex, Project: rp.project, Repository: rp.key}); err != nil {
+		if err := index(part{name: PartPackages, repo: rp}, "repository", rp.name(), iface.CataloguePath{Kind: iface.CatalogueRepositoryIndex, Project: rp.project, Repository: rp.key}); err != nil {
 			return err
 		}
 	}
@@ -2343,16 +2360,16 @@ func (r *run) file(ctx context.Context, w *pieces, rp repo, f format, at, path s
 // (unread).
 func (r *run) wholeRegistration(ctx context.Context, global *pieces, repos []repo, refs map[string][]string) error {
 	var none []string
-	add := func(p iface.CataloguePath, target string) error {
-		at := p.String()
+	add := func(p part, path iface.CataloguePath, target string) error {
+		at := path.String()
 		stay := func() { global.seen[at] = true }
 		if global.spent() {
-			r.stays(global, errUntried{}, at, stay)
+			r.stays(global, p, errUntried{}, at, stay)
 			return nil
 		}
-		d, err := r.doc(ctx, p, target, nil, &none)
+		d, err := r.doc(ctx, path, target, nil, &none)
 		if err != nil {
-			return r.unread(ctx, global, err, at, stay)
+			return r.unread(ctx, global, p, err, at, stay)
 		}
 		global.inARow = 0
 		return global.add(ctx, d)
@@ -2364,7 +2381,7 @@ func (r *run) wholeRegistration(ctx context.Context, global *pieces, repos []rep
 		}
 	}
 	for _, o := range slices.Sorted(maps.Keys(objects)) {
-		if err := add(iface.CataloguePath{Kind: iface.CatalogueSignatureObject, SHA256: o}, "/api/v1/signatures/objects/"+o); err != nil {
+		if err := add(part{name: PartSignatures}, iface.CataloguePath{Kind: iface.CatalogueSignatureObject, SHA256: o}, "/api/v1/signatures/objects/"+o); err != nil {
 			return err
 		}
 	}
@@ -2372,7 +2389,7 @@ func (r *run) wholeRegistration(ctx context.Context, global *pieces, repos []rep
 		for _, c := range r.formats[rp.format].Clients {
 			target := "/api/v1/projects/" + esc(rp.project) + "/repositories/" + esc(rp.key) + "/client-setup?credentials=none&bastion=" +
 				url.QueryEscape(r.reg.Name) + "&client=" + url.QueryEscape(c.ID)
-			if err := add(iface.CataloguePath{Kind: iface.CatalogueSetup, Project: rp.project, Repository: rp.key, Client: c.ID}, target); err != nil {
+			if err := add(part{name: PartSetup, repo: rp}, iface.CataloguePath{Kind: iface.CatalogueSetup, Project: rp.project, Repository: rp.key, Client: c.ID}, target); err != nil {
 				return err
 			}
 		}
@@ -2380,52 +2397,13 @@ func (r *run) wholeRegistration(ctx context.Context, global *pieces, repos []rep
 	if err := global.add(ctx, &rendered{path: iface.CataloguePath{Kind: iface.CatalogueFormats}.String(), body: r.formatsDoc}); err != nil {
 		return err
 	}
-	if err := add(iface.CataloguePath{Kind: iface.CatalogueTrustedRoot}, "/api/v1/signing/trusted-root.json"); err != nil {
+	if err := add(part{name: PartAnchors}, iface.CataloguePath{Kind: iface.CatalogueTrustedRoot}, "/api/v1/signing/trusted-root.json"); err != nil {
 		return err
 	}
-	if err := add(iface.CataloguePath{Kind: iface.CatalogueChain}, "/api/v1/signing/chain.pem"); err != nil {
+	if err := add(part{name: PartAnchors}, iface.CataloguePath{Kind: iface.CatalogueChain}, "/api/v1/signing/chain.pem"); err != nil {
 		return err
 	}
 	return r.scopedIndexes(ctx, global, repos)
-}
-
-// ownStep is when a document of the registration as a whole that could not be read is read again: no attempt is kept of it.
-const ownStep = 15 * time.Minute
-
-// stays leaves a document of the registration as a whole as the catalogue holds it, and notes err where it holds none.
-func (r *run) stays(global *pieces, err error, at string, stay func()) {
-	stay()
-	if global.old[at] == "" {
-		r.missing = errors.Join(r.missing, err)
-	}
-}
-
-// unread takes the failure of a read of a document of the registration as a whole, the one at the path at: stay keeps what the catalogue
-// holds of it, the run goes on, so that what is public no longer leaves the index, and the next one reads it again after ownStep. Where it
-// holds none, the run fails once everything else is written, so that the public set does not name what has no document (Q-BAS-167280). The
-// registration counts as one unit not rendered whole. Reads that pass the database's bound one after the other end the reads of their kind
-// (pieces.spent). Any other failure is the run's and is answered.
-func (r *run) unread(ctx context.Context, global *pieces, err error, at string, stay func()) error {
-	var e errRender
-	if ctx.Err() != nil || !errors.As(err, &e) {
-		return err
-	}
-	r.stays(global, err, at, stay)
-	reason := reasonOf(err)
-	if global.inARow++; reason != ReasonDatabaseTimeout {
-		global.inARow = 0
-	}
-	r.b.o.Log.Warn("a document of a Bastion's public catalogue that belongs to no package could not be read; the one of before stays",
-		"bastion", r.reg.Name, "reason", reason, "target", e.target, "status", e.status, "code", e.code)
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if !r.ownUnread {
-		r.ownUnread = true
-		r.rep.Failed++
-		r.lose(reason)
-	}
-	r.due(r.b.o.Now().Add(ownStep))
-	return nil
 }
 
 // writeGlobal keeps the documents of the registration as a whole, and the catalogue's state document (iface.CatalogueStateDocument)
@@ -2445,7 +2423,7 @@ func (r *run) writeGlobal(ctx context.Context, global *pieces) error {
 	vulns, vulnsErr := r.vulnerabilityDatabase(ctx)
 	for _, err := range []error{malwareErr, vulnsErr} {
 		if err != nil {
-			if err := r.unread(ctx, global, err, statePath, func() {}); err != nil {
+			if err := r.unread(ctx, global, part{name: PartScanning}, err, statePath, func() {}); err != nil {
 				return err
 			}
 		}
@@ -2482,7 +2460,7 @@ func (r *run) writeGlobal(ctx context.Context, global *pieces) error {
 	if _, err := global.finish(ctx, []byte{}); err != nil {
 		return err
 	}
-	return r.missing
+	return errors.Join(r.missing, r.ownStand(ctx))
 }
 
 // state reads the catalogue's state document as it is kept; nil when none is or it does not read, and it is written anew.

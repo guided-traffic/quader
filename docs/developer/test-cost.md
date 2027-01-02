@@ -16560,3 +16560,16 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Integration, `debremote` | `TestR_DEB_019_R_DEB_021_AChangedReleaseAndIndexOnAFullStoreAnswerTheStoredOnes`: a proxy in front of the stack's store refuses the writes | 6.9 s, most of it the installation | documents of up to 7 KB | the leg of `debremote` 7 s |
 
 With 25 formats the same: the one case with a format is Debian's, whose release and indexes must agree.
+
+## 1128. What a Bastion's own document on its card adds (SRF-CATALOGUEFAILED-1, 2027-01-02)
+
+A part of the public catalogue that belongs to no package, kept and named as a failing package is (spec/bastion.md Q-BAS-182335).
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain/catalogue` | `TestR_BAS_105_TheCardNamesARegistrationsOwnDocument`, eight parts and two orders of failures | 0.15 s | a fake management API, documents of bytes | the job `unit tests`: 0.15 s |
+| Unit, `internal/api/v1` | one failure more in the case of §1123 | under 0.01 s | none | none measurable |
+| Web unit | one case more in `bastion-failing.spec.ts` | under 1 s | nine failures of a few hundred bytes | the job `web`: under 1 s |
+| Render | two rows more in `admin-bastions-failing` | unchanged | answers in the browser | none |
+
+With 25 formats the same: the parts of a catalogue do not grow with the formats.

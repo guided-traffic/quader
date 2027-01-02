@@ -163,7 +163,7 @@ The first eight need `backup.enabled: true`, those on base backups a declared `c
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
 | `QuaderBastionCallersPooled` | W | No address of the Bastion is listed: callers share one budget and block | [List the address](../bastion/set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
-| `QuaderBastionCatalogueFailing` | W | Packages on its web pages stay old | [The Bastion's card](../bastion/run-a-bastion.md#its-state-on-the-card) |
+| `QuaderBastionCatalogueFailing` | W | Parts of its web pages stay old | [The Bastion's card](../bastion/run-a-bastion.md#its-state-on-the-card) |
 | `QuaderBastionForbiddenBehaviour` | C | Its token did what no Bastion does; `reason` names it | [What to do](../bastion/run-a-bastion.md#when-a-bastion-does-what-no-bastion-does) |
 | `QuaderBastionSuspicious` | W | A Bastion behaves unusually: `over_limits`, `checks_refused`, `address` | [What to do](../bastion/run-a-bastion.md#it-behaves-unusually) |
 | `QuaderBastionAttackPassing` | W | Somebody attacks through it: `over_throughput`, `names_walked`, `credentials_tried` | [What to do](../bastion/run-a-bastion.md#an-attack-passes-through-it) |
