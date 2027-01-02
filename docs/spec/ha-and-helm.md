@@ -201,7 +201,7 @@ The split is an owner constraint (2026-10-28), and the task areas `api`, `packag
 [ADR-153](../decisions.md#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries),
 [ADR-155](../decisions.md#adr-155--three-roles-api-packages-and-worker-variants-are-pools)).
 
-**Status.** Built (phase 6a, WP6a.3): the chart renders `<fullname>-api`, `<fullname>-packages` and `<fullname>-worker`
+**Status.** Built: the chart renders `<fullname>-api`, `<fullname>-packages` and `<fullname>-worker`
 from the list of Deployments in [_units.tpl](../../deploy/helm/quader/templates/_units.tpl).
 
 - The chart MUST always render three Deployments: `<fullname>-api`, whose container runs `quader serve --role api`,
@@ -269,7 +269,7 @@ Acceptance criteria:
 ### R-HA-062 · Further splits of a role into several Deployments
 Priority: **MVP** · Covers: HA-015
 
-**Status.** Built (phase 6a, WP6a.3): path pools, worker pools and the endpoint pools per role
+**Status.** Built: path pools, worker pools and the endpoint pools per role
 ([_units.tpl](../../deploy/helm/quader/templates/_units.tpl)). The environment form of the queues is a JSON list (Q-HA-82), what a
 pool inherits is Q-HA-84, and the ports a path pool opens for further endpoints are Q-HA-83.
 
@@ -697,7 +697,7 @@ that claimed `malware` ([Q-HA-362](#q-ha-362--freshclam-runs-beside-the-worker-w
 
 - **When.** The chart renders `<fullname>-malware-updater-freshclam` (the kind `malware-updater-freshclam`) while `config.malware.enabled`
   is `true` and `config.malware.database.source` is `updater` (both the defaults), and nothing of it otherwise. No worker carries anything of
-  `freshclam` any more: no container, no volume `freshclam-db`, no ConfigMap `<fullname>-freshclam` mounted into it.
+  `freshclam`: no container, no volume `freshclam-db`, no ConfigMap `<fullname>-freshclam` mounted into it.
 - **Replicas** ([Q-HA-376](#q-ha-376--one-updater-replaced-not-rolled-and-outside-the-rule-of-two)): `malwareUpdaterFreshclam.replicaCount`,
   default 1, at least 1, and exempt from `highAvailability.enforce`: one fetcher per network is ClamAV's guidance, and nothing waits for the
   updater. `strategy: Recreate`, so two `freshclam` never fetch at once; no autoscaler, no disruption budget, no spread constraints. A drain
@@ -757,8 +757,7 @@ that claimed `malware` ([Q-HA-362](#q-ha-362--freshclam-runs-beside-the-worker-w
   `podLabels`, `extraEnv`. `privateMirror` must be an `http` or `https` URL whose host is not `clamav.net` and does not end in `.clamav.net`
   (`freshclam` refuses such a `PrivateMirror`); `proxy` must be `http://<host>[:<port>]` (port 80 when none is given); neither may hold
   whitespace, credentials, a query or a fragment ([Q-HA-384](#q-ha-384--the-mirror-and-the-proxy-are-checked-so-that-no-value-adds-a-line-to-freshclamconf)).
-  The chart refuses another value and names the key. The values `freshclam.*` and the configuration keys `malware.database.freshclam`,
-  `freshclam_dir`, `proxy` and `keep` are gone; `values.schema.json` refuses the first.
+  The chart refuses another value and names the key.
 
 Acceptance criteria:
 
@@ -966,12 +965,12 @@ connections are kept in the chart as a list, their credentials come from Secrets
 `test/chart/storage_test.go`); `config.storage.s3`, `secrets.s3`, `secrets.s3CA`, `secrets.backupSource` and `secrets.journalReader` are
 gone and refused with the keys that took their place
 ([Q-HA-395](#q-ha-395--the-values-of-the-one-store-are-refused-by-the-templates-with-the-keys-that-took-their-place)). The backup's
-read login and the journal reader of every connection are rendered in their target form since the rest of package E: an element of
+read login and the journal reader of every connection are rendered in their target form: an element of
 `backup.source.connections` per entry with `backupSource`, an element of the journal credentials file per connection
 ([backup-and-restore.md](backup-and-restore.md) R-BAK-030; Q-HA-396 is superseded). `encrypted` is passed through and `keyed_names` without it
-refused since package 6 of the encryption of stored content (2026-11-23, `TestR_HA_072_AnEncryptedConnection`); the value set
+refused (`TestR_HA_072_AnEncryptedConnection`); the value set
 `ci/connections.yaml` renders its second connection encrypted. `capacity` is passed through and checked by the schema as a size with its
-unit since W-37's package P1 ([Q-HA-505](#q-ha-505--capacity-is-a-key-of-the-element-a-size-with-the-schemas-pattern),
+unit ([Q-HA-505](#q-ha-505--capacity-is-a-key-of-the-element-a-size-with-the-schemas-pattern),
 `TestR_HA_072_TheCapacityOfAConnection`).
 
 - **The list** is `config.storage.connections`, passed through like every key of `config` with each element's `id` filled in and the
@@ -2161,8 +2160,8 @@ GRANT EXECUTE ON FUNCTION audit_maintain_partitions() TO quader_app;
     at start, and the error names the `REVOKE` that fixes it. `system_state` stays writable: the runtime sets the deletion
     pause and later keys of its own. A superuser and the owner of the tables are skipped, and so is a database that has
     not reached migration 5 yet.
-  - Implemented: every item above (the audit objects' grants `checkAuditGrants`, built 2026-11-28; the backup role's grants
-    after the migration's own, built 2026-12-14, `TestR_HA_014_TheMigrationRefusesABackupRoleWithoutItsGrants`).
+  - Implemented: every item above (the audit objects' grants `checkAuditGrants`; the backup role's grants
+    after the migration's own, `TestR_HA_014_TheMigrationRefusesABackupRoleWithoutItsGrants`).
 - Managed services: on Amazon RDS the administrator account is not a true superuser, and the SQL
   above runs as that account unchanged. With CloudNativePG, `bootstrap.initdb.owner` creates the
   owner; the two runtime roles are added through the cluster's managed roles or with the SQL above.
@@ -2342,8 +2341,8 @@ R-ARCH-019 owns the pools; this requirement owns the budget.
 | Main pool (class `main`) | `database.pool.max_conns` | 20 | `api`, `packages`, `worker` | `database.host`, the pooler with R-HA-058 |
 | Lease pool (class `lease`, R-HA-006) | `database.lease_pool_size` | 4 | `worker` | session host |
 
-There is no listener session and no fetch-collapse lock pool any more: invalidations travel through
-the change log on the main pool (R-HA-004), and fetch collapse takes a Valkey lock since INV-11
+There is no listener session and no fetch-collapse lock pool: invalidations travel through
+the change log on the main pool (R-HA-004), and fetch collapse takes a Valkey lock (INV-11)
 changed ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-026,
 [architecture.md](architecture.md) Q-ARCH-14). There is no coordination session either, so an `api` or `packages`
 replica opens nothing but its main pool. Jobs add the migration Job (2 connections) and the
@@ -4234,7 +4233,7 @@ to this mechanism. At least these events are flagged:
 | `package.metadata_changed` of a local repository: an unlist, a yank, a retirement, a retraction, a discontinuation, a deprecation, and the undoing of each | the format's page | Repeat it in the order of the acts, on a live version with the entry's digest or, for an act on a package, on a package the repository holds ([Q-HA-63450](#q-ha-63450--one-handler-repeats-the-marks-of-every-format)) |
 | `system.backup.completed` | [backup-and-restore.md](backup-and-restore.md) R-BAK-014 | None: a record for check 8 of a restore (R-BAK-020). The replay passes it over without a line and without a count |
 
-**The destruction of storage keys** (built with package 7 of the encryption; `ReplayDestroyed` in
+**The destruction of storage keys** (`ReplayDestroyed` in
 [internal/blob/keys/replay.go](../../internal/blob/keys/replay.go), registered from
 [wire_storage_keys.go](../../internal/app/wire_storage_keys.go)). `system.storage.keys_destroyed` ([storage.md](storage.md) R-STOR-097,
 R-STOR-099) is in the table above. Its replay, per identifier of the entry `{connection, keyIds, destroyedAt}`:
@@ -6298,7 +6297,7 @@ Acceptance criteria:
 ### R-HA-037 · Service, Ingress and TLS at the edge
 Priority: **MVP** · Covers: HA-012, HA-022, HA-038, HA-039, HA-042
 
-**Status.** Built (phase 6a, WP6a.3) for the Ingress ([ingress.yaml](../../deploy/helm/quader/templates/ingress.yaml) over the table of
+**Status.** Built for the Ingress ([ingress.yaml](../../deploy/helm/quader/templates/ingress.yaml) over the table of
 [_edge.tpl](../../deploy/helm/quader/templates/_edge.tpl)).
 The HTTPRoute of R-HA-038 reads the same table and is not rendered yet (Q-HA-81).
 
@@ -6641,7 +6640,7 @@ can be added later without moving anything.
   (`docker pull quader.example.com/web/docker-all/library/alpine:3`), as below `/api/<format>/`
   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-002). The OCI format page specifies this.
 - Subdomain-per-repository routing (`docker-all.registry.example.com`) is not offered: a host label cannot name a
-  project and a repository key, and the binding of a host label to a repository is gone
+  project and a repository key
   ([endpoints.md](endpoints.md) [Q-EP-76](endpoints.md#q-ep-76--a-host-root-binds-a-repository-by-project-and-key-and-the-label-binding-goes)).
   A Docker Engine mirror is an endpoint host bound to one repository by its project and key
   (`host_roots: {mirror.example.com: web/docker-hub}`, [endpoints.md](endpoints.md) R-EP-006, R-EP-007). The OCI page
@@ -6656,7 +6655,7 @@ the chart's Ingress succeeds without any Ingress annotation beyond R-HA-039's.
 ### R-HA-042 · Network policies
 Priority: **MVP** · Covers: HA-054
 
-**Status.** Built (phase 6a, WP6a.3): one policy per Deployment of the cut and the migration Job
+**Status.** Built: one policy per Deployment of the cut and the migration Job
 ([networkpolicy.yaml](../../deploy/helm/quader/templates/networkpolicy.yaml)). Enforcement on the cluster's CNI is verified on
 the kind profile's CNI only (H-41).
 
@@ -6830,16 +6829,16 @@ connection ([storage.md](storage.md) R-STOR-060, R-HA-072): `QuaderObjectStoreUn
 `QuaderObjectStoreConnectionUnreachable` for one of several (Q-HA-391), `QuaderObjectStoreUnreachableSingleReplica` per connection,
 `QuaderStorageReplicationBacklog`, `QuaderStorageCopyDamaged`, `QuaderStorageScrubBehind`, `QuaderStorageConnectionDetached` and
 `QuaderBlobCorrupt` beside `QuaderBlobMissing`, each with a rule test that fires and one that stays silent; `QuaderStorageUnknownKey`
-([storage.md](storage.md) R-STOR-088, package 6 of the encryption of stored content) with one that fires and two that stay silent, one read of
+([storage.md](storage.md) R-STOR-088) with one that fires and two that stay silent, one read of
 an unknown key and reads of a destroyed one (R-STOR-101). The ServiceMonitor is rendered
 ([servicemonitor.yaml](../../deploy/helm/quader/templates/servicemonitor.yaml), render test `TestServiceMonitor`). The rule scopes its selectors by
 `namespace`, which every scrape through the Prometheus operator carries. The binary exports every metric these rows read under the name of their
-expression (Q-HA-135): the copies per state of `QuaderStorageCopyDamaged` from the hourly storage summary (package F,
-[internal/blob/summary/gauges.go](../../internal/blob/summary/gauges.go), [storage.md](storage.md) R-STOR-028), so that alert fires at the
+expression (Q-HA-135): the copies per state of `QuaderStorageCopyDamaged` from the hourly storage summary
+([internal/blob/summary/gauges.go](../../internal/blob/summary/gauges.go), [storage.md](storage.md) R-STOR-028), so that alert fires at the
 earliest an hour after the summary that first counted the copy. The queue's age and the filling gauge of `QuaderStorageReplicationBacklog` and the gauge of
-`QuaderStorageConnectionDetached` are exported by the reconciliation (package C,
-[internal/blob/reconcile/metrics.go](../../internal/blob/reconcile/metrics.go)), from the query `ReconcileGauges`; the overdue copies of
-`QuaderStorageScrubBehind` by the scrub (package D, [internal/blob/scrub/metrics.go](../../internal/blob/scrub/metrics.go)), from the
+`QuaderStorageConnectionDetached` are exported by the reconciliation
+([internal/blob/reconcile/metrics.go](../../internal/blob/reconcile/metrics.go)), from the query `ReconcileGauges`; the overdue copies of
+`QuaderStorageScrubBehind` by the scrub ([internal/blob/scrub/metrics.go](../../internal/blob/scrub/metrics.go)), from the
 query `ScrubOverdue`.
 
 Every alert of the table is rendered and tested (phase 7): `QuaderBackupCheckFailed` (R-HA-023, the stored report of the task `backup-check`), `QuaderRevocationJournalBacklog` (R-HA-054) and the eight alerts of the backup runs and its verification, `QuaderBackupStale`, `QuaderBackupFailed`,
@@ -7650,7 +7649,7 @@ for the rest: SeaweedFS is the store of the local profile and of the integration
 
 ### Q-HA-4 · Reserve `/v2/` on the client listener for OCI
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-EP-76](endpoints.md#q-ep-76--a-host-root-binds-a-repository-by-project-and-key-and-the-label-binding-goes) and [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared): the first two segments after `/v2/` are the project key and the repository key, and the subdomain mode through a label binding is gone.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-EP-76](endpoints.md#q-ep-76--a-host-root-binds-a-repository-by-project-and-key-and-the-label-binding-goes) and [Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared): the first two segments after `/v2/` are the project key and the repository key, and there is no subdomain mode.
 
 INV-6 puts every package protocol under `/api/<format>/<repoKey>/`. Docker and OCI clients cannot
 use a path prefix before `/v2/`.
@@ -7681,8 +7680,8 @@ it. A new bullet makes the reservation MVP: `/v2/` answers `404` until the OCI f
 route-table test rejects any other client-listener pattern under `/v2/`, because ServeMux's
 conflict check does not catch a more specific pattern. The routing itself stays P1.
 
-Revisited on 2026-10-29 with the endpoints of [endpoints.md](endpoints.md): the choice is unchanged. Options (b) and
-(d) are no longer per-installation burdens but optional endpoint configurations: a host bound to one repository is
+With the endpoints of [endpoints.md](endpoints.md), options (b) and
+(d) are optional endpoint configurations beside the choice: a host bound to one repository is
 the dedicated registry host of (d) and serves Docker Engine mirrors, and a wildcard host with a label binding is the
 subdomain mode of (b) ([endpoints.md](endpoints.md) R-EP-006, R-EP-007, Q-EP-6). On a bound host the repository
 comes from the binding, not from the first segment after `/v2/`.
@@ -7719,9 +7718,9 @@ the guard's error must name.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice moves from (a) to (b), and (b) moves from P2 to MVP. INV-12 now requires that PostgreSQL connections do not grow without bound with the replica count, while the load is expected to need many `web` replicas; and the fetch-collapse lock pool, one of the session-dependent pools, moved to Valkey (INV-11). Option (d) was added.
+INV-12 requires that PostgreSQL connections do not grow without bound with the replica count, while the load is expected to need many replicas; the fetch-collapse lock is held in Valkey (INV-11), not in a session of PostgreSQL.
 
-The lease pool, the migration lock and, before the revisit, the listener session need
+The lease pool, the migration lock and a listener session need
 session-level state, which PgBouncer in transaction mode breaks.
 
 | Option | What it means | For | Against |
@@ -7759,7 +7758,7 @@ startup parameters through the pooler; `session_host` and `session_port`. R-HA-0
 role, with and without the pooler, and the growth rule. R-HA-007, R-HA-009: pooler loss and
 failover behind the pooler. R-HA-031: `database.session_host`, `database.session_port`,
 `database.pooler.*`. R-HA-050: the large profile uses the pooler. R-HA-052, R-HA-059: pooler
-scenarios. The Deferred row for (b) is removed. [architecture.md](architecture.md) R-ARCH-017 and
+scenarios. [architecture.md](architecture.md) R-ARCH-017 and
 R-ARCH-019 use the same session host and main-pool rules (Q-ARCH-14), so no cross-page edit
 remains.
 
@@ -7819,7 +7818,7 @@ that command.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the journal moves from P1 to MVP. INV-19 makes `quader backup restore` an MVP path, and a restore from a scheduled backup undoes up to one backup interval of revocations, a day with the default schedule, instead of the minutes a point-in-time restore loses. That is the case this decision's revisit condition named: production restores in the beta.
+The journal is MVP: INV-19 makes `quader backup restore` an MVP path, and a restore from a scheduled backup undoes up to one backup interval of revocations, a day with the default schedule, instead of the minutes a point-in-time restore loses.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7898,8 +7897,8 @@ Status: **Decided by the owner** (2026-10-29), against the development agent's c
 **Choice:** (d) — the images on Docker Hub, the charts in the organisation's chart repository (`gh-pages`), unsigned, with provenance and SBOM attestations; the owner's override of the development agent's (a) on 2026-10-29.
 
 **Owner decision (2026-10-29).** The image goes to Docker Hub and the charts to the organisation's chart repository, as its other
-repositories do ([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)). *Corrected to the workflow on 2026-11-29:*
-the text described (a) with keyless signatures until then. What [build.yml](../../.github/workflows/build.yml) publishes on every release:
+repositories do ([ADR-130](../decisions.md#adr-130--the-organisations-ci-and-release-standard)). What
+[build.yml](../../.github/workflows/build.yml) publishes on every release:
 
 | Artifact | Where | Proof of origin |
 |---|---|---|
@@ -7939,10 +7938,9 @@ are MVP. The UI status screen is MVP as well: [api-and-ui.md](api-and-ui.md) R-U
 and it is a single `SELECT` behind an existing permission. Without pruning, every crashed pod would
 leave a row forever. The status screen renders from endpoints that are MVP (this API, R-OPS-004,
 the task and job API of R-OPS-019, R-API-049, and the backup summary of R-API-050), and it is the
-only UI view of the replicas, the scheduled tasks and the key ring. It no longer adds no backend
-work: since the role split and the drain constraint, it groups replicas by role and states drain
+only UI view of the replicas, the scheduled tasks and the key ring. It groups replicas by role and states drain
 safety and the Valkey view per replica ([api-and-ui.md](api-and-ui.md) R-UI-038, Q-UI-7), which
-needs two more registry columns, `node` (from `QUADER_NODE_NAME`, R-HA-030) and
+needs the registry columns `node` (from `QUADER_NODE_NAME`, R-HA-030) and
 `valkey_sentinels_reachable` (R-HA-057), and the backup summary endpoint of R-API-050, all MVP.
 Each costs a column per heartbeat or one read query. The development agent revisits this only if
 R-OPS-003's API grows beyond a read-only list.
@@ -8440,12 +8438,11 @@ job with the same pins.
 
 **Applied in the spec:** R-HA-047 and R-HA-051 describe the image; no requirement text changed.
 
-**Revisited 2026-10-29.** The condition of the rationale is met: the release pipeline builds the image in CI, from
+**How it is built.** The release pipeline builds the image in CI, from
 the same Containerfile and pins ([build.yml](../../.github/workflows/build.yml), and the `image` job of
 [Test and Release](../../.github/workflows/release.yml)). The Containerfile holds the Angular build, the Go build
 and the base image in its own stages, and `make image` is one `docker buildx build` of it
-([Makefile](../../Makefile)). The host no longer runs `make web` for the image. The choice (b) stands; its
-description of the host steps is superseded.
+([Makefile](../../Makefile)); the host runs no step of its own for the image.
 
 ### Q-HA-27 · Which replicas the contract guard counts as live
 
@@ -8754,7 +8751,7 @@ variants B and C test. The development agent revisits this when the local profil
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the pod-crash row of R-HA-052 passes when "no item row [is] without a durable object (`quader admin storage verify`)". The
-command belongs to M5 (roadmap E5.2); WP2.8 runs the scenario in M2.
+command belongs to M5 (roadmap E5.2), the scenario to M2.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8769,13 +8766,12 @@ be among the listed versions.
 that matters to a client. The development agent revisits this when `quader admin storage verify` exists: the scenario then runs the
 command as R-HA-052 states.
 
-**Applied in the spec:** R-HA-052, the pod-crash row: the interim check.
+**Applied in the spec:** R-HA-052, the pod-crash row, which states the command alone.
 
-**Revisited on 2026-11-09, when the command exists** ([Q-STOR-200](storage.md#q-stor-200--quader-admin-storage-verify-reads-the-live-blob-rows-reports-their-items-changes-nothing-and---since-selects-rows-by-their-creation-or-state-change)): `TestNPMHACrash` now ends with `requireStorageVerified`
+**With the command** ([Q-STOR-200](storage.md#q-stor-200--quader-admin-storage-verify-reads-the-live-blob-rows-reports-their-items-changes-nothing-and---since-selects-rows-by-their-creation-or-state-change)): `TestNPMHACrash` ends with `requireStorageVerified`
 ([cold_crash_test.go](../../test/e2e/cold_crash_test.go)), which runs `quader admin storage verify` in the worker pod and requires exit 0 and
-no blob without its object, for every item of the installation and not only the publish loop's package. The pod-crash row states the command
-alone. `committedTarballsReadable` stays as the client-side reading of the upgrade tests ([upgrade_loops_test.go](../../test/e2e/upgrade_loops_test.go)),
-whose pass condition is what a client reads; the crash test no longer calls it, and `installPublished` still installs every acknowledged
+no blob without its object, for every item of the installation and not only the publish loop's package. `committedTarballsReadable` stays as the client-side reading of the upgrade tests ([upgrade_loops_test.go](../../test/e2e/upgrade_loops_test.go)),
+whose pass condition is what a client reads; in the crash test `installPublished` installs every acknowledged
 publish.
 
 ### Q-HA-70 · The chart refuses a `web` pod whose memory cannot hold what it admits
@@ -8838,8 +8834,7 @@ host to `packages`), R-HA-062 (path pools inside their role's prefixes).
 ### Q-HA-72 · Which role answers the npm exchange below a registry URL
 
 Status: **Decided by the owner on 2026-12-14 — option (b)** (asked between Q-HA-553's (a) and this block's (b): "(b) packages bedient
-Exchange"). Until then (a) stood, decided by the development agent and applied the same day as a regular-expression rule with
-[Q-HA-553](#q-ha-553--haproxy-ingress-checks-the-exchanges-regex-path-first-by-its-path-type-order)'s controller key; FC-43 removed both.
+Exchange").
 
 Context: R-NPM-022 serves the trusted-publishing exchange at the host root (npm) and below every registry URL (pnpm from 11.28.7 and
 12.15.0, Yarn 4): `/api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/token/exchange/package/<name>`. It belongs to `ci_exchange`, which
@@ -8860,9 +8855,9 @@ writes the issuance, both of which every role reaches (the chart's policies rest
 same code.
 
 **Applied:** R-HA-037 (no rule of its own), [formats/npm.md](formats/npm.md) R-NPM-022, [endpoints.md](endpoints.md) R-EP-005 (the role
-narrows the surface), [architecture.md](architecture.md) R-ARCH-001 (the role table), [ADR-155](../decisions.md) (amended). Code:
+narrows the surface), [architecture.md](architecture.md) R-ARCH-001 (the role table), [ADR-155](../decisions.md). Code:
 `servesExchangeBelowRegistry` in [surface.go](../../internal/httpserver/surface.go), the step `AreaCIExchange` on every role with a
-listener in [steps.go](../../internal/app/steps.go); the chart's `edge-npm-exchange.yaml` and the dev profile's `path-type-order` are gone.
+listener in [steps.go](../../internal/app/steps.go).
 Tests: `TestR_NPM_022_TheRolePackagesRegistersTheExchangeBelowARegistryURL` (unit), the role split of
 [trusted_publishing_test.go](../../test/integration/ci/trusted_publishing_test.go) (integration),
 `TestR_NPM_022_TheRegistryExchangeReachesPackagesThroughThePrefixTable` (chart).
@@ -8871,7 +8866,7 @@ Tests: `TestR_NPM_022_TheRolePackagesRegistersTheExchangeBelowARegistryURL` (uni
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Ended** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): no Quader release precedes the cut, so the chart has no upgrade
-path across it; `web.enabled`, `web.routed`, the guard and R-HA-064 are removed.
+path across it, and neither `web.enabled`, `web.routed` nor the guard.
 
 Its entry in the decision log: [ADR-013](../decisions.md#adr-013--one-binary-roles-split-from-the-start-identical-replicas-per-role-inv-2).
 
@@ -8896,14 +8891,14 @@ this if Helm gains a wait between applying and deleting resources, which would m
 **Applied in the spec:** R-HA-064 (new), R-HA-020 (order), R-HA-021 (the row of the upgrade path), R-HA-029 (the guard),
 R-HA-031 (`web.enabled`).
 
-**Revised** by [Q-HA-130](#q-ha-130--the-cut-moves-the-edge-and-removes-the-bridge-in-two-separate-upgrades) (2026-11-06): the
-second step left the edge without a backend for about 1.5 s and is split into two.
+The second step is two upgrades of their own
+([Q-HA-130](#q-ha-130--the-cut-moves-the-edge-and-removes-the-bridge-in-two-separate-upgrades)).
 
 ### Q-HA-74 · Which client Services exist after the cut, and how in-cluster callers reach Quader
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-**Revised** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the Service `<fullname>` of the bridge is gone with the bridge; the
-Services per role stand.
+The chart has no Service `<fullname>` and no bridge ([Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests)); the Services per
+role stand.
 
 Context: before the cut one Service `<fullname>` served every family, and callers inside the cluster use it: the dev profile's
 Bastions call `https://quader.quader.svc:8080` for their interface (`/api/v1/bastion/…`, `api`) and their forwards (`packages`,
@@ -8951,7 +8946,7 @@ of a `web` pod's CPU in the virtual tarball path), the UI and the management API
 agent would revisit the numbers when the reference load test (R-HA-050) publishes the capacity of one replica of each role.
 
 **Applied in the spec:** R-HA-031 (the `api` and `packages` blocks), R-HA-032, R-HA-016 (the examples), R-HA-050, R-HA-059 rule
-1; [ADR-105](../decisions.md#adr-105--drain-capacity-one-replica-more-than-the-peak-needs-per-role) (a "Changed on" paragraph).
+1; [ADR-105](../decisions.md#adr-105--drain-capacity-one-replica-more-than-the-peak-needs-per-role).
 
 ### Q-HA-76 · How the network policies are cut after the cut into roles
 
@@ -9012,7 +9007,7 @@ Context: R-HA-062 had web and worker pools at P1; ADR-155 says variants by path 
 **Choice:** (a).
 
 **Rationale:** once the edge rules are rendered per role from a table, a path pool adds rows and a Deployment the template
-already renders; leaving it out saves little. The development agent would revisit this if the chart work of WP6a.3 runs late, in
+already renders; leaving it out saves little. The development agent would revisit this if the chart's work on the roles runs late, in
 which case the path pools move to P1 without changing any other part.
 
 **Applied in the spec:** R-HA-062 (priority and values), R-HA-028, R-HA-029, R-HA-031.
@@ -9020,8 +9015,7 @@ which case the path pools move to P1 without changing any other part.
 ### Q-HA-79 · Which pods mount the login secrets
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-**Revised** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the `web` pods of the bridge are gone; the login secrets mount into the
-pods of role `api` only.
+The login secrets mount into the pods of role `api` only; the chart renders no `web` pod ([Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests)).
 
 Context: today `secrets.oidc[]` and `secrets.breakGlass` mount into every pod of role `web`, endpoint pools included
 ([_secrets.tpl](../../deploy/helm/quader/templates/_secrets.tpl)). After the cut, `api` builds the login area on every one of
@@ -9047,13 +9041,13 @@ HTTPRoute is rendered ([httproute.yaml](../../deploy/helm/quader/templates/httpr
 same `quader.edgeRules` table as the Ingress, so the deferral of option (a) has ended; R-HA-038 states the values and the refusals.
 
 Context: R-HA-038 makes the HTTPRoute MVP, but the chart renders none today: there is no `gateway` value, no check of the
-Gateway API in `.Capabilities`, and no timeouts or filters. Work package WP6a.3 builds the edge's path rules, which the
+Gateway API in `.Capabilities`, and no timeouts or filters. The edge's path rules are the ones the
 HTTPRoute would share ([_edge.tpl](../../deploy/helm/quader/templates/_edge.tpl)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The path rules are one template (`quader.edgeRules`) that the Ingress and the BackendTLSPolicies read; the HTTPRoute with its `gateway.*` values, timeouts, filters and capability check comes with the chart completion of phase 7 (chosen) | The cut does not wait for a feature it does not need | The phase 6a exit criteria (E6a.4) name the Ingress rules; the HTTPRoute adds a template over the same table, not a second table | The R-HA-037 criterion "the chart test asserts the same for the HTTPRoute" is open until phase 7 |
-| (b) Build the HTTPRoute in WP6a.3 | Both edges at the cut | One review of the edge | Adds the values `gateway.*`, the capability check, the timeouts rule (`backendRequest` ≤ `request`) and a Gateway API schema to a package that is already the largest of the phase |
+| (b) Build the HTTPRoute with the roles | Both edges at the cut | One review of the edge | Adds the values `gateway.*`, the capability check, the timeouts rule (`backendRequest` ≤ `request`) and a Gateway API schema to a package that is already the largest of the phase |
 
 **Choice:** (a).
 
@@ -9061,7 +9055,7 @@ HTTPRoute would share ([_edge.tpl](../../deploy/helm/quader/templates/_edge.tpl)
 second renderer. The development agent would revisit this if an installation needs the Gateway API before phase 7; then (b)
 as its own package.
 
-**Applied in the spec:** R-HA-038 (a status note), [roadmap](../coverage/roadmap.md) WP6a.3.
+**Applied in the spec:** R-HA-038 (a status note), [roadmap](../coverage/roadmap.md).
 
 ### Q-HA-82 · How the chart passes the queues of a worker pool
 
@@ -9150,8 +9144,7 @@ The development agent would revisit this if the ServiceMonitor selects by Servic
 ### Q-HA-86 · Where the connection budget is computed and what the guard can prove offline
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-**Revised** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the guard of R-HA-064 is removed with the bridge; the budget part
-stands.
+The budget part stands; the chart has neither the bridge nor the guard of R-HA-064 ([Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests)).
 
 Context: R-HA-016 asks the chart to pass `serving_max` and `worker_max` to the migration Job and to print the budget in `NOTES.txt`.
 The guard of R-HA-064 reads the cluster through `lookup`, which returns nothing under `helm template` and under the chart tests.
@@ -9238,8 +9231,7 @@ The development agent would revisit this if a third serving role appears.
 ### Q-HA-90 · How a new pool or a new endpoint pool gets its traffic without a gap
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-**Revised** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the bridge, which rendered the endpoint pools of the roles beside the
-`web` pools, is removed; the key `routed` of a path pool stands.
+The key `routed` of a path pool stands; the chart has no bridge ([Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests)).
 
 Context: Helm applies a release in one pass. A path pool's route and an endpoint pool's Service selector are rendered in the same apply that creates the pool's Deployment, so the prefix or the endpoint answers `503` until the new pods are ready. In the bridge of R-HA-064 the same class showed up for the endpoint pools of the roles, which were first created in step 2 by the apply that repoints the endpoint's Service at them.
 
@@ -9275,7 +9267,7 @@ Context: with `autoscaling.enabled` the chart leaves `spec.replicas` out so that
 ### Q-HA-92 · How an installation that stays on the bridge is reminded
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-**Ended** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the bridge is removed, and the alert `QuaderBridgeLeftOn` with it.
+**Ended** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the chart has neither the bridge nor the alert `QuaderBridgeLeftOn`.
 
 Context: the guard of R-HA-064 runs only when `web.enabled` is false. An operator who stops after step 1 keeps every host on the `web` pods, which hold the login secrets ([H-518](../security/roles-and-trust-boundaries.md#h-518--the-development-roles-web-and-all-hold-both-halves-of-the-cut)); only `NOTES.txt` says so.
 
@@ -9371,16 +9363,13 @@ k6's NuGet share then join the drain per role.
 ### Q-HA-95 · How the upgrade tests get and install the older release
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-**Amended** on 2026-11-18: which release is installed is
-[Q-HA-311](#q-ha-311--the-rolling-upgrade-starts-from-the-newest-release-before-the-commit-that-the-chart-repository-lists), and the
-test across the cut, which installed v0.16.0, is removed
-([Q-HA-313](#q-ha-313--the-upgrade-across-the-cut-is-no-longer-tested-and-r-ha-064-loses-its-end-to-end-criterion)); the revisit
-condition below met the rename to Quader, after which no release before the cut is published at all. **Amended** on 2026-11-24: the
-reset empties the installation's object-store locations too. The marker of [storage.md](storage.md) R-STOR-051 in the connection's
+Which release is installed is
+[Q-HA-311](#q-ha-311--the-rolling-upgrade-starts-from-the-newest-release-before-the-commit-that-the-chart-repository-lists), and there
+is no test across the cut
+([Q-HA-313](#q-ha-313--the-upgrade-across-the-cut-is-no-longer-tested-and-r-ha-064-loses-its-end-to-end-criterion)). The
+reset empties the installation's object-store locations too: the marker of [storage.md](storage.md) R-STOR-051 in the connection's
 location and the backup target's marker (R-BAK-002) name the installation by the id its database holds, so the installation after a
-reset is another one, and the old markers refused it: from v0.96.0 on, every `helm install` after the reset and the return to the dev
-release after it ended in "Progress deadline exceeded" with the replicas refusing the location (the set `upgrade-release` of
-2026-11-24, run 45318634839).
+reset is another one, and its replicas would refuse a location that carries the old marker.
 
 Context: R-HA-020's and R-HA-064's acceptance criteria upgrade from a release that was published, not from a build of the working
 tree, so the test needs that release's chart, its image and the dev values it was installed with. Releases publish the chart to
@@ -9403,7 +9392,7 @@ installation starts where a fresh one starts: the connection's location and the 
 delete marker below their prefixes), as an operator empties a location before another installation takes it; the buckets stay. The set ends by returning the cluster to the current dev release
 (`restoreCurrentRelease`), so the sets after it find what they expect. Revisited when a release stops being installable by the
 dev stack (a dependency that its dev values need and the stack no longer provides): then the oldest start is the oldest release
-the stack serves, and the cut test needs its own stack.
+the stack serves.
 
 **Applied in the spec:** R-HA-064 and R-HA-020 (the status lines). Code: [upgrade_env_test.go](../../test/e2e/upgrade_env_test.go),
 [release-values.sh](../../deploy/dev/release-values.sh) and `release_values` in [lib.sh](../../deploy/dev/lib.sh) (the values of
@@ -9492,7 +9481,7 @@ Revisited when the sizing of a role or `database.pool.max_conns` of the profile 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 **Ended** on 2026-11-18 by [Q-HA-313](#q-ha-313--the-upgrade-across-the-cut-is-no-longer-tested-and-r-ha-064-loses-its-end-to-end-criterion):
-the test across the cut from v0.16.0 is removed, so no test counts the skew any more, and `requireClean` takes no release; option (a)
+there is no test across the cut, no test counts the skew, and `requireClean` takes no release; option (a)
 holds for every upgrade test, as it did for the rolling upgrade.
 
 Context: the first complete run of `TestUpgrade_R_HA_064_AcrossTheCut` (E6a.7) failed two iterations of the browser journey, both
@@ -9821,7 +9810,7 @@ delay ends, so a delay that is too short shows as requests until its last moment
 that separates "the edge stopped" from "the listener closed on the last request"; the measured times are 0.2 to 1.8 s. Revisit when
 the load of `TestE14Drain` on `packages` is raised so that every pod gets a sample.
 
-**Revised on 2026-11-30 by the development lead** (not an owner decision): a pod whose client flow was steady up to its
+**A flow that stops before the flip** (decided by the development lead on 2026-11-30, not an owner decision): a pod whose client flow was steady up to its
 readiness flip and stopped before it is a sample, with a negative endpoint-removal time. HAProxy Ingress takes a pod out when its
 deletion marks the endpoint terminating, not when the pod flips at `SIGTERM`; where the kubelet signals later than the edge reacts,
 the edge has stopped before the flip, and the risk of rule 4 (new requests on a closed listener) cannot occur. The push of
@@ -10039,8 +10028,8 @@ publish is measured to take a large part of an upgrade.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-58 is done when a rolling upgrade passes across two releases with different bundles. The releases that exist do not have
-the store, and the rolling upgrade of R-HA-020 starts from a published release.
+Context: the shared asset store is proven by a rolling upgrade across two releases with different bundles. The releases that exist do
+not have the store, and the rolling upgrade of R-HA-020 starts from a published release.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -10051,7 +10040,7 @@ the store, and the rolling upgrade of R-HA-020 starts from a published release.
 
 **Choice:** (a).
 
-**Rationale:** it tests what F-58 asks with the code under test on both sides of the window, and nothing in the build or the product
+**Rationale:** it tests the store with the code under test on both sides of the window, and nothing in the build or the product
 behaves differently. Both images report the version `dev`, so the test reads the bundles, not the registry's versions, to see the
 window. Revisit when the published releases have the store: the rolling test from the previous release then proves the same on
 every release that changes the bundle.
@@ -10158,9 +10147,9 @@ development agent would revisit it if `quader_lease_lost_total` shows live holde
 ### Q-HA-130 · The cut moves the edge and removes the bridge in two separate upgrades
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-**Ended** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the steps, the value `web.routed` and the bridge are removed.
+The chart has neither these steps nor the value `web.routed` nor the bridge ([Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests)).
 
-Context: F-64. In the scheduled nightly run 42194413882 one browser journey of `TestUpgrade_R_HA_064_AcrossTheCut` failed at
+Context: in the scheduled nightly run 42194413882 one browser journey of `TestUpgrade_R_HA_064_AcrossTheCut` failed at
 its first step: `GET /ui/en/login?local=1` at 10:03:15.255 was answered `503` by the edge (`quader_quader_http/<NOSRV>`,
 termination state `SC--`) during step 2 of the two-step cut (Q-HA-73), and the sign-in form never came. The edge's access lines
 of the cluster-state artifact show 509 such answers between 10:03:13.849 and 10:03:15.255, 508 of them to the npm client pods,
@@ -10177,7 +10166,7 @@ The same holds for a new Service that a moved route names in the same apply (`<f
 | (b) Two upgrades; the bridge's Deployment and Service survive step 2 through `helm.sh/resource-policy: keep` and are deleted by hand | No new value | One command less | Leaves objects outside the release that `helm rollback` and `helm uninstall` do not manage; a manual deletion the guard cannot check |
 | (c) Two upgrades; step 2 keeps rendering the bridge while `lookup` finds the edge on it, and a later upgrade removes it | No new value | The operator runs the same command twice | The rendering depends on the cluster: `helm template` and GitOps renderers produce the gap (the argument of Q-HA-73 (b) and Q-HA-90 (a)) |
 | (d) Two upgrades; the edge keeps terminating endpoints (HAProxy Ingress `drain-support`) or a delay is inserted between the steps' changes | Controller settings | No chart change | Controller-specific (the chart supports HAProxy Ingress, ingress-nginx and Traefik); the deleted Service takes its endpoints with it, terminating or not |
-| (e) Two upgrades, the gap documented | Release notes | Nothing to build | Breaks R-HA-021's "zero downtime" for this path: a browser does not repeat a `503`, and F-64 is the evidence |
+| (e) Two upgrades, the gap documented | Release notes | Nothing to build | Breaks R-HA-021's "zero downtime" for this path: a browser does not repeat a `503`, as the run above shows |
 
 **Choice:** (a).
 
@@ -10202,12 +10191,11 @@ its removal ([Q-HA-313](#q-ha-313--the-upgrade-across-the-cut-is-no-longer-teste
 ### Q-HA-131 · The upgrade tests read the edge's access lines for answers without a backend
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-**Revised** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the test across the cut is gone (Q-HA-313) and R-HA-064 with it; the
-access lines are read by the rolling upgrade test.
+The access lines are read by the rolling upgrade test; there is no test across the cut (Q-HA-313, [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests)).
 
-Context: F-64's gap of 1.4 s answered 509 requests with `503`; the npm loops repeated every one and passed, and the browser
+Context: the gap of 1.4 s of Q-HA-130 answered 509 requests with `503`; the npm loops repeated every one and passed, and the browser
 journey met the gap in one iteration of 14 by chance. The loops alone detect an edge gap only when a client that does not repeat
-happens to fall into it, so the zero-downtime promise of R-HA-020 and R-HA-064 was checked by chance. Since F-50 the dev
+happens to fall into it, so the zero-downtime promise of R-HA-020 and R-HA-064 was checked by chance. The dev
 profile's edge writes one access line per request with its backend, server and termination state.
 
 | Option | For | Against |
@@ -10229,7 +10217,7 @@ rollback. The development agent would revisit the format if the dev profile chan
 ### Q-HA-132 · The bridge guard checks readiness only on the upgrade that moves the edge
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-**Ended** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the guard and its reads are removed with the bridge.
+**Ended** on 2026-11-19 by [Q-HA-315](#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the chart has neither the bridge nor the guard.
 
 Context: a review of Q-HA-130 found that the readiness refusal ran on every upgrade with the values of step 2, because
 `<fullname>-web` exists for the whole of step 2. An `api` that crash-loops at step 2, an autoscaler scaling up or a rollout in
@@ -10297,7 +10285,7 @@ alerts and `QuaderRevocationJournalBacklog` join the rule then) or when an insta
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: in the scheduled nightly run 42356771989 one `npm publish` of the 300 s object-store outage exited with `ECONNRESET` (`socket hang up`)
-instead of the registry's `503`, which R-HA-059's client condition and F-50 count as a failure. The command made three attempts through the
+instead of the registry's `503`, which R-HA-059's client condition counts as a failure. The command made three attempts through the
 forwarder of the clients pod to the edge: at 09:01:05.5 and 09:01:15.6 on one connection (both answered `503` and logged by the edge), and the
 third 60 s after the second, at 09:02:15.6 (the command ended at 09:02:15.638), which has no access line at the edge. npm waits
 `fetch-retry-maxtimeout` = 60 s before its last attempt, and HAProxy Ingress closes an idle client connection after `timeout-keep-alive`, 1 m by
@@ -10743,7 +10731,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 A dispatch checks out the ref it was started on, and a release checks out its tag: the harness and the dev profile come from that checkout, the chart and the image from the release the input names. A dispatch on `main` for an older release therefore runs today's harness and dev values against that release's chart; an older chart that rejects a value of today's dev profile fails the install, which is a finding about the skew, not about the release.
 
-Token permissions follow the same split. The workflow default is `contents: read`; `build` and `release-helm-gh` hold `contents: write` and nothing else (the release assets and the push of `gh-pages`; the workflow used to grant `id-token`, `actions` and `attestations` too, none of which a step uses), `release-helm-gh` also keeps `pages: write`: `contents: write` already pushes `gh-pages`, so dropping `pages` gains no least privilege, and whether GitHub's Pages build runs for a push with a `GITHUB_TOKEN` without it is not verified here. `smoke-published` holds `contents: read`. The release tag is checked against `^v[0-9]+\.[0-9]+\.[0-9]+$` in both publish jobs before it reaches `sed`, and the dispatch input is never echoed. The edge of the check listens on host port 8101.
+Token permissions follow the same split. The workflow default is `contents: read`; `build` and `release-helm-gh` hold `contents: write` and nothing else (the release assets and the push of `gh-pages`), `release-helm-gh` also keeps `pages: write`: `contents: write` already pushes `gh-pages`, so dropping `pages` gains no least privilege, and whether GitHub's Pages build runs for a push with a `GITHUB_TOKEN` without it is not verified here. `smoke-published` holds `contents: read`. The release tag is checked against `^v[0-9]+\.[0-9]+\.[0-9]+$` in both publish jobs before it reaches `sed`, and the dispatch input is never echoed. The edge of the check listens on host port 8101.
 
 **Applied:** R-HA-047 (post-release check bullet). [build.yml](../../.github/workflows/build.yml) carries the gates, the permissions and the job; `deploy/dev/release-smoke.sh`, `deploy/dev/up.sh`, `deploy/dev/e2e.sh` (which refuses the set `release-smoke` without both `QUADER_RELEASE_*` variables) and the Makefile carry the rest; `TestR_HA_047_ADispatchRunsOnlyThePostReleaseCheck` and `TestR_HA_047_TheTokensHoldWhatTheJobsUse` guard the gates and the permissions (the test pins `pages: write` on `release-helm-gh`).
 
@@ -10853,7 +10841,7 @@ did not know: the failover of this variant is not reliable on its own, and the t
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
 Context: C's condition is that CloudNativePG acts before the eviction. The operator switches a primary away from a cordoned
-node by itself (F-65, Q-HA-126): it requests the switchover (`.status.targetPrimary` names another instance, with `targetPrimaryTimestamp`)
+node by itself (Q-HA-126): it requests the switchover (`.status.targetPrimary` names another instance, with `targetPrimaryTimestamp`)
 and marks the old primary's `instanceRole` `unhealthy` while target and current primary differ, which the PodDisruptionBudgets of the
 primary and of the replicas select neither of, so the eviction is admitted from the request on, not from the completion (read in the
 CloudNativePG 1.30 sources of the module cache: `cluster_controller.go`, `replicas.go`, `pkg/specs/poddisruptionbudget.go`). The evicted
@@ -10941,7 +10929,7 @@ it if the chart gets scheduling values for the backup CronJob.
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: F-72. A replayed `repository.narrowed` can switch a repository's scanning on or widen the advisories it matches
+Context: a replayed `repository.narrowed` can switch a repository's scanning on or widen the advisories it matches
 ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-061). The setting alone blocks nothing until the repository's
 versions are evaluated again (R-VULN-011). After a Quader backup restore the first complete import evaluates every stored version,
 because the advisory tables are `transient`; after a point-in-time restore the advisory tables come back and nothing triggers an
@@ -10966,7 +10954,7 @@ the restore commands stay free of the worker wiring. The development agent would
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: F-78. Variant B's condition is that `quader_valkey_primary_changes_total` rises on every replica that ran through the drain
+Context: variant B's condition is that `quader_valkey_primary_changes_total` rises on every replica that ran through the drain
 (Q-HA-171), which needs a failover. In one of three runs on kind (2026-11-08) the counter stayed at 0. The first suspicion was that
 the evicted primary, which has no volume claim, returns under its own name within `down-after-milliseconds` (5 s) and no Sentinel
 sees it down. Measured on the dev cluster, 14 drains of the Valkey pods alone from the node of the primary (the Sentinels and data
@@ -10978,7 +10966,7 @@ pods only, `kubectl drain --pod-selector`; the event excerpts of the two drains 
   named the other pod 1.2 to 6.2 s after Valkey's `SIGTERM` (1.2 s in seven). In 2 the sidecar's `INFO` failed (connection refused;
   `AUTH failed ... connection reset by peer` during Valkey's shutdown) and it exited without a request.
 - Without the request the Sentinels fail over by themselves. In one of the two, `+sdown master` came 5.2 s after Valkey's `SIGTERM`,
-  `+odown` 0.4 s later and the new primary was named 6.5 s after it. In the other (the drain that reproduced F-78) the sidecar's
+  `+odown` 0.4 s later and the new primary was named 6.5 s after it. In the other (the drain that showed the fault) the sidecar's
   signal came 6.5 s after Valkey's, the Sentinel on the drained node was gone, and the two that remained both started a failover
   (`+try-failover` 1.3 s apart); neither was elected and both logged `-failover-abort-not-elected` 10 s later, with `Next failover delay:
   I will not start a failover before` two minutes ahead (twice the `failover-timeout` of 60 s). The primary was down for about 55 s,
@@ -11079,7 +11067,7 @@ the hold (33 to 54 s measured, 28 s without it).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-119. The nightly dispatch 42578594755 ran the set `drain-roles` alone on the large runner class. Everything passed except the upload and download loop on `generic-local` (`TestDrainRoles`): 9 PUTs answered `429` and 7 answered `502`. Two hypotheses stood open: (a) a replica that turned ready decided the cluster-scoped `write` class in its fallback mode, with a share of the budget over the live replicas, because its Valkey client was not yet available; (b) the edge got a reset from a `packages` pod in its shutdown sequence.
+Context: the nightly dispatch 42578594755 ran the set `drain-roles` alone on the large runner class. Everything passed except the upload and download loop on `generic-local` (`TestDrainRoles`): 9 PUTs answered `429` and 7 answered `502`. Two hypotheses stood open: (a) a replica that turned ready decided the cluster-scoped `write` class in its fallback mode, with a share of the budget over the live replicas, because its Valkey client was not yet available; (b) the edge got a reset from a `packages` pod in its shutdown sequence.
 
 Evidence (read from the artifacts of that run). **(a) is refuted.** The refused PUTs carry `RateLimit-Policy="write";q=50;w=5`; during a fallback the policy names the replica's share (`setRateLimitFields` in [ratelimit.go](../../internal/api/v1/ratelimit.go) prints `v.Limit`, which is `burst / n` with `n` replicas, 16 for three), so the answers were decided on the shared counters. The replicas that refused (`57mrv`, `bxxhp`, `fncjv`) logged `valkey available` at 07:43:40.963 and turned ready at 07:43:41.104, 0.14 s later. **(b) is refuted as a drain race.** The last eviction was at 07:45:22 and the refusals are from 07:50:42 to 07:50:45, five minutes later, when all replicas were replacements and none was shutting down. All 16 failures are 429s of the limiter: the three pods logged exactly 16 PUT answers of 429 for the principal `e2e-xfer`, and the edge's access lines show `502` with the flags `SH` (no response header from the server) for 7 of those same requests, matched by path and by the millisecond. **The cause is a stall.** From 07:50:08 until about 07:50:50 the whole cluster was slow: all eight `npm ci` loops took about 40 s instead of 7 s, the edge's connect time to the pods rose to its 5 s bound (`Tc` 4.9 to 5.0 s), the `packages` pods answered 400 to 1,000 requests per 5 s instead of 2,000 to 3,000, and the first refused PUT had waited 11.3 s. The loop starts its iterations on a clock (`constant-arrival-rate`, 4 a second), so the 40 iterations of ten stalled seconds all reached the pods when the stall ended: 36 PUTs in the second 07:50:43 alone, against the 50 per 5 s window (10 a second) of the write class for one principal. The limiter did what R-API-016 and R-ARCH-034 say; a refused request counts against the window, as the rule says, so the burst kept the loop refused for three more seconds. Verified: all of the above from the artifacts of run 42578594755. Not verified: what stalled the cluster at 07:50:08. The pod watch and the events that the test records show no pod event after the last replacement at 07:45:22, and the pods' logs show no restart or failover in that minute; the load of the runner itself was not measured.
 
@@ -11092,7 +11080,7 @@ Evidence (read from the artifacts of that run). **(a) is refuted.** The refused 
 
 **Choice:** (c). [transfer.js](../../test/e2e/k6/transfer.js) runs `constant-vus` with `RATE` VUs, and every iteration ends with a sleep up to one second after its start, also after a failed PUT. The assertions of `TestDrainRoles` and `TestE14Drain` are not changed: no failed transfer, no wrong checksum.
 
-**Rationale:** The defect was in the load, not in the product: an open loop turns every stall of the edge into a burst that a limiter must refuse, whatever a drain does. A closed loop is also the model of the clients the drain criterion is about (an `npm ci`, a `curl -T`, a CI job wait for the answer). Revisit when a run shows a 429 or a 502 for this loop that is not preceded by an edge stall, or when the stall of 07:50:08 recurs and is traced to the product. Verified after the change: two nightly dispatches of `drain-roles` on the branch (42584245924 and 42588838964, with other legs of the dispatch and of other dispatches on the large class at the same time) ran the transfer loop with 0 failures in 5,416 and 4,814 requests (slowest request 8.9 s and 6.8 s, so stalls of several seconds did occur and held the clients). Both runs failed on the p99 conditions of R-HA-059 (documents 1.64 s against a warm-up of 755 ms in the first, 5.25 s against 840 ms and all requests 13.8 s against 1.7 s in the second); those conditions are not the subject of this decision. Two observations stay open and are recorded in F-119: what stalled the cluster, and that an early 429 of a 256 KiB PUT reached the client as `502 SH` in 7 of 16 cases behind HAProxy Ingress. A plain TLS client against the real server (HTTP/1.1, 100 KiB to 1 MiB bodies, written fast or in 5 ms steps, the answer read concurrently or only after the write) got the 429 in every one of 320 attempts, so the loss is not reproduced and no product change is made for it.
+**Rationale:** The defect was in the load, not in the product: an open loop turns every stall of the edge into a burst that a limiter must refuse, whatever a drain does. A closed loop is also the model of the clients the drain criterion is about (an `npm ci`, a `curl -T`, a CI job wait for the answer). Revisit when a run shows a 429 or a 502 for this loop that is not preceded by an edge stall, or when the stall of 07:50:08 recurs and is traced to the product. Verified after the change: two nightly dispatches of `drain-roles` on the branch (42584245924 and 42588838964, with other legs of the dispatch and of other dispatches on the large class at the same time) ran the transfer loop with 0 failures in 5,416 and 4,814 requests (slowest request 8.9 s and 6.8 s, so stalls of several seconds did occur and held the clients). Both runs failed on the p99 conditions of R-HA-059 (documents 1.64 s against a warm-up of 755 ms in the first, 5.25 s against 840 ms and all requests 13.8 s against 1.7 s in the second); those conditions are not the subject of this decision. Two observations stay open: what stalled the cluster, and that an early 429 of a 256 KiB PUT reached the client as `502 SH` in 7 of 16 cases behind HAProxy Ingress. A plain TLS client against the real server (HTTP/1.1, 100 KiB to 1 MiB bodies, written fast or in 5 ms steps, the answer read concurrently or only after the write) got the 429 in every one of 320 attempts, so the loss is not reproduced and no product change is made for it.
 
 **Applied:** [transfer.js](../../test/e2e/k6/transfer.js) (the executor and the pacing); [e2e.md](../developer/e2e.md) (the file table).
 
@@ -11100,7 +11088,7 @@ Evidence (read from the artifacts of that run). **(a) is refuted.** The refused 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-119 item 3. `TestE15TLS` (the certificate renewed under load, R-ARCH-035, R-HA-063) failed in Test and Release 42839263211 with 353 of 9,602 answers at status 0 (`context_canceled`), and earlier in 42818570044 with 7 of about 10,000 at `502`.
+Context: `TestE15TLS` (the certificate renewed under load, R-ARCH-035, R-HA-063) failed in Test and Release 42839263211 with 353 of 9,602 answers at status 0 (`context_canceled`), and earlier in 42818570044 with 7 of about 10,000 at `502`.
 
 Evidence (artifacts of run 42839263211, per-second counts of `k6-rotate/console.log`, the edge's and the pods' logs). **The 353 are requests that nobody answered, cut off by the stop of the test.** Every one started between 91.6 s and 101.5 s of the load (15:15:46 to 15:15:56) and none of them has an answer. The 443 requests of that window (the 353 and the 90 that `parseK6` sets aside because they started in the last two seconds) are the whole last 10 s: the time between the moment the last pod served the new certificate and the end of the test's `time.Sleep(10 * time.Second)`, when `k.stop` sent SIGINT and k6 cancelled what was in flight. Up to 91.5 s every 5 s bucket has 500 requests and no failure (the slowest 2.0 s). The stall is cluster-wide: the edge logged 1 to 15 answers a second instead of about 55 from 15:15:46, the api pods 3 to 6 instead of 45 to 60, PostgreSQL logged statements of 60 to 290 ms, the api pods logged `valkey degraded` (`circuit_open` at 15:15:49, `probe_failed: context deadline exceeded` at 15:15:50), and k6 itself started 688 instead of 1,000 requests in the last 10 s. **The certificate is not the cause**: the last pod served the new certificate at 15:15:42, each web pod reloaded its listeners once per listener (`quader_tls_reloads_total` 0 to 2, errors 0), no pod restarted, neither edge pod reloaded HAProxy between 15:15:30 and 15:16:00 (its updates at 15:15:32 and 15:15:55 were endpoint slices), and the earlier recurrence (42618038153) had its 502s 35 s before the first reload. **The harness did not produce the status 0**: it ended requests that the stall had held for up to 10 s, and `parseK6` rightly counts those older than two seconds as failures. Not verified: what stalled the cluster at 15:15:46 (neither the artifacts nor the logs name it, and the load of the runner was not measured), and whether the open loop's 1,035 connections at the edge (`1035/1035` in the edge's access lines at steady state, from 2,000 pre-allocated VUs at 100 requests a second) contribute to it. The closed loop was run once on the local cluster; that run says nothing about the stall.
 
@@ -11176,9 +11164,9 @@ What the bound is for. `only200` demands "at least 95 % of 100 requests a second
 | (b) Drop the bound for the closed loop | | No false failure | "Only 200" could be empty again (k6 not running, one client) |
 | (c) Prove that the load ran (chosen) | Every one of the 100 clients is accounted for at every instant of the window from the trigger to the moment the last pod served the new certificate, and every api pod answered a request in that window | Independent of the speed of the answers; names the window the row is about; a client that never started, died or stopped early fails; so does a pod that received nothing | A little code in the harness |
 
-**Choice:** (c). [load.js](../../test/e2e/k6/load.js) writes the client number as an optional last field of a line when `LOOP=closed`. `k6result.clientsRanThrough` ([env_test.go](../../test/e2e/env_test.go)) requires that all `clients` numbers appear and that, for each, no pause between two requests exceeds a quarter of the window (at least 2 s) and the client is still going at the end of `[trigger, last pod serving]` (see the amendment below). `k6result.replicasServed` requires a `200` for every api pod of the row in that window (the packages pods are not reached by the load's two paths: the replica list of the run shows only api pods). `only200` skips the count for a closed loop (`k6result.Closed`) and keeps the rest: no other status, at least 20 s of load, no dropped iterations. The open loop (failover, drain, scatter) keeps the count, which is what it proves there. The row's assertions on the certificate are unchanged.
+**Choice:** (c). [load.js](../../test/e2e/k6/load.js) writes the client number as an optional last field of a line when `LOOP=closed`. `k6result.clientsRanThrough` ([env_test.go](../../test/e2e/env_test.go)) requires that all `clients` numbers appear and that, for each, no pause between two requests exceeds a quarter of the window (at least 2 s) and the client is still going at the end of `[trigger, last pod serving]` (see below). `k6result.replicasServed` requires a `200` for every api pod of the row in that window (the packages pods are not reached by the load's two paths: the replica list of the run shows only api pods). `only200` skips the count for a closed loop (`k6result.Closed`) and keeps the rest: no other status, at least 20 s of load, no dropped iterations. The open loop (failover, drain, scatter) keeps the count, which is what it proves there. The row's assertions on the certificate are unchanged.
 
-**Amendment (Test and Release 42885398204, job 130072271880).** The first CI run of the check failed with `client 54 idle from 19:48:04.720 to 19:48:06.950`: a pause of 2.23 s against the fixed 2 s allowance, with every answer 200, every pod on the new certificate and a slowest request of 19 s. A client that k6 could not schedule for two seconds on a starved runner is not a client that died, so the fixed allowance measured the runner. The criterion now scales with the window the row is about and asks for what a dead client lacks: a client is accounted for when it sent a request, none of its pauses between two requests lasts longer than a quarter of the window (at least 2 s; 13.9 s for the 55.6 s window of that run), and it was still going at the end of the window, with a request in flight or started at or after the moment the last pod served the new certificate (the load runs 10 s beyond it, so a live client always has one). A client that died or stopped leaves a gap that ends before `to` and fails the check whatever the speed of the runner. Verified by replaying the console of that run (`k6-rotate/console.log`, 100 clients, the largest pause 2.23 s, window 55.6 s): no client is flagged. `clientsRanThrough` takes no allowance argument any more.
+**How a client is accounted for.** A first CI run (Test and Release 42885398204, job 130072271880) failed under a fixed allowance with `client 54 idle from 19:48:04.720 to 19:48:06.950`: a pause of 2.23 s against the fixed 2 s allowance, with every answer 200, every pod on the new certificate and a slowest request of 19 s. A client that k6 could not schedule for two seconds on a starved runner is not a client that died, so the fixed allowance measured the runner. The criterion scales with the window the row is about and asks for what a dead client lacks: a client is accounted for when it sent a request, none of its pauses between two requests lasts longer than a quarter of the window (at least 2 s; 13.9 s for the 55.6 s window of that run), and it was still going at the end of the window, with a request in flight or started at or after the moment the last pod served the new certificate (the load runs 10 s beyond it, so a live client always has one). A client that died or stopped leaves a gap that ends before `to` and fails the check whatever the speed of the runner. Verified by replaying the console of that run (`k6-rotate/console.log`, 100 clients, the largest pause 2.23 s, window 55.6 s): no client is flagged.
 
 **Rationale:** The row is about requests while the certificate changes; the load has to be present and has to reach the pods that swap it, and nothing in that depends on how fast a stalled runner answers. Revisit when a closed-loop row passes with a client that sent nothing in the window (a gap of the 2 s is too wide) or when the load is meant to include the packages pods.
 
@@ -11188,7 +11176,7 @@ What the bound is for. `only200` demands "at least 95 % of 100 requests a second
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: H-795 and F-119 items 1 and 4. The edge logs `502` with the flags `SH--` after a connect time of 1.4 to 3.3 s, and k6 measures requests of 12 to 14 s where HAProxy measures 2 to 3 s. The connect times look like TCP SYN retransmit steps (a dropped SYN is retried after about 1 s, then after a further 2 s), which would put the cause between the edge and the pod: the pod's listen backlog overflowing, conntrack, or the node.
+Context: the edge logs `502` with the flags `SH--` after a connect time of 1.4 to 3.3 s, and k6 measures requests of 12 to 14 s where HAProxy measures 2 to 3 s. The connect times look like TCP SYN retransmit steps (a dropped SYN is retried after about 1 s, then after a further 2 s), which would put the cause between the edge and the pod: the pod's listen backlog overflowing, conntrack, or the node.
 
 Evidence, from five runs of `TestE15TLS` on the local kind cluster (2026-11-10; one 502 `SH--` after a connect time of 3,301 ms at 3.4 s after the trigger in the first, bursts of requests of 1.0 to 2.7 s in two of the others), with the counters read once a second in the network namespace of every api and packages pod, of both edge pods and of the nodes (`/proc/net/netstat`, `/proc/net/stat/nf_conntrack`):
 
@@ -11248,14 +11236,14 @@ R-OPS-001; [architecture.md](architecture.md) R-ARCH-024 step 7 and 10, R-ARCH-0
 (`awaitValkeyAnswer`), [app.go](../../internal/app/app.go) (step 10, `startupCheck`), [valkey_answer.go](../../internal/cluster/kv/valkey_answer.go)
 (`Answered`, the access check), [config/valkey.go](../../internal/config/valkey.go). Tests: [valkey_answer_test.go](../../internal/app/valkey_answer_test.go),
 [valkey_answer_test.go](../../internal/cluster/kv/valkey_answer_test.go), [valkey_failover_start_test.go](../../internal/cluster/kv/valkey_failover_start_test.go)
-(a start during a Sentinel failover, F-249), [startup_test.go](../../test/integration/valkey/startup_test.go),
+(a start during a Sentinel failover), [startup_test.go](../../test/integration/valkey/startup_test.go),
 [e12_valkey_test.go](../../test/e2e/e12_valkey_test.go).
 
 ### Q-HA-204 · The SPDX file of the release is written by the pinned syft image from the registry tag
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: The SPDX file of the release (`guidedtraffic-quader_<version>.spdx.json`) came from `anchore/sbom-action@v0` with `syft-version: SYFT_VERSION`. That action installs syft from GitHub: its installer is read from `raw.githubusercontent.com` and the archive comes from `github.com/anchore/syft/releases/download/<version>/` (the source of the action, `src/github/SyftGithubAction.ts`, read on 2026-11-09). Release Docker & Helm 42569132981 (v0.31.0) needed three attempts: the logs of attempts 1 and 2 end with exit 1 in the step `Generate and upload SBOM`, and the 504 that GitHub answered for the release asset is the one F-120 records. The SBOM attestation does not touch GitHub: the generator image of Q-HA-166 is built from `SYFT_IMAGE`, a digest of Docker Hub. So the one download of the release path was the asset's.
+Context: The SPDX file of the release (`guidedtraffic-quader_<version>.spdx.json`) came from `anchore/sbom-action@v0` with `syft-version: SYFT_VERSION`. That action installs syft from GitHub: its installer is read from `raw.githubusercontent.com` and the archive comes from `github.com/anchore/syft/releases/download/<version>/` (the source of the action, `src/github/SyftGithubAction.ts`, read on 2026-11-09). Release Docker & Helm 42569132981 (v0.31.0) needed three attempts: the logs of attempts 1 and 2 end with exit 1 in the step `Generate and upload SBOM`, and GitHub answered 504 for the release asset. The SBOM attestation does not touch GitHub: the generator image of Q-HA-166 is built from `SYFT_IMAGE`, a digest of Docker Hub. So the one download of the release path was the asset's.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11275,7 +11263,7 @@ Context: The SPDX file of the release (`guidedtraffic-quader_<version>.spdx.json
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: F-94. `Registry.Stop` deleted the replica's row on the control connection and, because it replaced the close phase's
+Context: `Registry.Stop` deleted the replica's row on the control connection and, because it replaced the close phase's
 context with its own five seconds, outlived the phase deadline (the process was abandoned with `close phase overran its
 deadline`). Bound by the phase's context, the same delete ended with `context deadline exceeded` under load, which
 `closeComponents` turned into an error, so the process exited non-zero where R-ARCH-024 step 6 says `0`. The control pool has one
@@ -11299,7 +11287,7 @@ development agent would revisit it if the request pool were still in use during 
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: F-97. `pgxpool.Pool.Close` returns only after every acquired connection has been returned (pgx v5.11.0 `pool.go`, puddle
+Context: `pgxpool.Pool.Close` returns only after every acquired connection has been returned (pgx v5.11.0 `pool.go`, puddle
 v2.2.3 waits for its destruct group), and `postgresComponent.Stop` ignored its context. Any holder at that moment — a periodic
 flush (`internal/auth/token/lastused.go`, detached, 10 s), the rollback of `InTx` (detached, 5 s), a detached write of a request
 path — pushed the close phase over its deadline.
@@ -11553,7 +11541,7 @@ Context: R-HA-025 names `pause-deletions --reason` and `resume-deletions` and sa
 | (c) A management API endpoint | Reachable from the UI | Needs authorization design | The procedure runs while the replicas are held not ready (step 1 to 6) |
 
 **Choice:** (a). `pause-deletions --reason <text>` needs a reason; a pause that is already set keeps its time and reason and the command says so. `resume-deletions` clears both keys, prints when and why the pause had been set, and a repeat says that nothing changed and exits 0, so a runbook may run it twice. The events are `system.deletions_paused` (`reason`) and `system.deletions_resumed` (`pausedAt`, `reason`), written as the actor `system:admin` in the transaction of the change, and only when it changed something.
-**Rationale:** the pause protects objects a restore needs; clearing it is the step that lets the collector delete again. **Revisit:** when the management API gains a system-state area, the endpoint calls the same package. *Revisited on 2026-12-07 ([backup-and-restore.md](backup-and-restore.md) Q-BAK-130, D-R1 of R-BAK-025): option (c) joined (a). The endpoint calls `ResumeAs` of the same package and writes the same event as the calling instance administrator; the commands stay for runbooks and the platform restore, whose roles are held not ready until step 6.*
+**Rationale:** the pause protects objects a restore needs; clearing it is the step that lets the collector delete again. **Option (c) joined (a)** ([backup-and-restore.md](backup-and-restore.md) Q-BAK-130, D-R1 of R-BAK-025): the endpoint calls `ResumeAs` of the same package and writes the same event as the calling instance administrator; the commands stay for runbooks and the platform restore, whose roles are held not ready until step 6.
 **Applied:** `internal/maintenance`, `internal/meta/postgres/queries/maintenance.sql`, `cmd/quader/admin_maintenance.go`, `internal/audit/events_maintenance.go`, `docs/spec/operations-and-observability.md` (audit catalog), `test/integration/restoreversions`.
 
 ### Q-HA-272 · The trusted CA bundle is mounted in every pod of the release, its files are appended to `ca_files`, and one file can be the object store's CA
@@ -11649,9 +11637,9 @@ On a GitHub-hosted runner the legs hold no `large` lane and nothing of the relea
 a GitHub-hosted runner; when the minimum version moves (`K8S_MIN_KIND_NODE_IMAGE`); when Helm 3's security support ends on
 2027-02-10 and its legs go; or when a Helm 3 release changes how `--dry-run=server` behaves.
 **Applied:** `tools/versions.env`, `renovate.json`, `deploy/dev/k8s-matrix.sh`, `deploy/dev/lib.sh` (`create_dev_cluster`, which
-`up.sh` uses too), `.github/workflows/performance.yml` (job `k8s-matrix`), `docs/developer/releasing.md#the-platform-matrix`. H-805
-(the matrix starts no pod) is closed by (d).
-**Amended** on 2026-11-20: since [Q-HA-347](#q-ha-347--tlscertmanager-issues-a-certificate-per-kind-tlsexistingsecrets-names-a-secret-per-kind-instead) the chart's standard TLS path renders a cert-manager `Certificate` per kind, so "none needs a CRD" no longer holds, and the four legs of nightly run 44828435420 failed at the first set ("no matches for kind Certificate"). The matrix tries what an operator installs: each leg first has the bare cluster admit the path without cert-manager (`tls.existingSecrets`, `ci/ha-ingress.yaml`, one more dry run), which shows that path needs no CRD, then runs the six sets on the standard path, reading the issuer of every kind's `Certificate` back after the install. Rejected: moving the six sets to `tls.existingSecrets`, which would test on every leg the path the chart calls the exception and never the one the owner's decision makes the plain path. Since (d) the CRDs come with the cert-manager the dev profile installs; from 2026-11-20 to 2026-12-09 the leg applied the CRDs of `DEV_CERT_MANAGER_CHART_VERSION` alone, about 2 s.
+`up.sh` uses too), `.github/workflows/performance.yml` (job `k8s-matrix`), `docs/developer/releasing.md#the-platform-matrix`.
+
+**The path the matrix takes** (2026-11-20). With [Q-HA-347](#q-ha-347--tlscertmanager-issues-a-certificate-per-kind-tlsexistingsecrets-names-a-secret-per-kind-instead) the chart's standard TLS path renders a cert-manager `Certificate` per kind, so the sets need its CRD. The matrix tries what an operator installs: each leg first has the bare cluster admit the path without cert-manager (`tls.existingSecrets`, `ci/ha-ingress.yaml`, one more dry run), which shows that path needs no CRD, then runs the six sets on the standard path, reading the issuer of every kind's `Certificate` back after the install. Rejected: moving the six sets to `tls.existingSecrets`, which would test on every leg the path the chart calls the exception and never the one the owner's decision makes the plain path. The CRDs come with the cert-manager the dev profile installs.
 
 ### Q-HA-283 · The registry row is marked draining on the request pool
 
@@ -11671,7 +11659,7 @@ Context: [Q-HA-202](#q-ha-202--the-final-deletion-of-the-registry-row-runs-on-th
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: The `database` and `schema` checks run on the control connection, which is a pool of one connection (Q-HA-20). The deadline of a check (`health.check_timeout`, 2 s by default, 200 ms in the integration tests) was the context of its statements, and pgx closes a connection whose statement is cut by its context; the pool then holds its one slot until the closed connection is cleaned up (puddle `destroyAcquiredResource` runs the destructor, which waits for the cleanup, up to 15 s, before it frees the slot). Verified: with the context of a check ended while its statement runs, the control pool opened a second connection (test below, before the change); on an idle machine the whole cycle takes 15 to 25 ms. Not verified: how long it takes on the CI runners in the red runs (H-822).
+Context: The `database` and `schema` checks run on the control connection, which is a pool of one connection (Q-HA-20). The deadline of a check (`health.check_timeout`, 2 s by default, 200 ms in the integration tests) was the context of its statements, and pgx closes a connection whose statement is cut by its context; the pool then holds its one slot until the closed connection is cleaned up (puddle `destroyAcquiredResource` runs the destructor, which waits for the cleanup, up to 15 s, before it frees the slot). Verified: with the context of a check ended while its statement runs, the control pool opened a second connection (test below, before the change); on an idle machine the whole cycle takes 15 to 25 ms. Not verified: how long it takes on the CI runners in the red runs.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11701,7 +11689,7 @@ Context: Two test defects in run 42839263211. `TestEndpoints` failed in 0.5 s wi
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Refines R-HA-059 and the drain tests of [e2e.md](../developer/e2e.md).
 
-Context: the logs of a pod go with the pod. The drain test of E0.14 and the drain of the roles stream the logs of the evicted pods (`streamPodLogs`) to measure the endpoint removal; the drain variants of R-HA-059 did not, so a pod that ended with exit 137 left no trace of how far its shutdown had come (the gap H-798, closed by the logs this decision keeps: [Q-HA-509](#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers)).
+Context: the logs of a pod go with the pod. The drain test of E0.14 and the drain of the roles stream the logs of the evicted pods (`streamPodLogs`) to measure the endpoint removal; the drain variants of R-HA-059 did not, so a pod that ended with exit 137 left no trace of how far its shutdown had come ([Q-HA-509](#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11713,9 +11701,9 @@ Context: the logs of a pod go with the pod. The drain test of E0.14 and the drai
 
 **Rationale:** The helper exists and its streams end with the pods. Revisit when a profile ships its logs anyway.
 
-**Applied in the spec:** none. Code: `Run` in `test/e2e/drain_variants_test.go`. **Amended** on 2026-12-16 by
-[Q-HA-573](#q-ha-573--the-drain-under-load-keeps-the-latency-per-second-of-k6-and-of-each-replica): the drain under load reads the
-endpoint removal and the replicas' latency from these streams and starts no second stream of its own.
+**Applied in the spec:** none. Code: `Run` in `test/e2e/drain_variants_test.go`. The drain under load reads the
+endpoint removal and the replicas' latency from these streams and starts no second stream of its own
+([Q-HA-573](#q-ha-573--the-drain-under-load-keeps-the-latency-per-second-of-k6-and-of-each-replica)).
 
 ### Q-HA-282 · The conformance leg runs against Silo instead of MinIO
 
@@ -11733,7 +11721,7 @@ Status: **Decided by the owner** (2026-11-10): "Ein Test des Releases? Woll wir 
 
 Context: the job `smoke-published` of `Release Docker & Helm` (Q-HA-163 to Q-HA-165) installed each published release by digest and ran the E2.1 matrix against it. A red result could not stop anything: the release was already public, and Q-HA-163 could only record it as a finding.
 
-**Choice:** the job, its dispatch input, the published mode of `deploy/dev/up.sh`, the set `release-smoke`, `deploy/dev/release-smoke.sh`, `step-time.sh`, `index-digest.awk`, the pull secret and H-577 are removed. **Rationale:** a check belongs where its failure can still change the outcome. What is lost, and accepted: nothing confirms after publishing that the image and the chart can be pulled from Docker Hub and GitHub Pages, that the index lists the package's digest, or that the attestations are attached.
+**Choice:** the job, its dispatch input, the published mode of `deploy/dev/up.sh`, the set `release-smoke`, `deploy/dev/release-smoke.sh`, `step-time.sh`, `index-digest.awk` and the pull secret are removed. **Rationale:** a check belongs where its failure can still change the outcome. What is lost, and accepted: nothing confirms after publishing that the image and the chart can be pulled from Docker Hub and GitHub Pages, that the index lists the package's digest, or that the attestations are attached.
 
 **Applied:** R-HA-047; roadmap E5.8; `.github/workflows/build.yml`; [releasing.md](../developer/releasing.md).
 
@@ -11928,7 +11916,7 @@ error (at most six invocations); the second invocation reads the size of the fil
 **Choice:** (b). **Rationale:** the requirement is "cut at most once per evicted pod and completes by resume"; (b) keeps the
 condition and removes the way to pass it without the event. The uploads (400 MiB at 2 MiB/s, 200 s, started right before the fault) are
 longer than the 110 s of `server.shutdown_timeout` after the eviction, so the cut of a receiving pod that is evicted falls into them (four probes, so that one meets it with a chance of 80 %; an upload cannot be held on a pod, the answer comes at the end); an upload that fails
-after less than 30 s is a refusal (a `429` of a fresh replica or a `502`, F-119) and fails the test rather than counting as a cut. The
+after less than 30 s is a refusal (a `429` of a fresh replica or a `502`) and fails the test rather than counting as a cut. The
 development agent would revisit the held probe when the distribution alone is reported by a run to hit the evicted pod reliably, and the
 upload repetition when a resumable generic upload exists.
 **Applied:** `test/e2e/drain_transfers_test.go`.
@@ -12038,7 +12026,7 @@ Context: [Q-REPO-306](repositories-and-proxy.md#q-repo-306--the-mirror-tests-are
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: five findings (H-795, F-119, F-124, F-127 and the stall of the set `push`) end with the same next step: a red leg leaves no reading of what starved the
+Context: five red legs (the stall of the set `push` among them) end with the same next step: a red leg leaves no reading of what starved the
 cluster (the CPU pressure of the runner, the connections at the edge, the log of the secrets operator, the pods that were deleted before their logs were
 read). The artifacts held the k6 logs, the pod watch of the drain and, on failure only, the pod logs as they were at the end. The probe of E0.15 once used more CPU than the
 installation (Q-HA-292), so the recorder must not become the next load.
@@ -12249,7 +12237,7 @@ to the warm-up anyway: a run is red in exactly the cases it was red before. The 
 not the node loss's. The recorder's helper runs from the kind nodes' image (bash is in it), on no network, and ends at its stop file or after
 `QUADER_E2E_EVIDENCE_MAX_SECONDS` like the other loops.
 
-**Rationale:** the stall family (H-795, F-119, F-124, the stall of the set `push`) kept its cause open because the recordings could not separate
+**Rationale:** the stall family kept its cause open because the recordings could not separate
 the leg from its neighbours; with the CPU time per cgroup that is one subtraction ([e2e.md](../developer/e2e.md#reading-a-stall)). The cgroup layout on the runner is the owner's
 (the runner definitions are not in this repository): what it means for the runner classes is recorded
 here with the measurements above.
@@ -12320,14 +12308,14 @@ match when PgBouncer changes the text (the pinned CloudNativePG pooler image is 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-146 (`e2e (push)` of Test and Release 44384406557) asked why the row of a drained worker stayed `ready`. Read from its
+Context: `e2e (push)` of Test and Release 44384406557 raised the question why the row of a drained worker stayed `ready`. Read from its
 evidence: the row the test found was not the drained process's but that of the same pod's earlier process, killed with `SIGKILL` by
 `TestE06Lease` four minutes before and restarted in place by the kubelet under the same name; the drained process signed off (only one
 row of that name was left, and nothing deletes the killed process's row before 24 h). The test is fixed (it now follows instance UIDs,
 R-HA-059). Read from the code while finding that out: the two writes a stopping replica makes to its row were each tried once. The mark
 `draining` (`Registry.Drain`) failed on the first refused or ended connection and only logged it; the final deletion (`Registry.Stop`) had
 one attempt of 5 s and returned its error to the composition root, which printed it as plain text after `stopped`. A switchover of the
-primary ends every connection for some seconds (14 s in F-146's run), so a stop inside that window left a row behind although the
+primary ends every connection for some seconds (14 s in that run), so a stop inside that window left a row behind although the
 database answered again well inside the pod's grace period.
 
 | Option | What it means | For | Against |
@@ -12336,7 +12324,7 @@ database answered again well inside the pod's grace period.
 | (b) Retry each write within its step (chosen) | The mark retries until the end of the drain step (2 s on a worker, the drain delay on a serving replica), then the heartbeat writes `draining` on the control connection until the close phase; the deletion retries for at most 15 s and never past the close deadline. Pause 250 ms, doubling to 2 s; each attempt of the deletion has at most 5 s, of the mark the loops' call timeout | A switchover shorter than the time left is ridden out; the plan's deadlines still bound everything, so the exit deadline holds (R-HA-011); a healthy stop is unchanged (one attempt) | A stop against a database that does not answer waits up to 15 s longer in its close phase than before |
 | (c) Retry until the close deadline | No window of its own | Covers a failover of a lost node as well (30 s and more) | A worker without running jobs, whose close phase starts at once, would sit up to 114 s (grace 120 s) in front of a dead database before its pod goes, which holds a rolling update for that long |
 
-**Choice:** (b). The interval follows `retryFailover` of the job writes (200 ms doubling to 2 s); 15 s is the switchover of F-146 (14 s)
+**Choice:** (b). The interval follows `retryFailover` of the job writes (200 ms doubling to 2 s); 15 s is the switchover measured there (14 s)
 with room, and the close deadline is the outer bound. The first failure is logged at once with the write's name ("replica row: write
 failed; retrying until its shutdown step ends"), the outcome after a retry or the failure with what the row will be listed as (Q-OPS-210:
 signed off when the mark reached it, lost when neither write did). **Rationale:** the registry is what the status screen shows the
@@ -12376,7 +12364,7 @@ agent would revisit it if an instance ever had to leave `draining` (an aborted s
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-146 asked for a heartbeat that cannot write for longer than its bound to be visible in the log and in the replica's own
+Context: a heartbeat that cannot write for longer than its bound has to be visible in the log and in the replica's own
 health. Each failed heartbeat logged "replica heartbeat failed" every `system.heartbeat_interval`, which says nothing about what it costs:
 once the row is older than `system.heartbeat_stale_after`, the other replicas list this one as lost.
 
@@ -12396,7 +12384,7 @@ connection.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: W-13 left this gap open, and F-146 asked to close it as far as the process can: a replica that could neither mark nor delete its
+Context: a replica that could neither mark nor delete its
 row because PostgreSQL was away for its whole shutdown leaves a row in its last state, `ready`, which is listed as lost (a warning for
 24 h, [api-and-ui.md](api-and-ui.md) Q-UI-602). After Q-HA-307 that takes a database that does not answer for the drain step, the server
 phase and up to 15 s of the close phase: 35 s and more on a worker, an outage the operator sees anyway.
@@ -12502,7 +12490,7 @@ before the cut, now or later.
 edge's access lines ([Q-HA-131](#q-ha-131--the-upgrade-tests-read-the-edges-access-lines-for-answers-without-a-backend)), the loops
 and the migration report run in the rolling test; the guard's two refusals and the render under `helm template` are held by
 `TestRolesBridge`. The asset skew that [Q-HA-99](#q-ha-99--the-uis-hashed-assets-across-an-upgrade) let the cut count ends with it:
-`requireClean` takes no release any more and fails every failed iteration.
+`requireClean` takes no release and fails every failed iteration.
 
 **Rationale:** the requirement served installations of the former name, which by ADR-199 are set up again rather than upgraded; a
 test of it could only be built on an artifact no one runs. Keeping the bridge one change longer costs nothing an installation can
@@ -12527,7 +12515,7 @@ Context: Q-ARCH-340 took the set `upgrade` out of the nightly run because the up
 changes a migration the release applied. The set also held `TestUpgrade_R_HA_020_AcrossTwoBundles`, which installs the commit itself
 with its second UI bundle and rolls it to the image under test: it needs no published artifact and no compatibility between
 releases, and it tests what every rolling upgrade of an installation goes through on one schema (the window with two builds, the
-drain, an edge without gaps, the shared asset store of Q-HA-120). The set had not run since 2026-11-06; that day the job took 30 to
+drain, an edge without gaps, the shared asset store of Q-HA-120). On 2026-11-06 the job took 30 to
 48 minutes on a GitHub-hosted runner, the test across two bundles 5 of them and the bring-up about 25.
 
 | Option | What it means | For | Against |
@@ -12634,8 +12622,7 @@ after one measurement of the analyser's peak memory and duration on a large imag
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded** by the
 owner's decision [Q-HA-345](#q-ha-345--every-kind-of-pod-has-a-tls-pair-and-a-name-of-its-own-and-the-chart-issues-the-pairs) (2026-11-20):
-every kind of pod has a pair of its own, which the chart issues; `scanner.tls.secretName` and `tls.secretName` are gone. Kept as the record of
-what was decided before.
+every kind of pod has a pair of its own, which the chart issues; there is no `scanner.tls.secretName` and no `tls.secretName`.
 
 Its entries in the decision log: [ADR-212](../decisions.md#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret), [ADR-215](../decisions.md#adr-215--every-kind-of-pod-has-a-tls-pair-and-a-name-of-its-own-which-the-chart-issues).
 
@@ -12665,20 +12652,17 @@ check of Q-VULN-148.
 | (b) Keep the worker at 8 Gi and add the scanner's | No change for the worker | — | 3 GiB per worker pod reserved for images it no longer holds |
 | (c) No check for the scanner | The runtime answers `spool_too_small` | Less chart code | The install passes and the largest images are never analysed |
 
-**Choice:** (a), with `spool.headroom` (2 GiB) as the margin of the analyser's own files (H-871): 6 Gi gives a budget of 4 GiB against the
-3 GiB and 64 MiB one slot needs. The worker's check and default change in the change that builds the scanner, because until then the images
-still pass through the worker's spool; the values reference of R-HA-031 shows 8Gi until that change, and `scanner.` is listed among the
-unbuilt values of its test until then. **Rationale:** the check belongs to the volume that holds the bytes. The development agent would revisit
-this when the analyser's own writing is bounded at the operating system (H-871), which would let the margin shrink.
+**Choice:** (a), with `spool.headroom` (2 GiB) as the margin of the analyser's own files: 6 Gi gives a budget of 4 GiB against the
+3 GiB and 64 MiB one slot needs.
+**Rationale:** the check belongs to the volume that holds the bytes. The
+analyser's own writing is bounded (R-VULN-036: the 64 MiB margin per run, 512 MiB per file on Linux); the 2 GiB stay until a measurement
+of the volume's other users says how far they can shrink.
 
 **Applied in the spec:** R-HA-031, R-HA-035, R-HA-065; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-036, Q-VULN-145, Q-VULN-148.
 
-**Revisited 2026-11-21** ([ADR-229](../decisions.md#adr-229--the-scanner-unit-detects-as-well-and-the-analyser-comes-from-its-own-image)):
-the worker's check goes with the detection, because no worker holds the database or a detection's files any more; the scanner's check stays
-and covers a detection too (64 MiB, less than an analysis). The database has a volume and a check of its own (R-HA-070, Q-HA-380).
-
-**Revisited 2026-11-28:** the analyser's own writing is bounded (R-VULN-036: the 64 MiB margin per run, 512 MiB per file on Linux), so
-`spool.headroom` no longer has to absorb it; its 2 GiB stay until a measurement of the volume's other users says how far it can shrink.
+The worker has no such check, because the scanner unit detects as well
+([ADR-229](../decisions.md#adr-229--the-scanner-unit-detects-as-well-and-the-analyser-comes-from-its-own-image)); the scanner's check
+covers a detection too (64 MiB, less than an analysis). The database has a volume and a check of its own (R-HA-070, Q-HA-380).
 
 ### Q-HA-319 · The two links get ClusterIP Services of their own, never the client Services
 
@@ -12732,7 +12716,7 @@ agent would revisit this if operators need a shared value in the scanner that `s
 
 **Applied in the spec:** R-HA-065.
 
-**Revisited 2026-11-21** (R-HA-070): unchanged, and it covers the two containers the pod gains: neither the init container `trivy` nor the
+It covers the pod's two other containers (R-HA-070): neither the init container `trivy` nor the
 container `database` takes a shared extra; `vulnScannerTrivy.extraEnv` stays the `quader` container's alone.
 
 ### Q-HA-322 · With `tls.enabled: false` the scanner's links are plain, as every link of such an installation
@@ -12917,8 +12901,8 @@ to be held on a Valkey configuration error; the wait of Q-HA-330 then applies to
 ### Q-HA-340 · With `tls.ops`, the scanner mounts the pair of its operations listener
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded** by
-[Q-HA-347](#q-ha-347--tlscertmanager-issues-a-certificate-per-kind-tlsexistingsecrets-names-a-secret-per-kind-instead): `tls.ops` is gone, because the pair
-of every pod is its kind's already, and the operations listener serves it. Kept as the record of what was decided before.
+[Q-HA-347](#q-ha-347--tlscertmanager-issues-a-certificate-per-kind-tlsexistingsecrets-names-a-secret-per-kind-instead): the chart has no `tls.ops`, because
+the pair of every pod is its kind's, and the operations listener serves it.
 
 Context: R-HA-065 lists the scanner's volumes as five and nothing else. With `tls.ops.secretName` the configuration file names the
 operations listener's own pair (`server.ops_tls`, R-HA-063), and the ServiceMonitor verifies every pod behind `<fullname>-ops` against that
@@ -12942,7 +12926,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The role regex of the alert gains `scanner` (chosen) | `<fullname>-scanner` with fewer than two available replicas fires after 5 minutes, critical | A scanner fleet that is down shows at once, without waiting for the half hour of `QuaderVulnerabilityImageScannerUnavailable`; the scanner has no registry row (H-1042), so the Deployment is the place to see it | A single-replica scanner fires it, as a single-replica role does |
+| (a) The role regex of the alert gains `scanner` (chosen) | `<fullname>-scanner` with fewer than two available replicas fires after 5 minutes, critical | A scanner fleet that is down shows at once, without waiting for the half hour of `QuaderVulnerabilityImageScannerUnavailable`; the scanner has no registry row, so the Deployment is the place to see it | A single-replica scanner fires it, as a single-replica role does |
 | (b) Only the alert of R-VULN-024 | No change | — | The scanners' state shows only through the codes of the scans, after half an hour |
 
 **Choice:** (a) ([_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl), `TestR_HA_045_PrometheusRule`). **Rationale:** the scanner is
@@ -12970,14 +12954,14 @@ The development agent would revisit this if the image gains a shell for another 
 
 **Applied in the spec:** R-HA-065.
 
-**Revisited 2026-11-21** (R-HA-070): the same read covers the init container `trivy` (one volume, no Secret) and the container `database`
+The same read covers (R-HA-070) the init container `trivy` (one volume, no Secret) and the container `database`
 (the scanner's Secret, `trivy-db` read-write, a `/tmp` of its own), and that `quader` mounts `trivy-bin` and `trivy-db` read-only. The
 analyser's image has a shell; the check does not use it.
 
 ### Q-HA-343 · A scanner unit's pod runs under an account of its own that holds nothing
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Changed on
-2026-11-28 from (a) to (c), without a value: (a) left the scanner to whatever a cluster binds to `default`.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The choice of
+2026-11-28 is (c), without a value: (a) leaves the scanner to whatever a cluster binds to `default`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13221,8 +13205,8 @@ owner's ([malware-scanning.md](malware-scanning.md) Q-MAL-8). Superseded by the 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-HA-068 named `malwareScanner.clamd.image`; `freshclam` runs the same pin, and the scanner's loader of the database (package 3,
-second part) and `clamd` must agree on where the database and the socket are, and on the marker of the first load.
+Context: R-HA-068 named `malwareScanner.clamd.image`; `freshclam` runs the same pin, and the scanner's loader of the database
+and `clamd` must agree on where the database and the socket are, and on the marker of the first load.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13234,8 +13218,8 @@ second part) and `clamd` must agree on where the database and the socket are, an
 
 ### Q-HA-364 · The sizing profiles size the malware scanner from the measurement
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Amended on
-2026-11-26: `config.malware.concurrency` went with the scan controller, and no profile sets a number of calls
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. No profile
+sets a number of calls
 ([Q-HA-501](#q-ha-501--the-profiles-set-no-number-of-calls-the-replicas-do)).
 
 Context: the profiles of R-HA-050 named no malware scanner, so each ran the defaults: two pods, a fixed count, and `malware.concurrency` 4.
@@ -13256,7 +13240,7 @@ through the scan listener more than by the scan.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-165 of the project plan. `TestHAPooler_Switchover` failed in two full nightlies, each time on one instance of a pooler whose
+Context: `TestHAPooler_Switchover` failed in two full nightlies, each time on one instance of a pooler whose
 sibling was back after about 8 s: `quader-db-pooler-rw-…-82mgv` with 33.7 s (run 44653040868, 2026-11-20) and
 `quader-db-pooler-control-…-6slbk` with 69.4 s (run 44828435420, 2026-11-21), against a bound of 20 s. The test measured each instance's
 window from its first to its last failure line. Read in the artifacts of both runs: PgBouncer starts a server attempt only when a client
@@ -13292,7 +13276,7 @@ same way.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-165, the run of 2026-11-20 (44653040868). The pool of `quader-db-pooler-rw-…-82mgv` for CloudNativePG's authentication query
+Context: in the run of 2026-11-20 (44653040868) the pool of `quader-db-pooler-rw-…-82mgv` for CloudNativePG's authentication query
 (`postgres/cnpg_pooler_pgbouncer`) started a connect at 05:15:12.5, while the read-write Service moved to the new primary; it got no answer
 and failed at 05:15:27.510 with `connect failed (age=15s)`, PgBouncer's `server_connect_timeout` of 15 s by default, which bounds the connect
 and the login together ([config](https://www.pgbouncer.org/config.html#server_connect_timeout)). While an attempt is under way a pool starts
@@ -13789,7 +13773,7 @@ Context: R-HA-045's row of `QuaderStorageReplicationBacklog` fires "for a connec
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A gauge `quader_storage_connection_filling{connection}`, 1 while the connection is `filling`, exported from `storage_connections` by every `web` and `worker` replica beside the queue gauges (package C); the alert adds `unless on (connection) (max by (connection) (quader_storage_connection_filling) == 1)` (chosen) | The state from the row that holds it | Names exactly what the row says; an absent gauge removes nothing, so the alert errs towards firing | One family more for package C |
+| (a) A gauge `quader_storage_connection_filling{connection}`, 1 while the connection is `filling`, exported from `storage_connections` by every `web` and `worker` replica beside the queue gauges; the alert adds `unless on (connection) (max by (connection) (quader_storage_connection_filling) == 1)` (chosen) | The state from the row that holds it | Names exactly what the row says; an absent gauge removes nothing, so the alert errs towards firing | One family more |
 | (b) One gauge of every state, `quader_storage_connection_state{connection,state}` | A general state metric | Dashboards could use it too | Six series per connection for one clause; the admin area reads the API, not metrics |
 | (c) No clause | The table without its condition | Nothing to export | The warning fires through every fill of an installation with large blobs, and is learnt to be ignored |
 | (d) `quader_storage_connection_fill_ratio < 1` as the sign of filling | An existing gauge | Nothing new | An active connection after an outage has a ratio below 1 as well, so the alert would stay silent for the outage it exists for |
@@ -13797,7 +13781,7 @@ Context: R-HA-045's row of `QuaderStorageReplicationBacklog` fires "for a connec
 **Choice:** (a). **Applied in the spec:** R-HA-045; [storage.md](storage.md) R-STOR-056 (the gauges of the reconciliation);
 [operations-and-observability.md](operations-and-observability.md) R-OPS-008's table. Code: [_rules.tpl](../../deploy/helm/quader/templates/_rules.tpl),
 the rule tests; the gauge itself: [internal/blob/reconcile/metrics.go](../../internal/blob/reconcile/metrics.go) and the query
-`ReconcileGauges` ([reconcile.sql](../../internal/meta/postgres/queries/reconcile.sql)), registered by package C.
+`ReconcileGauges` ([reconcile.sql](../../internal/meta/postgres/queries/reconcile.sql)).
 
 ### Q-HA-394 · An element without id is default in the chart, as in the binary
 
@@ -13839,11 +13823,9 @@ the pods at start.
 
 ### Q-HA-396 · Until the backup and the journal read every connection, the chart names the first connection's read login and journal reader
 
-Status: **Decided by the builder** — selected from the options below; the owner reviews it. **Superseded on 2026-11-22** by the rest of
-package E: the binary reads `backup.source.connections` and a credentials file of one element per connection, and the chart renders both
-in the target form of R-HA-072 (option (c)'s form, which this interim held back only because the binary refused it); the journal reader's
-refusal is [Q-HA-399](#q-ha-399--a-static-journal-reader-is-required-for-every-connection-without-drain). The interim helpers
-`quader.backupConnection` and `quader.journalConnection` are gone. An installation's values did not change.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it. **Superseded on 2026-11-22**: the binary reads `backup.source.connections` and a credentials file of one element per connection, and the chart renders both
+in the target form of R-HA-072 (option (c)'s form); the journal reader's
+refusal is [Q-HA-399](#q-ha-399--a-static-journal-reader-is-required-for-every-connection-without-drain).
 
 Its entry in the decision log: [ADR-239](../decisions.md#adr-239--several-object-store-connections-every-blob-on-every-connection-a-row-per-copy-one-reconciliation-and-a-scrub-per-copy).
 
@@ -13852,8 +13834,8 @@ Context: the backup and the journal replay of the binary read the first connecti
 [internal/config/storage_connections.go](../../internal/config/storage_connections.go), `backup_create.go`), and the credentials file of
 `--credentials-file` and `--journal-credentials-file` holds one credential
 ([internal/journal/replay/open.go](../../internal/journal/replay/open.go), `LoadCredentials`). `backup.source.connections` and one
-credential per source connection ([backup-and-restore.md](backup-and-restore.md) R-BAK-030, Q-BAK-64) come with the backup and journal
-part of package E, which follows this one. The entry fields `backupSource` and `journalReader` exist per connection now.
+credential per source connection ([backup-and-restore.md](backup-and-restore.md) R-BAK-030, Q-BAK-64) replace
+both. The entry fields `backupSource` and `journalReader` exist per connection.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13982,7 +13964,7 @@ reason, which the replay prints as a warning line and lists among the summary's 
 
 ### Q-HA-425 · The replay of a destruction that knows no configured connection destroys nothing
 
-Status: **Decided by the development agent** (package 7 of the encryption, at its build) — selected from the options below; the owner sees
+Status: **Decided by the development agent** — selected from the options below; the owner sees
 it when it is built.
 
 Context: Q-HA-417 skips an entry whose connection the restoring configuration names. The handlers of the journal get what they may depend on
@@ -14035,7 +14017,7 @@ time.
 | (b) A closing dispatch on a schedule | | No change of the tests | A closing dispatch runs the fuzz legs and every closing set, hours of runners, for one scenario |
 | (c) As before | | Nothing | A test that nothing runs holds nothing |
 
-**Choice:** (a). `TestNPMHAClosing` is gone; the set `npm-ha-closing` runs `TestNPMHA`, `TestNPMHACrash` and `TestNPMPerf`, and
+**Choice:** (a). The set `npm-ha-closing` runs `TestNPMHA`, `TestNPMHACrash` and `TestNPMPerf`, and
 with them the outage. **Cost:** one subtest of about seven minutes (one minute of load before the stop, five minutes of outage,
 the return and one minute after) in the nightly leg `npm-ha`, nothing in Test and Release. Not verified: a run of the case since
 2026-11-18; the next night shows it.
@@ -14049,8 +14031,7 @@ Status: **Decided by the development agent on 2026-11-23** — selected from the
 owner objects. Amends [Q-HA-100](#q-ha-100--the-nuget-part-of-r-ha-059s-load-and-how-it-runs-beside-npms).
 
 Context: `TestNuGetHA` ran drain variant A, the PostgreSQL switchover and the Valkey failover of R-HA-052, each under the npm and
-the NuGet load together, the same three scenarios `TestNPMHA` runs under the npm load in the same night (G5-08 of the triage of
-2026-11-23). A switchover and a failover test the server: whether a replica answers without an error while the database or Valkey
+the NuGet load together, the same three scenarios `TestNPMHA` runs under the npm load in the same night. A switchover and a failover test the server: whether a replica answers without an error while the database or Valkey
 moves. What NuGet's client adds is how `dotnet restore` and `dotnet nuget push` behave across connections that are cut, which the
 drain does (it evicts the `packages` pods that hold them), and the drain under both loads is R-ARCH-024's first acceptance criterion.
 
@@ -14071,7 +14052,7 @@ drain does (it evicts the `packages` pods that hold them), and the drain under b
 Status: **Decided by the development agent on 2026-11-23** — selected from the options below; it stands until the
 owner objects.
 
-Context: two defects of the development profiles, found by the reading of 2026-11-23 (F-058, F-077, F-160, F-059). (1) `up.sh`,
+Context: two defects of the development profiles. (1) `up.sh`,
 `bastion.sh` and `restore-ns.sh` load `QUADER_IMAGE` into the kind nodes, but the values pinned `repository: guidedtraffic/quader`,
 `tag: dev` and the helm calls set neither, so with `QUADER_IMAGE=foo:bar` the pods ran `guidedtraffic/quader:dev`; another image was
 loaded and never used. (2) Every image of the profiles had a fixed tag (`guidedtraffic/quader:dev`, `quader-e2e-driver:dev`, the
@@ -14102,7 +14083,7 @@ interface-mismatch scenario (Q-BAS-111) passed `--set image.tag=iface`, both ins
 runs after this change). The scripts refuse an `image`, `image.registry`, `image.repository`, `image.tag` or `image.digest` among their
 extra arguments and name `QUADER_IMAGE` (`refuse_image_extra` of [lib.sh](../../deploy/dev/lib.sh)), and the scenario gives its image
 as `QUADER_IMAGE`; `TestAnImageAmongTheExtraHelmArgumentsIsRefused` and `TestAProfileScriptRunsTheImageItsCallerGave` hold both.
-Since the Bastion has an image of its own (W99-B, 2026-12-07), `bastion.sh` runs `QUADER_BASTION_IMAGE` (default
+The Bastion has an image of its own: `bastion.sh` runs `QUADER_BASTION_IMAGE` (default
 `guidedtraffic/quader-bastion:<DEV_TAG>`, built by `make image-bastion` when the local Docker lacks it), loads it into the kind nodes
 itself, and names `QUADER_BASTION_IMAGE` in its refusal; `e2e.sh` hands it to the tests beside `QUADER_IMAGE`.
 
@@ -14118,7 +14099,7 @@ owner objects.
 
 Context: the certificate operator's log of a red `e2e (ci)` showed the profile's root `quader-dev-ca` issued at 16:28:35.29 and again
 at .60, and five leaves signed with the first key in between, the edge's among them; no client of the second root trusts those. The
-same double root was in the red `e2e (push)` of F-127. `up.sh` applied [pki.yaml](../../deploy/dev/pki.yaml), the self-signed Issuer,
+same double root was in a red `e2e (push)`. `up.sh` applied [pki.yaml](../../deploy/dev/pki.yaml), the self-signed Issuer,
 the root, the CA Issuer and every leaf, in one `kubectl apply`.
 
 | Option | What it means | For | Against |
@@ -14306,7 +14287,7 @@ balancer in front of the Gateway.
 
 **Choice:** (a). **Applied in the spec:** R-HA-053. **Built:** `quader.gatewayRouteListeners` of
 [_edge.tpl](../../deploy/helm/quader/templates/_edge.tpl), [httproute.yaml](../../deploy/helm/quader/templates/httproute.yaml),
-[_validate.tpl](../../deploy/helm/quader/templates/_validate.tpl), `TestR_HA_053_ChartCreatedGateway`. Closes H-3634.
+[_validate.tpl](../../deploy/helm/quader/templates/_validate.tpl), `TestR_HA_053_ChartCreatedGateway`.
 
 ### Q-HA-563 · The npm load of the HA legs is paced and its k6 tarballs are small
 
@@ -14375,7 +14356,7 @@ R-HA-058 (the pooler's answers during a switchover). Code: `classify` of [retry.
 
 Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects.
 
-Context: SW-13 read 8 to 13 ms of PostgreSQL's CPU a tarball request in the nightly's HA legs (R-HA-059). Measured on 2026-12-15 on an
+Context: PostgreSQL spent 8 to 13 ms of CPU a tarball request in the nightly's HA legs (R-HA-059). Measured on 2026-12-15 on an
 integration stack of its own with `pg_stat_statements` (the stack does not load it; a copy started for the measurement did), 300
 sequential and 1,200 concurrent `GET`s of four npm tarballs of about 200 bytes, with a token and anonymous, each window reset: a download
 sends one statement, the item lookup `GetLiveItem`, inside `BEGIN; SET LOCAL statement_timeout` and `COMMIT`; the batched writers
@@ -14403,7 +14384,7 @@ PgBouncer spent about 0.5 ms a download besides in the concurrent windows.
 | (d) As it is | — | — | Planning is the larger part of every download's cost |
 
 **Choice:** (a). The plan is made again when ANALYZE changes the statistics of a table it reads (checked by hand: a second plan after
-2,000 new items and ANALYZE). Not measured: the HA legs themselves; the next nightly's PostgreSQL CPU shows what of SW-13's figure was
+2,000 new items and ANALYZE). Not measured: the HA legs themselves; the next nightly's PostgreSQL CPU shows what of that figure was
 planning. **Applied in the spec:** [architecture.md](architecture.md#r-arch-027--performance-targets) R-ARCH-027 (the database budget).
 Code: migration [00280_live_item](../../internal/meta/postgres/migrations/00280_live_item.sql),
 [q/live_item.go](../../internal/meta/postgres/q/live_item.go), held by `TestR_ARCH_027_TheItemLookupRunsOnThePlanItsConnectionKeeps`
@@ -14414,7 +14395,7 @@ Code: migration [00280_live_item](../../internal/meta/postgres/migrations/00280_
 Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until
 the owner objects.
 
-Context: SW-29's measurement (Q-HA-565) saw a statement `WITH d AS (SELECT i.blob_sha256 …` take 22 to 27 ms every few seconds on an
+Context: a measurement (Q-HA-565) saw a statement `WITH d AS (SELECT i.blob_sha256 …` take 22 to 27 ms every few seconds on an
 otherwise idle stack. It is `MalwareDemand` ([malware-scanning.md](malware-scanning.md#q-mal-114--demand-is-the-downloads-since-the-check-added-by-the-statistics-flush)
 Q-MAL-114), which each flush of the download statistics runs when it carries downloads: every `storage.stats.flush_interval` (10 s) per
 replica, as Q-MAL-114 promises. Its cost is not what it promises: `EXPLAIN ANALYZE` on PostgreSQL 18.7 showed a run of hundredths of a
@@ -14822,7 +14803,7 @@ vanished without a word lost for a bounded time and then removed, and the counts
 
 **Choice:** (a), and the profile stops its scanners before quader and the malware scanner's container with `TERM`, as the kubelet does
 (`deploy/ui-dev/serve.sh`, `malware.sh`). **Rationale:** the cause in both places was a sign-off that did not arrive, not the rule of the
-list; the rule is the registry's, which the owner's walk of W-13 settled (Q-OPS-210). What an installation shows now during a rolling update
+list; the rule is the registry's, which the owner settled (Q-OPS-210). What an installation shows now during a rolling update
 of `malware-scanner-clamav` with two replicas (`maxSurge: 1`, `maxUnavailable: 0`, `minReadySeconds: 10`): minute 0, the new pod's row
 appears **Starting** (`database`) beside the two ready ones, three rows, "2 of 3 ready"; when it is ready, about 30 to 50 s later with its
 signature database, and 10 s after that, the first old pod gets `SIGTERM`, reports `draining` and signs off, and its row is gone at once:
@@ -14875,10 +14856,10 @@ runs 3 minutes after the drain, so a minute after the drain window is measured a
 a window below 1,000 requests, logs the p99 of each role's phase (from its first eviction to its last replacement's readiness) and
 writes all of them into the leg's note. **Applied in the spec:** R-HA-059 ("A drain per role", the pass conditions). Measured: the
 unit test of the comparison (`TestR_HA_059_TheDrainIsHeldToTheLargerOfWarmUpAndPostDrain`) with the failing night's 115 and 269 ms;
-the post-drain p99 of a real night is shown by the next nightly, which logs it for the first time. **Amended** on 2026-12-09 by
-[Q-HA-542](#q-ha-542--the-documents-bound-of-the-drain-per-role-is-at-least-1-s): the documents' bound is at least 1 s. **Extended** on
-2026-12-16 by [Q-HA-572](#q-ha-572--the-drain-under-load-holds-its-p99-to-twice-the-larger-of-the-warm-ups-and-the-post-drain-windows)
-to the variants A to E under load.
+the post-drain p99 of a real night is shown by the next nightly, which logs it for the first time. The documents' bound
+is at least 1 s ([Q-HA-542](#q-ha-542--the-documents-bound-of-the-drain-per-role-is-at-least-1-s)). The same rule holds, by
+[Q-HA-572](#q-ha-572--the-drain-under-load-holds-its-p99-to-twice-the-larger-of-the-warm-ups-and-the-post-drain-windows),
+for the variants A to E under load.
 
 ### Q-HA-542 · The documents' bound of the drain per role is at least 1 s
 
@@ -14908,7 +14889,7 @@ night of 2026-12-08.
 
 ### Q-HA-505 · Capacity is a key of the element, a size with the schema's pattern
 
-Status: **Decided by the development agent** while building W-37's package P1 ([storage.md](storage.md) R-STOR-106, Q-STOR-503); the
+Status: **Decided by the development agent** ([storage.md](storage.md) R-STOR-106, Q-STOR-503); the
 owner reviews it.
 
 | Option | What it means | For | Against |
@@ -14923,7 +14904,7 @@ owner reviews it.
 
 ### Q-HA-506 · `storage.history.retention` has no chart line
 
-Status: **Decided by the development agent** (W-37, 2026-11-26).
+Status: **Decided by the development agent** (2026-11-26).
 
 The retention of the history of the stored content ([storage.md](storage.md) R-STOR-110, 400 days by default, 92 days to three years) keeps
 its binary default and gets no key in the chart's values: the plain path needs none, and an operator who must set another value sets the
@@ -15011,7 +14992,7 @@ Status: **Decided by the development agent on 2026-11-30** — selected from the
 
 Context: [Q-HA-264](#q-ha-264--maintenance-stays-quiet-runs-the-drain-variants-a-b-c-and-e-the-planned-failover-and-the-rolling-restarts-without-client-load-and-reads-the-window-back-from-the-prometheus)
 left variant D out of "Maintenance stays quiet" because drained `api` and `packages` pods ran their whole grace period and ended with
-exit 137 (the gap H-798). The nightly 46340142915 closed that gap by its own rule: in the leg `alerts` the ten drained `api` and
+exit 137. In the nightly 46340142915, in the leg `alerts` the ten drained `api` and
 `packages` pods of variants A, B, C and E logged `stopped` 15.0 to 15.5 s after SIGTERM, and no drain leg saw a SIGKILL, variant D's
 `drain-load-pooler` included. The container exit codes are not in the artifacts.
 
@@ -15031,7 +15012,7 @@ R-HA-045. **Applied in the spec:** R-HA-052 (the row "Maintenance stays quiet"),
 Status: **Decided by the owner on 2026-12-01** — the refusal at start, of three options (refuse at start, declare every column
 `COLLATE "C"`, leave the gap documented): one condition in one place instead of a property 167 columns and every future one must
 keep. No switch turns it off. Which settings pass was decided by the development agent the same day; that part stands until the owner
-objects. Closes H-2459.
+objects.
 
 Context: an index on text is ordered by the rules of its collation, and on `lower()` by those of the character type. When an update
 changes the rules under an existing index, the index misses or duplicates rows, a unique one included, until a `REINDEX`. What
@@ -15064,7 +15045,7 @@ index or stored column folds case; the stored vectors still split their text wit
 |---|---|---|---|
 | (a) `LC_COLLATE` and `LC_CTYPE` `C` or `POSIX` for every provider; the provider `libc`, or `builtin` with `C` (chosen) | The rows "Yes" of the table | No update of PostgreSQL, the C library or ICU changes an index | `lower()`, `ILIKE` and the text search change only ASCII letters: a search for `ölmann` does not find `Ölmann` |
 | (b) (a) and `builtin` `C.UTF-8` and `PG_UNICODE_FAST` | Unicode case rules where the server has them | Case-insensitive search of every letter | A major upgrade with `pg_upgrade` keeps the indexes on `lower()` and the stored vectors of the older Unicode tables: the gap again, at every major version |
-| (c) The collation only, any character type | `LC_CTYPE` free | Unicode case rules of the C library | The indexes on `lower()` follow the C library's rules: H-2459's corruption, through the character type |
+| (c) The collation only, any character type | `LC_CTYPE` free | Unicode case rules of the C library | The indexes on `lower()` follow the C library's rules: the same corruption, through the character type |
 
 **Choice:** (a). **Rationale:** it is the only choice that closes the gap without a condition on how a
 major version is upgraded. The search's cost is a capital letter outside ASCII, typed in the other case. The development agent would revisit it when a search must fold such letters: the fold would be
@@ -15077,7 +15058,7 @@ a database created from `template0` otherwise takes the cluster's provider. Ever
 `Open`, the migration Job in `Migrate`, the backup Job through `Open` with the role `backup`, a restore in its check 6.
 
 **Applied in the spec:** R-HA-013 (the row of the server settings, the paragraph below the table, the CloudNativePG example, the
-acceptance), R-HA-014 (the provisioning statement); H-2459 is closed. Code: `localeFits`, `createDatabaseHint` and `serverChecks` in
+acceptance), R-HA-014 (the provisioning statement). Code: `localeFits`, `createDatabaseHint` and `serverChecks` in
 [preflight.go](../../internal/meta/postgres/preflight.go), `DatabaseLocale` in
 [migration.sql](../../internal/meta/postgres/queries/migration.sql); every database the repository creates states the settings
 ([compose.yaml](../../test/integration/compose.yaml), [deploy/ui-dev/compose.yaml](../../deploy/ui-dev/compose.yaml),
@@ -15195,7 +15176,8 @@ nightly's `drain-roles` leg shows the commands (about 530) and the replicas' CPU
 ### Q-HA-553 · HAProxy Ingress checks the exchange's regex path first by its `path-type-order`
 
 Status: **Superseded by the owner** on 2026-12-14: he chose Q-HA-72 (b), `packages` serves the exchange ("(b) packages bedient
-Exchange"). FC-43 removed the chart's rule and the dev profile's controller key; no installation needs `path-type-order` for Quader.
+Exchange"). The chart has no such rule, and no
+installation needs `path-type-order` for Quader.
 
 Context: Q-HA-72 (a) rendered the npm exchange below a registry URL as a regular-expression path. HAProxy Ingress documents its global
 key `path-type-order` (default `exact,prefix,begin,regex`) as the order in which paths of different types are matched ([V-doc]
