@@ -273,8 +273,8 @@ declared, a security key ([breakglass.go](../../internal/auth/oidc/breakglass.go
   because a refusal would close the recovery path on a reset key (Q-AUTH-20124). A passkey that keeps no counter reports 0 and never shows
   this. An RSA key of 2048 to 8192 bits is admitted as an exception, for
   an authenticator that offers neither ES256 nor EdDSA
-  ([Q-AUTH-750](../spec/identity-and-authentication.md#q-auth-750--an-rsa-security-key-stays-admitted-as-a-stated-exception)). It is dormant
-  until an operator declares such a key; declaring ES256 or EdDSA keys only avoids it.
+  ([Q-AUTH-750](../spec/identity-and-authentication.md#q-auth-750--an-rsa-security-key-stays-admitted-as-a-stated-exception)). What that leaves is
+  [H-5308](#h-5308--an-rsa-security-key-is-admitted-for-the-local-administrator).
 - **A refused key costs nothing a guesser could use.** It is not counted toward the lockout and takes no Argon2id slot: forging an
   assertion is infeasible, so counting would protect nothing and would let anyone lock the account
   ([H-210](#h-210--anyone-who-reaches-the-local-login-can-keep-the-local-administrator-locked)), and a flood without a key costs no
@@ -347,7 +347,7 @@ declared, a security key ([breakglass.go](../../internal/auth/oidc/breakglass.go
 The gaps of the spec pages whose mechanism this page describes:
 
 - [H-16](../spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim): a deactivation at the identity provider does not reach Quader without SCIM, or for a user SCIM does not provision; open sessions run until their timeout.
-- [H-17](../spec/identity-and-authentication.md#h-17--without-a-declared-security-key-the-local-administrator-signs-in-with-the-password-alone): without a declared security key the local administrator signs in with the password alone. Since R-AUTH-048 the gap is narrowed to installations that declare no key.
+- [H-17](../spec/identity-and-authentication.md#h-17--without-a-declared-security-key-the-local-administrator-signs-in-with-the-password-alone): without a declared security key the local administrator signs in with the password alone.
 - [H-18](../spec/identity-and-authentication.md#h-18--authentication-strength-at-the-idp-is-not-checked): the authentication strength at the IdP is not checked, and any
   site can start a sign-in or a re-authentication that the IdP answers silently in the user's own browser.
 
@@ -408,6 +408,17 @@ only key. What makes it real: a first key registered at the wrong address, with 
 Settings › Authentication warns a signed-in administrator who opens it at such a host; the recovery is a new key registered at the right
 host, or the commands of R-AUTH-015. A repair would name the relying party ID in a public answer, which tells every visitor of an
 additional address the internal host.
+
+### H-5308 · An RSA security key is admitted for the local administrator
+
+Component: the check of the security key (`checkKey` in [securitykey.go](../../internal/auth/oidc/securitykey.go)) and the configuration
+that reads the declared keys ([login.go](../../internal/config/login.go)); the decision is
+[Q-AUTH-750](../spec/identity-and-authentication.md#q-auth-750--an-rsa-security-key-stays-admitted-as-a-stated-exception). Subject: the
+local administrator. A key of 2048 to 8192 bits that signs with RS256 (RSASSA-PKCS1-v1_5 with SHA-256) opens the account as an ES256 or
+EdDSA key does. Dormant until an operator declares such a key in `auth.break_glass.security_keys`. What makes it real: an operator who
+registers an authenticator that signs with RSA alone, and an attack on RSA signatures of that size that does not reach the other two.
+What closes it: declaring ES256 or EdDSA keys only, which the registration page asks the authenticator for first. Which devices offer
+RS256 alone was not tested.
 
 ### H-2881 · At a private issuer whoever the provider gives the name claims the pending account
 
