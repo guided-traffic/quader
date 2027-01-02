@@ -511,8 +511,9 @@ Priority: **P1** · Covers: ART-044
 
 - **The order of a package's versions** is the format's, newest first, for every upstream of the format, whatever order the upstream's
   API answers in ([Q-CUR-180](#q-cur-180--docker-hubs-and-quays-tags-are-listed-in-the-tag-order)): an image's tags by the tag order, the
-  tags that are no version below them, newest first by the upstream's time where it tells one; Docker Hub's and Quay's APIs are read whole
-  up to five pages of 100 tags to sort them, and an image with more is listed from the distribution tags list. A bulk takes the versions
+  tags that are no version below them, newest first by the upstream's time where it tells one; Quay's API is read whole, and of Docker
+  Hub's the 500 newest tags (five pages of 100), which keep their time, size and flags; the older ones come from the distribution tags
+  list without them ([formats/oci.md](formats/oci.md) Q-OCI-354). A bulk takes the versions
   in this order, so the newest run first. An OCI attachment tag is no version and is offered by no upstream
   ([signatures.md](signatures.md) R-SIG-024).
 
@@ -4730,16 +4731,14 @@ it, and the opened image, sorted by fetch time, showed the oldest versions first
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Read Docker Hub's and Quay's tags whole up to five pages of 100 and sort them: versions by the tag order, the other tags newest first by the upstream's time; an image with more tags is listed from the distribution tags list in the tag order, without the API's facts (chosen) | `hubTags`, `quayTags` return what they read; `Package` sorts every source the same way | One order on every upstream, the one the package screens use; a bulk runs the newest first | Up to five requests per page of the tab instead of one, within the catalogue's per-replica cache and budget; above 500 tags the tab shows no size or time |
+| (a) Read the tags from the operator's API and sort them: versions by the tag order, the other tags newest first by the upstream's time; Quay's whole, of Docker Hub's the 500 newest (five pages of 100), the older ones from the distribution tags list without the API's facts (chosen) | `Package` sorts every source the same way | One order on every upstream, the one the package screens use; a bulk runs the newest first | Several requests for an image's first page, within the catalogue's budget; what is read is kept per replica, so the next page costs none (Q-OCI-355). A Docker Hub tag beyond the 500 newest shows no size, time or flag |
 | (b) Keep the API's order on the tab, sort only a bulk's expansion | The tab as the operator answers | No extra requests for the tab | Two orders of one list; the owner asked for newest first by version everywhere |
 | (c) Always the distribution tags list | One source | Simple | The sizes, times and digests the tab shows today are gone for every image |
 
-**Choice:** (a). **Rationale:** the order is the format's, and five pages cover nearly every image (the owner's has 315 tags); the
-development agent would revisit the bound if an image above it is common, where a page of the tags list costs one request per thousand
-tags but tells nothing else. **Revisited** on 2026-12-19 ([formats/oci.md](formats/oci.md) Q-OCI-354, Q-OCI-355): Bitnami's and
-Chainguard's images have more; Docker Hub's five pages now keep their facts beside the tags list's rest, Quay's API is read whole, and
-what is read is kept, so a page of the tab costs no request. **Applied in the spec:** R-CUR-007, R-CUR-010, [formats/oci.md](formats/oci.md) R-OCI-038. Code: `Package`,
-`newestTagFirst`, `hubTags`, `quayTags` in [catalogue.go](../../internal/formats/oci/catalogue.go). Tests:
+**Choice:** (a). **Rationale:** the order is the format's, and five pages cover nearly every image (the owner's has 315 tags). Of
+an image with more, the tags a person looks for are among the newest ([formats/oci.md](formats/oci.md) Q-OCI-354, Q-OCI-355). **Applied in the spec:** R-CUR-007, R-CUR-010, [formats/oci.md](formats/oci.md) R-OCI-038. Code: `Package`,
+`newestTagFirst` in [catalogue.go](../../internal/formats/oci/catalogue.go), `hubTagsPage`, `quayTagsPage` in
+[catalogue_tags.go](../../internal/formats/oci/catalogue_tags.go). Tests:
 `TestR_CUR_007_DockerHubsAndQuaysTagsComeInTheTagOrder` (unit, the canned answers), `TestR_CUR_010_ABulkOfADockerHubRemoteReadsTheTagsWhereTheCatalogueReadsThem`
 (area `ociremote`).
 
@@ -4748,7 +4747,7 @@ what is read is kept, so a page of the tab costs no request. **Applied in the sp
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the tab Downloads lists the rows newest first, by their creation time and then by their id descending. A bulk's rows share one
-creation time (in the owner's installation all 315 rows of the bulk had one), so they were listed by id descending: the reverse of the order
+creation time (all 315 rows of one bulk had one), so they were listed by id descending: the reverse of the order
 the queue runs them (`RemoteDownloadDue`: origin, creation, id).
 
 | Option | What it means | For | Against |
