@@ -91,6 +91,21 @@ export function inNetworks(address: string, networks: readonly string[]): boolea
 }
 
 /**
+ * The address the open sign `address` names (R-BAS-9350) and its block on the card offers to add; null without that sign, and once the
+ * list holds it.
+ */
+export function signedAddress(bastion: Pick<Bastion, 'signs' | 'egress'>): string | null {
+  const address = (bastion.signs ?? []).find((s) => s.rule === 'address')?.address;
+  return address && parseAddress(address) && !inNetworks(address, bastion.egress) ? address : null;
+}
+
+/** The unlisted addresses of the contacts besides the one the sign `address` names: one cause, one warning and one button. */
+export function contactsBesideSign(bastion: Pick<Bastion, 'contacts' | 'egress' | 'status' | 'asOf' | 'signs'>): string[] {
+  const signed = signedAddress(bastion);
+  return unlistedContacts(bastion).filter((a) => signed === null || !inNetworks(a, [signed]));
+}
+
+/**
  * The addresses the last contacts came from that the registration does not list, each once, the most recent contact first (the contacts'
  * order): the card warns with each and offers it (Q-UI-1482). Nothing connects from an earlier replica's any more, nor from one outside
  * the listed networks that was not heard for five minutes.

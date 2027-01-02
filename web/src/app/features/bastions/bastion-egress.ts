@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { Bastion, BastionsApi } from '../../api/bastions-api';
 import { ApiError } from '../../api/problem';
@@ -9,7 +10,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { Help } from '../../shared/ui/help';
 import { Unavailable } from '../../shared/ui/unavailable';
-import { unlistedContacts } from './egress';
+import { contactsBesideSign, unlistedContacts } from './egress';
 
 /** One row of the list being edited: a key that survives removing a row above it, and the text. */
 interface Row {
@@ -24,7 +25,8 @@ interface Row {
  * The plain path is the warning (Q-UI-1483, part `warnings`), one line each (Q-UI-1624): for every address a replica's last contact came
  * from that the list does not hold, each with **Add <address>**, one `PATCH` of the list with that address (Q-UI-1482), so an
  * administrator who registered a Bastion enters its address in one click after its first handshake; and while the list is empty, after a
- * contact that no such offer covers. The list itself (part `list`) stands in the card's **Details** (R-UI-240), its help behind the info
+ * contact that no such offer covers. The address the sign `address` names is offered by that sign's block instead (part `offer`, R-UI-240),
+ * to whoever may add it. The list itself (part `list`) stands in the card's **Details** (R-UI-240), its help behind the info
  * sign beside its heading (R-UI-267), and is a field per
  * network, each as wide as the longest IPv6 network (the width of a host), with **Add address**, **Remove** and **Save changes**; one
  * empty field stands for the empty list, the default of a new registration. Who may change a registration (`endpoints:write`) edits it;
@@ -33,9 +35,18 @@ interface Row {
  */
 @Component({
   selector: 'quader-bastion-egress',
-  imports: [Busy, ErrorNotice, Help, Unavailable],
+  imports: [Busy, ErrorNotice, Help, NgTemplateOutlet, Unavailable],
   template: `
-    @if (part() === 'warnings') {
+    <ng-template #add let-a>
+      @if (mayWrite()) {
+        <button class="btn btn-default contact" [class.btn-sm]="part() === 'warnings'" type="button" [disabled]="busy()" [quaderBusy]="busy()" [quaderUnavailable]="fixedReason()" (click)="addContact(a)">
+          <ng-container i18n="@@bastion.egress.add-contact">Add <span translate="no">{{ a }}</span></ng-container>
+        </button>
+      }
+    </ng-template>
+    @if (part() === 'offer') {
+      <ng-container [ngTemplateOutlet]="add" [ngTemplateOutletContext]="{ $implicit: address() }" />
+    } @else if (part() === 'warnings') {
       <!-- The empty list warns only where it matters and no offer says it already (Q-UI-1624): after a contact. -->
       @if (emptyWarning()) {
         <p class="hint warn line" data-testid="bastion-egress-empty">
@@ -52,11 +63,7 @@ interface Row {
               block.</span
             >
           </p>
-          @if (mayWrite()) {
-            <button class="btn btn-default btn-sm" type="button" [disabled]="busy()" [quaderBusy]="busy()" [quaderUnavailable]="fixedReason()" (click)="add(a)">
-              <ng-container i18n="@@bastion.egress.add-contact">Add <span translate="no">{{ a }}</span></ng-container>
-            </button>
-          }
+          <ng-container [ngTemplateOutlet]="add" [ngTemplateOutletContext]="{ $implicit: a }" />
         </div>
       }
     } @else {
@@ -142,6 +149,21 @@ interface Row {
     .offer button {
       margin-block-start: var(--quader-space-1);
     }
+    /* An IPv6 address longer than a phone's line breaks inside the button: whoever adds it reads the whole of it. */
+    .contact {
+      max-inline-size: 100%;
+      padding-block: var(--quader-space-1);
+      text-align: start;
+      white-space: normal;
+    }
+    /* The small button keeps its height of 24 px on one line. */
+    .contact.btn-sm {
+      padding-block: 1px;
+    }
+    .contact > span {
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
     /* One column that never grows past the card: a field as wide as a host shrinks to the room a narrow card has. */
     .rows {
       display: grid;
@@ -176,9 +198,11 @@ export class BastionEgress {
   readonly bastion = input.required<Bastion>();
   /**
    * `warnings`: the empty list's warning and the offers of the contacts' addresses, which stand on the card in plain view; `list`: the
-   * heading, the help and the fields, in the card's **Details** (Q-UI-1483, R-UI-240).
+   * heading, the help and the fields, in the card's **Details** (Q-UI-1483, R-UI-240); `offer`: the one act that adds `address`.
    */
-  readonly part = input.required<'warnings' | 'list'>();
+  readonly part = input.required<'warnings' | 'list' | 'offer'>();
+  /** The address the part `offer` adds. */
+  readonly address = input('');
   /** The registration changed: the page reads the list again. */
   readonly changed = output<void>();
 
@@ -216,12 +240,13 @@ export class BastionEgress {
   /** The list the server answered last; it follows the registration whenever that is read again. */
   protected readonly listed = computed(() => this.bastion().egress);
   protected readonly empty = computed(() => this.listed().length === 0);
-  protected readonly unlisted = computed(() => unlistedContacts(this.bastion()));
+  /** The addresses offered here. A viewer whom the sign's block offers nothing reads its address here as well. */
+  protected readonly unlisted = computed(() => (this.mayWrite() ? contactsBesideSign(this.bastion()) : unlistedContacts(this.bastion())));
   /**
    * The empty list's warning: only after a replica made contact, and only where no offer of a contact's address stands, which says
    * the same with the address to add (Q-UI-1624). Before a contact there is nothing to act on.
    */
-  protected readonly emptyWarning = computed(() => this.empty() && this.bastion().contacts.length > 0 && this.unlisted().length === 0);
+  protected readonly emptyWarning = computed(() => this.empty() && this.bastion().contacts.length > 0 && unlistedContacts(this.bastion()).length === 0);
 
   private nextId = 0;
   /**
@@ -296,7 +321,7 @@ export class BastionEgress {
   }
 
   /** Adds the address of a contact to the server's list, in one PATCH (Q-UI-1482). */
-  protected async add(address: string): Promise<void> {
+  protected async addContact(address: string): Promise<void> {
     this.sentRows.set([]);
     await this.send([...this.listed(), address], $localize`:@@bastion.egress.added:${address}:address: added.`);
   }

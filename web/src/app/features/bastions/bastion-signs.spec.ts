@@ -213,7 +213,7 @@ describe('What a Bastion shows of credentials, addresses and names (R-BAS-9350)'
     for (const rule of ['checks_refused', 'address', 'names_walked', 'credentials_tried'] as const) expect(words(inWindows(rule, 'likely', {}))[0]).toBeNull();
   });
 
-  it('R-UI-240 the blocks count time windows, name no figure the limits have, and offer neither act; the address stands in the details', async () => {
+  it('R-UI-240 the blocks count time windows, name no figure the limits have, and offer neither Disable… nor Rotate token; the address stands in the details', async () => {
     const { fixture, root } = await openCard(
       sampleBastion({
         signs: [
@@ -233,6 +233,60 @@ describe('What a Bastion shows of credentials, addresses and names (R-BAS-9350)'
     await settle(fixture);
     expect(text(address!.querySelector('dl.facts')!)).toContain('Address2001:db8:7::5');
     expect(text(root.querySelector('[data-testid="bastion-signs"]')!)).not.toContain('A sign opens above twice the figure');
+  });
+});
+
+describe('What a sign of an address or of an attack offers (R-UI-240, R-BAS-9350)', () => {
+  const ADDRESS = '2001:db8:7::5';
+  const address = () => inWindows('address', 'likely', { what: 'second', unlisted: 12, listed: 480 }, undefined, { address: ADDRESS });
+  /** Its replicas were last heard from the sign's address, written in its long form, and from another one that is not listed. */
+  const elsewhereToo = (over: Partial<Bastion> = {}): Bastion =>
+    sampleBastion({
+      contacts: [sampleBastionContact({ clientAddress: '2001:0db8:0007::5' }), sampleBastionContact({ replica: 'quader-bastion-7d9c-m8v2j', clientAddress: '192.0.2.9' })],
+      signs: [address()],
+      ...over,
+    });
+  const lines = (root: HTMLElement): string[] => [...root.querySelectorAll('[data-testid="bastion-egress-unlisted"]')].map((e) => text(e));
+  const adds = (root: HTMLElement): HTMLButtonElement[] => [...root.querySelectorAll('button')].filter((b) => text(b).startsWith(`Add ${ADDRESS}`));
+
+  it('R-UI-240 the address of the sign is added once on the card, in its block; Limits offers the others, and the sign stays; passes axe', async () => {
+    const { fixture, root, api } = await openCard(elsewhereToo());
+    expect(adds(root)).toHaveLength(1);
+    expect(blocks(root)[0]!.contains(adds(root)[0]!)).toBe(true);
+    expect(lines(root)).toHaveLength(1);
+    expect(lines(root)[0]).toContain('192.0.2.9');
+    expect(await seriousViolations(root)).toEqual([]);
+    await answerOf(fixture, () => adds(root)[0]!.click());
+    expect(api.calls).toEqual([`setEgress partners 198.51.100.16/28 ${ADDRESS}`]);
+    expect(adds(root)).toHaveLength(0);
+    expect(blocks(root)).toHaveLength(1);
+    expect(acknowledgeButtons(root)).toHaveLength(1);
+  });
+
+  it('R-UI-270 a declared registration says where its addresses are set; a reader is offered nothing and reads the address in Limits', async () => {
+    const declared = await openCard(elsewhereToo({ declared: { since: inDays(-2), secretName: 'quader-bastion-token' } }));
+    expect(unavailableReason(adds(declared.root)[0]!)).toBe('Set in bastions.declared of the Helm configuration.');
+    const reader = await openCard(elsewhereToo(), ['endpoints:read']);
+    expect(adds(reader.root)).toHaveLength(0);
+    expect(lines(reader.root)).toHaveLength(2);
+  });
+
+  it('R-UI-240 the head says one cause once: a contact from the address of the sign is no warning of its own', () => {
+    const kinds = (b: Bastion): string[] => headWarnings(b, Date.now(), null, 'en').map((w) => w.kind);
+    expect(kinds(elsewhereToo())).toEqual(['sign-likely', 'egress-unlisted']);
+    const one = [sampleBastionContact({ clientAddress: ADDRESS })];
+    expect(kinds(elsewhereToo({ contacts: one }))).toEqual(['sign-likely']);
+    expect(kinds(elsewhereToo({ contacts: one, egress: [] }))).toEqual(['sign-likely']);
+  });
+
+  it('R-UI-240 what passes through the Bastion leads to its blocked addresses, for who reads the limits, and never to disabling it', async () => {
+    const through = sampleBastion({ signs: [inWindows('names_walked', 'through', { value: 420 }, 300), overThroughput(), overLimits()] });
+    const links = (root: HTMLElement): (string | null)[] => blocks(root).map((b) => b.querySelector('[data-testid="bastion-sign-blocks"]')?.getAttribute('href') ?? null);
+    const { root } = await openCard(through, [...WRITER, 'limits:read']);
+    const to = '/admin/bastions/partners/limits/blocks';
+    expect(links(root)).toEqual([to, to, null]);
+    expect(acts(root)).toBeNull();
+    expect(links((await openCard(through)).root)).toEqual([null, null, null]);
   });
 });
 

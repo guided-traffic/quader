@@ -13,8 +13,10 @@ import { Help } from '../../shared/ui/help';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { Unavailable } from '../../shared/ui/unavailable';
 import { formatBytes } from '../limits/limit-text';
+import { BastionEgress } from './bastion-egress';
 import { signTone } from './bastion-fold';
 import { judgedAt, megabytesPerSecond } from './bastion-state';
+import { signedAddress } from './egress';
 
 type Seen = BastionSign['seen'];
 type Family = NonNullable<Seen['family']>;
@@ -285,14 +287,15 @@ function rangeStart(iso: string): string {
 /**
  * The open signs of a Bastion's registration (R-BAS-9350, R-UI-240, Q-UI-94880), first on its open card: one block per sign in the order
  * of the API, with what happened, how often, what helps, **Acknowledge** and, behind **Details**, what was seen and expected, the replica,
- * the address and the way to the audit log. Under the blocks stand **Disable…** and **Rotate token** once, while a sign no healthy Bastion
+ * the address and the way to the audit log. The sign `address` offers **Add <address>** as well, a sign of what passes through the Bastion
+ * the way to its blocked addresses. Under the blocks stand **Disable…** and **Rotate token** once, while a sign no healthy Bastion
  * causes is open; both are the card's own acts. Nothing at all without a sign. The replica's name, the address and the route are bound as
  * text: the caller chose the name.
  */
 @Component({
   selector: 'quader-bastion-signs',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Disclosure, Help, PartsText, RouterLink, TimeAgo, Unavailable],
+  imports: [BastionEgress, Busy, Disclosure, Help, PartsText, RouterLink, TimeAgo, Unavailable],
   template: `
     @if (blocks().length > 0) {
       <section [attr.aria-labelledby]="headingId()" data-testid="bastion-signs">
@@ -316,11 +319,19 @@ function rangeStart(iso: string): string {
                 >
               }
               <p>{{ b.remedy }}</p>
+              @if (b.blocks && readsLimits()) {
+                <p><a [routerLink]="blocksLink()" data-testid="bastion-sign-blocks" i18n="@@bastion.sign.blocks">Blocked addresses</a></p>
+              }
               @if (canWrite()) {
-                <button class="btn btn-default" type="button" data-testid="bastion-sign-acknowledge" [disabled]="busy()" [quaderBusy]="busy()" (click)="acknowledge.emit(b.sign)">
-                  <ng-container i18n="@@bastion.sign.acknowledge">Acknowledge</ng-container>
-                  <span class="visually-hidden"> {{ b.sentence }}</span>
-                </button>
+                <div class="own">
+                  @if (b.add; as address) {
+                    <quader-bastion-egress part="offer" data-testid="bastion-sign-add" [bastion]="bastion()" [address]="address" (changed)="changed.emit()" />
+                  }
+                  <button class="btn btn-default" type="button" data-testid="bastion-sign-acknowledge" [disabled]="busy()" [quaderBusy]="busy()" (click)="acknowledge.emit(b.sign)">
+                    <ng-container i18n="@@bastion.sign.acknowledge">Acknowledge</ng-container>
+                    <span class="visually-hidden"> {{ b.sentence }}</span>
+                  </button>
+                </div>
               }
               <quader-disclosure [inline]="true" heading="Details" i18n-heading="@@bastion.sign.details">
                 <dl class="facts">
@@ -452,10 +463,17 @@ function rangeStart(iso: string): string {
     .audit {
       margin: var(--quader-space-2) 0 0;
     }
+    .own,
     .acts {
       display: flex;
       flex-wrap: wrap;
+      align-items: flex-start;
       gap: var(--quader-space-2);
+    }
+    .own > quader-bastion-egress {
+      min-inline-size: 0;
+    }
+    .acts {
       margin-block-start: var(--quader-space-4);
     }
   `,
@@ -470,6 +488,8 @@ export class BastionSigns {
   readonly acknowledge = output<BastionSign>();
   readonly disable = output<void>();
   readonly rotate = output<void>();
+  /** The registration changed: the page reads the list again. */
+  readonly changed = output<void>();
 
   private readonly session = inject(SessionStore);
   private readonly locale = inject(LOCALE_ID);
@@ -481,12 +501,16 @@ export class BastionSigns {
 
   protected readonly headingId = computed(() => `bastion-signs-${this.bastion().name}`);
   protected readonly canWrite = computed(() => this.session.has('endpoints:write'));
+  /** The page of the Bastion's blocks is `limits:read`'s (R-UI-241). */
+  protected readonly readsLimits = computed(() => this.session.has('limits:read'));
+  protected readonly blocksLink = computed(() => ['/admin/bastions', this.bastion().name, 'limits', 'blocks']);
   protected readonly readsAudit = computed(() => this.session.has(AUDIT_CAPABILITY));
   /** The time the signs are judged at: the server's time of the read, never the browser's (Q-UI-1701). */
   protected readonly now = computed(() => judgedAt(this.bastion()));
 
   protected readonly blocks = computed(() => {
     const [b, now] = [this.bastion(), this.now()];
+    const unlisted = signedAddress(b);
     return (b.signs ?? []).map((sign) => ({
       sign,
       tone: signTone(sign.kind),
@@ -497,6 +521,9 @@ export class BastionSigns {
       windows: sign.seen.windowSeconds !== undefined,
       // The bound of these two lies above the figure that is shown.
       reserve: sign.rule === 'over_limits' || sign.rule === 'over_throughput',
+      // What passes through the Bastion is held off by its blocks; the sign of its own address adds that address.
+      blocks: sign.kind === 'through',
+      add: sign.rule === 'address' ? unlisted : null,
       since: sinceMoment(sign.firstAt, now),
       firstTitle: formatTime(sign.firstAt),
       seen: seenText(sign, now, this.locale),

@@ -13473,7 +13473,9 @@ aussieht, wenn du mit ihr fertig bist."):* the page is a list of cards that fold
   **Seen**, **Expected**, **Replica** and **Address**, each left out where the sign does not say it, and for a holder of `audit:read` the
   link **Audit log of this Bastion** from the sign's first minute on. A route's pattern is shown as code. Under the blocks stand
   **Disable…** and **Rotate token** once, the card's own acts, while a `certain` sign is open. A sign of the kind `through` begins with
-  "This can come from a client outside. The Bastion itself need not be the cause."; it and a `likely` one offer neither. Of `over_limits`
+  "This can come from a client outside. The Bastion itself need not be the cause." and leads a holder of `limits:read` to **Blocked
+  addresses** ([R-UI-241](#r-ui-241--a-bastions-limits-page)); it and a `likely` one offer neither act. The sign `address` offers
+  **Add <address>** beside **Acknowledge** while the list does not hold that address (R-UI-243). Of `over_limits`
   and `over_throughput` **Expected** shows the configured figure over the time window and, under it, that a sign opens above twice the
   figure and a reserve. A reader without `endpoints:write` sees the blocks and no act.
 - **Main settings**, rows of name and control ([Q-UI-1621](#q-ui-1621--a-bastions-main-settings-are-rows-of-name-and-control-a-reader-reads-the-word),
@@ -13876,6 +13878,10 @@ is listed: all its callers share one budget and one block.", stands only after a
 a contact there is nothing to act on, and an offer says the same with the address to add). The list's help ("The main installation
 believes the caller's address a Bastion forwards only from these addresses. While none is listed, all callers count as the Bastion's own
 address.") stands behind the info sign beside its heading (R-UI-267), for a reader too.
+
+While the sign `address` is open (R-BAS-9350), its block offers that address (R-UI-240) and **Limits** and the folded head leave it out: one
+cause, one warning, one button. Adding it does not acknowledge the sign. A viewer without `endpoints:write` reads the address in **Limits**
+as before.
 
 Acceptance criteria:
 

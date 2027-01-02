@@ -3596,6 +3596,14 @@ export const allowed: readonly {
     why: "the button that confirms Anaconda's, Chocolatey's or Ollama's terms names the confirmation, longer than a phone's line (terms-dialog.ts)",
   },
   {
+    // The act that lists an address a Bastion connects from (R-UI-243). Matched by its place and its width.
+    check: 'broken',
+    screen: /^admin-bastions/,
+    what: /quader-bastion-egress(?: > div\.line\.offer)? > button\.[\w.-]*contact[\w.-]*$/,
+    detail: /^a button in 2 lines, [12]\d\d px wide$/,
+    why: 'the button names the IPv6 address it adds, longer than a phone\'s line, and whoever adds it reads the whole of it (bastion-egress.ts)',
+  },
+  {
     // The toggle of a script a package file carries (R-RPM-8530, R-APK-11560, R-CONDA-11570): a trigger's name says which packages or folders it
     // watches, a link script's its path.
     // disclosure.states.spec.ts holds the place to the component's elements.

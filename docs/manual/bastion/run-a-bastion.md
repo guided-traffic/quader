@@ -159,7 +159,7 @@ API: `GET /api/v1/bastions/{name}` lists the open signs in `signs`, and
 | | | The slots were lowered while long transfers ran | Nothing: it ends with them |
 | `checks_refused` | This installation does not know most credentials it asks about | A token was just deleted | Nothing |
 | | | None | [Renew its token](#renew-the-token), invalidate the old one |
-| `address` | Calls from an unlisted address, though others are listed | Its network has a new or second way out | [List the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
+| `address` | Calls from an unlisted address, though others are listed | Its network has a new or second way out | **Add** on the card, or [list the address](set-up-a-bastion.md#the-addresses-a-bastion-connects-from) |
 | | | You do not know the address | Its token may be in use elsewhere: renew it, invalidate the old one |
 
 Otherwise check that its pods run the release you installed.
@@ -167,7 +167,7 @@ Otherwise check that its pods run the release you installed.
 ### An attack passes through it
 
 `QuaderBastionAttackPassing` fires, and the folded card says so. Any client can cause it; the Bastion may be healthy.
-Do not disable it first, that locks out every client: look at **Blocks** and tighten the flood limits.
+Do not disable it first, that locks out every client: look at **Blocked addresses** and tighten the flood limits.
 
 | Sign | What was seen within ten minutes |
 |---|---|

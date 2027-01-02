@@ -961,7 +961,9 @@ function sign(over: Pick<Schema<'BastionSign'>, 'rule' | 'seen'> & Partial<Schem
  * latter with a pod name of 63 characters and an IPv6 address; `dmz-bonn` has a certain sign and, by its slots, takes more than its limits
  * allow, so its folded head counts one more; `partners`, declared in the Helm configuration and disabled, whose token was used elsewhere
  * once; `dmz-leipzig` takes more requests without a sign-in than its limits allow; `dmz-koeln` is sent more than its throughput allows;
- * `dmz-essen`, healthy.
+ * `dmz-hamburg` connects from a second address, an IPv6 one, and asks about credentials the installation does not know; through `dmz-berlin` somebody
+ * searches for repositories and tries credentials; `dmz-ulm`, declared in the Helm configuration, connects from an address its list does
+ * not hold; `dmz-essen`, healthy.
  */
 function signRegistrations(): Schema<'BastionList'> {
   const id = (n: number): string => `0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a${n}`;
@@ -1033,6 +1035,64 @@ function signRegistrations(): Schema<'BastionList'> {
           }),
         ],
       }),
+      one('dmz-hamburg', 86, {
+        signs: [
+          sign({
+            rule: 'address',
+            kind: 'likely',
+            count: 3,
+            seen: { what: 'second', unlisted: 12, listed: 480, windowSeconds: 600, from: at(-10 / 1440) },
+            replica: 'quader-bastion-dmz-hamburg-6f8b9c7d4f-x2k4q',
+            address: '2001:db8:85a3:42:1319:8a2e:370:7344',
+          }),
+          sign({
+            rule: 'checks_refused',
+            kind: 'likely',
+            count: 1,
+            seen: { value: 140, checks: 150, windowSeconds: 600, from: at(-10 / 1440) },
+            expected: { threshold: 60 },
+            replica: '',
+            address: null,
+          }),
+        ],
+      }),
+      one('dmz-berlin', 87, {
+        signs: [
+          sign({
+            rule: 'names_walked',
+            kind: 'through',
+            count: 2,
+            seen: { value: 420, windowSeconds: 600, from: at(-10 / 1440) },
+            expected: { threshold: 300 },
+            replica: '',
+            address: null,
+          }),
+          sign({
+            rule: 'credentials_tried',
+            kind: 'through',
+            count: 5,
+            seen: { value: 1900, windowSeconds: 600, from: at(-10 / 1440) },
+            expected: { threshold: 500 },
+            replica: '',
+            address: null,
+          }),
+        ],
+      }),
+      one('dmz-ulm', 88, {
+        declared: { since: at(-40), secretName: 'quader-bastion-token' },
+        tokens: [{ ...token('0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e88', '', 'qdr_bst_Rk8d', 40, 0), expiresAt: null, declared: true }],
+        contacts: [contact('quader-bastion-887c6d5b4-k2m4x', '198.51.100.21', 'https://packages.dmz-ulm.example.com', 1)],
+        signs: [
+          sign({
+            rule: 'address',
+            kind: 'likely',
+            count: 7,
+            seen: { what: 'moved', unlisted: 31, listed: 0, windowSeconds: 600, from: at(-10 / 1440) },
+            replica: 'quader-bastion-887c6d5b4-k2m4x',
+            address: '198.51.100.21',
+          }),
+        ],
+      }),
       one('dmz-essen', 84, {}),
     ],
   };
@@ -1043,7 +1103,9 @@ function signRegistrations(): Schema<'BastionList'> {
  * sign first in the head of each that has one; `artifacts` opened, its two blocks with **Acknowledge** and the acts once under them
  * (`open`), then with both **Details** (`details`); then `dmz-koeln`, whose sign by its bytes can come from outside and offers **Acknowledge** alone
  * (`throughput`), and `dmz-bonn`, whose sign by its slots stands under a certain one with the acts (`limits-beside`); then `partners`,
- * disabled and declared, and `dmz-leipzig`, over its limits alone, each with their details (`others`). Locators are the markup's: the walk
+ * disabled and declared, and `dmz-leipzig`, over its limits alone, each with their details (`others`); then, each with its details,
+ * `dmz-hamburg`, whose block offers **Add <address>** (`address`), `dmz-berlin`, whose two signs lead to its blocked addresses (`passing`),
+ * and `dmz-ulm`, whose declared list takes no address here (`address-declared`). Locators are the markup's: the walk
  * renders in German too. Nothing is saved.
  */
 export async function* bastionSigns(page: Page): AsyncGenerator<string> {
@@ -1055,7 +1117,7 @@ export async function* bastionSigns(page: Page): AsyncGenerator<string> {
   await page.waitForLoadState('networkidle');
   await expect(page.locator('main quader-bastion-card')).toHaveCount(registrations.items.length);
   const marks = page.locator('main [data-testid="bastion-head-warning"]');
-  await expect(marks).toHaveCount(5);
+  await expect(marks).toHaveCount(8);
   yield '';
   const signsOf = (name: string): Locator => cardOf(page, name).locator('[data-testid="bastion-signs"]');
   const details = async (name: string): Promise<void> => {
@@ -1090,6 +1152,25 @@ export async function* bastionSigns(page: Page): AsyncGenerator<string> {
   for (const name of ['partners', 'dmz-leipzig']) await details(name);
   await page.evaluate(() => window.scrollTo(0, 0));
   yield 'others';
+  for (const name of ['partners', 'dmz-leipzig']) {
+    await cardOf(page, name).locator('.head button.fold').click();
+    await settleAct(page);
+  }
+  for (const [name, state, adds, links] of [
+    ['dmz-hamburg', 'address', 1, 0],
+    ['dmz-berlin', 'passing', 0, 2],
+    ['dmz-ulm', 'address-declared', 1, 0],
+  ] as const) {
+    await openCards(page, name);
+    await details(name);
+    await expect(signsOf(name).locator('[data-testid="bastion-sign-add"] button')).toHaveCount(adds);
+    await expect(signsOf(name).locator('[data-testid="bastion-sign-blocks"]')).toHaveCount(links);
+    await expect(cardOf(page, name).locator('[data-testid="bastion-egress-unlisted"]')).toHaveCount(0);
+    await cardOf(page, name).evaluate((card) => card.scrollIntoView());
+    yield state;
+    await cardOf(page, name).locator('.head button.fold').click();
+    await settleAct(page);
+  }
   await clearFolds(page);
   await page.unroute('**/api/v1/bastions');
   await page.unroute(projectsUrl);

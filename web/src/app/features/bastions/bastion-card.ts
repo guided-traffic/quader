@@ -214,6 +214,7 @@ export function stateBadge(state: Bastion['state']): StateBadge {
             (acknowledge)="acknowledge($event)"
             (disable)="disable()"
             (rotate)="issue()"
+            (changed)="changed.emit()"
           />
 
           <!-- The main settings, rows of name and control (Q-UI-1620, Q-UI-1621): what the internet sees first (Q-UI-1616), then the

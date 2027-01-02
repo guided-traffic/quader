@@ -6,7 +6,7 @@ import { SessionStore } from '../../core/session-store';
 import { handoverRows } from './bastion-handover';
 import { belowMinimumLines, deploymentStates, overNumberLine, stateLines } from './bastion-shared-state';
 import { behindText, catalogueNote, contactHealth, edgeBelowFigures, silentText, tokenHealth } from './bastion-state';
-import { unlistedContacts } from './egress';
+import { contactsBesideSign, unlistedContacts } from './egress';
 
 /**
  * A warning of a Bastion's card that the head's state badge does not say (R-UI-240, Q-UI-1665), in a few words: what the head of a
@@ -56,7 +56,7 @@ function signWarnings(b: Bastion): HeadWarning[] {
  * The warnings of a Bastion's card beyond its state (R-UI-240, Q-UI-1665), in the order the card shows their lines: its signs first
  * (R-BAS-9350: what no Bastion does, an attack that passes through it, what is unusual), then the web interface that builds nothing, a connection whose files still come through the main installation (one the main installation cannot hand over, or
  * one whose last handover at a replica failed), the edge's figure below the flood figures, an
- * address the Bastion connects from that is not listed (or none listed after a contact), a Valkey that replicas cannot reach or that is
+ * address the Bastion connects from that is not listed, unless its sign already says it (or none listed after a contact), a Valkey that replicas cannot reach or that is
  * refused as the main installation's (the lines of **Now**, Q-UI-85430), the replicas (different versions, a deployment silent beside
  * another, replicas silent, on an older configuration, or fewer than there should be) and a token expired or about to expire.
  * The same rules as the lines themselves. The state **Contact lost** or **Disable not confirmed** is the badge's and not repeated: no
@@ -75,9 +75,9 @@ export function headWarnings(b: Bastion, now: number, connections: readonly Down
   if (edgeBelowFigures(b) !== null) {
     out.push({ kind: 'edge', text: $localize`:@@bastion.head-warning.edge:Ingress below the flood figures` });
   }
-  if (unlistedContacts(b).length > 0) {
+  if (contactsBesideSign(b).length > 0) {
     out.push({ kind: 'egress-unlisted', text: $localize`:@@bastion.head-warning.egress-unlisted:Address not listed` });
-  } else if (b.egress.length === 0 && b.contacts.length > 0) {
+  } else if (b.egress.length === 0 && b.contacts.length > 0 && unlistedContacts(b).length === 0) {
     out.push({ kind: 'egress-empty', text: $localize`:@@bastion.head-warning.egress-empty:No address listed` });
   }
   for (const l of stateLines(deploymentStates(b, now))) {

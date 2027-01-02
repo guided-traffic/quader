@@ -16340,3 +16340,14 @@ With 25 formats the same: a name comes from the dispatcher, not from a format.
 | Chart, `make chart-test` | one series more in the case of `QuaderBastionCallersPooled` | none measurable | one series | none measurable |
 
 With 25 formats the same: no format is part of it.
+
+## 1110. What the acts of a sign on the card add (SRF-BASTIONWATCH-W5, 2027-01-02)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | four cases of `bastion-signs.spec.ts` | 0.4 s, half of it axe | fixtures of the fake API | none measurable |
+| Render | three states more of `admin-bastions-signs` | the time of three states | three registrations | none: renders run locally |
+
+With 25 formats the same: no format is part of it.
