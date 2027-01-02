@@ -12175,8 +12175,7 @@ already repeated on a new forward (`overForward`); a request of a test was not, 
 for the alert. The development agent would revisit the choice if a forward still ends on a reset in a run's `portforward-*.log` artifacts with the
 quiet close in place; the cause is then another one and is read from those files.
 
-**Applied in the spec:** none. [docs/developer/e2e.md](../developer/e2e.md#m1-tests) ("The control clients and a broken forward") and item 16 of
-its [findings](../developer/e2e.md#findings-of-the-suite).
+**Applied in the spec:** none. [docs/developer/e2e.md](../developer/e2e.md#m1-tests) ("The control clients and a broken forward").
 
 ### Q-HA-304 · A setup that fails says whether a registry or the machine was the cause, and the test IdP is not restarted inside the wait
 
@@ -12205,7 +12204,7 @@ help and must say so plainly; a slow machine shows in the pull durations and in 
 (b) if a failure names a registry, and (c) if a failure shows a dependency that progressed steadily and needed a little more than its wait.
 
 **Applied in the spec:** none. [docs/developer/local-profile.md](../developer/local-profile.md#troubleshooting),
-[docs/developer/e2e.md](../developer/e2e.md#findings-of-the-suite) (item 17).
+[docs/developer/e2e.md](../developer/e2e.md#before-you-write-a-case).
 
 ### Q-HA-305 · A stall of the kind nodes is told apart from a neighbour's load, and a fault test does not start on a sick cluster
 

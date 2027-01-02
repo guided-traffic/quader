@@ -94,14 +94,12 @@ Quader MUST build into one statically linked binary, `quader` (`CGO_ENABLED=0`).
 management API, every package-format protocol, the embedded Angular build, the schema migrations
 and the background workers (INV-1, INV-2).
 
-**Status.** The binary knows the roles `api`, `packages`, `worker`, `web` and `all` (phase 6a, WP6a.1;
-[ADR-153](../decisions.md#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries),
+**Status.** The binary knows the roles `api`, `packages`, `worker`, `web` and `all` ([ADR-153](../decisions.md#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries),
 [ADR-155](../decisions.md#adr-155--three-roles-api-packages-and-worker-variants-are-pools), Q-ARCH-294 to Q-ARCH-303): the
 tables below are the data of [internal/app/roles.go](../../internal/app/roles.go) and
 [steps.go](../../internal/app/steps.go), and a test holds them. The registry, the status screen, the content routes of `api` and the
-fetch share's count of the replicas that fill are built (WP6a.4), as are the queue restriction of R-ARCH-016 (WP6a.2) and the chart's
-Deployment per role (WP6a.3). What is left of phase 6a is its tests and the dev profile
-([roadmap](../coverage/roadmap.md#phase-6a--task-areas), WP6a.5).
+fetch share's count of the replicas that fill are built, as are the queue restriction of R-ARCH-016 and the chart's
+Deployment per role.
 
 | Invocation | Purpose |
 |---|---|
@@ -667,7 +665,7 @@ nothing worth taking.
   `vulnerabilities.images.scanner.url` and the scanner's `vulnerabilities.images.registry.url`. The role `all` builds no scanner; with the
   first empty its image scanning's job ends at once (Q-ARCH-563).
 - **With the detection in the scanner** (owner, 2026-11-21, [ADR-229](../decisions.md#adr-229--the-scanner-unit-detects-as-well-and-the-analyser-comes-from-its-own-image);
-  built on 2026-11-21, the analyser's path with R-HA-070's init container included: the release image carries no analyser). A scanner of
+  built, the analyser's path with R-HA-070's init container included: the release image carries no analyser). A scanner of
   the kind `trivy` serves `POST /scan/v1/detections` beside `POST /scan/v1/analyses`
   ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-048), runs its analyser from `/opt/trivy/trivy`, which an init container
   copied from the analyser's own image ([ha-and-helm.md](ha-and-helm.md) R-HA-070), and holds, read-only, the database it detects with
@@ -729,7 +727,7 @@ scanner's pull, and no client can use a scan token.
   scan token of an image is refused on these routes, a blob token below `/v2/`. The paths below `/scan/` belong to the family `packages`,
   the listener's surface, and no other endpoint registers them ([internal/auth/scan.go](../../internal/auth/scan.go),
   [internal/api/scanlisten](../../internal/api/scanlisten/scanlisten.go)).
-- **The image scanning's database routes** (built on 2026-11-21; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-049,
+- **The image scanning's database routes** (built; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-049,
   Q-VULN-206, [scanlisten/trivydb.go](../../internal/api/scanlisten/trivydb.go)). `GET /scan/v1/trivy-database` (the database in use: its digest, size and build time) and
   `GET /scan/v1/trivy-database/sha256:<hex>` (its layer, while it is the one in use, read from the database's repository through the item
   store) take no token and admit a client whose certificate lists `vulnerabilities.images.registry.client_name`, as the principal
@@ -1006,7 +1004,7 @@ web/
   format adds a panel under `features/formats/<id>/` only for interactions a schema cannot express.
 - The production build writes one directory per locale. The release build copies them to
   `internal/webui/dist/<locale>/`.
-- *Since W-35's P9 (2026-11-26):* the workspace has a second application, the Bastion's read-only web interface (project
+- The workspace has a second application, the Bastion's read-only web interface (project
   `bastion-gui`, `web/src/bastion`, [api-and-ui.md](api-and-ui.md) R-UI-227), built from the same views and copied to
   `internal/bastion/gui/dist/<locale>/` ([bastion.md](bastion.md) R-BAS-119); the main installation's build is the package
   `internal/webui/dist`, which only `internal/app` imports.
@@ -1052,7 +1050,7 @@ Listeners (INV-6; Q-ARCH-11 keeps the layout and the ports as they are):
   ([Q-ARCH-1081](#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-the-oldest-idle-one-makes-room)).
 - HTTP/1.1 is always on. Both listeners serve TLS when `server.tls` is set, and HTTP/2 is served over
   TLS (R-ARCH-035). A reverse proxy or Ingress in front may end the client's TLS and connect to Quader
-  over TLS again, which the chart wires (R-HA-063). TLS at the edge alone is no longer the design: plain
+  over TLS again, which the chart wires (R-HA-063). Plain
   HTTP to Quader is a chart choice, `tls.enabled: false` (H-38).
 
 Top-level routes on the client listener (`net/http.ServeMux`, Q-ARCH-1). The `/api/v1/` operations
@@ -1628,7 +1626,7 @@ upstream's answer on unstored. Unit `TestR_ARCH_008_AStateHandsOutTheContentThat
 package formats
 
 // ContractVersion changes whenever a method below changes meaning or leaves (R-ARCH-025). The
-// contract is frozen since the end of M3 (E3.3, ADR-141): an addition is a decision block of the specification or an ADR and
+// contract is frozen (ADR-141): an addition is a decision block of the specification or an ADR and
 // keeps the version; a breaking change is an ADR, raises the version and moves every format in the same change. The comment of
 // the constant in internal/formats/formats.go names what each version changed.
 // A format declares the literal it was written against.
@@ -2931,7 +2929,7 @@ type Capabilities struct {
 	VersionCopier VersionCopier // nil for a format whose version is the items of its row (ADR-480)
 	MoveKeeper    MoveKeeper    // nil for a format whose versions share no item (ADR-506)
 	CopyFetcher   CopyFetcher   // nil for a format whose remotes' versions are whole once their row exists (ADR-628)
-	Remote        RemoteCaps    // the optional interfaces of the remote adapter (WP3.0a, WP3.0b)
+	Remote        RemoteCaps    // the optional interfaces of the remote adapter
 	Vulnerability VulnerabilityAdapter // nil for a format without the vulnerability adapter (R-VULN-009, ADR-150)
 	RepositoryEcosystems RepositoryEcosystems // nil for a format that matches every repository in its adapter's one ecosystem (R-VULN-009, ADR-714)
 	ImageScanned  ImageScanned         // nil for a format whose content the image scanning does not read (R-VULN-033, ADR-190)
@@ -4043,7 +4041,7 @@ func SignatureRoleValid(role string) bool
 func SignatureSchemeValid(scheme string) bool
 func SignatureSourceValid(source string) bool // a source a detector names: every one but SignatureSourceUpload (signatures.md Q-SIG-217)
 
-// The formats' wire behaviour of signatures (signatures.md R-SIG-023 to R-SIG-033), package 3 of stage 1.
+// The formats' wire behaviour of signatures (signatures.md R-SIG-023 to R-SIG-033).
 
 // SignatureFetcher is the optional interface of a remote adapter whose signatures do not come with what a client fetches anyway (OCI's
 // referrers and attachment tags, npm's attestations and keys, R-SIG-026). The job signature-fetch hands it the upstream of one remote
@@ -4243,8 +4241,8 @@ the names a format spells; `PickScriptFile` chooses the package file whose scrip
 version's `Runs` of the scripts' names; `TierLocal`, `TierRemoteCached` and `TierRemote` are the tiers of a merge part; `Current`,
 `Revalidated` and `Unknown` are the values of `Currency`.
 
-**The freeze.** The contract is frozen since the end of M3 (E3.3,
-[ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)); `ContractVersion` of
+**The freeze.** The contract is frozen
+([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)); `ContractVersion` of
 [formats.go](../../internal/formats/formats.go) says at which version.
 The repository a format names is the qualified `qname.Repo` (`RepoRef.Name`, no bare key;
 [ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)), the read scope answers
@@ -4826,7 +4824,7 @@ type PackageWriter interface {
 
 - Formats never see blob addresses, bucket names or SQL. Item, package and blob schemas belong to
   [storage.md](storage.md).
-  *Status (milestone M3):* the host hands no format an address, and `Bind(host, *config.Config, metrics)` hands a format the whole configuration,
+  The host hands no format an address, and `Bind(host, *config.Config, metrics)` hands a format the whole configuration,
   which holds the bucket name; npm reads its own section only. `Bind` is not part of the frozen contract: a typed environment with the format's own section
   is added later as an optional interface (R-ARCH-025), and the format then drops `Bind` (Q-ARCH-261).
 - This page requires one thing of that schema: a revision sequence `rev_seq bigint NOT NULL DEFAULT 1`
@@ -4882,16 +4880,12 @@ Priority: **MVP** · Covers: FMT-001, FMT-002, FMT-003
   - an external process would add a network hop to every package request.
 - At start-up, `Register` panics, and the process exits, on any of these:
   - a duplicate or reserved ID;
-  - a `ContractVersion` mismatch (the contract is frozen since the end of M3, E3.3 and ADR-141, at 12 since the stored sort key of a
-    version, ADR-278 and [api-and-ui.md](api-and-ui.md) Q-API-429, after 11 of the declaration of the
-    upstream catalogue and the version canon, ADR-277 and [remote-curation.md](remote-curation.md) R-CUR-007, after 10 of the receipt
-    attestations, ADR-230, 9 of the signature gate per repository, ADR-231, 8 of the signatures, ADR-228, 7 of the probes, ADR-207,
-    6 of the download limits, ADR-206, 5 of the fetch of a version, ADR-205, 4 of the upstream presets, ADR-198, 3 of the upload sessions, ADR-178, and 2 of the project model, ADR-156; a change that raises it moves every
+  - a `ContractVersion` mismatch (the contract is frozen, ADR-141; a change that raises the version moves every
     format in the same change, R-ARCH-025);
   - a format with the class `remote` that declares no upstream catalogue (`Descriptor.Catalogue`: the lookup by exact name, and for
     search and levels each the call or a reason, never both) or no version canon (`Descriptor.VersionCanon`), and a format without the
     class that declares either ([remote-curation.md](remote-curation.md) R-CUR-006, R-CUR-007; built), and a format whose remote adapter
-    does not implement `Catalogue`: the five formats' catalogues and that check landed in one change, the catalogue's package of T-24
+    does not implement `Catalogue`
     ([Q-CUR-109](remote-curation.md#q-cur-109--the-catalogues-browsing-calls-live-in-the-leaf-discover-and-registers-adapter-check-lands-with-the-adapters); built);
   - a format with the class `remote` that declares neither `Probes` nor a `NoProbe` reason, or a probe on a route it does not have,
     that does not serve the class `remote`, whose method is not GET or HEAD, or that says nothing of what it names (R-REPO-065);
@@ -4911,7 +4905,7 @@ Priority: **MVP** · Covers: FMT-001, FMT-002, FMT-003
   The create form offers, for the chosen class, only those formats. No hand-maintained list of
   formats per class exists anywhere in the code or the API document. The document holds the schemas
   `FormatName`, `LocalFormatName`, `RemoteFormatName` and `VirtualFormatName`
-  (`# >>> WP2.1 formats` in `api/openapi.yaml`), and `TestR_ARCH_010_PerClassFormatEnums` compares
+  (in `api/openapi.yaml`), and `TestR_ARCH_010_PerClassFormatEnums` compares
   each with the registry.
 - `Register` ends the registry's life as a free-for-all: the composition root freezes the catalog
   before the replica serves, and a registration after that panics.
@@ -5522,7 +5516,7 @@ Priority: **MVP** · Covers: FMT-011
     increments whenever it changes the rendered bytes (npm: `npmRenderVersion`).
   - A cached rendering and the `ETag` computed for it use the same inputs, so a client never holds
     an `ETag` for bytes that a settings change or a new release would render differently
-    ([formats/npm.md](formats/npm.md) R-NPM-013). *Status (milestone M3):* the format hashes the inputs of its ETag itself and keeps them in step
+    ([formats/npm.md](formats/npm.md) R-NPM-013). The format hashes the inputs of its ETag itself and keeps them in step
     with the rendition key by hand; a serving function that derives one ETag from the key is a helper added after the freeze (R-ARCH-025, Q-ARCH-261).
 - Every change that reaches package rows through the storage hooks of R-ARCH-008 increments
   `rev_seq` in its own transaction. Those changes are: publish or upload, delete, trash restore,
@@ -5591,8 +5585,7 @@ fixes their order and the components involved.
    with the request's mode and populate check, before the adapter builds the request, and hands it over as
    `RemoteContext.Discovery`; a populate refusal for the document is the query's `formats.ErrOffline` and is not audited
    (Q-ARCH-282).
-   *Status (milestone M3):* built (WP3.0c). No route of npm is `Volatile`; the first user is NuGet's search (R-NUGET-016),
-   built 2026-11-02.
+   Built. No route of npm is `Volatile`; NuGet's search is (R-NUGET-016).
 7. The proxy looks up the cache entry in PostgreSQL, and on a miss the negative entry in its
    in-process L1 and then in Valkey (R-ARCH-030). Without Valkey, only the L1 answers. The outcomes
    are owned by the proxy page; the codes shown are those it uses:
@@ -5868,7 +5861,7 @@ enqueue shares the waiting job of its key whatever that job's mode, so the run o
 task's job in its kind's mode
 ([Q-ARCH-1361](#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row)).
 
-**Queues** (Q-ARCH-296, built in phase 6a's WP6a.2: [internal/config/jobs.go](../../internal/config/jobs.go) holds the queue
+**Queues** (Q-ARCH-296; [internal/config/jobs.go](../../internal/config/jobs.go) holds the queue
 names, the slots and the two settings, [internal/jobs/worker.go](../../internal/jobs/worker.go) the claim over them). Every
 kind belongs to one queue, and
 `jobs.workers.<queue>` is the number of jobs of that queue one replica runs at a time:
@@ -5879,7 +5872,7 @@ kind belongs to one queue, and
 | `maintenance` | the scheduled housekeeping: `gc`, `gc-full`, sweeps, cleanups, prunes, `data_migration_*`, `secrets-reencrypt`, `vuln-findings-retention`, `vuln-dismissal-expiry`; `release-check` | 1 |
 | `index` | the formats' index builds and reindexes (`deb-index`, `rpm-index`, `apk-index`, `npm-reindex`, …), `nuget-symbol-index`, the reads of a remote's indexes and stored files (`deb-remote-parse`, `helm-remote-index`, `npm-remote-describe`, …), `remote-reread`, `signature-fetch` | 2 |
 | `delivery` | webhook deliveries (P1) | 8 |
-| `mirror` | `mirror-pass` (phase 6b); `mirror-dispatch` runs on `dispatch` (Q-ARCH-321, Q-ARCH-1106) | 2 |
+| `mirror` | `mirror-pass`; `mirror-dispatch` runs on `dispatch` (Q-ARCH-321, Q-ARCH-1106) | 2 |
 | `vuln` | the advisory sync: `vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev`, `vuln-sync-eol`, `vuln-sync-epss` | 1 |
 | `malware` | the malware scanning's job and its database task ([malware-scanning.md](malware-scanning.md) R-MAL-004, R-MAL-010) | 1 |
 | `signatures` | `signature-verify`, `signature-trust`, `signature-trust-root` ([signatures.md](signatures.md) R-SIG-011, R-SIG-012, R-SIG-017) | 1 |
@@ -6133,8 +6126,8 @@ Normative rules:
 | `vuln-rescan` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011 (from M4b) | Dedup key `vuln-rescan:<repository id>`, `coalesce`; its manual trigger answers `409` with the waiting job. A run that finds other scanning inputs of its repository at its end than at its start runs again before it ends; a change after that waits as the job behind it (Q-VULN-18). |
 | `vuln-findings-retention` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-014 (from M4b) | `exclusive` under its name; deletes in batches |
 | `vuln-dismissal-expiry` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-031 | `exclusive` under its name; returns ended dismissals in batches of 500 |
-| `mirror-dispatch` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053 (phase 6b) | Queue `dispatch` (Q-ARCH-321, Q-ARCH-1106), `exclusive` under its name, every minute. Ensures a `mirror_state` row per remote in mode `mirror` and enqueues the due passes. |
-| `mirror-pass` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053 (phase 6b) | Queue `mirror`, which any process that claims jobs, or a pool of its own ([ha-and-helm.md](ha-and-helm.md) R-HA-062), claims. Dedup key `mirror-pass:<repository id>`, `exclusive`; `MaxAttempts: 1`, no timeout. The pass's state lives in `mirror_state` and `mirror_pending`, not in the job's checkpoint, so that a pass outlives its jobs: a release continues it in another process that claims the queue, and a lost lease, a failure or a long rate-limit wait end the job and the next dispatch continues it under the fence of Q-ARCH-287. |
+| `mirror-dispatch` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053 | Queue `dispatch` (Q-ARCH-321, Q-ARCH-1106), `exclusive` under its name, every minute. Ensures a `mirror_state` row per remote in mode `mirror` and enqueues the due passes. |
+| `mirror-pass` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053 | Queue `mirror`, which any process that claims jobs, or a pool of its own ([ha-and-helm.md](ha-and-helm.md) R-HA-062), claims. Dedup key `mirror-pass:<repository id>`, `exclusive`; `MaxAttempts: 1`, no timeout. The pass's state lives in `mirror_state` and `mirror_pending`, not in the job's checkpoint, so that a pass outlives its jobs: a release continues it in another process that claims the queue, and a lost lease, a failure or a long rate-limit wait end the job and the next dispatch continues it under the fence of Q-ARCH-287. |
 
 Tasks of other pages, such as those in R-OPS-019's table, register their kinds by the same rule.
 None of the storage kinds above takes an advisory-lock lease: their exclusion is the job key, and
@@ -6209,7 +6202,7 @@ Priority: **MVP** · Covers: HA-002, HA-006, HA-007
 
 Mutual exclusion whose failure would corrupt data stays in PostgreSQL (INV-3): named leases, the
 singleton work of [ha-and-helm.md](ha-and-helm.md) R-HA-006, the migration lock and the
-transaction-scoped configuration locks. Since 2026-10-28 there is no per-replica coordination
+transaction-scoped configuration locks. There is no per-replica coordination
 session and no `LISTEN` (Q-ARCH-15), and only replicas that run singleton work hold session
 connections (Q-ARCH-14).
 
@@ -6242,7 +6235,7 @@ connections (Q-ARCH-14).
 | classid | Category | objid | Holder |
 |---|---|---|---|
 | 1 | `lease` | registered lease number (`scheduler` = 1) | a lease-pool connection of a `worker` replica; session lock with fencing ([ha-and-helm.md](ha-and-helm.md) R-HA-006) |
-| 2 | `fetch` (retired) | — | Not used since 2026-10-28: the fetch lock lives in Valkey (R-ARCH-033, Q-ARCH-6). The number stays reserved and is never reused. |
+| 2 | `fetch` (retired) | — | Not used: the fetch lock lives in Valkey (R-ARCH-033, Q-ARCH-6). The number stays reserved and is never reused. |
 | 3 | `migration` | 0 | Session locks on the session host: `quader migrate`, exclusive (R-ARCH-026, [ha-and-helm.md](ha-and-helm.md) R-HA-019); the database phase of `quader backup create`, shared `pg_advisory_lock_shared(3, 0)` on the snapshot connection ([backup-and-restore.md](backup-and-restore.md) R-BAK-005); `quader backup restore`, exclusive, until it finishes (R-BAK-021) |
 | 4 | `config` | registered object type (virtual membership = 1, configuration documents = 2, project creation = 3, Bastion registration creation = 4, automatic name claims of virtual members = 5) | `pg_advisory_xact_lock` inside configuration transactions; 1 serves the saves of virtual repositories, and every configuration change whose shadowing check compares the routing ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048): an update of a listed member, a write of claims that removes or narrows one, a switch-on, a delete of a repository with claims; the pre-commit step of a first publish shares 5 (`pg_advisory_xact_lock_shared`, [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-624); works through a transaction-mode pooler |
 | 5 | `repository` | the repository's id (`repositories.id`, bounded to the `int4` range by its identity) | Transaction-scoped, taken in ascending id order in one call (`cluster.LockRepositories`): the pre-commit step of a first publish shares the locks of its repository and of every virtual repository above it, and takes those of the virtual repositories above it exclusively when it writes an auto claim into a member; a save of a virtual repository and the replay of one take the virtual repository's own, those above it and those of the members it adds exclusively, and a delete takes those of the saves it stands for (R-REPO-013) ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-624); works through a transaction-mode pooler |
@@ -6318,7 +6311,7 @@ Acceptance criteria:
 Priority: **MVP** · Covers: HA-006, RMT-026
 
 Each owning page decides what it caches. This page provides the mechanism every cache uses, and
-the rules for it. Since 2026-10-28 Quader issues no `LISTEN` and no `NOTIFY` (Q-ARCH-15). A change
+the rules for it. Quader issues no `LISTEN` and no `NOTIFY` (Q-ARCH-15). A change
 reaches the other replicas through a change log in PostgreSQL, which carries correctness, and
 through Valkey, which carries speed.
 
@@ -6563,7 +6556,7 @@ The owning page may move one of its areas to the other class. Until it does, thi
 | `ci_issuer_keys`, `ci_mappings` | [ci-federation.md](ci-federation.md) | change | Key-set reload, written only when a stored key set changes (R-CI-003). Issuer and mapping reload, written by every issuer, mapping and delegation write (R-CI-002, R-CI-009). A mapping disable revokes. The exchange does not depend on the timing of either: it re-reads the key row on an unknown `kid` (throttled per replica), and it re-reads the issuer row and checks its `version` and `mappings_version` (R-CI-007). |
 | `vuln_data` | [vulnerability-scanning.md](vulnerability-scanning.md) | change | From M4b: the state of the advisory data per source and ecosystem (complete, stale, data epoch), written once per sync run that changed records. It invalidates the caches `vuln_source_state` (`SafetyTTL` 60 s) and `vuln_nuget_page`, whose key carries the `vuln_data`, `claims` and `repo_config` epochs (R-VULN-018, R-VULN-027). |
 
-The channel `quader_proxy_fetch` of the earlier design no longer exists: fill completion uses the
+Fill completion uses the
 flight channel of R-ARCH-033.
 
 ```yaml
@@ -7000,9 +6993,9 @@ inside the process.
   ```
 
   `~quader:*` covers the mark; a rule for another `valkey.key_prefix` names `~quader:installation:v1` as well. A Bastion's user
-  reads the mark only: `%R~quader:installation:v1` beside `~quader-bastion:*`. *Amended on 2026-11-28 (R-BAS-136,
-  [Q-BAS-537](bastion.md#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more)):* the client sends no `SELECT`; every
-  Quader process uses database 0, where the mark is.
+  reads the mark only: `%R~quader:installation:v1` beside `~quader-bastion:*`. The client sends no `SELECT`; every
+  Quader process uses database 0, where the mark is (R-BAS-136,
+  [Q-BAS-537](bastion.md#q-bas-537--no-quader-configuration-names-a-valkey-database-any-more)).
 
 - **Metrics.** Those of R-HA-057 (`quader_valkey_available`, `quader_valkey_circuit_open`,
   `quader_valkey_primary_changes_total`, `quader_valkey_errors_total{kind}`), plus
@@ -7363,7 +7356,7 @@ keeps the last good material in service:
   within the bound of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-035 and R-ARCH-022.
 
 Acceptance criteria:
-- Rotating the listener certificate under a constant k6 load (E0.15) produces no failed request, the new
+- Rotating the listener certificate under a constant k6 load produces no failed request, the new
   certificate is served within `server.tls.reload_interval` + 1 s, and the process start time does not change.
 - A new pair whose key does not match its certificate keeps the old pair in service, increments
   `quader_tls_reload_errors_total`, and logs an error; the next valid pair is served.
@@ -7526,7 +7519,7 @@ the assistant's model endpoint (`agent_settings.api_key`, [agent.md](agent.md) R
 
   It never reports key material, fingerprints, ciphertext or plaintext. The implementation is `KeyRing.BuildReport`
   ([report.go](../../internal/secrets/report.go)), which also decides whether the rings are compatible (below). The command
-  (built on 2026-11-23, [admin_secrets.go](../../cmd/quader/admin_secrets.go)) reads it with the key ring of the pod it runs in and
+  ([admin_secrets.go](../../cmd/quader/admin_secrets.go)) reads it with the key ring of the pod it runs in and
   prints the active key, a line per key ID (`KEY ID`, `ACTIVE`, `IN THIS RING`, `SEALED VALUES`, `CANARY` with `ok`, `failed` or
   `absent`, `JOURNAL ENTRIES UNTIL` with a time or `none`), a line per live replica (`REPLICA`, `ROLE`, `ACTIVE KEY`, `KEY IDS`) and `rings compatible yes|no`; `--json` prints the
   report as one document (`activeKeyId`, `keys`, `replicas`, `ringsCompatible`). It changes nothing.
@@ -8028,8 +8021,7 @@ major, and a breaking change in 0.x is announced in the release notes with its m
 
 `helm rollback` from N to N-1 works by design (R-ARCH-026). Rolling back further is not supported.
 
-**Evolution of the format contract after the freeze.** The contract froze at `ContractVersion` 1 at the end of M3 (E3.3,
-[ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), as the smaller one: what no caller in
+**Evolution of the format contract after the freeze.** The contract froze at `ContractVersion` 1 at the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), as the smaller one: what no caller in
 the core could use is not in it (Q-ARCH-256). From the freeze on:
 - *Every change is written down.* An addition is a decision block (`Q-`) of the specification or an ADR; a breaking change is an
   ADR. `TestR_ARCH_025_TheFrozenContractChangesOnlyWithItsSurfaceFile` holds the exported surface
@@ -8669,7 +8661,7 @@ Acceptance criteria:
     metadata verbatim.
   - The core sets the headers in a wrapper the handler cannot bypass, and the conformance kit tests
     them.
-  - From P1, an optional content origin (R-ARCH-029) moves browser-facing content off the UI's
+  - An optional content origin (R-ARCH-029, not built) would move browser-facing content off the UI's
     origin. The residual risk is H-3.
 - **Signed content URLs (P1).** A signed content URL is a read capability for one path, bound to
   one session and valid for `server.content_url_ttl`. It is checked against the session and the
@@ -8759,7 +8751,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged. Quader no longer uses `LISTEN` (Q-ARCH-15), so `WaitForNotification` drops out of the rationale; pgx's exec modes now also let the `main` class run through a transaction-mode pooler (Q-ARCH-14).
+Quader uses no `LISTEN` (Q-ARCH-15); pgx's exec modes also let the `main` class run through a transaction-mode pooler (Q-ARCH-14).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8892,7 +8884,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged. A Valkey-based queue was added as option (c) and rejected. Only the `worker` role claims jobs, wake-ups come from Valkey with polling as the bound, and the release of running jobs on shutdown is spelled out.
+Only the `worker` role claims jobs; wake-ups come from Valkey with polling as the bound.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8930,7 +8922,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice changed from (a), the PostgreSQL session advisory lock on a lock pool, to (d), a lock in Valkey with a TTL that the holder extends. No PostgreSQL connection is held during a fetch any more, and the lock pool is gone.
+The choice is (d), a lock in Valkey with a TTL that the holder extends, with the owner's Valkey constraint of 2026-10-28. No PostgreSQL connection is held during a fetch.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8977,7 +8969,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the fetch lock moved to Valkey (Q-ARCH-6), so its key is now the full SHA-256 of the flight key in a Valkey key (option (c)). Option (a), the two-key form with a registered category, stays the rule for every remaining PostgreSQL advisory lock, and the category `fetch` is retired.
+The fetch lock lies in Valkey (Q-ARCH-6), so its key is the full SHA-256 of the flight key in a Valkey key (option (c)). Option (a), the two-key form with a registered category, is the rule for every PostgreSQL advisory lock, and the category `fetch` is retired.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9011,7 +9003,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice changed from (a), a post-commit coalescer that sends `NOTIFY`, to (d), the same coalescer publishing to Valkey. Quader sends no `NOTIFY` at all now; administrative changes moved to the change log of Q-ARCH-15.
+The choice is (d), the coalescer publishing to Valkey, with the owner's Valkey constraint of 2026-10-28. Quader sends no `NOTIFY`; administrative changes go through the change log of Q-ARCH-15.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9056,7 +9048,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, backup and storage-class constraints: the choice is unchanged and gains weight, because requests now reach replicas at random and no signal is guaranteed. R-ARCH-015's acceptance criteria run with Valkey stopped instead of with the coalescer disabled.
+Requests reach replicas at random and no signal is guaranteed. R-ARCH-015's acceptance criteria run with Valkey stopped.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -9085,7 +9077,7 @@ Revisited on 2026-10-28 after the owner added the Valkey, horizontal-scale, back
   - places the check in the core's merged-metadata cache;
   - records every eligible local member, with 0 for a member without the package;
   - has acceptance criteria for npm, NuGet, the `formattest` fake format and a first local publish
-    of a name a remote member serves, run without any cross-replica signal (since 2026-10-28: with
+    of a name a remote member serves, run without any cross-replica signal (with
     Valkey stopped).
 - R-ARCH-009 places `rev_seq` on [storage.md](storage.md)'s `packages` row, and `RevSeqs` documents
   the 0 for an absent package.
@@ -10284,7 +10276,7 @@ agent would revisit this if a limiter guards a resource shared across pools.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the download of E1.13 through the edge fails in about half of the runs when the serving pod is replaced. The replica
+Context: the acceptance download through the edge fails in about half of the runs when the serving pod is replaced. The replica
 logs a complete `200` and exits 0.2 to 0.5 s later; the client has 396 to 399 MiB and waits about 80 s for the rest. At the
 moment the handler returned, the replica's send queue held 2.8 MiB (measured through the shutdown log of the fix:
 2902082 unacknowledged bytes) which the edge, relaying at 6 MB/s, had not taken. `net/http` closes the connection when the
@@ -10305,12 +10297,12 @@ download cut at the shutdown deadline is noticed by its client only after the ed
 (`planShutdown`), inside the margin that is already reserved. Revisit if a platform without `SIOCOUTQ` runs the pods, or if a
 reader that is slower than the margin allows must be served to the end (then the shutdown timeout, not this wait, is the knob).
 
-**Refined (2026-12-01): the hold ends when nothing moves.** In the owner's installation both `api` pods stopped 118 s after the
-signal without load: the hold waited 113 s for two idle kept connections of the Bastion, 24 bytes each, and reset them at the
+**The hold ends when nothing moves.** Measured on an installation (2026-12-01): both `api` pods stopped 118 s after the
+signal without load, because the hold waited 113 s for two idle kept connections of the Bastion, 24 bytes each, and reset them at the
 bound. The Bastion's client and the listener both offer HTTP/2, which the log does not record. Reproduced on Linux loopback with an
 idle HTTP/2 connection: the shutdown's `GOAWAY` makes the client close first, the server's TLS `close_notify`
 (24 bytes) reaches a closed socket, the peer answers with a reset, and `SIOCOUTQ` keeps counting the 24 bytes on the reset socket
-(state `TCP_CLOSE`). The hold now ends by one of four rules, each counted in its log line:
+(state `TCP_CLOSE`). The hold ends by one of four rules, each counted in its log line:
 
 | Case | What the queue does | End |
 |---|---|---|
@@ -10323,7 +10315,7 @@ idle HTTP/2 connection: the shutdown's `GOAWAY` makes the client close first, th
 round trip; a living reader shrinks the queue every time it reads. A reader that pauses longer than that during the shutdown loses
 its tail and hears of it by the reset. Revisit if such pauses must be served.
 
-**Applied in the spec:** R-ARCH-024 steps 2 and 5; [../developer/e2e.md](../developer/e2e.md#findings-of-the-suite) finding 5.
+**Applied in the spec:** R-ARCH-024 steps 2 and 5; [../developer/e2e.md](../developer/e2e.md).
 Code: `flushLingering` and `lingerStall` in `internal/httpserver/linger.go`, `readQueue` in `linger_linux.go`. Tests: `TestLingerHoldEnds`,
 `TestLingerShutdown`, `TestDrainingConnectionClose`.
 
@@ -10355,7 +10347,7 @@ agent would revisit this if a fact needs the request types of the contract (then
 process-wide registry becomes necessary (then the nil default is the first thing to remove).
 
 **Applied in the spec:** R-ARCH-002 (the leaf list, the component table and the diagram) and R-ARCH-003 (the tree); Q-ARCH-28 loses
-its stale remark. The contract sketch of R-ARCH-008 to R-ARCH-010 follows when the contract is written (WP2.1).
+its stale remark. The contract sketch of R-ARCH-008 to R-ARCH-010 follows when the contract is written.
 
 ### Q-ARCH-189 · Shared value types are declared once in a leaf and named by alias, never mirrored
 
@@ -10374,7 +10366,7 @@ Context: besides the format facts, the token scope existed three times (`token.S
 **Choice:** (a). The scope leaf holds `Scope`, `Grant`, `Patterns`, `Options`, `Default`, `Parse`, `ParseStored`, `Marshal` and
 `Within`; `caller.Credential.Scope` is a `*scope.Scope` and its separate `Endpoints` field is gone (the binding is
 `Scope.Endpoints`). The names `Action`, `Path` and a narrow authorization `Target` reach a format as aliases in the contract in
-the same way when the contract is written (WP2.1). The token package keeps `Scope`, `ScopeGrant`, `Patterns`, `ScopeOptions`,
+the same way when the contract is written. The token package keeps `Scope`, `ScopeGrant`, `Patterns`, `ScopeOptions`,
 `DefaultScope`, `ParseScope` and `ParseStoredScope` as aliases and one-line forwards, so the identity area compiles unchanged
 while it is being changed; the file is deleted when no caller spells them.
 
@@ -10560,7 +10552,7 @@ Failure of the enumeration itself: the last good address is kept (a lister that 
 
 **Rationale:** The connection pool of a client outlives single requests, but a client is rebuilt whenever the remote's settings change, so a goroutine per client needs a close path that the factory does not have. The cost of (b) is bounded by the 60 s interval. Revisit if replicas show dial latency spikes at the interval, or if a lister can block for long: then (a) with an explicit `Close` on the cached client.
 
-**Applied in the spec:** R-REPO-024 `sourceNetwork` bullets name the lazy re-enumeration and the failing-lister rule; the engine (WP2.2-B) counts `quader_remote_source_network_unavailable_total` and rate-limits the log line where it sees `outbound.ErrSourceNetworkUnavailable`.
+**Applied in the spec:** R-REPO-024 `sourceNetwork` bullets name the lazy re-enumeration and the failing-lister rule; the engine counts `quader_remote_source_network_unavailable_total` and rate-limits the log line where it sees `outbound.ErrSourceNetworkUnavailable`.
 
 ### Q-ARCH-199 · Where the credential decision of each hop is made
 
@@ -10798,7 +10790,7 @@ so a role that cannot satisfy its steps never starts. Each step checks its input
 (`files: no authorizer`). A part that is only unreachable stays a retry (steps 3 to 7 of R-ARCH-024); a part the wiring does not provide
 is refused. Q-ARCH-230 applies it to the four places that kept a convention.
 
-**Rationale:** the replica that serves `503` on `/files/` is today's failure mode (the plan of WP2.0-4 names it), and the same shape would
+**Rationale:** the replica that serves `503` on `/files/` is today's failure mode, and the same shape would
 hide a missing data-port binding of a format. The development agent would revisit this if a role needs a part to be optional on purpose;
 that part then becomes an area of its own that the role enables or not, not a nil check inside a step.
 
@@ -10884,12 +10876,12 @@ transaction, which no ETag scheme wants.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-ARCH-025 says the version changes when a method changes meaning. E3.3 names 1 as the frozen version of the contract at the end of M3.
+Context: R-ARCH-025 says the version changes when a method changes meaning. 1 is the frozen version of the contract at the end of M3.
 Until then the contract changes with every format that lands, and at most two formats exist.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Stay at 1, every change touches all formats in its change (chosen) | A format declares the literal; `Register` panics on a mismatch | The frozen version is 1, as E3.3 says; the mismatch check still works for a stale build of a format | A format outside the tree would not notice a change; there is none |
+| (a) Stay at 1, every change touches all formats in its change (chosen) | A format declares the literal; `Register` panics on a mismatch | The frozen version is 1; the mismatch check still works for a stale build of a format | A format outside the tree would not notice a change; there is none |
 | (b) Bump per change | 1, 2, 3 before the freeze | Each change is visible | The freeze would not be 1 |
 
 **Choice:** (a).
@@ -11012,7 +11004,7 @@ any code change. The development agent would revisit the pin when a row fails on
 Q-NPM-45 already states, and the one-version rule is re-decided on the page that owns the row.
 
 **Applied in the spec:** [npm.md](formats/npm.md) (Q-NPM-45 names the pin and its verification); `web/.nvmrc` and `tools/versions.env`
-hold the pins; [docs/developer/e2e.md](../developer/e2e.md) and [perf/README.md](../../perf/README.md) name the version. Node.js 26 links `libatomic.so.1`, which Node.js 24 did not; the CI jobs that set up the pinned Node.js on the self-hosted runners install `libatomic1` first, until the runner image ships it. Release Tooling and Semantic Release read the pin as well; until 2026-11-02 they asked for `lts/*`, which failed with exit 127 once the LTS line became 26.
+hold the pins; [docs/developer/e2e.md](../developer/e2e.md) and [perf/README.md](../../perf/README.md) name the version. Node.js 26 links `libatomic.so.1`; the CI jobs that set up the pinned Node.js on the self-hosted runners install `libatomic1` first, until the runner image ships it. Release Tooling and Semantic Release read the pin as well.
 
 ### Q-ARCH-219 · Which PostgreSQL version does the integration tier and the dev profile run?
 
@@ -11073,9 +11065,9 @@ that run the nightly job have no CPU limit (dedicated performance runners): then
 
 **Applied in the spec:** the P-13 and P-14 rows of R-ARCH-027; [docs/developer/coordination.md](../developer/coordination.md) ("Bounds P-13
 and P-14"); [docs/developer/releasing.md](../developer/releasing.md) ("Performance (nightly)"); [docs/developer/build-and-test.md](../developer/build-and-test.md).
-Applied on 2026-10-31 to the same bounds on kind: E0.6 (`TestE06Lease` in [e06_lease_test.go](../../test/e2e/e06_lease_test.go)) asserts delivery and the
+Applied to the same bounds on kind: the lease test (`TestE06Lease` in [e06_lease_test.go](../../test/e2e/e06_lease_test.go)) asserts delivery and the
 p50 bounds per change and the p99 bounds with `QUADER_PERF_GATE=1`, after a run on throttled runner pods measured P-14 p99 = 1395 ms with n = 24.
-Applied on 2026-10-31 to two targets of the per-change integration tier that the runners missed by a few percent (Actions run 41218966825):
+Applied to two targets of the per-change integration tier that the runners missed by a few percent (Actions run 41218966825):
 R-NPM-010's 10 ms for a cached document of 1,000 versions (measured 14 ms; per change a hit must stay below half a miss) and R-API-014's 1.5 s
 for a concurrent duplicate (measured up to 1.59 s; per change at most 2.5 s, while the first request holds its row until the test ends). Both
 targets are enforced with `QUADER_PERF_GATE=1` by `make test-performance`, which runs them nightly.
@@ -11156,7 +11148,7 @@ Context: `TestChangePropagation` with Valkey kept a p50 bound of 20 ms per chang
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: The criterion of R-ARCH-034 is "1,000 requests sent within 2 s are admitted at most 300 times" for a limiter of rate 50 and burst 200. `TestClusterWideRateLimit` sends the burst from the process that also runs the three replicas and failed whenever the burst took longer than 2 s (finding H-823: 1.8 s on a loaded runner against 0.1 s elsewhere in the same test), a bound that measures the host and not the limiter. The 300 is the burst plus the rate times the 2 s; the limiter admits no more than burst + rate × t over any burst that takes t, with Valkey (the sliding window admits `burst` per window of `burst ÷ rate` and frees at most `rate × t` as it slides by `t`) and in the fallback (n buckets of `burst ÷ n`, each filling at `rate ÷ n`).
+Context: The criterion of R-ARCH-034 is "1,000 requests sent within 2 s are admitted at most 300 times" for a limiter of rate 50 and burst 200. `TestClusterWideRateLimit` sends the burst from the process that also runs the three replicas and failed whenever the burst took longer than 2 s (1.8 s on a loaded runner against 0.1 s elsewhere in the same test), a bound that measures the host and not the limiter. The 300 is the burst plus the rate times the 2 s; the limiter admits no more than burst + rate × t over any burst that takes t, with Valkey (the sliding window admits `burst` per window of `burst ÷ rate` and frees at most `rate × t` as it slides by `t`) and in the fallback (n buckets of `burst ÷ n`, each filling at `rate ÷ n`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11168,13 +11160,13 @@ Context: The criterion of R-ARCH-034 is "1,000 requests sent within 2 s are admi
 
 **Rationale:** The subject of the test is what the limiter admits for the time it was asked; how fast one process sends 1,000 requests is not. The development agent would revisit the choice if the budget were seen to pass a limiter that admits more than the criterion's 300 within 2 s, which a burst of up to 2 s still shows at once.
 
-**Applied in the spec:** none (R-ARCH-034 is unchanged); [ha-and-helm.md](ha-and-helm.md) Q-HA-285 points here; H-823 is closed. Test: `TestClusterWideRateLimit`.
+**Applied in the spec:** none (R-ARCH-034 is unchanged); [ha-and-helm.md](ha-and-helm.md) Q-HA-285 points here. Test: `TestClusterWideRateLimit`.
 
 ### Q-ARCH-497 · A closed connection that holds its pool is named and logged, and a close that reaches its deadline logs the goroutines
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Refines [Q-ARCH-461](#q-arch-461--the-goroutine-dump-of-an-overrun-names-every-stack-and-the-log-carries-the-pool-counts).
 
-Context: H-822 (the control connection of a replica stayed unusable for 10 s and longer in the integration runs; closed by [Q-ARCH-498](#q-arch-498--a-connection-the-pool-gives-up-on-gives-its-place-back-at-once-its-cancel-request-goes-out-on-its-own)). Verified in the driver (pgx 5.11, puddle 2.2.3): a connection whose statement is cut by its context is closed, and on its release pgxpool destroys it; the destructor waits up to 15 s for the driver's cleanup (a cancel request over a new connection, the terminate message, reading until the server closes), and the pool counts the connection as acquired and keeps its place until then. The release has already removed the borrower, so the close error of Test and Release 43316531262 (`TestR_NPM_010`, 2026-11-12) read "control pool (1 connection held) by a connection under construction" for what can as well be such a cleanup, and the goroutine dump of Q-ARCH-461 was not written: the pools returned at the close deadline with an error and the close phase did not overrun. The dumps of the overruns of 2026-11-10 (run 42831867192, job 129884351119) show cleanups waiting in the cancel request's TCP connect to the database port and in the read for the server's close. Reproduced on the integration stack: a statement on the control connection cut while PostgreSQL is paused leaves the control pool handing out nothing for the 2 s an `Acquire` waited and for the 3 s the cleanup took.
+Context: the control connection of a replica stayed unusable for 10 s and longer in the integration runs (answered by [Q-ARCH-498](#q-arch-498--a-connection-the-pool-gives-up-on-gives-its-place-back-at-once-its-cancel-request-goes-out-on-its-own)). Verified in the driver (pgx 5.11, puddle 2.2.3): a connection whose statement is cut by its context is closed, and on its release pgxpool destroys it; the destructor waits up to 15 s for the driver's cleanup (a cancel request over a new connection, the terminate message, reading until the server closes), and the pool counts the connection as acquired and keeps its place until then. The release has already removed the borrower, so the close error of Test and Release 43316531262 (`TestR_NPM_010`, 2026-11-12) read "control pool (1 connection held) by a connection under construction" for what can as well be such a cleanup, and the goroutine dump of Q-ARCH-461 was not written: the pools returned at the close deadline with an error and the close phase did not overrun. The dumps of the overruns of 2026-11-10 (run 42831867192, job 129884351119) show cleanups waiting in the cancel request's TCP connect to the database port and in the read for the server's close. Reproduced on the integration stack: a statement on the control connection cut while PostgreSQL is paused leaves the control pool handing out nothing for the 2 s an `Acquire` waited and for the 3 s the cleanup took.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11186,13 +11178,13 @@ Context: H-822 (the control connection of a replica stayed unusable for 10 s and
 
 **Rationale:** The evidence names the mechanism that holds the pool (the cleanup of a closed connection) but not why the cleanup waited seconds on the runners: a TCP connect to the database port that does not complete is outside the product. A change of the driver's cancel path before that is known would be a guess. The development agent would revisit the choice when a logged cleanup names the step that waits: (b) if the server is reachable and the close is what waits, a look at the runners' network path if the connect is.
 
-**Applied in the spec:** none (R-HA-011 and R-ARCH-024 are unchanged); H-822 is updated. [docs/developer/database.md](../developer/database.md). Tests: `TestR_HA_011_AClosedConnectionIsNamedUntilItsCleanupEnds`, `TestR_HA_011_TheCloseErrorNamesTheBorrowers`.
+**Applied in the spec:** none (R-HA-011 and R-ARCH-024 are unchanged). [docs/developer/database.md](../developer/database.md). Tests: `TestR_HA_011_AClosedConnectionIsNamedUntilItsCleanupEnds`, `TestR_HA_011_TheCloseErrorNamesTheBorrowers`.
 
 ### Q-ARCH-498 · A connection the pool gives up on gives its place back at once; its cancel request goes out on its own
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Follows [Q-ARCH-497](#q-arch-497--a-closed-connection-that-holds-its-pool-is-named-and-logged-and-a-close-that-reaches-its-deadline-logs-the-goroutines).
 
-Context: H-822. Verified in the driver (pgx 5.11, puddle 2.2.3): a connection whose statement is cut by its context is closed, and its cleanup runs in the background, a cancel request on a new connection, the terminate message, and a read until the server closes, each bounded by 15 s; pgxpool's destructor waits for it, and the pool keeps the connection's place, counted as acquired, until then. The control connection is one connection on purpose (R-ARCH-019: a reservation inside `database.pool.max_conns` that request traffic cannot take; behind a transaction-mode pooler a control endpoint with a server pool of its own, [Q-HA-20](ha-and-helm.md#q-ha-20--control-connection-behind-a-transaction-mode-pooler)), so its pool hands out nothing for that time: the change-log poll, the heartbeat and the `database` and `schema` checks all wait. The first dump of a recurrence (Test and Release 44213944004, `TestR_VULN_004`, 2026-11-18) shows the cleanup in the read for the server's close, 8 s after the cut, against a healthy database, with the `database` check queued for the one place. Reproduced: with a proxy in front of PostgreSQL that stops forwarding, a cut control statement held the place for the whole stall.
+Context: verified in the driver (pgx 5.11, puddle 2.2.3): a connection whose statement is cut by its context is closed, and its cleanup runs in the background, a cancel request on a new connection, the terminate message, and a read until the server closes, each bounded by 15 s; pgxpool's destructor waits for it, and the pool keeps the connection's place, counted as acquired, until then. The control connection is one connection on purpose (R-ARCH-019: a reservation inside `database.pool.max_conns` that request traffic cannot take; behind a transaction-mode pooler a control endpoint with a server pool of its own, [Q-HA-20](ha-and-helm.md#q-ha-20--control-connection-behind-a-transaction-mode-pooler)), so its pool hands out nothing for that time: the change-log poll, the heartbeat and the `database` and `schema` checks all wait. The first dump of a recurrence (Test and Release 44213944004, `TestR_VULN_004`, 2026-11-18) shows the cleanup in the read for the server's close, 8 s after the cut, against a healthy database, with the `database` check queued for the one place. Reproduced: with a proxy in front of PostgreSQL that stops forwarding, a cut control statement held the place for the whole stall.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11211,7 +11203,7 @@ Context: H-822. Verified in the driver (pgx 5.11, puddle 2.2.3): a connection wh
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: `CloseContext` waited until every pool had closed, and a pool does not close before its discarded connections are cleaned up and its connections under construction are opened or failed (a construction for `min_conns` runs to `database.connect_timeout`, which the close does not cancel). In the recurrences of H-822 the stop took its whole budget (9.2 s in the integration setting) and ended in an error for a connection nobody held.
+Context: `CloseContext` waited until every pool had closed, and a pool does not close before its discarded connections are cleaned up and its connections under construction are opened or failed (a construction for `min_conns` runs to `database.connect_timeout`, which the close does not cancel). In the runs that showed it the stop took its whole budget (9.2 s in the integration setting) and ended in an error for a connection nobody held.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11324,7 +11316,7 @@ it."). A format this replica does not know takes nothing.
 
 **Rationale:** a format with a protocol of its own builds its documents from what that protocol receives; a raw file or folder
 beside them is content no document lists, or a path that blocks the protocol's next write. Deciding it before the body costs
-nothing and closes both. Revisited with R-NPM-036 on 2026-12-10 ([formats/npm.md](formats/npm.md) Q-NPM-96): the fact is the
+nothing and closes both. With R-NPM-036 ([formats/npm.md](formats/npm.md) Q-NPM-96) the fact is the
 optional interface `formats.RawDeployer` (ADR-337), not a descriptor fact. The files handler hands a PUT into a repository of such a
 format to the dispatcher before the files service is asked, so the rule above holds for every other format and, for npm, on the UI's
 content route alone.
@@ -11365,7 +11357,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: R-AUTHZ-015 wants writes evaluated again at commit, on the index the committing replica holds then. `/files/` does it
 (Q-ARCH-208); npm's publish decided its write on the index the request began with, before a body of up to `npm.publish.max_tarball_size`
-arrived, and its ownership check in the commit transaction used the same index (H-104).
+arrived, and its ownership check in the commit transaction used the same index.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11560,7 +11552,7 @@ Context: the owner requires a guide for every registry variant (api-and-ui.md Q-
 
 **Choice:** (a). `ContractVersion` stays 1 (Q-ARCH-213): the change is applied to every format in the same change: generic and the kit's test format inherit or implement it, npm ships its guide, and the test format has the named defects of Q-ARCH-236. `GuideData` embeds `SetupData`, so a guide reaches the same addresses as a template and nothing more; `formats.ExecuteGuide` is the one parser the API and the kit use.
 
-**Rationale:** A guide that a format must ship is a contract fact, and only the contract lets the kit fail a format that has clients and no guide. The development agent revisits this at the freeze (E3.3): if WP3.0j moves dormant methods to optional interfaces, `Guide` stays in the frozen set, because every format with clients must have it.
+**Rationale:** A guide that a format must ship is a contract fact, and only the contract lets the kit fail a format that has clients and no guide. The development agent revisits this at the freeze: if it moves dormant methods to optional interfaces, `Guide` stays in the frozen set, because every format with clients must have it.
 
 **Applied in the spec:** R-ARCH-008 (the method and the types), R-ARCH-010 (check 8); [api-and-ui.md](api-and-ui.md) R-UI-049, R-API-053. Code: `internal/formats/guide.go`, `internal/formats/npm/guide.go` with `guide/*.md`.
 
@@ -11599,7 +11591,7 @@ Context: the leg `npm-ha` offered P-8's 1,000 requests/s of a 50 KiB tarball to 
 
 **Rationale:** The defect is that the admitted concurrency followed the replica's speed instead of its memory. The slots make the bound a function of the memory limit and the configured buffers, so it holds however slow the replica is, and the gate covers what the slots cannot see. The development agent revisits this when a request kind other than downloads becomes common enough to need slots of its own, or when the 128 KiB overhead stops matching a measurement of a held download.
 
-**Applied in the spec:** R-ARCH-005 (step 4, the memory guard, an acceptance criterion), the load-protection row of R-ARCH-032, OPS-064 in Deferred, H-322 to H-324; [ha-and-helm.md](ha-and-helm.md) R-HA-036, R-HA-029 (Q-HA-70); [operations-and-observability.md](operations-and-observability.md) R-OPS-008. Code: `internal/httpserver/memory.go`, `internal/app/memory.go`.
+**Applied in the spec:** R-ARCH-005 (step 4, the memory guard, an acceptance criterion), the load-protection row of R-ARCH-032, OPS-064 in Deferred, H-322; [ha-and-helm.md](ha-and-helm.md) R-HA-036, R-HA-029 (Q-HA-70); [operations-and-observability.md](operations-and-observability.md) R-OPS-008. Code: `internal/httpserver/memory.go`, `internal/app/memory.go`.
 
 ### Q-ARCH-241 · A download holds one buffer of its own size, and the object store sends no more than one window ahead
 
@@ -11661,7 +11653,7 @@ count is a promise and not an estimate. A start with budgets above 80 % of `L` a
 refuses a pod that would have fewer than 64 slots. The reading cache is a fifth budget since [Q-ARCH-72520](#q-arch-72520--the-readings-have-a-budget-of-their-own-of-128-mib). The development agent revisits this if a cache without a byte budget is added (it would
 need one) or if measurements show a cache's overhead well above its budget.
 
-The caches without a setting are counted since 2026-12-31, 288 MiB together. The replica reads every budget from its cache registry once
+The caches without a setting are counted too, 288 MiB together. The replica reads every budget from its cache registry once
 its parts have registered their caches (`checkCacheBudgets`), the chart has the 288 MiB as one number, and a test compares the two:
 
 | Cache | Bound |
@@ -11752,9 +11744,9 @@ Context: `formats.Request.Via` (the virtual repository the client addressed) was
 | (b) Keep `Via` exported, document it | Comment only | No change | The field freezes with the contract; any format can set it and so lend a request the standing of a virtual repository it does not belong to |
 | (c) Carry the key in the context | `context.WithValue` | No field | An invisible input to a security decision |
 
-**Choice:** (a). `Member` checks membership against `rq.Repo.Members()`, so a request derived once more (a member of a member, R-REPO-018, not built) keeps the first key because `Addressed()` is read from the request it derives from. `WriteTarget` clears the key: a write-intent read (`GET {name}?write=true`, R-NPM-029) is decided on the deployment target itself, so the scope must name the target and the lift of Q-AUTHZ-163, which is for reads through a virtual repository only, does not apply. `virtual.RemoteCall.Via` is renamed `Addressed`, so the concept has one name (`Request.Addressed`, `RemoteCall.Addressed`, `Coordinate.Addressed`).
+**Choice:** (a). `Member` checks membership against `rq.Repo.Members()`, so a request derived once more (a member of a member, R-REPO-018) keeps the first key because `Addressed()` is read from the request it derives from. `WriteTarget` clears the key: a write-intent read (`GET {name}?write=true`, R-NPM-029) is decided on the deployment target itself, so the scope must name the target and the lift of Q-AUTHZ-163, which is for reads through a virtual repository only, does not apply. `virtual.RemoteCall.Via` is renamed `Addressed`, so the concept has one name (`Request.Addressed`, `RemoteCall.Addressed`, `Coordinate.Addressed`).
 
-**Rationale:** a decision about a member must be made on what the client named, and only the host may say what that is. The development agent revisits this when nested virtual repositories are built: `Member` then walks the closure instead of the direct members.
+**Rationale:** a decision about a member must be made on what the client named, and only the host may say what that is.
 
 **Applied in the spec:** R-ARCH-008 (the `Request` block with `Addressed`, `Member`, `WriteTarget`, `CacheView`, `Log`, `HostState`), Q-AUTHZ-165 (amended). Code: `internal/formats/route.go`, `internal/formathost/virtual.go` (`forMember`), `internal/formathost/host.go` (`coordinate`), `internal/formathost/remote.go` (`populateCoordinate`), `internal/formats/npm/handlers_audit.go`, `handlers_virtual.go`, `internal/virtual/types.go` (`RemoteCall.Addressed`). Tests: `TestR_AUTHZ_013_AMemberRequestCarriesTheOutermostAddressedKeyIntoBothCoordinates`, `TestR_AUTHZ_013_TheOutermostAddressedKeyIsKeptOnADerivedRequest`, `TestR_AUTHZ_013_AMemberRequestIsRefusedForARepositoryThatIsNoMember`, `TestR_AUTHZ_013_TheDeployTargetReadCarriesNoAddressedKey` (formathost), `TestR_AUTHZ_013_TheAuditForwarderAsksForTheMemberOnBehalfOfTheAddressedVirtualRepository` (npm).
 
@@ -11790,7 +11782,7 @@ Context: the R-ARCH-008 block lacked `CacheView`, `Log`, `HostState` and `Verify
 
 **Choice:** (a). Neither assertion was a genuine extension point: `TypeExpecter` and `ArtifactGate` are what every remote format answers (npm implements both, others need the defaults), so they are `RemoteAdapter.ExpectsType` and `RemoteAdapter.BeforeArtifact`, and the interfaces are gone. The rule's allow-list holds `internal/formats.Register` only, with its reason, and takes further entries with a comment. (Q-ARCH-256 moved the one assertion into `formats.CapabilitiesOf`, which `Register` calls; the allow-list now holds that function.) The anonymous `interface{ Gate(...) }` assertion on the remote fetcher in `formathost/virtual.go` is an interface of `formathost`, not of the contract; the rule does not cover it.
 
-**Rationale:** the contract freezes at the end of M3 (E3.3); this is the cheapest moment to make the written and the compiled contract one thing. The development agent revisits this when a block needs a construct the parser rejects, then with a golden file.
+**Rationale:** the contract freezes at the end of M3; this is the cheapest moment to make the written and the compiled contract one thing. The development agent revisits this when a block needs a construct the parser rejects, then with a golden file.
 
 **Applied in the spec:** R-ARCH-008 (blocks and the paragraph after them), R-ARCH-010. Code: `internal/formats/contract_spec_test.go`, `internal/archtest/contract.go`, `internal/formats/remote.go`, `internal/formathost/remote.go`, `internal/formats/npm/remote.go`. Tests: `TestContractAssertions`, `TestRealTree`.
 
@@ -11816,7 +11808,7 @@ Context: the exposure rules and the check use "dist-tags", an npm word, as a Go 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: roadmap WP3.0j. Five parts of the contract of M2 have no caller in the core and cannot be implemented as written: `Format.Indexes` with `IndexBuilder`, `RebuildOptions` and `RebuildResult` (no format has a rebuildable index, Q-ARCH-12); `Format.RemoveVersion` and `Format.VersionGroup` with `VersionRef` (retention and caps do not exist); `Format.OnItemsRestored` (the trash can's restore does not exist, so the item store never calls it; only the kit did); `PackageWriter.Enqueue` with `JobSpec` (a job needs a handler, and a format has no way to register one); and `Descriptor.RepositoryIndex` (nothing reads it). The contract freezes at the end of M3 (E3.3).
+Context: Five parts of the contract of M2 have no caller in the core and cannot be implemented as written: `Format.Indexes` with `IndexBuilder`, `RebuildOptions` and `RebuildResult` (no format has a rebuildable index, Q-ARCH-12); `Format.RemoveVersion` and `Format.VersionGroup` with `VersionRef` (retention and caps do not exist); `Format.OnItemsRestored` (the trash can's restore does not exist, so the item store never calls it; only the kit did); `PackageWriter.Enqueue` with `JobSpec` (a job needs a handler, and a format has no way to register one); and `Descriptor.RepositoryIndex` (nothing reads it). The contract freezes at the end of M3.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11832,12 +11824,12 @@ Context: roadmap WP3.0j. Five parts of the contract of M2 have no caller in the 
 
 ### Q-ARCH-257 · A minimal contract: the npm concepts leave the shared types
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Revised on
-2026-11-25** by [Q-API-433](api-and-ui.md#q-api-433--a-format-says-which-of-its-versions-is-a-pre-release-where-it-says-its-order): which
-version is a pre-release is the view adapter's `Prerelease` again, beside the order, and the exposure adapter no longer says it; the
-catalog's `Versioning` takes it from the view adapter (contract version 13, ADR-282).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded
+in part by [Q-API-433](api-and-ui.md#q-api-433--a-format-says-which-of-its-versions-is-a-pre-release-where-it-says-its-order): which
+version is a pre-release is the view adapter's `Prerelease`, beside the order, and the
+catalog's `Versioning` takes it from there (ADR-282).
 
-Context: roadmap WP3.0q. The shared types carry npm's vocabulary: `ExposureView.Tag` (a dist-tag), `SetupData.Scope` and `SetupData.RegistryKey` (an npm scope and the key of an `.npmrc` credential line), `ExposureAdapter.FilterDocument` (called by no core code: npm calls its own), `Strategy.Newest` (returned by no format, resolved as `Merge` by the engine, Q-ARCH-234) and `ViewAdapter.Prerelease` (a second definition of what `catalog.Versioning.Prerelease` already says).
+Context: The shared types carry npm's vocabulary: `ExposureView.Tag` (a dist-tag), `SetupData.Scope` and `SetupData.RegistryKey` (an npm scope and the key of an `.npmrc` credential line), `ExposureAdapter.FilterDocument` (called by no core code: npm calls its own), `Strategy.Newest` (returned by no format, resolved as `Merge` by the engine, Q-ARCH-234) and `ViewAdapter.Prerelease` (a second definition of what `catalog.Versioning.Prerelease` already says).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11855,7 +11847,7 @@ Context: roadmap WP3.0q. The shared types carry npm's vocabulary: `ExposureView.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: roadmap WP3.0d. NuGet's search is a `Volatile` route (a query, passed through, never cached) whose answer carries titles, descriptions and icon URLs that an uploader chose. R-ARCH-007 called a `Volatile` route that returns package-derived bytes a contract violation, so the search could not be written.
+Context: NuGet's search is a `Volatile` route (a query, passed through, never cached) whose answer carries titles, descriptions and icon URLs that an uploader chose. R-ARCH-007 called a `Volatile` route that returns package-derived bytes a contract violation, so the search could not be written.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11873,7 +11865,7 @@ Context: roadmap WP3.0d. NuGet's search is a `Volatile` route (a query, passed t
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: roadmap WP3.0k. Six call sites in npm attach `metadata_changed` with `PackageChanged(repoID, name)` after a change of a package's rows, by hand; a format that forgets one leaves a stale merged document until its entry expires. `PackageWriter.Notify(area, payload)` accepted any area the cluster knew, change areas included. The name of the signal and the payload function existed three times (`cluster`, `formats`, `virtual`).
+Context: Six call sites in npm attach `metadata_changed` with `PackageChanged(repoID, name)` after a change of a package's rows, by hand; a format that forgets one leaves a stale merged document until its entry expires. `PackageWriter.Notify(area, payload)` accepted any area the cluster knew, change areas included. The name of the signal and the payload function existed three times (`cluster`, `formats`, `virtual`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11891,7 +11883,7 @@ Context: roadmap WP3.0k. Six call sites in npm attach `metadata_changed` with `P
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: roadmap WP3.0e. `EnsureLocked`, `DeleteItems` and the read stores take a `RepoRef` that the format builds, so a format can name any repository by id; `rq.Repo` is the whole repository model, including `Members()`, which a search over members would iterate and so skip the per-member read check (R-AUTHZ-009 rule 2, R-NUGET-018).
+Context: `EnsureLocked`, `DeleteItems` and the read stores take a `RepoRef` that the format builds, so a format can name any repository by id; `rq.Repo` is the whole repository model, including `Members()`, which a search over members would iterate and so skip the per-member read check (R-AUTHZ-009 rule 2, R-NUGET-018).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11909,7 +11901,7 @@ Context: roadmap WP3.0e. `EnsureLocked`, `DeleteItems` and the read stores take 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: roadmap WP3.0f, WP3.0i and WP3.0m. (f) The ETag of a rendered document is the format's own: it hashes the inputs it keeps and keeps them in step with `RenditionKey` by hand; the roadmap would derive one weak ETag from the key and a serving function that owns the conditional request, the cache, gzip and the headers. (i) `Bind(host, *config.Config, metrics)` is a duck-typed method on a process-wide format, which hands a format the whole configuration. (m) Digests, entry state, currency, cache status, URL mapping and the fill event are declared in `internal/formats` and mirrored by the engine; a repository's numeric id is parsed in several places. Each is a refactor of what sits behind the contract, not a change of what a format must implement.
+Context: (f) The ETag of a rendered document is the format's own: it hashes the inputs it keeps and keeps them in step with `RenditionKey` by hand; the roadmap would derive one weak ETag from the key and a serving function that owns the conditional request, the cache, gzip and the headers. (i) `Bind(host, *config.Config, metrics)` is a duck-typed method on a process-wide format, which hands a format the whole configuration. (m) Digests, entry state, currency, cache status, URL mapping and the fill event are declared in `internal/formats` and mirrored by the engine; a repository's numeric id is parsed in several places. Each is a refactor of what sits behind the contract, not a change of what a format must implement.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11927,7 +11919,7 @@ Context: roadmap WP3.0f, WP3.0i and WP3.0m. (f) The ETag of a rendered document 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: roadmap WP3.0g (the part after the catalog fact), WP3.0s and WP3.0t. (g) A check of the probe's status and bounded body that the repository service runs on create, on update and on the upstream test, so that a NuGet remote whose service index lacks `PackageBaseAddress/3.0.0` is refused with 422. (s) The populate decision of a fill through a virtual repository is the decision that allowed the write, where the bridge builds an allow itself for the audit event (R-AUTHZ-029). (t) Components keep a default for a missing dependency (`proxy.New` without an invalidation matcher treats every entry as valid) that only tests use, and the files seam reads the Host at request time.
+Context: (g) A check of the probe's status and bounded body that the repository service runs on create, on update and on the upstream test, so that a NuGet remote whose service index lacks `PackageBaseAddress/3.0.0` is refused with 422. (s) The populate decision of a fill through a virtual repository is the decision that allowed the write, where the bridge builds an allow itself for the audit event (R-AUTHZ-029). (t) Components keep a default for a missing dependency (`proxy.New` without an invalidation matcher treats every entry as valid) that only tests use, and the files seam reads the Host at request time.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -11981,7 +11973,7 @@ Context: `Ingestor.Spool` took the declared length from `rq.ContentLength`. A bo
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the dispatcher called `formathost.Prepare(rq)` and `formathost.Finish(rq)` on the concrete package, and the host kept its per-request state (the allowed write decisions, the spool files) in the untyped `Request.HostState` slot of the frozen contract. The dispatcher therefore imported the implementation, and the slot was a field every format could see and must not touch (E3.3).
+Context: the dispatcher called `formathost.Prepare(rq)` and `formathost.Finish(rq)` on the concrete package, and the host kept its per-request state (the allowed write decisions, the spool files) in the untyped `Request.HostState` slot of the frozen contract. The dispatcher therefore imported the implementation, and the slot was a field every format could see and must not touch.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -12031,7 +12023,7 @@ Context: NuGet parses every cached `.nupkg` like an upload and refuses one whose
 
 **Rationale:** the hook is the only way to keep both "no unverified byte" (R-REPO-041) and "a refusal answers 502". Latency is the price: the leader of a `.nupkg` now waits for the transfer like its waiters do. The development agent revisits this when a second format needs the hook for large artifacts where that wait matters, then with an incremental inspection that can refuse early.
 
-**Revisited (Debian, 2026-11-30):** a Debian package file is read by the hook for its own control data, the version its stored copy is
+**Debian:** a Debian package file is read by the hook for its own control data, the version its stored copy is
 held to (R-DEB-036), and may be hundreds of megabytes, so the leader's wait mattered. A hook whose adapter also implements
 `FillStreamer` (`RemoteCaps.FillStreams`) streams as option (c) does: the hook runs before the withheld tail, and its refusal aborts
 the leader's response as a digest mismatch does while every waiter gets the 502. NuGet keeps (a): its identity check is its only one.
@@ -12066,9 +12058,9 @@ Context: `require` refuses an artifact without an announced SHA-256 or stronger 
 |---|---|---|---|
 | (a) A catalog fact `ChecksumRequireUnsupported`; the repository validation answers 422 `not_applicable` at the member (chosen) | One bool in `catalog.Facts`, one condition in `remoteResolver.integrity` | The refusal is at create and update, named by pointer, like the other settings not available yet; zero value keeps npm and the generic format as they are; R-NUGET-029 turns it off by deleting one line | A format fact for one setting |
 | (b) Refuse at the first fetch (the behaviour of today) | None | No change | The error shows when a build runs, not when the repository is configured |
-| (c) A callback of the format that validates the whole remote section | A validation hook with the probe's answer | Room for the probe check (WP3.0g rest) | A hook for one fact; the probe check is a separate decision (Q-NUGET-14) |
+| (c) A callback of the format that validates the whole remote section | A validation hook with the probe's answer | Room for the probe check (the rest of (g)) | A hook for one fact; the probe check is a separate decision (Q-NUGET-14) |
 
-**Choice:** (a). The probe check of WP3.0g (R-NUGET-014's 422 when the service index lacks `PackageBaseAddress/3.0.0`) is not built here and is decided in Q-NUGET-14: the first fetch answers 502 `upstream_error` through `ParseDiscovery`, and the upstream test of R-REPO-024 shows the same.
+**Choice:** (a). The probe check (R-NUGET-014's 422 when the service index lacks `PackageBaseAddress/3.0.0`) is not built here and is decided in Q-NUGET-14: the first fetch answers 502 `upstream_error` through `ParseDiscovery`, and the upstream test of R-REPO-024 shows the same.
 
 **Rationale:** the fact is cheap, local and reversible. The development agent revisits this when R-NUGET-029 supplies digests, then by clearing the fact in the NuGet descriptor.
 
@@ -12092,9 +12084,9 @@ Context: R-ARCH-013 step 6 says that a `Volatile` path passes through without be
 
 **Applied in the spec:** R-ARCH-013 step 6, R-ARCH-032 (the row of the pass-through answers), R-ARCH-005 (the budgets), R-REPO-025 (the bullet after the metadata bytes), R-NUGET-016, R-NUGET-028, R-OPS metrics (`kind`). Code: `internal/proxy/query.go`, `internal/formathost/query.go`, `internal/formats/remote.go`, `internal/config/outbound.go`, `internal/app/memory.go`, `deploy/helm/quader/templates/_validate.tpl`. Tests: `TestR_ARCH_013_Query*` in `test/integration/proxy`, `TestR_ARCH_013_QueryThroughTheHost`.
 
-Amended by [Q-NUGET-94](formats/nuget.md#q-nuget-94--a-forwarded-answer-fetched-under-the-remotes-current-configuration-outlives-both-applications-of-a-change) (2026-11-02): a change of `repo_config` drops the copies of the repository's older configuration versions only (every copy on a deletion; a payload that carries no version is unreadable and flushes the cache), and a fetched answer is stored with `Cache.Set`, without the fill rule's epoch check, because the key carries the configuration version.
+Amended by [Q-NUGET-94](formats/nuget.md#q-nuget-94--a-forwarded-answer-fetched-under-the-remotes-current-configuration-outlives-both-applications-of-a-change): a change of `repo_config` drops the copies of the repository's older configuration versions only (every copy on a deletion; a payload that carries no version is unreadable and flushes the cache), and a fetched answer is stored with `Cache.Set`, without the fill rule's epoch check, because the key carries the configuration version.
 
-Amended by [Q-REPO-498](repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own) (2026-12-03): a query no longer counts toward, resets or probes the repository's circuit, which it only reads; it has a circuit of its own per replica and holds at most a quarter of the repository's slot share.
+Amended by [Q-REPO-498](repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own): a query does not count toward, reset or probe the repository's circuit, which it only reads; it has a circuit of its own per replica and holds at most a quarter of the repository's slot share.
 
 ### Q-ARCH-271 · The fan-out over the members of a virtual repository is three methods of the Resolver
 
@@ -12233,7 +12225,7 @@ all others of both workflows: 8080 and 8086 (`e2e`), 8082 to 8084 (`e2e-npm` and
 | (a) One job `e2e-nuget` per workflow, with the matrix shape of `e2e-npm`: `nuget` on 8088 and, on a closing dispatch, `nuget-closing` on 8089 in Test and Release; `nuget-ha` on 8090 in its own job in performance.yml (chosen) | `.github/workflows/release.yml`, `.github/workflows/performance.yml` | The shape of the npm leg, reviewed once; the closing leg reuses the job's steps and the `fromJSON` matrix of `e2e-npm`; the nightly leg follows the owner's split of 2026-11-01; 8088 to 8090 are the first ports unused by both workflows | A third copy of the job's steps in each workflow |
 | (b) `nuget-closing` in a job of its own in Test and Release | One job per set | Each leg has its own timeouts | Two jobs with the same steps, and the closing matrix would not be where the npm legs are |
 | (c) `nuget` and `nuget-ha` in one nightly job | One workflow for every NuGet leg | Fewer jobs | Removes the per-change gate that R-NUGET-027 requires for every change |
-| (d) `nuget-ha` in the closing matrix of Test and Release | The npm-ha-closing leg of before 2026-11-01 | One place for the closing run | The owner moved the HA legs out of Test and Release on 2026-11-01 |
+| (d) `nuget-ha` in the closing matrix of Test and Release | As the npm-ha-closing leg was | One place for the closing run | The owner moved the HA legs out of Test and Release on 2026-11-01 |
 
 **Choice:** (a). Cluster names carry the set (`quader-nuget-<run id>`, `quader-nuget-closing-<run id>`, `quader-nuget-ha-<run id>`), so legs on one runner
 host do not collide, and the port is the only other value a leg needs.
@@ -12250,8 +12242,8 @@ moves the NuGet closing legs to another workflow.
 [performance.yml](../../.github/workflows/performance.yml) (job `e2e-nuget`), [releasing.md](../developer/releasing.md#ci),
 [e2e.md](../developer/e2e.md#the-nuget-clients).
 
-**Revisited** on 2026-12-09 (step 5.2 of the format readiness plan): a leg's edge port
-no longer needs to differ from the others'. Every job runs in an ephemeral pod of its own with its own Docker-in-Docker, or on a
+A leg's edge port
+need not differ from the others'. Every job runs in an ephemeral pod of its own with its own Docker-in-Docker, or on a
 GitHub-hosted runner of its own ([releasing.md](../developer/releasing.md#ci)), so no two legs share a Docker host; the five format legs of
 Test and Release already run on the default port 8080 beside `e2e (push)`. A new leg sets no port; the ports the legs carry stay
 until their job is touched.
@@ -12319,8 +12311,8 @@ only guard; when the reference solution is generated by `go generate`, the step 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: E3.3 freezes the format contract at the end of M3 and makes every later change an ADR. The tests in place at the
-freeze review (WP3.5, 2026-11-02) compared, member by member and in both directions, only the types the Go blocks of
+Context: the exit criteria of M3 freeze the format contract at the end of M3 and make every later change an ADR. The tests in place at the
+freeze review (2026-11-02) compared, member by member and in both directions, only the types the Go blocks of
 R-ARCH-008 and R-ARCH-009 declare. The other exported types of `internal/formats` (`RemoteFetcher`, `Resolver`,
 `CommitEvent`, `Ingestor`, `ItemStore` and about sixty more) only had to be named on a spec page; functions and constants
 were compared from the spec to the code and not back, and five functions and twenty-two constants were named on no page
@@ -12333,7 +12325,7 @@ method added to `RemoteFetcher` or a field added to `catalog.Facts` passed every
 | (a) A surface file: a test writes the exported surface of `internal/formats` and `internal/formats/catalog`, one line per member, and compares it with `internal/formats/testdata/contract.txt`, whose first line is `ContractVersion`; `-update-contract` regenerates it. A second test asks a spec page to name every exported function and value (chosen) | `TestR_ARCH_025_TheFrozenContractChangesOnlyWithItsSurfaceFile`, `TestR_ARCH_008_EveryExportedFunctionAndValueOfTheContractIsNamedInTheSpec` | Every change of the surface, an addition included, shows as a diff next to its ADR; the file is generated, so it cannot drift; no new tool | A second written form of the contract, though a generated one; it cannot tell an addition from a breaking change |
 | (b) Every type in the spec blocks | The blocks declare all exported types | One written form | The spec page becomes an API listing, and a change still carries no signal that it needs an ADR |
 | (c) An API compatibility checker against the last release tag in the `compat` job | `apidiff` at a pin | Classifies compatible and incompatible changes | A new pinned tool; an addition passes it although it needs an ADR here; the formats are compiled in, so the compiler already finds a break |
-| (d) Review alone | The rule stays prose | No work | The rule of E3.3 has no test |
+| (d) Review alone | The rule stays prose | No work | The rule has no test |
 
 **Choice:** (a). The surface holds every exported type with its fields, interface methods and methods, every function with
 its signature, and every constant and variable with its type and value; a composite literal is written whole, and a
@@ -12358,7 +12350,7 @@ version; an acceptance criterion). Code: [internal/formats/contract_spec_test.go
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: E3.3 asks that both formats pass the conformance kit. Neither npm nor NuGet skips a check, but the freeze review
+Context: the exit criteria of M3 ask that both formats pass the conformance kit. Neither npm nor NuGet skips a check, but the freeze review
 found five ways a check passed without looking: (1) check 7 checks the content headers only on an answer below 400, and a
 route whose content cases all expect a refusal counted as covered (`npm.audit.bulk`, `npm.audit.legacy`,
 `npm.deferred.get`, `nuget.flatcontainer.embedded`, `nuget.autocomplete`, `nuget.symbols`); (2) check 9 asked a change
@@ -12565,7 +12557,7 @@ are added by the engine's work package (Q-ARCH-288).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the contract wave of phase 6b lays only the shared pieces that bind no process topology and are cheap to change: the
+Context: this change of the contract lays only the shared pieces that bind no process topology and are cheap to change: the
 format's discovery interface, the typed rate-limit outcome, the fetch-slot priority, the configuration members with their
 validation, and the names of the job kinds and their queue. The tables, the operations and the events are specified and laid by
 the work packages that build them, once the owner has settled the topology (2026-11-04). [docs/developer/mirror.md](../developer/mirror.md)
@@ -12595,13 +12587,13 @@ place without fixing what the topology may still move. The development agent wou
 fact the leaf does not carry.
 
 **Applied in the spec:** [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-050 to R-REPO-059;
-[coverage/roadmap.md](../coverage/roadmap.md#phase-6b--remote-full-mirror) (WP6b.1 to WP6b.6).
+[coverage/roadmap.md](../coverage/roadmap.md#phase-6b--remote-full-mirror).
 
 ### Q-ARCH-290 · What does a download of a file of a virtual repository cost in statements?
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: a finding of the phase 6 work was that a download spent more statements than the budget of R-ARCH-027. The budget named a local download and a remote hit
+Context: a download spent more statements than the budget of R-ARCH-027. The budget named a local download and a remote hit
 (1 each) and said nothing of a file of a virtual repository, whose resolution asks the members in order (R-REPO-019): the local members, then the
 caches of the remote members. Counted on the PostgreSQL log with `TestR_ARCH_027_ADownloadCostsOneStatement` (a virtual repository over one local and
 one remote member, the local member first), before the fix: a file of the local member 3 statements (npm: `GetLiveItem`, `NPMTombstoned` x2; NuGet:
@@ -12708,7 +12700,7 @@ waiter polls every 100 ms (`flightLock.Wait`), finds the expired key and fetches
 |---|---|---|---|
 | (a) Widen the fixed bounds | 2 s for the miss, a larger margin for the waiter | Smallest change | A number that is only right for one machine; the next loaded run exceeds it |
 | (b) Every target only with `QUADER_PERF_GATE=1`, nothing per change | The functional test checks status and content only | No flake | A rendering or a wake-up that regresses by orders of magnitude passes every change |
-| (c) Targets of the reference environment under the gate; per change a bound relative to the cost of the same work under the same load (chosen) | The 200 ms, 10 ms and 50 ms of R-NPM-010 only with the gate; per change a hit not slower than a miss and a miss under 200 ms plus 100 times the median `304` of the document (medians of 5 misses, each with a `304`); the waiter under the lock's life plus 1 s plus four times a cold fetch measured right after | Follows the load the way F-39 does; still fails on a cache that does not serve, a rendering that grows faster than its input, or a waiter woken by the wait bound | Two numbers (100, 4) that are tuned to measurements |
+| (c) Targets of the reference environment under the gate; per change a bound relative to the cost of the same work under the same load (chosen) | The 200 ms, 10 ms and 50 ms of R-NPM-010 only with the gate; per change a hit not slower than a miss and a miss under 200 ms plus 100 times the median `304` of the document (medians of 5 misses, each with a `304`); the waiter under the lock's life plus 1 s plus four times a cold fetch measured right after | Follows the load; still fails on a cache that does not serve, a rendering that grows faster than its input, or a waiter woken by the wait bound | Two numbers (100, 4) that are tuned to measurements |
 | (d) Dedicated quiet runners for the integration tier | The fixed bounds stay | Strictest | The runners are shared (Q-ARCH-220) |
 
 **Choice:** (c). In `TestR_NPM_010_ThousandVersions` the miss (200 ms), the hit (10 ms; under half a miss) and the `304` (50 ms) are
@@ -12738,7 +12730,7 @@ each role and what `api` holds; [internal/app/steps.go](../../internal/app/steps
 ([wire_packages.go](../../internal/app/wire_packages.go)); `wireAuth` takes the session store as a required input
 ([wire_identity.go](../../internal/app/wire_identity.go)); `wireVirtualEngine` takes the proxy engine, and the explanation of
 R-REPO-019 asks the remote members only `Cached` and `EntryState` ([internal/virtual/explain.go](../../internal/virtual/explain.go));
-`wireFiles` takes no engine ([wire_files.go](../../internal/app/wire_files.go)). Not verified, and left to WP6a.1: whether any
+`wireFiles` takes no engine ([wire_files.go](../../internal/app/wire_files.go)). Not verified: whether any
 operation of the management API other than the explanation reaches the virtual or the remote engine.
 
 | Option | What it means | For | Against |
@@ -12758,12 +12750,12 @@ the item store, the cache entries, the negative store and the circuit state: the
 `api` registers no route of `packages` or `files`.
 
 **Applied in the spec:** R-ARCH-001 (the role, subsystem and area tables, the MUST NOT lists, the acceptance criterion of the
-role table); [coverage/roadmap.md](../coverage/roadmap.md#phase-6a--task-areas) WP6a.1.
+role table); [coverage/roadmap.md](../coverage/roadmap.md#phase-6a--task-areas).
 
 ### Q-ARCH-295 · What becomes of the role name `web`
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-**Revised** on 2026-11-19 by [Q-HA-315](ha-and-helm.md#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests): the chart no longer renders `web`, because no Quader release
+By [Q-HA-315](ha-and-helm.md#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests) the chart does not render `web`, because no Quader release
 precedes the cut; the binary keeps the role for development and as the replica of the integration tests.
 
 Context: every installation before the cut runs `<fullname>-web` with `--role web` behind the Service `<fullname>`, and its
@@ -12799,7 +12791,7 @@ Context: the queues today are `default`, `maintenance`, `index`, `delivery` and 
 ([internal/config/jobs.go](../../internal/config/jobs.go)), and every worker claims all of them. The three advisory-sync kinds
 run on `maintenance` ([internal/app/wire_vuln_sync.go](../../internal/app/wire_vuln_sync.go), `vuln.QueueMaintenance`), whose
 single default slot they share with garbage collection, the cleanups, the change-log prune and the session cleanup. Phase 6's
-lesson: a full OSV sync runs for minutes (V-1: 7.1 min on the reference environment, more than 40 min on the CI runner, F-43)
+lesson: a full OSV sync runs for minutes (V-1: 7.1 min on the reference environment, more than 40 min on the CI runner)
 and holds that slot meanwhile, so the housekeeping waits behind it. ADR-155 names pools by queue: `maintenance`, `index`,
 `vuln`, `mirror`. The setting that restricts a process to queues is left to R-ARCH-016 by R-HA-062.
 
@@ -12941,7 +12933,7 @@ R-HA-062 and R-HA-064 are the contract between them.
 them is built. The development agent would revisit the cut if WP6a.1 has to change an environment variable or a label the
 chart already renders.
 
-**Applied in the spec:** [coverage/roadmap.md](../coverage/roadmap.md#phase-6a--task-areas) (WP6a.1 to WP6a.5, E6a.1 to E6a.8).
+**Applied in the spec:** [coverage/roadmap.md](../coverage/roadmap.md#phase-6a--task-areas).
 
 ### Q-ARCH-300 · How an area is built with or without a part of another area under typed wiring
 
@@ -12984,7 +12976,7 @@ operations the snapshot). The explanation asks the remote members `Cached` and `
 ([internal/virtual/explain.go](../../internal/virtual/explain.go)). (2) The `files` area builds a seam, and the serve check of
 the item store calls the format's `ServeCheck` with the Host, which reads the stored marks through `FormatData` only
 ([formathost/hooks.go](../../internal/formathost/hooks.go), [formats/npm/servecheck.go](../../internal/formats/npm/servecheck.go)).
-The seam took the Host from the format host, which `api` does not build; the content routes of R-API-025 (WP6a.4) call it, so `api` gets the serve-check host, built today by the area `management-host` ([wire_management_host.go](../../internal/app/wire_management_host.go), Q-ARCH-1070), and the routes answer on `api` and `web` and are an unknown path on `packages`.
+The seam took the Host from the format host, which `api` does not build; the content routes of R-API-025 call it, so `api` gets the serve-check host, built today by the area `management-host` ([wire_management_host.go](../../internal/app/wire_management_host.go), Q-ARCH-1070), and the routes answer on `api` and `web` and are an unknown path on `packages`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13042,7 +13034,7 @@ of `/api/v1/`, and the hard limit on an unsafe anonymous request to `/api/v1/`. 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: two facts left open by WP6a.1. (1) `replicaCount` divided the fallback share of every limiter by the live `web`
+Context: two facts. (1) `replicaCount` divided the fallback share of every limiter by the live `web`
 replicas of the pool and every `all` replica (`EndpointsCountServingReplicas`); with `api` and `packages` in the same pool
 (the main one) that count would add the replicas of the other role, whose clients are different. The same count fed the
 proxy's fetch share (`Replicas: lim.replicas.Get`), while R-REPO-040 shares the budget over every replica that fills
@@ -13060,10 +13052,8 @@ are dropped from the router of `packages`; the forwards are `packages` and `file
 
 **Choice:** (a) for the limiters, built; the Bastion's marking needs no area `packages` lacks, so nothing changes there. The
 count of the replicas that fill (`packages`, `web`, `all`, pools included) for the proxy's fetch share is Q-ARCH-297 and is
-built with the registry in WP6a.4: `cluster.FillCount` is started as a component of the remote engine and its `Get` is the engine's
+built with the registry: `cluster.FillCount` is started as a component of the remote engine and its `Get` is the engine's
 `Replicas` ([wire_proxy_engine.go](../../internal/app/wire_proxy_engine.go), Q-OPS-165), so a deployment with pools spends the budget once.
-The gap this closed is H-519 of [security/egress.md](../security/egress.md), removed there.
-
 **Rationale:** the denominator of a share has to be the set the share is shared over. The development agent would revisit it
 if a limiter guards a resource that `api` and `packages` replicas both consume (a shared upstream), which then counts both.
 
@@ -13076,7 +13066,7 @@ if a limiter guards a resource that `api` and `packages` replicas both consume (
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-EP-005 and R-ARCH-001 say a request of a family the process does not serve is an unknown path, and Q-ARCH-302 made
-the routes that are open without a credential ask whether the family is served. The security review of phase 6a found the
+the routes that are open without a credential ask whether the family is served. A review found the
 other rules of the chain that a path selects and that never asked: on `packages`, a `404` for `/api/v1/x` carried
 `Cache-Control`, `Content-Security-Policy` and `Referrer-Policy` (R-API-017) and `RateLimit-Policy` and `RateLimit` (R-API-016),
 and with `api.cors.allowed_origins` set, `OPTIONS /api/v1/x` answered the `204` of a preflight (R-API-018); on `api`, `/files/x`
@@ -13103,9 +13093,9 @@ the router answers both without a handler.
 **Rationale:** a rule of a family is a property of the family where it exists; elsewhere the request belongs to no family the
 process has. The development agent would revisit this if a rule had to hold for a family on a process that does not serve it,
 which nothing in the family table suggests. The two rules outside stages 6 and 7 that a path selects, the Bastion recognition and
-the error shape of a format prefix, ask the same question since 2026-11-28 (R-ARCH-005, [bastion.md](bastion.md) R-BAS-008).
+the error shape of a format prefix, ask the same question (R-ARCH-005, [bastion.md](bastion.md) R-BAS-008).
 
-**Extended by Q-ARCH-1570.** The router asks the same question before it runs a handler. Until then "meets the router's `404`, which
+**Extended by Q-ARCH-1570.** The router asks the same question before it runs a handler: "meets the router's `404`, which
 runs no handler" held only where no registered pattern matched the path.
 
 **Applied in the spec:** R-ARCH-001 (the bullet and an acceptance criterion); Q-ARCH-302 (extended);
@@ -13519,12 +13509,12 @@ jobs). Elsewhere: [releasing.md](../developer/releasing.md#dispatching-one-leg).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: The jobs `latency` (P-13 and P-14) and `vuln-perf` (R-VULN-028, V-1 to V-9) ran at the same time as the kind legs on the large class, which holds six pods, so each measured on a VM where the kind clusters of the same night were running. F-43 records V-4 (p99 bound 5 ms) and V-7b (300 ms) missed on some nights and met on others with the same code. Measured over the six nightly runs 41739280012 to 42126196109 (the table in [releasing.md](../developer/releasing.md#ci)): `latency` was green in six of six runs, `vuln-perf` red in six of six; V-1 did not finish in 41748522448 and 42002617340.
+Context: The jobs `latency` (P-13 and P-14) and `vuln-perf` (R-VULN-028, V-1 to V-9) ran at the same time as the kind legs on the large class, which holds six pods, so each measured on a VM where the kind clusters of the same night were running. V-4 (p99 bound 5 ms) and V-7b (300 ms) were missed on some nights and met on others with the same code. Measured over the six nightly runs 41739280012 to 42126196109 (the table in [releasing.md](../developer/releasing.md#ci)): `latency` was green in six of six runs, `vuln-perf` red in six of six; V-1 did not finish in 41748522448 and 42002617340.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Both perf jobs after every kind leg (`needs` on the nine kind jobs, `if: !cancelled()`), `vuln-perf` after `latency`, so no perf job shares the VM with a kind cluster or with the other perf job (chosen) | The nightly ends with the longest kind leg, then the two perf jobs | The perf jobs measure without this workflow's clusters beside them; one `needs` list per job | About 13 minutes more per night: 5 min 17 s for `latency` and 7 min 22 s for `vuln-perf` in 42126196109, which ran beside other jobs; the nightly ends later |
-| (b) Status quo: in parallel with the kind legs on large | No change | No wall time | The load of our own clusters stays in the measurement; F-43's misses are not explained |
+| (b) Status quo: in parallel with the kind legs on large | No change | No wall time | The load of our own clusters stays in the measurement; the misses are not explained |
 | (c) GitHub-hosted `ubuntu-24.04` for the perf jobs | Each job gets its own VM, no CPU limit | Free for the public repository; no wall time | Measured: `vuln-perf` V-4 at 7.7 ms missed (41902592855) and 2.98 ms met (42002617340); V-7b 329 ms missed and 205 ms met; the hosted runs miss for the same reason as the large run (V-4 9.7 ms in 42126196109), so no gain is measured |
 | (d) A concurrency group over the large jobs, one at a time | Every large job waits for the one before | Nothing else of ours shares the VM | The kind legs would run in sequence, about two hours instead of 50 minutes |
 | (e) A runner class of its own for the perf jobs | A third self-hosted class, dedicated | The measurement shares nothing | The organisation has the small and large classes only; a class is the owner's decision to provision |
@@ -13534,13 +13524,13 @@ Context: The jobs `latency` (P-13 and P-14) and `vuln-perf` (R-VULN-028, V-1 to 
 **Rationale:** The one load that is ours and under our control is the neighbour of the perf job, and (a) removes it. It does not claim to remove the variance of the VM. In 42126196109 `vuln-perf` ran beside the other large legs and missed V-4 (9.7 ms) and V-7b (340 ms). In the two hosted runs it ran beside no job of ours and still missed V-4 in one of two runs, so the data does not show that our neighbours are the whole cause. Verified: actionlint passes; the `needs` lists of both perf jobs name all nine kind jobs, the new `e2e-upgrade` among them. Not verified: the wall time of the new order and the V-4 result under it (no nightly run has them yet), and whether a Test and Release run or another repository of the organisation shares the large VM at the same time; the order removes this workflow's clusters from the perf jobs' neighbours and nothing else. Revisit after five nightly runs in the new order: if V-4 or V-7b still misses in each of them on large, the bound is read against the reference environment ([H-491](../security/vulnerability-scanning.md#h-491--the-performance-run-is-not-the-reference-environment)) or option (e) is asked of the owner; if the perf jobs pass in all of them, (a) stays.
 
 **Applied in the spec:** none (CI wiring). Code: [performance.yml](../../.github/workflows/performance.yml) (jobs `latency` and `vuln-perf`). Elsewhere: [releasing.md](../developer/releasing.md#ha-and-performance-nightly), [Q-VULN-57](vulnerability-scanning.md#q-vuln-57--the-performance-run-is-a-test-package-on-the-integration-stack-gated-and-reported-by-the-nightly-workflow).
-Since 2026-12-09 they wait for the large legs alone, through the last job of each lane ([Q-ARCH-545](#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)).
+They wait for the large legs alone, through the last job of each lane ([Q-ARCH-545](#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)).
 
 ### Q-ARCH-326 · Which runner class runs which leg? The runner review of the nightly run
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: The nightly legs ran on three assignments in six runs: the CPU-limited self-hosted pods (41739280012, 41748522448, 41804996351), GitHub-hosted runners for every job (41902592855, 42002617340), and the assignment of the owner's note of 2026-11-05 (42126196109: large for the legs without the NuGet clients image, hosted for those with it). The table of leg by run, with the class and the result of each job, is in [releasing.md](../developer/releasing.md#ci). The code changed between the runs (the NuGet dump fix of 2026-11-05 in F-43, the drain per role added in 41902592855), so the class and the code cannot be separated with six nights. Per class over the six runs: self-hosted 20 of 33 jobs green, hosted 25 of 31, large 6 of 7 (its one red job is the perf job `vuln-perf`). `npm-ha` was red in all five runs off large and green once on large.
+Context: The nightly legs ran on three assignments in six runs: the CPU-limited self-hosted pods (41739280012, 41748522448, 41804996351), GitHub-hosted runners for every job (41902592855, 42002617340), and the assignment of the owner's note of 2026-11-05 (42126196109: large for the legs without the NuGet clients image, hosted for those with it). The table of leg by run, with the class and the result of each job, is in [releasing.md](../developer/releasing.md#ci). The code changed between the runs (the NuGet dump fix of 2026-11-05, the drain per role added in 41902592855), so the class and the code cannot be separated with six nights. Per class over the six runs: self-hosted 20 of 33 jobs green, hosted 25 of 31, large 6 of 7 (its one red job is the perf job `vuln-perf`). `npm-ha` was red in all five runs off large and green once on large.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13552,7 +13542,7 @@ Context: The nightly legs ran on three assignments in six runs: the CPU-limited 
 
 **Choice:** (a).
 
-**Rationale:** No leg has a measured case for a move. Per leg, the only signal across classes is `npm-ha`, red in five of five runs off large and green on large once, so it stays on large. The hosted reds are one perf job, one leg lost after eleven minutes with no test run (F-40, `bastion`, 42002617340), one leg whose tests all failed behind one `EOF` of the in-cluster npm test upstream during setup (`vuln`, 42002617340, not classified further), and `npm-ha` (two). The small class cannot carry a kind leg (option e). Verified: the assignment in the workflow files (`runs-on`) and the job classes in the API of the six runs. Not verified: that the class explains the differences, because the code changed between the runs. Revisit after five nightly runs on this assignment, or when a red leg on large has a runner cause (a lost pod, an eviction, a DNS failure): then option (b) or (d) is decided on that evidence.
+**Rationale:** No leg has a measured case for a move. Per leg, the only signal across classes is `npm-ha`, red in five of five runs off large and green on large once, so it stays on large. The hosted reds are one perf job, one leg lost after eleven minutes with no test run (`bastion`, 42002617340), one leg whose tests all failed behind one `EOF` of the in-cluster npm test upstream during setup (`vuln`, 42002617340, not classified further), and `npm-ha` (two). The small class cannot carry a kind leg (option e). Verified: the assignment in the workflow files (`runs-on`) and the job classes in the API of the six runs. Not verified: that the class explains the differences, because the code changed between the runs. Revisit after five nightly runs on this assignment, or when a red leg on large has a runner cause (a lost pod, an eviction, a DNS failure): then option (b) or (d) is decided on that evidence.
 
 **Applied in the spec:** none (CI wiring). Code: [performance.yml](../../.github/workflows/performance.yml) (`runs-on` of each job, unchanged). Elsewhere: [releasing.md](../developer/releasing.md#ci) (the runner table and the measured basis), [releasing.md](../developer/releasing.md#ha-and-performance-nightly).
 
@@ -13592,7 +13582,7 @@ Context: The nightly run of 2026-11-09 (42571414393) started six `large` legs at
 | (d) Three lanes: three chains of `needs`, each lane one large leg at a time (chosen) | At most three large legs of the run are active at once; each lane continues after a failed or unselected leg (`!cancelled()`) | Two heavy lanes and one light lane: a heavy leg has at most one heavy neighbour; a lane's successor starts when its own predecessor ends, not when the slowest leg of the wave ends | The job graph is longer; the lanes are fixed, so a change of a leg's duration changes the order by hand |
 | (e) Two large legs at a time | Two lanes | Fewest neighbours | At least 128 minutes for the kind legs with the measured durations (255 leg-minutes over two lanes, before the lanes' imbalance) |
 
-**Choice:** (d), with three lanes. Lane 1: `e2e-npm` (`npm-ha`, then `ha-suite`; `ha-faults` and `ha-pooler` follow, [Q-HA-250](ha-and-helm.md#q-ha-250--where-the-scenarios-of-e510-run-and-in-which-lane)), then `e2e-nuget`. Lane 2: `e2e` (`drain-roles`, then `failover`), then `npm-ha-soak`. Lane 3: `e2e-vuln` (its large leg `vuln-pooler`; its GitHub-hosted legs are outside the lanes), then `e2e-backup`, `e2e-mirror` (`mirror`, then `mirror-long`), then `e2e-oci`. The two matrix jobs of the lanes that hold two large legs run them with `max-parallel: 1`; `e2e` starts `drain-roles` first, so the drain has the fewest neighbours. The drain legs of E5.9 joined the two heavy lanes ([Q-HA-242](ha-and-helm.md#q-ha-242--the-variants-under-the-full-load-run-in-the-nightly-in-five-legs)): `drain-load-b`, `-c` and `-e` as further legs of `e2e-nuget` in lane 1, and the job `e2e-drain-pooler` (`drain-load-pooler`) at the end of lane 2.
+**Choice:** (d), with three lanes. Lane 1: `e2e-npm` (`npm-ha`, then `ha-suite`; `ha-faults` and `ha-pooler` follow, [Q-HA-250](ha-and-helm.md#q-ha-250--where-the-scenarios-of-e510-run-and-in-which-lane)), then `e2e-nuget`. Lane 2: `e2e` (`drain-roles`, then `failover`), then `npm-ha-soak`. Lane 3: `e2e-vuln` (its large leg `vuln-pooler`; its GitHub-hosted legs are outside the lanes), then `e2e-backup`, `e2e-mirror` (`mirror`, then `mirror-long`), then `e2e-oci`. The two matrix jobs of the lanes that hold two large legs run them with `max-parallel: 1`; `e2e` starts `drain-roles` first, so the drain has the fewest neighbours. The drain legs joined the two heavy lanes ([Q-HA-242](ha-and-helm.md#q-ha-242--the-variants-under-the-full-load-run-in-the-nightly-in-five-legs)): `drain-load-b`, `-c` and `-e` as further legs of `e2e-nuget` in lane 1, and the job `e2e-drain-pooler` (`drain-load-pooler`) at the end of lane 2.
 
 **Rationale:** The bound is three, one large leg per worker node: three nodes of 16 CPUs hold three kind legs of about 12 cores each, and the class's six pods leave three for Test and Release (which also runs on the class). The lanes keep every heavy leg at most one heavy neighbour, because the two heavy lanes are the only ones that hold heavy legs; the light lane holds backup, mirror, mirror-long, oci-long and vuln-pooler. The estimate uses the measured durations of 42571414393, which ran under six-way contention, so it is an upper bound for the kind legs: lane 1 about 87 minutes (`npm-ha` 25 min 35 s, `ha-suite` 36 min 9 s, `nuget-ha` 25 min 34 s), lane 2 about 82 minutes (`drain-roles` 29 min 38 s, `failover` 16 min 30 s, `npm-ha-soak` 35 min 36 s), lane 3 about 86 minutes (`e2e-vuln` 33 min 1 s, `backup` 21 min 9 s, `mirror` and `mirror-long` 21 min 50 s, `oci-long` 10 min 24 s). Today the kind legs end at 07:08 (58 minutes after 06:10), so the nightly ends about 29 minutes later before `latency` and `vuln-perf` (which follow as before). Not verified: the durations under three lanes (the legs may run faster without six neighbours), the placement of the pods on the nodes (the scheduler places pods by their requests, 2 CPUs each, so one leg per node is the basis, not a guarantee), and the job graph on GitHub (only actionlint is run here; the first dispatch with the change is the test). Revisit when a nightly run in this order shows a leg red with a runner cause, or when the wall time of the kind legs exceeds 100 minutes.
 
@@ -13602,17 +13592,17 @@ Context: The nightly run of 2026-11-09 (42571414393) started six `large` legs at
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-119 (section 8 of the project plan) records 429 and 502 answers in the set `push` of Test and Release 42561072166 (2026-11-09). That run started at 04:18 UTC, and no nightly run was active at that time (the nightly of 2026-11-08 ended at 10:09 UTC), so the nightly is not its neighbour. Its large legs ran together: `e2e` push and access-long (two pods), `e2e-npm` (npm), `e2e-oci` and `e2e-deb`, five large pods of the class's six. In that run `e2e-oci` and `e2e-deb` took 28 seconds each: the path filter skipped their work for that diff, so the runner was taken for a short time only.
+Context: 429 and 502 answers were seen in the set `push` of Test and Release 42561072166 (2026-11-09). That run started at 04:18 UTC, and no nightly run was active at that time (the nightly of 2026-11-08 ended at 10:09 UTC), so the nightly is not its neighbour. Its large legs ran together: `e2e` push and access-long (two pods), `e2e-npm` (npm), `e2e-oci` and `e2e-deb`, five large pods of the class's six. In that run `e2e-oci` and `e2e-deb` took 28 seconds each: the path filter skipped their work for that diff, so the runner was taken for a short time only.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) No change: five large legs per push, as now (chosen) | Test and Release keeps its order | No wall time on the release path | The push leg sees four neighbours on a shared class, as in F-119; the cause is not settled |
+| (a) No change: five large legs per push, as now (chosen) | Test and Release keeps its order | No wall time on the release path | The push leg sees four neighbours on a shared class, as in that run; the cause is not settled |
 | (b) Chain `e2e-oci` and `e2e-deb` behind `e2e-npm`, three lanes as in the nightly | At most three large legs of a push | Same bound as the nightly | The lane `npm`, `oci`, `deb` then takes the duration of `oci` and `deb` too, which that run did not measure (the path filter skipped them); when all three paths change, that lane can end after the 22 minutes of the push leg and lengthen the release path |
 | (c) A concurrency group over the large jobs | One large job at a time | No neighbours at all | The release path would be two hours or more |
 
-**Choice:** (a), for now. **Rationale:** F-119 has one run, and its cause is not settled: the 429 and 502 may come from the load of the test itself rather than from the neighbours, and the one measured case (the push leg with four neighbours) cannot separate them. Option (b) adds release wall time on the pushes that touch its three paths, and the release path is the one the owner weighs first. Verified: the five large legs and the path-filter skip of the two short legs, in the API of 42561072166. Not verified: the cause of F-119. Revisit when F-119 recurs in a run where four or more large legs of Test and Release were active; then (b) is decided on that evidence.
+**Choice:** (a), for now. **Rationale:** The observation has one run, and its cause is not settled: the 429 and 502 may come from the load of the test itself rather than from the neighbours, and the one measured case (the push leg with four neighbours) cannot separate them. Option (b) adds release wall time on the pushes that touch its three paths, and the release path is the one the owner weighs first. Verified: the five large legs and the path-filter skip of the two short legs, in the API of 42561072166. Not verified: the cause. Revisit when it recurs in a run where four or more large legs of Test and Release were active; then (b) is decided on that evidence.
 
-**Applied in the spec:** none. Elsewhere: [releasing.md](../developer/releasing.md#ha-and-performance-nightly) (the runners of Test and Release), section 8 of the project plan (F-119 kept, with this evidence).
+**Applied in the spec:** none. Elsewhere: [releasing.md](../developer/releasing.md#ha-and-performance-nightly) (the runners of Test and Release).
 
 ### Q-ARCH-433 · Is the concurrency of the nightly run per workflow or per ref?
 
@@ -13644,7 +13634,7 @@ Measured on the integration stack (`TestHeldDownloadCost`: a fresh replica per s
 | 2 MiB | 563 KiB | 73 KiB | 642 KiB |
 | 5 MiB | 586 KiB | 73 KiB | 661 KiB |
 
-The table is the development agent's run on macOS. On Linux, where the test runs in Test and Release, the replica's send buffer of a loopback connection takes a whole 1 MiB file (autotuned up to `tcp_wmem`'s 4 MiB; run 42146436982 held 0 of 100), and run 42387599073 held 0 of 100 at 2 MiB as well, so the test measures 5 and 8 MiB, both above that maximum, and fails when fewer than half of the downloads are still held when it reads the cost; run 42387599073 measured 683 KiB (5 MiB) and 644 KiB (8 MiB) of heap and stacks per held download. Since 2026-11-26 the test runs the replica at `GOGC=1`: at `GOGC=10` the garbage a collection leaves was up to 10 % of a heap of about 100 MiB, up to 100 KiB per held download, as large as the check's margin of 10 % over the charge, and runs 45884484258 and 45891257094 read 706 and 705 KiB where a held download allocates 563 KiB of heap and 75 KiB of stacks (measured at `GOGC=1`, 5 and 8 MiB alike).
+The table is the development agent's run on macOS. On Linux, where the test runs in Test and Release, the replica's send buffer of a loopback connection takes a whole 1 MiB file (autotuned up to `tcp_wmem`'s 4 MiB; run 42146436982 held 0 of 100), and run 42387599073 held 0 of 100 at 2 MiB as well, so the test measures 5 and 8 MiB, both above that maximum, and fails when fewer than half of the downloads are still held when it reads the cost; run 42387599073 measured 683 KiB (5 MiB) and 644 KiB (8 MiB) of heap and stacks per held download. The test runs the replica at `GOGC=1`: at `GOGC=10` the garbage a collection leaves was up to 10 % of a heap of about 100 MiB, up to 100 KiB per held download, as large as the check's margin of 10 % over the charge, and runs 45884484258 and 45891257094 read 706 and 705 KiB where a held download allocates 563 KiB of heap and 75 KiB of stacks (measured at `GOGC=1`, 5 and 8 MiB alike).
 
 A download of 1 to 5 MiB therefore holds 636 to 659 KiB whatever its size, against the 640 KiB charged: for a large object the worst case is the real case (the 256 KiB buffer, 220 to 256 KiB of window, 110 KiB of heap beside them and 73 KiB of stacks). A file of 50 KiB cannot be held open this way, because the kernel takes it whole into the socket buffer; what it holds follows from the code (`blob.DownloadCost`): a buffer of the class that fits it, 64 KiB, its own 50 KiB in the receive window, and the 128 KiB: about 242 KiB for as long as the request is in flight, which under a CPU-starved replica is long. So the worst case is wrong for the small tarballs of an npm install and for every request that is no download, and the reservation of the caches' budgets is wrong for every replica whose caches are not full.
 
@@ -13934,17 +13924,17 @@ Context: Triage of 742 job logs of 2026-11-08: the 504 responses of GitHub's rel
 
 **Applied:** [.github/actions/install-buildx/action.yml](../../.github/actions/install-buildx/action.yml) (new). The probe refuses an empty version. It takes the file the Docker CLI resolves (`docker info` reports the buildx plugin's `Path` and `Version`) and keeps that file only when its version is the pin and its SHA-256 is the platform's digest; otherwise it falls through to the cache (`.bin/buildx-<pin>`, keyed by the pin and the digest) and to the download: the bounds of tools/github-download.sh (Q-ARCH-356). The archive must match its digest; it is installed into `${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins`, and the CLI is checked to resolve that file at the pin. The 23 install steps carry the same `if:` as their job's setup-buildx step (the legs of a dispatch, the scope of a release job) or sit in a job with a job-level `if:`; the 22 `docker/setup-buildx-action` steps (the `versions` job has none) run with `cache-binary: false` and without `version`, so the action never downloads or caches the binary. [tools/versions.env](../../tools/versions.env): `BUILDX_SHA256_LINUX_AMD64` and `BUILDX_SHA256_LINUX_ARM64`, the digests of the release's `checksums.txt` for v0.38.1 (equal to the digests of the API's asset records). `BUILDX_VERSION` has no Renovate comment: as for Trivy and promtool, a version and its digests are one edit by hand, and a version-only pull request would fail the install on every runner without the new plugin. Also applied: [deploy/dev/lib.sh](../../deploy/dev/lib.sh) `chart_tgz` retries a failed `helm pull` up to seven attempts (`CHART_PULL_ATTEMPTS`), 20 s apart, and not after 600 s since the first attempt (`CHART_PULL_SECONDS`); a version the repository does not list is not retried; release-smoke.sh (removed, Q-HA-281) runs one attempt per round of its own wait loop. The deadline is checked between attempts. The Trivy and promtool downloads of the [Makefile](../../Makefile) have the same retry and stall bounds. [release.yml](../../.github/workflows/release.yml) job `container-scan`: the SARIF step runs with `if: always() && steps.trivy_install.outcome == 'success'`, so it runs after a failed scan (the report) and not after a failed install. Not applied, and open: the cache of the chart archives under `.dev/charts` in the jobs that run `make dev-up` or `make e2e` (a workflow step per job, keyed by the chart pins; `.dev/charts` is already the fetch-once directory of `chart_tgz`, a workspace-relative path as the buildx cache requires); the digests of the two GitHub-release chart archives are pinned since Q-ARCH-356 (haproxy-ingress and cloudnative-pg, fetched with the job's token); the other charts are on GitHub Pages and cert-manager's host and stay on `helm pull`; the caches of the Trivy and promtool archives (`.bin/trivy-<pin>`, `.bin/promtool-<pin>`), which have the same exposure and only the retry; the Go toolchain of `actions/setup-go@v7` (43 uses) keeps its own download, and the same shape needs the Go archive digests from the Go release index and a check that the runners reach that host, which is not verified; the action-internal downloads of `trivy-action`, `anchore/sbom-action` and `docker/scout-action` are not inventoried. The cache entries of the broken key stay on `main` until they age out or are deleted; the new steps never read them. Documented in [releasing.md](../developer/releasing.md#pinned-tools-in-the-jobs).
 
-Since 2026-12-30 the image of the builder is a pin as well: `BUILDKIT_IMAGE`, by version and digest, in every `docker/setup-buildx-action`
+The image of the builder is a pin as well: `BUILDKIT_IMAGE`, by version and digest, in every `docker/setup-buildx-action`
 step that starts one and in [check.sh](../../tools/sbom-generator/check.sh); Buildx's default is a tag that moves
 (`TestR_HA_033_EveryBuilderNamesThePinnedBuildKit`).
 
-**Verified:** the composite's two run blocks pass shellcheck. Thirteen stub cases of the install logic pass (the last two: a `DOCKER_CONFIG` with a trailing slash, which the CLI normalises, and a failing `docker info` after the install, which is named as such) against stub `docker`, `curl`, `uname` and `sha256sum`: a runner file with the pinned digest and version is kept with nothing installed; a runner file with other content, or with another version string, falls through and downloads; no buildx on the runner downloads and installs; an empty version is refused; a download with a wrong digest is refused; an installed copy that resolves to another version is refused; a verified cache entry is used without a download; a poisoned cache entry is replaced; `DOCKER_CONFIG` is the plugin directory; an empty digest is refused. The `docker info` template was run against a local Docker CLI: it reports the file the CLI resolves and lists shadowed copies. A static check of the workflows reads 23 install steps: each has the same `if:` as its job's setup-buildx step or a job-level `if:`, and each runs after checkout and load-pins. Six chart cases pass against a stub `helm` and `sleep` (no failure; two failures then success; seven failures refused; a not-found version not retried; one attempt only; the deadline), and four cases with a stub `helm` that also writes to stdout: `chart_tgz` returns the archive path alone. The not-found wording was taken from the message templates in the helm binary, since no chart server can be started here. `bash -n` passes on `deploy/dev/lib.sh` and `deploy/dev/release-smoke.sh`; `actionlint -shellcheck=` passes; `make -n trivy` passes; the coverage check and its link check pass; `internal/archtest` passes; the white-label scan prints nothing; `make versions-check` fails only at the buildx line (Docker Desktop's v0.28.0-desktop.1 against the pin v0.38.1, F-17). **Not verified:** the composite, its cache steps and the SARIF gate on a GitHub runner (no push); the release host's behaviour for the runners; `docker info` on a runner's own daemon.
+**Verified:** the composite's two run blocks pass shellcheck. Thirteen stub cases of the install logic pass (the last two: a `DOCKER_CONFIG` with a trailing slash, which the CLI normalises, and a failing `docker info` after the install, which is named as such) against stub `docker`, `curl`, `uname` and `sha256sum`: a runner file with the pinned digest and version is kept with nothing installed; a runner file with other content, or with another version string, falls through and downloads; no buildx on the runner downloads and installs; an empty version is refused; a download with a wrong digest is refused; an installed copy that resolves to another version is refused; a verified cache entry is used without a download; a poisoned cache entry is replaced; `DOCKER_CONFIG` is the plugin directory; an empty digest is refused. The `docker info` template was run against a local Docker CLI: it reports the file the CLI resolves and lists shadowed copies. A static check of the workflows reads 23 install steps: each has the same `if:` as its job's setup-buildx step or a job-level `if:`, and each runs after checkout and load-pins. Six chart cases pass against a stub `helm` and `sleep` (no failure; two failures then success; seven failures refused; a not-found version not retried; one attempt only; the deadline), and four cases with a stub `helm` that also writes to stdout: `chart_tgz` returns the archive path alone. The not-found wording was taken from the message templates in the helm binary, since no chart server can be started here. `bash -n` passes on `deploy/dev/lib.sh` and `deploy/dev/release-smoke.sh`; `actionlint -shellcheck=` passes; `make -n trivy` passes; the coverage check and its link check pass; `internal/archtest` passes; the white-label scan prints nothing; `make versions-check` fails only at the buildx line (Docker Desktop's v0.28.0-desktop.1 against the pin v0.38.1). **Not verified:** the composite, its cache steps and the SARIF gate on a GitHub runner (no push); the release host's behaviour for the runners; `docker info` on a runner's own daemon.
 
 ### Q-ARCH-356 · How do CI jobs download GitHub release assets while the release host is degraded?
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: On 2026-11-08 GitHub's release host timed out for unauthenticated requests, and GitHub reported an open incident for unauthenticated timeouts. Test and Release run 42472685769 on `main` went red (reported in the coordinator's triage) in `chart (E0.7)` (the promtool archive, `make promtool`: curl exit 28 after about six minutes of retries) and in `Container Scan` (the Trivy archive, `make trivy`). The development agent measured the same host on 2026-11-08 at about 11:00 UTC from the owner's machine: the unauthenticated request for the promtool archive `prometheus-3.15.1.linux-amd64.tar.gz` answered 503 after 39 seconds; the same URL with a bearer token answered 206 in 0.26 seconds, redirected to the storage host; the archive (111,690,181 bytes) downloaded in seconds through the authenticated path and matched the pinned SHA-256. A reviewer measured the release URL of `docker/buildx` v0.38.1 `checksums.txt` during the incident: without an Authorization header the request timed out or answered 503 after about 42 seconds; with `X-Foo: bar` it answered 503; with `Authorization: token ghs_000…` (a fake token of the installation-token shape), `Authorization: token not-a-token` and `Authorization: Bearer x` it answered 302 in 0.26 seconds. **github.com does not validate the Authorization header on this route**: any header of that name changed the answer, and the value did not matter. What the header changed is the routing of the request. The token is therefore not needed for the response; the decision keeps sending the real token, because the request is the same one `actions/setup-go` sends with its default token (`token ${token}` in its installer, verified in its source), and because the request keeps working if GitHub starts to check the header. `actions/setup-go` survived the same outage in the same runs.
+Context: On 2026-11-08 GitHub's release host timed out for unauthenticated requests, and GitHub reported an open incident for unauthenticated timeouts. Test and Release run 42472685769 on `main` went red in the job `chart` (the promtool archive, `make promtool`: curl exit 28 after about six minutes of retries) and in `Container Scan` (the Trivy archive, `make trivy`). The development agent measured the same host on 2026-11-08 at about 11:00 UTC from the owner's machine: the unauthenticated request for the promtool archive `prometheus-3.15.1.linux-amd64.tar.gz` answered 503 after 39 seconds; the same URL with a bearer token answered 206 in 0.26 seconds, redirected to the storage host; the archive (111,690,181 bytes) downloaded in seconds through the authenticated path and matched the pinned SHA-256. A reviewer measured the release URL of `docker/buildx` v0.38.1 `checksums.txt` during the incident: without an Authorization header the request timed out or answered 503 after about 42 seconds; with `X-Foo: bar` it answered 503; with `Authorization: token ghs_000…` (a fake token of the installation-token shape), `Authorization: token not-a-token` and `Authorization: Bearer x` it answered 302 in 0.26 seconds. **github.com does not validate the Authorization header on this route**: any header of that name changed the answer, and the value did not matter. What the header changed is the routing of the request. The token is therefore not needed for the response; the decision keeps sending the real token, because the request is the same one `actions/setup-go` sends with its default token (`token ${token}` in its installer, verified in its source), and because the request keeps working if GitHub starts to check the header. `actions/setup-go` survived the same outage in the same runs.
 
 The downloads that are GitHub release assets are: the buildx archive of [install-buildx](../../.github/actions/install-buildx/action.yml), promtool and Trivy in the [Makefile](../../Makefile), and two chart archives of `make dev-up`, haproxy-ingress 0.16.3 (`n42-gateway/charts`) and cloudnative-pg 0.29.1 (`cloudnative-pg/charts`), which the chart indexes point to. The other charts (internal-secrets-operator, valkey-operator and the Quader chart) are on GitHub Pages and cert-manager on its own host; they stay on `helm pull`.
 
@@ -14158,7 +14148,7 @@ proxy the TCP peer is the proxy, so the probes check the hop to the proxy and th
 the proxy passes it on. The development agent would revisit the decision if peers that vanish without closing the connection hold work
 for longer than that matters.
 
-**Amended 2026-12-30**: the deadline is cleared after a write; a handler's own earlier deadline holds for its
+The deadline is cleared after a write; a handler's own earlier deadline holds for its
 next write; an HTTP/2 connection is held to the same bound as its streams (`WriteByteTimeout`).
 
 **Applied in the spec:** the transfer rules of R-ARCH-005. Code: `track`, `trackedBody` and `stallWriter` in [server.go](../../internal/httpserver/server.go).
@@ -14235,7 +14225,7 @@ second loop. The composition root exposes the format host to the integration tes
 
 ### Q-ARCH-425 · A format may import the OpenPGP library
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14251,7 +14241,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-426 · The reader of a Release is a leaf shared by the format, its jobs and the builds
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14267,7 +14257,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-427 · The jobs of a data port reach the remote engine through a one-method interface of the composition root
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the remote class (T-17 WP6).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14283,7 +14273,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 ### Q-ARCH-428 · The upstream of a pass names its repository by an optional capability
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Added with the Debian mirror (T-17 WP7).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14301,7 +14291,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Refines R-ARCH-024 step 6 and [Q-ARCH-331](#q-arch-331--the-quiesce-of-the-shutdown-is-stopped-when-the-server-phase-ends-or-waited-for).
 
-Context: the plan reserves 0.5 s of the margin for the ops listener and the tracer (`OpsReserve`), but the ops listener, the wait for the background goroutines and the tracer were all bounded by the exit deadline, which lies 0.5 s before the end of the grace period. A peer on the ops listener that keeps a connection busy (one that does not read its response) therefore held the whole process until that deadline, 119.5 s of a grace period of 120 s, which leaves the kubelet's `SIGKILL` the same instant. The unit test `R-ARCH-024 R-HA-011 a peer on the ops listener that never reads its responses ...` shows it: before the change `Shutdown` ended exactly at the exit deadline. That this peer is what held the drained pods of the gap H-798 in the observed runs is not verified: the evidence of those runs (the ops listener refused connections from the end of the drain delay on while the process lived to the grace period) fits it, and the logs of the pods were lost with them. In the nightly 46340142915 no drained pod ran to its grace period ([Q-HA-509](ha-and-helm.md#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers)).
+Context: the plan reserves 0.5 s of the margin for the ops listener and the tracer (`OpsReserve`), but the ops listener, the wait for the background goroutines and the tracer were all bounded by the exit deadline, which lies 0.5 s before the end of the grace period. A peer on the ops listener that keeps a connection busy (one that does not read its response) therefore held the whole process until that deadline, 119.5 s of a grace period of 120 s, which leaves the kubelet's `SIGKILL` the same instant. The unit test `R-ARCH-024 R-HA-011 a peer on the ops listener that never reads its responses ...` shows it: before the change `Shutdown` ended exactly at the exit deadline. That this peer is what held the drained pods in the observed runs is not verified: the evidence of those runs (the ops listener refused connections from the end of the drain delay on while the process lived to the grace period) fits it, and the logs of the pods were lost with them. In the nightly 46340142915 no drained pod ran to its grace period ([Q-HA-509](ha-and-helm.md#q-ha-509--drain-variant-d-stays-out-of-the-set-alerts-which-runs-without-the-poolers)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14359,7 +14349,7 @@ Context: Semantic Release needed all 31 jobs of a run. One intermittent leg held
 
 **Applied:** `.github/workflows/release.yml`; [releasing.md](../developer/releasing.md).
 
-Since 2026-11-23 the consequence for the badge and the record no longer holds: the release job publishes the newest ones that earlier runs
+The badge and the record do not wait either: the release job publishes the newest ones that earlier runs
 wrote onto the branch `coverage`, without waiting for them and without a commit to `main`
 ([Q-ARCH-811](#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither)).
 
@@ -14602,9 +14592,9 @@ the finding: the newer one goes everywhere. The runners' image is another reposi
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) zstd in the runners' image, built there from the release's source archive at the hosted image's version after a check of its SHA-256, as the hosted image builds it (not the Ubuntu package, which is 1.5.5) (chosen since 2026-12-05) | Every self-hosted job has it | Nothing per job, nothing in this repository; one version on both kinds | Another repository, the owner's word for each change of it (given for this one on 2026-12-05); the version is pinned in that image, and follows the hosted image's by hand |
-| (b) Each job installs `zstd` with `apt-install.sh` | The Ubuntu package | Two lines | An index update of the Ubuntu archive in every job (24 to 51 s measured, and the archive is the host that hung a gating job for 19 minutes, F-158); 1.5.5 against the hosted 1.5.7 |
-| (c) A composite action puts zstd at a pin on PATH before the job's first cache step: the hosted image's own when it reports the pin, else the program restored from the cache, else built once from the release's source archive (SHA-256 pinned) as the hosted image builds it, and saved (chosen on 2026-11-24, removed on 2026-12-05) | `ZSTD_VERSION` and `ZSTD_SHA256` in `tools/versions.env` | One version on both kinds, read from the one pin file; no archive of Ubuntu; a hit costs a restore of about a megabyte; a failure leaves the job on gzip with a warning and fails nothing | A step in about 60 jobs; a build of about 6 s on 8 cores (24 s in the runners' image under emulation on the development machine) once per week of the cache and per runner kind |
+| (a) zstd in the runners' image, built there from the release's source archive at the hosted image's version after a check of its SHA-256, as the hosted image builds it (not the Ubuntu package, which is 1.5.5) (chosen) | Every self-hosted job has it | Nothing per job, nothing in this repository; one version on both kinds | Another repository, the owner's word for each change of it (given for this one on 2026-12-05); the version is pinned in that image, and follows the hosted image's by hand |
+| (b) Each job installs `zstd` with `apt-install.sh` | The Ubuntu package | Two lines | An index update of the Ubuntu archive in every job (24 to 51 s measured, and the archive is the host that hung a gating job for 19 minutes); 1.5.5 against the hosted 1.5.7 |
+| (c) A composite action puts zstd at a pin on PATH before the job's first cache step: the hosted image's own when it reports the pin, else the program restored from the cache, else built once from the release's source archive (SHA-256 pinned) as the hosted image builds it, and saved (built first, removed on 2026-12-05) | `ZSTD_VERSION` and `ZSTD_SHA256` in `tools/versions.env` | One version on both kinds, read from the one pin file; no archive of Ubuntu; a hit costs a restore of about a megabyte; a failure leaves the job on gzip with a warning and fails nothing | A step in about 60 jobs; a build of about 6 s on 8 cores (24 s in the runners' image under emulation on the development machine) once per week of the cache and per runner kind |
 | (d) Hide the hosted runners' zstd, so both kinds write gzip | One entry per key | No download at all | The older, larger and slower format everywhere, against the rule that the newer version goes everywhere; a PATH trick on a runner the repository does not own |
 
 **Choice:** (a). The image `guidedtraffic/actions-runner` builds zstd 1.6.0 from the release's source archive (SHA-256
@@ -14627,7 +14617,7 @@ Elsewhere: [releasing.md, The caches](../developer/releasing.md#the-caches).
 
 Status: **Decided by the development agent** (2026-11-24) — selected from the options below; it stands until the owner objects.
 
-Context: F-164: ten kind legs of Test and Release beside a load leg of the nightly made it six to nine times slower; the latency
+Context: ten kind legs of Test and Release beside a load leg of the nightly made it six to nine times slower; the latency
 conditions of the load legs are only as good as the runners are quiet. The owner's rules: a push is made at any time, and the run
 never waits for a nightly (the half of decision 22 of the reading of 2026-11-23 that held a push was taken back that day). The
 schedule fires 6.5 to 8.5 hours late, in the middle of a day of landings: in the nightly 45008950010 21 of the 23 legs on `large` had
@@ -14636,13 +14626,13 @@ kind legs of a push beside them, the three red ones among them (test-cost.md sec
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) The kind legs of Test and Release wait while a load leg of the nightly runs (a job that polls before them) | The load legs measure on quiet runners | Clean numbers | A push's kind legs wait for hours (lane 1 is about four), against the owner's rules; the evidence record of the push waits with them |
-| (b) The nightly holds the runners (a lane takes every `large` runner) | Quiet runners | Clean numbers | The `self-hosted` jobs share the nodes too; a push still starts; the runner pool is the owner's cluster |
-| (c) Every leg on `large` records after its test step which jobs of Test and Release ran on a `large` or `self-hosted` runner inside its window, with the minutes; the record goes to the summary, the artifact and a notice (chosen) | A miss is read with its neighbours | Nothing waits; the reading that F-164 needed is in the leg itself, and a miss with a kind leg beside it is noted and opens nothing, as decided on 2026-11-23 | The numbers of a leg with neighbours are still not the product's; the record says so, it does not repair them |
+| (b) The nightly holds the runners (a lane takes every `large` runner) | Quiet runners | Clean numbers | The `self-hosted` jobs share the nodes too; a push still starts; the runner pool is not the repository's |
+| (c) Every leg on `large` records after its test step which jobs of Test and Release ran on a `large` or `self-hosted` runner inside its window, with the minutes; the record goes to the summary, the artifact and a notice (chosen) | A miss is read with its neighbours | Nothing waits; the reading a miss needs is in the leg itself, and a miss with a kind leg beside it is noted and opens nothing, as decided on 2026-11-23 | The numbers of a leg with neighbours are still not the product's; the record says so, it does not repair them |
 | (d) The latency conditions compare against a measurement of the same run (a baseline taken in the leg) | Relative bounds | Robust to neighbours | Every condition of R-ARCH-027 and R-VULN-028 is absolute; a relative bound is a change of the requirement, not of the pipeline |
 
 **Choice:** (c), with `make nightly-load-guard` kept for the one case where the quiet is the point: a single set the development agent
 dispatches itself to measure goes with no push beside it. **Rationale:** (c) is the only option that keeps both rules of the owner and
-gives the reader of a red load leg the fact F-164 had to be dug out for. The window is the test step's (the step `make e2e SET=…`,
+gives the reader of a red load leg the fact that otherwise has to be dug out. The window is the test step's (the step `make e2e SET=…`,
 `make test-performance`, the vulnerability performance run; for `backup`, whose two sets are two steps, the job's own), read through
 the Actions API from the job's own record, so the set-up before it does not count. A GitHub-hosted leg shares no machine with a
 push's legs and records nothing. The record never fails a leg: an API that does not answer is a sentence in it. The development agent
@@ -14670,7 +14660,7 @@ tier and nothing to another format's leg. Since then Q-ARCH-540 cut the e2e tier
 | 1 | The fixed cost of every kind leg (95.1 of 172.6 e2e minutes of a push, 240.6 of 658.1 of a nightly; `make dev-up` 154 to 186 s per leg) | (a) one cluster per leg, as now; (b) several formats' sets in one leg on one cluster; (c) a cheaper start (a registry mirror in the runners' cluster for the kind node and the profile's images, a prebuilt node image) | **(a).** Since Q-ARCH-540 a push of shared code starts four kind legs (`push`, `access-long`, `ci`, `npm`; 79 runner minutes in 45212749706) whatever the number of formats, and a format's set pays its fixed cost once a night: a constant per format, as the rule asks. (b) is a leg that grows with the formats and loads several formats' client images, which the rule forbids. (c) lies outside this repository (the runners' cluster) and is named to the owner, as before. |
 | 2 | The drain, switchover, failover and pod crash under a client's load, repeated across 12 nightly legs (331.2 minutes) | (a) keep the legs; (b) run `drain-load-b`, `-c` and `-e` in one leg again (about 16 runner minutes and as much of lane 1's wall a night); (c) move the scenarios of `vuln-long` onto the platform legs | **(a).** None of them grows with the number of formats: they are platform legs under npm's and NuGet's load, and `nuget-ha` no longer repeats `npm-ha` (Q-HA-488). (b) takes back Q-HA-242, whose single leg lost its runner three times; the cause then (the kind clusters' cgroup weight, fixed on 2026-11-18) may be gone, but only a dispatch of the joined leg shows it, for 2 % of a night. (c) would test the block of a vulnerability without the drain it must hold through. Revisited if lane 1 becomes the limit of a night that has to end earlier. |
 | 3 | Behaviour that is the same for every format inside the formats' e2e legs (21.0 minutes a push at the measurement; the mirror's clients-first test 11.0 across npm, NuGet and OCI) | (a) keep each format's case; (b) keep npm's alone, the others at the integration tier | **(a).** Since Q-ARCH-540 the NuGet and OCI cases run on a push only when their format changes, and once a night. Each is not a copy: NuGet's pass discovers through the catalog (`feed`) under `dotnet restore`, OCI's through the registry's catalog under pulls; what is the same (the bound of open requests, the preemption) is held in process by `TestR_REPO_055_AClientFetchThatHasToWaitPreemptsThePassOfAnotherProcess`. Each is a constant of its format. Revisited when a format's mirror source has an integration case with its discovery, which would leave the client case one small run. |
-| 4 | The formats' integration areas (30.2 minutes a push) | (a) every area on every push; (b) a format's areas only for its own code; (c) the cases that repeat a kit check move to the format contract's kit | **(a) and (c).** (b) is option (c) of [Q-ARCH-1060](#q-arch-1060--a-push-that-touches-one-format-runs-that-formats-leg-and-the-tiers-below-it-whole), not taken. (c) is the kit move (its first package landed on 2026-11-23, `test-cost.md` section 10); its later packages wait with the new formats (the owner's word of 2026-11-23), since they make room for them. The shards are cut by Q-ARCH-565's rule when one passes 43.5 minutes (31.4, 30.6, 32.3 and 27.9 minutes on average over the runs of 2026-11-20 to 2026-11-23). |
+| 4 | The formats' integration areas (30.2 minutes a push) | (a) every area on every push; (b) a format's areas only for its own code; (c) the cases that repeat a kit check move to the format contract's kit | **(a) and (c).** (b) is option (c) of [Q-ARCH-1060](#q-arch-1060--a-push-that-touches-one-format-runs-that-formats-leg-and-the-tiers-below-it-whole), not taken. (c) is the kit move (begun on 2026-11-23). The shards are cut by Q-ARCH-565's rule when one passes 43.5 minutes (31.4, 30.6, 32.3 and 27.9 minutes on average over the runs of 2026-11-20 to 2026-11-23). |
 | 5 | The layout checks of every screen (32.7 minutes a push at the measurement, 43.4 on average and 54.0 at most over 51 runs of 2026-11-20 to 2026-11-23; the screens named after a format 54.5 % of the shots; an average format adds about 183 s) | (a) every screen on every push; (b) a format's screens only when that format or the UI changed; (c) the job cut in parts by a rule on the screens; (d) each format's budget of screens on every push, its other screens when its own code changed, every screen nightly | **(c), then (d).** (c) was built when the trigger was reached ([Q-ARCH-1071](#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user): six legs since); it divides the time of a push and not its cost, which still grew by every format's screens. (d) is [Q-ARCH-1096](#q-arch-1096--a-push-renders-each-formats-screens-up-to-a-budget-and-the-whole-of-the-formats-it-changed): a format adds at most 12 pairs of screen and kind of user to a push it does not change. |
 | 6 | `vuln-long` and `vuln-pooler` (50.2 minutes a night) | (a) keep both; (b) fold `vuln-pooler` into a pooler leg under load; (c) the block asserted at a cheaper tier without the drain | **(a).** (b) is decided against by [Q-VULN-267](vulnerability-scanning.md#q-vuln-267--the-probe-of-variant-d-stays-in-its-own-set-no-pooler-leg-under-load-runs-the-profile-vuln); (c) would no longer test what R-VULN-029 asks: that a block holds through a drain and a failure. Neither leg grows with the number of formats. |
 
@@ -14684,7 +14674,7 @@ holds the numbers it reads.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-119 (2). In the nightly dispatch 42578594755, 7 of 16 early `429` answers to 256 KiB PUTs reached the client as `502` with the HAProxy flag `SH`, while a plain TLS client got the `429` in 320 of 320 attempts. Reproduced on 2026-11-09 with the real listener (TLS, HTTP/1.1) behind HAProxy 3.0 (`mode http`, `ssl verify none` to the server, 36 concurrent PUTs through the proxy to a handler that answers 429 without reading the body): 16 of 36 answers were `502 SH` at 256 KiB, 13 of 36 at 64 KiB, 23 of 36 at 1 MiB; the same handler with `io.Copy(io.Discard, r.Body)` first gave 36 of 36 `429`. On Linux the cause is the close of a connection whose receive buffer holds unread bytes: the kernel sends an RST, and the proxy, which is still writing the body to the pod, loses the connection before it has parsed the status line. `net/http` discards at most 256 KiB of an unread body (`maxPostHandlerReadBytes`) and closes; the half-close it uses against this (`closeWriteAndWait`) does not cover a body that keeps arriving. A direct client that reads while it writes never sees it, which is why the plain-client test passed.
+Context: in the nightly dispatch 42578594755, 7 of 16 early `429` answers to 256 KiB PUTs reached the client as `502` with the HAProxy flag `SH`, while a plain TLS client got the `429` in 320 of 320 attempts. Reproduced on 2026-11-09 with the real listener (TLS, HTTP/1.1) behind HAProxy 3.0 (`mode http`, `ssl verify none` to the server, 36 concurrent PUTs through the proxy to a handler that answers 429 without reading the body): 16 of 36 answers were `502 SH` at 256 KiB, 13 of 36 at 64 KiB, 23 of 36 at 1 MiB; the same handler with `io.Copy(io.Discard, r.Body)` first gave 36 of 36 `429`. On Linux the cause is the close of a connection whose receive buffer holds unread bytes: the kernel sends an RST, and the proxy, which is still writing the body to the pod, loses the connection before it has parsed the status line. `net/http` discards at most 256 KiB of an unread body (`maxPostHandlerReadBytes`) and closes; the half-close it uses against this (`closeWriteAndWait`) does not cover a body that keeps arriving. A direct client that reads while it writes never sees it, which is why the plain-client test passed.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14703,7 +14693,7 @@ Context: F-119 (2). In the nightly dispatch 42578594755, 7 of 16 early `429` ans
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-137 (`e2e (drain-load-b)` of the nightly 44233617621): the evicted worker finished its `gc-full` job itself instead of
+Context: in `e2e (drain-load-b)` of the nightly 44233617621 the evicted worker finished its `gc-full` job itself instead of
 releasing it, and R-STOR-046's drain criterion wants the job to finish on another worker. Read from that run's artifacts and the code:
 the worker logged "shutting down" at 07:15:56.338, the job ended `succeeded` at 07:16:25.10 and the worker released its other running
 jobs at 07:16:25.339, exactly 29.0 s after the signal; that is the release instant of the plan for the dev profile's worker (grace 60 s,
@@ -14732,8 +14722,8 @@ agent would revisit it if a kind's wait turns out to carry state that the next a
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-146 and F-137 both read a worker that logged "shutting down", nothing for 35 s but the object-store probe, and "stopped" after
-35.0 s. Read from the code and the evidence: the job worker waited for its running jobs (two probe jobs of 150 steps in F-146) until
+Context: two nightly runs showed a worker that logged "shutting down", nothing for 35 s but the object-store probe, and "stopped" after
+35.0 s. Read from the code and the evidence: the job worker waited for its running jobs (two probe jobs of 150 steps in one of them) until
 the release at 29 s ([Q-ARCH-329](#q-arch-329--the-job-worker-is-cancelled-early-enough-that-the-release-writes-of-its-jobs-get-their-whole-settle-deadline)),
 then the shutdown paused until the quiesce instant of the remote engines at 35 s (Q-ARCH-318), and the close phase took a few
 milliseconds. Both waits were the plan, and neither said so.
@@ -14756,7 +14746,7 @@ profile's worker in [shutdown_test.go](../../internal/app/shutdown_test.go).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-136, the trigger of H-822. In five integration runs (2026-11-12 to 2026-11-18) a web replica's control connection came back
+Context: in five integration runs (2026-11-12 to 2026-11-18) a web replica's control connection came back
 closed about 0.2 s after `shutting down`, on a database that answered. Read from the code: with the integration setting (drain delay
 200 ms, `server.shutdown_timeout` 5 s) the quiesce instant falls on the end of the drain delay, an idle web replica has nothing to wait
 for, and the close phase begins right there; a normal stop takes 204 ms in those logs. The close phase stops the components in reverse
@@ -14793,8 +14783,8 @@ closed was ended` at `INFO`, with the pool and the borrower.
 the fault tests' kill, still cuts at once) and `FillCount` ([replica_roles.go](../../internal/cluster/replica_roles.go)); the probe's line in
 [holders.go](../../internal/meta/postgres/holders.go). **Rationale:** the close waits for what a borrower holds and not for the driver
 (Q-ARCH-499); a loop of the replica cancelling its own statement was the one borrower the close cut on a healthy database. The job
-worker's heartbeat of its running jobs runs on the control connection too, but no job runs any more when the worker stops, and it
-keeps its plain cancel (2026-11-23, the last open point of F-136): a beat sends no statement while the worker runs no job
+worker's heartbeat of its running jobs runs on the control connection too, but no job runs when the worker stops, and it
+keeps its plain cancel: a beat sends no statement while the worker runs no job
 (`heartbeat` of [worker.go](../../internal/jobs/worker.go) returns on an empty set), and every job has settled or been released by
 the quiesce before the close phase calls `Stop`. A beat can be in flight at `Stop` only when a handler outlived the quiesce, which is
 a fault of its own that `Stop`'s error names (`handlers still running at the end of the shutdown`); a beat cut then extends no lease,
@@ -14815,7 +14805,7 @@ gate nothing until the first stable release follows from the owner's rule of 202
 workflow is **decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `make ui-renders` with its layout checks ([R-UI-170 to R-UI-176](api-and-ui.md#r-ui-176--the-checks-of-a-controls-line-are-proven-on-their-own-pages-and-the-render-set-shows-every-row-with-a-control))
-ran on the development machine only; a defect the owner objected to more than once (W-23) landed between two local runs.
+ran on the development machine only; a defect the owner objected to more than once landed between two local runs.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -14905,7 +14895,7 @@ Status: **Decided by the development agent** — selected from the options below
 [Q-ARCH-1529](#q-arch-1529--a-leg-builds-a-set-the-cache-has-lost-since-the-runs-job-found-or-built-it) (an entry the
 cache has lost).
 
-Context: F-158 (Test and Release 44519652288, 2026-11-19): `e2e (nuget)` and `e2e (ci)` failed after ten minutes in the build of the
+Context: in Test and Release 44519652288 (2026-11-19) `e2e (nuget)` and `e2e (ci)` failed after ten minutes in the build of the
 NuGet clients image, because `archive.ubuntu.com` did not answer the package install inside the build. The five sets of client images
 (npm, NuGet, OCI, APT, Ansible) were built from their Dockerfiles in every leg that needs them, with no layer cache, and each build
 installs from hosts outside: the Ubuntu and Debian archives, the npm registry, PyPI, `dist.nuget.org`, Microsoft's registry, Docker
@@ -14926,7 +14916,7 @@ entries). Measured (linux/arm64 builds on the development machine, 2026-11-19; t
 | (a) `actions/cache` around the `docker save` tar of a set, keyed by a hash of the set's inputs ([client-images.sh](../../.github/scripts/client-images.sh), [client-images](../../.github/actions/client-images/action.yml)) (chosen) | A hit is `docker load` of the restored tar; a miss builds as before and saves at once | A hit contacts no registry and no archive: `docker load` reads a file. First-party actions only. A partial or corrupt tar is detected by the load and rebuilt | One tar per set and runner kind in the 10 GB of the repository (about 1.6 GB gzip on self-hosted, 0.9 GB zstd on GitHub-hosted for the sets each class uses); the self-hosted runners restored from the cache at 1 to 12 MB/s in the logs of run 44511234820, so the NuGet tar takes about 70 to 200 s there |
 | (b) BuildKit's GitHub Actions cache (`--cache-from/--cache-to type=gha`), the runtime token exported by `actions/github-script` | Layer cache of the build | Built into the builder of the jobs | The base images' layers are not in that cache: `--load` still pulls them from Docker Hub, quay.io and Microsoft's registry, and the base image's metadata is resolved from the registry on every build. Many small entries per build; mode=max for the NuGet image stores every stage |
 | (c) A registry cache or a published clients image | Push once, pull in the legs | One pull per leg, no rebuild | Publishes an image under the repository or the organisation account: the owner's decision, not built. A pull from a registry is a host outside as well |
-| (d) Build in every leg (before) | | Nothing to keep | F-158: a leg depends on every archive the build installs from, in every run |
+| (d) Build in every leg (before) | | Nothing to keep | A leg depends on every archive the build installs from, in every run |
 
 **Choice:** (a). A leg that uses the step sets `QUADER_E2E_<SET>_CLIENTS_IMAGE_BUILD=0`, so `deploy/dev/e2e.sh` loads the images into
 kind and does not build them again. No workflow step builds a clients image another way: the tests
@@ -14943,7 +14933,7 @@ both workflows; [releasing.md](../developer/releasing.md#what-the-jobs-fetch-and
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Amended by
 [Q-ARCH-1528](#q-arch-1528--a-clients-images-key-takes-its-sets-own-rows-and-the-code-of-the-tar-and-nothing-of-another-set): the
-script is no input any more; the set's rows of `client-images.sets` and `client-images-tar.sh` are.
+script is no input; the set's rows of `client-images.sets` and `client-images-tar.sh` are.
 
 Context: a changed input must rebuild the images, and nothing else should, or the cache misses on every commit. The inputs of a set
 are its directory under `test/e2e` (the Dockerfiles, `build.sh`, entrypoints, lockfiles and constraint files), the pins of
@@ -15000,7 +14990,7 @@ of a leg logs the restored key).
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the chart runs two images Quader does not build, the analyser's `TRIVY_IMAGE` (R-HA-070) and ClamAV's `CLAMAV_IMAGE`
-(R-MAL-027), and since the release image no longer carries the analyser nothing in the pipeline scanned either
+(R-MAL-027), and since the release image carries no analyser nothing in the pipeline scanned either
 ([H-1003](../security/image-scanning.md#h-1003--with-trivy-the-analyser-is-the-publishers-build-with-the-flaws-of-its-day),
 [H-1109](../security/malware-scanning.md#h-1109--clamd-is-the-publishers-build-with-the-flaws-of-its-day)). Scanned on 2026-11-23
 with the pinned analyser: 6 findings of HIGH with a fix in the analyser's image, 70 in the ClamAV image, none in Quader's power to fix.
@@ -15088,7 +15078,7 @@ the tools' own timeouts only. Those end a connection that sends nothing; a mirro
 2026-11-23 `apt-get update` in the APT clients' build read `noble/universe` from 248 s to 1,759 s of the step (log of `e2e (deb)`,
 45157748657), and the NuGet clients' builds fetched the Mono packages until the step's limit; every such leg ended with "The action
 has timed out" and no word of what had hung. The jobs' own OS packages have gone through
-[apt-install.sh](../../.github/scripts/apt-install.sh) since 2026-11-18: a wall-clock bound per call (update 60 s, download 90 s,
+[apt-install.sh](../../.github/scripts/apt-install.sh): a wall-clock bound per call (update 60 s, download 90 s,
 unpack 120 s), a second attempt, the download separated from the unpacking, and an error that names the hosts it waited on.
 
 | Option | What it means | For | Against |
@@ -15112,7 +15102,7 @@ curl, wget, `npm ci`, `pip install` or the like itself, or mounts `ci` without i
 with a command that hangs, fails and succeeds; `TestClientImagesAFailedBuildNamesTheFetch` and
 `TestClientImagesTheKeyFollowsTheFetchScriptsItsBuildRuns` ([clientimages_test.go](../../internal/tools/ciworkflows/clientimages_test.go))
 hold the message and the key. Not verified: a real stalled mirror (the bound and the message were run against a command that hangs).
-Since 2026-12-30 the installs of the web workspace and of the release tools follow the same rule: in the jobs through `fetch.sh`
+The installs of the web workspace and of the release tools follow the same rule: in the jobs through `fetch.sh`
 ([web-packages.sh](../../deploy/ui-dev/web-packages.sh), three attempts of at most 300 s; the release tools' 90 s), in the release image's
 stage `web` by a loop of its own, because the folder of the scripts is not in that build's context. An install of the web workspace has
 also failed when a package of the lock file for this platform is missing afterwards
@@ -15133,8 +15123,8 @@ Context: the area `querybudget` (R-ARCH-027) measured a download's statements fr
 of 30 downloads that ran in nine of ten requests and spread over half of the window. On 2026-11-23, at a host load above 40, a
 download by signed link was charged a `GetSystemState` beside its `GetLiveItem`: the replica's readiness check reads `system_state`
 on its own rhythm, and a window that the host stretched held enough of its rounds to pass both rules. No rule on the instants of a
-log tells such a rhythm from a statement of every request. The first-request measurement of the same area had counted by the request's
-ID since F-125 (`testenv.RequestTransactions`, the pgx tracer of the replica's request pool and control connection).
+log tells such a rhythm from a statement of every request. The first-request measurement of the same area counts by the request's
+ID (`testenv.RequestTransactions`, the pgx tracer of the replica's request pool and control connection).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -15260,9 +15250,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: every kind leg ran `make image` itself: the Containerfile pulls `node:<version>-alpine`, `golang:<version>-alpine` and
 Alpine from Docker Hub, runs `npm ci` of `web/` against the npm registry and `go mod download` against the module proxy inside the
-build (unbounded, uncached: the F-156 pattern), fetches the analyser from github.com and the base from gcr.io. Ten legs of Test and
-Release per push and 25 legs of a scheduled nightly did so, two to four minutes each (111 to 173 s on GitHub-hosted runners,
-[e2e.md](../developer/e2e.md#findings-of-the-suite); 2 minutes in `e2e (nuget)` of run 44511234820). The gating job `image` builds the same Containerfile in every run. The image changes with every commit, so a cache keyed by
+build (unbounded, uncached), fetches the analyser from github.com and the base from gcr.io. Ten legs of Test and
+Release per push and 25 legs of a scheduled nightly did so, two to four minutes each (111 to 173 s on GitHub-hosted runners;
+2 minutes in `e2e (nuget)`). The gating job `image` builds the same Containerfile in every run. The image changes with every commit, so a cache keyed by
 its inputs would miss on every push.
 
 | Option | What it means | For | Against |
@@ -15288,7 +15278,7 @@ network, and the whole if the legs' start after the job `image` costs more than 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: F-156 (Test and Release 44511234820, 2026-11-19): `actions/setup-go` restored its cache ("Cache hit") and the gating job
+Context: in Test and Release 44511234820 (2026-11-19) `actions/setup-go` restored its cache ("Cache hit") and the gating job
 `chart` still downloaded 75 modules; one download from `proxy.golang.org` sent nothing for 16 minutes and the job reached its limit.
 setup-go keys its cache by `go.sum` alone and saves it only from a job without an exact hit, so the entry holds the modules and the
 build cache of whichever job finished first after a change of `go.sum`: the self-hosted entry of that day held 24 MB, the GitHub-hosted
@@ -15323,7 +15313,7 @@ Status: **Decided by the development agent on 2026-12-16** — selected from the
 the owner objects. It revises [Q-ARCH-523](#q-arch-523--the-go-module-cache-the-download-cache-keyed-by-gosum-completed-by-every-job-saved-by-the-first-that-missed)'s
 "the build cache is no longer cached" for these two jobs.
 
-Context ([test-cost.md §52](../developer/test-cost.md#52-the-image-scans-memory-code-lintings-minutes-and-the-layout-legs-seed-measured-lo-102-2026-12-16)):
+Context:
 golangci-lint loads every package through the go command's build cache, and every job starts with an empty one. On the development
 machine a lint of the tree took 130 s with both caches cold, 105 s with golangci-lint's own cache warm and the build cache cold (what
 CI has since [Q-ARCH-1271](#q-arch-1271--ci-keeps-the-lints-cache-from-one-run-to-the-next)), and 4.5 s with both warm; `make gosec`
@@ -15352,7 +15342,7 @@ the restore and the entry does not grow from day to day. The save runs also afte
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: `go` has no overall bound on a module fetch: in F-156 one request waited 16 minutes for a byte. Before, the downloads happened
+Context: `go` has no overall bound on a module fetch: in one run one request waited 16 minutes for a byte. Before, the downloads happened
 inside the make targets of the gating jobs, which only the job's limit bounded. `GOPROXY=https://proxy.golang.org,direct` falls back to
 the origin on 404 and 410 only; with `|` it falls back on any error, but a stall is no error.
 
@@ -15402,13 +15392,13 @@ workflows. Some are determined by pins and still not cached.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Cache the clients images, the Go modules and tools, the Quader image per run and the npm packages of `web/` in the kind legs; leave the rest, each named with its reason below (chosen) | | Covers the fetches that failed (F-156, F-158) and the ones a leg repeats most | The rest still depends on its host |
+| (a) Cache the clients images, the Go modules and tools, the Quader image per run and the npm packages of `web/` in the kind legs; leave the rest, each named with its reason below (chosen) | | Covers the fetches that failed and the ones a leg repeats most | The rest still depends on its host |
 | (b) Also cache the kind node image and the dev profile's images (`docker save`, `kind load`) | | No registry pull per leg | Roughly 2 GB per runner kind beside the 10 GB the repository has; at the 4 to 12 MB/s of the self-hosted restores slower than the registries' CDNs; the kind nodes pull most of them through containerd, not through the runner's Docker |
 | (c) Cache the browser of Playwright and the Go toolchain | | Two hosts fewer | About 150 MB and 70 MB more per runner kind for hosts that have not failed a run; the Go toolchain comes from a GitHub release asset and the cache is GitHub's as well |
 
 **Choice:** (a). Left as they are, each with the reason: the kind node image and the dev profile's images (registry pulls by digest,
 size; a registry inside the runners' cluster would be the remedy, which is the owner's infrastructure); the distroless base of the stub
-and driver images (one 2 MB pull from gcr.io per leg); the Go toolchain (setup-go, a GitHub release asset, bounded at 5 minutes, F-153);
+and driver images (one 2 MB pull from gcr.io per leg); the Go toolchain (setup-go, a GitHub release asset, bounded at 5 minutes);
 Helm and kubectl (their own hosts, bounded at 5 minutes); the charts of the dev profile (Q-ARCH-355, unchanged); Playwright's browser;
 the ClamAV signatures and the vulnerability databases, which change. **Rationale:** the budget goes to what failed and what a leg repeats
 most. The development agent revisits an entry of this list when a run fails on its host.
@@ -15526,7 +15516,7 @@ runnable") asks that a format adds a constant and nothing to another format's le
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Every format's leg on every change of shared code, as it was | The scope steps as they stood | A defect of shared code that only one client shows is found on the push | Every format's leg grows every push: about 939 runner minutes per push at 25 formats |
+| (a) Every format's leg on every change of shared code | The scope steps as they stood | A defect of shared code that only one client shows is found on the push | Every format's leg grows every push: about 939 runner minutes per push at 25 formats |
 | (b) A format's leg only for its own code; shared code runs the tiers below and the reference leg npm; every format's client in the nightly (chosen) | One reference leg per push of shared code, the rest each night | The cost of a push of shared code no longer grows with the formats' legs | What only another format's client shows of a change of shared code is found in the nightly, up to a day later |
 | (c) Every client in one shared cluster | One leg that loads every format's client images | One cluster bring-up instead of five | The leg that loads every format's client images and grows with each; the owner's rule of CLAUDE.md excludes it |
 
@@ -15550,7 +15540,7 @@ Context: Q-ARCH-540 names npm; the choice is recorded with its reasons so that i
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) npm (chosen) | `e2e (npm)` runs for a change of shared code | Its leg already holds the behaviour that is the same for every format: the mirror's clients-first test, replicas, collapse, upstream and endpoint (766 s of 1,428 in run 44693590111, [test-cost.md](../developer/test-cost.md#6-what-a-formats-own-leg-is-made-of-one-line-each-vi)); it runs on `large` without freeing disk | The longest of the five legs (23.8 minutes) |
+| (a) npm (chosen) | `e2e (npm)` runs for a change of shared code | Its leg already holds the behaviour that is the same for every format: the mirror's clients-first test, replicas, collapse, upstream and endpoint (766 s of 1,428 in run 44693590111); it runs on `large` without freeing disk | The longest of the five legs (23.8 minutes) |
 | (b) The cheapest leg, Debian (12.3 minutes) | | 11.5 minutes less per push of shared code | It holds almost nothing of the shared behaviour (22 s of repeated tests): a shared defect would pass it |
 | (c) The leg of the format the push touched most | | | No stable reference; a push of shared code alone touches none |
 
@@ -15575,12 +15565,11 @@ that no list names must not start nothing.
 **Choice:** (a), in [e2e-legs.sh](../../.github/scripts/e2e-legs.sh): a format's own paths are its package and data port, the files of
 shared packages under `internal/` and `cmd/` whose name carries the format's name as a word, its test upstream, its client manifests,
 images and e2e tests, and the few paths that are its alone (OCI's registry root and token service, NuGet's vectors, a format's browser
-journeys under `web/e2e/formats/<f>/`). OpenPGP (`internal/openpgp`) was Debian's until 2026-12-12 and is shared code since: Helm's
+journeys under `web/e2e/formats/<f>/`). OpenPGP (`internal/openpgp`) is shared code: Helm's
 provenance, Terraform, the repositories and the signature anchors import it. Two shared files are judged per changed line: a line of release.yml belongs to its job (a leg's job starts
 the leg; the header, `image` and `e2e-scope` are shared; every other job starts no leg), a line of `tools/versions.env` to the pin it
 sets (a format's client pins are that format's; the analyser's and ClamAV's images, `TRIVY_IMAGE` and `CLAMAV_IMAGE`, are the leg
-`vuln`'s, whose set loads both into kind, since 2026-11-23 and G3-16 of that day's triage: before, they were shared and started npm and not
-`vuln`). The paths that start no format leg are those no format leg builds, deploys or reads
+`vuln`'s, whose set loads both into kind). The paths that start no format leg are those no format leg builds, deploys or reads
 (the documentation but the manual, Go test files outside `test/e2e`, `test/integration`, the developer tools, the doubles of other sets,
 the Bastion's chart, the UI development profile, the other workflows, the configuration of jobs without a cluster). The legs `bastion`
 and `vuln` keep their own lists; two patterns of the vuln list never matched a file and stand as the paths they meant. A test runs the
@@ -15617,9 +15606,9 @@ coverage evidence runs when none of its needs failed or was cancelled, so a skip
 failed image does not read as a run of skipped legs; `coverage-report` needs no leg; Semantic Release's needs are unchanged and hold
 no e2e leg and not `e2e-scope`.
 
-**Revised** on 2026-12-09 (step 4.7 of the format readiness plan): a change that cannot
+A change that cannot
 be judged (a push without a commit to compare with, a pull request whose base or head is not in the clone, an error of the script, an
-empty decision) no longer runs every leg, which would be 25 legs at 25 formats, but what shared code runs: `npm`, with `bastion` and
+empty decision) does not run every leg, which would be 25 legs at 25 formats, but what shared code runs: `npm`, with `bastion` and
 `vuln`, whose cost does not grow with the formats, under a warning; every format's set runs in the nightly. The other formats' legs run
 `if: … needs.e2e-scope.outputs.<leg> == 'true'`, so an empty decision skips them. A dispatch still runs every leg: a person asks for
 the whole run.
@@ -15630,7 +15619,7 @@ the whole run.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks): four shards; the rule on the area's name stays, the suffix decides first. Superseded by [Q-ARCH-1219](#q-arch-1219--the-integration-shards-are-cut-by-the-seconds-their-areas-took-in-ci): the areas' measured seconds place them.
 
-Context: in Test and Release 44693590111 shard b ran 40.9 of its 45 minutes, a 34.8 and c 37.6 ([test-cost.md](../developer/test-cost.md#32-integration-shards-run-2-job-ids-package-level-the-1645-top-level-tests-are-in-dataintegration_tests_run2csv)),
+Context: in Test and Release 44693590111 shard b ran 40.9 of its 45 minutes, a 34.8 and c 37.6,
 every new package landed in b, and an average format adds 6.0 minutes. A model from the package times (each job: about 205 s of stack and
 teardown, each package its time and about 6.5 s) gives 34.7, 41.5 and 37.9 minutes for that split, within 0.6 of the measured ones.
 
@@ -15670,7 +15659,7 @@ more formats of the mean size before a night grows.
 
 **Applied:** [performance.yml](../../.github/workflows/performance.yml); [releasing.md](../developer/releasing.md#order-and-wall-time).
 
-**Revisited** on 2026-12-09 (step 4.4 of the format readiness plan), so that the lanes
+The lanes
 grow by a rule. **Measured** [the nightlies 47638922542 and 48069772257, a lane job from its first leg's start to its last leg's end, the
 longer of the two, minutes]: lane 1 holds 260 (`e2e-npm` 150, `e2e-nuget` 110), lane 2 130, lane 3 151, of which the four formats' sets
 70 (oci 20, deb 11, ansible 15, npm 24); a night took 284 and 287 minutes. **Rule:** a format's set is one job appended to the lane
@@ -15811,7 +15800,7 @@ malware scanner with `clamd` beside it (ClamAV). After Q-HA-372 the Deployments 
 the default when a second tool for images is built. **Applied in the spec:** R-ARCH-036 (Kinds); [ha-and-helm.md](ha-and-helm.md) R-HA-030,
 R-HA-068; [malware-scanning.md](malware-scanning.md)'s configuration. Code: [process.go](../../internal/config/process.go).
 
-**Revisited 2026-11-21:** the key gains `freshclam` (Q-ARCH-562) and, specified, `trivy-db`, the loader of the image scanner's database
+The key also takes `freshclam` (Q-ARCH-562) and `trivy-db`, the loader of the image scanner's database
 ([Q-ARCH-564](#q-arch-564--the-loader-of-the-analysers-database-is-a-kind-of-the-role-scanner-trivy-db)); the default stays `trivy`.
 
 
@@ -15859,8 +15848,8 @@ work needs scanning without a cluster, which the integration stack's scanner rep
 **Applied in the spec:** R-ARCH-036; [ha-and-helm.md](ha-and-helm.md) R-HA-067; [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-025;
 [operations-and-observability.md](operations-and-observability.md) R-OPS-048 (`inProcess` goes); [api-and-ui.md](api-and-ui.md) R-UI-038.
 
-**Revisited 2026-11-25** by [Q-ARCH-1064](#q-arch-1064--the-ui-development-profile-runs-the-image-scanner-beside-the-backend): the role
-`all` still builds no scanner, but the UI development profile runs `vuln-scanner-trivy` beside it, as processes of the role `scanner`.
+By [Q-ARCH-1064](#q-arch-1064--the-ui-development-profile-runs-the-image-scanner-beside-the-backend): the role
+`all` builds no scanner, but the UI development profile runs `vuln-scanner-trivy` beside it, as processes of the role `scanner`.
 
 ### Q-ARCH-564 · The loader of the analyser's database is a kind of the role `scanner`, `trivy-db`
 
@@ -15891,7 +15880,7 @@ Status: **Decided by the development agent** — selected from the options below
 [Q-ARCH-1219](#q-arch-1219--the-integration-shards-are-cut-by-the-seconds-their-areas-took-in-ci): four shards still, placed by the areas' measured seconds instead of their names.
 
 Context: in Test and Release 44948103795 (2026-11-21, the day's last whole run) the shards of [Q-ARCH-544](#q-arch-544--the-integration-shards-are-cut-by-a-rule-that-spreads-a-formats-areas-over-all-three)
-ran 38.2, 43.4 and 42.1 of their 45 minutes (a, b, c; [test-cost.md](../developer/test-cost.md#8-integration-shards-on-2026-11-21-run-44948103795)).
+ran 38.2, 43.4 and 42.1 of their 45 minutes (a, b, c).
 b, which every new platform area joins, had taken those of that day (`signatures`, `signing`, `malware` with the ClamAV tests) and
 stood six seconds under the 43.5 minutes at which the plan cuts a shard (the plan's rule of 2026-11-20); c had
 grown from 39.3 minutes in the first run of the rule (44735324156) to 42.1. The packages took 2064, 2206 and 2219 s; the rest of a job is about 210 s that do not depend on its packages
@@ -15919,19 +15908,18 @@ is empty, or the coverage evidence does not require a shard's report (about 3 s 
 checks, the growth of a day like 2026-11-21 spreads over b and d instead of filling b. The development agent would cut a fifth shard by
 the same rule when one of the four is stopped by its limit or passes 43.5 minutes, unless option (e) has been taken by then.
 
-**Revised** on 2026-12-09 (step 4.1 of the format readiness plan): the suffix rule
+The suffix rule
 cannot cut a, c or d further, since every format adds to all three. The second cut: when a, c or d passes 43.5 minutes green, the
 areas of its suffix split by the first letter of the format's ID, `a` to `m` staying and `n` to `z` going to a new shard (e from a, f
 from c, g from d), in the Makefile a `foreach` over the letters; the platform areas stay where they are, and b is cut by option (a)'s
 names. `TestAFormatsIntegrationAreasCarryTheSuffixes` holds that an area named after a format carries a suffix (npm's, NuGet's and
-OCI's single areas and `debkeys` are older than the rule). In Test and Release 48280380299 (2026-12-09, after the kit move's first
-packages and the harness fix of step 2) a took 25.1, b 28.4 and d 23.2 minutes of their 45. **Revised** on 2026-12-12 by [Q-ARCH-1198](#q-arch-1198--the-bastions-integration-areas-run-in-shard-d): the
+OCI's single areas and `debkeys` are older than the rule). In Test and Release 48280380299 (2026-12-09, after the kit move began) a took 25.1, b 28.4 and d 23.2 minutes of their 45. By [Q-ARCH-1198](#q-arch-1198--the-bastions-integration-areas-run-in-shard-d) the
 Bastion's areas run in d.
 
 **Applied:** [Makefile](../../Makefile) (`INTEGRATION_SHARD_A` to `INTEGRATION_SHARD_D`); [release.yml](../../.github/workflows/release.yml)
 (the matrix of the job `integration`, the reports the coverage evidence requires);
 [integrationshards_test.go](../../internal/tools/ciworkflows/integrationshards_test.go); [releasing.md](../developer/releasing.md#ci),
-[build-and-test.md](../developer/build-and-test.md), [test-cost.md](../developer/test-cost.md#8-integration-shards-on-2026-11-21-run-44948103795).
+[build-and-test.md](../developer/build-and-test.md).
 
 ### Q-ARCH-580 · A test process parses the API document for its response validators once
 
@@ -15940,7 +15928,7 @@ Status: **Decided by the development agent** — selected from the options below
 Context: almost every integration test builds an installation of its own (`testenv.NewStack`), and each installation built a
 response validator with `apitest.New`, which loads, validates and routes the 1.2 MB `api/openapi.yaml` with kin-openapi: 0.60 s of the
 1.83 s an installation cost on the development workstation, about 1.25 s of 2.5 s on a runner, in about a thousand tests of every
-shard (measured on 2026-11-23 by the plan of the installation cost, [test-cost.md](../developer/test-cost.md)). Sixteen fixtures of
+shard (measured on 2026-11-23). Sixteen fixtures of
 other areas call `apitest.New` the same way. A validator only reads the document; what it saw is its own record. The unit tier of
 `internal/api/v1` already shares one parse per test binary (`sharedSpec`).
 
@@ -15965,8 +15953,7 @@ about 0.6 s (a runner: about 1.25 s) from every installation of the tier without
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: `testenv.NewStack` created an empty database for every installation and ran every migration step into it (109 when it was
-measured, 110 at this change): 0.57 to 0.69 s on the development workstation, about 0.55 s on a runner, in about a thousand tests
-(the plan of the installation cost, [test-cost.md](../developer/test-cost.md)). A clone of a migrated database took 27 to 66 ms there. The first migration draws
+measured, 110 at this change): 0.57 to 0.69 s on the development workstation, about 0.55 s on a runner, in about a thousand tests. A clone of a migrated database took 27 to 66 ms there. The first migration draws
 `installation_id`, `keyspace_id` and `incarnation` into `system_state` at random (R-OPS-024); every Valkey key carries the keyspace
 (R-ARCH-030), so two clones that kept the template's rows would share their Valkey state, which is the one way a clone can make a
 test lie. The area `uploads` clones a template of its own per run already, without Valkey. Several test binaries can meet on one
@@ -16057,8 +16044,8 @@ Status: **Decided by the development agent** — selected from the options below
 Context: [Q-OPS-157](operations-and-observability.md#q-ops-157--the-start-up-renders-the-manual-on-the-first-request-and-parses-the-api-document-once)
 made the composition root parse the embedded document once per `App` (`App.apiDocument`, a `sync.Once` field), shared by the
 authentication area and the client listener. A replica runs one `App`. The tests of `internal/app` and the integration harness start many
-in one process, and each start paid its own parse: 38 to 67 ms per replica start on the development workstation (the plan of the
-installation cost, [test-cost.md](../developer/test-cost.md)). The document is embedded in the binary and never changed after it is loaded.
+in one process, and each start paid its own parse: 38 to 67 ms per replica start on the development workstation (measured
+on 2026-11-23). The document is embedded in the binary and never changed after it is loaded.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16125,7 +16112,6 @@ and `TestStatementBoundIsNoOutage` (unit).
 ### Q-ARCH-1041 · A statement whose cancel request is dropped ends when the server sees its client gone
 
 Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
-Closes H-1662 of this page.
 
 Context: a read outside a transaction that passes the request's bound is ended by the driver with a cancel request to the address it
 connected to and a close of its connection (Q-ARCH-650, Q-ARCH-498). Through a pooler with several instances behind one Service the
@@ -16154,7 +16140,7 @@ would need peers, and the chart's page says so.
 
 **Applied in the spec:** [ha-and-helm.md](ha-and-helm.md) R-HA-014 (the role default), R-HA-015 (the parameter's table and the
 configuration), R-HA-058 (preflight's five settings and the cancel requests through a pooler), Q-HA-173's profile (the role default of
-`up.sh`); H-1662 is closed. Code: [database.go](../../internal/config/database.go) (`DatabaseSession.ClientConnectionCheckInterval`),
+`up.sh`). Code: [database.go](../../internal/config/database.go) (`DatabaseSession.ClientConnectionCheckInterval`),
 `runtimeParams` in [connect.go](../../internal/meta/postgres/connect.go), `checkRoleDefaults` in
 [preflight.go](../../internal/meta/postgres/preflight.go), [deploy/dev/up.sh](../../deploy/dev/up.sh). Test:
 `TestR_ARCH_019_AStatementWhoseCancelIsDroppedEndsWhenItsClientIsGone` ([cancel_test.go](../../test/integration/postgres/cancel_test.go),
@@ -16440,7 +16426,7 @@ pairs, 693 together and each once, against the 693 of the whole pass's list, wit
 each, the seed included. **Revisit** when a leg's render step passes 30 minutes (one more leg), and when the screens' own time per pair is
 the thing to cut.
 
-**Revisited** on 2026-12-09: part 3's render step took 33.2 minutes in Test and Release 48277011919 and four of five parts 28 to 29
+Part 3's render step took 33.2 minutes in Test and Release 48277011919 and four of five parts 28 to 29
 minutes in 48280380299, so a sixth leg is in the matrix (about 4 runner minutes of a leg's fixed part per push).
 
 **Applied:** [release.yml](../../.github/workflows/release.yml) (`ui-layout-fixtures`, `ui-layout`); [Makefile](../../Makefile)
@@ -16457,7 +16443,7 @@ Status: **Decided by the development agent** on 2026-11-27; it stands until the 
 Context: `TestHeldDownloadCost` ([cost_test.go](../../test/integration/overload/cost_test.go)) failed in `integration (shard b)` of runs
 45884484258 and 45891257094 with 705 and 706 KiB of heap and stacks per held download against the 640 KiB charged (its bound is 10 %
 above, 704 KiB); the test then read the heap at `GOGC=10`, whose garbage alone could be 100 KiB per download, and reads it at `GOGC=1`
-since 2026-11-27 (about 638 KiB measured then). Whether the charge has room enough was measured on the base `35b577707`.
+(about 638 KiB measured). Whether the charge has room enough was measured on the base `35b577707`.
 
 **Measured** [this machine, macOS arm64, under other builders' load, 100 downloads held per size, `GOGC=1`, three runs]: heap in use 541 to
 560 KiB and stacks 72 to 74 KiB per held download, **615 to 633 KiB together**, resident 620 to 643 KiB (5 MiB: 615, 628, 628; 8 MiB: 625,
@@ -16480,19 +16466,19 @@ downloads, its own heap and the garbage, about 61 to 67 MiB [derived: the held p
 31 % of `L` (217.6 MiB), more than the 20 % the slots leave, in a container far below what the chart admits; at 1 GiB the same bytes are
 7 to 8 % of `L`. `TestMemoryAdmission`'s container is 384 MiB since [Q-ARCH-1073](#q-arch-1073--the-memory-admission-test-runs-in-a-container-of-384-mib).
 
-**Revisited** on 2026-12-01: run 46608362064 read 632 KiB of heap in use and 73 KiB of stacks (705) per held download at 5 MiB and
+Run 46608362064 (2026-12-01) read 632 KiB of heap in use and 73 KiB of stacks (705) per held download at 5 MiB and
 620 at 8 MiB. The heap in use read once also holds what comes and goes beside the downloads: garbage and free slots, the Sentinel
 probe's connections (1 MiB of buffers each, three every 5 s), 3.3 MiB still live right after the deploy, the 1.4 MiB of a compressed
-scrape. Since then the test reads `go_gc_heap_live_bytes`, the heap gate's own number, as the lowest of five GC cycles on each side; the
+scrape. The test therefore reads `go_gc_heap_live_bytes`, the heap gate's own number, as the lowest of five GC cycles on each side; the
 downloads are live in every cycle, so the lowest holds them whole. **Measured** [a Linux container on this machine (kernel 6.10, 20 CPUs,
 `tcp_wmem` 4 MiB) against the integration stack, under other builders' load, a replica per size and run; KiB per held download]:
 
 | Reading | 5 MiB | 8 MiB |
 |---|---|---|
-| Heap in use and stacks, read once (the test until 2026-12-01), 10 runs | 612 to 657 | 605 to 663 |
+| Heap in use and stacks, read once, 10 runs | 612 to 657 | 605 to 663 |
 | The same held state read again right after | 609 to 661 | 605 to 640 |
 | Live heap and stacks, lowest of five cycles, the same 10 runs | 624 to 630 | 625 to 630 |
-| The test since, 5 runs (3 on macOS) | 623 to 629 (625 to 628; 476 once, its resident set as low) | 628 to 642 (628 to 629) |
+| The test's reading, 5 runs (3 on macOS) | 623 to 629 (625 to 628; 476 once, its resident set as low) | 628 to 642 (628 to 629) |
 | The test on a quiet host, 3 runs on macOS (2026-12-17, load 12 to 16 on 20 cores; live heap 551 to 554, stacks 76 to 78, resident 496 to 522) | 628, 629, 632 | 628, 629, 629 |
 | The test in CI, `integration (shard a)` of the five green Test and Release runs of 2026-12-16 from 49801922354 to 49917371857 [Linux, the small runner class; live heap 549 to 564, stacks 76 to 85, resident 640 to 670] | 627 to 643 (643 in 49917371857) | 634 to 640 |
 
@@ -16540,14 +16526,14 @@ or 64 send buffers, which lets a limit as small as 137 MiB through with the cach
 | (b) A refusal at start | The binary decides | Every way of running is covered | An estimate turns into an outage at start, while the heap gate still sheds what the slots let through |
 | (c) Subtract the replica's own bytes from the slots' share (Q-ARCH-1073 (d)) | Fewer slots | Small containers get a true count | Changes the admission's arithmetic for containers below every default of the chart |
 
-**Choice:** (a). Since 2026-12-31 the chart needs no check of its own for it: the low-water mark must hold the 288 MiB of the caches without a
+**Choice:** (a). The chart needs no check of its own for it: the low-water mark must hold the 288 MiB of the caches without a
 setting too (Q-ARCH-243), so every limit that passes there, 592 MiB at the least, leaves 100 MiB beside the slots. The binary's
 warning stays. The figure is `replicaOwnBytes` of [memory.go](../../internal/app/memory.go) (`ownMemoryLeft`) and `$own` of
 [_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl). **Revisit** when a measurement of the idle replica exceeds
 64 MiB by more than its spread, or when the admission's arithmetic changes. **Applied in the spec:** R-HA-036, R-HA-029's table
 ([ha-and-helm.md](ha-and-helm.md)).
 
-**Revisited** on 2026-12-01, after a replica stopped holding the parsed API document (R-API-002) and the Sentinel probe's connection was
+A replica does not hold the parsed API document (R-API-002), and the Sentinel probe's connection is
 sized to its reply (R-ARCH-031). **Measured** [this machine, macOS arm64, load average 16 to 40 from other builders, the integration
 stack, caches off, `GOGC=1`, a replica per role and binary, two rounds; `go_gc_heap_live_bytes` as the lowest of five GC cycles after
 15 s idle, MiB]: **Decided by the owner on 2026-12-01:** the figure stays 64 MiB (his choice of three: keep it, 40 MiB as the live bytes alone, 48 MiB with a quarter of room). A lower figure would only admit pods below 377 MiB, which nobody runs, and at 40 MiB a pod at that bound would have no room beside its live heap; what the day's repair gained stays as room in every replica.
@@ -16643,7 +16629,7 @@ pages is 176 answers. The amd64 image was not built here.
 ### Q-ARCH-1079 · The reads of a stored package's contents have a queue of their own
 
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the product's
-purpose or a rule he already gave is decided, not presented); it stands until the owner objects. H-2137 is closed.
+purpose or a rule he already gave is decided, not presented); it stands until the owner objects.
 [R-ARCH-016](#r-arch-016--background-job-framework-on-postgresql).
 
 `deb-contents` (R-DEB-039) and `nuget-contents` (R-NUGET-038, R-NUGET-039) ran in the queue `default`, beside `bastion-catalogue` and
@@ -16665,8 +16651,7 @@ R-NUGET-039.
 
 ### Q-ARCH-1080 · The work memory of a request is charged to the guard before the work starts
 
-Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #69 and #70, H-609 and H-563
-closed): a question whose answer follows from the product's purpose or a rule the owner already gave is decided, not presented.
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #69 and #70): a question whose answer follows from the product's purpose or a rule the owner already gave is decided, not presented.
 
 Context: R-ARCH-005 step 4. The guard charged a request what a download holds (640 KiB with the defaults) and lowered it with
 `Ticket.Settle`, capped at that charge for one reader. Two kinds of work held far more and were invisible to it until a GC cycle
@@ -16722,12 +16707,12 @@ at once and admits the rest of its slots for everything else.
 
 ### Q-ARCH-1081 · A client listener holds at most four connections per request of its in-flight limit, and the oldest idle one makes room
 
-Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #54, H-324 closed, H-322 kept): a
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #54): a
 question whose answer follows from the product's purpose or a rule the owner already gave is decided, not presented.
 
 Context: R-ARCH-005. Step 4 counts requests; a connection that has sent none held its memory and file descriptor outside every
 bound until `server.read_header_timeout` (10 s) or `server.idle_timeout` (120 s) closed it, and nothing bounded how many a replica
-accepted (H-324). The other half of the queue item, a share of the memory slots per client address (H-322), would refuse the build
+accepted. The other half of the queue item, a share of the memory slots per client address (H-322), would refuse the build
 agents that reach an installation through one proxy or NAT address.
 
 | Option | What it means | For | Against |
@@ -16776,7 +16761,7 @@ row; a one-off program, not kept):
 
 A Bastion's cap of 4,096 holds at most 131 MiB. That memory is Go heap: the heap gate of step 4 sees it and refuses requests while it
 is high, but the memory slots do not charge it. The cap derives from `max_in_flight`, not from the memory: on the chart's 2 GiB
-container the worst row is about a third of the heap gate's mark (1,393 MiB). *Since 2026-12-27 the memory bounds the connections too*
+container the worst row is about a third of the heap gate's mark (1,393 MiB). The memory bounds the connections too
 ([Q-ARCH-40690](#q-arch-40690--the-connections-of-a-process-share-a-tenth-of-its-go-memory-limit)).
 
 ### Q-ARCH-1082 · A read past its statement bound asks the database whether it answers before it ends
@@ -16828,8 +16813,8 @@ The binary embeds them, so no placeholder kept them out of the harness as [Q-ARC
 keeps the UI's build out. Every stack of the harness is a new installation, so its first replica uploaded every picture and the
 stack's cleanup removed them again: 18 pictures at `fe490c883`, 90 at `7df934834`, 120 (4.6 MB) at this change. In the pipeline each
 test that starts a replica took 0.5 to 1.5 s more between those two commits (`ansiblelocal` median 1.26 → 2.73 s, the four shards
-+1,637 s); locally the median of `debkeys` went from 0.33 to 0.58 s and was 0.70 s at this change
-([test-cost.md](../developer/test-cost.md#15-the-harness-regression-of-2026-11-29-2026-12-09)). No integration test reads a picture or
++1,637 s); locally the median of `debkeys` went from 0.33 to 0.58 s and was 0.70 s at this change.
+No integration test reads a picture or
 the docs build from the store or below `/docs/_/`; `uiassets` reads the site's search index, which a replica publishes when its site is
 first rendered, whatever its files.
 
@@ -16851,14 +16836,14 @@ with a named picture serves it and publishes it once; [build-and-test.md](../dev
 
 ### Q-ARCH-1084 · The integration areas keep one installation per test: no case runner
 
-Status: **Decided by the development agent** (step 2 of the format readiness plan); it
+Status: **Decided by the development agent** ; it
 stands until the owner objects.
 
 Context: since [Q-ARCH-1083](#q-arch-1083--a-replica-of-the-in-process-harness-publishes-no-documentation-files-unless-its-test-names-them)
 an installation of the harness costs about 0.2 s locally and about 0.6 s on a runner. A case runner would start one installation per
 area and run its cases as subtests of it. The shards after the fix took 25.1 / 28.4 / 34.6 / 23.2 and 25.2 / 22.4 / 34.9 / 19.1 minutes
 (a / b / c / d), against a peak of 40.4 and 31.2 at the longest before the regression; shard c's growth since then is areas that start
-no replica ([test-cost.md](../developer/test-cost.md#15-the-harness-regression-of-2026-11-29-2026-12-09)).
+no replica.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -16875,11 +16860,11 @@ again or a shard's time is mostly installations.
 
 ### Q-ARCH-1095 · A format's browser journeys run in its own leg, and the harness starts none
 
-Status: **Decided by the development agent** (step 4.3 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: `access-long` ran four format journeys on every change (npm's packages, NuGet's, Debian's and Ansible's screens, 60.5 s of its
-326.5 s of journeys, [test-cost.md](../developer/test-cost.md#34-browser-journeys-inside-teste1_11journeys-playwright-resultsjson-of-e2e-playwright-access-long-run-2-artifact-14611581683)), so its time grew with every format that got
+326.5 s of journeys), so its time grew with every format that got
 one. Ansible's documentation journeys already ran in Ansible's leg, which installed the web workspace and the browser (76 to 121 s
 measured) before `make dev-up`.
 
@@ -16922,7 +16907,7 @@ its own leg, nothing to another's.
 
 ### Q-ARCH-1096 · A push renders each format's screens up to a budget, and the whole of the formats it changed
 
-Status: **Decided by the development agent** (step 4.2 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects. Rewrites row 5 of
 [Q-ARCH-1063](#q-arch-1063--where-the-minutes-of-the-suite-are-each-of-the-six-ranked-costs-decided).
 
@@ -16968,7 +16953,7 @@ Held by `budgetProblems` at every load of the render set, [selection.spec.ts](..
 | at 25 formats, no format changed | 561 + at most 25 × 12 = 861 | about 131 (against about 2,000 pairs and 240 minutes under (a)) |
 ### Q-ARCH-1097 · A format's e2e leg is one call of a reusable workflow
 
-Status: **Decided by the development agent** (step 5.1 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: each format's leg was a job of about 160 lines in release.yml and again in performance.yml, five formats twice, that differed in
@@ -17006,7 +16991,7 @@ image named in every leg (`e2e.sh`'s default), the npm legs' clients load before
 
 ### Q-ARCH-1098 · The counting stubs share one throttle and one open-request counter, in test/stubkit
 
-Status: **Decided by the development agent** (step 5.1 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: the throttle of R-REPO-059 and the counter of open requests of R-REPO-055 were copied into each of the five counting stubs
@@ -17027,7 +17012,7 @@ its classes, its answers and its control API.
 
 ### Q-ARCH-1099 · A step of How to add a format is held by a test over the registry; the tables of the documents stay unheld
 
-Status: **Decided by the development agent** (step 5.2 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: the checklist [How to add a format](../developer/formats.md#how-to-add-a-format) marks each step **Held** or **Not held**. A
@@ -17055,7 +17040,7 @@ and a format's places by its ID in `TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles
 
 ### Q-ARCH-1090 · Check 9 replays a route's removal without a request and reads LocalDocument's revision
 
-Status: **Decided by the development agent** (step 3.9 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: a cleanup rule, the files API's job and a retention run remove items with no request; the merged-metadata cache keeps a
@@ -17077,7 +17062,7 @@ for OCI, the test format's `LocalDocument` answers its row's revision.
 
 ### Q-ARCH-1091 · Check 27 refuses what a change case asked and holds the answer to the declared shape and the host's state
 
-Status: **Decided by the development agent** (step 3.10 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: every format with package names asks the ownership rule in its commit ([authorization.md](authorization.md) R-AUTHZ-018) and,
@@ -17100,12 +17085,11 @@ and a format's own write path (a push through a virtual repository, Debian's nam
 
 **Applied:** check 27 ([checks_refusals.go](../../internal/formats/formattest/checks_refusals.go)), the host's kept answers
 ([host.go](../../internal/formats/formattest/host.go)), the test format's option `ChecksShadowing` and six defects
-(`TestR_AUTHZ_018_KitCheck27`), the two ownership rows of npm's dist-tag refusals
-([test-cost.md](../developer/test-cost.md#20-the-write-refusals-in-the-kit-and-what-of-the-areas-it-covers-2026-12-09)).
+(`TestR_AUTHZ_018_KitCheck27`), the two ownership rows of npm's dist-tag refusals.
 
 ### Q-ARCH-1092 · Check 28 stores a version's plan on the in-memory host as the engine stores it
 
-Status: **Decided by the development agent** (step 3.11 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: a download ahead (R-CUR-011) and a mirror pass (R-REPO-051) store what the format's plan names for a version, and a probe
@@ -17127,12 +17111,11 @@ holds (Debian's parsed indexes, R-DEB-036).
 
 **Applied:** check 28 ([checks_plan.go](../../internal/formats/formattest/checks_plan.go)), `Host.Fill`
 ([host.go](../../internal/formats/formattest/host.go)), `Fixture.Probes` and `Fixture.UnsentProbes`, four defects of the test format
-(`TestR_CUR_011_KitCheck28`), the download-ahead tests of `nuget`, `ociremote` and `ansibleremote`
-([test-cost.md](../developer/test-cost.md#21-the-version-plan-in-the-kit-and-the-download-ahead-tests-of-the-areas-2026-12-09)).
+(`TestR_CUR_011_KitCheck28`), the download-ahead tests of `nuget`, `ociremote` and `ansibleremote`.
 
 ### Q-ARCH-1093 · A later download is the Delivery fixture's file and the requests the fixture names
 
-Status: **Decided by the development agent** (step 3.11 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: check 28 holds a stored plan to a later download of the version. A version of npm, NuGet, Debian and Ansible Galaxy is one
@@ -17154,7 +17137,7 @@ format must declare and the code cannot tell; with it the mutation fails check 2
 
 ### Q-ARCH-1100 · Check 23 holds mode onlyAllowed and asks the upstream nothing for what the rules refuse
 
-Status: **Decided by the development agent** (step 3.12 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: check 23 held a remote's documents and its refused file in mode `allExceptBlocked`. That mode `onlyAllowed` delivers the
@@ -17174,12 +17157,11 @@ but a format can still ask its upstream before the rules decide, through a query
 
 **Applied:** [checks_delivery.go](../../internal/formats/formattest/checks_delivery.go), [store.go](../../internal/formats/formattest/store.go)
 (`MemRemote.Asked`), the test format's `AsksUpstreamBeforeRules` and `IgnoresOnlyAllowed` (`TestR_CUR_003_KitCheck23`), the five remote
-formats' `KeptArtifact`; the integration twins removed are listed in
-[test-cost.md](../developer/test-cost.md#22-the-rest-of-the-kit-gaps-and-the-integration-twins-they-cover-2026-12-09).
+formats' `KeptArtifact`.
 
 ### Q-ARCH-1101 · Checks 5 and 17 hold a member that cannot be asked and a lost object on the in-memory host
 
-Status: **Decided by the development agent** (step 3.12 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: when the core drops a virtual repository's member it could not ask, it merges the rest and marks the answer partial
@@ -17203,7 +17185,7 @@ a running stack (`ansiblevirtual`'s `TestR_ANS_023_…`).
 
 ### Q-ARCH-1102 · Check 27 holds the ownership calls of every case to the host's live versions
 
-Status: **Decided by the development agent** (step 3.12 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: the ownership rule lets any holder of the action pass a first version of an unclaimed name
@@ -17227,7 +17209,7 @@ in npm's `TestR_AUTHZ_018_OwnershipAtPublish` and the rule's own tests.
 
 ### Q-ARCH-1103 · Check 13 reaches a query and a stated refusal, and asks a content case again on a fresh, seeded host
 
-Status: **Decided by the development agent** (step 3.13 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: OCI's finish of an upload names the blob's digest in the query and answers a refused `deploy` `404 BLOB_UPLOAD_UNKNOWN`, so
@@ -17256,7 +17238,7 @@ format's `RemovesDespiteRefusal` (`TestR_AUTHZ_007_Check13HoldsFixtureActionsToT
 
 ### Q-ARCH-1104 · Three tables of format rows share one installation each: the importer, the download budget and the purgers
 
-Status: **Decided by the development agent** (step 3.13 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: [Q-ARCH-1084](#q-arch-1084--the-integration-areas-keep-one-installation-per-test-no-case-runner) keeps one installation per test,
@@ -17279,7 +17261,7 @@ rest of the areas keep Q-ARCH-1084.
 
 ### Q-ARCH-1105 · Check 17 holds the vulnerability block's refusals in the declared error shape
 
-Status: **Decided by the development agent** (step 3.13 of the format readiness plan); it
+Status: **Decided by the development agent**; it
 stands until the owner objects.
 
 Context: the vulnerability block refuses a download through the same serve checks as the malware and the signature gate, and each
@@ -17359,7 +17341,7 @@ the Node image's pin writes other bytes for the same graph, which changes no ins
 change demands, writes them.
 
 **Applied:** the [Makefile](../../Makefile) (target `npm-reference` alone), [perf/npm/reference.sh](../../perf/npm/reference.sh)
-(writes only), [perf/README.md](../../perf/README.md), [Q-NPM-43](formats/npm.md#q-npm-43--which-npm-writes-the-reference-lockfile-and-how-it-is-kept-honest) revised; `TestReferenceLockfileMatchesTheCorpus` of
+(writes only), [perf/README.md](../../perf/README.md), [Q-NPM-43](formats/npm.md#q-npm-43--which-npm-writes-the-reference-lockfile-and-how-it-is-kept-honest); `TestReferenceLockfileMatchesTheCorpus` of
 [test/npmstub/lockfile_test.go](../../test/npmstub/lockfile_test.go).
 
 ### Q-ARCH-1108 · A render's answer is type-checked against the API's schemas
@@ -17468,7 +17450,7 @@ sequenceDiagram
   participant DB as PostgreSQL
   P->>DB: body: package, version, item, format rows
   P->>DB: body: auto claim decided on the committed claims (no lock)
-  Note over P,DB: pre-commit step, stage by stage (revised 2026-12-16, Q-REPO-624)
+  Note over P,DB: pre-commit step, stage by stage (Q-REPO-624)
   P->>DB: work: (4,5) shared, the repository locks (5) of the repository and the virtual ones above it shared (those above exclusive for an auto claim into a member), the lock of its settings shared, the repository FOR KEY SHARE
   P->>DB: work: read memberships and versions, take the remote members FOR KEY SHARE, read the claims that decided the name
   P->>DB: work: what the shadowing check read moved and no claim of the repository covers the name: refuse (503)
@@ -17492,7 +17474,7 @@ change (R-DEB-010, [Q-DEB-157](formats/debian.md#q-deb-157--a-change-of-a-suite-
 and, as before, the change log's epoch (R-ARCH-018, step 1). A note written by a pre-commit step that runs after the change log's own
 step is written by a step of its own.
 
-**Revised on 2026-12-10, writers and a reader beside the step.**
+**Writers and a reader beside the step.**
 
 | Writer | What went wrong | Now |
 |---|---|---|
@@ -17505,7 +17487,7 @@ step is written by a step of its own.
 | The delete of the repository whose claim decided the name (R-REPO-013) | The delete changes no version the step compares when the repository is no member of the virtual repository (a `global` claim), and its claims stay stored until the deletion job removes the row (Q-REPO-106): `ClaimsStillHeld` found them, and the publish committed beside a delete whose own check had not seen the package. During the job the check read the claim as deciding, so nothing was exposed, and the name fell to the remote member when the row went | The step holds the repositories of the claims it confirms `FOR KEY SHARE` together with the remote members, in the same statement in id order (`committedExposure.owners`; the query returns `lifecycle`), and a claim of a repository being deleted is not held. The delete takes its project `FOR SHARE` and then its row `FOR UPDATE` (`DeleteTx`), so it committed before the step and the step refuses the publish (503), or it waits for the commit and its check asks for the name ([Q-REPO-530](repositories-and-proxy.md#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)). The checks count such claims as gone (`claimIndex.without`), and so does the auto claim's skip rule (`ListOtherClaims`). The delete takes no row the step holds, so the two never wait in a cycle. Cost: no statement more; one row more in the lock statement per claim's repository |
 | The lowering of a project's level (R-AUTHZ-033 rule 3) | The cascade took the project's repositories above the level `FOR UPDATE` in the order of the scan. That lock waits for the step's `FOR KEY SHARE` on a remote member or a claim's repository, while the step waits for the row of the repository it publishes into, which the cascade may hold already: a cycle PostgreSQL ends after `deadlock_timeout` by aborting one side. A delete took its row and then the virtual repositories that list it in key order, without the project, and the cascade could hold one of those while it waited for the deleted one. Seen in the code, not measured | The cascade (`ProjectLowerRepositories`) takes its rows in id order and `FOR NO KEY UPDATE`, the lock its update takes, as it writes no key: the step's key share and the cascade never wait for each other, and on the row of the repository published into one waits for the other's commit. A delete takes the project `FOR SHARE` before its row, as a create and an update do, so it waits for a cascade that holds the project before it takes any row ([authorization.md](authorization.md) Q-AUTHZ-282). Cost: none for the cascade; one row lock (the project's) for a delete |
 
-**Revised on 2026-12-16, the steps run in stages ([Q-REPO-624](repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).**
+**The steps run in stages ([Q-REPO-624](repositories-and-proxy.md#q-repo-624--the-first-publishes-into-one-repository-share-their-checks-and-raise-the-claims-version-last)).**
 The steps ran in the order they were registered, and the first of them that took a row every writer of the repository takes held it
 across all that came after: the auto claim's step raised the claims version first, then read, checked, inserted and audited, and the
 Debian raise, the index job, the malware scan and the change log followed, sixteen statements under the repository's row. Fifty first
@@ -17523,11 +17505,11 @@ answer of an idempotent request that carries the epoch, R-AUTHZ-032). Within a s
 own are done. A row of a later stage is so never held while the transaction waits for one of an earlier stage, and none is held
 across another step's work.
 
-**Revised on 2026-12-29, the settings have a lock of their own
+**The settings have a lock of their own
 ([Q-ARCH-97070](#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)).** Where this block orders an update, a delete or a
 bulk write of repositories with the step by the row `FOR UPDATE` against the step's `FOR KEY SHARE`, the lock of the repository's settings
-orders them now: the step shares it before each of those key shares, the change takes it exclusively and then the row `FOR NO KEY UPDATE`,
-several in ascending id order as before.
+orders them: the step shares it before each of those key shares, the change takes it exclusively and then the row `FOR NO KEY UPDATE`,
+several in ascending id order.
 
 **Applied in the spec:** R-ARCH-019 (the transactions), R-REPO-023 (the serialisation bullet) and Q-REPO-285, R-DEB-010 ("The job"),
 R-MAL-004 ("At commit"). Code: `meta.ErrConcurrentChange` and `meta.Stage` in [meta.go](../../internal/meta/meta.go), the stages in
@@ -17570,7 +17552,7 @@ carry, a wait that ended as a lock's read as the first request still running.
 | (c) The weak lock for a change that moves no routing, the strong one otherwise | A description never waits | The harmless save is fast | What the change is, is known only under the lock, and raising the lock inside the transaction closes a cycle with a publish that raises the claims version |
 | (d) A gate of its own for the deliberate sharers, the row then `FOR NO KEY UPDATE` | An advisory lock per repository | Ends the incidental wait and keeps the order | Six takers and every lock order proven again: a change of its own, which the measurement speaks for |
 
-**Revised on 2026-12-29:** (d) is built
+(d) is built as well
 ([Q-ARCH-97070](#q-arch-97070--the-settings-of-a-repository-have-a-lock-of-their-own)). Of (a) the code and its wording stay, for the wait
 that is left.
 
@@ -17908,8 +17890,8 @@ Context: Q-ARCH-530's reaper ends every other process of the scanner's container
 ### Q-ARCH-1172 · A format whose protocol is `/files/` serves its remote and virtual classes through routes the raw handler hands over
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
-**Built** (GN-P1): `Dispatcher.ServeFiles` of [files_read.go](../../internal/api/dispatch/files_read.go), the hand-over in `serve` of
-[handler.go](../../internal/api/rawfiles/handler.go), `catalog.Facts.ServedAtFiles`; the generic format's route of the class remote is built (GN-1).
+**Built**: `Dispatcher.ServeFiles` of [files_read.go](../../internal/api/dispatch/files_read.go), the hand-over in `serve` of
+[handler.go](../../internal/api/rawfiles/handler.go), `catalog.Facts.ServedAtFiles`; the generic format's route of the class remote is built.
 
 Context: the generic format's protocol is `/files/` (formats/generic.md R-GENERIC-001), which the files service serves for every
 repository from what is stored. A remote and a virtual repository of such a format need the remote engine (R-REPO-025) and the virtual
@@ -17932,7 +17914,7 @@ format's remote through `/files/` stays the view of what it stored ([storage.md]
 ### Q-ARCH-1176 · A format may keep a redirect within the upstream's origin as a document
 
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects.
-**Built** (GN-1): `formats.RedirectNamer`, `RemoteCaps.Redirects`, `proxy.RedirectNamer`, `outbound.WithRedirectsWithinOrigin`.
+**Built**: `formats.RedirectNamer`, `RemoteCaps.Redirects`, `proxy.RedirectNamer`, `outbound.WithRedirectsWithinOrigin`.
 
 Context: the owner's [Q-GENERIC-42](formats/generic.md#q-generic-42--a-redirect-within-the-upstreams-origin-is-a-name-that-moves) keeps
 a redirect within a generic remote's upstream origin as the name of a file, asked again after `cache.metadataTtlSeconds`. The engine
@@ -17955,9 +17937,9 @@ flowchart LR
 **Choice:** (a). An addition to the frozen contract, so `ContractVersion` stays 23 (R-ARCH-025). **Applied in the spec:** R-ARCH-008's
 block and table; [formats/generic.md](formats/generic.md) R-GENERIC-021.
 
-Revisited on 2026-12-15 by [Q-GENERIC-51](formats/generic.md#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest): the name is still read from the last hop within the origin, but the engine follows the redirect that leaves it once more,
+By [Q-GENERIC-51](formats/generic.md#q-generic-51--the-question-of-a-name-follows-the-redirect-to-another-host-for-the-digest): the name is read from the last hop within the origin, but the engine follows the redirect that leaves it once more,
 without a credential, under the client's rules of a redirect (`outbound.FollowPastOrigin`), and hands the format that 2xx, so that the
-digest the other host states is read; a refused or failed hop leaves the redirect the answer. The asset host now receives one `HEAD` per
+digest the other host states is read; a refused or failed hop leaves the redirect the answer. The asset host receives one `HEAD` per
 question.
 
 ### Q-ARCH-1178 · The format contract gains a yank and artifacts named by their document
@@ -18013,7 +17995,7 @@ Status: **Decided by the development agent** — selected from the options below
 Context: shard c of [Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks)
 was stopped by its limit of 45 minutes in Test and Release 49001166612 and 49010042355 (2026-12-12, four runs of main at once on two
 thirds of the runners) and ran 34 to 42 minutes green before. In the green run 48988237580 the packages took 1389, 1726, 1948 and
-1263 s (a, b, c, d; [test-cost.md](../developer/test-cost.md#39-the-integration-shards-on-2026-12-12-run-48988237580)); of c's,
+1263 s (a, b, c, d); of c's,
 `backup` took 628 s and the six Bastion areas 465 s. c is heavy by its platform areas, not by the formats' remote areas, which the
 second cut of Q-ARCH-565's revision would move.
 
@@ -18033,7 +18015,7 @@ c or d passes 43.5 minutes green.
 ### Q-ARCH-1210 · A chart's image list and provenance readers join the chart leaf both formats import
 
 Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects.
-**Built** (OC-P1): `ImagesOf` of [images.go](../../internal/formats/chartarchive/images.go) and `ParseProvenance` of
+**Built**: `ImagesOf` of [images.go](../../internal/formats/chartarchive/images.go) and `ParseProvenance` of
 [provenance.go](../../internal/formats/chartarchive/provenance.go), with their unit tests and Helm's text rule `Sanitize`, which the format
 `helm`'s `Chart.yaml` model applies too; the leaf now imports the OpenPGP leaf and the YAML module.
 
@@ -18266,8 +18248,7 @@ of those runs.
 
 **Choice:** (a). **Rationale:** the plain build already compiles what the plain kit needs, and only (a) removes the work from the
 unit job without adding a queue. `TestR_ARCH_028_TheKitsTimeBoundsRunWithoutTheRaceDetectorInAGatingJob` holds it. **Applied:**
-[Makefile](../../Makefile) (`test-kit-bounds`), [release.yml](../../.github/workflows/release.yml) (job `build-no-node`);
-[test-cost.md](../developer/test-cost.md) section 48.
+[Makefile](../../Makefile) (`test-kit-bounds`), [release.yml](../../.github/workflows/release.yml) (job `build-no-node`).
 
 ### Q-ARCH-1280 · Every tier runs one Valkey pin and one PostgreSQL version, the newest the owner's installation runs
 
@@ -18409,7 +18390,7 @@ Status: **Decided by the development agent on 2026-12-15** — selected from the
 the owner objects.
 
 Context: the marker `-unbuilt` of [Q-ARCH-811](#q-arch-811--the-pipeline-writes-the-evidence-record-and-the-coverage-badge-onto-the-branch-coverage-main-holds-neither)
-keeps a requirement out of the record while its test passes. R-REPO-036 was built by RS-3 and kept its marker on a subtest of
+keeps a requirement out of the record while its test passes. R-REPO-036 was built and kept its marker on a subtest of
 [hop_test.go](../../internal/outbound/hop_test.go), so the record left it out although four tests named it plainly. The specification
 has no field for a requirement's status: a block says it in a line of its own, in about ten forms (`Built: …`, `Status: **Built** (…)`,
 `*Built on …*`, `**Status.** Built.`); by the reading below, 501 of the 1,713 blocks mark their requirement built in whole (counted on
@@ -18581,9 +18562,9 @@ Go, OCI), each with unit tests of its own per class.
 |---|---|---|---|
 | (a) A check that serves each document on an endpoint whose one rule hides one version, reads the body for that version as text, and takes the local documents from a fixture field over the `View` seed and the remote ones from the `Delivery` fixture; the host applies the view as the ceiling (chosen) | Two fixture fields; the remote half reuses check 23's documents and version | Every narrowing format and every later one, a few milliseconds each; the text check catches a pointer to the hidden version (a latest tag, `<latest>`, an upper bound) as well as a list entry | A version's text must not occur otherwise in the documents, as check 23 already asks |
 | (b) A function per format that parses the versions out of each document | Exact | No text collision | Data per format per document; a parser and a filter can share a mistake |
-| (c) Also the virtual class over the `Merge` fixture, the hidden version picked from the merge | No new field | Closes H-295 whole | Measured: the pick collides with text that is no version (Maven's `<?xml version="1.0"`), and a per-case hidden version is more data per format |
+| (c) Also the virtual class over the `Merge` fixture, the hidden version picked from the merge | No new field | Covers that class as well | Measured: the pick collides with text that is no version (Maven's `<?xml version="1.0"`), and a per-case hidden version is more data per format |
 
-**Choice:** (a). **Rationale:** the leak H-295 names is a version the document names, wherever it names it, and a text search finds it in
+**Choice:** (a). **Rationale:** the leak is a version the document names, wherever it names it, and a text search finds it in
 a list, a tag and a bound alike; the documents and seeds the fixtures already hold make it a constant per format. The ceiling is applied
 because the decision point applies it to every decision of a request, so a format that filters by deciding each version (OCI's tags) is
 held to what production answers. The virtual class followed the same day with a hidden version the fixture names per merge case
@@ -18723,10 +18704,10 @@ timing out).
 (red with `FOR UPDATE`), and the run of the waiting job does not start while an enqueue that coalesced into it is open (red without the
 lock).
 
-**Amended 2026-12-16** by [Q-ARCH-1313](#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it):
-the claim no longer passes a shared job by; it takes the job `FOR NO KEY UPDATE`, and the run waits for the enqueues that shared it.
+By [Q-ARCH-1313](#q-arch-1313--the-claim-takes-a-shared-waiting-job-and-its-run-waits-for-the-enqueues-that-shared-it)
+the claim does not pass a shared job by; it takes the job `FOR NO KEY UPDATE`, and the run waits for the enqueues that shared it.
 
-**Amended 2026-12-30** by [Q-ARCH-131440](#q-arch-131440--an-enqueue-that-shared-a-waiting-job-reads-its-state-before-it-relies-on-it):
+By [Q-ARCH-131440](#q-arch-131440--an-enqueue-that-shared-a-waiting-job-reads-its-state-before-it-relies-on-it):
 after it shared the waiting job the enqueue reads the job's state in a statement of its own; one that was claimed meanwhile may have passed
 its wait, so the enqueue queues the next job. After three turns, and at once for an enqueue with `MergeArgs`, one statement inserts or locks
 the waiting job.
@@ -18770,7 +18751,7 @@ about 6 s, a few job rows): the waiting job runs while an enqueue every 200 ms k
 the claim committed before the run started (red with the claim `FOR UPDATE SKIP LOCKED`: the job did not run in 8 s); the run of a job
 whose enqueuer is open does not start before the commit (red without the run's `FOR UPDATE`).
 
-**Amended 2026-12-18** by [Q-ARCH-1361](#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row):
+By [Q-ARCH-1361](#q-arch-1361--the-run-of-every-job-with-a-dedup-key-waits-for-the-enqueues-that-shared-its-row):
 the run of every job with a dedup key waits, not only one of the `coalesce` mode.
 
 ### Q-ARCH-1314 · A lock whose subject is a name is keyed by the id of the name's row
@@ -18795,7 +18776,7 @@ of [operations-and-observability.md](operations-and-observability.md) R-OPS-026 
 | (d) A category with the hash as its second key | `pg_advisory_xact_lock(7, hashtext(…))` | The two-key form, no table | Still a hash: names whose hashes meet wait for each other, and the diagnostics show a number |
 
 **Choice:** (a). For the `jti` neither a category nor `lock_names` is needed: the replay set has a row per `jti` already, and the claim
-is that row, taken without waiting once a short transaction before the exchange's has written it (Q-CI-13, amended the same day).
+is that row, taken without waiting once a short transaction before the exchange's has written it (Q-CI-13).
 **Rationale:** the rule against hashed keys exists so that every lock means one subject and can be named; an identity per name keeps
 both at the cost of one insert per name for the life of the installation. A name's row is never deleted while its repository exists: a
 directory or a fold that comes back finds its row, and the rows of a repository number its release directories or its module folds.
@@ -18827,8 +18808,8 @@ the owner objects.
 
 Context: a stack of the in-process harness has no Valkey unless its test asks (`StackOptions.Valkey`). Without it every cluster limiter
 of R-ARCH-034 and the download limits (R-LIM-019) decide on a replica's share, so a test there that asserts a refusal proves the
-fallback, while the requirement it names means the count across the replicas. The area `agent` did so until 2026-12-16; the inventory of
-LO-149 found three more tests without Valkey (`TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses` of `limits`, two of R-LIM-037 and
+fallback, while the requirement it names means the count across the replicas. The area `agent` did so; an inventory
+found three more tests without Valkey (`TestR_LIM_026_AuditRefusesNothingAndEnforceRefuses` of `limits`, two of R-LIM-037 and
 one of R-REPO-065 in `ociremote`), and tests on Valkey whose assertion a share makes as well: an even flood over the replicas, or one
 replica, fills each share exactly as it fills the cluster's budget.
 
@@ -18949,7 +18930,7 @@ fixed there). The harness's PATs expire after 30 days since, beyond the notice p
 
 ### Q-ARCH-1336 · A route names the authorization scheme it reads in one field
 
-Status: **Decided by the development agent** on 2026-12-17 (CARGO-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `Route.AuthScheme` of [route.go](../../internal/formats/route.go), `checkRoutes` of
 [formats.go](../../internal/formats/formats.go), `Dispatcher.AuthSchemeRoute` of [dispatcher.go](../../internal/api/dispatch/dispatcher.go).
 
@@ -19051,7 +19032,7 @@ owner objects. Built: `NameGuideCargo` of [catalogue.go](../../internal/mirror/d
 [contract.txt](../../internal/formats/testdata/contract.txt), the API's enum of `guide`, the screen's words in
 [name-guide.ts](../../web/src/app/features/repositories/upstream/name-guide.ts).
 
-Context: a Cargo remote's catalogue answers no search before CARGO-6, and kit check 22 refuses `search: none` without a guide of the
+Context: a Cargo remote's catalogue answered no search at first, and kit check 22 refuses `search: none` without a guide of the
 closed list `discover.NameGuides` ([formats/cargo.md](formats/cargo.md) Q-CARGO-48). The list is part of the frozen surface
 (R-ARCH-025); ADR-475, which made it, expects a format with package names to name a guide per upstream.
 
@@ -19128,7 +19109,7 @@ R-ARCH-008's contract block and its table of optional interfaces.
 
 ### Q-ARCH-1353 · A format's setup can learn which preset repositories of the project upstream are on
 
-Status: **Decided by the development agent** on 2026-12-18 (the rework of CONDA-13) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until
 the owner objects. Built: `SetupData.UpstreamOn` of [setup.go](../../internal/formats/setup.go), the API's
 [setup_upstream.go](../../internal/api/v1/setup_upstream.go); conda's [setup.go](../../internal/formats/conda/setup.go). Tests:
 `TestR_CONDA_021_APresetThatIsOffIsNamedNowhere` (`formats/conda`), `TestR_CONDA_021_TheSetupNamesAPresetThatIsOnAndReadable`
@@ -19212,7 +19193,7 @@ objects. Built: `RenditionCache.Load` ([host.go](../../internal/formats/host.go)
 [renditions.go](../../internal/formathost/renditions.go), the stand-ins of [stubs.go](../../internal/formathost/stubs.go) and the kit's
 [host.go](../../internal/formats/formattest/host.go); RPM's cut ([formats/rpm.md](formats/rpm.md) R-RPM-029). Tests:
 `TestR_ARCH_012_ARenditionInFlightIsRenderedOnce` (unit, milliseconds, documents of a few bytes to 1,100 bytes). An error that is the
-loading request's own is built since 2026-12-29: `leadersOwn` of
+loading request's own: `leadersOwn` of
 [flights.go](../../internal/formathost/flights.go), the marker `errs.Own` of [own.go](../../internal/errs/own.go); test
 `TestR_ARCH_012_ACallerThatWaitedIsNotAnsweredWithAnothersRefusal`. The kit's Host joins
 renders in flight as well, and `Host.RenderWaiters` lets a format's test hold its cut to one render of a key (APK-EP,
@@ -19302,8 +19283,7 @@ Rows already stored keep their mode: queued rows live minutes, and no installati
 
 ### Q-ARCH-1380 · A setup template can write a package's head and its leaf apart
 
-Status: **Decided by the development agent** on 2026-12-18 in planning sbt (package SBT-3 of
-[sbt-plan.md](../projektplan/plans/sbt-plan.md)) — selected from the options below; it stands until the owner objects. Built: `formats.SetupPackageHeadRef`, `substitutePackage` and `packageParts` of
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects. Built: `formats.SetupPackageHeadRef`, `substitutePackage` and `packageParts` of
 [setup_snippets.go](../../internal/api/v1/setup_snippets.go), kit check 8's `placesPackage`.
 
 Context: sbt names a dependency by its parts, `"org.acme" % "http-client" % "1.0"`, and has no form that takes `org.acme:http-client`
@@ -19433,14 +19413,14 @@ the owner objects. Built: `NameGuideVSX` of [catalogue.go](../../internal/mirror
 
 Context: a remote whose catalogue answers no search names a guide of the closed list `discover.NameGuides` (R-CUR-029, kit check 22), as
 for Conan ([Q-ARCH-1402](#q-arch-1402--the-contract-gains-the-guide-conan-and-the-kit-a-format-whose-version-list-is-no-document)). A VSX
-remote searches nothing before package VSX-8 ([formats/vsx.md](formats/vsx.md) R-VSX-018); an extension's ID stands at the end of its
+remote had no search at first ([formats/vsx.md](formats/vsx.md) R-VSX-018); an extension's ID stands at the end of its
 page's address on open-vsx.org, `extension/<namespace>/<name>`, with a slash where the ID has a dot.
 
 | Option | For | Against |
 |---|---|---|
 | (a) The guide `vsx`: the ID's two parts from the page's address, joined with a dot (chosen) | The reader is sent to the site that shows the ID, with the one step that differs from the address | One more code in the closed list and the API's enum |
 | (b) Another format's guide (`npm`) | No new code | It sends the reader to the wrong site and names no dot |
-| (c) No guide until VSX-8 | No code | Kit check 22 refuses a catalogue without a search that names no guide |
+| (c) No guide until there is a search | No code | Kit check 22 refuses a catalogue without a search that names no guide |
 
 **Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-029;
 [ADR-858](../decisions.md#adr-858--the-name-guides-gain-vsx).
@@ -19449,8 +19429,8 @@ page's address on open-vsx.org, `extension/<namespace>/<name>`, with a slash whe
 
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands
 until the owner objects. Built: `Stream` of [tar.go](../../internal/formats/untrusted/tar.go); test
-`TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt`. Since 2026-12-25 the form is the reader's own and asks for no `PassBounds`
-([Q-ARCH-4300](#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format)); since 2027-01-01 it holds for
+`TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt`. The form is the reader's own and asks for no `PassBounds`
+([Q-ARCH-4300](#q-arch-4300--what-a-tar-reader-streams-is-held-to-the-ratio-of-the-archive-in-every-format)); it holds for
 all an archive unpacks to, beyond 64 MiB ([Q-ARCH-219290](#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
 
 Context: the ratio of an entry is measured on the compressed bytes the decoder consumed while the entry was read. Gzip is consumed as it
@@ -19510,7 +19490,7 @@ upload. A Conan install reads `conanfile.py` of the revision it resolves first, 
 | (c) `FetchAnyFile` for Conan | No new rule | One install of a binary counts about six files |
 | (d) Keep `FetchLeadFile` | No change | The number of a version drops to nothing with each new revision |
 
-**Choice:** (a) ([ADR-821](../decisions.md#adr-821--the-contract-gains-the-fetch-rule-fetchleadname)). It closes Conan's H-4386.
+**Choice:** (a) ([ADR-821](../decisions.md#adr-821--the-contract-gains-the-fetch-rule-fetchleadname)).
 **Applied in the spec:** R-ARCH-008's contract block; [api-and-ui.md](api-and-ui.md) R-API-079;
 [formats/conan.md](formats/conan.md) R-CONAN-001, Q-CONAN-42.
 
@@ -19691,7 +19671,7 @@ R-NPM-010 to the nightly run; every other integration test that bounds a tail (a
 | `TestR_HA_057_SlowValkeyBoundsEachRequest` (`valkey`) | the longest command within `command_timeout` + 150 ms, the p99 of a request within twice it | the longest command by the time the process ran, without its stalls (`WatchStalls`, [Q-HA-12860](ha-and-helm.md#q-ha-12860--a-call-under-a-slow-valkey-is-held-to-command_timeout-by-the-time-the-process-ran), 2026-12-26): the regression it found was one call in a run at twice the timeout, which a count would pass; the p99 unchanged |
 | `TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind` (`bastion`) | each revocation within 5 s | unchanged: the bound is five feed polls of 1 s |
 | `TestR_DEB_010_DelayBound`, `TestR_DEB_026_…`, `TestR_NPM_010_ThousandVersions` | the p50 with a margin of 5 s; skipped; a bound relative to the load | already this form |
-| `TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun` (`vulnapi`), `TestR_VULN_028_TheEvaluationOfAPublishIsMeasured` (`vulnfindings`) | the p99 with the switch only, which no job set for them | per change the page's statements, and that every publish is evaluated; the p99 is dropped (2026-12-20): V-7b and V-4 are bounded by the vulnerability performance run (`perf/vuln`); since 2026-12-30 the second is `TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip`, which counts the round trips ([Q-VULN-41210](vulnerability-scanning.md#q-vuln-41210--v-4-is-asserted-as-a-round-trip-and-a-median-and-its-p99-is-recorded)) |
+| `TestR_VULN_028_TheFirstPageOfAPatternGrantAtTheShapeOfTheRun` (`vulnapi`), `TestR_VULN_028_TheEvaluationOfAPublishIsMeasured` (`vulnfindings`) | the p99 with the switch only, which no job set for them | per change the page's statements, and that every publish is evaluated; the p99 is dropped: V-7b and V-4 are bounded by the vulnerability performance run (`perf/vuln`); the second is `TestR_VULN_028_TheEvaluationCostsAPublishOneRoundTrip`, which counts the round trips ([Q-VULN-41210](vulnerability-scanning.md#q-vuln-41210--v-4-is-asserted-as-a-round-trip-and-a-median-and-its-p99-is-recorded)) |
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -19702,7 +19682,7 @@ R-NPM-010 to the nightly run; every other integration test that bounds a tail (a
 **Choice:** (a). Samples taken in parallel share a stall, so a one-in-ten rule does not fit them; their per-change bound keeps a margin
 (`TestIdempotentCreate`) or leaves the stall out (`TestR_HA_057_SlowValkeyBoundsEachRequest`). `Percentile` is the nearest rank, so P-13's p99 of 200
 samples is the third largest; the helper before returned the maximum, against its comment. `deblocal` and `perf/vuln` use it and the
-switch instead of copies of their own since 2026-12-20, and every integration test reads the switch through `PerfGate`; both call the
+switch instead of copies of their own, and every integration test reads the switch through `PerfGate`; both call the
 leaf of [Q-ARCH-1397](#q-arch-1397--the-performance-switch-and-the-percentile-are-a-leaf-under-test-that-every-test-reads), which
 the unit and end-to-end tests read too. **Applied in the spec:**
 [operations-and-observability.md](operations-and-observability.md) R-OPS-021 (the mechanism). Code: `CheckWoken`, `CheckPolled`,
@@ -19960,7 +19940,7 @@ but no rule it blocks; a virtual's manifest needs the same listing per member (R
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands
 until the owner objects. Built: `NameQuery.Offline` of [remote.go](../../internal/formats/remote.go), set by `ServesName` of
 [name_servers.go](../../internal/formathost/name_servers.go) from the remote's offline mode and the remote engine's global switch, read by
-CRAN and Helm, and since package OFFLINE-NAMES by Debian and RPM; the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
+CRAN and Helm, and by Debian and RPM; the regenerated [contract.txt](../../internal/formats/testdata/contract.txt)
 ([ADR-881](../decisions.md#adr-881--a-name-servers-question-says-whether-the-remote-is-offline)). Tests:
 `TestR_REPO_048_TheQuestionSaysWhetherTheRemoteIsOffline` (`formathost`), `TestR_CRAN_019_AnOfflineRemoteServesOnlyWhatItStores`,
 `TestR_HELM_015_TheShadowingCheckReadsTheIndexRows`, `TestR_RPM_018_AnOfflineRemoteServesOnlyWhatItStores`, the integration areas
@@ -19992,13 +19972,13 @@ the owner objects. Built: `NameGuideHex` of [catalogue.go](../../internal/mirror
 [contract.txt](../../internal/formats/testdata/contract.txt); kit `TestR_HEX_001_Conformance` (check 22).
 
 Context: a remote whose catalogue answers no search names a guide of the closed list `discover.NameGuides` (R-CUR-029, kit check 22), as
-for VS Code extensions ([Q-ARCH-1443](#q-arch-1443--the-contract-gains-the-guide-vsx)). A Hex remote searched nothing before package HEX-9;
-since then the guide stands for an upstream that serves no `names` ([formats/hex.md](formats/hex.md) R-HEX-018).
+for VS Code extensions ([Q-ARCH-1443](#q-arch-1443--the-contract-gains-the-guide-vsx)). A Hex remote had no search at first;
+the guide stands for an upstream that serves no `names` ([formats/hex.md](formats/hex.md) R-HEX-018).
 
 | Option | For | Against |
 |---|---|---|
 | (a) The guide `hex`: the name in the heading of the package's page on hex.pm (chosen) | The reader is sent to the site that shows the name | One more code in the closed list and the API's enum |
-| (b) No guide until HEX-9 | No code | Kit check 22 refuses a catalogue without a search that names no guide |
+| (b) No guide until there is a search | No code | Kit check 22 refuses a catalogue without a search that names no guide |
 
 **Choice:** (a). **Applied in the spec:** [remote-curation.md](remote-curation.md) R-CUR-029;
 [ADR-898](../decisions.md#adr-898--the-name-guides-gain-hex).
@@ -20388,8 +20368,8 @@ flowchart LR
 **Choice:** (a). `Register` refuses the flag with `Exposure.Versions`, since `catalog.Versioning.Prerelease` reads the number alone
 ([formats/vsx.md](formats/vsx.md) Q-VSX-116), and without a view. No exposure rule let a flagged version through: VSX has no exposure
 adapter, so a rule on it is refused and an endpoint with rules shows none of it. A download or sync with `includePrereleases: false` did
-take it: `Picker.Take` read the number alone. Rows written before this change keep the stored `false`: pre-alpha, no migration. The mirror
-plans kept their own copy of the number's rule (H-4688, closed by Q-ARCH-1509). An addition: `ContractVersion` stays 30. **Applied in the spec:** R-ARCH-008's
+take it: `Picker.Take` read the number alone. The mirror
+plans follow the same rule (Q-ARCH-1509). An addition: `ContractVersion` stays 30. **Applied in the spec:** R-ARCH-008's
 contract block and checks 11, 22 and 28; [api-and-ui.md](api-and-ui.md) Q-API-433; [remote-curation.md](remote-curation.md) R-CUR-007,
 R-CUR-010; [formats/vsx.md](formats/vsx.md) R-VSX-003, R-VSX-025, Q-VSX-114 to Q-VSX-116.
 
@@ -20462,7 +20442,7 @@ flowchart LR
 | (c) `SelectItems` asks the view adapter per version | One place | Every reader of the plan before the selection sees another flag |
 
 **Choice:** (a). The kit's check 28 fails a plan that marks an item without the declaration, and a plan that leaves versions out by a rule
-of its own ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-730). This closes H-4688. A signature changes: `ContractVersion` 31.
+of its own ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-730). A signature changes: `ContractVersion` 31.
 **Applied in the spec:** R-ARCH-008's contract block and check 28; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-051,
 Q-REPO-729, Q-REPO-730.
 
@@ -20514,7 +20494,7 @@ objects. Built: `underOneHeading` of [parse.go](../../internal/tools/coverage/pa
 
 Context: Q-ARCH-1496 held requirement IDs to one heading. The catalogue's format example in [features/README.md](../features/README.md)
 named RMT-004 with another title than the real entry, the same fault for a catalogue ID. The catalogue's prefixes (`SEC`, `OPS`, `UI`)
-are not reserved: the security review's report in `docs/projektplan/` numbers its findings `SEC-<n>`, 49 headings that share an ID with
+are not reserved: a working page of the plan may number its own items `SEC-<n>` and so share an ID with
 a catalogue entry.
 
 | Option | For | Against |
@@ -20762,10 +20742,10 @@ the owner objects. An addition to the format contract, `ContractVersion` stays
 Ansible, Debian ([Q-DEB-303](formats/debian.md#q-deb-303--debian-journals-every-stored-package-file)) and, one file per push, OCI
 ([Q-OCI-358](formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)) and Ollama
 ([Q-OLL-77](formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag)) set it. Unit `TestR_HA_054_AStoredFileIsJournaledForAFormatThatAsksForIt`.
-Amended on 2026-12-22: no format states a journal of its own any more, so nothing refuses the field beside one ([Q-ARCH-1546](#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)).
+No format states a journal of its own, so nothing refuses the field beside one ([Q-ARCH-1546](#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)).
 
 Context: the platform journals what leaves a repository, not what enters it. A file deleted and stored again with the same bytes after the
-backup is so withheld by the replay for good (measured for Ansible and generic). Ansible's case is H-4700; H-4704 names the formats that have it.
+backup is so withheld by the replay for good (measured for Ansible and generic). H-4704 names the formats that have it.
 
 | Option | For | Against |
 |---|---|---|
@@ -21037,7 +21017,7 @@ The one left moved three of the five sets of its day (`fetch.sh`, 2026-12-09), u
 |---|---|---|
 | (a) A table of the sets in a file of its own; the key hashes the set's rows as the script reads them, and the small file with the code every tar goes through (chosen) | Holds by itself: the script knows a set only from the rows it hashes, so a new field is in the key without a word; a comment moves nothing; a new format adds its rows and no code | Two files more |
 | (b) The set's block cut out of the script by a pattern | One file | The pattern decides what is an input; a fact outside the block is missed silently |
-| (c) A file per set in its directory under `test/e2e`, which the key hashes already | No table | Touches every format's own paths, which starts every format's leg once (939 runner minutes with 25 formats, [test-cost.md](../developer/test-cost.md)), and the sets are listed nowhere |
+| (c) A file per set in its directory under `test/e2e`, which the key hashes already | No table | Touches every format's own paths, which starts every format's leg once (939 runner minutes with 25 formats), and the sets are listed nowhere |
 
 **Choice:** (a). What rebuilds every set: `client-images-tar.sh`, the forwarder and the Go toolchain (every set but Ollama), a fetch script
 (the sets that run it). The rows name exactly the pins the set's `build.sh` reads, held by the second test: a pin missing there would
@@ -21461,8 +21441,8 @@ declare 4 MiB; conda-forge's shard index declares its size, 1.2 MB; Debian stabl
 - xz is read by Quader's own parse of the container, every check verified as in Q-ARCH-1386; the xz module decodes the LZMA2 chunks alone.
   A failure of the source stays the source's error, so a job tries again what the store failed to give.
 - The architecture test names every other file of the binary that opens a decoder of the two modules. `DecodersAllowed` lists the
-  exceptions with their reasons, each with a bound of its own. An image's layer is read with it since 2026-12-23
-  (vulnerability-scanning.md R-VULN-036), a backup's table files since 2026-12-24 (backup-and-restore.md Q-BAK-190).
+  exceptions with their reasons, each with a bound of its own. An image's layer is read with it
+  (vulnerability-scanning.md R-VULN-036), a backup's table files too (backup-and-restore.md Q-BAK-190).
 
 **Applied in the spec:** R-ARCH-028, [formats/debian.md](formats/debian.md) R-DEB-034, [formats/rpm.md](formats/rpm.md) R-RPM-016,
 [formats/cran.md](formats/cran.md) R-CRAN-018, [formats/terraform.md](formats/terraform.md) Q-TF-110.
@@ -21928,7 +21908,7 @@ A format that skipped `Authorize` for one odd file name stored the file (Q-RPM-2
 Anything else is a defect of the format: `500`, nothing stored. `Host.Write` names no path before it runs, so it asks for any allowed
 write on the repository, `annotate` not counted; the packages it changes are held by `Claim` (Q-ARCH-1565). A copy is decided by the
 platform and writes through its own writer. The kit's Host holds a request the same way, so an omission fails a format's own unit tests.
-**Applied in the spec:** [authorization.md](authorization.md) R-AUTHZ-015; Q-ARCH-225 (amended).
+**Applied in the spec:** [authorization.md](authorization.md) R-AUTHZ-015; Q-ARCH-225.
 
 ### Q-ARCH-1581 · Properties of a format's upload need `annotate` on the package and the path stored
 
@@ -22330,7 +22310,7 @@ Read once on 2026-12-24, whole trees, from the public registries [V-run]:
 
 The development agent revisits the fold when a real package is refused for a link beside a file or a folder of its name in another spelling.
 The worst case costs about a second
-([test-cost.md](../developer/test-cost.md#181-what-the-rule-for-an-archives-links-adds-srf-tarlink-1-2026-12-24)). What a link itself may
+([test-cost.md](../developer/test-cost.md#what-an-archives-links-cost)). What a link itself may
 point to is [Q-ARCH-56650](#q-arch-56650--a-link-is-followed-through-the-other-links-of-its-archive-and-refused-when-its-way-leaves-it).
 
 **Applied in the spec:** R-ARCH-028; [remote-curation.md](remote-curation.md) R-CUR-034; [formats/pub.md](formats/pub.md) R-PUB-004,
@@ -22420,7 +22400,7 @@ guard of 1 GiB:
 
 ### Q-ARCH-219300 · A decoder charges what it is about to allocate by itself
 
-Status: **Decided by the development agent on 2026-12-25**, built on 2027-01-01 — selected from the options
+Status: **Decided by the development agent on 2026-12-25** — selected from the options
 below; it stands until the owner objects. It takes option (c) of
 [Q-CONDA-81](formats/conda.md#q-conda-81--the-decoder-of-a-condas-info-member-is-charged-to-the-replicas-memory). Built: `decoderWork` of
 [work.go](../../internal/formats/untrusted/work.go), used by every decoder of the package; `AtOnce` of
@@ -22504,7 +22484,7 @@ whose three info files is a hard link has it.
 
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects. It amends the bound of Q-ARCH-1598 for two of its readers; the pod's limit is
-[Q-HA-19320](ha-and-helm.md#q-ha-19320--the-malware-scanners-memory-limit-holds-its-slots-at-the-bounds-of-the-walk)'s since 2026-12-27. Built: `untrusted.MaxNeededWindow`, taken by `infoMember` of
+[Q-HA-19320](ha-and-helm.md#q-ha-19320--the-malware-scanners-memory-limit-holds-its-slots-at-the-bounds-of-the-walk)'s. Built: `untrusted.MaxNeededWindow`, taken by `infoMember` of
 [package.go](../../internal/formats/conda/condapkg/package.go) and by [unpack.go](../../internal/malware/unpack/unpack.go); the memory limit
 of the chart's `malwareScannerClamav`. Tests: `TestR_CONDA_004_ALargeInfoIsRead`,
 `TestR_MAL_008_ContentThatNeedsMoreThanMaxWindowIsUnreadable`, `TestR_HA_068_*`.
@@ -23145,7 +23125,7 @@ what the source said. **Applied in the spec:** R-ARCH-001. Built: `safeWriter` i
 ### Q-ARCH-4300 · What a tar reader streams is held to the ratio of the archive, in every format
 
 Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands until the
-owner objects. Since 2027-01-01 the archive's ratio stands at the inflater, with an allowance of 64 MiB
+owner objects. The archive's ratio stands at the inflater, with an allowance of 64 MiB
 ([Q-ARCH-219290](#q-arch-219290--an-archive-is-held-to-one-ratio-as-a-whole-whatever-is-done-with-what-it-unpacks-to)).
 Built: `Stream` and `Read` of [tar.go](../../internal/formats/untrusted/tar.go); tests
 `TestR_ARCH_028_TheRatioOfAnArchiveHoldsWhateverIsDoneWithIt`, `TestR_ARCH_028_AModulesRatioIsTheArchives`,
@@ -23244,7 +23224,7 @@ Context: the image build of two releases ended while `ng build` ran, with `SIGSE
 charts until the job is run again. The cause is not found. The job `web` of Test and Release builds the same bundle with the same script on
 every push and holds the release; no crash of it is recorded. The two builds differed:
 
-| | The job `web` | The stage `web` until 2026-12-25 |
+| | The job `web` | The stage `web` on musl |
 |---|---|---|
 | Node.js 26.14.0 | the official build for glibc | the Alpine image's build for musl |
 | The bundler's native modules | the `-gnu` packages of the lockfile | the `-musl` ones |
@@ -23311,7 +23291,7 @@ a fixed budget is the only one that still holds with the next ten formats.
 
 Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Built: `ConnectionBudget` in [conncap.go](../../internal/httpserver/conncap.go). Test (unit):
-`TestR_ARCH_005_TheClientListenerCapsItsConnections`. Closes H-2543.
+`TestR_ARCH_005_TheClientListenerCapsItsConnections`.
 
 Context: [Q-ARCH-1081](#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-the-oldest-idle-one-makes-room)
 caps a listener at four connections per request of its in-flight limit, whatever the container holds. The memory slots do not charge a
@@ -23348,7 +23328,7 @@ the memory slots admit at any size, so the slots bind first.
 Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. Built: `MemoryGuard.HeapGateProgress` in [memory.go](../../internal/httpserver/memory.go), `watchHeapGate` in
 [memory.go](../../internal/app/memory.go). Tests (unit): `TestMemoryGuard`,
-`TestR_OPS_001_AReplicaWhoseHeapGateStaysClosedOnRetainedMemoryIsNotLive`. Closes H-323.
+`TestR_OPS_001_AReplicaWhoseHeapGateStaysClosedOnRetainedMemoryIsNotLive`.
 
 Context: the heap gate closes at 0.8 × `L` and opens below 0.7 × `L`. Memory the replica keeps by itself (state that grew, a leak, cache
 budgets set too large outside the chart) can hold it closed for good: every request answered `503` while both probes answered `200`.
@@ -23758,7 +23738,7 @@ with the formats' readers and once whole with the shared reader, before and afte
 - 359 targets end at a link (35 in Conan packages, 324 in Conda's). Followed to their end they stay inside too, and none is a loop.
 
 The worst archive costs about a quarter of a second
-([test-cost.md](../developer/test-cost.md#434-what-following-a-link-through-the-links-of-its-archive-adds-gap-92a-2026-12-28)). The
+([test-cost.md](../developer/test-cost.md#what-an-archives-links-cost)). The
 development agent revisits the rule when a real package is refused for a link that leaves through another, or cannot be followed.
 
 **Applied in the spec:** R-ARCH-028, Q-ARCH-1597; [formats/terraform.md](formats/terraform.md) R-TF-017.
@@ -24508,11 +24488,10 @@ neither encrypts the spool nor wipes spool files securely.
 Stage: every response from `/files/` and every format content or metadata route (R-ARCH-007), on the
 UI's host name.
 
-Live in the MVP for every installation, for every repository that holds files a browser can render
-(HTML, SVG, XML, PDF), and for package metadata that echoes author-controlled text. From P1 it stays
-live wherever `server.content_base_url` is unset, which is the default. With it set (R-ARCH-029),
-browser requests for content leave the UI's origin, and H-3 is reduced to clients without fetch
-metadata that carry no session cookie.
+Live for every repository that holds files a browser can render
+(HTML, SVG, XML, PDF), and for package metadata that echoes author-controlled text. The separate content
+origin that would take both off the UI's origin is not built (R-ARCH-029); the key
+`server.content_base_url` exists, and nothing is served from it.
 
 The defence on the UI's origin is a set of response headers:
 - `nosniff`;
@@ -24530,18 +24509,18 @@ An uploaded file is no script or stylesheet of a page of the UI, of `/docs` or o
 both by the response's nonce alone
 ([Q-UI-3432](api-and-ui.md#q-ui-3432--a-page-runs-a-script-by-its-nonce-never-by-its-origin)).
 
-The content origin that removes the session cookie from that path is optional and P1 (R-ARCH-029,
-Q-ARCH-10). A content origin on the UI's registrable domain keeps the cookies out only because every
+A content origin (R-ARCH-029, Q-ARCH-10) would remove the session cookie from that path. One on the UI's
+registrable domain would keep the cookies out only because every
 Quader cookie carries the `__Host-` prefix
-([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-2). It also stays
-same-site with the UI, which R-ARCH-029 reports with a start-up warning.
+([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-2). It would also stay
+same-site with the UI.
 
 ### H-49 · Write access to Valkey denies service
 
 Stage: the keys and channels under Quader's Valkey prefix (R-ARCH-030): negative entries, flight
 locks, rate-limit counters, throttle exemption markers, change messages and signals.
 
-Live in the MVP for every installation, because Valkey is part of every production topology
+Live for every installation, because Valkey is part of every production topology
 (INV-12). Subject: the availability of remote repositories and of rate-limited routes, and cache
 efficiency, for every repository and principal.
 
@@ -24612,7 +24591,7 @@ same address for upstreams does not apply. Upstream requests stay under the poli
 Stage: step 4 of R-ARCH-005, the memory slots of Q-ARCH-240, on every client listener of a `web`
 replica.
 
-Live in the MVP for every installation with a known memory limit. Subject: the availability of the
+Live for every installation with a known memory limit. Subject: the availability of the
 replica for every principal, anonymous or not.
 
 A request holds its slot until it ends, and step 4 runs before authentication (step 6), so it cannot
@@ -24657,13 +24636,13 @@ Stage: the memory slots of R-ARCH-005 step 4 (Q-ARCH-328), on every client liste
 
 Live for every such installation whose caches are not yet full. Subject: the memory headroom of the replica between the high-water mark and the container limit.
 
-The charges count the bytes the caches held at the last heap sample (every 50 ms) and the requests admitted since. A cache that grows afterwards, because admitted requests fill it, takes memory the admission has already given to those requests: the sum can pass 0.8 × `L` by what the caches grow, at most their budgets less what they held (1,064 MiB with the defaults). The heap gate closes when the live heap reaches 0.8 × `L` and refuses new requests until it falls below 0.7 × `L`; the 20 % between the mark and `L` is what carries the replica meanwhile (the 15 % that R-HA-036 keeps between `L` and the container limit is the kernel's share since Q-ARCH-500, of which 20 % is left beyond its own mark). Before Q-ARCH-328 the full budgets were reserved, so the sum held by construction (Q-ARCH-243).
+The charges count the bytes the caches held at the last heap sample (every 50 ms) and the requests admitted since. A cache that grows afterwards, because admitted requests fill it, takes memory the admission has already given to those requests: the sum can pass 0.8 × `L` by what the caches grow, at most their budgets less what they held (1,064 MiB with the defaults). The heap gate closes when the live heap reaches 0.8 × `L` and refuses new requests until it falls below 0.7 × `L`; the 20 % between the mark and `L` is what carries the replica meanwhile (the 15 % that R-HA-036 keeps between `L` and the container limit is the kernel's share, Q-ARCH-500, of which 20 % is left beyond its own mark).
 
 What makes it real: a burst of requests that fill the metadata caches while many downloads are held, on a container whose limit leaves less than the growth: a 1 GiB container with the default 1,064 MiB of budgets. Mitigation today: the heap gate, the 64-slot floor of the chart's check (R-HA-029) computed with the full budgets, and smaller cache budgets. What would close it is a cache that charges its growth to the guard before it inserts (option (e) of Q-ARCH-328).
 
 ### H-517 · The cut into roles separates the login secrets, not the data credentials
 
-Stage: the role table of R-ARCH-001 (built in the binary; the chart renders the roles with phase 6a's WP6a.3, and a `web`
+Stage: the role table of R-ARCH-001 (a `web`
 replica holds everything below and the login secrets as well, see
 [H-518](../security/roles-and-trust-boundaries.md#h-518--the-development-roles-web-and-all-hold-both-halves-of-the-cut)).
 
@@ -24680,14 +24659,14 @@ ADR-153 weighed a role with data access of its own (option (c)) and rejected it 
 guarantees in one database.
 
 What makes it real: an exploitable flaw in a code path of the `packages` or `files` family (request parsing, format code, H-1).
-The mitigation is the same as before the cut: the narrow runtime grants of R-HA-014 and the pod security context of R-HA-033.
+The mitigation: the narrow runtime grants of R-HA-014 and the pod security context of R-HA-033.
 
 The role `scanner` is the one role this gap does not cover: it holds no data credential and no key of the key ring (R-ARCH-036), which is
 why the analysis of images, the parser of the most hostile input, runs there.
 
 ### H-821 · Most targets of R-ARCH-027 are not measured, because the reference environment does not exist
 
-Stage: the performance targets P-1 to P-17 of R-ARCH-027 and exit criterion E5.3 of the roadmap
+Stage: the performance targets P-1 to P-17 of R-ARCH-027 and an exit criterion of the roadmap
 ([Q-ROAD-14](../coverage/roadmap.md#q-road-14--e53-closes-the-beta-on-the-nightly-measurements-and-the-gate-on-the-reference-environment-stays-open)).
 Subject: an operator who sizes an installation from these numbers.
 
@@ -24703,20 +24682,20 @@ Stage: every installation `testenv.NewStack` builds in the integration tier, a c
 ([Q-ARCH-581](#q-arch-581--every-stack-of-the-in-process-harness-is-a-clone-of-a-migrated-template-with-identity-rows-of-its-own)).
 Subject: a test that reads what the migrations seeded.
 
-Live in every integration run since the template. A fresh migration wrote its rows in the second before the test; a clone holds the
-template's: the timestamps of the seeded rows and of `schema_migration.applied_at` are up to a day old, the audit partitions are those of
+Live in every integration run. A clone holds the
+template's rows: the timestamps of the seeded rows and of `schema_migration.applied_at` are up to a day old, the audit partitions are those of
 the template's month and the three after it, and the five built-in limit profiles carry the same random ids in every stack of the day.
 The identity rows of `system_state` are drawn again and the grants to `quader_app` are always the two-role mode's (the template's builder
 creates the role first); neither is part of this. What makes it real: a test that asserts the age of a seeded row or compares the ids of
-the built-in profiles across two stacks. No test on the harness is known to do so: the areas run for the change passed
-([test-cost.md](../developer/test-cost.md#11-an-integration-tests-own-installation-before-and-after-the-harnesss-three-changes-2026-11-23)). What would close it: drawing these values again in `NewStack` as the identity rows are, once a test needs it.
+the built-in profiles across two stacks. No test on the harness is known to do so: the areas run for the change passed.
+What would close it: drawing these values again in `NewStack` as the identity rows are, once a test needs it.
 
 ### H-1891 · The UI development profile's malware scanner is proven on Docker Desktop for macOS only
 
 Component: the UI development profile ([deploy/ui-dev/](../../deploy/ui-dev/), Q-ARCH-1065). Subject: a developer who runs the profile on
-a Linux host. Until 2026-11-25 the profile ran no malware scanner; [Q-ARCH-1065](#q-arch-1065--the-ui-development-profile-runs-the-malware-scanner-as-the-charts-pod-on-docker)
-closed that on macOS, where the chart's pod runs on Docker Desktop and an artifact stored on the profile is scanned at once (R-MAL-035,
-measured: an EICAR file found about half a second after its upload). What stays open is a Linux host, not tried on one: by Docker's
+a Linux host. On macOS the chart's pod runs on Docker Desktop
+([Q-ARCH-1065](#q-arch-1065--the-ui-development-profile-runs-the-malware-scanner-as-the-charts-pod-on-docker)) and an artifact stored on the profile is scanned at once (R-MAL-035,
+measured: an EICAR file found about half a second after its upload). A Linux host was not tried: by Docker's
 documentation Docker Engine there resolves `host.docker.internal` only for a container started with
 `--add-host host.docker.internal:host-gateway`, which `malware.sh` does not pass, and that name leads to the bridge's address, not the
 host's loopback, where the scan listener is bound; so the scanner's container would not reach it, and no blob would be read. Live for nobody
