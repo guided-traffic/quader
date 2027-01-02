@@ -1705,7 +1705,7 @@ Context: the index readers check every entry against R-APK-005 and its identity.
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: `apk index` of apk-tools 2.14.13 and 3.0.12 writes `I:0` for a package whose installed size is 0, byte-identically, and
-`apk mkndx` writes `installed-size: 0` [V-docker]; R-APK-007 had said each line only when the package has a value.
+`apk mkndx` writes `installed-size: 0` [V-docker]; A line for a value of 0 is therefore part of what apk's own writers make.
 
 | Option | For | Against |
 |---|---|---|
@@ -1905,7 +1905,7 @@ signing_key_unsupported` and a sentence of the reason (R-REPO-080), which the sc
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
-Context: R-APK-011 asked for `Content-Disposition: attachment` on a key file; the platform's content wrapper gives that header to stored
+Context: a key file could carry `Content-Disposition: attachment`; the platform's content wrapper gives that header to stored
 downloads only and removes it from every answer Quader computes (R-ARCH-007).
 
 | Option | For | Against |
@@ -1934,7 +1934,7 @@ a package an upload would refuse for its entry holds what names the file.
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
-Context: R-APK-016 asked that a change of `apk.upstreamKeys` expire every stored index. The shared cache has no hook of a settings change,
+Context: a change of `apk.upstreamKeys` has to reach every stored index. The shared cache has no hook of a settings change,
 and a key added beside the old ones should not cost a fetch.
 
 | Option | For | Against |
@@ -1961,7 +1961,7 @@ Context: apk reads the index before a package, but a client with a stale index, 
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
-Context: R-APK-016 named ECDSA P-256 or P-384; Q-APK-23 verifies RSA and P-256 only; the plan had ECDSA join with OpenWrt.
+Context: a key of an upstream may be RSA or ECDSA, on P-256 or P-384; Q-APK-23 verifies RSA and P-256.
 
 | Option | For | Against |
 |---|---|---|
@@ -2113,9 +2113,8 @@ Context: a caller without the right to fill a remote reads it from its cache alo
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
 Context: the check of R-REPO-048 asks a remote member whether it serves a name, through a package document or, where the format has
-none, its `NameServer`. apk has neither a document per package nor a list of a tree's directories. Without a `NameServer` the platform
-skipped the check and then refused the publish's commit: every first publish to a local member of a virtual repository with a remote
-member answered `503 shadow_check_unavailable` (found by `apkvirtual`).
+none, its `NameServer`. apk has neither a document per package nor a list of a tree's directories. Without a `NameServer` the platform cannot
+ask, and every first publish to a local member of a virtual repository with a remote member answers `503 shadow_check_unavailable`.
 
 | Option | For | Against |
 |---|---|---|
@@ -2129,9 +2128,9 @@ member answered `503 shadow_check_unavailable` (found by `apkvirtual`).
 
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 
-Context: a remote held a fetched package's architecture to its directory's last name, as an upload is (R-APK-013). OpenWrt's directories
-end in a feed (`base`), `packages` or a kernel's `kmods/<version>` [V-live], so every OpenWrt package was refused with
-`apk_identity_mismatch`; `apk_packages` holds a row's architecture to the package's or `noarch`.
+Context: an upload's architecture is held to its directory's last name (R-APK-013). OpenWrt's directories
+end in a feed (`base`), `packages` or a kernel's `kmods/<version>` [V-live], where that rule would refuse every package; `apk_packages` holds a
+row's architecture to the package's or `noarch`.
 
 | Option | For | Against |
 |---|---|---|
@@ -2491,8 +2490,8 @@ Status: **Decided by the development agent on 2026-12-23** — selected from the
 owner objects. **Built:** [budget.go](../../../internal/formats/apk/apkfile/budget.go). R-APK-004, R-APK-015.
 
 Context: the size of a file says little about what it decodes to. A v3 index can name one value many times and declare a list longer than
-it holds; a v2 index of line feeds was one string per line. Before: 500 references to one package with a commit of 1 KiB, a file of 3 KB,
-took 2.5 MB; a list of 10,000 nulls, 40 KB, took 3.8 MB before its refusal.
+it holds; a v2 index of line feeds is one string per line. Decoded without a charge, 500 references to one package with a commit of 1 KiB, a
+file of 3 KB, take 2.5 MB, and a list of 10,000 nulls, 40 KB, takes 3.8 MB.
 
 | Option | For | Against |
 |---|---|---|
@@ -2511,8 +2510,8 @@ Status: **Decided by the development agent on 2026-12-23** — selected from the
 owner objects. **Built:** `PrepareFill` of [remote.go](../../../internal/formats/apk/remote.go), `render` of
 [virtual.go](../../../internal/formats/apk/virtual.go), `cutLocal` of [exposed.go](../../../internal/formats/apk/exposed.go). R-APK-015.
 
-Context: the readers charged twelve times the file's size to the replica's memory guard and gave it back when the parse ended, while the
-merge of a virtual repository and the cut of an endpoint went on to use the entries of every member.
+Context: the entries of an index live longer than its parse: the merge of a virtual repository and the cut of an endpoint use the entries of
+every member. What is charged to the replica's memory guard has to cover them as long.
 
 | Option | For | Against |
 |---|---|---|
@@ -2653,8 +2652,8 @@ until the owner objects. **Built:** `writeEntry` and `LongLine` of [apkindex.go]
 [dirindex/bounds.go](../../../internal/formats/apk/dirindex/bounds.go), `mergeFile` of [merge.go](../../../internal/formats/apk/merge.go). R-APK-007,
 R-APK-013, R-APK-018.
 
-Context: a v2 index is read by the line, and apk has a longest line. Quader wrote every field on one, so one package could make its
-directory's index unreadable for every client.
+Context: a v2 index is read by the line, and apk has a longest line. A field Quader writes longer than that would make the directory's index
+unreadable for every client.
 
 | Option | For | Against |
 |---|---|---|
@@ -2694,8 +2693,8 @@ Status: **Decided by the development agent on 2026-12-25** — selected from the
 until the owner objects. **Built:** `Open` and `Decode` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go), `Padding` of
 [apkfile.go](../../../internal/formats/apk/apkfile/apkfile.go). R-APK-003, R-APK-007, R-APK-015.
 
-Context: an index is gzip members of small tars, which the shared `TarReader` does not read. Its reader walked them with `archive/tar` itself and
-did not say which rules of R-ARCH-028 it holds. Two were missing.
+Context: an index is gzip members of small tars, which the shared `TarReader` does not read. Its reader walks them with `archive/tar` itself, so
+it has to hold every rule of R-ARCH-028 by itself.
 
 | Rule | Held by |
 |---|---|
@@ -2739,8 +2738,9 @@ objects. **Built:** `Skipped` of [skipped.go](../../../internal/formats/apk/apkf
 [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go) and [decode.go](../../../internal/formats/apk/adb/decode.go), `mergeFile` of
 [merge.go](../../../internal/formats/apk/merge.go). R-APK-007, R-APK-008, R-APK-015, R-APK-018. Supersedes Q-APK-20.
 
-Context: one entry with a version, a name, a dependency or an identity Quader does not read refused the directory's index, and no package
-of the directory was served. For Cargo the owner had such a gap closed ([Q-CARGO-49](cargo.md#q-cargo-49--an-unreadable-line-of-an-upstreams-index-file-is-left-out-alone)).
+Context: one entry with a version, a name, a dependency or an identity Quader does not read can refuse the directory's index, and with it every
+package of the directory, or itself alone, as for Cargo
+([Q-CARGO-49](cargo.md#q-cargo-49--an-unreadable-line-of-an-upstreams-index-file-is-left-out-alone)).
 As a rule the format's own client, too, goes on past an entry it does not read (measured offline on 2026-12-26 [V-docker]). A remote passes the
 upstream's signed index through unchanged (Q-APK-7), so a client sees there exactly what it would see at the upstream; a virtual
 repository's merge lists only entries Quader read.
@@ -2798,10 +2798,8 @@ the owner objects. **Built:** `indexDir`, `IndexLevel` and `namedDirsOf` of [rea
 Tests: `TestR_CUR_007_AReadOfAnApkIndexNamesOneDirectory`, `TestR_APK_019_AFirstPublishHasTheNamedDirectoriesRead` (unit).
 
 Context: an architecture directory has zero to six directories above it (R-APK-002), so a remote whose address ends at a repository of a
-tree names its directory by one segment (`x86_64`). The settings schema and the mirror took such an entry. The upstream catalogue's level
-asked for two segments, and the list of named directories was read through it: the lookup and the comparison of a name's first publish left
-the entry out and read the default directories in its place, and the tab could neither open nor read a directory of one segment that the
-remote had stored.
+tree names its directory by one segment (`x86_64`). The settings schema, the mirror, the upstream catalogue's level, the lookup and the
+comparison of a name's first publish all read that list, and have to take the same entries.
 
 | Option | For | Against |
 |---|---|---|
@@ -2820,9 +2818,10 @@ objects. **Built:** `Released` of [advisorykey.go](../../../internal/formats/apk
 [release.go](../../../internal/vuln/report/release.go), `ReleasesWithEntries` of [api.go](../../../internal/vuln/store/api.go) with the
 statement `VulnReleasesWithEntries` of [vuln_api.sql](../../../internal/meta/postgres/queries/vuln_api.sql). R-APK-023, R-VULN-039, R-VULN-021.
 
-Context: a branch was told by its form alone, `v<major>.<minor>`. A package in `v3.0`, in a branch Alpine released before its first
-advisory reached osv.dev, or in a publisher's own `myapp/v1.4/x86_64` got a key no entry has, so nothing was compared and the version read
-as checked.
+Context: `v<major>.<minor>` is the form of a branch, and not every name of that form is one. A package in `v3.0`, in a branch Alpine released
+before its first
+advisory reached osv.dev, or in a publisher's own `myapp/v1.4/x86_64` would get a key no entry has: nothing is compared, and the version must
+not read as checked.
 
 | Option | For | Against |
 |---|---|---|
@@ -2867,8 +2866,8 @@ the owner objects. **Built:** `Open` and `bounded` of [apkindex.go](../../../int
 [decode.go](../../../internal/formats/apk/adb/decode.go), `ReadLimits` of [dirindex/bounds.go](../../../internal/formats/apk/dirindex/bounds.go),
 `readFrame` of [merge.go](../../../internal/formats/apk/merge.go). R-APK-015, R-APK-018. Amends Q-APK-1592.
 
-Context: an upstream's index was held to a compression ratio of 100:1 beside its sizes, Quader's own no longer (Q-APK-1592). A remote of
-another installation's repository could so refuse a directory that installation serves within its bounds, and with it every package of it.
+Context: Quader's own index is held to its sizes and to no compression ratio (Q-APK-1592). With a ratio of 100:1 for an upstream's, a remote of
+another installation's repository could refuse a directory that installation serves within its bounds, and with it every package of it.
 
 | Option | For | Against |
 |---|---|---|
@@ -2910,8 +2909,8 @@ its row until it is fetched again.
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects. **Built:** `fileList` of [files.go](../../../internal/formats/apk/adb/files.go). R-APK-004.
 
-Context: a v3 package's identity is the SHA-256 of its ADB block, which lists the files with their hashes. The reader did not compare the
-`DATA` blocks with that list, so the identity said nothing about them.
+Context: a v3 package's identity is the SHA-256 of its ADB block, which lists the files with their hashes. The identity says something about the
+`DATA` blocks only where they are compared with that list.
 
 | Option | For | Against |
 |---|---|---|
@@ -3007,8 +3006,8 @@ Status: **Decided by the development agent on 2026-12-28** — selected from the
 objects. **Built:** `recordedAt` and `isFeed` of [remote_fill.go](../../../internal/formats/apk/remote_fill.go). R-APK-015. Amends the
 choice (a) of Q-APK-51.
 
-Context: the last name of an OpenWrt directory is a feed (`base`), so a `noarch` package stood under the architecture `base` beside
-neighbours of `x86_64`.
+Context: the last name of an OpenWrt directory is a feed (`base`), which is no architecture a `noarch` package beside neighbours of `x86_64`
+could stand under.
 
 | Option | For | Against |
 |---|---|---|
@@ -3026,8 +3025,8 @@ objects. **Built:** `ReadPackage` of [decode.go](../../../internal/formats/apk/a
 [upload.go](../../../internal/formats/apk/upload.go), `Inspect` of [format.go](../../../internal/formats/apk/format.go), `InspectFill` of
 [remote_fill.go](../../../internal/formats/apk/remote_fill.go). R-APK-004, R-APK-013, R-APK-015.
 
-Context: the ADB block of a v3 package may take 64 MiB and its package info decode to 256 MiB (Q-APK-82). An index was charged for the same
-(Q-APK-83), a package was not. What the reader returns refers to the block, and the commit of the package reads it.
+Context: the ADB block of a v3 package may take 64 MiB and its package info decode to 256 MiB (Q-APK-82). An index is charged for the same
+(Q-APK-83). What the reader returns refers to the block, and the commit of the package reads it.
 
 | Option | For | Against |
 |---|---|---|
@@ -3048,9 +3047,8 @@ objects. **Built:** `mergeDirectory` and `fileMerge` of [merge.go](../../../inte
 of [adb/write.go](../../../internal/formats/apk/adb/write.go), `Write` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go).
 R-APK-018, R-APK-025. Narrows H-5081.
 
-Context: a merge charged the members' entries (Q-APK-83). Its own copies were not charged: which entry wins, the list of a file, the
-uncompressed index and the file itself. The writers grew their buffers by copying, so an index took several times its size while it was
-written.
+Context: a merge charges the members' entries (Q-APK-83) and makes copies of its own: which entry wins, the list of a file, the
+uncompressed index and the file itself. A buffer that grows by copying takes several times the index's size while it is written.
 
 | Option | For | Against |
 |---|---|---|
@@ -3071,9 +3069,9 @@ objects. **Built:** `serveDated` of [virtual.go](../../../internal/formats/apk/v
 ([docstamp.go](../../../internal/formats/docstamp/docstamp.go)), the table `document_stamps` (migration 00397). Amends Q-APK-47; closes the gap
 that each replica dated by its own clock.
 
-Context: each replica kept the dates of the merges it made. A client that moved between replicas got a full answer of bytes it held, or `304`
-for a change another replica had dated later. A merge a replica kept also kept its first date: after an answer without a member that failed,
-the full index came back with the date it had before, and the client kept the shorter one. A client may ask with a date of its own and not
+Context: with a date per replica a client that moves between replicas gets a full answer of bytes it holds, or `304` for a change another
+replica dated later. With a date per kept merge the full index comes back, after an answer without a member that failed, with the date it had
+before, and the client keeps the shorter one. A client may ask with a date of its own and not
 with the `Last-Modified` it was given, so a date must never be older than the moment its bytes replaced others.
 
 | Option | For | Against |
@@ -3095,8 +3093,8 @@ R-APK-025, H-5185; [composer.md](composer.md) Q-COMPOSER-15390.
 Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner objects.
 Which directories are asked: Q-APK-8190.
 
-Context: by Q-APK-50 the shadowing check read stored rows alone. A remote nobody had used yet answered "not served" for every name, and a
-`deploy` holder's first upload of a public name passed.
+Context: stored rows alone (Q-APK-50) say nothing of a remote nobody has used yet: "not served" would be the answer for every name, and the
+first upload of a public name would pass.
 
 | Option | For | Against |
 |---|---|---|
@@ -3136,7 +3134,7 @@ name, so the refusal ends it, and it neither reads nor writes such a note. **App
 Status: **Decided by the development agent** on 2026-12-30 — selected from the options below; it stands until the owner
 objects. **Built.** R-APK-015, R-APK-016. Completes Q-APK-37 and Q-APK-22661.
 
-Context: a change of `apk.upstreamKeys` held an index to the new keys when it was served. A package is vouched for by the rows the remote
+Context: an index is held to the current `apk.upstreamKeys` when it is served. A package is vouched for by the rows the remote
 keeps of an index, whose record names the keys that verified it.
 
 | Option | For | Against |
@@ -3232,7 +3230,7 @@ the owner objects. **Built:** `packageMember` and `vresult.failed` of [virtual.g
 `TestR_APK_019_AFailedMemberAnswersWhereNoOtherListsThePackage`, `TestR_APK_019_AFailedIndexKeepsNoOtherMemberFromServing`. R-APK-019,
 R-REPO-019 step 7.
 
-Context: a package file is looked up in the merge of its directory, which leaves out a remote member that could not be asked
+Context: a package file is looked up in the merge of its directory, which leaves out a remote member that cannot be asked
 (R-REPO-020). The merge over the indexes the caller reads can hold members the package's own plan does not have.
 
 | Option | For | Against |

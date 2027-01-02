@@ -1144,8 +1144,8 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects.
 
-Context: `golang.org/x/mod` was in [go.mod](../../../go.mod) as an indirect requirement only [V]; it stands there at v0.44.0 today. Its
-package `zip` imports `os/exec`, which only the image analyser's runner may import (R-VULN-036, `CheckProcesses` of
+Context: `golang.org/x/mod` stands in [go.mod](../../../go.mod) at v0.44.0. Its package `zip` imports `os/exec`, which only the image analyser's
+runner may import (R-VULN-036, `CheckProcesses` of
 [processes.go](../../../internal/archtest/processes.go) [V]).
 
 | Option | For | Against |
@@ -1484,7 +1484,7 @@ Context: R-GO-010 named a canonical `.info` an item, never fetched again. The ro
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
-Context: R-GO-011 said a held-back version's files answer `404`. The remote engine refuses a document or file the delivery rules hold back
+Context: the remote engine refuses a document or file the delivery rules hold back
 with `403 not_allowed_in_repository` before the upstream is asked, for every format (remote-curation.md R-CUR-003 [V]), and the kit's
 delivery check expects that refusal. The go command moves on to the next entry of a `GOPROXY` list joined by `,` only on `404` and `410`
 [V-doc].
@@ -1601,7 +1601,7 @@ client**, and Helm's upload by curl is a snippet of the client Helm (R-HELM-020)
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
-Context: R-GO-006 had the screen's upload take a zip and the version. A module zip names both in the folder of every entry,
+Context: a module zip names both in the folder of every entry,
 `<module>@<version>/`, which the server checks the path against.
 
 | Option | For | Against |
@@ -1716,9 +1716,9 @@ the snippet's form (+0 s).
 Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built, by the owner's rule of 2026-12-15. Revises Q-GO-31's and Q-GO-41's answer of a repository that does not relay.
 
 Context: the go command reads `404` and `410` to `supported` as leave to connect to the database itself, and any other answer as a failed
-check [V-doc] [V-run]. A go command without the setup's `GOSUMDB` line (an older setup, a CI image that copied only `GOPROXY`) was sent to
-`sum.golang.org` by every repository that did not relay: a local, a remote without a database, a caller who may not fill, a database that
-did not answer.
+check [V-doc] [V-run]. A go command without the setup's `GOSUMDB` line (an older setup, a CI image that copied only `GOPROXY`) is sent to
+`sum.golang.org` by every `404` of a repository that does not relay: a local, a remote without a database, a caller who may not fill, a database
+that does not answer.
 
 | Option | For | Against |
 |---|---|---|
@@ -1736,8 +1736,8 @@ the existing cases of `goremote`, `govirtual` and `golocal` (+0 s).
 
 Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built.
 
-Context: a remote's record of a version (R-GO-012) was written once and never looked up again, so a database set later, a policy changed
-to `require` or a module the database learned later left a stored version as first recorded. No hook of the format
+Context: after a remote's record of a version (R-GO-012) is written, a database may be set, the policy changed to `require`, or the database
+learn the module. No hook of the format
 contract runs when a repository's settings change; a client's fetch, a virtual's member, and a mirror pass or a probe's download of a file
 not stored yet run `BeforeArtifact`.
 
@@ -1768,9 +1768,9 @@ on a remote that stored three versions (integration, about 1 s, most of it the w
 
 Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner objects. Built.
 
-Context: `InspectFill` read a fetched zip for its rules and its `h1:` before the first byte went out, so a client waited for the whole
-fetch of a zip of up to 500 MiB. The engine streams a fill whose hook declares `StreamsFill` and holds its last 64 KiB
-until the hook accepted the spooled whole (R-REPO-041, as a Debian package file and a Python wheel do).
+Context: a zip read for its rules and its `h1:` before the first byte goes out makes a client wait for the whole fetch of up to 500 MiB. The
+engine streams a fill whose hook declares `StreamsFill` and holds its last 64 KiB
+until the hook accepts the spooled whole (R-REPO-041, as a Debian package file and a Python wheel do).
 
 | Option | For | Against |
 |---|---|---|
@@ -1793,8 +1793,8 @@ owner objects. Its 16 MiB of names are replaced by 32 MiB, and its table of memo
 `TestR_GO_005_NamesCollideAsTheGoCommandSaysTheyDo`, `TestR_GO_005_TheCheckOfTheNamesKeepsNothingPerFolder`,
 `TestR_GO_006_AZipOfManyFilesAtAnotherPathIsNamedItsOwn`; integration, a step of `goremote`.
 
-Context: a remote reads every zip it fetches, so the 10,000 entries of Q-GO-24 made a larger module impossible to fetch: the download broke
-off before its last 64 KiB (Q-GO-46) and nothing was stored. The go command has no such bound. Of 31 zips read on 2026-12-25, chosen for
+Context: a remote reads every zip it fetches, so a bound of 10,000 entries (Q-GO-24) makes a larger module impossible to fetch: the download
+breaks off before its last 64 KiB (Q-GO-46) and nothing is stored. The go command has no such bound. Of 31 zips read on 2026-12-25, chosen for
 their size, 18 hold more [V-live]:
 
 | Module | Entries | Unpacked | Largest entry |
@@ -1851,9 +1851,9 @@ owner objects.
 `goremote` with the checksum database.
 
 Context: the go command has two sets of rules: `zip.Create` for a zip it writes, which leaves vendored packages out, and `zip.CheckZip` for
-one it downloads, which does not ask about them [V-doc]. A remote applied the first, a publish's (Q-GO-23), to what a proxy serves. So it
-refused every zip of `golang.org/toolchain`, which holds the standard library's vendored packages: a build whose `go.mod` names a newer
-toolchain failed. It refused forks too, whose `go.mod` names the module they were forked from and which a build takes by a `replace` line.
+one it downloads, which does not ask about them [V-doc]. The first, a publish's (Q-GO-23), applied to what a proxy serves, refuses every zip of
+`golang.org/toolchain`, which holds the standard library's vendored packages: a build whose `go.mod` names a newer toolchain fails. It refuses
+forks too, whose `go.mod` names the module they were forked from and which a build takes by a `replace` line.
 The client's `go.sum` and the checksum database hold the hash of the zip as the proxy serves it, so a remote cannot write one anew.
 
 | Option | For | Against |
@@ -1940,8 +1940,8 @@ answer `502`; Quader has no such build. The relay (R-GO-014) passes the notes on
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
-Context: a non-canonical `.info` (`@v/main.info`) and a lookup in the checksum database are queries, and both left the installation before
-the delivery rules were asked: the upstream and the database learned the name of a blocked module.
+Context: a non-canonical `.info` (`@v/main.info`) and a lookup in the checksum database are queries that name a module to the upstream or to the
+database.
 
 | Option | For | Against |
 |---|---|---|
@@ -1960,10 +1960,10 @@ Tested by `TestR_GO_014_AModuleTheRulesRefuseIsNoQuery`.
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects.
 
-Context: a publish of `golang.org/toolchain` answered `201` and stored a zip written anew without its vendored packages (Q-GO-23), which
-no go command takes: it checks a toolchain against the checksum database `GOSUMDB` names, also where `GONOSUMDB` leaves another module
-unchecked, and refuses it where `GOSUMDB` is `off`; a local repository relays no database (Q-GO-42, Q-GO-44). The failure came later, on
-a developer's machine.
+Context: a publish writes a zip anew without its vendored packages (Q-GO-23). No go command takes such a zip of `golang.org/toolchain`: it
+checks a toolchain against the checksum database `GOSUMDB` names, also where `GONOSUMDB` leaves another module
+unchecked, and refuses it where `GOSUMDB` is `off`; a local repository relays no database (Q-GO-42, Q-GO-44). The failure would come later, on a
+developer's machine.
 
 | Option | For | Against |
 |---|---|---|
@@ -1990,8 +1990,8 @@ a developer's machine.
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
 objects.
 
-Context: a version stored as `Not checked` before its remote became `require` was still served, to any reader of the repository, when its
-lookup could not be made. A change of the settings reaches no hook of the format, and a format has no job (Q-GO-45).
+Context: a remote may hold versions stored as `Not checked` when its policy becomes `require`, and their lookup may not be possible at a read. A
+change of the settings reaches no hook of the format, and a format has no job (Q-GO-45).
 
 | Option | For | Against |
 |---|---|---|
@@ -2105,8 +2105,8 @@ is fetched again, and the fill is compared.
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects.
 
-Context: the copy carries the source's `verified` record, which a virtual's relay reads (Q-GO-42). Where the source had none, the report
-said nothing of it.
+Context: the copy carries the source's `verified` record, which a virtual's relay reads (Q-GO-42). Where the source has none, the report has to
+say so.
 
 | Option | For | Against |
 |---|---|---|

@@ -3846,10 +3846,10 @@ answers `404`, and on a further endpoint the host of an endpoint that serves no 
 Status: **Decided by the development agent on 2026-12-15** — selected from the options below; it stands until the owner
 objects.
 
-Context: R-HF-033, [bastion.md](../bastion.md) R-BAS-054, [H-3649](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb). Only the `HEAD` of `resolve` carried `X-Xet-Hash` and the token's
-`Link`. A Bastion keeps a file from the `200` of a `GET` and answers every later `HEAD` of it from what it kept, so a file above the threshold
-that a plain download had brought into its cache answered `huggingface_hub`'s `HEAD` without a signal, and the client refused the plain
-download above 50,000,000,000 bytes.
+Context: R-HF-033, [bastion.md](../bastion.md) R-BAS-054,
+[H-3649](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb).
+A Bastion keeps a file from the `200` of a `GET` and answers every later `HEAD` of it from what it kept, so the `200` has to carry `X-Xet-Hash`
+and the token's `Link` too: without the signal the client refuses the plain download above 50,000,000,000 bytes.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3908,8 +3908,8 @@ in the spec:** R-HF-037; [api-and-ui.md](../api-and-ui.md) R-UI-012 and Q-UI-16 
 Status: **Decided by the development agent on 2026-12-16** — selected from the options below; it stands until the owner
 objects.
 
-Context: R-HF-037. **Upload files** prefills the summary with `Upload files`, and the German screen showed it in English beside German
-labels. The summary is no word of the screen: it is the commit's message, which every reader of the model's history reads, through the
+Context: R-HF-037. **Upload files** prefills the summary with `Upload files`, in English also on the German screen. The summary is no word of
+the screen: it is the commit's message, which every reader of the model's history reads, through the
 screen and through `huggingface_hub`, whose own default is English too (`Upload folder using huggingface_hub` [V-code] `hf_api.py`).
 
 | Option | What it means | For | Against |
@@ -4108,10 +4108,9 @@ of [stored.go](../../../internal/formats/huggingface/stored.go). Tests: the form
 [repositories-and-proxy.md](../repositories-and-proxy.md) Q-REPO-690); `TestR_REPO_019_EachFormatsExampleIsExplainedAsItsRequestIsDecided`;
 `TestR_HF_041_ADatasetsNamesPathsAndUpstreamURLs` (unit); `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers` (integration).
 
-Context: the explanation read `gpt2/resolve/main/config.json` as it was sent, a path no member stores (a file is stored below its
-commit, `models/gpt2/<commit>/config.json`), so both the local member that served it and the remote whose cache held it read as a miss
-(measured in `huggingfacevirtual`). `api/models/gpt2/revision/refs%2Fpr%2F1` lost its escaped `/` and read as no package. The mapping
-existed only in the kit's fixture.
+Context: a client asks `gpt2/resolve/main/config.json`, a path no member stores: a file is stored below its commit,
+`models/gpt2/<commit>/config.json`. The explanation has to map the one to the other, and to keep the escaped `/` of
+`api/models/gpt2/revision/refs%2Fpr%2F1`.
 
 | Client's path (a model's; a dataset's twin alike) | Stored path the explanation reads |
 |---|---|
@@ -4130,8 +4129,8 @@ owner objects. Code: `commitParts` of [commit-name.ts](../../../web/src/app/view
 [texts.go](../../../internal/bastion/gui/page/texts.go). Tests: `commit-name.spec.ts` (English and German, today and another day),
 `TestR_UI_272_TheCrawlerTextsMatchTheApplicationsGermanWords`, `TestR_UI_283_AModelsCommitIsNamedInTheCrawlerText`.
 
-Context: a commit named by its date read "Commit vom Heute 20:14 Uhr" and "Upload files, Today 20:14" on the day it was made: the
-stamp's capital inside the name, and German's "vom" before a word that takes no article.
+Context: a commit is named by its date, and the stamp of the day it was made reads "Today 20:14": inside a name its capital is wrong, and
+German's "vom" stands before a word that takes no article.
 
 | Option | For | Against |
 |---|---|---|
@@ -4156,8 +4155,8 @@ the options below; it stands until the owner objects. Code: `validRefName` of [r
 `TestR_HF_002_NamesAndRevisions`, `TestR_HF_026_ATagsNameAndMessageAreHeldToTheirRules`.
 
 Context: a tag's name and a commit's file paths come in a body, which `repository.CleanPath` never sees. A tag `a/../b` or a file with a
-right-to-left override was stored, listed, and then refused by every route that names it in its URL, the delete included. What a commit
-or a tag stores in a local repository is now held to that rule. The options are for a remote's listing, which passed the same check:
+right-to-left override is refused by every route that names it in its URL, the delete included, so what a commit or a tag stores in a local
+repository is held to that rule. The options are for a remote's listing:
 
 | Option | For | Against |
 |---|---|---|
@@ -4177,8 +4176,8 @@ below; it stands until the owner objects. Code: `checkNames` of [refs_write.go](
 `HuggingFaceLocalPackageNames` of [huggingface_local.sql](../../../internal/meta/postgres/queries/huggingface_local.sql). Tests:
 `TestR_HF_026_AModelTakesNoNamePastItsBound`, `TestR_HF_026_AModelsNamesAreCountedWhileTheirCommitIsLive`.
 
-Context: the refs route and the read of a cleanup run stop at `rows.MaxLocalRefs` (10,000), and no write counted. Past it the refs
-answered 413 to every client, and the cleanup run failed for the whole page of models, so one writer stopped the cleanup of others.
+Context: the refs route and the read of a cleanup run stop at `rows.MaxLocalRefs` (10,000), so a write has to count: past it the refs answer 413
+to every client, and a cleanup run fails for the whole page of models.
 
 | Option | For | Against |
 |---|---|---|
@@ -4269,8 +4268,8 @@ options below; it stands until the owner objects. Code: [upstream_doc.go](../../
 `TestR_HF_016_AnInfoOfTooManyValuesIsRefused`, `TestR_HF_016_AnEntryPastAListsBoundIsNotDecoded`,
 `TestR_HF_016_APageEndsAtItsFirstBadEntry`, `TestR_ARCH_005_WhatIsReadOfAnUpstreamsDocumentIsCharged`.
 
-Context: an info had a bound in bytes alone, and the refs and a page were decoded whole before their entries were counted: 1 MB of empty
-objects sent as a page cost 221 MB before its first entry was refused, and such a page is fetched again for every request. The info of
+Context: a bound in bytes does not bound what is decoded: 1 MB of empty objects sent as a page cost 221 MB when they are decoded whole before
+they are counted. The info of
 `HuggingFaceFW/fineweb`, 28,147 files, is 1.56 MB with 57,022 values, two a file (measured on 2026-12-24).
 
 | Option | For | Against |
@@ -4368,9 +4367,9 @@ Status: **Decided by the development agent** on 2026-12-28; it stands until the 
 `TestR_HF_004_ANameTheUpstreamDeletedKeepsNoCommit` (unit), the case "a deleted tag" of
 `TestR_HF_004_ACleanupRuleKeepsTheCommitMainNames` (integration).
 
-Context: a branch or tag a client had resolved stayed answered with its last commit after the upstream deleted it (Q-REPO-494), and
-[Q-HF-82](#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents) kept that commit from every
-cleanup rule for good. A model whose branches the upstream rotates never freed one.
+Context: a branch or tag a client has resolved stays answered with its last commit after the upstream deleted it (Q-REPO-494). If
+[Q-HF-82](#q-hf-82--a-cleanup-rule-keeps-the-commit-each-name-resolves-to-in-the-remotes-stored-documents) keeps that commit from every cleanup
+rule, a model whose branches the upstream rotates never frees one.
 
 | Option | For | Against |
 |---|---|---|
@@ -4492,8 +4491,8 @@ options below; it stands until the owner objects. Code: `authorizeFiles` and `ap
 [commit.go](../../../internal/formats/huggingface/commit.go), `preupload` of
 [preupload.go](../../../internal/formats/huggingface/preupload.go). Test: `TestR_HF_025_ACommitIsDecidedOnEveryFileItChanges`.
 
-Context: a commit was decided on the model alone, so a grant that excludes `**/*.pkl` from `deploy` refused nothing, while the same
-pattern refuses a download. A write is decided on every file it writes or removes
+Context: a grant may exclude `**/*.pkl` from `deploy`, and a commit names a model and many files. A write is decided on every file it writes or
+removes
 ([authorization.md](../authorization.md#q-authz-256--a-write-is-decided-on-every-file-it-writes-or-removes-whether-or-not-the-file-is-there)
 Q-AUTHZ-256).
 
@@ -4514,8 +4513,8 @@ stands until the owner objects. Code: `readCardFacts` of [card.go](../../../inte
 `TestR_HF_047_ADatasetOfManyConfigurationsShowsItsFacts`.
 
 Context: a dataset's front matter lists the features and the splits of each configuration, so a benchmark collection of some twenty
-configurations passed the bound of 64 KiB and showed no licence, no tasks and no rows. Such a text holds a node per 8 bytes (measured on a
-text written like GLUE's), so the second bound, 10,000 nodes, refused it as well from about 80 KB on.
+configurations passes 64 KiB, and its licence, tasks and rows stand in the same text. Such a text holds a node per 8 bytes (measured on a
+text written like GLUE's), so 10,000 nodes are about 80 KB.
 
 | Option | For | Against |
 |---|---|---|
@@ -4533,9 +4532,8 @@ it stands until the owner objects. Code: `fillListing` of [inspect.go](../../../
 [screens.go](../../../internal/formats/huggingface/screens.go). Tests: `TestR_HF_007_AFillWhoseListingLeftTheCacheIsStillVerified`,
 `TestR_HF_007_ADownloadOutlivesTheReplicasCaches`.
 
-Context: a file is held to its commit's listing after its last byte arrived, and the listing was taken from the replica's cache alone. The
-cache keeps a listing for an hour at most, less under its budget, and an administrator's flush empties it. A download that ended after
-that was refused with a 502 and transferred again.
+Context: a file is held to its commit's listing after its last byte arrived. The replica's cache keeps a listing for an hour at most, less under
+its budget, and an administrator's flush empties it. A download that ends after that must not be refused and transferred again.
 
 | Option | For | Against |
 |---|---|---|
@@ -4554,8 +4552,8 @@ stands until the owner objects. Code: [moved.go](../../../internal/formats/huggi
 `TestR_HF_002_EveryReadRouteRedirectsAFormerName`, `TestR_HF_002_AFormerNameIsAnsweredWithTheCurrentOne`.
 
 Context: the Hub answers a request by a former name of a model or a dataset (`gpt2`, `datasets/imdb`, any renamed repository) with a
-redirect to the same route under the current one. A remote followed it and stored the answer under the name that was asked for, so one
-repository of the Hub was two packages of Quader, each with files and rules of its own.
+redirect to the same route under the current one. Stored under the name that was asked for, one repository of the Hub would be two packages of
+Quader, each with files and rules of its own.
 
 | Option | For | Against |
 |---|---|---|

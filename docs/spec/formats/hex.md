@@ -1505,7 +1505,7 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 
 Status: **Decided by the development agent** on 2026-12-20 — selected from the options below; it stands until the owner objects.
 
-Context: rebar3 forces `hexpm`'s URL to `rebar_packages_cdn` [V-doc]; the snippet ran [V-run]; rebar3 did not trade the key without
+Context: rebar3 forces `hexpm`'s URL to `rebar_packages_cdn` [V-doc]; the snippet ran [V-run]; rebar3 does not trade the key without
 `oauth_exchange => false`, which the snippet keeps against a client that would.
 
 | Option | For | Against |
@@ -1741,7 +1741,7 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 the owner objects. Built: [requirement.go](../../../internal/formats/hex/hexver/requirement.go) (`ParseRequirement`).
 
 Context: Elixir 1.20.5 reads `!=` and `!` with a deprecation warning. Hex 2.8.0's requirement reader (hex_solver 0.3.2) knows neither,
-and hex.pm refuses `!=` and a requirement over 255 bytes [V-doc]. The spec had named `!=` and 512 bytes.
+and hex.pm refuses `!=` and a requirement over 255 bytes [V-doc].
 
 | Option | For | Against |
 |---|---|---|
@@ -2398,7 +2398,7 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 until the owner objects. Built: `timeOrNil` of [info.go](../../../internal/formats/hex/info.go); unit
 `TestR_HEX_015_AReleaseWithoutAPublicationTimeHasNoDate`.
 
-Context: a `Package` may name no publication time; the row keeps Unix time 0 for it, and the API answered 1970. Mix's `hex.info`
+Context: a `Package` may name no publication time; the row keeps Unix time 0 for it, which as a date would read 1970. Mix's `hex.info`
 prints `nil` as no date (`format_release_date(nil)` and `print_release_published_at(nil)` of the client's `Mix.Tasks.Hex.Info` [V]).
 
 | Option | For | Against |
@@ -2471,8 +2471,8 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 until the owner objects. Built: `writeSigned` of [render.go](../../../internal/formats/hex/render.go); unit
 `TestR_HEX_012_AResourceIsSignedOncePerInput`.
 
-Context: Mix and rebar3 ask again with `If-None-Match` (R-HEX-004). The `ETag` was the SHA-256 of the signed bytes, so a `304` had to sign
-to know them, on a replica that did not keep them.
+Context: Mix and rebar3 ask again with `If-None-Match` (R-HEX-004). With the SHA-256 of the signed bytes as `ETag`, a `304` has to sign to know
+them, on a replica that does not keep them.
 
 | Option | For | Against |
 |---|---|---|
@@ -2539,7 +2539,7 @@ templates see `SetupData` and no custody.
 Status: **Decided by the development agent** on 2026-12-22 — selected from the options below; it stands until
 the owner objects. Built: `SETTING_OF_REASON` of [upstream-settings.ts](../../../web/src/app/features/repositories/upstream-settings.ts).
 
-Context: R-HEX-023 asked for the public key under the URL when the URL is not hex.pm's. RPM, apk and Debian keep an upstream's key in the
+Context: a remote whose URL is not hex.pm's needs a public key. RPM, apk and Debian keep an upstream's key in the
 advanced settings and open them when a test's stage asks for the key. The preset fills hex.pm's root keys on its own.
 
 | Option | For | Against |
@@ -2673,8 +2673,8 @@ until the owner objects.
 **Built:** `Limits.Charge`, `gunzip` and `budget` of [registry.go](../../../internal/formats/hex/registry/registry.go), `readMeter` and
 `chargedRead` of [verify.go](../../../internal/formats/hex/verify.go).
 
-Context: the guard was charged by a file's compressed size, at most 64 times it. A small file may unpack to 16 MiB (Q-HEX-46) before a
-signature is checked, and an ordinary file was charged far more than it takes.
+Context: a file's compressed size says little of what it takes of the guard. A small file may unpack to 16 MiB (Q-HEX-46) before a
+signature is checked, and an ordinary file takes far less than 64 times its compressed size.
 
 | Option | For | Against |
 |---|---|---|
@@ -2699,8 +2699,8 @@ charge of their own.
 
 Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands until the owner objects.
 
-Context: `metadata.config` was read up to 128 KiB. It lists every file of the package, so an icon package needs more: `phosphor_icons` 2.1.0
-and `lucide_icons` 2.4.13 could neither be published nor fetched through a remote. hex_core 0.22.0 writes and reads at most 1 MiB
+Context: `metadata.config` lists every file of the package, so an icon package's, such as `phosphor_icons` 2.1.0 or `lucide_icons` 2.4.13, is
+larger than 128 KiB. hex_core 0.22.0 writes and reads at most 1 MiB
 (`MAX_METADATA_SIZE` of its `hex_tarball.erl`) [V-doc].
 
 Measured once on 2026-12-25: 66 packages of hex.pm, chosen for their many files, all of them read since [V-run].

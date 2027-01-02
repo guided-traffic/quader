@@ -2436,8 +2436,8 @@ version stays reachable by it.
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `kept`, `pack` and `unpack` of [virtual_serve.go](../../../internal/formats/cran/virtual_serve.go).
 
-Context: Q-CRAN-28 keeps the merge under the members' states. A claim (R-REPO-023) is not a member's state: a claim set after the merge
-was kept would leave a remote's entry of the claimed name in the index until a member changes.
+Context: Q-CRAN-28 keeps the merge under the members' states. A claim (R-REPO-023) is not a member's state: a claim set after the merge is kept
+would leave a remote's entry of the claimed name in the index until a member changes.
 
 | Option | For | Against |
 |---|---|---|
@@ -2452,7 +2452,7 @@ of the members (Q-CRAN-21610).
 Status: **Decided by the development agent** on 2026-12-21 — selected from the options below; it stands until
 the owner objects. Built: `SetupTemplates` of [setup.go](../../../internal/formats/cran/setup.go).
 
-Context: R-CRAN-023 asked for a netrc line the snippet names and never writes. The API fills the token's reference by the credential mode
+Context: the snippet can name the netrc line or write it. The API fills the token's reference by the credential mode
 (R-API-030): in the mode `env` it becomes `${QUADER_TOKEN}`, which a netrc file does not expand. Go, conda, PyPI and Ansible append the line
 by `printf`, a builtin of the shell.
 
@@ -2489,8 +2489,8 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 the owner objects. Built: `SetupTemplates` of [setup.go](../../../internal/formats/cran/setup.go) (`trimslash`), test
 `TestR_CRAN_023_Snippets`.
 
-Context: the set's case 2 found that remotes 2.5.0 asks `<repo>/src/contrib/Meta/archive.rds`, so the snippets' URL ending in `/` became
-`…/cran-all//src/contrib/…`, which Quader answers `400` (an empty segment, R-ARCH-005); remotes then took the archive as empty and refused the version [V-run]. R's
+Context: remotes 2.5.0 asks `<repo>/src/contrib/Meta/archive.rds`, so a URL ending in `/` becomes `…/cran-all//src/contrib/…`, which Quader
+answers `400` (an empty segment, R-ARCH-005); remotes then takes the archive as empty and refuses the version [V-run]. R's
 `contrib.url` drops a trailing slash itself; pkgcache joins `pkg.cran_metadata_url` and `src/contrib/METADATA2.gz` without one [V-run].
 CRAN names its mirrors without the slash (`https://cloud.r-project.org`).
 
@@ -2550,7 +2550,7 @@ rule (H-4661). **Applied in the spec:** R-CRAN-024.
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until
 the owner objects. Built: `ReadArchive` of [archive.go](../../../internal/formats/cran/rds/archive.go).
 
-Context: the reader built the whole value and took the archive from it: 160 MB held for CRAN's file, of which 21 MB were kept [M]. The bounds
+Context: read as a whole value CRAN's file holds 160 MB, of which the archive is 21 MB [M]. The bounds
 of Q-CRAN-42 hold the value, not what stays. A list's names come after its elements in the stream.
 
 | Option | For | Against |
@@ -2642,8 +2642,8 @@ Status: **Decided by the development agent on 2026-12-26** — selected from the
 objects. Built: `storedOnly` of [served.go](../../../internal/formats/cran/served.go), `storedIndex` of
 [virtual.go](../../../internal/formats/cran/virtual.go); integration area `cranremote`.
 
-Context: Q-CRAN-66 left such a caller the upstream's whole index, and `install.packages` of an entry not stored ended in `403`. The virtual
-has had the narrower list since (Q-CRAN-81).
+Context: with the upstream's whole index (Q-CRAN-66) `install.packages` of an entry not stored ends in `403` for such a caller. A virtual gives
+the narrower list (Q-CRAN-81).
 
 | Option | For | Against |
 |---|---|---|
@@ -2690,8 +2690,9 @@ objects. **Built:** `callerView` of [filter.go](../../../internal/formats/cran/f
 [index.go](../../../internal/formats/cran/index.go), `vreads`, `keptKey` and `kept` of
 [virtual_serve.go](../../../internal/formats/cran/virtual_serve.go).
 
-Context: by Q-CRAN-57 a caller whose read depends on the name had each index and each `archive.rds` rendered at every request, a `304`
-included. The read scope now states such a read as a value a key can carry ([Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)).
+Context: rendering each index and each `archive.rds` at every request (Q-CRAN-57) costs the render for a `304` too, for a caller whose read
+depends on the name. The read scope states such a read as a value a key can carry
+([Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry)).
 
 | Option | For | Against |
 |---|---|---|
@@ -2722,8 +2723,8 @@ Status: **Decided by the development agent on 2026-12-30** — selected from the
 until the owner objects. **Built:** `remoteNames` of [names.go](../../../internal/formats/cran/names.go).
 
 Context: a name that may pass is in no list, so the check reads every list the remote stores: the source list, and one per platform and R
-version its clients have. It read them as the parsed lists the routes keep, which weigh far more than the names it asks for, so the lists
-of a remote with several platforms did not stay in the replica's reading cache together, and the routes' readings went with them.
+version its clients have. The parsed lists the routes keep weigh far more than the names it asks for: those of a remote with several platforms
+do not stay in the replica's reading cache together.
 
 | Option | For | Against |
 |---|---|---|

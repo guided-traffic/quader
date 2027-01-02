@@ -4231,9 +4231,8 @@ kit check 20 (a download is the stored blob), and the integration case in
 Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 It applies [api-and-ui.md](../api-and-ui.md) Q-API-433 to the format.
 
-Context: the screens took "is a pre-release" from the exposure adapter, which the format does not have, so `1.0.0-beta.1` was never a
-pre-release on them and was the collection's latest version whenever it was the highest; the mirror's selection already left such a
-version out unless `includePrereleases` was set (R-ANS-021). `ansible-galaxy collection install` takes a pre-release only with `--pre` or
+Context: the format has no exposure adapter that could say "is a pre-release"; the mirror's selection leaves a pre-release out unless
+`includePrereleases` is set (R-ANS-021). `ansible-galaxy collection install` takes a pre-release only with `--pre` or
 the exact version.
 
 | Option | What it means | For | Against |
@@ -4353,8 +4352,8 @@ it shows the author's document whole. **Applied in the spec:** R-ANS-033, R-ANS-
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
 
-Context: `docgen.Version` 3 changes what a local version's documentation holds, and no cached archive has a changelog row before this
-change. Until now a raised generator took effect at the next reindex an operator started (R-REPO-016) or a restore queued. The task
+Context: a raised `docgen.Version` changes what a local version's documentation holds. A reindex an operator starts (R-REPO-016) or a restore
+queues rebuilds the rows. The task
 `describe` (Q-NPM-92, R-OPS-019) is the one mechanism that queues describe work by itself: at a worker's start while work is left,
 daily, and at an operator's call, bounded.
 
@@ -4385,8 +4384,8 @@ Status: **Decided by the owner on 2026-11-25** — option (b), the favourite (hi
 Favorit. Genau so umsetzen wie dort im Fav beschrieben").
 
 Context: a role is the older way of sharing Ansible content, a folder in a GitHub repository the Galaxy only points to (R-ANS-014). A remote
-installed roles by translation (R-ANS-020), and the screens showed a cached role as `role/<id>`, without its name or README; `role search`
-was not served; nobody can publish a role into Quader, because `role import` asks the Galaxy to fetch from GitHub.
+installs roles by translation (R-ANS-020), and a cached role is `role/<id>`, which says neither its name nor its README; nobody can publish a
+role into Quader, because `role import` asks the Galaxy to fetch from GitHub.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4458,8 +4457,8 @@ client. `ansible-galaxy role install` names a role `<owner>.<name>`, which is th
 
 Status: **Decided by the development agent** on 2026-11-25 — selected from the options below; it stands until the owner objects.
 
-Context: the refusal of a rule names `role/<id>` and sends the person to the tab Upstream (`…/upstream?name=role%2F16`), whose lookup
-answered "not found" for a role.
+Context: the refusal of a rule names `role/<id>` and sends the person to the tab Upstream (`…/upstream?name=role%2F16`), whose lookup has to
+find a role.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4852,11 +4851,11 @@ or none yet.
 
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects. R-ANS-004, R-ANS-017, R-ANS-022, R-ANS-047.
 
-Context: the `highest_version` of a collection document was the highest version by precedence, so it named `2.0.0-rc.1` above `1.9.0`,
-while the package screens' latest version is `1.9.0` ([Q-ANS-92](#q-ans-92--a-collection-version-with-a-pre-release-part-is-a-pre-release-on-the-screens)).
+Context: by precedence alone the `highest_version` of a collection document would name `2.0.0-rc.1` above `1.9.0`, while the package screens'
+latest version is `1.9.0` ([Q-ANS-92](#q-ans-92--a-collection-version-with-a-pre-release-part-is-a-pre-release-on-the-screens)).
 The reference Galaxy server picks the highest release and a pre-release only where none exists (pulp_ansible
-`get_highest_version_string_from_cv_objects`, main), so a tool that reads the document saw another version from Quader than from it.
-`ansible-galaxy collection install` picks from the version list, so what it installs does not change.
+`get_highest_version_string_from_cv_objects`, main), so a tool that reads the document expects that.
+`ansible-galaxy collection install` picks from the version list, so what it installs does not depend on it.
 
 | Option | For | Against |
 |---|---|---|
@@ -4937,8 +4936,8 @@ kit check 34, and the statements against PostgreSQL in `TestR_STOR_045_TheCleanu
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. **Built.** R-ANS-035.
 
-Context: a remote's validator was computed from the rows parsed out of its stored document, so a revalidation read the document (up to
-16 MiB) and parsed it (about 40 ms at 16 MiB) before it could answer 304. The remote's other documents take their validator from the
+Context: a validator computed from the rows parsed out of a remote's stored document costs a revalidation the read of the document (up to 16
+MiB) and its parse (about 40 ms at 16 MiB) before a 304. The remote's other documents take their validator from the
 stored document's digest and read the body only for a full answer (`remoteReply`).
 
 | Option | For | Against |
@@ -4959,9 +4958,8 @@ stored document's digest and read the body only for a full answer (`remoteReply`
 Status: **Decided by the development agent on 2026-12-15** —
 selected from the options below; it stands until the owner objects. **Built.** R-ANS-017, R-ANS-035.
 
-Context: a version document names its archive (`download_url`) and its documentation (`href`). The format compared host names only, so an
-address on the upstream's host at another port, or `http` under an `https` upstream, was stored with its URL-map row, and the engine's client
-(`Client.Allowed`) refused only the fetch: a version was listed whose archive was never fetched.
+Context: a version document names its archive (`download_url`) and its documentation (`href`). The engine's client (`Client.Allowed`) fetches
+from the upstream's origin: scheme, host and port. A version whose document names another origin could be listed and never fetched.
 
 | Address under the upstream `https://galaxy.example/api/` | Taken |
 |---|---|
@@ -5011,8 +5009,8 @@ Status: **Decided by the development agent on 2026-12-15** — selected from the
 objects. **Built.** R-ANS-012.
 
 Context: a restore from the trash leaves an archive without its version row, and a copy from a remote a version without generated
-documentation; both queued the narrowed reindex ([Q-ANS-159](#q-ans-159--a-restore-and-a-copy-queue-the-reindex-narrowed-to-what-is-missing)),
-so the version was missing from the documents until a worker ran it. A copy runs all its units in one transaction, each in a savepoint
+documentation; with the narrowed reindex alone ([Q-ANS-159](#q-ans-159--a-restore-and-a-copy-queue-the-reindex-narrowed-to-what-is-missing)) the
+version would be missing from the documents until a worker ran it. A copy runs all its units in one transaction, each in a savepoint
 ([storage.md](../storage.md) Q-STOR-742), and so does a restore: a promotion of a whole package is one request.
 
 | Option | For | Against |
@@ -5117,11 +5115,10 @@ its empty row of the current generator, a documentation step that reads no archi
 
 Status: **Decided by the development agent on 2026-12-18** ([permissions.md](../../security/permissions.md) H-4174) — selected from the options below; it stands until the owner objects. **Built.** R-ANS-003, R-ANS-020, R-ANS-056.
 
-Context: a remote's handlers authorized the read of `api-root.json`, `roles/lookup.json` and `roles/search`, paths in no package, which a
-grant by name never matches (R-AUTHZ-005, Q-AUTHZ-160). `ansible-galaxy` reads the API root before anything, so a caller with a package
-include on a remote installed no collection and no role; through a virtual the members took no part in the root, the lookup and the
-search. The lookup and the search already kept only the roles the caller may read, but `count` was the upstream's less this page's
-left-outs, and `num_pages` and `next` were the upstream's: totals of hits the caller may not read.
+Context: `api-root.json`, `roles/lookup.json` and `roles/search` are paths in no package, which a grant by name never matches (R-AUTHZ-005,
+Q-AUTHZ-160). `ansible-galaxy` reads the API root before anything, so a caller with a package include needs it to install a collection or a
+role, on a remote and through a virtual. The upstream's `count`, `num_pages` and `next` are totals of all its hits, also of roles the caller may
+not read.
 
 | Option | For | Against |
 |---|---|---|
@@ -5152,8 +5149,8 @@ owner objects. It revises the "Against" of [Q-ANS-115](#q-ans-115--a-role-is-loo
 [remote-upstream.html](../../../web/src/app/features/repositories/upstream/remote-upstream.html).
 
 Context: measured on 2026-12-19 through the tab Upstream of a remote of the public Galaxy. `geerlingguy.docker`, the role's Galaxy page
-and `role/10923` all answered the package `role/10923`, titled so, with the description "The role geerlingguy.docker. Docker for Linux."
-or none. A collection (`community.general`) is already named `<namespace>.<name>`.
+and `role/10923` all name the package `role/10923`, which as a title says nothing to a person. A collection (`community.general`) is already
+named `<namespace>.<name>`.
 
 | Option | For | Against |
 |---|---|---|
@@ -5174,8 +5171,8 @@ restore's clearing named the restored archive, and its replay deleted the tombst
 stored live. The archive now comes back by the platform's `artifact.restored`, whether the backup holds it live or in the trash, and both
 clearings carry one entry.
 
-Context: measured on 2026-12-22 through `quader admin post-restore`: a version deleted into the trash and restored from it was listed and
-served at the source; after the replay its tombstone was gone and its row too, so its download answered 200 and its document 404.
+Context: a version deleted into the trash and restored from it is listed and served at the source. A replay that takes its tombstone away and
+leaves its row out would serve its download and answer its document with 404.
 
 **Choice then:** the entry names the restored archive. Rejected: every clearing's replay queues the reindex (it would list bytes an
 administrator's clearing left in the trash); the replay writes the row itself (its process reads no archive, which still holds).
@@ -5187,7 +5184,7 @@ clearing stayed withheld (settled by Q-ANS-172). What it protects stands: a clea
 that is live, which happens only where the deletion's own entry is missing or was refused.
 
 Context: an administrator clears a tombstone to free its number; the deleted archive stays in the trash and is not served. A backup that
-predates the deletion holds it live, and what the source did after the clearing was not journaled.
+predates the deletion holds it live, and so the clearing has to reach the replay too.
 
 **Choice then:** (a) keep the tombstone. Rejected: (b) delete it and queue the reindex (serves bytes a person deleted); (c) move the
 archive into the trash, then delete the tombstone (the source's state exactly, but not from a format's handler).
@@ -5200,11 +5197,11 @@ the owner objects. **Built:** the descriptor of [format.go](../../../internal/fo
 `replayVersionDeleted`, `replayTombstoneCleared`, `clearingOf` of [journal_replay.go](../../../internal/formatdata/ansible/journal_replay.go);
 `clearTomb` of [local_store.go](../../../internal/formatdata/ansible/local_store.go). R-ANS-012, R-ANS-029.
 
-Context: the replay of Ansible's own journal set a tombstone and dropped a row, and left the archive live. Measured through `quader admin
-post-restore` on 23 sequences of publish, delete, clear and restore: 12 showed another state than the source, among them three (published again
-after a clearing; restored after a clearing; restored where the backup held the archive in the trash). The
-platform's journal alone closes the second, the third only with [Q-ARCH-1522](../architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too)
-and not the first, since it names no file that was stored. It knows no version number.
+Context: a replay has to end in the source's state after any sequence of publish, delete, clear and restore (measured through `quader admin
+post-restore` on 23 of them). Ansible's own journal sets a tombstone and knows the version's number; the platform's journal moves the archive,
+names no file that was stored and knows no number. Three cases need both: published again after a clearing; restored after a clearing; restored
+where the backup holds the archive in the trash
+([Q-ARCH-1522](../architecture.md#q-arch-1522--a-restores-entry-lifts-what-its-deletion-holds-in-the-trash-can-as-the-backup-had-it-too)).
 
 ```mermaid
 sequenceDiagram
@@ -5236,9 +5233,9 @@ four), whose numbers are free. Tests: R-ANS-029.
 Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the owner objects.
 **Built:** `mergeFragments`, `mergeFits` and `merging` of [fragments.go](../../../internal/formats/ansible/docgen/fragments.go). R-ANS-051.
 
-Context: notes and see-also were appended once per time a fragment was named, and the 1 MiB of an entry was compared after the merge. A
-module of a few KB that names one fragment thousands of times cost gigabytes (computed). Thousands of different small fragments cost time in the
-square of their number, since each merge copied what the entry held: 4,000 took 1.6 s.
+Context: a module of a few KB can name one fragment thousands of times; notes and see-also appended once per naming, with the 1 MiB of an entry
+compared after the merge, would cost gigabytes (computed). Thousands of different small fragments cost time in the square of their number where
+each merge copies what the entry holds: 4,000 take 1.6 s.
 
 | How a repeated fragment reads | For | Against |
 |---|---|---|
@@ -5257,8 +5254,8 @@ Status: **Decided by the development agent on 2026-12-23** — selected from the
 **Built:** `parseTree` of [shape.go](../../../internal/formats/ansible/docgen/shape.go) over
 [yamlscan.go](../../../internal/formats/yamlscan/yamlscan.go). R-ANS-034, R-ANS-052, R-ANS-053.
 
-Context: the nodes were counted in the finished tree, so 4 MiB of changelog could become more than a million nodes, some hundred
-megabytes, before it was refused. The scan of [Q-GEMS-34](rubygems.md#q-gems-34--the-specifications-yaml-tree-is-bounded-before-it-is-built)
+Context: 4 MiB of changelog can become more than a million nodes, some hundred megabytes, if the nodes are counted in the finished tree. The
+scan of [Q-GEMS-34](rubygems.md#q-gems-34--the-specifications-yaml-tree-is-bounded-before-it-is-built)
 counts the bytes that may begin a node, those of prose too.
 
 | Option | For | Against |
@@ -5324,9 +5321,8 @@ is 21:1 (`vmware.alb` 32.1.4), so the margin is about five times.
 Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the owner objects.
 **Built:** `runtimeFile` and `requiresAnsible` of [runtime.go](../../../internal/formats/ansible/collection/runtime.go). R-ANS-010, R-ANS-031.
 
-Context: Quader takes one string of at most 256 characters from this optional file. Every fault of it left the field empty (Q-ANS-30), but a
-size above 64 KiB refused the collection; five majors of `community.general` and `community.network` were past it, and `community.aws` lost the
-field at 1,000 nodes.
+Context: Quader takes one string of at most 256 characters from this optional file. A fault of it leaves the field empty (Q-ANS-30). Five majors
+of `community.general` and `community.network` have a file above 64 KiB, and that of `community.aws` has more than 1,000 nodes.
 
 | Option | For | Against |
 |---|---|---|
@@ -5403,8 +5399,8 @@ Status: **Decided by the development agent on 2026-12-24** — selected from the
 until the owner objects. **Built:** `names.Normalize` of [names.go](../../../internal/formats/ansible/names.go), `namePattern` of
 [checks.go](../../../internal/formats/formattest/checks.go). R-ANS-002, R-AUTHZ-005, R-ARCH-010 check 10.
 
-Context: names were folded to lower case and patterns were kept as written, so `Acme.*` matched no collection. As an exclude pattern, a claim
-or a pin it then kept nothing away.
+Context: names are folded to lower case; a pattern kept as written, `Acme.*`, would match no collection, also as an exclude pattern, a claim or
+a pin.
 
 | Option | For | Against |
 |---|---|---|
@@ -5435,9 +5431,9 @@ line breaks of a base64 part counted toward nothing, so one request could be rea
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
-Context: `role install` and `role info` look a role up by its owner and name. The lookup is a stored document and no query, so the search
-guard of [Q-CUR-1350](../remote-curation.md#q-cur-1350--a-query-names-no-package-the-remote-keeps-from-its-upstream-and-a-search-text-is-read-word-by-word)
-did not see it, and a remote sent the name also where a block or a claim protects it. The rules name a role by the upstream's number
+Context: `role install` and `role info` look a role up by its owner and name. The lookup is a stored document and no query, so the search guard
+of [Q-CUR-1350](../remote-curation.md#q-cur-1350--a-query-names-no-package-the-remote-keeps-from-its-upstream-and-a-search-text-is-read-word-by-word)
+does not see it. The rules name a role by the upstream's number
 (Q-ANS-36), which only this lookup tells.
 
 | Option | For | Against |
@@ -5470,8 +5466,8 @@ virtual repository's own claims and pin rules count for both.
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-043.
 
-Context: the cache cleanup removes a version's stored `docs-blob/` document and keeps its rows while the archive is cached (Q-ANS-162). When
-the archive went later, nothing removed them. The announced digest and the fetch row had the same rest.
+Context: the cache cleanup removes a version's stored `docs-blob/` document and keeps its rows while the archive is cached (Q-ANS-162). When the
+archive goes later, they have to go too, and so do the announced digest and the fetch row.
 
 | Option | For | Against |
 |---|---|---|
@@ -5494,8 +5490,8 @@ holds every other row a remote keeps to the same rule.
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-041, R-ANS-036.
 
-Context: two members can hold one version number with different archives. A member that held the version without documentation did not end the
-walk, so a page could show the documentation of an archive the virtual repository does not serve.
+Context: two members can hold one version number with different archives. If a member that holds the version without documentation does not end
+the walk, a page shows the documentation of an archive the virtual repository does not serve.
 
 | Option | For | Against |
 |---|---|---|
@@ -5518,8 +5514,8 @@ fall-through of Q-ANS-74.
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-035.
 
-Context: a full answer reads up to 16 MiB, renders it and holds the document until it is written; nothing counted how many did so at once. The
-caller's budget applies as to any document (R-LIM-004, R-LIM-006), an anonymous caller's per address, and counts requests, not memory.
+Context: a full answer reads up to 16 MiB, renders it and holds the document until it is written; and many may do so at once. The caller's
+budget applies as to any document (R-LIM-004, R-LIM-006), an anonymous caller's per address, and counts requests, not memory.
 
 | First build, measured on 2026-12-26 | Answer | Held beside the source | Time |
 |---|---|---|---|
@@ -5548,7 +5544,7 @@ Status: **Decided by the development agent on 2026-12-26** — selected from the
 the owner objects. **Built.** R-ANS-060.
 
 Context: pulp_ansible answers the `PATCH` of the collection document with `202 {"task": "<href>"}`, and galaxykit polls that address until the
-`state` is neither `running` nor `waiting` (Q-ANS-161). Quader answered `200` with the document, so such a client failed after the change was made.
+`state` is neither `running` nor `waiting` (Q-ANS-161). A `200` with the document makes such a client fail after the change is made.
 
 | Option | For | Against |
 |---|---|---|
@@ -5583,7 +5579,7 @@ Status: **Decided by the development agent on 2026-12-26** — selected from the
 the owner objects. **Built.** R-ANS-063.
 
 Context: the owner decided on 2026-12-26 that a generated entry merges the fragments of the collections the installation holds and names the
-others, and that no text of `ansible.builtin` is shipped. Open was what "holds" means: for whom, which version, and what a later change does.
+others, and that no text of `ansible.builtin` is shipped. That leaves what "holds" means: for whom, which version, and what a later change does.
 
 | When it is merged | For | Against |
 |---|---|---|
@@ -5613,9 +5609,9 @@ ansible-core's). Supersedes the rejection of option (c) of Q-ANS-96.
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects. **Built.** R-ANS-018, R-ANS-056, R-ANS-060.
 
-Context: Q-ANS-5390 made the documentation and the digest leave with the last of archive and document. The rest stayed: the generic version of a
-removed archive was still listed, without a file, and because the statements of Q-ANS-162 keep the rows of a held version, the upstream's
-deprecation, the facts of a role and its README stayed for good. A document that is fresh or answered as unchanged runs no fill, so a
+Context: by Q-ANS-5390 the documentation and the digest leave with the last of archive and document. More belongs to a removed archive: the
+generic version, the upstream's deprecation, the facts of a role and its README, rows the statements of Q-ANS-162 keep for a held version. A
+document that is fresh or answered as unchanged runs no fill, so a
 row dropped beside a stored document would not come back either.
 
 | Option | For | Against |
@@ -5645,7 +5641,7 @@ the owner objects. **Built:** `PutDocs`, `DocCandidates` and `SearchDocs` of [do
 `similarDocs` of [docs_search_api.go](../../../internal/api/v1/docs_search_api.go). Tests:
 `TestR_ANS_058_TheDocumentationIsSearchedAcrossCollections`, `TestR_ANS_058_TheDocumentationSearchCostsAFixedNumberOfStatements`.
 
-Context: the search across collections (R-ANS-058) reads an index of word beginnings (Q-ANS-127), so a misspelled module was not found.
+Context: the search across collections (R-ANS-058) reads an index of word beginnings (Q-ANS-127), which finds no misspelled module.
 Unlike the kinds of [Q-API-7500](../api-and-ui.md#q-api-7500--the-kinds-read-row-by-row-compare-the-text-with-the-names-themselves) it may
 hold hundreds of thousands of entries and must not read them all.
 

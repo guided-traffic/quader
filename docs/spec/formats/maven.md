@@ -1772,7 +1772,7 @@ path to find its newest build (R-MVN-008).
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
-Context: R-MVN-014 said the upstream's documents are served as the upstream wrote them. A remote's document must also leave out a version
+Context: a remote's document must leave out a version
 the delivery rules refuse (remote-curation.md R-CUR-003), keep a version the remote holds that the upstream no longer lists (Q-REPO-494),
 and name only what the caller may read (R-AUTHZ-016). A base-version name (`lib-4.3-SNAPSHOT.jar`) is a JAR whose bytes change with every
 build.
@@ -1966,7 +1966,7 @@ owner objects.
 
 Context: the clients of the e2e sets reach the edge as `https://localhost:<edge port>`. Maven's and Gradle's HTTP transports open Java's
 TLS socket, which sends no SNI for a host without a dot [V-e2e]; HAProxy Ingress then answers with its self-signed fallback certificate
-and both clients fail on `PKIX path building failed`. `java.net.http` sends the name and was answered with the edge's certificate. A real
+and both clients fail on `PKIX path building failed`. `java.net.http` sends the name and is answered with the edge's certificate. A real
 installation's host has a dot, so this is the dev cluster's alone.
 
 | Option | For | Against |
@@ -2045,7 +2045,7 @@ the source's uploader never wrote there.
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
-Context: the snippet wrote `<password>${QUADER_TOKEN}</password>`. Read on 2026-12-14 in Maven's source [V-code]: Maven 3.9's settings
+Context: the snippet names the token by a variable of the environment. Read on 2026-12-14 in Maven's source [V-code]: Maven 3.9's settings
 builder adds plexus' `EnvarBasedValueSource`, which resolves a name with or without `env.`; Maven 4 (`maven-4.0.0-rc-7` and `master`)
 interpolates `settings.xml` in `org.apache.maven.impl.DefaultSettingsBuilder` from the CLI's effective properties alone, where
 `EnvironmentUtils.addEnvVars` puts each variable under `env.<name>`, and leaves a placeholder it cannot resolve as text. A bare
@@ -2104,8 +2104,8 @@ Status: **Decided by the development agent** on 2026-12-15 — selected from the
 owner objects.
 
 Context: a deploy through `/files/` into a Maven repository is the format's deploy (R-MVN-006). Its answer is the files API's, which
-describes the item stored; a checksum file stores no item (R-MVN-012) and a client's `maven-metadata.xml` is discarded (Q-MVN-9), so both
-were refused with `400 invalid_path`. A script that uploads a local `~/.m2` folder with `curl -T` sends both.
+describes the item stored; a checksum file stores no item (R-MVN-012) and a client's `maven-metadata.xml` is discarded (Q-MVN-9), so neither has
+an item to describe. A script that uploads a local `~/.m2` folder with `curl -T` sends both.
 
 | Option | For | Against |
 |---|---|---|
@@ -2316,7 +2316,7 @@ options below; it stands until the owner objects. Built: `policyRefusal` of [upl
 `deploy` and, before any row is read, by `OnItemsCopied` of [copy.go](../../../internal/formats/maven/copy.go). Tests:
 `TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy` (unit), a case of `copy-model.spec.ts` (web unit).
 
-Context: a `PUT` of a snapshot into a repository of releases was refused; copying, moving or promoting the same version into it was not.
+Context: a `PUT` of a snapshot into a repository of releases is refused. Copying, moving and promoting write into a repository too.
 
 | Option | For | Against |
 |---|---|---|
@@ -2331,8 +2331,8 @@ Context: a `PUT` of a snapshot into a repository of releases was refused; copyin
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner objects. It replaces
 Q-MVN-3 for the catalogue's read. Built: R-MVN-4900 names the files and tests.
 
-Context: Q-MVN-3 answered what a deploy writes: no client uploads a catalogue. It did not weigh the read. The mirror of Quader's own setup
-(R-MVN-020) sends `mvn archetype:generate` to a remote or virtual repository for its catalogue, which answered `404`.
+Context: Q-MVN-3 answered what a deploy writes: no client uploads a catalogue. The mirror of Quader's own setup
+(R-MVN-020) sends `mvn archetype:generate` to a remote or virtual repository for its catalogue.
 
 | Option | For | Against |
 |---|---|---|

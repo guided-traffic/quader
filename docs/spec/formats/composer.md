@@ -1847,9 +1847,9 @@ found nothing asks the lookup to find a package by the name its upstream shows.
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
-Context: the measurement of 2026-12-19 on the presets Packagist and Drupal: of 25 lookups, the bare name in either case was found on
-Packagist, and every command, `name:constraint` and page address answered `422 validation_failed`, though the upstream had the package
-(Q-CUR-286). Composer reads a name and its constraint by `VersionParser::parseNameVersionPairs`: the first `=`, `:` or space ends the
+Context: the measurement of 2026-12-19 on the presets Packagist and Drupal: of 25 lookups, people type a bare name in either case, a command,
+`name:constraint` and a page's address (Q-CUR-286). Composer reads a name and its constraint by `VersionParser::parseNameVersionPairs`: the
+first `=`, `:` or space ends the
 name [V-doc]. A constraint names a set of versions, not one; the lookup's version filters the first page by text (Q-CUR-288).
 
 | Option | For | Against |
@@ -1871,8 +1871,8 @@ Status: **Decided by the development agent** on 2026-12-19 — selected from the
 owner objects.
 
 Context: Drupal's document of a project's dev versions lists its branches as Git sources with `"dist": null` (`drupal/token~dev.json`,
-one entry `dev-1.x` [V-live]); a document of which no version was served answered `502`, so every lookup on the preset Drupal answered
-`502 upstream_error` and a client whose `minimum-stability` is `dev` failed the install.
+one entry `dev-1.x` [V-live]); if a document of which no version is served were a failure, every lookup on the preset Drupal would be one, and
+so would the install of a client whose `minimum-stability` is `dev`.
 
 | Option | For | Against |
 |---|---|---|
@@ -1905,8 +1905,8 @@ name a `search` template, `https://packagist.org/search.json?q=%query%&type=%typ
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
-Context: the lookup named `1.2.0` as `1.2.0.0` and `2.x-dev` as `2.9999999.9999999.9999999-dev`, Composer's normalized forms, because
-the version canon (R-CUR-006) was the normalized form; Packagist, `composer show` and the documents print `1.2.0` and `2.x-dev`.
+Context: Composer's normalized forms are `1.2.0.0` for `1.2.0` and `2.9999999.9999999.9999999-dev` for `2.x-dev`; Packagist, `composer show` and
+the documents print `1.2.0` and `2.x-dev`.
 
 | Option | For | Against |
 |---|---|---|
@@ -1936,7 +1936,7 @@ answer and nothing else (ADR-329); the remote's hosts are not in it.
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
-Context: the plan cached the answer as NuGet's page is (R-VULN-018). NuGet's page holds a whole ecosystem and is costly to render; a
+Context: NuGet's page is cached (R-VULN-018). It holds a whole ecosystem and is costly to render; a
 Composer request names the packages of one tree, up to 500 [V-doc], and is answered by one indexed query, as npm's audit in mode `local`
 is (R-VULN-017). The page cache is NuGet's (`vuln_nuget_page`, 32 MiB).
 
@@ -1986,7 +1986,7 @@ Status: **Decided by the development agent** on 2026-12-19 — selected from the
 owner objects.
 
 Context: the cleanup's conditions compare a version only with the versions of its own line ([storage.md](../storage.md) R-STOR-038); a
-line is a group of versions, not their major and minor. R-COMPOSER-026 had named `<major>.<minor>` as the line.
+line is a group of versions, not their major and minor.
 
 | Option | For | Against |
 |---|---|---|
@@ -2095,9 +2095,9 @@ list, which the process list shows [V-doc]. `curl --config -` reads options from
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the
 owner objects.
 
-Context: the gate reads the entry's `shasum` and the engine holds the archive to it (R-COMPOSER-016); the commit read the stored document
-again for the entry it records. Another request may refresh the document in between, for as long as the archive downloads. An entry the
-upstream rewrote with another `shasum` was recorded for bytes held to the old one, its `require` perhaps another archive's. Unlike a
+Context: the gate reads the entry's `shasum` and the engine holds the archive to it (R-COMPOSER-016); the commit records an entry of the
+document. Another request may refresh the document in between, for as long as the archive downloads. Read again at the commit, an entry the
+upstream rewrote with another `shasum` would be recorded for bytes held to the old one. Unlike a
 `.gem` (Q-GEMS-55), an archive does not name its version, so the entry cannot be rebuilt from the bytes; the commit learns what the
 archive was held to (`CommitEvent.Verified`, [Q-ARCH-1381](../architecture.md#q-arch-1381--the-commit-of-a-fill-carries-the-digests-the-engine-held-it-to)).
 
@@ -2117,12 +2117,8 @@ entry of its address is recorded, as without a refresh. Nothing Composer records
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until
 the owner objects.
 
-Context: a remote archive's address was `dist/<name>/<token>.<type>`, the token the upstream's `reference` (Q-COMPOSER-6). Two tags on
-one commit share `reference`, `dist.url` and `shasum`, so both entries named one address. The address told neither the handler nor the
-commit which version was asked: `distVersion` and the commit took the first entry at the address. A unit test showed it before this
-decision: with `1.2.0` held back by a version rule and `1.2.1` on the same commit, `1.2.1`'s archive answered `403` when the upstream listed
-`1.2.0` first; listed second, `1.2.0`'s lock was served and the archive recorded as `1.2.0`, also after a refresh that reordered the entries
-between the gate and the commit.
+Context: two tags on one commit share `reference`, `dist.url` and `shasum`. An address made of the `reference` alone,
+`dist/<name>/<token>.<type>` (Q-COMPOSER-6), would be one for both entries and tell neither the handler nor the commit which version is asked.
 
 | Option | For | Against |
 |---|---|---|
@@ -2141,9 +2137,9 @@ names, not the other's of the same SHA-256. **Applied in the spec:** R-COMPOSER-
 Status: **Decided by the development agent** on 2026-12-23 — selected from the options below; it stands until
 the owner objects.
 
-Context: a version of a minified document names only what differs from the one before. The number of versions and each entry were
-bounded, their sum was not: 29 KB with 1,500 members in the first of 670 versions were read as a million members, and at the bounds a
-document of about 1.5 MiB stood for some 100 GB [I]. The fill charged three times the bytes fetched, every other reader nothing. Read on
+Context: a version of a minified document names only what differs from the one before. Bounds on the number of versions and on each entry do not
+bound their sum: 29 KB with 1,500 members in the first of 670 versions stand for a million members, and at those bounds a document of about 1.5
+MiB for some 100 GB [I]. Read on
 repo.packagist.org on 2026-12-23 [V-live]:
 
 | Package | Versions | Members as expanded | Text as expanded |
@@ -2184,8 +2180,8 @@ of the versions a remote holds are charged after their rows are read, not while.
 Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects. It supersedes Q-COMPOSER-45.
 
-Context: the page read the README out of the stored archive at every view, up to an archive of 16 MiB; a larger one showed none. The
-upload has the archive on the spool and reads its `composer.json`; a remote's fill read nothing of it.
+Context: a README read out of the stored archive at every view costs a read of the archive each time. The upload has the archive on the spool
+and reads its `composer.json`; a remote's fill can read it too.
 
 | Option | For | Against |
 |---|---|---|
@@ -2223,8 +2219,8 @@ objects. **Built:** `writeDoc` of [documents.go](../../../internal/formats/compo
 ([docstamp.go](../../../internal/formats/docstamp/docstamp.go)), the table `document_stamps` (migration 00397). Amends Q-COMPOSER-4; closes the
 gap that two replicas dated documents by their own clocks.
 
-Context: each replica kept the dates of what it rendered, so `composer update` got a full answer of unchanged bytes from each replica it
-reached first, and a replica whose clock was behind could answer `304` to a change. What dates are kept, and why one per document and not one
+Context: with dates per replica `composer update` gets a full answer of unchanged bytes from each replica it reaches first, and a replica whose
+clock is behind could answer `304` to a change. What dates are kept, and why one per document and not one
 per content, is [alpine.md](alpine.md) Q-APK-45390. Open here: whether callers who read different parts of a package share its date.
 
 | Option | For | Against |

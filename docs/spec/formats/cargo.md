@@ -2017,8 +2017,9 @@ token's variable from it. Cargo takes letters, digits, `-` and `_`, the first ch
 Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner objects.
 Superseded in part by [Q-CARGO-13021](#q-cargo-13021--a-rustsec--record-names-the-licence-it-states): a record names the licence it states.
 
-Context: OSV's `crates.io` holds RustSec's own records (`RUSTSEC-`) and GitHub's (`GHSA-`); R-VULN-003 named `osv.dev` for every prefix it
-did not know. RustSec's `LICENSE.txt` and `README.md` (rustsec/advisory-db, read 2026-12-17 [V-live]) dedicate its advisories to the public
+Context: OSV's `crates.io` holds RustSec's own records (`RUSTSEC-`) and GitHub's (`GHSA-`); a prefix without an entry of its own is named
+`osv.dev` (R-VULN-003). RustSec's `LICENSE.txt` and `README.md` (rustsec/advisory-db, read 2026-12-17 [V-live]) dedicate its advisories to the
+public
 domain under CC0 1.0, except those imported from the GitHub Advisory Database, which stay under CC-BY 4.0; a record says which in
 `database_specific.license` (`CC0-1.0` for RUSTSEC-2023-0001 [V-live]). Its page is `https://rustsec.org/advisories/<id>.html` [V-live].
 
@@ -2096,8 +2097,8 @@ then sent none. An anonymous read is also narrowed by the endpoint's exposure an
 
 Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the owner objects.
 
-Context: Q-CARGO-28 gave both cases the token as a bare `CARGO_REGISTRIES_QUADER_TOKEN` of a registry `quader`. Since then the registry is
-named after the repository key (Q-CARGO-62), the configure snippet logs in with `cargo login` on standard input (Q-CARGO-21), and the guide's
+Context: the registry is named after the repository key (Q-CARGO-62), the configure snippet logs in with `cargo login` on standard input
+(Q-CARGO-21), and the guide's
 CI lines give the token by Cargo's variable (Q-CARGO-65). Each is a path a user takes, and only Cargo shows that it works.
 
 | Option | For | Against |
@@ -2113,8 +2114,8 @@ CI lines give the token by Cargo's variable (Q-CARGO-65). Each is a path a user 
 Status: **Decided by the development agent** on 2026-12-25 — selected from the options below; it stands until
 the owner objects. Built: `ParseLine` of [line.go](../../../internal/formats/cargo/index/line.go).
 
-Context: a remote decides a line by what Quader reads of it and serves the line as it came. Quader took `Vers` for `vers` and the last of
-two members, so the delivery rules could judge another version than the one Cargo reads.
+Context: a remote decides a line by what Quader reads of it and serves the line as it came. The delivery rules judge the version Cargo reads
+only where both read the members alike: a name in its exact case, and each once.
 
 Cargo's `IndexPackage` (`crates/cargo-util-schemas/src/index.rs`, read on 2026-12-25, not run) is a derived `serde` structure without
 aliases and without a rule on unknown members: it takes exact names, passes unknown ones and has no place for a second value of a known one.
@@ -2133,8 +2134,8 @@ delivery rule reads it.
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
-Context: a Cargo search went to the upstream as typed, on a remote and through a virtual repository, also when it named a crate a claim
-or a block protects (R-CUR-002).
+Context: a Cargo search goes to the upstream, on a remote and through a virtual repository, and may name a crate a claim or a block protects
+(R-CUR-002).
 
 | Option | For | Against |
 |---|---|---|
@@ -2154,8 +2155,8 @@ Tested by `TestR_CARGO_014_ASearchForAProtectedCrateStaysHere`.
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until
 the owner objects.
 
-Context: a virtual repository added its members' totals up before it left names out. A crate a claim keeps from its member, or one that
-three members hold, was counted and not listed, so `total` told that a hidden crate exists; a remote counted the crates its rules refuse.
+Context: a virtual repository leaves names out of its members' answers: a crate a claim keeps from its member, one that three members hold, one
+a rule refuses. A `total` added up before that would count what is not listed.
 
 | Option | For | Against |
 |---|---|---|
@@ -2182,8 +2183,8 @@ and integration `cargovirtual`.
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands until the owner
 objects.
 
-Context: Cargo resolves by the index line and builds by the manifest in the `.crate`. The line was written from the JSON beside it, whose
-dependencies nothing held to the manifest; the advisory match and the dependents read the line.
+Context: Cargo resolves by the index line and builds by the manifest in the `.crate`. The client sends the JSON beside the `.crate`; the
+advisory match and the dependents read the line.
 
 | Option | For | Against |
 |---|---|---|
@@ -2277,8 +2278,8 @@ build script then.
 Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it stands until the owner
 objects.
 
-Context: the rules match a version as published (Q-CARGO-60), and the check of a rule compared its literals with the format's canonical
-form, which leaves the build metadata out. So `0.1.0+zstd.1.5.6` was refused with the advice to write `0.1.0`, which matches nothing of it.
+Context: the rules match a version as published (Q-CARGO-60), while the format's canonical form leaves the build metadata out. A check of a rule
+against that form would refuse `0.1.0+zstd.1.5.6` and advise `0.1.0`, which matches nothing of it.
 
 | Option | For | Against |
 |---|---|---|

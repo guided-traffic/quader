@@ -2155,7 +2155,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 objects. Built: `ProbeHint` of [probe_hint.go](../../../internal/formats/conda/probe_hint.go), the four sentences of
 [connection-test-words.ts](../../../web/src/app/shared/ui/connection-test-words.ts). Test: `TestR_CONDA_016_TheConnectionTestsHint` (unit).
 
-Context: R-CONDA-016 asked for a hint that names Anaconda's terms for every URL of `repo.anaconda.com`. A hint fails the test's stage
+Context: a hint could name Anaconda's terms for every URL of `repo.anaconda.com`. A hint fails the test's stage
 Format (R-UI-288), and the owner's rule is that a one-click preset passes its own test; Anaconda's three channels are presets (Q-CONDA-13).
 
 | Option | For | Against |
@@ -2210,7 +2210,7 @@ choice is kept in the replica's reading cache, bounded in bytes in place of name
 [Q-CONDA-60750](#q-conda-60750--a-virtuals-index-is-kept-under-the-callers-reads-of-its-members-and-named-by-what-the-choice-gives-the-caller)
 it carries a digest of its picks, which every validator made from it holds.
 
-Context: R-CONDA-017 had the shard index kept in the rendition cache. A shard and a file of a virtual need more than the index's bytes:
+Context: the shard index of a virtual could be kept in the rendition cache. A shard and a file of a virtual need more than the index's bytes:
 the member each name is taken from and whether the subdir lists it. The claims that keep a member away are not part of a member's state.
 
 | Option | For | Against |
@@ -2460,8 +2460,8 @@ the options below; it stands until the owner objects. Built: `remoteFilter` of [
 `TestR_AUTHZ_008_AFillOfADocumentOfEveryNameIsDecidedForTheCallerAnywhereInTheRepository`,
 `TestR_AUTHZ_008_AFillForACallerWhoseReadDependsOnTheNameIsDecidedAnywhereInTheRepository` (unit), integration `condaremote`.
 
-Context: the populate check of R-AUTHZ-008 was asked on the path of the index or the shard, which names no package; a grant by name
-matches no such path, so such a caller got `404` where the remote had stored nothing. An index lists every name, so no one name
+Context: the populate check of R-AUTHZ-008 asks for a path. The index's or the shard's names no package, and a grant by name matches no such
+path. An index lists every name, so no one name
 can be asked before it is fetched.
 
 | Option | For | Against |
@@ -2550,10 +2550,8 @@ owner objects. Built: `Classify` of [routes.go](../../../internal/formats/conda/
 `TestR_AUTHZ_009_AMemberIsDecidedAnywhereInItForADocumentTheFormatFiltersByName` (unit), integration
 `TestR_CONDA_017_ACallerWhoReadsSomeNamesIsServedThoseNamesOfEveryMember`.
 
-Context: measured on 2026-12-18 (integration `condavirtual`, a caller who reads the virtual and two names of a local and a remote member):
-the shard index and the classic index listed no name, a shard and a file of a readable name of either member were `404`, and the remote
-asked its upstream nothing. The plan decided each member's read on the index's path, which names no package; a grant by name matches no
-such path, so both members were left out before the filter of Q-CONDA-37 and Q-CONDA-47 could show their names.
+Context: a plan that decides each member's read on the index's path, which names no package, leaves out every member for a caller with a grant
+by name, before the filter of Q-CONDA-37 and Q-CONDA-47 can show the names of the grant.
 
 | Option | For | Against |
 |---|---|---|
@@ -2593,8 +2591,8 @@ Status: **Decided by the development agent** on 2026-12-23 — selected from the
 owner objects. It narrows Q-CONDA-27's accepted cost. Built: `ParseIndex` and `checkKinds` of
 [record.go](../../../internal/formats/conda/condapkg/record.go), on `untrusted.CompactJSON` (Q-ARCH-1593).
 
-Context: a member Quader did not know went byte for byte into the subdir's `repodata.json`, so whoever may deploy one name could make the
-index unreadable for all of them: with one byte that is no UTF-8 in one record, conda, mamba and pixi install nothing from the
+Context: the record of one name stands in the subdir's `repodata.json` beside all others. With one byte that is no UTF-8 in one record, conda,
+mamba and pixi install nothing from the
 channel [V-run]. A typed member of the wrong kind takes that package's name from pixi alone [V-run].
 
 | Option | For | Against |
@@ -2613,8 +2611,8 @@ Status: **Decided by the development agent** on 2026-12-23 — selected from the
 owner objects. Built: `recordIdentity` of [merge.go](../../../internal/formats/conda/repodata/merge.go).
 
 Context: which member a name comes from, a remote's rules and a caller's read are decided on a record's file name, and a client reads the
-record's members. The merge compared the name alone and read it without regard to letter case, the last of two: a record with
-`"name":"a","Name":"b"` under a file name of `b` passed and was `a` to every client [V-run].
+record's members. A client reads the name in its exact case: a record with `"name":"a","Name":"b"` is `a` to every client [V-run], whatever its
+file name says.
 
 | Option | For | Against |
 |---|---|---|
@@ -2693,7 +2691,7 @@ refusal of the file. A job is charged under a fetch's rule ([Q-ARCH-179560](../a
 Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until the
 owner objects. It narrows Q-CONDA-25. Built: `checkMetadata` of [package.go](../../../internal/formats/conda/condapkg/package.go).
 
-Context: conda-package-handling before 1.8.0 added the file to the zip before it had flushed it. 126 of 171 files taken from Anaconda's
+Context: conda-package-handling before 1.8.0 added the file to the zip before it has flushed it. 126 of 171 files taken from Anaconda's
 main channel hold it so [V-live].
 
 | Option | For | Against |
@@ -2754,8 +2752,8 @@ the owner objects. It is the counterpart of Q-CONDA-40 for an upstream without a
 replaced by [Q-CONDA-28080](#q-conda-28080--what-a-kept-reading-of-a-conda-index-is-keyed-by-and-weighs) and
 [Q-CONDA-28100](#q-conda-28100--a-classic-index-past-one-reading-is-kept-in-parts); the 250,000 files stay the bound of one reading.
 
-Context: a file that is not stored is held to its record (R-CONDA-014). Without a shard index the stored classic index was decompressed and
-read up to that record for every file, and to its end for a name it does not list. Anaconda's channels, three of them presets, have no
+Context: a file that is not stored is held to its record (R-CONDA-014). Without a shard index that is a read of the stored classic index,
+decompressed, up to that record, and to its end for a name it does not list. Anaconda's channels, three of them presets, have no
 shard index [V-live].
 
 | Option | For | Against |
@@ -2879,9 +2877,9 @@ the owner objects. **Built:** [index_classic.go](../../../internal/formats/conda
 `Rows` of [merge.go](../../../internal/formats/conda/repodata/merge.go), `ClassicPage` of
 [store.go](../../../internal/formatdata/conda/store.go).
 
-Context: the classic index of a local repository was rendered whole in memory, on every request once it was larger than the rendition cache
-keeps, and a virtual rendered each local member whole for every merge. conda-forge's linux-64 `repodata.json` is 483,915,216 bytes
-[V-live]; a local channel of that size held that per request.
+Context: the classic index of a local repository can be larger than the rendition cache keeps. conda-forge's linux-64 `repodata.json` is
+483,915,216 bytes
+[V-live]; a local channel of that size, rendered whole in memory, would hold that per request.
 
 **What bounds the memory**
 
@@ -2920,8 +2918,8 @@ Status: **Decided by the development agent on 2026-12-25** — selected from the
 the owner objects. **Built:** `WriteShardWithin` of [shards.go](../../../internal/formats/conda/repodata/shards.go), `writeShard` of
 [hooks.go](../../../internal/formats/conda/hooks.go), `nameFull` of [errors.go](../../../internal/formats/conda/errors.go).
 
-Context: a name's shard is written whole at every commit of the name, and no bound held it. A Quader remote over the same channel reads a
-shard of at most 64 MiB decompressed and 2,000,000 values (R-ARCH-028), so a larger one was written and could not be read.
+Context: a name's shard is written whole at every commit of the name. A Quader remote over the same channel reads a
+shard of at most 64 MiB decompressed and 2,000,000 values (R-ARCH-028), so a larger one could not be read.
 
 | Option | For | Against |
 |---|---|---|
@@ -2985,7 +2983,7 @@ until the owner objects. **Built:** `chargeShard` of [upload.go](../../../intern
 [hooks.go](../../../internal/formats/conda/hooks.go), `streamRoom` of [index_classic.go](../../../internal/formats/conda/index_classic.go),
 `CompressorBytes` of [zstd.go](../../../internal/formats/conda/repodata/zstd.go).
 
-Context: both are bounded (Q-CONDA-1590, Q-CONDA-1591) and were charged nowhere. A commit reads the name's records, writes them in the
+Context: the shard and the classic index are bounded (Q-CONDA-1590, Q-CONDA-1591). A commit reads the name's records, writes them in the
 shard's form and compresses the shard, all inside its transaction.
 
 | Option | For | Against |
@@ -3089,8 +3087,8 @@ Status: **Decided by the development agent on 2026-12-28** — selected from the
 until the owner objects. **Built:** `classicRecord`, `partOf` and `readListed` of
 [classic_files.go](../../../internal/formats/conda/classic_files.go).
 
-Context: one reading holds at most 250,000 files (Q-CONDA-85), so that one read has a bound. An index with more was read again for every
-file that was not stored.
+Context: one reading holds at most 250,000 files (Q-CONDA-85), so that one read has a bound. An index with more would be read again for every
+file that is not stored.
 
 | Option | For | Against |
 |---|---|---|
@@ -3111,8 +3109,8 @@ objects. **Built:** `callerView` and `remoteFilter` of [filter.go](../../../inte
 [handlers_remote.go](../../../internal/formats/conda/handlers_remote.go), [kept.go](../../../internal/formats/conda/kept.go), on
 [Q-ARCH-80570](../architecture.md#q-arch-80570--a-callers-read-of-a-repository-is-a-value-a-rendition-key-can-carry).
 
-Context: a caller whose read depends on the name gets a remote's indexes filtered (Q-CONDA-47). Each was made at each request and kept for
-no one: the shard index was rendered before a `304` could be answered, the classic index had no `ETag`. Quader asks
+Context: a caller whose read depends on the name gets a remote's indexes filtered (Q-CONDA-47). Made at each request and kept for no one, each
+costs a render before a `304` can be answered. Quader asks
 for a revalidation of these indexes on every use (R-CONDA-006, R-CONDA-007).
 
 | Where a filtered index is kept | For | Against |
@@ -3187,8 +3185,8 @@ objects. **Built:** `Reader` of [repodata.go](../../../internal/formats/conda/re
 `listedFiles` of [classic_files.go](../../../internal/formats/conda/classic_files.go), `logLeftOut` of
 [build.go](../../../internal/formats/conda/build.go).
 
-Context: one record above 256 KiB, one that names a member twice or one that is no object refused the whole index: a build failed and the
-old one stayed, and a remote without shards answered `502` for every file whose record came later. Alpine's and RPM's lists lose only
+Context: one record above 256 KiB, one that names a member twice or one that is no object can refuse the whole index, or itself alone. Alpine's
+and RPM's lists lose only
 the entry ([Q-APK-8170](alpine.md#q-apk-8170--an-entry-of-an-upstreams-index-that-does-not-read-costs-only-itself),
 [Q-RPM-9710](rpm.md#q-rpm-9710--an-entry-of-an-upstreams-lists-that-does-not-read-costs-only-itself)).
 
@@ -3229,8 +3227,8 @@ objects. It extends Q-CONDA-59. **Built:** `ParseSpec`, `cutBuild`, `Alternative
 [spec.go](../../../internal/formats/conda/version/spec.go), `pythonNeeds` and `pep440Of` of
 [facts.go](../../../internal/formatdata/conda/facts.go).
 
-Context: a spec with parentheses was read as unknown, and so was one that names its build after a `=` (`=*=cuda*`), a form conda-forge's
-packages use often. A pattern answered for a range, but a version whose `python` was one declared no runtime.
+Context: conda-forge's packages often use a spec with parentheses and one that names its build after a `=` (`=*=cuda*`). A version's `python`
+may be a pattern, which answers for a range.
 
 | Option | For | Against |
 |---|---|---|
@@ -3260,8 +3258,8 @@ objects. It settles for Q-CONDA-62 which file speaks for the version. **Built:**
 [hooks.go](../../../internal/formats/conda/hooks.go), `VersionFacts` of [facts.go](../../../internal/formatdata/conda/facts.go), the column
 `facts` of `conda_records` ([00399_conda_file_facts.sql](../../../internal/meta/postgres/migrations/00399_conda_file_facts.sql)).
 
-Context: the commit of a file with facts wrote them over the version's, and nothing kept a file's own: a removed file's summary, license and
-links stayed on the page and in the search, and a restored file's did not come back.
+Context: a version has several files, each with facts of its own. If the commit of a file writes them over the version's alone, a removed file's
+summary, license and links stay on the page and in the search, and a restored file's do not come back.
 
 | Option | For | Against |
 |---|---|---|
@@ -3284,8 +3282,8 @@ links stayed on the page and in the search, and a restored file's did not come b
 Status: **Decided by the development agent** on 2026-12-29 — selected from the options below; it stands until the owner
 objects. Which subdirs are asked: Q-CONDA-8170. **Built:** `ServesName` and `NameIndexes` of [shadow.go](../../../internal/formats/conda/shadow.go).
 
-Context: by Q-CONDA-49 the shadowing check read stored indexes alone. A remote nobody had used yet answered "not served" for every name,
-and a `deploy` holder's first upload of a public name passed. Alpine asks the upstream for the upload's directory
+Context: stored indexes alone (Q-CONDA-49) say nothing of a remote nobody has used yet: "not served" would be the answer for every name, and the
+first upload of a public name would pass. Alpine asks the upstream for the upload's directory
 ([Q-APK-53340](alpine.md#q-apk-53340--a-first-publish-asks-the-upstream-for-its-directorys-index-where-the-remote-stored-none)).
 
 | Option | For | Against |
@@ -3354,7 +3352,7 @@ Status: **Decided by the owner on 2026-12-29**: "Option 1 · Nichts senden", cho
 built for it.
 
 Context: a person confirms Anaconda's terms in Quader before a remote uses Anaconda's channels (R-REPO-062, Q-CONDA-13). The header H-4048
-names would state to Anaconda that they were accepted. The question was whether such a remote sends it.
+names would state to Anaconda that they were accepted. Such a remote could send it.
 
 | Option | For | Against |
 |---|---|---|
@@ -3434,8 +3432,8 @@ objects. It supersedes Q-CONDA-38. **Built:** `OnItemsCopied` of [copy.go](../..
 
 Context: the platform links a copy's files to the stored content and runs the target's copier in the copy's transaction (R-STOR-019,
 [Q-STOR-741](../storage.md#q-stor-741--a-copied-items-format-rows-are-written-by-the-targets-format-from-the-sources-rows-decided-there-as-a-publish)).
-A conda file needs its record and its name's shard there. Since Q-CONDA-52490 the source's row holds all that was read of the file, so
-Q-CONDA-38's reason, a read of the content inside the transaction, is gone. The shard's memory remains: an upload charges it before its
+A conda file needs its record and its name's shard there. The source's row holds all that was read of the file (Q-CONDA-52490), so the copy
+reads no content inside the transaction. It needs the shard's memory: an upload charges it before its
 transaction (Q-CONDA-20050), and a copier runs only inside one.
 
 | Option | For | Against |
@@ -3535,8 +3533,8 @@ Status: **Decided by the development agent on 2026-12-29** — selected from the
 objects. It narrows what Q-CONDA-76 leaves. **Built:** `CheckContents` of
 [contents.go](../../../internal/formats/conda/condapkg/contents.go), `readUpload` of [upload.go](../../../internal/formats/conda/upload.go).
 
-Context: `constrains`, `extra_depends`, `purls` and `noarch` were checked by their kind alone, so an entry that is none of what the member
-lists went into the channel's index (H-4955). Quader's reader of match specs does not read every form that packages use (H-4150).
+Context: `constrains`, `extra_depends`, `purls` and `noarch` are lists and values of a known kind, whose entries can still be none of what the
+member lists (H-4955). Quader's reader of match specs does not read every form that packages use (H-4150).
 
 | Option | For | Against |
 |---|---|---|
@@ -3570,10 +3568,9 @@ objects. **Built:** `vview.reads`, `readSet` and `serveMerged` of [handlers_virt
 `vchoice.seen` and `vview.source` of [virtual.go](../../../internal/formats/conda/virtual.go), `namesRead` of
 [filter.go](../../../internal/formats/conda/filter.go), [kept.go](../../../internal/formats/conda/kept.go).
 
-Context: a caller whose read of a member depends on the name got each index of a virtual made at each request, the classic one without an
-`ETag`; so did, for the classic one, a caller the build does not serve (Q-CONDA-57). The choice's key names the members' states. The claims, and
-the classic index of a member that serves shards, are no part of it, so an index made from the choice has to name what it takes from them. Since Q-CONDA-8280 a caller
-whose read depends on the name is such a caller.
+Context: a caller whose read of a member depends on the name is served by no build, and for the classic index neither is the caller of
+Q-CONDA-57. The choice's key names the members' states. The claims, and
+the classic index of a member that serves shards, are no part of it, so an index made from the choice has to name what it takes from them.
 
 The key holds one mark per member, in the resolution order: read whole, nothing of it, a remote member's read set as Q-CONDA-36150 has it, and
 for a local member the first of the options below. The host seals the marks together with the key the read sets' fingerprints are made with
@@ -3627,8 +3624,8 @@ until the owner objects. **Built:** `virtualBuilt` of [handlers_built.go](../../
 `handleVirtualRepodata` and `serveMerged` of [handlers_virtual.go](../../../internal/formats/conda/handlers_virtual.go).
 
 Context: the build keeps each name's records from the member its own choice took the name from, and a record does not say which member
-that was. A caller whose read of a member depends on the name was served the build filtered by the request's choice. The two choices are
-not one: the build may be of an older state, and under rules it takes a remote member's names from its classic index where the request
+that was. A caller whose read of a member depends on the name cannot be served the build filtered by the request's choice, since the two choices
+are not one: the build may be of an older state, and under rules it takes a remote member's names from its classic index where the request
 takes them from its shard index (Q-CONDA-56). A local member's filter decides the files a name has at the request (Q-CONDA-37), not those
 it had at the build.
 

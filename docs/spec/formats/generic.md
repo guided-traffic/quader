@@ -1641,8 +1641,8 @@ form bodies on purpose.
 Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; it stands until the owner objects.
 It amends Q-GENERIC-10 for wget.
 
-Context: the function of Q-GENERIC-10 handed wget its configuration as `--config=/dev/stdin` with a here-document. Run once against a
-local echo server on 2026-11-27, it failed everywhere but in zsh on Linux: GNU wget 1.21.2, 1.21.4 and 1.25.0 on Linux and 1.25.0 on
+Context: wget can be handed its configuration as `--config=/dev/stdin` with a here-document. Run once against a local echo server on 2026-11-27,
+that failed everywhere but in zsh on Linux: GNU wget 1.21.2, 1.21.4 and 1.25.0 on Linux and 1.25.0 on
 macOS answered "Exiting due to error in /dev/stdin" (exit `2`, nothing downloaded) under bash and dash, whose here-document is a pipe;
 wget 1.25.0 on macOS under zsh and sh printed "File /dev/stdin changed since the last check. Security check failed." and downloaded
 without its configuration, so no token was sent. Only zsh on Linux, whose here-document is a file, sent the header. wget has no other
@@ -1673,9 +1673,9 @@ from standard input again.
 Status: **Decided by the development agent** on 2026-11-27 — selected from the options below; it stands until the owner objects.
 It amends Q-GENERIC-13 for `credentials=none`.
 
-Context: for `credentials=none` the API drops the line that holds the token's reference, so the function of Q-GENERIC-13 created a file
-with `mktemp`, wrote nothing into it, handed it to wget and removed it: a temporary file for every anonymous download, and a function a
-reader cannot read as "this sends nothing". The templates saw no credential mode, so the function could not take another shape. Run once
+Context: for `credentials=none` the API drops the line that holds the token's reference, so the function of Q-GENERIC-13 would create a file
+with `mktemp`, write nothing into it, hand it to wget and remove it: a temporary file for every anonymous download, and a function a reader
+cannot read as "this sends nothing". Run once
 on 2026-11-27 against a local echo server, with a `~/.wgetrc` that adds a header, under sh, bash, dash and zsh: GNU wget 1.21.2
 (Ubuntu 22.04), 1.21.4 (Ubuntu 24.04) and 1.25.0 (Debian 13) on Linux and 1.25.0 on macOS 27 download with `--no-config` (exit `0`,
 the `.wgetrc` header not sent), and every one of them refuses `--config=/dev/null` with "Exiting due to error in /dev/null" (exit `2`,
@@ -2030,9 +2030,8 @@ under Q-GENERIC-23 alone the remote would keep the first answer (H-3231). GitHub
 Status: **Decided by the development agent** on 2026-12-12 — selected from the options below; it stands until the owner objects. Built
 (`filesRoute` of [formathost/virtual.go](../../../internal/formathost/virtual.go)).
 
-Context: tier (c) of R-REPO-019 fetched a member's file through the remote engine (`Remote().Artifact`) with the path as it stands. A
-generic remote's moving name (Q-GENERIC-42) is no file there: the engine answered `502` for `latest/x` through the virtual, and a `HEAD`
-handed the background download the name, which it could not fetch.
+Context: tier (c) of R-REPO-019 fetches a member's file through the remote engine (`Remote().Artifact`). A generic remote's moving name
+(Q-GENERIC-42), `latest/x`, is no file there, neither for a `GET` nor for the background download a `HEAD` starts.
 
 | Option | For | Against |
 |---|---|---|
@@ -2068,7 +2067,7 @@ that would serve it means tier (c), a download of the file.
 
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built.
 
-Context: R-GENERIC-012 asked for a repository that "names a second layout"; R-REPO-006 makes `layout` read-only and equal to the
+Context: R-REPO-006 makes `layout` read-only and equal to the
 format's, so a generic repository cannot name `maven` there [V].
 
 | Option | For | Against |
@@ -2120,7 +2119,7 @@ the owner objects. Built.
 
 Context: the question of a name stops at the redirect that leaves the upstream's origin
 ([Q-ARCH-1176](../architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document)), so where a release
-host redirects its files to an object store, the digest that store states was never read. The `GET` of the same file follows
+host redirects its files to an object store, the digest that store states is not read there. The `GET` of the same file follows
 that redirect already (R-REPO-039) [V].
 
 | Option | For | Against |
@@ -2160,8 +2159,8 @@ Status: **Decided by the development agent** on 2026-12-24 — selected from the
 owner objects. Built: `repository.MaxPathBytes` of [path.go](../../../internal/repository/path.go), migration
 [00364_path_bound](../../../internal/meta/postgres/migrations/00364_path_bound.sql).
 
-Context: an index row of PostgreSQL holds 2,704 bytes. `items_children` held a folder's path twice, so an upload at a path of 1,341
-bytes that does not compress (random names, Chinese text) answered `500`, while the documented bound was 4,096. Every other key with a
+Context: an index row of PostgreSQL holds 2,704 bytes. A key that holds a folder's path twice gives up at a path of 1,341 bytes that does not
+compress (random names, Chinese text). Every other key with a
 path in it gives up between 2,676 and 2,685 bytes. Measured on PostgreSQL 18.7 with 72 paths per key.
 
 | Option | For | Against |
@@ -2183,8 +2182,8 @@ all store their files in `items`, and for every request path below a repository 
 
 Status: **Decided by the development agent** on 2026-12-26 — selected from the options below; it stands until the owner objects.
 
-Context: under Q-GENERIC-23 a file the upstream overwrites in place (a nightly build, a `stable.txt`, a release file uploaded again) was
-served as first fetched until someone deleted the cached copy, and nobody was told. A path of a generic repository is no version: a
+Context: under Q-GENERIC-23 a file the upstream overwrites in place (a nightly build, a `stable.txt`, a release file uploaded again) is served
+as first fetched until someone deletes the cached copy. A path of a generic repository is no version: a
 holder of `overwrite` replaces a local one, and no client keeps a lock file over `/files/`. The owner chose the upstream's present state
 twice (Q-GENERIC-42; [hex.md](hex.md) Q-HEX-74).
 
@@ -2216,8 +2215,8 @@ served beside the new one. **Applied in the spec:** R-GENERIC-009's members, R-G
 
 Status: **Decided by the development agent** on 2026-12-26 — selected from the options below; it stands until the owner objects.
 
-Context: a signature gate judges a remote's file by the signature files the remote holds beside it, and the remote held one only once a
-client had asked for it. So the first request for a signed file was refused as unsigned.
+Context: a signature gate judges a remote's file by the signature files the remote holds beside it, and a client asks for the file first.
+Without them the first request for a signed file would be refused as unsigned.
 
 | Option | For | Against |
 |---|---|---|
@@ -2236,8 +2235,8 @@ R-ARCH-008 (ADR-921).
 Status: **Decided by the development agent** on 2026-12-28 — selected from the options below; it stands until the owner objects.
 
 Context: `flutter` downloads its engine, the Dart SDK and its tools from the address in `FLUTTER_STORAGE_BASE_URL`, by default
-`https://storage.googleapis.com`. They are plain files, no pub packages, so a developer who reaches Quader alone had `PUB_HOSTED_URL` and
-no source for them.
+`https://storage.googleapis.com`. They are plain files, no pub packages, so a developer who reaches Quader alone needs a source for them beside
+`PUB_HOSTED_URL`.
 
 | What serves them | For | Against |
 |---|---|---|
@@ -2266,8 +2265,8 @@ the owner objects. **Built:** `CleanPath` of [path.go](../../../internal/reposit
 [checksum.go](../../../internal/formats/generic/checksum.go). Tests: `TestR_GENERIC_002_AChecksumFilesEndingIsNotCounted`,
 `TestR_MVN_003_AFileAtTheLongestNameHasItsChecksumFiles`, `TestR_GENERIC_025_TheChecksumFileOfTheLongestNameIsQuaders`.
 
-Context: a file whose name has the full 255 bytes was stored, and each of its checksum files answered `400 invalid_path`: the path of a
-request was measured with the ending. Maven asks for the checksum of every file it downloads and sends one with every file it deploys.
+Context: the path of a checksum file is the file's with an ending, so for a file whose name has the full 255 bytes it is longer than the bound
+of a name. Maven asks for the checksum of every file it downloads and sends one with every file it deploys.
 
 | Option | For | Against |
 |---|---|---|

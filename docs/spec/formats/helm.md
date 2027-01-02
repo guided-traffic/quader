@@ -1598,7 +1598,7 @@ Status: **Superseded on 2026-12-15 by [Q-HELM-42](#q-helm-42--a-versions-readme-
 (the text is kept with the version's row). It was decided by the development agent on 2026-12-14,
 [ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share).
 
-Context: `chartFiles` opened and walked the stored archive on every view of a version's page, as an OCI chart's page did.
+Context: without a stored text every view of a version's page opens and walks the stored archive, of a Helm chart as of an OCI chart.
 
 | Option | For | Against |
 |---|---|---|
@@ -1667,9 +1667,9 @@ is what the page shows), `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (integrat
 
 Status: **Decided by the development agent on 2026-12-18** ([permissions.md](../../security/permissions.md) H-4174) — selected from the options below; it stands until the owner objects. **Built.** R-HELM-006, R-HELM-013, R-HELM-017.
 
-Context: the index's handlers authorized the read of `index.yaml`, a path in no chart, which a grant by name never matches (R-AUTHZ-005,
-Q-AUTHZ-160): a caller with a package include got `404` for the index and so could install nothing, though it could download the archives
-its grant names; through a virtual repository no member took part. The rendering already filters every entry by the caller's read of its
+Context: `index.yaml` is a path in no chart, which a grant by name never matches (R-AUTHZ-005, Q-AUTHZ-160), and a caller with a package include
+needs the index to install the charts its grant names, also through a virtual repository. The rendering filters every entry by the caller's read
+of its
 archive (R-HELM-007, R-AUTHZ-016).
 
 | Option | For | Against |
@@ -1693,9 +1693,8 @@ integration `helmlocal` and `helmvirtual` (one more user and a few requests each
 Status: **Decided by the development agent on 2026-12-18** — selected from the options below; it stands until the
 owner objects. **Built.** R-HELM-006, R-HELM-017; amends Q-HELM-30.
 
-Context: an index carries `generated`, `Last-Modified` and an `ETag`. Rendered for a caller whose read depends on the chart, each of them
-came from the repository's revision, which every upload and removal of any chart raises: the time and the validator of such a caller's
-index moved with a chart it may not read, and the time named when the last such change was.
+Context: an index carries `generated`, `Last-Modified` and an `ETag`. Rendered for a caller whose read depends on the chart, none of them may
+come from the repository's revision, which every upload and removal of any chart raises, also of one the caller may not read.
 
 | Option | For | Against |
 |---|---|---|
@@ -1714,8 +1713,9 @@ removed version of a hidden chart moves neither the `ETag` nor `Last-Modified` n
 Status: **Decided by the owner on 2026-12-18**; the way decided by the development agent, selected from the options below; it stands until
 the owner objects. **Built.** R-HELM-014; [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-067 step 5.
 
-Context: Q-HELM-17 took `jetstack`, `argo` and `grafana` out of the catalog, and step 5 retired their repositories into tombstones that
-the list of upstream registries showed as **No longer offered**. The owner: "Helm repos "no longer offered" sollen verschwinden. … DU
+Context: the presets `jetstack`, `argo` and `grafana` are no longer in the catalog (Q-HELM-17). A retired preset's repository becomes a
+tombstone that the list of upstream registries shows as **No longer offered**. The owner: "Helm repos "no longer offered" sollen verschwinden. …
+DU
 SOLLST RESTLOS AUSBAUEN / LÖSCHEN!!!", and of the retirement itself, which stays for every other preset: "NUR DIE HELM REPOS".
 
 | Option | For | Against |
@@ -1796,7 +1796,8 @@ until the owner objects.
 **Built:** `RawDeploy` of [upload.go](../../../internal/formats/helm/upload.go), `rawDeployProv` of
 [upload_prov.go](../../../internal/formats/helm/upload_prov.go).
 
-Context: an archive and a provenance file were taken and read before Quader asked whether the caller may publish the chart their path names.
+Context: the path of an archive and of a provenance file names the chart, so Quader can ask whether the caller may publish it before it takes
+the body.
 
 | Option | For | Against |
 |---|---|---|
@@ -1817,8 +1818,7 @@ until the owner objects. **Built:** `readUpload` and `readError` of [upload.go](
 [upload_prov.go](../../../internal/formats/helm/upload_prov.go). Test:
 `TestR_HELM_009_AFormIsReadNoFurtherThanAnUploadMayBeLong` (unit). R-HELM-009, R-STOR-004.
 
-Context: the upload limit held each file of the form, and 1 MiB held the bodies of all other parts. Part headers counted toward neither, so a
-form of empty parts was read without an end.
+Context: the upload limit holds each file of the form, and 1 MiB the bodies of all other parts. Part headers count toward neither.
 
 | Option | For | Against |
 |---|---|---|
@@ -1865,9 +1865,8 @@ options below; it stands until the owner objects. Amends
 milliseconds, archives of a few hundred bytes): `TestR_HELM_012_ACopyOutOfARemoteStatesWhatTheArchiveSays`,
 `TestR_HELM_012_AnArchiveAnUploadWouldRefuseStaysInTheRemote`, `TestR_HELM_021_ARemotesArchiveIsReadByItsFill`.
 
-Context: a remote took a version's facts from the upstream's index and read the archive later, in a job, for its README and values alone.
-A copy carried those facts, so a local repository could list a chart with dependencies or a description its archive does not have, or
-list a file that is no chart.
+Context: a remote can take a version's facts from the upstream's index or from the archive. A copy carries the facts, and by the index's a local
+repository could list a chart with dependencies or a description its archive does not have, or list a file that is no chart.
 
 | Option | For | Against |
 |---|---|---|
@@ -1971,8 +1970,8 @@ R-ARCH-008.
 Status: **Decided by the development agent on 2026-12-30** — selected from the options below; it stands until the
 owner objects. **Built:** [claimed.go](../../../internal/formats/helm/claimed.go).
 
-Context: a remote's rendition was keyed by the revision of its rows. A claim set by hand raises no revision, so a chart it covers stayed in
-the kept index, and a `304` confirmed it, until the upstream's index changed. Its files were refused at once.
+Context: a claim set by hand raises no revision of a remote's rows. An index kept by that revision alone would name a chart the claim covers,
+whose files are refused at once, until the upstream's index changes.
 
 | Option | For | Against |
 |---|---|---|
@@ -2032,7 +2031,7 @@ Status: **Decided by the development agent on 2027-01-02** — selected from the
 the owner objects. **Built:** `droppedFile` of [remote.go](../../../internal/formats/helm/remote.go), `heldArchive` of
 [remote_fill.go](../../../internal/formats/helm/remote_fill.go), `sayUnknownProvenance` of [copy.go](../../../internal/formats/helm/copy.go).
 
-Context: a remote stores a `.prov` only when a client asked for it, and it keeps the archive of a version its upstream's index leaves out.
+Context: a remote stores a `.prov` only when a client asks for it, and it keeps the archive of a version its upstream's index leaves out.
 Such an index names no address for the `.prov` any more, but the one it named before is still recorded: a fill removes no row of the URL map.
 An upstream's 404 for a listed version says that the chart is unsigned; for a version its index dropped it says nothing of a signature.
 

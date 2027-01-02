@@ -1958,7 +1958,7 @@ the owner objects. Built: `InspectFill` and `pastBounds` of [fill.go](../../../i
 
 Context: an upload past the bounds of Q-CONAN-39 is refused (H-4355), and its author can change it. A remote's package is one the upstream
 serves and every client installs; nobody here can change it. RubyGems stores such a package as it came
-([rubygems.md](rubygems.md) Q-GEMS-42), and so did pub until [pub.md](pub.md) Q-PUB-62.
+([rubygems.md](rubygems.md) Q-GEMS-42).
 
 | Option | For | Against |
 |---|---|---|
@@ -2025,7 +2025,7 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 the owner objects. Built: `follow` and `mayMove` of [delete.go](../../../internal/formats/conan/delete.go).
 
 Context: the platform deletes a single file at its path, by a cleanup rule and at the end of a move. A revision without `conanfile.py` or
-its archive was listed, could not be installed, and refused the upload that would have repaired it.
+its archive cannot be installed; if it stays listed, it refuses the upload that would repair it.
 
 | Option | For | Against |
 |---|---|---|
@@ -2287,7 +2287,7 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 the owner objects. Built: the templates `conan.install` and `conan.lockfile.install` of [setup.go](../../../internal/formats/conan/setup.go),
 the form **With a lockfile** of [clients.ts](../../../web/src/app/features/setup/clients.ts).
 
-Context: the spec's table gave a local repository no install line. A team that keeps its own recipes in a local repository installs them
+Context: a team that keeps its own recipes in a local repository installs them
 from there as well, and a version's page shows **Install** in every repository that holds it. The CI's lines lock before they install
 (R-CONAN-025).
 
@@ -2305,8 +2305,8 @@ the owner objects. Built: the members `revisions`, `pending` and `upstream` of [
 `conanRevisions` and `conanRevisionFiles` of [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts), the version page's
 template. Tests: `TestR_CONAN_026_AVersionNamesItsUnfinishedUploads`, `conan-facts.spec.ts`, the render `package-version-conan`.
 
-Context: the tab **Files** listed a Conan version's files by their stored paths, `acme-net/2.4.1/_/_/<recipe revision>/package/<package
-ID>/<package revision>/conan_package.tgz`: a hash named every file (R-UI-283). The binaries of the newest revision stood on **Details**.
+Context: a Conan version's files have stored paths such as `acme-net/2.4.1/_/_/<recipe revision>/package/<package
+ID>/<package revision>/conan_package.tgz`: as a name, that is a hash (R-UI-283).
 
 | Option | For | Against |
 |---|---|---|
@@ -2322,7 +2322,7 @@ Status: **Decided by the development agent** on 2026-12-21 — selected from the
 the owner objects. Built: **Unfinished uploads** on the tab **Revisions**, `conanPendingPath` of
 [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts).
 
-Context: R-CONAN-014 gave an unfinished upload a **Delete** on the version page. Its files are deleted alone among the repository's files
+Context: the files of an unfinished upload are deleted alone among the repository's files
 already (R-CONAN-015), with the folder's **Delete**, its permission check and the trash can.
 
 | Option | For | Against |
@@ -2360,7 +2360,7 @@ the owner objects. Built: [conan-signature-mark.ts](../../../web/src/app/views/p
 `conanBinaryManifest` and `conanSigned` of [conan-facts.ts](../../../web/src/app/views/packages/conan-facts.ts).
 
 Context: a plugin signs a revision's `conanmanifest.txt` (Q-CONAN-34). Its state is `unsupported`, which carries no badge (R-SIG-009), so the
-files' column **Signature** never showed it; the binaries' column read the archive's state, which no signature covers. The method and the
+files' column **Signature** does not show it; the signature covers no archive of a binary. The method and the
 provider stand in the version's signatures (R-SIG-034).
 
 | Option | For | Against |
@@ -2398,8 +2398,8 @@ the owner objects. Built: `conan_revisions.upstream_gone_at`
 [view.go](../../../internal/formats/conan/view.go). Tests: `TestR_CONAN_017_ARevisionTheUpstreamNoLongerListsCarriesTheFactUntilItIsListedAgain`
 (unit), integration `conanremote`, web unit `conan-delete-act.spec.ts`.
 
-Context: an upstream may drop one recipe revision and keep the version. The fact was kept per version (Q-REPO-620), so the tab
-**Revisions** could not say which revision went. A remote's `revisions` and `latest` of a version
+Context: an upstream may drop one recipe revision and keep the version. A fact per version (Q-REPO-620) does not say which revision went. A
+remote's `revisions` and `latest` of a version
 and of a binary are stored documents; their fill runs the format's `OnFill`.
 
 | Option | For | Against |
@@ -2420,9 +2420,8 @@ count of link targets in `admit` of [tar.go](../../../internal/formats/untrusted
 `TestR_CONAN_012_TheLinksOfAnArchiveAreResolvedWithinABound`, `TestR_ARCH_028_TheTargetsOfLinksAreCountedTogether` (unit).
 
 Context: each link is resolved through up to 40 others (Q-CONAN-40), and each round looks up every leading folder of the path. A link to
-the head of a chain of 40 paths of 4 KB took 8 ms, so an archive of 100,000 such links, a few megabytes compressed, held a core for some
-13 minutes [derived], past the pass's deadline, which the resolving did not read. The targets, up to 4 KiB each as written, counted
-against no bound.
+the head of a chain of 40 paths of 4 KB takes 8 ms, so without a bound an archive of 100,000 such links, a few megabytes compressed, would hold
+a core for some 13 minutes [derived]. The targets are up to 4 KiB each as written.
 
 | Option | For | Against |
 |---|---|---|
@@ -2451,8 +2450,8 @@ Status: **Decided by the development agent** on 2026-12-24 — selected from the
 the owner objects. Built: `lexer.end` of [tokens.go](../../../internal/formats/conan/recipe/tokens.go). Tests:
 `TestR_CONAN_027_AnEmptyContinuationLineIsABlankLine`, `FuzzR_CONAN_027_Read` (unit).
 
-Context: white space and a backslash before an empty line are a blank line to Python. In the recipe's class the reader took them for a
-statement without tokens and panicked: the upload answered `500`, and a remote fetched the file again for every request.
+Context: white space and a backslash before an empty line are a blank line to Python. The reader has to take them so too, in the recipe's class
+as elsewhere.
 
 | Option | For | Against |
 |---|---|---|
@@ -2468,8 +2467,8 @@ Status: **Decided by the development agent** on 2026-12-24 — selected from the
 the owner objects. Built: `ascii`, `bracket` and `class` of [pattern.go](../../../internal/formats/conan/refs/pattern.go). Tests:
 `TestR_CONAN_003_ASetMatchesTheCharactersItIsWrittenWith`, `TestR_CONAN_003_ALongSetIsTheSetOfItsDistinctCharacters` (unit).
 
-Context: a pattern matches nothing past 200 characters, a set counting as one, however long. Each character of a reference was compared
-with every character of the set, for every reference of the repository; only the request line bounds the set.
+Context: a pattern matches nothing past 200 characters, a set counting as one, however long. Only the request line bounds the set, and the
+pattern is asked of every reference of the repository.
 
 | Option | For | Against |
 |---|---|---|
@@ -2521,9 +2520,9 @@ protected name. A virtual repository judged a pattern of one name and each hit b
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until
 the owner objects.
 
-Context: `authenticate` called npm's legacy login (R-AUTH-035), which brought two refusals along: `auth.clients.npm_legacy_login: false`
-refused every Conan login, with a sentence about `.npmrc`, and the token of a CI identity was refused always, though every other route of
-the format takes it. The route is the client's only way to credentials (Q-CONAN-5).
+Context: npm's legacy login (R-AUTH-035) has two refusals that are npm's own: `auth.clients.npm_legacy_login: false`, with a sentence about
+`.npmrc`, and the token of a CI identity, which every other route of this format takes. The route `authenticate` is the client's only way to
+credentials (Q-CONAN-5).
 
 | Option | For | Against |
 |---|---|---|

@@ -3594,7 +3594,7 @@ answer 413 with the registered code `payload_too_large`, and no code `content_to
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-DEB-003 gave the same path different kinds per class (a release document is `Computed` for a local repository and `Metadata` for
+Context: the same path has different kinds per class (a release document is `Computed` for a local repository and `Metadata` for
 a remote one) and different suite grammars (a remote's suite may hold slashes, `stable/updates`). The format's `Match(method, path)`
 does not know the class of the repository, and `formats.MatchRoutes` fails a request that two routes accept; the dispatcher checks the
 class of the matched route afterwards (405 for a class that does not serve it).
@@ -3704,10 +3704,9 @@ without parsing the fields.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the item store deletes the item rows of a permanent removal and then runs `OnItemsRemoved` ("after the rows were deleted"). The
-migration of the skeleton gave `deb_binaries.item_id` a cascading foreign key to `items`, so the row of the file (package, version,
-architecture) and its coordinates were gone before the hook ran, and the hook could neither raise the suites of the file nor journal the
-deletion (R-DEB-013, R-DEB-032).
+Context: the item store deletes the item rows of a permanent removal and then runs `OnItemsRemoved` ("after the rows were deleted"). With a
+cascading foreign key from `deb_binaries.item_id` to `items` the row of the file (package, version, architecture) and its coordinates would be
+gone before the hook runs, and the hook could neither raise the suites of the file nor journal the deletion (R-DEB-013, R-DEB-032).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3821,9 +3820,9 @@ development agent would revisit it if a client had to wait before it wrote.
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-DEB-011 lists the index files a suite serves, `Packages.gz` and optionally `Packages.xz`. A first `apt-get update` against a repository
-built that way (Debian 13 with `sqv`, Ubuntu 22.04 with `gpgv`, 2026-11-09) verified `InRelease` and then fetched no index and installed nothing:
-`apt-get indextargets` listed none and `apt-get install` answered "Unable to locate package". The same repository with the checksums of the
-uncompressed `Packages` added to the `Release` worked on both.
+built that way (Debian 13 with `sqv`, Ubuntu 22.04 with `gpgv`, 2026-11-09) verifies `InRelease`, then fetches no index and installs nothing:
+`apt-get indextargets` lists none and `apt-get install` answers "Unable to locate package". With the checksums of the uncompressed `Packages` in
+the `Release` both work.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -3920,7 +3919,7 @@ revisit it when the second class lands and the shared helpers want a package.
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-DEB-010 lets the build's commit write only while the suite's `built_seq` is below the `change_seq` the build read. A reindex of rows that did not change reads
-`change_seq` equal to `built_seq` and so never published: `POST …/reindex` answered 202 and nothing happened. The integration test of the two full builds found it.
+`change_seq` equal to `built_seq` and so would never publish.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4701,7 +4700,7 @@ Context: the archives of Debian and Ubuntu list their `all` packages in every ar
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: `TestR_DEB_025_AReleaseNoCurrentKeyVerifiesIsNotMerged` failed in Test and Release 42894886354 (shard c): "the suite to fail with member_unverified did not happen within 1m30s", 106 s against 16 s locally. The test changes the remote member's `deb.upstreamKeys`; `debRepositoryHook.OnUpdated` enqueues the build of the virtual repository in the same transaction and without delay, so the failed suite is the result of one job the test can name. The test polled the suite's state for 90 s. The log of the run shows the replica's readiness checks for the database, schema and object store timing out for minutes and the task `deb-index-refresh` failing with `closed pool` in that window: the runner stood still, and a poll of fixed length turned a slow build into a failed test. Verified: the build is enqueued by the change and is not waiting for the merge period (the test's `mergedMetadataTtlSeconds` is 3600). What closed the pool of the refresh task is found in [Q-DEB-120](#q-deb-120--the-periodic-refresh-task-runs-the-remote-part-of-its-own-registry-only).
+Context: `TestR_DEB_025_AReleaseNoCurrentKeyVerifiesIsNotMerged` changes the remote member's `deb.upstreamKeys`; `debRepositoryHook.OnUpdated` enqueues the build of the virtual repository in the same transaction and without delay, so the failed suite is the result of one job the test can name. A poll of the suite's state for a fixed 90 s turns a slow build on a busy runner into a failed test. The build is enqueued by the change and is not waiting for the merge period (the test's `mergedMetadataTtlSeconds` is 3600).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4788,15 +4787,9 @@ probe of that member ([repositories-and-proxy.md](../repositories-and-proxy.md#q
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: `TestR_DEB_025_AReleaseNoCurrentKeyVerifiesIsNotMerged` failed three times (Test and Release 44632375471 and 44715970992
-on 2026-11-20, 45140417183 on 2026-11-23): after the change of the member's keys from [A] to [B] the virtual repository's build
-merged the member's release and left the suite `current`. The logs of the second and third run show a fetch of the member's
-`InRelease` answered 200 and stored within milliseconds of the change (next to the re-verification the change enqueued), and the
-build's request for it was conditional and answered 304, and a conditional request is sent only for a copy that counts as verified. Reproduced on the old code, deterministically: the stub held the answer of `InRelease` for two
-seconds, the keys changed while it was open, and the fill stored the release signed by A alone with `verified_by` A and answered the
-client 200. The cause: `PrepareFill` verifies against the keys of the repository as the request read them when it began, and `OnFill`
-recorded that signer in a transaction that committed after the change had cleared `verified_by`. The remote's re-verification job
-(`RecordVerified`) had the same window between reading the keys and recording.
+Context: `PrepareFill` verifies against the keys of the repository as the request read them when it began, and `OnFill` records the signer in a
+transaction that may commit after a change of the keys has cleared `verified_by`. The remote's re-verification job (`RecordVerified`) has the
+same window between reading the keys and recording.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4823,11 +4816,11 @@ change" of `TestR_DEB_020_AReleaseNoKeyOfTheNewSetVerifiesIsFetchedAgainWithoutV
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revises
 the wait of [Q-DEB-111](#q-deb-111--a-test-that-waits-for-a-failed-virtual-build-waits-for-the-build-job-not-for-a-period).
 
-Context: the wait of Q-DEB-111 took the database clock before the change and accepted the first build that started after it and
-ended. A build that waited under the repository's key and started between that mark and the commit of the change read the state
-before the change; the wait accepted it while the change's own build still ran. Read in the code of the queue: a change enqueues the
+Context: a wait that takes the database clock before the change and accepts the first build that starts after it can accept a build that read
+the state before the change: one that waited under the repository's key and started between that mark and the commit of the change. A change
+enqueues the
 build in its transaction, as a new job or by moving the build that waits under the key to now (Q-ARCH-384), so the build that answers a
-change can be a job created before the change, and a mark on `created_at` alone misses it.
+change may be a job created before the change, and a mark on `created_at` alone misses it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5005,10 +4998,11 @@ Tests: `TestR_DEB_020_AFailedVerificationAJobMeetsIsCounted` (unit), `TestR_DEB_
 Status: **Decided by the development agent** under the owner's rules (decision #14 of 2026-12-03: the format contract's text holds for every
 format, and D11: nothing cached stops being served); it stands until the owner objects.
 
-Context: a virtual repository's merged index is one document a job builds for every caller (Q-DEB-19), and its merge read no `Restricted`
-(R-AUTHZ-008). A caller who may not fill a remote member (a reader of a member whose `cacheFillAction` is `deploy`, a caller on an endpoint
-with `cache_fill: false`) was shown every file of the member's upstream and got `404` for each one the member had not stored
-(R-DEB-027). A filter per request cannot help: the index is signed, and its `Release` names the digests of the `Packages` files.
+Context: a virtual repository's merged index is one document a job builds for every caller (Q-DEB-19), so it names the files of a remote member
+that are not stored yet, too. A caller who may not fill a remote member (a reader of a member whose `cacheFillAction` is `deploy`, a caller on
+an endpoint
+with `cache_fill: false`) gets `404` for each of those (R-DEB-027). A filter per request cannot help: the index is signed, and its `Release`
+names the digests of the `Packages` files.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5164,7 +5158,7 @@ Status: **Decided by the development agent on 2026-12-14** — selected from the
 R-DEB-013, R-DEB-032, [storage.md](../storage.md) Q-STOR-743.
 
 Context: a move removes the source's files with the reason `move`. A deletion is journaled (`deb.package.deleted`, Q-DEB-22), and so is a
-removed coordinate (Q-DEB-34), so a restore of an older backup withholds them again; a move took neither path.
+removed coordinate (Q-DEB-34), so a restore of an older backup withholds them again. A move has to be known to a restore too.
 
 | Option | For | Against |
 |---|---|---|
@@ -5330,9 +5324,9 @@ costs one parse.
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-021.
 
-Context: APT 2.6, 2.8 and 3.0 fetch an index by the strongest hash its release lists, `by-hash/SHA512/<hex>` (Q-DEB-162). The housekeeping
-of a remote removed only `SHA256` copies, matched by the digest in the path against the SHA-256 of `deb_remote_files`, so a SHA-512 copy
-stayed until the remote cache cleanup's period removed it. `deb_remote_files` keeps no SHA-512: the release parser reads the `SHA512`
+Context: APT 2.6, 2.8 and 3.0 fetch an index by the strongest hash its release lists, `by-hash/SHA512/<hex>` (Q-DEB-162). The housekeeping of a
+remote removes `SHA256` copies by the digest in the path and the SHA-256 of `deb_remote_files`, which tells nothing of a SHA-512 copy.
+`deb_remote_files` keeps no SHA-512: the release parser reads the `SHA512`
 field and the mirror's index step uses it, nothing stores it.
 
 | Option | For | Against |
@@ -5350,9 +5344,9 @@ field and the mirror's index step uses it, nothing stores it.
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. **Built.** R-STOR-045, Q-STOR-788.
 
-Context: the cache cleanup drops an index's rows with its last stored copy ([storage.md](../storage.md) Q-STOR-788). The statement counted
-as a by-hash copy only `by-hash/SHA256/<the parsed SHA-256>`, but APT fetches `by-hash/SHA512/<hex>` (Q-DEB-162). Once the SHA-256 copy
-went, the rows went with a copy still stored, and the next package fetch parsed again and asked the upstream.
+Context: the cache cleanup drops an index's rows with its last stored copy ([storage.md](../storage.md) Q-STOR-788). A by-hash copy is
+`by-hash/SHA256/<the parsed SHA-256>` and, since APT fetches it, `by-hash/SHA512/<hex>` too (Q-DEB-162). If the rows go while one of them is
+still stored, the next package fetch parses again and asks the upstream.
 
 | Option | For | Against |
 |---|---|---|
@@ -5371,10 +5365,9 @@ the statement case `sha512CopyKeepsIndexRows` in `debremote`.
 Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-014; the bound's time in the context is R-API-017's.
 
-Context: `deb.index_wait_max` and `api.handler_timeout` are both 30 s by default, and the handler's bound starts before the wait. A wait
-that used its whole maximum was cut off with 503 `handler_timeout` instead of answering the state. The rotation row with an imported key
-whose self-signature is fresh (R-DEB-016) waits about 31 s for its co-signed build, and failed so in CI run 49375386632; it passed in the
-run before at 38.7 s, with the build just inside the first wait.
+Context: `deb.index_wait_max` and `api.handler_timeout` are both 30 s by default, and the handler's bound starts before the wait. A wait that
+uses its whole maximum would be cut off with 503 `handler_timeout` instead of answering the state; the rotation row with an imported key whose
+self-signature is fresh (R-DEB-016) waits about 31 s for its co-signed build.
 
 | Option | For | Against |
 |---|---|---|
@@ -5507,8 +5500,8 @@ Status: **Decided by the development agent on 2026-12-21** — selected from the
 objects. **Built.** R-DEB-019, R-DEB-020; extends [Q-DEB-133](#q-deb-133--a-release-is-recorded-under-the-keys-its-recording-transaction-reads).
 
 Context: `Release` with its `Release.gpg` is verified when it is served (Q-DEB-78), and the record of the verified `Release` decides
-whether its `Date` is older than the directory's floor. That decision was ignored. While the object store takes fills the engine serves
-the stored, newer document; while it does not, the engine serves the fetched document without storing it, and an old signed pair passed.
+whether its `Date` is older than the directory's floor. While the object store takes fills the engine serves the stored, newer document; while
+it does not, the engine serves the fetched document without storing it, so the decision has to hold there as well.
 
 | Option | For | Against |
 |---|---|---|
@@ -5538,8 +5531,8 @@ Test: `TestR_DEB_025_TheVirtualBuildIsQueuedWithTheMembersGeneration` (`debvirtu
 Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-023, R-DEB-022.
 
-Context: the parse deleted the rows of an index path and wrote the new ones in one transaction, open while the index was decompressed and
-read, for seconds with an index of tens of megabytes, under the lock of the directory. A long transaction also loses all its work with
+Context: a parse that replaces the rows of an index path in one transaction holds it open, under the lock of the directory, while the index is
+decompressed and read: for seconds with an index of tens of megabytes. A long transaction also loses all its work with
 the connection or the replica.
 
 ```mermaid
@@ -5713,8 +5706,8 @@ up again without much loss — selected from the options below; it stands until 
 Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the
 owner objects. **Built.** R-DEB-023, [Q-ARCH-1470](../architecture.md#q-arch-1470--a-name-servers-question-says-whether-the-remote-is-offline).
 
-Context: a suite without a stored release or without parsed rows was undetermined whatever the remote's mode (Q-DEB-41). An offline remote
-cannot fetch either, so a first upload beside it was `503 shadow_check_unavailable` while it stayed offline. The rows alone do not tell a
+Context: a suite without a stored release or without parsed rows is undetermined (Q-DEB-41). An offline remote can fetch neither, so a first
+upload beside it would be `503 shadow_check_unavailable` for as long as it is offline. The rows alone do not tell a
 suite of which nothing is stored from a suite whose stored index waits for its parse.
 
 | Option | For | Against |
@@ -5940,7 +5933,7 @@ options below; it stands until the owner objects.
 `TestR_DEB_036_AStoredPackageFileHasTheVersionItsOwnControlDataDeclares` (unit, milliseconds, packages of a few hundred bytes).
 
 Context: a remote stores and serves a package file whose control archive Quader's reader refuses, and describes it by its index row
-(R-DEB-037). A copy took every described file, so a local repository listed, in an index it signs, a file its own upload answers `422`.
+(R-DEB-037). A copy of every described file would make a local repository list, in an index it signs, a file its own upload answers `422`.
 
 | Option | For | Against |
 |---|---|---|
@@ -5961,8 +5954,7 @@ owner objects. **Built:** `refusedSigner` of [certs.go](../../../internal/openpg
 [verify.go](../../../internal/openpgp/verify.go); unit `TestR_DEB_020_ADSAKeyBelow2048BitsVerifiesNothing`.
 
 Context: the floor of [Q-DEB-380](#q-deb-380--a-dsa-key-below-2048-bits-verifies-nothing-the-floor-of-rsa) also holds for keys that are already
-stored. A signature of such a key read "a signature names no configured key", while the key stood in the settings; and a save refused it with
-the words for a text that is no key.
+stored. The words for a key the settings do not hold, and those for a text that is no key, are not true of such a key.
 
 | Option | For | Against |
 |---|---|---|
@@ -5984,9 +5976,8 @@ the owner objects.
 [packages.go](../../../internal/formats/deb/index/packages.go), [bounds.go](../../../internal/formatdata/deb/bounds.go), migration
 [00362_deb_index_sums.sql](../../../internal/meta/postgres/migrations/00362_deb_index_sums.sql). Tests: R-DEB-007, R-DEB-009, R-DEB-032.
 
-Context: the build validates what it writes, and a virtual's merge holds what it reads to bounds of memory and time. Nothing held the
-writes to either: a holder of `deploy` could store what the suite's build or a virtual above it then refused. The suite kept its last
-generation (R-DEB-010), and the publisher was told nothing.
+Context: the build validates what it writes, and a virtual's merge holds what it reads to bounds of memory and time. A file stored past them
+would stop the suite's build or that of a virtual above it: the suite keeps its last generation (R-DEB-010), and the publisher is told nothing.
 
 **What holds the writes to the readers**
 
@@ -6046,8 +6037,8 @@ owner objects. **Built:** [remote_probe.go](../../../internal/formats/deb/remote
 `TestR_DEB_020_R_UI_288_TheConnectionTestsStageSignature`, `TestR_UI_288_AFormatsSignatureStageWithNothingToCheckIsSkipped`, a case of
 `TestR_DEB_020_TheKeysAreCheckedWhenTheyAreSavedAndTheirFingerprintsShown` (integration `debremote`).
 
-Context: the test of a Debian remote ended with the stage Format and never read `deb.upstreamKeys`, so a remote whose only key had expired
-passed it and answered `502` to every client. The test asks the archive's address, which names no suite; only Ubuntu's presets ask a
+Context: a remote whose only key has expired answers `502` to every client, so the test has to read `deb.upstreamKeys`. It asks the archive's
+address, which names no suite; only Ubuntu's presets ask a
 suite's `Release` (Q-REPO-630).
 
 | Option | For | Against |
@@ -6279,9 +6270,9 @@ Status: **Decided by the development agent on 2026-12-26** — selected from the
 the owner objects. **Built:** `distsPackage` of [paths.go](../../../internal/formats/deb/paths.go), the route `deb.dists.file`,
 `isMemberPackage` of [handlers_virtual.go](../../../internal/formats/deb/handlers_virtual.go).
 
-Context: some archives keep their package files below `dists/<suite>/`, beside the indexes. A remote took such a path for an index file the
-release does not list and answered 404 `deb_not_in_release`, so nothing of the archive could be installed through it (reproduced on
-2026-12-26 against a built archive). A virtual repository listed such a file, and a file of a flat member, and answered 404 for its member path.
+Context: some archives keep their package files below `dists/<suite>/`, beside the indexes. A path below `dists/` is an index file the release
+lists, or 404 `deb_not_in_release`; such a package file is neither. The member path of a virtual repository has to take it too, and a file of a
+flat member.
 
 | Option | For | Against |
 |---|---|---|
@@ -6301,8 +6292,7 @@ Status: **Decided by the development agent on 2026-12-26** — selected from the
 the owner objects. **Built:** `removeCached` of [hooks.go](../../../internal/formats/deb/hooks.go), `RemoteStore.PackagesOfVersions`,
 the statement `DebRemotePackagesOfVersions`.
 
-Context: a remote records a cached file under the package its control data names. The removal looked the package up by the file's name, so the
-version of a file whose name says none, or another, stayed in the list without a file (reproduced on 2026-12-26).
+Context: a remote records a cached file under the package its control data names. A file's name may say none, or another.
 
 | Option | For | Against |
 |---|---|---|
@@ -6378,8 +6368,8 @@ objects. Built: `UpstreamIndexService` of [index_state.go](../../../internal/api
 `TestR_API_090_OnlyARepositoryWithAnIndexOfItsOwnHasAState` (unit), `TestR_DEB_014_ARemoteNamesTheSuitesItHoldsWithTheirReleases`
 (integration `debremote`), `repository-upstream-index.spec.ts` (web unit).
 
-Context: the end of life of a suite's release stood in the index state, which a remote did not have. Its page never said that the release
-of a suite it caches has ended.
+Context: a local repository's index state says when a suite's release has ended. A remote has no such state, and a suite it caches can have
+ended too.
 
 | Option | For | Against |
 |---|---|---|
@@ -6406,9 +6396,8 @@ of a suite it caches has ended.
 Status: **Decided by the development agent** on 2026-12-27 — selected from the options below; it stands until the owner
 objects. **Built.** R-DEB-019, R-DEB-024, R-DEB-025, R-DEB-032; amends [Q-DEB-42](#q-deb-42--after-a-key-change-releases-are-re-verified-from-their-bytes-or-fetched-without-validators-a-verified-release-sets-a-floor).
 
-Context: the floor stood in the row of the stored release, a cache row. A restore without remote caches deleted it, and the first release
-stored afterwards was taken however old it was. With the floor kept, the fill's "keep the stored document" had none to keep, and the engine
-then stores the one it fetched.
+Context: the row of the stored release is a cache row, which a restore without remote caches deletes, and the floor must not go with it. With
+the floor kept and no document stored, the fill's "keep the stored document" has none to keep.
 
 | Question | Option | For | Against |
 |---|---|---|---|
@@ -6439,9 +6428,9 @@ Status: **Decided by the development agent** on 2026-12-28 — selected from the
 objects. **Built.** R-DEB-019, [ADR-937](../../decisions.md#adr-937--a-fill-names-the-upstream-address-its-document-was-fetched-from); amends [Q-DEB-42](#q-deb-42--after-a-key-change-releases-are-re-verified-from-their-bytes-or-fetched-without-validators-a-verified-release-sets-a-floor)
 and [Q-DEB-37510](#q-deb-37510--the-rollback-floors-survive-a-restore-without-remote-caches-and-a-release-below-one-is-refused-where-none-is-stored).
 
-Context: the floor was one date per repository and directory, so after a change of `remote.url` the last release of the old upstream judged
-the new one's. A mirror that is a little behind, or an archive of a past release, was refused or the old upstream's copy served on.
-R-REPO-011 says the opposite of the same change: what the old upstream said is no evidence about the new one.
+Context: with one date per repository and directory the last release of the old upstream would judge the new one's after a change of
+`remote.url`, and refuse a mirror that is a little behind or an archive of a past release. R-REPO-011 says of the same change: what the old
+upstream said is no evidence about the new one.
 
 | Question | Option | For | Against |
 |---|---|---|---|
@@ -6715,7 +6704,7 @@ the owner objects. **Built:** `shippedOffer` of [Debian's remote_shipped.go](../
 `TestR_DEB_020_TheConnectionTestOffersTheKeysQuaderShips`, `TestR_RPM_018_AKeyQuaderShipsIsOfferedBeforeTheUpstreamsKeyFile` (unit), the
 case "R-DEB-020 R-UI-288 the keys Quader ships are offered …" of `repository-create.spec.ts` (web unit).
 
-Context: a distribution replaces its keys, and a remote keeps the ones it was made with. Quader ships the keys of its presets with every version.
+Context: a distribution replaces its keys, and a remote has those of its settings. Quader ships the keys of its presets with every version.
 
 | Option | For | Against |
 |---|---|---|

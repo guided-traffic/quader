@@ -803,10 +803,8 @@ is frozen (R-ARCH-025).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-CLAMAV-001 says "ownership: none", but the audit of 2026-11-25 found that `POST …/packages/{name}/owners` on
-`upstream/clamav` was accepted for `main`, `daily` and `bytecode`: the format has package names, and the owner operations
-(R-AUTHZ-019) asked nothing more. The change wrote a claim and an owner row and the event `authz.ownership.added`; it gave nobody a way
-to write the repository, which has no upload route.
+Context: R-CLAMAV-001 says "ownership: none". The format has package names (`main`, `daily`, `bytecode`), and that is all the owner operations
+(R-AUTHZ-019) ask, so the format has to say that it has no owners. The repository has no upload route an owner could use.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
