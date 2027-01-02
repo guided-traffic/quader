@@ -259,6 +259,59 @@ func TestR_STOR_036_ARefreshedDocumentOnAFullStoreIsTheStoredOne(t *testing.T) {
 	}
 }
 
+// TestR_REPO_025_AnUntakenDocumentCarriesTheRefusalOfWhatItsRowsWouldSay: the document that is served unstored and the stored copy that
+// answers in its place both carry it: on a full store 507 quota_exceeded without Retry-After, in an outage 503 object_store_unavailable
+// with one of 5 s, for the walk of a virtual repository a member's failure; a document that was stored carries none. Unit, milliseconds,
+// two bytes.
+func TestR_REPO_025_AnUntakenDocumentCarriesTheRefusalOfWhatItsRowsWouldSay(t *testing.T) {
+	w := newDocumentWorld(t)
+	w.rem.Settings.Cache.MaxStaleSeconds = 60
+	held := heldCopy{en: entry{Kind: entryMetadata, TTL: -time.Second}, found: true, doc: func(cs CacheStatus) *Document { return &Document{Status: cs} }}
+	for name, c := range map[string]struct {
+		store string
+		held  heldCopy
+		kind  errs.Kind
+		code  string
+		retry time.Duration
+	}{
+		"full, nothing stored":        {"full", heldCopy{}, errs.InsufficientStorage, errs.CodeQuotaExceeded, 0},
+		"full, a stored copy":         {"full", held, errs.InsufficientStorage, errs.CodeQuotaExceeded, 0},
+		"unavailable, nothing stored": {"unavailable", heldCopy{}, errs.Unavailable, errs.CodeObjectStoreUnavail, 5 * time.Second},
+	} {
+		doc, err := w.refreshed(t.Context(), storeErrors()[c.store], c.held)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		e, ok := errs.As(doc.NotStored)
+		if !ok || e.Kind != c.kind || e.Code != c.code || e.RetryAfter != c.retry || !errs.IsMemberFailure(doc.NotStored) || !strings.Contains(e.Detail, "could not store the document") {
+			t.Errorf("%s: %+v, want %s", name, e, c.code)
+		}
+	}
+	if d := w.e.fetchedDocument(t.Context(), Request{Remote: w.rem}, &reqState{}, held, flightResult{doc: &Document{}}); d.NotStored != nil {
+		t.Errorf("a stored document carries %v", d.NotStored)
+	}
+}
+
+// TestR_REPO_043_TheAddressesOfAnUnstoredDocumentAreWrittenOnceAMinute: a replica that recorded the addresses of a document the object store
+// did not take writes them again after a minute, for another digest, and for another address of the repository at once, and remembers a
+// bounded number of documents. Unit, microseconds.
+func TestR_REPO_043_TheAddressesOfAnUnstoredDocumentAreWrittenOnceAMinute(t *testing.T) {
+	var a addedMaps
+	now, k := time.Now(), addedMap{repo: 1, upstream: "https://a.example.org/", path: "index"}
+	a.learn(k, now)
+	other, moved := k, k
+	other.digest[0], moved.upstream = 1, "https://b.example.org/"
+	if !a.known(k, now.Add(addedMapPeriod-1)) || a.known(k, now.Add(addedMapPeriod)) || a.known(other, now) || a.known(moved, now) {
+		t.Error("the addresses are known for another time or document than they were recorded for")
+	}
+	for i := range maxAddedMaps + 1 {
+		a.learn(addedMap{repo: int64(i)}, now)
+	}
+	if len(a.at) > maxAddedMaps {
+		t.Errorf("%d documents are remembered", len(a.at))
+	}
+}
+
 // roomFor is the memory guard of a request that has room for n bytes.
 type roomFor struct {
 	n, held int64

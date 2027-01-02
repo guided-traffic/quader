@@ -9,4 +9,5 @@ APT shows the status line of a failed request. The body, which `curl` shows, car
 | `Hash Sum mismatch` | The client read the index while a newer one was published. Run `apt-get update` again; the client fetches index files by hash, so a retry succeeds. |
 | `E: Version '2.10-3' for 'hello' was not found` | The version is not in the index of the suite: it was deleted, it is listed in another suite, or the index has not caught up with the upload yet. |
 | `403` `deb_members_unreadable` for `InRelease` of a virtual repository | The index of a virtual repository is one for every caller, so reading it needs `read` without package restriction on every member. Ask for `read` on the members. |
-| `404` after an upload | The index is built after the upload answered. Wait for the `publishedSeq` of the answer to reach its `changeSeq`. |
+{{if ne .Class "local"}}| `507` `quota_exceeded` or `503` `object_store_unavailable` on `apt-get update` | Quader's object store is full or cannot be reached, so the archive's release files could not be stored. The keys and the source are right: tell an administrator; retry a `503`. |
+{{end}}| `404` after an upload | The index is built after the upload answered. Wait for the `publishedSeq` of the answer to reach its `changeSeq`. |

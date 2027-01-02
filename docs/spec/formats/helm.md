@@ -604,7 +604,8 @@ sequenceDiagram
   true`; the README and values are kept with the row. An archive an upload would refuse is stored and served as it came: its version has the
   entry's facts, `files[].unread` says why the archive was not read (`too-large`, `invalid`), and it is not copied into a local repository.
 - **Quader's index of the remote** is rendered from the rows as R-HELM-006 renders a local one (relative URLs, the streaming writer, a
-  rendition per revision of the rows), without `serverInfo`. A version the upstream no longer lists stays in it while its archive is
+  rendition per revision of the rows), without `serverInfo`. An upstream index the object store did not take, with no row of an earlier one,
+  is refused as not stored and never rendered empty ([Q-REPO-15560](../repositories-and-proxy.md#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded)). A version the upstream no longer lists stays in it while its archive is
   stored (R-REPO-029). A stored archive is served as stored, and its entry states the stored archive's digest. A caller whose grants name
   charts reads it as a local index (Q-HELM-43) and brings the upstream's index up to date when it may fill the remote anywhere
   (`formats.Request.WithRepositoryFill`, [H-4183](ansible.md#h-4183--a-caller-with-read-of-some-names-and-deploy-of-others-fills-a-frozen-ansible-or-helm-remotes-repository-wide-documents)); a caller who reads every chart is decided at the index's path.
@@ -781,8 +782,8 @@ flowchart LR
 - **Claims decide first**: a chart a local member holds is claimed (R-REPO-023), so no remote member is consulted for it and a public chart
   of the same name cannot add a higher version (dependency confusion). A chart no claim covers is merged over every member (H-3302),
   one beside a claimed prefix included ([Q-CUR-2660](../remote-curation.md#q-cur-2660--an-exact-name-is-kept-from-a-member-only-where-it-is-protected-itself)).
-- A member that cannot answer (an upstream failing, the circuit open) is left out with what it stored and the merge goes on (R-REPO-020,
-  Q-REPO-494); such an index carries `Cache-Status: quader; detail=partial` and is never kept.
+- A member that cannot answer (an upstream failing, the circuit open, an index the object store did not take, [Q-REPO-15560](../repositories-and-proxy.md#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded))
+  is left out with what it stored and the merge goes on (R-REPO-020, Q-REPO-494); such an index carries `Cache-Status: quader; detail=partial` and is never kept.
 - A caller who may not fill a remote member's cache sees only that member's stored versions (R-AUTHZ-008); an entry whose path the caller
   may not read in its member is left out (R-AUTHZ-009). The plan decides each member's read and fill of the index anywhere in the member
   (`NameFiltered`, Q-HELM-43), and a member's index is fetched so, so a caller whose grants name charts takes each member it reads some
@@ -792,7 +793,8 @@ flowchart LR
   caller renders on every request (H-3321); a caller who does not read every member whole is dated and validated by what it is shown, its
   key without the members' revisions (Q-HELM-44).
 - Every URL is the virtual's own and relative (Q-HELM-6); an archive and its `.prov` are served from the first member that lists the
-  version, the one whose entry the index took, with `Quader-Resolved-From`.
+  version, the one whose entry the index took, with `Quader-Resolved-From`. Where none lists it and a member could not answer, that
+  member's failure is the answer, not `404` (R-REPO-019 step 7).
 - `serverInfo.contextPath` names the virtual repository's path (R-HELM-018).
 
 Acceptance criteria:

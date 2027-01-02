@@ -4942,6 +4942,7 @@ tried. What holds while that store is full:
 | Upload of content already stored, reads, cached files of a remote | Succeed |
 | Remote-repository miss | Reaches its client whole and verified, unstored, as in an outage ([R-REPO-025](repositories-and-proxy.md)); each request asks the upstream itself while it lasts. The download stands in the overview as failed, class storage |
 | A metadata document whose time has passed | The stored one is served as stale while `cache.maxStaleSeconds` allows it, as after any failed refresh: the rows of its format describe that copy. Where none is stored, or the stored one is too old, the upstream's is served and not stored |
+| What only the rows of a document that is not stored could say: a file it names, a list built from it | `507 quota_exceeded`; in an outage `503 object_store_unavailable` with `Retry-After`. Never `404`, never an empty list ([Q-REPO-15560](repositories-and-proxy.md#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded)) |
 | Delete, trash, garbage collection | Succeed and free the space: the store takes deletes |
 | Index build | The published index is served on. The build waits for room without using up its attempts and is tried again every ten minutes at most; its job stands as queued and says since when it waits |
 | Revocation journal | The outbox keeps the entries and ships them once there is room |

@@ -315,3 +315,4 @@ The worst archives the shared tar reader admits, the best of three runs on a wor
 | The names claimed beside 200,000 findings of 40,000 packages: 1,000 exact and 1,000 prefix claims; one claim that covers 11,111 packages | 5 ms; 89 ms | 2026-12-31 |
 | The first upload beside a remote whose named directories list 28,500 packages | 1.4 s; the next one sends no request | 2026-12-29 |
 | A model file of 200,000 arrays of one element (11 MB), checked twice over | 0.9 s | 2027-01-01 |
+| The addresses of a document the object store did not take, an index of 200,000 paths (22 MB) | 1.9 s the first time, 1.05 s once the rows stand; the same bytes without an address 0.17 s, a stored document 2.6 s | 2027-01-02 |

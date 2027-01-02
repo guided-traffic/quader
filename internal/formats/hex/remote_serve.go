@@ -36,7 +36,8 @@ type upstreamListing struct {
 
 // remoteListing reads the upstream's Package of a name under its period and returns what the remote lists of it: the upstream's releases
 // and those the remote holds that the upstream no longer lists (Q-REPO-494); all of them still where the upstream deleted the package since,
-// and those the remote holds alone where it stored no Package of it.
+// and those the remote holds alone where it stored no Package of it. A Package the object store did not take, and of which there is no
+// earlier one, is its refusal.
 // It decides nothing about the caller. w takes the Cache-Status of the answer; nil takes none.
 func remoteListing(ctx context.Context, rq *formats.Request, w http.ResponseWriter, name string) (upstreamListing, error) {
 	st, err := hostPort(rq.Host)
@@ -60,6 +61,9 @@ func remoteListing(ctx context.Context, rq *formats.Request, w http.ResponseWrit
 		return upstreamListing{}, err
 	}
 	if !found {
+		if err := doc.RowsMissing(); err != nil {
+			return upstreamListing{}, err
+		}
 		// The cleanup took the package between the two reads.
 		return upstreamListing{}, errs.E(errs.Unavailable, errs.CodeUnavailable, "What the remote stored of "+short(name)+" is read again; try "+
 			"again.", errs.WithRetryAfter(time.Second))

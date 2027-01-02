@@ -54,7 +54,7 @@ var kitChecks = [...]Check{
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
 	CheckWriteRefusals, CheckVersionPlan, CheckExposure, CheckHidden, CheckCopy, CheckPassThrough, CheckFileProperties, CheckDocumentRows,
 	CheckExposedDocuments, CheckTrashTwice, CheckIdentity, CheckCaller, CheckReread, CheckScripts, CheckMemberNames,
-	CheckNameAnswers,
+	CheckNameAnswers, CheckNeverStored,
 }
 
 // checkNames are the short names of the checks, by number.
@@ -100,6 +100,7 @@ var checkNames = [...]string{
 	CheckScripts:          "package scripts",
 	CheckMemberNames:      "member names",
 	CheckNameAnswers:      "name answers",
+	CheckNeverStored:      "documents never stored",
 }
 
 // name is the short name of the check.
@@ -124,7 +125,11 @@ func (c Check) judgesRoutes() bool {
 
 // judgesRemote reports whether the check judges a format's remote adapter, so that a format with one cannot skip it.
 func (c Check) judgesRemote() bool {
-	return c == CheckRewrite || c == CheckDelivery || c == CheckCatalogue || c == CheckUpstreamDeleted || c == CheckVersionPlan
+	switch c {
+	case CheckRewrite, CheckDelivery, CheckCatalogue, CheckUpstreamDeleted, CheckVersionPlan, CheckNeverStored:
+		return true
+	}
+	return false
 }
 
 // readsForms reports whether the check judges what a document says, so that it runs once more per form of the fixture (Fixture.Forms):
@@ -733,6 +738,7 @@ func checkRun(c Check) func(*run) {
 		CheckScripts:          (*run).scriptsCheck,
 		CheckMemberNames:      (*run).memberNames,
 		CheckNameAnswers:      (*run).nameAnswers,
+		CheckNeverStored:      (*run).neverStored,
 	}[c]
 }
 

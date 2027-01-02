@@ -15,6 +15,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/vsx/vsxtest"
 )
 
+// listGap is what a remote answers for a .vsix while the list of its versions could not be stored (kit check 43).
+const listGap = "503 unavailable: the fill check reads the rows of the list the object store did not take (remote-repositories.md H-5309)"
+
 // The kit's upstream of the class remote (R-VSX-012 to R-VSX-016): an Open VSX registry that holds one extension with a universal version
 // signed by its key and a version for linux-x64 that is not signed, each .vsix of under a kilobyte. The stub of the integration tier is
 // test/vsxstub.
@@ -487,6 +490,7 @@ func conformance() formattest.Fixture {
 				Hold:    heldRefused, Lists: kitLists,
 			},
 			Artifact: kitSpec(kitRefused, "").VSIXPath(), KeptArtifact: universal.VSIXPath(), Seed: storedUpstream(up),
+			NeverStored: map[string]string{kitSpec(kitRefused, "").VSIXPath(): listGap, universal.VSIXPath(): listGap},
 		},
 		Probes: []string{kitSpec(kitRefused, "linux-x64").VSIXPath()},
 		Merge:  virtualMerge(),

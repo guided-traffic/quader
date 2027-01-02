@@ -172,6 +172,8 @@ type Error struct {
 	record func()
 	// heldBack marks a member's refusal of an item it stores that a check it cannot make here would end ([WithHeldBack]).
 	heldBack bool
+	// memberFailure marks an answer that says nothing of the item, only that the member could not tell ([WithMemberFailure]).
+	memberFailure bool
 	// installationOnly are the extension members a caller of a Bastion does not read ([WithInstallationExtension]).
 	installationOnly map[string]bool
 	// Ref is the request ID the detail ends with ([WithRequestRef]), "" for a detail that names none; it is never rendered by itself.
@@ -374,6 +376,11 @@ func Unrecorded(err error) func() {
 // WithHeldBack marks the refusal of a stored item that a check of its repository's format has to pass first and that this road cannot
 // have made: the walk of a virtual read goes on past the member ([IsHeldBack]). What a client reads is unchanged.
 func WithHeldBack() Option { return func(e *Error) { e.heldBack = true } }
+
+// WithMemberFailure marks the answer of a repository that could not tell whether it has the item, where the code alone does not say so: a
+// full object store answers with the code of a project's quota. The walk of a virtual repository goes on past such a member
+// ([IsMemberFailure]). What a client reads is unchanged.
+func WithMemberFailure() Option { return func(e *Error) { e.memberFailure = true } }
 
 // WithReason names why a 401 or 403 was refused, for the request record (operations-and-observability.md R-OPS-010): a constant of the
 // code such as a deny.* code of a permission decision, never a text, a name or a part of a credential. No answer holds it. A refusal

@@ -778,7 +778,7 @@ func (f *fetcher) fillDocument(ctx context.Context, resp *http.Response, sp *ite
 	_, err = e.o.Blobs.Commit(ctx, sp, f.fillLink(resp, sp, prepared, fetchedUs, &out))
 	if err != nil {
 		if blob.NotTaken(err) {
-			return f.unstoredDocument(sp, resp, err)
+			return f.unstoredDocument(ctx, sp, resp, prepared, err)
 		}
 		return flightResult{err: err}
 	}
@@ -858,6 +858,9 @@ func (f *fetcher) addressBound() bool {
 	return ok && ab.BoundToAddress()
 }
 
+// settingsBusy is what a fill that waits for a change of the settings in vain says.
+const settingsBusy = "The settings of the repository are being changed"
+
 // holdRepository shares the lock of the repository's settings and takes its row FOR KEY SHARE, before the entry, for an adapter that is
 // [SettingsChecked] or [AddressBound]: an update of the settings takes that lock exclusively and then drops the entries. For an adapter
 // bound to the address it refuses a document that was fetched from another one than the row has now, or with an earlier version of the
@@ -870,11 +873,10 @@ func (f *fetcher) holdRepository(ctx context.Context, tx meta.Tx, qs *q.Queries)
 		return nil
 	}
 	rem := f.rq.Remote
-	const busy = "The settings of the repository are being changed"
-	if err := cluster.LockSettings(ctx, tx, []int64{rem.id}, false, busy); err != nil {
+	if err := cluster.LockSettings(ctx, tx, []int64{rem.id}, false, settingsBusy); err != nil {
 		return err
 	}
-	rows, err := postgres.TakeRows(ctx, postgres.RepositoryWait(busy), func() ([]q.ProxyRepositoryKeyShareRow, error) {
+	rows, err := postgres.TakeRows(ctx, postgres.RepositoryWait(settingsBusy), func() ([]q.ProxyRepositoryKeyShareRow, error) {
 		return qs.ProxyRepositoryKeyShare(ctx, rem.id)
 	})
 	if err != nil {
@@ -1156,16 +1158,21 @@ func (f *fetcher) recordMappings(ctx context.Context, qs *q.Queries, prepared Pr
 			}
 		}
 		if len(put) > 0 {
-			p := q.ProxyUrlMapPutParams{RepoID: f.rq.Remote.id, RemoteUrl: f.cl.Settings().URL, Paths: slices.Sorted(maps.Keys(put))}
-			for _, path := range p.Paths {
-				p.UpstreamUrls = append(p.UpstreamUrls, put[path])
-			}
-			if err := qs.ProxyUrlMapPut(ctx, p); err != nil {
+			if err := qs.ProxyUrlMapPut(ctx, f.mapParams(put)); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// mapParams are the rows put of one statement, in the order of their paths.
+func (f *fetcher) mapParams(put map[string]string) q.ProxyUrlMapPutParams {
+	p := q.ProxyUrlMapPutParams{RepoID: f.rq.Remote.id, RemoteUrl: f.cl.Settings().URL, Paths: slices.Sorted(maps.Keys(put))}
+	for _, path := range p.Paths {
+		p.UpstreamUrls = append(p.UpstreamUrls, put[path])
+	}
+	return p
 }
 
 // mappingBatch is how many mappings of a document one statement writes.

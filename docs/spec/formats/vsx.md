@@ -572,7 +572,8 @@ columns `contents` and `assets` of `vsx_files`,
   item and its check (R-VSX-014, R-VSX-015). A foreign UUID of R-VSX-009 is no row: the upstream's answer is kept as the remote's
   document (Q-VSX-51).
 - Every answer of R-VSX-007 to R-VSX-010 is rendered from the rows per request, filtered by the caller's delivery, exposure and the release
-  age; a rendered answer is never stored.
+  age; a rendered answer is never stored. Where the object store did not take the upstream's documents and no row names a version, the
+  answer is the refusal of [Q-REPO-15560](../repositories-and-proxy.md#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded), never `404` and never an empty list.
 - A local repository's rows are the same, written by the commit of a publish (R-VSX-027): the timestamp is the commit's, the signature is
   none (Q-VSX-29), the foreign UUIDs none. One renderer serves both classes (R-VSX-030).
 - A stored `.vsix`'s row keeps what the file says of itself (Q-VSX-85): the ID as written, the names and texts, the engine, the

@@ -116,6 +116,11 @@ func document(ctx context.Context, h formats.Host, rq *formats.Request, path str
 	if err != nil {
 		return nil, false, err
 	}
+	return bytesOf(ctx, doc)
+}
+
+// bytesOf reads a document the engine handed over: found is false for one the upstream does not have.
+func bytesOf(ctx context.Context, doc *formats.RemoteDocument) ([]byte, bool, error) {
 	if doc.Status.Negative {
 		return nil, false, nil
 	}

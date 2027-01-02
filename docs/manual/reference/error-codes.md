@@ -723,7 +723,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `handler_timeout` | **Handler timeout.** The request did not finish within api.handler\_timeout (25 seconds by default) and was cut off; what it had changed by then may have been kept or rolled back. Work that can take longer runs as a job. |
 | `malware_check_pending` | **Malware check pending.** Only checked artifacts can be downloaded here, and the bytes are being scanned; retry after the Retry-After period. The response is never cached. |
 | `not_ready` | **Not ready.** A Bastion's web interface has nothing to show yet: the replica started without a kept state and has not read one. Retry after the Retry-After. |
-| `object_store_unavailable` | **Object store unavailable.** The S3-compatible object store cannot be reached. |
+| `object_store_unavailable` | **Object store unavailable.** The S3-compatible object store cannot be reached. From a remote repository also: the document that names what was asked for could not be stored, so it is not known whether it exists. |
 | `provider_unavailable` | **Login provider unavailable.** The identity provider's discovery document could not be loaded yet; retry after the Retry-After period. |
 | `repository_busy` | **Repository busy.** The request had to wait for the repository, or for one served together with it, and its time ran out: a change waited for writes that were just being stored in it, or a write or a change waited for another change of it. Nothing was stored and nothing is wrong with the request; send it again after the Retry-After period. |
 | `server_busy` | **Server busy.** The replica is at server.max\_in\_flight or another concurrency bound; retry after the Retry-After period, the request can succeed on another replica. |
@@ -762,7 +762,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 
 | Code | Title and meaning |
 |---|---|
-| `quota_exceeded` | **Quota exceeded.** A storage limit prevents the write and nothing was stored: a quota, the installation's capacity limit, or an object store that is full. The problem's members name the limit (scope; for a full store the connection and the store's code). Retrying does not help until an administrator frees space or raises the limit. |
+| `quota_exceeded` | **Quota exceeded.** A storage limit prevents the write and nothing was stored: a quota, the installation's capacity limit, or an object store that is full. A download from a remote repository gets it too, when the document that would name the file could not be stored. The problem's members name the limit (scope; for a full store the connection and the store's code). Retrying does not help until an administrator frees space or raises the limit. |
 
 </details>
 

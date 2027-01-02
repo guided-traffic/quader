@@ -23956,10 +23956,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-477 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+478 questions on [spec/formats/debian.md](spec/formats/debian.md), [spec/formats/ollama.md](spec/formats/ollama.md) and [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 477 questions</summary>
+<summary>Q-REPO: 478 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -24371,6 +24371,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-13420](spec/repositories-and-proxy.md#q-repo-13420--a-reader-holds-the-spooled-file-until-it-ends-each-write-within-a-minute) | A reader holds the spooled file until it ends, each write within a minute | Decided by the development agent on 2026-12-26 | (a) The file stays until its last reader ended | — |
 | [Q-REPO-15340](spec/repositories-and-proxy.md#q-repo-15340--a-miss-a-full-object-store-does-not-take-reaches-its-client-whole) | A miss a full object store does not take reaches its client whole | Decided by the development agent on 2027-01-02 (package SRF-FULLSTOREMISS-1) | (B) (A), and a staged file whose part the store refuses is read to its end, unstored | — |
 | [Q-REPO-15350](spec/repositories-and-proxy.md#q-repo-15350--a-refused-shadowing-check-names-a-package-to-who-reads-it-or-administers-its-repository) | A refused shadowing check names a package to who reads it or administers its repository | Decided by the development agent on 2027-01-02 (package SRF-SHADOWNAMES-1) | (f) Names by right, and a withheld name ends the confirmation. | — |
+| [Q-REPO-15560](spec/repositories-and-proxy.md#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded) | What a document the object store did not take names is refused as not stored, and its addresses are recorded | Decided by the development agent on 2027-01-02 | (B) Such a lookup is refused with the store's own answer, and the addresses the document names are recorded | — |
 | [Q-REPO-18850](spec/repositories-and-proxy.md#q-repo-18850--the-package-screens-show-a-claimed-name-of-a-remote-to-who-manages-it-and-where-a-pin-rule-serves-it) | The package screens show a claimed name of a remote to who manages it, and where a pin rule serves it | Decided by the development agent on 2026-12-26 | (a) The refusal joins the row decision of the statements, compiled from the claims and pin rules as a grant's patterns are | — |
 | [Q-REPO-24640](spec/repositories-and-proxy.md#q-repo-24640--a-member-whose-check-of-a-stored-item-fails-is-passed-over-as-one-whose-fetch-fails) | A member whose check of a stored item fails is passed over as one whose fetch fails | Decided by the development agent on 2026-12-26 | (a) Tier (b) follows the one rule of step 7 | — |
 | [Q-REPO-31350](spec/repositories-and-proxy.md#q-repo-31350--a-spooled-file-is-fetched-at-the-upstreams-pace-and-every-client-reads-it-from-the-spool) | A spooled file is fetched at the upstream's pace, and every client reads it from the spool | Decided by the development agent on 2026-12-27 | (a) The first client reads the arriving file as every other request; a staged fill stays as it is ([H-5145](spec/repositories-and-proxy.md#h-5145--the-first-client-of-a-staged-fill-above-the-window-paces-it)) | — |

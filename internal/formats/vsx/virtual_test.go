@@ -118,6 +118,7 @@ type memberUpstreams struct {
 	*formattest.MemRemote
 	members map[string]*formattest.MemRemote
 	fail    map[string]error
+	full    bool // the object store takes none of their documents, so that none writes a row
 }
 
 func (u *memberUpstreams) of(rq *formats.Request) (*formattest.MemRemote, error) {
@@ -134,6 +135,10 @@ func (u *memberUpstreams) Metadata(ctx context.Context, rq *formats.Request, p f
 		return nil, err
 	}
 	doc, err := m.Metadata(ctx, rq, p, variant)
+	if u.full && err == nil && !doc.Status.Negative {
+		doc.NotStored = errs.E(errs.InsufficientStorage, errs.CodeQuotaExceeded, "the object store is full", errs.WithMemberFailure())
+		return doc, nil
+	}
 	if e, offset, ok := parsePage(p.Path); ok && err == nil && m != u.MemRemote && !doc.Status.Negative {
 		prep, perr := preparePage(ctx, e, offset, p.Path, m.Docs[p.Path])
 		if perr != nil {
@@ -414,6 +419,19 @@ func TestR_VSX_031_AMemberThatCannotBeReadLeavesTheMergePartial(t *testing.T) {
 	up.members[vRemote.Name.Key] = &formattest.MemRemote{NegativeMisses: true}
 	if r := answer(t, h, "api/kit/core", nil); r.Code != http.StatusBadGateway {
 		t.Errorf("an extension no member that answered holds: %d %s", r.Code, r.Body)
+	}
+}
+
+// TestR_VSX_031_AMemberWhoseListCouldNotBeStoredIsLeftOut: a remote whose documents the object store did not take, and of which no row
+// names a version, is left out as one that could not be asked: an extension no other member holds is that failure and not 404. Unit,
+// documents of under a kilobyte.
+func TestR_VSX_031_AMemberWhoseListCouldNotBeStoredIsLeftOut(t *testing.T) {
+	up := memberDocs(map[formats.RepoRef]*formattest.MemRemote{vRemote: memberUpstream(vRemote, kitPublished, "1.1.0")})
+	up.members[vMirror.Name.Key] = &formattest.MemRemote{NegativeMisses: true}
+	h, _ := vhost(t, vengine{}, up)
+	up.full = true
+	if r := answer(t, h, "api/kit/core", nil); r.Code < http.StatusInternalServerError {
+		t.Errorf("an extension only that member may hold: %d %s, want its failure", r.Code, r.Body)
 	}
 }
 

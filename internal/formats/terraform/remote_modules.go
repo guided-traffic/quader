@@ -2,6 +2,7 @@ package terraform
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -278,7 +279,8 @@ const backgroundLocationAge = time.Minute
 // storedLocationOf reads a version's stored download answer through the engine. A fill without a client's archive request cannot ask again
 // after the location refused it (movedLocation), so it takes one the upstream gave or confirmed within the last minute.
 func storedLocationOf(ctx context.Context, h formats.Host, rq *formats.Request, pkg, ver string) (loc string, secret bool, err error) {
-	raw, err := remoteDocument(ctx, h, rq, LocationPath(pkg, ver))
+	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: LocationPath(pkg, ver)}, "")
+	raw, err := sourceDocument(ctx, h, rq, LocationPath(pkg, ver), doc, err)
 	if err != nil {
 		return "", false, err
 	}
@@ -286,11 +288,28 @@ func storedLocationOf(ctx context.Context, h formats.Host, rq *formats.Request, 
 	if err != nil || secret || rq.CacheView || hasPlace(ctx) {
 		return loc, secret, err
 	}
-	doc, err := h.Remote().MetadataSince(ctx, rq, formats.Path{Path: LocationPath(pkg, ver)}, "", time.Now().Add(-backgroundLocationAge))
-	if raw, err = documentBytes(ctx, doc, err); err != nil {
+	doc, err = h.Remote().MetadataSince(ctx, rq, formats.Path{Path: LocationPath(pkg, ver)}, "", time.Now().Add(-backgroundLocationAge))
+	if raw, err = sourceDocument(ctx, h, rq, LocationPath(pkg, ver), doc, err); err != nil {
 		return "", false, err
 	}
 	return parseLocation(raw)
+}
+
+// sourceDocument is the body of a document the upstream request of a module's source reads from the store (moduleSourceRequest). One the
+// object store did not take, and of which it holds no earlier copy, is refused as not stored: the request could not be built from it.
+func sourceDocument(ctx context.Context, h formats.Host, rq *formats.Request, path string, doc *formats.RemoteDocument, err error) ([]byte, error) {
+	raw, err := documentBytes(ctx, doc, err)
+	if err != nil || doc.RowsMissing() == nil {
+		return raw, err
+	}
+	st, err := hostPort(h)
+	if err != nil {
+		return nil, err
+	}
+	if _, found, err := st.StoredDocument(ctx, rq.RepoRef().ID, path, maxUpstreamDocument); err != nil || !found {
+		return nil, cmp.Or(err, doc.RowsMissing())
+	}
+	return raw, nil
 }
 
 // moduleSourceOf reads a version's stored download answer through the engine and what its location names. A location that carried a
@@ -465,7 +484,8 @@ func gitCommitOf(ctx context.Context, h formats.Host, rq *formats.Request, pkg, 
 	if oid, _, ok := resolveRef(refsDocument{}, src.Ref); ok {
 		return oid, nil
 	}
-	raw, err := remoteDocument(ctx, h, rq, RefsPath(pkg, ver))
+	doc, err := h.Remote().Metadata(ctx, rq, formats.Path{Path: RefsPath(pkg, ver)}, "")
+	raw, err := sourceDocument(ctx, h, rq, RefsPath(pkg, ver), doc, err)
 	if err != nil {
 		return "", err
 	}

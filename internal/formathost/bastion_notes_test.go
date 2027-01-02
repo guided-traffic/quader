@@ -19,7 +19,7 @@ func TestR_BAS_013_RemoteAnswersTellTheMarkingWhatANotFoundMeans(t *testing.T) {
 		ctx, a := bastionmain.WithAbsence(t.Context())
 		rq := &formats.Request{Request: httptest.NewRequest("GET", "/", nil).WithContext(ctx), Repo: &repository.Repository{Format: "npm"}}
 		r := &remote{h: &Host{o: Options{Formats: func(string) (formats.Format, bool) { return nil, false }}}}
-		_, _ = r.document(rq, d, err)
+		_, _ = r.document(ctx, rq, d, err)
 		return a
 	}
 	if !note(errs.E(errs.NotFound, errs.CodeNotFound, "x", errs.WithAbsent()), nil).Absent() {

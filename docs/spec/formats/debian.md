@@ -1178,7 +1178,8 @@ Priority: **P2** · Covers: PKG-DEB-021
   with a body that `PrepareFill` verifies; an upstream 304 never marks a release verified. Nothing uses a release while its
   `verified_by` is cleared and keys are set: a request for a file of its directory answers 502 `deb_upstream_signature_invalid`, the
   release documents `InRelease`, `Release` and `Release.gpg` included, whether the engine still holds a fresh copy or serves its stored
-  copy after a refused refresh (an `InRelease` is answered only while the stored record of its bytes carries a verifying fingerprint). A
+  copy after a refused refresh (an `InRelease` is answered only while the stored record of its bytes carries a verifying fingerprint; one the object store did not take has
+  no record and is refused as not stored, [Q-REPO-15560](../repositories-and-proxy.md#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded)). A
   by-hash file and a pdiff patch are content, addressed by the digest a release named, and are served as content (R-DEB-022).
   A release whose fetch or re-verification began under the old set and is recorded after the change committed is recorded under the
   set the recording transaction reads, under a share lock of the repository's row: the fill checks it again against that set when it
@@ -1250,6 +1251,7 @@ Every index file a client fetches after a release document must be the file that
   `Release.gpg` of a `Release` it finds), whatever the depth of its path; a miss is a negative entry (R-REPO-028), so the same path
   asks none again. A release document of a directory below
   `dists/` deeper than four segments answers 404 without an upstream request.
+  While the object store does not take that release, the path is refused as not stored ([Q-REPO-15560](../repositories-and-proxy.md#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded)).
 - **Across replicas.** Release documents and index files are single copies in PostgreSQL and the object store, so every replica
   serves the same release and the same bytes for a hash. The one window is an archive without by-hash: a client that read an
   older release than Quader's current one gets a plain file of the newer release and reports a hash mismatch until its next

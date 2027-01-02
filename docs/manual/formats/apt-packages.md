@@ -1,6 +1,6 @@
 # Debian (APT)
 
-Install, upload and sign Debian packages for apt on Debian and Ubuntu.
+Install, upload and sign Debian packages for apt.
 
 ![Set up client of a Debian repository: the step Configure with the key, the source and the credential file](../shots/setup-deb.light.webp)
 
@@ -31,7 +31,7 @@ printf 'machine %s\nlogin %s\npassword %s\n' quader.example.com/api/deb/web/deb-
 | `/etc/apt/sources.list.d/quader-<project>-<repository>.sources` | the source, `Signed-By` that key file only |
 | `/etc/apt/auth.conf.d/quader-<project>-<repository>.conf` | the token, readable by root only |
 
-The token never goes into the source line, which logs and world-readable files show; nothing turns verification off. A **Public** repository needs no credential file. First compare the key's fingerprints with **Signing keys** in the repository's settings. The index lists every package, so a token narrowed to some cannot use the repository as a source (`404` on `InRelease`).
+The token never goes into the source line, which logs show; nothing turns verification off. A **Public** repository needs no credential file. First compare the key's fingerprints with **Signing keys** in the repository's settings. The index lists every package, so a token narrowed to some cannot use the repository as a source (`404` on `InRelease`).
 
 ## Upload and install
 
@@ -57,7 +57,7 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 
 Commas separate names.
 
-The API changes a stored file's suites and components, from `testing` to `stable`. A repository holds at most 64 suites; a suite whose files are trashed counts. An `all` package is listed under every architecture.
+The API changes a stored file's suites and components. A repository holds at most 64 suites; a suite whose files are trashed counts. An `all` package is listed under every architecture.
 
 ## What a package runs as root
 
@@ -75,9 +75,11 @@ APT checks every index's signature, so the class decides whom clients trust.
 | A version the upstream dropped | downloadable by its pool path while cached, not listed | listed while a remote member holds its file |
 | A version the delivery rules refuse | listed; its download fails with `403`, no reason | not listed |
 
-Rules decide a file by its package, whatever its name; where only allowed packages pass, one of unknown package is refused. A file Quader cannot read and no index lists has no version: its package's version rules refuse it.
+Rules decide a file by its package, whatever its name; where only allowed packages pass, one of unknown package is refused. An unreadable file no index lists has no version: its package's version rules refuse it.
 
-A reader who may not fill a remote member (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what it has cached, signed with the same key. A virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Point clients at a remote to mirror an archive without a key exchange; at a virtual repository when builds must keep what upstream removed or the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Through a Bastion snippets name its address, and `./` sources work.
+While the object store is full or unreachable, a remote without stored release files answers `507` or `503`; the keys need no change.
+
+A reader who may not fill a remote member (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what it has cached, signed with the same key. A virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Point clients at a remote to avoid a key exchange; at a virtual repository when builds must keep what upstream removed or the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Through a Bastion snippets name its address, and `./` sources work.
 
 A virtual repository's guide says how the system's sources (`debian.sources`, `ubuntu.sources`) read through it. It needs a remote member per archive they name; `URIs` becomes its address, `Signed-By` its key.
 
@@ -132,7 +134,7 @@ In **Debian (APT) settings**:
 | Remote | **Accept signatures of expired keys**, **Accept releases past their Valid-Until** | off; Debian's archive: on | Only for an unchanging archive: an expired key verifies what it signed while valid; a release past its date is served until switched off, its signature checked; one held back goes unnoticed |
 | Remote | **Suites**, **Components**, **Architectures**, **Translations**, **Source packages** | none, `main`, `amd64`, `en`, off | What a mirror copies; **Suites** is required |
 
-The form fills a virtual repository's **Suites** with its members'. None serves nothing remote; a suite only a local member has holds local packages.
+The form fills a virtual repository's **Suites** with its members'. None serves nothing remote; a suite only a local member has is local.
 
 A remote offers Debian (the default), Ubuntu, their security updates and their old releases, which get none; each brings its keys. Another archive's verifies nothing until **Replace the keys** gets its `PGP PUBLIC KEY BLOCK`, and cannot be a mirror or virtual member without:
 
@@ -140,13 +142,13 @@ A remote offers Debian (the default), Ubuntu, their security updates and their o
 gpg --no-default-keyring --keyring /usr/share/keyrings/example-archive-keyring.gpg --export --armor > archive.asc   # example: the archive's keyring
 ```
 
-**Test connection** checks the release of the first mirror suite, else the preset's, with the keys; for another archive name a suite under **Try a suite**. Without valid keys it offers those Quader ships that verify the release: **Use these keys**, then save.
+**Test connection** checks the release of the first mirror suite, else the preset's, with the keys; for another archive name a suite under **Try a suite**. Without valid keys it offers shipped ones that verify the release: **Use these keys**, then save.
 
 A new file with one valid key replaces the stored ones.
 
 ![Settings of a Debian remote: Upstream keys, each named by user ID and created date with its end, Remove the keys, Replace the keys](../shots/deb-remote-keys.light.webp)
 
-Each key shows its end. Compare its fingerprint with the archive's, and add the next key beside the old one before then: a release no key verifies answers `502`.
+Each key shows its end. Compare its fingerprint with the archive's, and add the next key before then: a release no key verifies answers `502`.
 
 In the mode [**Mirror**](../administer/remote-repositories.md#mirror) a remote copies the named suites, components and architectures (`dep11`, `cnf` included). `Contents`, installer indexes and `.udeb` files stay pull-through. The page names what a pass left out and why; stored packages stay. A mirror of `deb.debian.org` needs patterns starting with a literal part, or a storage limit. Timings: [`deb`](../reference/configuration.md#deb).
 

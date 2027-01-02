@@ -138,6 +138,7 @@ only to the registry's host. A repository's symbolic links are stored as the fil
 | `401` from the mirror | no `credentials` block with a valid token for the mirror's host | write the block again as the snippet spells it |
 | `404` for a provider | its hostname is not the remote's registry | install it through a `direct` block or a remote of its registry |
 | `502 terraform_upstream_unverified` | the registry's release did not verify; nothing is stored | pin another version, tell your administrator |
+| `507 quota_exceeded`, `503 object_store_unavailable` for a module | the object store is full or cannot be reached, and the address of the module's source could not be stored | tell your administrator; retry a `503` |
 | `502 terraform_module_source_refused` | Quader does not fetch the module's source, or the source refused it | see [Module sources](terraform-module-sources.md) |
 
 ## A virtual repository: one address for a team's modules and providers

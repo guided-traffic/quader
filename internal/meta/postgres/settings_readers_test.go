@@ -66,6 +66,7 @@ var settingsReaders = map[string][]reading{
 
 	// The remote's cache, delivery and downloads.
 	"ProxyRepositoryKeyShare":         {{afterLock, "fetcher.holdRepository, Store.PutRemoteRoot"}},
+	"ProxyUrlMapAdd":                  {{afterLock, "fetcher.addMappings"}},
 	"ProxyRepositoryAddress":          {{serving, "fetcher.standing and fetcher.markGone: which of two addresses' answers a fill and a mark keep; every later request judges the kept one by the address of its own settings"}},
 	"ProxyEntryState":                 {{serving, "what is stored at a path and whether the upstream deleted it"}},
 	"RemoteCacheRetention":            {{afterLock, "Cleaner.batch"}, {job, "remote-cache-cleanup"}},

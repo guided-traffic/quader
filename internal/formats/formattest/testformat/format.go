@@ -123,6 +123,10 @@ const (
 	// check 42.
 	QueuesForStoredRows Defect = "queues-for-stored-rows"
 	QueuesNothing       Defect = "queues-nothing"
+	// MissesUnstored lets a remote's tarball that no row names answer 404 though the object store did not take its package's document, and
+	// EmptiesUnstored the document itself list no version then: check 43 (repositories-and-proxy.md Q-REPO-15560).
+	MissesUnstored  Defect = "misses-unstored"
+	EmptiesUnstored Defect = "empties-unstored"
 	// AdminReadsPackages lets the tag route, which is an Admin route, answer with the
 	// bytes of a stored package: check 7. Only the kinds that serve content, and
 	// Volatile, may return package-derived bytes.
@@ -1772,11 +1776,37 @@ func (f Format) offLocalDocument(ctx context.Context, rq *formats.Request, w htt
 	if err != nil {
 		return nil, err
 	}
+	if d.NotStored != nil && f.has(string(EmptiesUnstored)) {
+		return []byte(`{"versions":{}}`), nil
+	}
 	b, err := d.Bytes(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return f.Remote().Rewrite(ctx, formats.RemoteContext{}, rq.Path, b, rq.Host.Links(rq))
+}
+
+// rowsMissing is the answer of a remote whose rows name no file of the package: the refusal of a package document the object store did not
+// take, nil for any other.
+func rowsMissing(ctx context.Context, rq *formats.Request, name string) error {
+	d, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: name}, "")
+	if err != nil {
+		return nil //nolint:nilerr // without the document the missing row is the answer
+	}
+	return d.RowsMissing()
+}
+
+// noTarball is the answer for a tarball of the package name that no row names.
+func (f Format) noTarball(ctx context.Context, rq *formats.Request, name string) error {
+	if rq.Repo.Class == formats.Remote && !f.has(string(MissesUnstored)) {
+		if err := rowsMissing(ctx, rq, name); err != nil {
+			return err
+		}
+	}
+	if f.has(string(SaysWhyMissing)) {
+		return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no such tarball.")
+	}
+	return errs.NotFoundBecause("the repository holds no file at the path")
 }
 
 // writeDocument writes a document with its validator, the SHA-256 of its bytes as a strong ETag, and answers an If-None-Match
@@ -1848,10 +1878,7 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 		return rq.Host.Remote().Artifact(ctx, rq, rq.Path, formats.Digests{}, w)
 	}
 	if !ok {
-		if f.has(string(SaysWhyMissing)) {
-			return errs.E(errs.NotFound, errs.CodeNotFound, "The repository holds no such tarball.")
-		}
-		return errs.NotFoundBecause("the repository holds no file at the path")
+		return f.noTarball(ctx, rq, name)
 	}
 	if f.has(string(WritesOwnDownload)) {
 		body, err := rq.Host.Items().Open(ctx, it)

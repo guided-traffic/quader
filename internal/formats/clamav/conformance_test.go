@@ -85,6 +85,7 @@ func conformance() formattest.Fixture {
 			formattest.CheckMalware:         "no Download route, and the gate never asks about an item of a system repository (R-MAL-013, R-CLAMAV-008)",
 			formattest.CheckWriteRefusals:   "no route that writes: the database task commits in process, for no caller whose ownership or shadowing a refusal could decide (R-CLAMAV-008)",
 			formattest.CheckVersionPlan:     "local class only: no remote class, so no download ahead and no mirror pass (R-CLAMAV-008, remote-curation.md R-CUR-011)",
+			formattest.CheckNeverStored:     "local class only: no remote class, so no document of an upstream (R-CLAMAV-008)",
 		},
 	}
 }
@@ -95,7 +96,7 @@ func TestR_ARCH_010_Conformance(t *testing.T) {
 	formattest.Run(t, Format{}, conformance())
 }
 
-// TestR_CLAMAV_008_TheKitSkipsExactlyWhatTheFormatLeavesOut: the 22 skipped checks are the ones the format has nothing to run
+// TestR_CLAMAV_008_TheKitSkipsExactlyWhatTheFormatLeavesOut: the 23 skipped checks are the ones the format has nothing to run
 // over, and every other check runs and passes.
 func TestR_CLAMAV_008_TheKitSkipsExactlyWhatTheFormatLeavesOut(t *testing.T) {
 	rep := formattest.Evaluate(Format{}, conformance())
@@ -106,7 +107,7 @@ func TestR_CLAMAV_008_TheKitSkipsExactlyWhatTheFormatLeavesOut(t *testing.T) {
 		formattest.CheckCopy: true, formattest.CheckPassThrough: true, formattest.CheckFileProperties: true,
 		formattest.CheckDocumentRows: true, formattest.CheckTrashTwice: true, formattest.CheckIdentity: true,
 		formattest.CheckCaller: true, formattest.CheckReread: true, formattest.CheckScripts: true,
-		formattest.CheckMemberNames: true, formattest.CheckNameAnswers: true,
+		formattest.CheckMemberNames: true, formattest.CheckNameAnswers: true, formattest.CheckNeverStored: true,
 	}
 	for _, res := range rep {
 		switch {

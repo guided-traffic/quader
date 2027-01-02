@@ -85,6 +85,8 @@ func upstreamOf(r formats.RemoteFetcher) *MemRemote {
 		return r.MemRemote
 	case *listedRemote:
 		return r.MemRemote
+	case *neverStoredRemote:
+		return r.MemRemote
 	case rulesRemote:
 		return upstreamOf(r.RemoteFetcher)
 	case lostRemote:

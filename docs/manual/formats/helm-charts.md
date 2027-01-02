@@ -42,6 +42,9 @@ Both work before any client used the remote:
 | holds its `index.yaml` (a client ran `helm repo update`) | that index, as clients get it |
 | holds none yet | the upstream's `index.yaml`, read once and kept without storing it; after five minutes Quader asks whether it changed and reads it again only then |
 
+While the object store is full or cannot be reached, a remote whose index was never stored answers `helm repo update` with `507` or `503`,
+never with an empty index.
+
 ## Upload from the page
 
 **Upload chart** on a local or virtual repository's page takes the `.tgz` that `helm package` writes, and its `.prov` if you signed it. Quader reads the name and the version from the chart's `Chart.yaml` and runs every check of an upload; a chart version is published once. If only the provenance file is refused, the chart is published. Choose the right `.prov` in the same dialog.

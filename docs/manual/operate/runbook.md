@@ -18,7 +18,7 @@ kubectl -n quader port-forward pod/quader-api-6f7c9d-x2k8p 8081:8081 &
 curl -sk "https://localhost:8081/readyz?verbose=1" | jq .
 ```
 
-Do not restart Quader when a dependency fails: readiness returns by itself; restarting only drops caches.
+Never restart Quader when a dependency fails: readiness returns by itself; restarting only drops caches.
 
 ## Alerts
 
@@ -61,8 +61,8 @@ Valkey holds no only copy: without it nothing fails, replicas run degraded ([Mai
 ### Object store and storage
 
 Blobs only a failing connection holds answer `503`, none marked missing. A full store alerts nobody: uploads answer `507`
-(Settings › Storage, **Problems**), new remote files reach clients uncached, stored package lists stay. Make room; indexes follow within
-about twelve minutes, at once with **Rebuild all indexes**; replicas restarted before stay unready.
+(Settings › Storage, **Problems**), new remote files reach clients uncached, stored package lists stay; what only an unstored list names
+answers `507`. Make room; indexes follow within about twelve minutes, at once with **Rebuild all indexes**; earlier restarted replicas stay unready.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|
@@ -72,10 +72,10 @@ about twelve minutes, at once with **Rebuild all indexes**; replicas restarted b
 | `QuaderStorageReplicationBacklog` | W | A copy has waited over an hour on a connection that is not filling | Its circuit, `quader_storage_reconcile_failures_total{reason}`, the task `storage-reconcile` |
 | `QuaderStorageCopyDamaged` | W | A connection has held a missing or corrupt copy for an hour | [Storage](storage.md#availability); the reconciliation rewrites it from another connection |
 | `QuaderStorageScrubBehind` | W | Copies were not read whole within the `scrub_period` and a day | The `scrub` jobs' results: raise `scrub_bytes_per_second` or the period, or fix the connection |
-| `QuaderStorageConnectionDetached` | W | A connection holds copies and no replica configures it | Put its element back, or [forget it](maintenance.md#object-store-connections) |
+| `QuaderStorageConnectionDetached` | W | A connection holds copies and no replica configures it | Put it back, or [forget it](maintenance.md#object-store-connections) |
 | `QuaderStorageUnknownKey` | C | An encrypted connection's objects name storage keys the database lacks (a restore to before them) | Import the export in a pod: `quader admin storage keys import /dev/stdin < quader-storage-keys.json`; then export again. No restart |
-| `QuaderBlobMissing` | C | A blob's object is missing on every connection | The bucket, its lifecycle rules, and first anything in front of it that answers `404` ([lost objects](maintenance.md#when-a-dependency-is-unavailable)) |
-| `QuaderBlobCorrupt` | C | No connection holds a blob whole | The digest in the log; who else writes to the buckets |
+| `QuaderBlobMissing` | C | A blob is missing on every connection | The bucket, its lifecycle rules, and first anything in front of it that answers `404` ([lost objects](maintenance.md#when-a-dependency-is-unavailable)) |
+| `QuaderBlobCorrupt` | C | No connection holds a blob whole | The logged digest; who else writes to the buckets |
 
 ### TLS certificates
 
@@ -200,11 +200,11 @@ A certificate refused on a link must list `TLS Web Client Authentication` beside
 
 | You see | Cause | Do |
 |---|---|---|
-| A `503` without `X-Request-Id` | The ingress or a proxy answered: no ready endpoint | The pods, the Service |
+| A `503` without `X-Request-Id` | The ingress or a proxy: no ready endpoint | The pods, the Service |
 | `kubectl drain` waits on a PodDisruptionBudget | A role's other replica is not ready | Find why; never delete the budget. Check **Not drain-safe** first |
-| A pod `Terminating` past its grace period | The node or kubelet does not act | Only when the node is gone: `kubectl delete pod <pod> --grace-period=0 --force` |
+| A pod `Terminating` past its grace period | The node or kubelet does not act | Only if the node is gone: `kubectl delete pod <pod> --grace-period=0 --force` |
 | Connection errors on every drain | The drain delay is shorter than the ingress's endpoint removal | Raise `health.shutdown_drain_delay` and [the grace period](maintenance.md#shutdown-and-node-drains) |
-| A replica **Lost without draining** | It crashed, was `OOMKilled`, lost its node, or cannot reach PostgreSQL | `kubectl get pod <name>`: gone, nothing to do; alive, its `/readyz?verbose=1` and log; `OOMKilled`, more memory |
+| A replica **Lost without draining** | It crashed, was `OOMKilled`, lost its node, or cannot reach PostgreSQL | `kubectl get pod <name>`: gone, nothing; alive, its `/readyz?verbose=1` and log; `OOMKilled`, more memory |
 | Uploads answer `503` about the spool, an index **Failed** without room, or a pod is `Evicted` | The spool volume is full | `quader_spool_used_bytes{kind}` says what holds it, the log who holds half. Raise `spool.sizeLimit` (or the role's), then **Rebuild all indexes**; for scanner pods `vulnScanner<Tool>.spool.sizeLimit`, `database.sizeLimit` |
 | `502 upstream_item_too_large` naming the spool | The file exceeds `storage.spool.max_bytes`; the tab **Downloads** names the value | [Large files](storage.md#large-files) |
 | A new certificate or revocation list in the Secret, the old one used | The kubelet has not synced, or the file does not load | Wait for the sync; the error log. Stored-secret key files need a restart |

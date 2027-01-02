@@ -55,13 +55,14 @@ func memberLeftOut(id, status string) error {
 		errs.WithHeader("Cache-Status", status))
 }
 
-// readListed reads one extension: 404 where the repository holds none, a member's refusal where its delivery rules hold back all of it.
+// readListed reads one extension: 404 where the repository holds none, a member's refusal where its delivery rules hold back all of it, and
+// the refusal of a remote whose documents of it the object store did not take while no row names a version.
 func readListed(ctx context.Context, rq *formats.Request, st Store, e extension) (listing, error) {
 	class := rq.RepoRef().Class
 	if class == formats.Virtual {
 		return readVirtual(ctx, rq, e)
 	}
-	found, err := readExtension(ctx, rq, e)
+	found, missing, err := readExtension(ctx, rq, e)
 	if err != nil {
 		return listing{}, err
 	}
@@ -70,6 +71,9 @@ func readListed(ctx context.Context, rq *formats.Request, st Store, e extension)
 		if ls, err = st.Extensions(ctx, nil, rq.RepoRef().ID, []string{e.id()}); err != nil {
 			return listing{}, err
 		}
+	}
+	if missing != nil && (len(ls) == 0 || len(ls[0].Versions) == 0) {
+		return listing{}, missing
 	}
 	if len(ls) == 0 || class == formats.Local && len(ls[0].Versions) == 0 {
 		return listing{}, notFound("extension " + e.id())
@@ -132,7 +136,7 @@ func (ls listings) orFailure(n int) error {
 }
 
 // readListings reads the extensions given, in order: those the caller may read and the view lists. One nobody holds, one the delivery
-// rules hold back and one that cannot be read are left out.
+// rules hold back and one that cannot be read, or of which a remote has no row because the object store took no document of it, are left out.
 func readListings(ctx context.Context, rq *formats.Request, st Store, order []extension) (listings, error) {
 	var out listings
 	order, err := readableExtensions(ctx, rq, order)
@@ -140,11 +144,11 @@ func readListings(ctx context.Context, rq *formats.Request, st Store, order []ex
 		return out, err
 	}
 	virtual := rq.RepoRef().Class == formats.Virtual
-	merged, found := make([]listing, len(order)), make([]bool, len(order))
+	merged, found, missing := make([]listing, len(order)), make([]bool, len(order)), make([]error, len(order))
 	failed := atOnce(ctx, len(order), func(i int) error {
 		var err error
 		if !virtual {
-			found[i], err = readExtension(ctx, rq, order[i])
+			found[i], missing[i], err = readExtension(ctx, rq, order[i])
 			return err
 		}
 		merged[i], err = readVirtual(ctx, rq, order[i])
@@ -177,9 +181,12 @@ func readListings(ctx context.Context, rq *formats.Request, st Store, order []ex
 	for _, l := range ls {
 		byID[l.Folded] = l
 	}
-	for _, id := range ids {
-		if l, ok := byID[id]; ok {
+	for i, e := range order {
+		switch l, ok := byID[e.id()]; {
+		case ok && (len(l.Versions) > 0 || missing[i] == nil):
 			out.found = append(out.found, listing{Listed: l})
+		default:
+			out.failed = cmp.Or(out.failed, missing[i])
 		}
 	}
 	return out, nil

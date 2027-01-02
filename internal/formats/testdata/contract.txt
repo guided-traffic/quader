@@ -780,6 +780,7 @@ formats.RemoteDocument: field ExpiresAt time.Time
 formats.RemoteDocument: field FetchedAt time.Time
 formats.RemoteDocument: field GoneAt time.Time
 formats.RemoteDocument: field MediaType string
+formats.RemoteDocument: field NotStored error
 formats.RemoteDocument: field OfAnotherAddress bool
 formats.RemoteDocument: field Open func(context.Context) (io.ReadCloser, error)
 formats.RemoteDocument: field OpenRange func(context.Context, int64, int64) (io.ReadCloser, error)
@@ -789,6 +790,7 @@ formats.RemoteDocument: field Status CacheStatus
 formats.RemoteDocument: field ValidatedAt time.Time
 formats.RemoteDocument: method Current() bool
 formats.RemoteDocument: method Found() bool
+formats.RemoteDocument: method RowsMissing() error
 formats.RemoteFetcher: method Artifact(context.Context, *Request, Path, Digests, http.ResponseWriter) error
 formats.RemoteFetcher: method Cached(context.Context, *Request, Path) (Item, bool, error)
 formats.RemoteFetcher: method DownloadRefused(context.Context, *Request, Path, error)
@@ -1242,6 +1244,7 @@ formats.DocumentFingerprint: func(*Request) string
 formats.DocumentView: func(*Request) ExposureView
 formats.ExecuteGuide: func(GuideSection, GuideData) (string, error)
 formats.GateNoneFor: func([]GateItem) []GateSubject
+formats.GateOverUnstored: func(context.Context, func(context.Context) error) error
 formats.GroupedBinding: func(string, string, string) string
 formats.GuideTopics: func() []string
 formats.HostPort: func(string) string
@@ -1269,6 +1272,7 @@ formats.NoTrustedPublishing: func() TrustedPublishing
 formats.NoUploadGrants: func() UploadGrants
 formats.NoVulnerabilityData: func() VulnerabilityData
 formats.NoXetTokens: func() XetTokens
+formats.NoteUnstored: func(context.Context, *RemoteDocument)
 formats.OwnVersions: func([]VersionRow) int
 formats.PickScriptFile: func([]ScriptFile, map[string]string, string) (ScriptFile, []ScriptFile, bool)
 formats.PrereleaseRuleOf: func(string) discover.PrereleaseRule

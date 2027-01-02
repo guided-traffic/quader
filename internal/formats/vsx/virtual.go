@@ -254,7 +254,8 @@ type remotePart struct {
 
 // readRemotePart reads a remote member as the remote itself is read: its pages through its engine, which write its rows, then the rows
 // (R-VSX-013). It leaves out what the member's delivery rules and its minimum release age hold back (R-VSX-033, Q-VSX-33), and, for a
-// caller who may not fill the member and for a member that cannot be read, every version whose .vsix is not stored (R-AUTHZ-008).
+// caller who may not fill the member and for a member that cannot be read, every version whose .vsix is not stored (R-AUTHZ-008). A member
+// of whose pages the object store took none and whose rows name no version is left out for that.
 func readRemotePart(ctx context.Context, rq *formats.Request, st Store, e extension, d formats.MemberDocument) (remotePart, error) {
 	part := remotePart{stored: func(rows.Version) bool { return false }}
 	mrq, err := memberRequest(rq, d.Member.Name.String())
@@ -266,13 +267,18 @@ func readRemotePart(ctx context.Context, rq *formats.Request, st Store, e extens
 		c.CacheView = true
 		mrq = &c
 	}
+	var missing error
 	if _, err = readObject(e, d.Doc); err == nil {
 		err = eachPage(e, func(p string) ([]byte, bool, error) {
-			doc, found, err := document(ctx, mrq.Host, mrq, p)
+			doc, err := mrq.Host.Remote().Metadata(ctx, mrq, formats.Path{Path: p}, "")
 			if errs.KindOf(err) == errs.NotFound {
 				return nil, false, nil // a page the member may not fetch now is not stored; its rows say what it knows
 			}
-			return doc, found, err
+			if err != nil {
+				return nil, false, err
+			}
+			missing = cmp.Or(missing, doc.RowsMissing())
+			return bytesOf(ctx, doc)
 		}, func(upstreamObject) bool { return false })
 	}
 	switch {
@@ -282,6 +288,9 @@ func readRemotePart(ctx context.Context, rq *formats.Request, st Store, e extens
 		return part, err
 	}
 	ls, err := st.Extensions(ctx, nil, d.Member.ID, []string{e.id()})
+	if err == nil && (len(ls) == 0 || len(ls[0].Versions) == 0) {
+		part.cause = cmp.Or(part.cause, missing)
+	}
 	if err != nil || len(ls) == 0 {
 		return part, err
 	}

@@ -999,7 +999,9 @@ symbolic links; the allow-lists of the source keys).
 - **Download answer:** the upstream's `GET …/<version>/download`, whether `204` with `X-Terraform-Get` (registry.terraform.io) or `200`
   with a JSON `location` (registry.opentofu.org), is stored as `modules/<ns>/<name>/<system>/<version>/location`, the document
   `{"location":"<the upstream's location>"}`; a location starting with `/`, `./` or `../` is resolved against the download URL, as the
-  clients do. An answer without a location, with a control character or longer than 4 KiB is refused with `502` before a byte is stored.
+  clients do. An answer without a location, with a control character or longer than 4 KiB is refused with `502` before a byte is stored. An
+  archive is fetched by the stored answer: while the object store takes none and holds none, the archive is refused as not stored
+  ([Q-REPO-15560](../repositories-and-proxy.md#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded)).
 - **No location outside Quader reaches a client** (the owner, 2026-12-15; [Q-TF-100](#q-tf-100--no-location-outside-quader-reaches-a-client-an-https-archive-is-fetched-and-stored)):
   every download answer is `<repo URL>v1/modules/<ns>/<name>/<system>/<version>/archive.<type>?<grant>`, as a local repository answers,
   with `//<dir>` before the grant for a subdirectory (the client moves the grant back to the address, fetches the whole archive and

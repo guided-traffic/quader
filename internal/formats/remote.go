@@ -940,6 +940,20 @@ type RemoteDocument struct {
 	OfAnotherAddress bool
 	Stale            bool
 	Status           CacheStatus
+	// NotStored is set where the object store did not take the newest document of this address: on that document, which is served all the
+	// same, and on the stored copy that answers in its place. It is the refusal of whatever only the document's rows could answer
+	// ([RemoteDocument.RowsMissing], repositories-and-proxy.md Q-REPO-15560); nil for every other document.
+	NotStored error
+}
+
+// RowsMissing is the answer of a lookup that found nothing in the rows the document's fill writes: the refusal of a document the object
+// store did not take, whose rows nobody wrote, and nil for a stored one, whose missing row says that there is none. A row that was found
+// keeps its answer, so a format asks after its lookup.
+func (d *RemoteDocument) RowsMissing() error {
+	if d == nil {
+		return nil
+	}
+	return d.NotStored
 }
 
 // Currency says how current a document is after EnsureCurrent (Q-NPM-13).

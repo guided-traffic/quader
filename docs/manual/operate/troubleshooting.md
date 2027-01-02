@@ -33,20 +33,20 @@ client that shows the server's message shows the ID.
 
 | Status | Means in Quader | Do |
 |---|---|---|
-| `400` | The request cannot be read, or a package file is refused by its format | Read the message; correct the request or build the package again |
+| `400` | The request cannot be read, or the format refuses a package file | Read the message; correct the request or rebuild the package |
 | `401` | No credential where one is needed, a token that is malformed, unknown, expired or revoked (`invalid_token` does not say which), a disabled owner, or an ended session | Set the token, [create a new one](../use/access-tokens.md#create-a-token), or sign in again ([When your session ends](../get-started/sign-in-and-find-your-way.md#when-your-session-ends)) |
 | `403` | The credential lacks the permission, or a rule refuses: package owners, the shadowing check, a read-only endpoint, a download gate | Read the code; ask for the permission; on `shadowing_withheld` an Owner or administrator makes the change |
-| `404` | The resource does not exist **or is hidden from you** | Check the address with project key, repository key and name; ask the project's Owner |
+| `404` | It does not exist **or is hidden from you** | Check project key, repository key and name; ask the project's Owner |
 | `405` | A write to a remote repository, or to a virtual one without a deployment target | Publish to a local repository |
 | `409` | A conflict: a version that exists or was deleted, a stale revision, a path that is a folder | Publish a new version, or retry |
-| `412` | The resource changed since you loaded it | Read again and decide |
+| `412` | It changed since you loaded it | Read again and decide |
 | `421` | The host is not one the endpoint answers for | Use the address of **Set up client** |
 | `422` | A value is refused, or the operation does not apply to a repository of this class or format | `errors` names each refused field or parameter; correct it; a retry does not help |
 | `429` | Too many requests, too many rejected credentials from your address, or your unfinished uploads hold too many bytes (`upload_staging_limit`) or are too many | Wait `Retry-After`; fix a wrong token first; finish or cancel uploads |
-| `500` | A fault in Quader. `blob_unreadable`: every stored copy is damaged, which copy and move report per file; a download above `storage.download.hold_back` (64 KiB) is cut first | Out of a remote, download the file, then copy again. Else an administrator finds the copies by the request ID in the log and restores the file |
+| `500` | A fault in Quader. `blob_unreadable`: every stored copy is damaged, which copy and move report per file; a download above `storage.download.hold_back` (64 KiB) is cut first | Out of a remote, download the file, then copy again. Else an administrator finds the copies by the request ID in the log and restores it |
 | `502`, `504` | A remote repository's upstream failed for content that is not cached, or Quader [refused what it sent](#a-remotes-file-is-refused) | Retry later; tell an administrator if it stays |
-| `503` | Temporarily unavailable, always with `Retry-After` | Retry; [below](#requests-answered-503) by code |
-| `507` | Storage is full: a quota, or the object store itself (`quota_exceeded`; `scope` says which, `connection` and `storeCode` name a full store). Nothing was stored | Retry after an administrator has freed space or raised the limit |
+| `503` | Temporarily unavailable, with `Retry-After` | Retry; [below](#requests-answered-503) by code |
+| `507` | Storage is full: a quota, or the object store itself (`quota_exceeded`; `scope` says which, `connection` and `storeCode` name a full store). Nothing was stored. From a remote: the list naming the file was not stored | Retry once an administrator freed space or raised the limit |
 
 ## Requests answered 503
 

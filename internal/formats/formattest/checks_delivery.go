@@ -97,6 +97,12 @@ type DeliveryFixture struct {
 	// in NoHeld instead.
 	Held   *HeldFixture
 	NoHeld string
+	// Bind prepares check 43's Host in place of Seed, for a format whose seed also binds what its handlers need (a data port's Host, a
+	// job's builder): it writes no row of a document and stores no file. nil prepares nothing.
+	Bind func(h *Host) error
+	// NeverStored lists, by escaped request path, what check 43 finds answered in other words than the object store's while nothing of a
+	// document could be stored, each with the documented gap by its H-<n>: an entry whose path is answered as the check wants fails.
+	NeverStored map[string]string
 }
 
 // HeldFixture is the held case of check 24.

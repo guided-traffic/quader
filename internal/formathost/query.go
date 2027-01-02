@@ -147,7 +147,7 @@ func (r *remote) discovery(ctx context.Context, rq *formats.Request, d formats.D
 	if e, ok := errs.As(err); ok && e.Code == errs.CodePopulateNotPermitted {
 		return nil, proxy.ErrOffline
 	}
-	doc, err := r.document(rq, stored, err)
+	doc, err := r.document(ctx, rq, stored, err)
 	if err != nil {
 		return nil, err
 	}

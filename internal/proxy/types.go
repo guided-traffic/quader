@@ -308,6 +308,10 @@ type Document struct {
 	Status CacheStatus
 	// OfAnotherAddress says that the document was asked at another address than the repository has (Q-REPO-206370).
 	OfAnotherAddress bool
+	// NotStored is set where the object store did not take the newest document of this address (Q-REPO-15560): on that document, which is
+	// served all the same, and on the stored copy that answers in its place. It is the refusal of what only the rows of that document could
+	// answer ([unnamedUnstored]); nil for every other document.
+	NotStored error
 }
 
 // unasked says that the document answers because the address the repository has now could not be asked: it is of another one, and names

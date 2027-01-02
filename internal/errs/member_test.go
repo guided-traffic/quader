@@ -74,3 +74,21 @@ func TestR_EP_018_AMembersAnswerIsWordedAsTheAddressedRepositorys(t *testing.T) 
 		}
 	}
 }
+
+// TestR_REPO_019_AMemberThatCouldNotStoreIsAFailureOfTheWalk: the refusal of what a document the object store did not take names is a
+// member's failure, whatever its code, also below a wrapper; the same codes without the mark (a project's quota) end the walk. Unit,
+// microseconds.
+func TestR_REPO_019_AMemberThatCouldNotStoreIsAFailureOfTheWalk(t *testing.T) {
+	for _, c := range []struct {
+		kind Kind
+		code string
+	}{{InsufficientStorage, CodeQuotaExceeded}, {Unavailable, CodeObjectStoreUnavail}} {
+		marked := E(c.kind, c.code, "x", WithMemberFailure())
+		if !IsMemberFailure(marked) || !IsMemberFailure(fmt.Errorf("gate: %w", marked)) || IsMemberMiss(marked) {
+			t.Errorf("%s with the mark: failure %v, miss %v", c.code, IsMemberFailure(marked), IsMemberMiss(marked))
+		}
+		if IsMemberFailure(E(c.kind, c.code, "x")) {
+			t.Errorf("%s without the mark is a member's failure", c.code)
+		}
+	}
+}

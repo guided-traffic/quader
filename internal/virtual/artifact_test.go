@@ -266,6 +266,44 @@ func TestR_REPO_019_NotFoundAndFailure(t *testing.T) {
 	})
 }
 
+// TestR_REPO_019_AMemberThatCouldNotStoreIsAFailureOfTheWalk (Q-REPO-15560): a remote member that refuses an item because the object store
+// did not take the document that names it is treated as one whose upstream fails: another member's stored item is served, the next member
+// is asked, the refusal is the answer when nobody serves, and a document is merged without the member, as a partial one. Unit,
+// milliseconds, a few bytes.
+func TestR_REPO_019_AMemberThatCouldNotStoreIsAFailureOfTheWalk(t *testing.T) {
+	unstored := errs.E(errs.InsufficientStorage, errs.CodeQuotaExceeded, "not stored", errs.WithMemberFailure())
+	three := func(o *worldOpts) { o.members = []repository.Repository{local, remote, remote2} }
+	for name, c := range map[string]struct {
+		put  func(*world)
+		want string
+	}{
+		"a stored item of a later member": {func(w *world) { vt.Put(w.arts.CachedItems, "npm-remote2", tgz, "stored") }, "stored"},
+		"a later member's upstream":       {func(w *world) { vt.Put(w.arts.UpstreamItems, "npm-remote2", tgz, "second") }, "second"},
+		"nobody":                          {func(*world) {}, ""},
+	} {
+		w := newWorld(t, three)
+		w.arts.FetchErr["npm-remote"] = unstored
+		c.put(w)
+		rec, err := w.artifact(alice, "left-pad", "1.0.0")
+		if c.want == "" {
+			if !errors.Is(err, unstored) {
+				t.Errorf("%s: %v, want the member's refusal", name, err)
+			}
+			continue
+		}
+		if err != nil || rec.Body.String() != c.want {
+			t.Errorf("%s: %q %v, want %q", name, rec.Body.String(), err, c.want)
+		}
+	}
+	w := newWorld(t)
+	w.rows.Publish(idLocal, "lodash", "1.0.0")
+	w.remote.MetadataErr["npm-remote"] = unstored
+	m, err := w.metadata(alice, "lodash")
+	if v := versionsOf(t, m, err); len(v) != 1 || !m.Partial || entries(w) != 0 {
+		t.Errorf("merged %v, partial %v, %d cached", v, m.Partial, entries(w))
+	}
+}
+
 // TestR_REPO_019_AFailedCheckOfAStoredItemLetsTheWalkGoOn (Q-REPO-24640): a remote member that holds the item and whose check of it
 // fails (a 502 or 504 of its gate) is treated as one whose fetch fails. The next member serves, from its cache or its upstream; the first
 // failure is the answer when none does; and the member is asked once, so its check and its security event run once. An answer the walk

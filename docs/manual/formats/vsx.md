@@ -52,7 +52,7 @@ npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://quader.exampl
 | Case | Answer |
 |---|---|
 | the same file again | accepted |
-| another file of a version published or in the trash can | `409 vsx_version_exists`; `--skip-duplicate` skips the first |
+| another file of a published or trashed version | `409 vsx_version_exists`; `--skip-duplicate` skips the first |
 | no `.vsix`, or manifests that name different extensions or can be overwritten when unpacked | `400 vsx_invalid_package` |
 | over 256 MiB, or `package.json` over 4 MiB | `413 payload_too_large` |
 
@@ -65,7 +65,7 @@ npx ovsx@1.5.0 publish acme.hello-1.0.0.vsix --registryUrl https://quader.exampl
 ## One gallery: a virtual repository
 
 An editor reads one gallery URL. A virtual repository over your local one and a remote of Open VSX shows it your extensions beside the
-public ones, and takes your pipeline's publish. Give your editors its address: **Set up client** of the virtual repository.
+public ones, and takes your pipeline's publish. Its **Set up client** gives editors the address.
 
 | What | Where it comes from |
 |---|---|
@@ -78,17 +78,16 @@ public ones, and takes your pipeline's publish. Give your editors its address: *
 - The first publish of an ID that a remote member serves needs **manage**.
 - An editor without a token reads it only when every member is **Public**.
 - The page of a version names the **Member** it comes from, if you may read that one.
-- A remote that does not answer is left out; what only it may hold answers `502`.
+- A silent remote is left out; what only it may hold answers `502`.
 
 ## Who reads the readme
 
 The readme is the repository's wiki ([Visibility](../administer/repositories.md#visibility)). A reader without it installs the extension
-and sees no readme; the `.vsix` still holds its own.
+without a readme; the `.vsix` holds its own.
 
 ## Search and mirror
 
-The tab **Upstream** searches Open VSX: a word of an extension's ID, name or description. A lookup by ID lists the versions with their
-sizes.
+The tab **Upstream** searches Open VSX: a word of an extension's ID, name or description. A lookup by ID lists the versions and sizes.
 
 In mode **Mirror** a pass fetches, per extension:
 
@@ -190,7 +189,7 @@ The version's **Details** offer both blocks with **manage**. An editor sees:
 | an extension pack with a blocked member | the pack installs without it |
 | an installed extension that is blocked later | VSCodium and code-server with `controlUrl` remove it |
 
-Editors read the blocked extensions and publishers from `<repository URL>/vscode/control` and keep the list five minutes. A local
+Editors read the blocks from `<repository URL>/vscode/control` and keep the list five minutes. A local
 repository's names extensions whose every version is reported as malicious.
 
 ## Minimum release age
@@ -241,9 +240,10 @@ A remote also serves a stored file when Open VSX drops the version or is unreach
 | `unauthenticated`, `invalid_token` | no valid token |
 | `vsx_invalid_name`, `vsx_invalid_version`, `vsx_invalid_platform` | the path names none Open VSX accepts |
 | `not_allowed_in_repository` | the delivery rules block the extension or the version |
-| `malformed_request` | a parameter Open VSX refuses, or a query without an extension |
+| `malformed_request` | a parameter Open VSX refuses, or a query naming no extension |
 | `upstream_integrity_mismatch`, `upstream_package_mismatch`, `vsx_upstream_signature_invalid`, `vsx_upstream_key_untrusted` | the upstream's file failed a check above |
 | `foreign_host_denied` | a redirect led elsewhere; add the host as a further host if it is the registry's |
+| `quota_exceeded`, `object_store_unavailable` | the full or unreachable object store did not take the versions; tell an administrator |
 | `upstream_error` | Open VSX answered with an error, not at all, or beyond a bound |
 | `shadows_remote_package` | a remote member of a virtual serves this ID |
 | `vulnerability_blocked` | a malicious-extension report names the version |

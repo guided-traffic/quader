@@ -250,6 +250,9 @@ type Engine struct {
 	// noHeads are the upstreams that take no HEAD for the question of a name (question.go).
 	noHeads noHeads
 
+	// added are the documents whose addresses this replica recorded although the object store did not take them (unstored.go).
+	added addedMaps
+
 	// uses is the buffer of the metadata entries' use (uses.go, R-REPO-046).
 	uses *uses
 }
@@ -689,7 +692,8 @@ func documentRequest(rq Request, docPath, variant string) Request {
 // package's or the repository's one) is filled first, under its own period, negative cache and flight, and the map read again. It
 // returns the 404 to answer when the map still holds none, a failure of the document's read as the answer, and nil when the fetch goes
 // on; [fetcher.buildRequest] then reads the row. A stored document of another address that answers for one that could not be read is such
-// a failure (Q-REPO-206370). A fresh document costs no upstream request, so a path the document does not name is answered without one.
+// a failure (Q-REPO-206370), and so is one the object store did not take, whose addresses are recorded where they can be
+// ([fetcher.addMappings]). A fresh document costs no upstream request, so a path the document does not name is answered without one.
 func (e *Engine) documentFirst(ctx context.Context, rq Request) error {
 	doc, pkg, named := namingDocument(rq)
 	if !named {
@@ -709,6 +713,9 @@ func (e *Engine) documentFirst(ctx context.Context, rq Request) error {
 	}
 	if mapped, err := e.upstreamURL(ctx, rq.Remote, rq.Path); err != nil || mapped != "" {
 		return err
+	}
+	if read != nil && read.NotStored != nil {
+		return withStatus(read.NotStored, CacheStatus{}) // it may name the file, and nothing of it is written (Q-REPO-15560)
 	}
 	if read != nil && read.unasked() {
 		return withStatus(errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "The document that names where the file lies could not be read from the upstream address "+

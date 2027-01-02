@@ -52,7 +52,8 @@ func IsHeldBack(err error) bool {
 
 // IsMemberFailure reports whether a member's answer is a failure the walk names, "this member could not be asked": its upstream could
 // not be used (502 and 504, every code of R-REPO-029), is assumed offline, asked for a pause or rate limits Quader, every fetch slot stayed busy, its pace has no turn, its
-// stored object is lost (content_unavailable or blob_unreadable, Q-REPO-205), or a dependency answers 503 unavailable. The walk goes on, and the first
+// stored object is lost (content_unavailable or blob_unreadable, Q-REPO-205), a dependency answers 503 unavailable, or the object store
+// did not take the document that names the item ([WithMemberFailure], Q-REPO-15560). The walk goes on, and the first
 // such failure is the answer when no member serves the item (R-REPO-019 step 7). Any other 503 ends the walk: a gate's pending answer
 // (the member holds the item and decides, R-MAL-018, signatures.md R-SIG-065) and a 503 of the replica's own database, which is no
 // statement about the member.
@@ -60,6 +61,9 @@ func IsMemberFailure(err error) bool {
 	e, ok := As(err)
 	if !ok {
 		return false
+	}
+	if e.memberFailure {
+		return true
 	}
 	switch e.Kind {
 	case UpstreamFailed, UpstreamTimeout:

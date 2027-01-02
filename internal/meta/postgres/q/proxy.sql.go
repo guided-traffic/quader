@@ -1115,6 +1115,34 @@ func (q *Queries) ProxyStoredIndex(ctx context.Context, arg ProxyStoredIndexPara
 	return path, err
 }
 
+const proxyUrlMapAdd = `-- name: ProxyUrlMapAdd :exec
+INSERT INTO remote_url_map (repo_id, path, upstream_url, remote_url)
+SELECT $1::bigint, unnest($2::text[]), unnest($3::text[]), $4::text
+ON CONFLICT (repo_id, path) DO UPDATE
+   SET upstream_url = EXCLUDED.upstream_url, remote_url = EXCLUDED.remote_url, recorded_at = now()
+ WHERE remote_url_map.remote_url IS DISTINCT FROM EXCLUDED.remote_url
+   AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = EXCLUDED.repo_id AND r.config -> 'remote' ->> 'url' = EXCLUDED.remote_url)
+`
+
+type ProxyUrlMapAddParams struct {
+	RepoID       int64
+	Paths        []string
+	UpstreamUrls []string
+	RemoteUrl    string
+}
+
+// The rows of a document the object store did not take (Q-REPO-15560): a path that has a row of the same address keeps it. A
+// row of another address is replaced while remote_url is the one the repository has, so a fetch that outlived a change replaces none.
+func (q *Queries) ProxyUrlMapAdd(ctx context.Context, arg ProxyUrlMapAddParams) error {
+	_, err := q.db.Exec(ctx, proxyUrlMapAdd,
+		arg.RepoID,
+		arg.Paths,
+		arg.UpstreamUrls,
+		arg.RemoteUrl,
+	)
+	return err
+}
+
 const proxyUrlMapDelete = `-- name: ProxyUrlMapDelete :exec
 DELETE FROM remote_url_map
  WHERE repo_id = $1::bigint AND path = ANY ($2::text[] COLLATE "C")

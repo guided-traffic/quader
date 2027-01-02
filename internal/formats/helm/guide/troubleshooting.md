@@ -20,6 +20,8 @@ Quader answers a refusal on Helm's addresses with `{"error": "<detail>"}`. Helm 
 | 502 | `upstream_error` | The upstream answered with an error or with no index, and nothing is cached | Retry later; tell an administrator when it persists |
 | 502 | `upstream_integrity_mismatch` | The upstream sent an archive whose digest is not the one its index names; nothing was kept | Tell an administrator; do not work around it |
 | 502 | `foreign_host_denied` | The upstream's index names an archive on a host that is neither the upstream nor one of the remote's extra hosts | An administrator adds the host to the remote repository if it is trusted |
+| 503 | `object_store_unavailable` | Quader cannot reach its object store; from a remote, the index that names the chart could not be stored | Retry later; tell an administrator when it persists |
 | 504 | `upstream_timeout` | The upstream did not answer in time, and nothing is cached | Retry later |
+| 507 | `quota_exceeded` | Quader's storage is full; from a remote, the index that names the chart could not be stored | Tell an administrator, who makes room |
 
 `helm repo add` that fails with "is not a valid chart repository" read no `index.yaml` at the URL: the URL is the repository's, `{{.RegistryURL}}`, with its slash, not an archive's. `Error: no repository definition for …` names a dependency whose repository was never added.

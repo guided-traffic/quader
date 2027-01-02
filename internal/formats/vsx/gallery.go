@@ -1,6 +1,7 @@
 package vsx
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -380,20 +381,29 @@ func readableExtensions(ctx context.Context, rq *formats.Request, es []extension
 
 // readExtension reads an extension's document and every page of its versions through the engine, so that its rows are those of the
 // upstream's documents within their metadata period; a fresh document asks the upstream nothing. found is false where the upstream has no
-// such extension. A local's rows are its own, so there is nothing to read first: they say whether it holds the extension.
-func readExtension(ctx context.Context, rq *formats.Request, e extension) (bool, error) {
+// such extension. A local's rows are its own, so there is nothing to read first: they say whether it holds the extension. missing is the
+// answer where the rows name no version: the refusal of the first of these documents the object store did not take, nil for none.
+func readExtension(ctx context.Context, rq *formats.Request, e extension) (found bool, missing, err error) {
 	if rq.RepoRef().Class == formats.Local {
-		return true, nil
+		return true, nil, nil
 	}
-	_, found, err := document(ctx, rq.Host, rq, e.document())
+	read := func(p string) ([]byte, bool, error) {
+		doc, err := rq.Host.Remote().Metadata(ctx, rq, formats.Path{Path: p}, "")
+		if err != nil {
+			return nil, false, err
+		}
+		missing = cmp.Or(missing, doc.RowsMissing())
+		return bytesOf(ctx, doc)
+	}
+	_, found, err = read(e.document())
 	if errs.KindOf(err) == errs.NotFound {
-		return false, nil
+		return false, nil, nil
 	}
 	if err != nil || !found {
-		return false, err
+		return false, nil, err
 	}
-	err = eachPage(e, func(p string) ([]byte, bool, error) { return document(ctx, rq.Host, rq, p) }, func(upstreamObject) bool { return false })
-	return err == nil, err
+	err = eachPage(e, read, func(upstreamObject) bool { return false })
+	return err == nil, missing, err
 }
 
 // atOnce runs fn for 0..n-1, at most ensureAtOnce at a time, and returns each one's error; a panic of one is contained, logged and its

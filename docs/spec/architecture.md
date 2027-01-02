@@ -4138,7 +4138,10 @@ Supporting types of the blocks, named here so that the contract has no type the 
 `URLMapping` (path and upstream URL) and `RemoteDocument` (a stored or fetched upstream document with its digest, size, media type, times and
 `CacheStatus`, read whole by `Bytes`, as a stream by `Open`, [formats/conda.md](formats/conda.md) R-CONDA-013, or a range of it by `OpenRange`,
 [formats/rubygems.md](formats/rubygems.md) R-GEMS-016, [ADR-763](../decisions.md#adr-763--a-stored-remote-document-is-read-by-a-range)) are what a remote adapter
-reads and hands over; `Currency` says how current a document is after
+reads and hands over. `RemoteDocument.NotStored` marks a document the object store did not take; a format whose lookup in the rows of a
+document found nothing answers its `RowsMissing()`, and `GateOverUnstored` with `NoteUnstored` holds a gate to the same rule
+([Q-REPO-15560](repositories-and-proxy.md#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded)).
+`Currency` says how current a document is after
 `EnsureCurrent` (Q-NPM-13); `RemovedItem` is an item a removal took away, with its version and the SHA-256 of its content (Q-NUGET-39); `ItemsEvent` is what the removal hook and the restore hook learn; `ShadowPair` names a
 virtual repository and the remote member that serves a package (R-REPO-048); `RemoteBase` gives a `RemoteAdapter` the
 defaults of `ExpectsType`, `BeforeArtifact` and `UpstreamQuery` to embed; `RemoteContext` carries the repository, the upstream URL, the
@@ -5329,10 +5332,18 @@ built in [checks_nameanswers.go](../../internal/formats/formattest/checks_namean
     `NameQuery.StoredOnly` has nothing queued (ADR-954); a format with a `NameIndexer` queues nothing and gives no such remote. Skipped by a
     format without the interface. In process, one question each, milliseconds.
 
+Check 43 is specified with the document the object store did not take ([Q-REPO-15560](repositories-and-proxy.md#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded),
+built in [checks_neverstored.go](../../internal/formats/formattest/checks_neverstored.go)):
+
+43. Never stored, for a format with the class remote: over the `Delivery` fixture's upstream on a remote that stores nothing and hands every
+    document over as one the object store did not take, each document and list answers `200` with the versions a stored one gives, or the
+    refusal `507`, and each file is the upstream's or that refusal. An answer that is another one stands in the fixture (`NeverStored`) with
+    the `H-<n>` of its gap. In process, the fixture's bytes, milliseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
-checks 1, 3, 7, 12, 13 and 30 on a format that has routes, checks 4, 22, 23, 24 and 28 on one with a remote adapter, check 5 with a
+checks 1, 3, 7, 12, 13 and 30 on a format that has routes, checks 4, 22, 23, 24, 28 and 43 on one with a remote adapter, check 5 with a
 virtual adapter that merges a path of the format's (its `Strategy` answers `Merge` for a route's example or a `Paths` case: Ollama's
 answers `FirstMatch` for every path), check 6 with an `Upload` route, check 8 with clients, setup templates or a guide, check 9 with
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a

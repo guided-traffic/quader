@@ -287,6 +287,16 @@ ON CONFLICT (repo_id, path) DO UPDATE
    SET upstream_url = EXCLUDED.upstream_url, remote_url = EXCLUDED.remote_url, recorded_at = now()
  WHERE (remote_url_map.upstream_url, remote_url_map.remote_url) IS DISTINCT FROM (EXCLUDED.upstream_url, EXCLUDED.remote_url);
 
+-- name: ProxyUrlMapAdd :exec
+-- The rows of a document the object store did not take (Q-REPO-15560): a path that has a row of the same address keeps it. A
+-- row of another address is replaced while remote_url is the one the repository has, so a fetch that outlived a change replaces none.
+INSERT INTO remote_url_map (repo_id, path, upstream_url, remote_url)
+SELECT sqlc.arg(repo_id)::bigint, unnest(sqlc.arg(paths)::text[]), unnest(sqlc.arg(upstream_urls)::text[]), sqlc.arg(remote_url)::text
+ON CONFLICT (repo_id, path) DO UPDATE
+   SET upstream_url = EXCLUDED.upstream_url, remote_url = EXCLUDED.remote_url, recorded_at = now()
+ WHERE remote_url_map.remote_url IS DISTINCT FROM EXCLUDED.remote_url
+   AND EXISTS (SELECT 1 FROM repositories r WHERE r.id = EXCLUDED.repo_id AND r.config -> 'remote' ->> 'url' = EXCLUDED.remote_url);
+
 -- name: ProxyUrlMapDelete :exec
 -- A document that names the default URLs again: the recorded exceptions are dropped, one statement for a batch.
 DELETE FROM remote_url_map

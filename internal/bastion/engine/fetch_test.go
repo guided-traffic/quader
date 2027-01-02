@@ -303,6 +303,9 @@ func TestR_BAS_021_ErrorsOfTheMainInstallationAnswer502And504ButAMarkedAnswerIsP
 		{"a marked 500", func(mainclient.Forward) (*mainclient.Response, error) {
 			return resp(500, marking(iface.ClassPass, "", "", iface.Subject{Kind: iface.SubjectAnonymous}), nil, `{"code":"internal"}`), nil
 		}, 500, "internal"},
+		{"a marked 507", func(mainclient.Forward) (*mainclient.Response, error) {
+			return resp(507, marking(iface.ClassPass, "", "", iface.Subject{Kind: iface.SubjectAnonymous}), http.Header{"Cache-Control": {"no-store"}}, `{"code":"quota_exceeded"}`), nil
+		}, 507, "quota_exceeded"},
 		{"an unmarked 404", func(mainclient.Forward) (*mainclient.Response, error) { return respUnmarked(404, nil, "nope"), nil }, 404, ""},
 	}
 	for _, c := range cases {

@@ -669,6 +669,8 @@ freshness without a body or makes the engine fetch ([Q-OCI-81](../spec/formats/o
 - [H-5218](#h-5218--a-file-that-asked-the-old-upstream-is-stored-after-the-upstreams-address-changed): a file that asked the old
   upstream is stored after the address changed.
 - [H-5305](#h-5305--a-document-served-unstored-is-held-in-memory): a document served unstored is held in memory.
+- [H-5309](#h-5309--what-a-format-answers-from-a-document-that-was-never-stored): what a format answers from a document that was never
+  stored.
 
 ### H-610 · A hostile upstream can direct the credential to every `sendCredentials` host
 
@@ -937,3 +939,23 @@ fetch; each request that reads it is charged its size as for a stored document
 ([Q-ARCH-1566](../spec/architecture.md#q-arch-1566--what-a-remotes-fetch-reads-counts-against-the-replicas-memory)), so the memory guard
 bounds the sum. Live while the object store is unavailable, for documents the upstream serves new or changed, and while it is full, for
 documents of which none is stored or the stored one is too old to serve; a stored document is never read this way.
+
+### H-5309 · What a format answers from a document that was never stored
+
+Component: the formats that read a document's rows after the gate. Subject: who reads the answer. While the object store takes nothing,
+what only the rows of an unstored document could say is refused as not stored ([Q-REPO-15560](../spec/repositories-and-proxy.md#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded)).
+These answers name another cause, and nothing is served by them. Live while the object store is unavailable or full, for a document of
+which none is stored; they end once it is stored. Hugging Face's, given twice for the same bytes, is repeated for up to five minutes
+([R-CUR-034](../spec/remote-curation.md#r-cur-034--a-failure-says-whose-it-is-and-whether-another-attempt-can-change-it)).
+
+| Format | What is asked | Answer |
+|---|---|---|
+| Cargo | a `.crate` of an upstream whose `dl` template holds `{sha256-checksum}` (crates.io's does not) | `404` |
+| Conan | a file of a revision whose manifest is not stored | `503 unavailable`: the manifest is gone |
+| Debian | a package file of a remote with `checksumPolicy: require` whose index is not stored | `502 upstream_digest_missing`: no digest is announced |
+| Hugging Face | a file of a commit whose listing is not stored, once the replica no longer holds the listing it read | `502 upstream_failed`: the listing is no longer at hand |
+| VS Code extensions | a `.vsix` whose version list is not stored | `503 unavailable`: the list is read again |
+| VS Code extensions, virtual | an extension only such a remote member may hold | `502 upstream_failed`: a member could not be read |
+
+Kit check 43 holds the documents, lists and files of every remote format's fixture to the refusal; Conan's and the `.vsix` of VS Code
+extensions stand in their fixtures with this number.

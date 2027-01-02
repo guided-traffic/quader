@@ -14,6 +14,9 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
+// manifestGap is what a remote answers for a file whose revision's manifest could not be stored (kit check 43).
+const manifestGap = "503 unavailable: the fill check reads the manifest the object store did not take (remote-repositories.md H-5309)"
+
 // The kit's upstream of the class remote (R-CONAN-017 to R-CONAN-019): a Conan remote in ConanCenter's form that holds one package with the
 // version the delivery checks keep and the one they refuse, a recipe revision of a few hundred bytes each and one binary.
 
@@ -150,6 +153,9 @@ func remoteConformance(fx *formattest.Fixture) {
 		Held: &formattest.HeldFixture{
 			Dropped: droppedRemote, Hold: holdRefused, Lists: []string{search},
 			Gone: kitReference(kitRefused) + "/latest",
+		},
+		NeverStored: map[string]string{
+			refused.Path("conanfile.py"): manifestGap, recipe.Path("conanfile.py"): manifestGap,
 		},
 	}
 	remote := &formattest.ContentRemote{URL: kitUpstream, Upstream: func() *formattest.MemRemote { return kitRemote(kitKept, kitRefused) }}

@@ -70,7 +70,7 @@ func (r *remote) Metadata(ctx context.Context, rq *formats.Request, p formats.Pa
 		return nil, err
 	}
 	d, err := r.e.Metadata(ctx, preq)
-	return r.document(rq, d, err)
+	return r.document(ctx, rq, d, err)
 }
 
 // MetadataSince implements [formats.RemoteFetcher]: Metadata by the engine's restore bound (Q-NPM-13). The discovery of a pass takes the
@@ -90,7 +90,7 @@ func (r *remote) since(ctx context.Context, rq *formats.Request, p formats.Path,
 		return nil, nil, err
 	}
 	d, _, err := r.e.EnsureCurrent(ctx, preq, since)
-	doc, err := r.document(rq, d, err)
+	doc, err := r.document(ctx, rq, d, err)
 	return doc, d, err
 }
 
@@ -268,17 +268,24 @@ func (r *remote) gate(ctx context.Context, rq *formats.Request, p formats.Path) 
 }
 
 // gateWith is gate for a caller that holds the rows the lookup of the cached artifact read (have): an adapter that decides on
-// them ([formats.FactsGate]) asks for nothing, and returns the facts the serve check of the artifact is to use.
+// them ([formats.FactsGate]) asks for nothing, and returns the facts the serve check of the artifact is to use. Its 404 after a document
+// the object store did not take is that document's refusal (Q-REPO-15560).
 func (r *remote) gateWith(ctx context.Context, rq *formats.Request, p formats.Path, have formats.ServeFacts) (formats.Digests, formats.ServeFacts, error) {
 	f, ok := r.h.o.Formats(rq.Repo.Format)
 	if !ok || f.Remote() == nil {
 		return formats.Digests{}, have, nil
 	}
-	if g := formats.RemoteCapabilities(formats.ID(rq.Repo.Format)).Gate; g != nil {
-		return g.BeforeArtifactWith(ctx, r.h, rq, p, have)
-	}
-	d, err := f.Remote().BeforeArtifact(ctx, r.h, rq, p)
-	return d, have, err
+	var d formats.Digests
+	facts := have
+	err := formats.GateOverUnstored(ctx, func(ctx context.Context) (err error) {
+		if g := formats.RemoteCapabilities(formats.ID(rq.Repo.Format)).Gate; g != nil {
+			d, facts, err = g.BeforeArtifactWith(ctx, r.h, rq, p, have)
+			return err
+		}
+		d, err = f.Remote().BeforeArtifact(ctx, r.h, rq, p)
+		return err
+	})
+	return d, facts, err
 }
 
 // Gate implements [formats.RemoteFetcher]: the format's BeforeArtifact for a request addressed to
@@ -355,7 +362,7 @@ func (r *remote) EnsureCurrent(ctx context.Context, rq *formats.Request, p forma
 		return nil, 0, err
 	}
 	d, cur, err := r.e.EnsureCurrent(ctx, preq, restored)
-	doc, err := r.document(rq, d, err)
+	doc, err := r.document(ctx, rq, d, err)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -551,8 +558,8 @@ func formatSettings(config []byte, id formats.ID) json.RawMessage {
 	return doc[string(id)]
 }
 
-// document converts the engine's document to the format's.
-func (r *remote) document(rq *formats.Request, d *proxy.Document, err error) (*formats.RemoteDocument, error) {
+// document converts the engine's document to the format's, and notes one without rows for the gate that reads it ([formats.NoteUnstored]).
+func (r *remote) document(ctx context.Context, rq *formats.Request, d *proxy.Document, err error) (*formats.RemoteDocument, error) {
 	if err != nil {
 		noteRemote(rq, err)
 		return nil, err
@@ -570,7 +577,7 @@ func (r *remote) document(rq *formats.Request, d *proxy.Document, err error) (*f
 	}
 	out := &formats.RemoteDocument{
 		Digest: d.Digest, Size: d.Size, MediaType: d.MediaType, FetchedAt: d.FetchedAt, ValidatedAt: d.ValidatedAt, ExpiresAt: d.ExpiresAt,
-		GoneAt: d.GoneAt, AskedAt: d.AskedAt, OfAnotherAddress: d.OfAnotherAddress, Stale: d.Stale,
+		GoneAt: d.GoneAt, AskedAt: d.AskedAt, OfAnotherAddress: d.OfAnotherAddress, Stale: d.Stale, NotStored: d.NotStored,
 		Status: formats.CacheStatus{
 			Hit: d.Status.Hit, Stale: d.Status.Stale, Stored: d.Status.Stored, Negative: d.Status.Negative,
 			Collapsed: d.Status.Collapsed, TTL: d.Status.TTL, Detail: d.Status.Detail, Header: d.Status.Header(),
@@ -586,6 +593,7 @@ func (r *remote) document(rq *formats.Request, d *proxy.Document, err error) (*f
 		}
 	}
 	out.Open, out.OpenRange = d.Open, d.OpenRange
+	formats.NoteUnstored(ctx, out)
 	return out, nil
 }
 

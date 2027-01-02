@@ -354,6 +354,8 @@ func (r *recorder) ofType(name string) []audit.Event {
 type chaosStore struct {
 	object.Store
 	down atomic.Bool
+	// full: the store reads and refuses every write, as one that is full or over its quota.
+	full atomic.Bool
 	// parts counts the parts sent to multipart uploads.
 	parts atomic.Int64
 }
@@ -363,16 +365,27 @@ func (c *chaosStore) UploadPart(ctx context.Context, key, id string, number int,
 	return c.Store.UploadPart(ctx, key, id, number, body, size, sum)
 }
 
-func (c *chaosStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum object.Checksum, md object.Metadata) error {
-	if c.down.Load() {
+// refusal is the store's answer to a write, nil for one it takes.
+func (c *chaosStore) refusal() error {
+	switch {
+	case c.down.Load():
 		return object.ErrCircuitOpen
+	case c.full.Load():
+		return &object.StoreError{Kind: object.KindFull, Connection: "main", Code: "XMinioStorageFull", Status: http.StatusInsufficientStorage}
+	}
+	return nil
+}
+
+func (c *chaosStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum object.Checksum, md object.Metadata) error {
+	if err := c.refusal(); err != nil {
+		return err
 	}
 	return c.Store.Put(ctx, key, body, size, sum, md)
 }
 
 func (c *chaosStore) CreateMultipart(ctx context.Context, key, algorithm string, md object.Metadata) (string, error) {
-	if c.down.Load() {
-		return "", object.ErrCircuitOpen
+	if err := c.refusal(); err != nil {
+		return "", err
 	}
 	return c.Store.CreateMultipart(ctx, key, algorithm, md)
 }

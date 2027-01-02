@@ -73,7 +73,7 @@ func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w 
 	if !plan.Admitted {
 		return plan.Unknown(errs.E(errs.NotFound, errs.CodeNotFound, "The repository serves no index."))
 	}
-	ms, err := virtualMembers(ctx, rq, plan, true)
+	ms, err := virtualMembers(ctx, rq, st, plan, true)
 	if err != nil {
 		return err
 	}
@@ -85,7 +85,7 @@ func (f *Format) handleVirtualIndex(ctx context.Context, rq *formats.Request, w 
 // With fresh, a remote member the caller may fill is brought up to date first, as its own index is (R-HELM-013); without, its part is the
 // rows of its last fill. A member's fetch of its index decides the populate check anywhere in the member, as the plan decided MayFill
 // for the index (formats.Request.WithRepositoryFill, Q-HELM-43); an archive's stays decided on its chart.
-func virtualMembers(ctx context.Context, rq *formats.Request, plan *formats.VirtualPlan, fresh bool) ([]*vmember, error) {
+func virtualMembers(ctx context.Context, rq *formats.Request, st Store, plan *formats.VirtualPlan, fresh bool) ([]*vmember, error) {
 	rq = rq.WithRepositoryFill()
 	pms := slices.Clone(plan.Members)
 	slices.SortStableFunc(pms, func(a, b formats.PlannedMember) int {
@@ -105,7 +105,7 @@ func virtualMembers(ctx context.Context, rq *formats.Request, plan *formats.Virt
 			m.set = formats.Delivery(mrq)
 			m.listing = pm.MayFill
 			if pm.MayFill && fresh {
-				if err := m.refresh(ctx); err != nil {
+				if err := m.refresh(ctx, st); err != nil {
 					return nil, err
 				}
 			}
@@ -116,10 +116,13 @@ func virtualMembers(ctx context.Context, rq *formats.Request, plan *formats.Virt
 }
 
 // refresh brings a remote member's index up to date through the engine (fresh 600 s, its fill writing the rows that changed). An upstream
-// without an index leaves the member's part what it stored. A member that cannot be asked is a failure, which leaves it out with what it
-// stored; any other error fails the request.
-func (m *vmember) refresh(ctx context.Context) error {
+// without an index leaves the member's part what it stored. A member that cannot be asked, or whose index the object store never took
+// (neverListed), is a failure, which leaves it out with what it stored; any other error fails the request.
+func (m *vmember) refresh(ctx context.Context, st Store) error {
 	doc, err := m.mrq.Host.Remote().Metadata(ctx, m.mrq, remoteIndexPath(), "")
+	if err == nil {
+		err = neverListed(ctx, st, m.pm.Member.ID, doc)
+	}
 	switch {
 	case err != nil && ctx.Err() == nil && errs.IsMemberFailure(err):
 		m.listing, m.failure = false, err
@@ -485,7 +488,8 @@ func (vi *virtualIndex) readable(ctx context.Context, entries []ventry) ([]ventr
 // the caller passed: from the member whose entry the index takes for the version, so that the archive is the one whose digest the index
 // states. The plan of the chart names the members the caller may read it in, after the claims; the first in the resolution order that
 // lists the version serves it: a local member its item, a remote member through its engine for a caller who may fill it (a HEAD of an
-// archive a probe), else from its cache. A provenance file comes from the same member or not at all.
+// archive a probe), else from its cache. A provenance file comes from the same member or not at all. Where nobody lists the version, the
+// first failure of a member whose index could not be brought up to date is the answer, else 404 (R-REPO-019 step 7).
 func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w http.ResponseWriter, a archive, p string) error {
 	st, err := hostPort(rq.Host)
 	if err != nil {
@@ -503,7 +507,7 @@ func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w h
 	if !plan.Admitted {
 		return plan.Unknown(gone)
 	}
-	ms, err := virtualMembers(ctx, rq, plan, false)
+	ms, err := virtualMembers(ctx, rq, st, plan, false)
 	if err != nil {
 		return err
 	}
@@ -523,7 +527,7 @@ func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w h
 		again := false
 		for _, m := range ms {
 			if m.pm.MayFill && m.failure == nil && pass == 0 {
-				if err := m.refresh(ctx); err != nil {
+				if err := m.refresh(ctx, st); err != nil {
 					return err
 				}
 				again = true
@@ -534,6 +538,11 @@ func (f *Format) handleVirtualFile(ctx context.Context, rq *formats.Request, w h
 		}
 	}
 	rq.Host.Resolver().Resolved(rq, formats.ResolvedNone)
+	for _, m := range ms {
+		if m.failure != nil {
+			return m.failure // the member may have the version (R-REPO-019 step 7)
+		}
+	}
 	return plan.Unknown(gone)
 }
 

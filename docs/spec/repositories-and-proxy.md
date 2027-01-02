@@ -1528,7 +1528,9 @@ For a request to virtual repository V with descriptor d (R-REPO-003) by caller c
    refusal by its rules, or of an item its cache holds and may not have checked for the caller (`403 populate_not_permitted`,
    [Q-GO-5321](formats/go.md#q-go-5321--a-stored-version-the-request-may-not-have-checked-is-403-populate_not_permitted)), is the answer
    instead of `404`, because "not found" would hide the act that changes it (Q-CUR-8); a transient failure is a `502` or `504`, or a `503` with
-   `upstream_assumed_offline`, `upstream_pause`, `upstream_rate_limited`, `fetch_queue_timeout`, `content_unavailable` or `unavailable`. The rule holds in
+   `upstream_assumed_offline`, `upstream_pause`, `upstream_rate_limited`, `fetch_queue_timeout`, `content_unavailable` or `unavailable`, or the
+   `507` or `503` of a member that could not store the document that names the item
+   ([Q-REPO-15560](#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded)). The rule holds in
    tier (b) too, where a member's format can fail its check of a stored item; tier (c) does not ask that member again
    ([Q-REPO-24640](#q-repo-24640--a-member-whose-check-of-a-stored-item-fails-is-passed-over-as-one-whose-fetch-fails)). Every other
    answer of a member, a gate's pending answer and a refusal written later included, ends the walk with that answer
@@ -4038,6 +4040,8 @@ sequenceDiagram
   A request that only the stored file answers (a ranged one, one that continues an earlier fill, one of unknown length) and a background
   fill get the store's own error before their first byte: `503 object_store_unavailable`, or `507 quota_exceeded` without `Retry-After`.
   A quota of Quader's own and the capacity guard (R-STOR-029) are no such refusal: they stay the answer.
+  What only the rows of an unstored document could say, a file it may name or a list built from it, is answered with the same two errors,
+  never `404` and never as an empty list ([Q-REPO-15560](#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded)).
 - **Lost content** ([storage.md](storage.md) R-STOR-027, [ha-and-helm.md](ha-and-helm.md) R-HA-024, Q-REPO-202 to
   Q-REPO-204): an entry whose blob is marked `missing` or `corrupt`, by the read that found its object gone or damaged or by the
   scrub, counts as absent in step 4 and every later step, and is filled again under steps 5 to 10, one flight per cluster
@@ -6094,7 +6098,8 @@ Priority: **MVP** · Covers: quader-only
   addressing follows a discovery document gets that document resolved first (R-NUGET-014, Q-ARCH-268).
 - The map follows the stored document: a fill that kept the stored document, or whose upsert
   lost to a newer one (R-REPO-026), records no mapping, so the map and the document always
-  describe one document (Q-REPO-119, R-NPM-024). A recorded address belongs to the `remote.url` its document was asked at. Under another
+  describe one document (Q-REPO-119, R-NPM-024). A document the object store did not take adds rows for the paths that have none of
+  the repository's address, by the same rules, and changes and drops no row of that address ([Q-REPO-15560](#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded)). A recorded address belongs to the `remote.url` its document was asked at. Under another
   one it counts as not recorded, and a failure to read the document anew is answered as the upstream's failure, not as a file that does
   not exist ([Q-REPO-206370](#q-repo-206370--a-cached-document-carries-the-address-it-was-asked-at)). A discovery document is of the
   `remote.url` it was asked at as well. Under another one it names no address: what is not stored is answered as the upstream's failure
@@ -20019,8 +20024,8 @@ file is known only when it is written: by then the file is fetched and its clien
 | Who gets the store's error | Whoever needs the file stored: a ranged request that waited, a background fill, a copy's fetch. `507` has no `Retry-After` and the download queue does not repeat it |
 | A part of a staged file is refused | The staging ends and the client has the rest; a full store's stage is aborted, since its parts hold room there, an outage's is kept if the body is accepted, and seen to once the client has it (R-STOR-118) |
 | The gates | The same as in an outage: an infected digest is cut or refused, a strict gate answers pending (R-MAL-013, Q-SIG-140) |
-| A refreshed document | On a full store the stored copy answers while it may be served stale. What a format writes in the fill's transaction is written for no unstored document, so the stored copy is the one its rows describe |
-| The files of a document that was never stored | A format that finds them by those rows (npm, Helm, Ansible) lists none, or answers `404` for them, until the document is stored |
+| A refreshed document | On a full store the stored copy answers while it may be served stale. What a format writes in the fill's transaction is written for no unstored document, so the stored copy is the one its rows describe; the addresses it names are recorded |
+| What those rows would say | Refused as not stored ([Q-REPO-15560](#q-repo-15560--what-a-document-the-object-store-did-not-take-names-is-refused-as-not-stored-and-its-addresses-are-recorded)) |
 | What the overview says | Failed, class storage, with the store's error; where the client has the file, the sentence says so (R-OPS-049) |
 | The upstream | Each request asks it while the store is full, bounded by the caller's download limits and the remote's slots |
 
@@ -20078,6 +20083,57 @@ these repositories: `manage` on one member is enough to remove its claim, and a 
 | Terraform | The error lists the names that are told and who can make the change; `confirm_shadowing` does not help and is not named |
 
 **Applied in the spec:** R-REPO-014, R-REPO-048; [terraform-provider.md](terraform-provider.md) R-TFP-007.
+
+### Q-REPO-15560 · What a document the object store did not take names is refused as not stored, and its addresses are recorded
+
+Status: **Decided by the development agent** on 2027-01-02 — selected from the options below; it stands until
+the owner objects. **Built:** `unnamedUnstored` and `addMappings` of [unstored.go](../../internal/proxy/unstored.go), `documentFirst` of
+[engine.go](../../internal/proxy/engine.go), `GateOverUnstored` and `RowsMissing` of [unstored.go](../../internal/formats/unstored.go) and
+[remote.go](../../internal/formats/remote.go), `errs.WithMemberFailure`; held by kit check 43 ([architecture.md](architecture.md)
+R-ARCH-010).
+
+Context: a metadata document the object store does not take is served from its bytes (Q-REPO-15340). A format writes what it knows of the
+document as rows in the transaction that stores it, so of this one there are none.
+
+| Option | For | Against |
+|---|---|---|
+| (A) A lookup that finds no row answers as it does for a stored document | No rule of its own | `404`, an empty list or a failed signature check for a package that exists |
+| (B) Such a lookup is refused with the store's own answer, and the addresses the document names are recorded (chosen) | The answer is true; formats that read the document itself (PyPI, Composer, Pub, Terraform's providers) go on installing | A format that finds files by its rows installs nothing new meanwhile |
+| (C) Every format answers from the document's bytes where the rows are missing | Everything installs | A second way to every fact in each format, used only while a store takes nothing |
+| (D) The rows are written without the document | No second way | Rows that no stored document owns: nothing would end them |
+
+**Choice:** (B). The URL map is no format's row: it belongs to the repository, and its rows outlive their document already when the cleanup
+drops it, so the reason against (D) does not hold for it.
+
+```mermaid
+flowchart LR
+  D["fetched document"] --> S{"object store"}
+  S -->|takes it| R["the document, the format's rows, the URL map"]
+  S -->|"full or unavailable"| U["200 from its bytes; URL map: missing rows added"]
+  U --> L{"a lookup in the format's rows"}
+  L -->|"a row"| A["that row's answer"]
+  L -->|nothing| E["full: 507 quota_exceeded<br/>unavailable: 503 object_store_unavailable, Retry-After 5"]
+```
+
+| Question | Rule |
+|---|---|
+| What is refused | A file or a list that only the rows of a document could give, when the document the request read, or the newer one a stored copy stands in for, was not taken and the lookup found nothing |
+| What keeps its answer | A row that was found and answers anything but `404`: a block, a rule, a signature or malware verdict. The upstream's own `404`, a negative entry, an offline remote's miss, a repository that hides itself. A gate's own `404` after a document that was not taken is the refusal whatever the gate read, a version a stored row marks as withdrawn included |
+| What is remembered | Nothing: the refusal is no negative entry, here or at a Bastion, so the file is there once the document is stored |
+| The URL map | Added to, never changed: a path without a row of the repository's address gets one by the rules of a stored document (its own package, `http` or `https`), and the host is judged when the file is fetched. An address a newer document changes or drops holds until that document is stored. A replica writes the addresses of the same document once a minute. A write that fails is logged and the document is served all the same: a file whose address only that document names is then refused as not stored, any other is asked at the address the format derives |
+| A virtual repository | The refusal is a transient failure of the member (R-REPO-019 step 7): another member serves, the answer is the refusal when none does, a merged document is partial |
+| An image | An image whose tag was served unstored is judged as any image before its scan; no scan follows while nothing is stored |
+
+**Applied in the spec:** R-REPO-019, R-REPO-025, R-REPO-043; [storage.md](storage.md) R-STOR-036; [architecture.md](architecture.md)
+R-ARCH-008, R-ARCH-010; [formats/helm.md](formats/helm.md) R-HELM-013, R-HELM-017; [formats/debian.md](formats/debian.md) R-DEB-020,
+R-DEB-021; [formats/vsx.md](formats/vsx.md) R-VSX-013; [formats/terraform.md](formats/terraform.md) R-TF-017. What is left:
+[H-5309](../security/remote-repositories.md#h-5309--what-a-format-answers-from-a-document-that-was-never-stored). Tests:
+`TestR_REPO_043_AnUnstoredDocumentRecordsItsAddresses`,
+`TestR_REPO_043_AnUnstoredDocumentReplacesTheAddressesOfAnotherUpstreamAddress`, `TestR_REPO_025_AFileOnlyAnUntakenRefreshNamesIsNotAnswered404`
+(`test/integration/proxy`), `TestR_REPO_025_AnUntakenDocumentCarriesTheRefusalOfWhatItsRowsWouldSay`,
+`TestR_REPO_043_TheAddressesOfAnUnstoredDocumentAreWrittenOnceAMinute` (unit, `internal/proxy`),
+`TestR_REPO_025_AGatesNotFoundAfterAnUnstoredDocumentIsTheStoresAnswer` (unit, `internal/formathost`),
+`TestR_REPO_019_AMemberThatCouldNotStoreIsAFailureOfTheWalk` (unit, `internal/virtual`, `internal/errs`), `TestR_REPO_025_KitCheck43`.
 
 ## What this does not cover
 

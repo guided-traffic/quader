@@ -5,13 +5,17 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
@@ -124,13 +128,15 @@ func (f *fetcher) passThrough(ctx context.Context, tee *stream, d blob.Digests, 
 
 // unstoredDocument is a fetched document the object store did not take for cause: who may have it decides [Engine.fetchedDocument],
 // and no entry is updated (R-REPO-025, R-STOR-036). It is answered from memory, since its spool ends with its fetch, and each request that
-// reads it is charged its size, as for a stored one ([Engine.bytesOf], H-5305).
-func (f *fetcher) unstoredDocument(sp *items.Spooled, resp *http.Response, cause error) flightResult {
+// reads it is charged its size, as for a stored one ([Engine.bytesOf], H-5305). Of what prepared names the addresses alone are recorded
+// ([fetcher.addMappings]).
+func (f *fetcher) unstoredDocument(ctx context.Context, sp *items.Spooled, resp *http.Response, prepared Prepared, cause error) flightResult {
 	b := make([]byte, sp.Size)
 	if _, err := io.ReadFull(sp.Reader(), b); err != nil {
 		return flightResult{err: err}
 	}
 	f.logUnstored("a fetched document is served", cause)
+	f.addMappings(ctx, prepared, sp.SHA256)
 	d := &Document{Digest: sp.SHA256, Size: int64(len(b)), Status: CacheStatus{Forwarded: "uri-miss", FwdStatus: resp.StatusCode}}
 	d.Bytes = func(ctx context.Context) ([]byte, error) {
 		if _, err := workmem.Charge(ctx, int64(len(b))); err != nil {
@@ -146,6 +152,99 @@ func (f *fetcher) unstoredDocument(sp *items.Spooled, resp *http.Response, cause
 		return chargedReader(ctx, b, b[off:off+n])
 	}
 	return flightResult{doc: d, status: resp.StatusCode, unstored: cause}
+}
+
+// addMappings records the addresses that a document the object store did not take names (R-REPO-043, Q-REPO-15560), by the rules of a stored
+// document's ([fetcher.mappingRows]), for the paths that have none of the repository's address: a row of that address is another document's,
+// which may be stored, and is neither changed nor dropped; a row of an address the repository has left is replaced. The document is answered whatever becomes of the write; a path whose address only its document
+// names and that is left without a row is refused ([Engine.documentFirst]). An unstored document is fetched for every request, so a replica
+// that recorded the addresses of digest writes them again only after [addedMapPeriod].
+func (f *fetcher) addMappings(ctx context.Context, prepared Prepared, digest [32]byte) {
+	k := addedMap{repo: f.rq.Remote.id, upstream: f.cl.Settings().URL, path: f.rq.Path, digest: digest}
+	if len(prepared.Mappings) == 0 || f.e.added.known(k, f.e.now()) {
+		return
+	}
+	err := f.e.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+		if f.cutOff() {
+			return errOfflineCut // as in the fill's transaction (Q-REPO-606)
+		}
+		qs, err := queries(tx)
+		if err != nil {
+			return err
+		}
+		// For every adapter: the statement reads which address the repository has (R-REPO-011).
+		if err := cluster.LockSettings(ctx, tx, []int64{f.rq.Remote.id}, false, settingsBusy); err != nil {
+			return err
+		}
+		if err := f.holdRepository(ctx, tx, qs); err != nil {
+			return err
+		}
+		for ms := range slices.Chunk(prepared.Mappings, mappingBatch) {
+			put, _ := f.mappingRows(ctx, ms)
+			if len(put) == 0 {
+				continue
+			}
+			if err := qs.ProxyUrlMapAdd(ctx, q.ProxyUrlMapAddParams(f.mapParams(put))); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		f.e.log.Warn("the addresses a document names are not recorded", "repo", f.rq.Remote.Repo.Name, "document", f.rq.Path, "error", err)
+		return
+	}
+	f.e.added.learn(k, f.e.now())
+}
+
+// addedMap is a document of a repository's address whose addresses a replica recorded.
+type addedMap struct {
+	repo           int64
+	upstream, path string
+	digest         [32]byte
+}
+
+// addedMaps is what a replica remembers of the addresses it recorded for unstored documents: when, by document.
+type addedMaps struct {
+	mu sync.Mutex
+	at map[addedMap]time.Time
+}
+
+// addedMapPeriod is how long a replica takes the addresses of an unstored document as recorded, and maxAddedMaps how many documents it
+// remembers; above it all go.
+const (
+	addedMapPeriod = time.Minute
+	maxAddedMaps   = 1024
+)
+
+func (a *addedMaps) known(k addedMap, now time.Time) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	at, ok := a.at[k]
+	return ok && now.Sub(at) < addedMapPeriod
+}
+
+func (a *addedMaps) learn(k addedMap, now time.Time) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.at == nil || len(a.at) >= maxAddedMaps {
+		a.at = map[addedMap]time.Time{}
+	}
+	a.at[k] = now
+}
+
+// unnamedUnstored is the answer of repo for what only the rows of a document could say, where the object store did not take that document
+// for cause (Q-REPO-15560): the store's kind and code ([unstoredAnswer]), and a member's failure for the walk of a virtual repository
+// (R-REPO-019 step 7).
+func unnamedUnstored(repo string, cause error) error {
+	const what = " could not store the document that names what was asked for, because the object store is "
+	if object.IsFull(cause) {
+		return errs.E(errs.InsufficientStorage, errs.CodeQuotaExceeded,
+			repo+what+"full or over its quota, so it cannot say whether it exists. An administrator has to make room.",
+			errs.WithCause(cause), errs.WithMemberFailure())
+	}
+	return errs.E(errs.Unavailable, errs.CodeObjectStoreUnavail, repo+what+"unavailable, so it cannot say whether it exists; retry.",
+		errs.WithCause(cause), errs.WithRetryAfter(5*time.Second), errs.WithMemberFailure())
 }
 
 // chargedReader reads part, of the document b in memory, and charges the request of ctx with b until it is closed.
@@ -168,18 +267,23 @@ func (c *charged) Close() error { c.release(); return nil }
 // fetchedDocument is a request's answer from the document its refresh fetched. One the object store did not take (res.unstored) is no
 // answer while a full store, which still reads, has a stored copy that may be served stale: that copy answers, as after any failed refresh,
 // since what the format writes in the fill's transaction describes it (Q-REPO-15340). An outage reads nothing, so the upstream's is served.
+// Either carries the refusal of what the rows of the document that was not taken could say ([Document.NotStored]).
 func (e *Engine) fetchedDocument(ctx context.Context, rq Request, st *reqState, held heldCopy, res flightResult) *Document {
+	var notStored error
 	if res.unstored != nil {
 		repo, full := rq.Remote.Repo.Name.String(), object.IsFull(res.unstored)
+		notStored = unnamedUnstored(repo, res.unstored)
 		AttemptLogOf(ctx).unrenewed(documentNotStored(repo, res.unstored))
 		if full && held.found && e.mayServeStale(rq.Remote, held.en) {
 			e.m.lookup(repo, Metadata, resultStale)
-			return held.doc(staleAfterFailure(res.status))
+			d := *held.doc(staleAfterFailure(res.status))
+			d.NotStored = notStored
+			return &d
 		}
 		AttemptLogOf(ctx).leftUnstored(res.unstored)
 	}
 	d := *res.doc
-	d.Status.Collapsed = st.collapsed
+	d.Status.Collapsed, d.NotStored = st.collapsed, notStored
 	return &d
 }
 

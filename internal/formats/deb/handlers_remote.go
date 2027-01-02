@@ -1,6 +1,7 @@
 package deb
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -116,11 +117,12 @@ func certsOf(keys rows.UpstreamKeys) ([]openpgp.Certificate, error) {
 }
 
 // docView is a document as a response describes it: the digest of its bytes, when this replica's copy was fetched and the engine's
-// Cache-Status.
+// Cache-Status. rowsMissing is the answer where no record of it is found (formats.RemoteDocument.RowsMissing).
 type docView struct {
 	sum         [32]byte
 	fetchedAt   time.Time
 	cacheStatus string
+	rowsMissing error
 }
 
 // metadata fetches a metadata document through the engine and reads its bytes. A document the upstream does not have is the 404 of a
@@ -139,7 +141,7 @@ func (f *Format) metadata(ctx context.Context, rq *formats.Request, st RemoteSto
 	if err != nil {
 		return docView{}, nil, err
 	}
-	return docView{sum: doc.Digest, fetchedAt: doc.FetchedAt, cacheStatus: doc.Status.Header}, body, nil
+	return docView{sum: doc.Digest, fetchedAt: doc.FetchedAt, cacheStatus: doc.Status.Header, rowsMissing: doc.RowsMissing()}, body, nil
 }
 
 // noteSignature counts a release that failed its verification and writes the security event, at most once an hour per directory for
@@ -170,7 +172,7 @@ func (f *Format) serveRelease(ctx context.Context, rq *formats.Request, w http.R
 			return f.absentOnMissing(ctx, rq, st, rp, FileRelease, err)
 		}
 		if set.UpstreamKeys != "" {
-			if err := verifiedInRelease(ctx, st, rq.RepoRef().ID, rp.dir, v.sum); err != nil {
+			if err := verifiedInRelease(ctx, st, rq.RepoRef().ID, rp.dir, v); err != nil {
 				return err
 			}
 		}
@@ -198,18 +200,21 @@ func (f *Format) serveRelease(ctx context.Context, rq *formats.Request, w http.R
 // verifiedInRelease fails closed for an InRelease no key of the remote verifies (R-DEB-020): the copy the engine served is answered only
 // while the stored record of those same bytes carries a verifying fingerprint. A key change clears it, and so does the remote's job for a
 // release past its Valid-Until once deb.acceptExpiredReleases is off (Q-DEB-91000), and the copy the engine still holds (fresh, or served stale after a refused refresh) answers 502 deb_upstream_signature_invalid until a release verifies again, as
-// every other file of the directory does.
-func verifiedInRelease(ctx context.Context, st RemoteStore, repoID int64, dir string, sum [32]byte) error {
+// every other file of the directory does. Of an InRelease the object store did not take nobody wrote a record: that is its refusal.
+func verifiedInRelease(ctx context.Context, st RemoteStore, repoID int64, dir string, v docView) error {
 	have, err := st.Releases(ctx, repoID, []string{dir})
 	if err != nil {
 		return err
 	}
 	for _, r := range have {
-		if r.Document == rows.DocInRelease && r.SHA256 == sum && r.VerifiedBy != "" {
-			return nil
+		if r.Document == rows.DocInRelease && r.SHA256 == v.sum {
+			if r.VerifiedBy != "" {
+				return nil
+			}
+			return unverifiedRelease()
 		}
 	}
-	return unverifiedRelease()
+	return cmp.Or(v.rowsMissing, unverifiedRelease())
 }
 
 // unverifiedRelease is the 502 of a directory whose stored release carries no mark of a key (R-DEB-019, R-DEB-020).
@@ -290,32 +295,32 @@ func (f *Format) verifyPair(ctx context.Context, rq *formats.Request, st RemoteS
 }
 
 // ensureRelease makes sure the directory has a stored release it may name files from: it fetches InRelease, else Release with its
-// Release.gpg, through the engine, which verifies and records what it stores. It reports whether the upstream has one.
-func (f *Format) ensureRelease(ctx context.Context, rq *formats.Request, st RemoteStore, dir string, set Settings) (bool, error) {
-	_, _, err := f.metadata(ctx, rq, st, dir, joinDir(dir, FileInRelease))
+// Release.gpg, through the engine, which verifies and records what it stores. It returns the release, and whether the upstream has one.
+func (f *Format) ensureRelease(ctx context.Context, rq *formats.Request, st RemoteStore, dir string, set Settings) (docView, bool, error) {
+	relV, _, err := f.metadata(ctx, rq, st, dir, joinDir(dir, FileInRelease))
 	if err == nil {
-		return true, nil
+		return relV, true, nil
 	}
 	if !isNotFound(err) {
-		return false, err
+		return docView{}, false, err
 	}
 	relV, relBody, err := f.metadata(ctx, rq, st, dir, joinDir(dir, FileRelease))
 	if err != nil {
 		if isNotFound(err) {
-			return false, nil
+			return docView{}, false, nil
 		}
-		return false, err
+		return docView{}, false, err
 	}
 	if set.UpstreamKeys != "" {
 		_, sigBody, err := f.metadata(ctx, rq, st, dir, joinDir(dir, FileReleaseGPG))
 		if err != nil {
-			return false, err
+			return docView{}, false, err
 		}
 		if err := f.verifyPair(ctx, rq, st, dir, relV, relBody, sigBody, set); err != nil {
-			return false, err
+			return docView{}, false, err
 		}
 	}
-	return true, nil
+	return relV, true, nil
 }
 
 // serveIndex serves a file a release names (R-DEB-021): a metadata document at its plain path, served only while its SHA-256 is the
@@ -401,10 +406,11 @@ func (f *Format) exchangeIndex(ctx context.Context, rq *formats.Request, p strin
 
 // discoverRelease finds the release directory of a path no directory has a stored release for: it asks for the release of each
 // directory the layout allows (dirCandidates, at most four), the shortest first, and takes the first the upstream has. A miss is a
-// negative entry of the engine, so the same path asks nothing again while it counts (R-DEB-021, R-REPO-028).
+// negative entry of the engine, so the same path asks nothing again while it counts (R-DEB-021, R-REPO-028). A release the object store
+// did not take, of which no directory has a record, is its refusal.
 func (f *Format) discoverRelease(ctx context.Context, rq *formats.Request, st RemoteStore, p string, set Settings) (dir, rel string, ok bool, err error) {
 	for _, cand := range dirCandidates(p) {
-		found, err := f.ensureRelease(ctx, rq, st, cand, set)
+		v, found, err := f.ensureRelease(ctx, rq, st, cand, set)
 		if err != nil {
 			return "", "", false, err
 		}
@@ -413,6 +419,9 @@ func (f *Format) discoverRelease(ctx context.Context, rq *formats.Request, st Re
 		}
 		if d, r, ok, err := releaseDirOf(ctx, st, rq.RepoRef().ID, p); err != nil || ok {
 			return d, r, ok, err
+		}
+		if v.rowsMissing != nil {
+			return "", "", false, v.rowsMissing
 		}
 	}
 	return "", "", false, nil
@@ -430,7 +439,7 @@ func (f *Format) requireVerified(ctx context.Context, rq *formats.Request, st Re
 	if err != nil || (found && r.VerifiedBy != "") {
 		return err
 	}
-	if _, err := f.ensureRelease(ctx, rq, st, dir, set); err != nil {
+	if _, _, err := f.ensureRelease(ctx, rq, st, dir, set); err != nil {
 		return err
 	}
 	if r, found, err = st.Release(ctx, repoID, dir); err != nil || (found && r.VerifiedBy != "") {
