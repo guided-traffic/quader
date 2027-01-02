@@ -1,6 +1,7 @@
 package catalogue_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"maps"
@@ -91,11 +92,11 @@ func (s *writesStore) note(unit string, put []catalogue.Doc) error {
 	return nil
 }
 
-func (s *writesStore) Put(ctx context.Context, id, unit string, put []catalogue.Doc, last int64) (int64, error) {
+func (s *writesStore) Put(ctx context.Context, id, unit string, put []catalogue.Doc, del []string, last int64) (int64, error) {
 	if err := s.note(unit, put); err != nil {
 		return 0, err
 	}
-	return s.Memory.Put(ctx, id, unit, put, last)
+	return s.Memory.Put(ctx, id, unit, put, del, last)
 }
 
 func (s *writesStore) Write(ctx context.Context, id, unit string, put []catalogue.Doc, del []string, last int64, u *catalogue.Unit) (bool, error) {
@@ -280,7 +281,7 @@ func TestR_BAS_105_AUnitAnotherBuilderWroteHasNoFingerprint(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := store.Put(t.Context(), regID, pkgID, []catalogue.Doc{doc}, store.Seq(regID)); err != nil {
+			if _, err := store.Put(t.Context(), regID, pkgID, []catalogue.Doc{doc}, nil, store.Seq(regID)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -337,4 +338,77 @@ func TestR_BAS_105_AnIndexPageIsWithinTheBoundOfADocument(t *testing.T) {
 			t.Errorf("%s: the pages of the index name %d packages, want %d", c.name, listed, c.packages)
 		}
 	}
+}
+
+// TestR_BAS_105_ARepositoryNoLongerPublicLeavesTheCatalogueFirst: a run stores what the public set lost, and deletes the set-ups and the
+// indexes of a repository that left it, before it renders a unit, so a run that ends early has done it too; what the set gained comes
+// with the end of a run, and the next run is still a whole render. Two repositories, one package. Unit, milliseconds.
+func TestR_BAS_105_ARepositoryNoLongerPublicLeavesTheCatalogueFirst(t *testing.T) {
+	both, files := "acme/files acme/npm-local+wiki", "acme/files"
+	for _, c := range []struct {
+		name, first, end string
+		before, after    func(*setAPI)
+	}{
+		{name: "a repository leaves", before: func(*setAPI) {}, after: func(a *setAPI) { a.disabled = true }, first: files, end: files},
+		{name: "a wiki is closed", before: func(*setAPI) {}, after: func(a *setAPI) { a.closed = true }, first: "acme/files acme/npm-local", end: "acme/files acme/npm-local"},
+		{name: "a repository comes", before: func(a *setAPI) { a.disabled = true }, after: func(a *setAPI) { a.disabled = false }, first: files, end: both},
+	} {
+		store, api := cataloguetest.New(), &setAPI{versionsAPI: versionsAPI{fakeAPI: newFake(), n: 1}}
+		c.before(api)
+		b := catalogue.New(catalogue.Options{Store: store, Renderer: api, Main: []string{mainOrigin}, Workers: 1})
+		run(t, b, reg(true, true))
+
+		c.after(api)
+		set, paths := "", []string(nil)
+		api.at, api.during = "/api/v1/packages/"+pkgID, func() { set, paths = publicOf(t, store), keys(store.Raw(regID)) }
+		api.refuse = "/repositories/files/client-setup"
+		if _, err := b.Run(t.Context(), []catalogue.Registration{reg(true, true)}); err == nil {
+			t.Fatalf("%s: the run whose set-up is refused ended well", c.name)
+		}
+		if after := publicOf(t, store); set != c.first || after != c.first {
+			t.Errorf("%s: the set at the first render is %q and after the run %q, want %q", c.name, set, after, c.first)
+		}
+		// The set-up of a package's version is the package's own document.
+		held := slices.Contains(paths, "setup/acme/npm-local/npm") || slices.Contains(paths, "repositories/acme/npm-local/index/0")
+		if want := c.name == "a wiki is closed"; held != want || !slices.Contains(paths, "projects/acme/index/0") {
+			t.Errorf("%s: the repository's set-up and index are held: %v, want %v: %q", c.name, held, want, paths)
+		}
+
+		api.refuse = ""
+		if rep := run(t, b, reg(true, true)); rep.Failed != 0 || publicOf(t, store) != c.end {
+			t.Errorf("%s: the next run %+v leaves the set %q, want %q", c.name, rep, publicOf(t, store), c.end)
+		}
+	}
+}
+
+// setAPI is versionsAPI whose npm repository can close its wiki.
+type setAPI struct {
+	versionsAPI
+	closed bool
+}
+
+func (a *setAPI) Get(ctx context.Context, bastion, base, target string) (catalogue.Answer, error) {
+	ans, err := a.versionsAPI.Get(ctx, bastion, base, target)
+	if a.closed && strings.HasPrefix(target, "/api/v1/projects/acme/repositories?") {
+		ans.Body = bytes.ReplaceAll(ans.Body, []byte(`"wiki":"public"`), []byte(`"wiki":"private"`))
+	}
+	return ans, err
+}
+
+// publicOf are the repositories of the stored public set, each with its wiki where that is public.
+func publicOf(t *testing.T, store catalogue.Reader) string {
+	t.Helper()
+	pub, err := store.Public(t.Context(), regID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, r := range pub.Repositories {
+		name := r.Name
+		if r.Wiki {
+			name += "+wiki"
+		}
+		out = append(out, name)
+	}
+	return strings.Join(out, " ")
 }

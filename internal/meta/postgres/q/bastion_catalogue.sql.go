@@ -688,8 +688,8 @@ type BastionCatalogueStateSetParams struct {
 }
 
 // What a run leaves: the salt and the base URL it rendered with, why it stopped (empty when it did not), the public set, and its
-// times. built_at moves only with a run that changed a document other than the versions' states a newer check for vulnerabilities moved
-// (Q-BAS-44950).
+// times; at its start the public set without what it lost (Q-BAS-167280). built_at moves only with a run that changed a document other
+// than the versions' states a newer check for vulnerabilities moved (Q-BAS-44950).
 func (q *Queries) BastionCatalogueStateSet(ctx context.Context, arg BastionCatalogueStateSetParams) error {
 	_, err := q.db.Exec(ctx, bastionCatalogueStateSet,
 		arg.Salt,

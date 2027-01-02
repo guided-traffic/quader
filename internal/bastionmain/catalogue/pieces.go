@@ -69,7 +69,7 @@ func (w *pieces) add(ctx context.Context, d *rendered) error {
 		return nil
 	}
 	if len(w.piece) > 0 && w.raw+len(d.body) > w.r.b.o.PieceBytes {
-		last, err := w.r.b.o.Store.Put(ctx, w.r.reg.ID, w.unit, w.piece, w.last)
+		last, err := w.r.b.o.Store.Put(ctx, w.r.reg.ID, w.unit, w.piece, nil, w.last)
 		if err != nil {
 			return err
 		}
@@ -82,6 +82,23 @@ func (w *pieces) add(ctx context.Context, d *rendered) error {
 		return err
 	}
 	w.piece, w.raw = append(w.piece, doc), w.raw+len(d.body)
+	return nil
+}
+
+// drop deletes paths of the unit at once, ahead of everything it renders.
+func (w *pieces) drop(ctx context.Context, paths []string) error {
+	if len(paths) == 0 {
+		return nil
+	}
+	last, err := w.r.b.o.Store.Put(ctx, w.r.reg.ID, w.unit, nil, paths, w.last)
+	if err != nil {
+		return err
+	}
+	w.last = last
+	for _, p := range paths {
+		w.old[p] = ""
+	}
+	w.r.wrote(0, len(paths))
 	return nil
 }
 

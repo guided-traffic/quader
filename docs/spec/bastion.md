@@ -7517,8 +7517,8 @@ The priority is the one of R-BAS-100, the other requirement of W-35's web interf
 [bounds.go](../../internal/bastion/cataloguebounds/bounds.go), [bastion_catalogue_api.go](../../internal/api/v1/bastion_catalogue_api.go)
 and the four operations of the OpenAPI tag `bastion`. *Built on 2026-11-26 (W-35's P6):* the routes serve what the builder keeps
 (R-BAS-104 to R-BAS-108): the change list after the cursor with `reset` for a cursor the catalogue does not continue, a document with the
-SHA-256 of its raw bytes as its `ETag`, the batch's frames up to the bound, and the public set of the last build. *Built on 2026-11-26
-(W-35's P7):* the reads of the change list, the public set and the batch at the Bastion, paced in the throughput's class `catalogue`
+SHA-256 of its raw bytes as its `ETag`, the batch's frames up to the bound, and the public set of the last build, without what a
+running one found gone (R-BAS-105). *Built on 2026-11-26 (W-35's P7):* the reads of the change list, the public set and the batch at the Bastion, paced in the throughput's class `catalogue`
 ([catalogue.go](../../internal/bastion/mainclient/catalogue.go), R-BAS-109), and what a Bastion does with an entry of the kind `catalogue`
 (R-BAS-112). *Built on 2026-12-23 (SRF-BASTION-3):* the batch read's cut in the database (`BastionCatalogueBatch` of
 [bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql)) and the charges. *Not built:* the writer of the feed
@@ -7835,7 +7835,9 @@ Priority: **P1** · Covers: quader-only
   (the index, the set-up per repository, the anchors, the signature objects, the state) are rendered in every run and written only where
   their bytes changed ([Q-BAS-360](#q-bas-360--a-unit-is-rendered-again-only-when-its-fingerprint-of-database-facts-changed)).
 - **Writing.** A document is written only when its bytes changed; a path the unit no longer has is marked deleted; a unit gone from the index
-  is deleted whole, before the run renders anything. A run that changed nothing writes nothing. A run writes a unit's documents as it
+  is deleted whole, before the run renders anything. What the public set lost is stored before that, and the set-ups and the indexes of a
+  project or a repository that left it are deleted with those units; what it gained is stored at the run's end
+  ([Q-BAS-167280](#q-bas-167280--what-the-public-set-lost-is-stored-at-the-start-of-a-run-what-it-gained-at-its-end)). A run that changed nothing writes nothing. A run writes a unit's documents as it
   renders them, about 8 MiB of them at a time ([Q-BAS-166520](#q-bas-166520--the-builder-writes-a-unit-in-pieces-and-the-catalogue-has-no-bound-over-all)). The last
   write of a unit holds the lists that name the rest, the deletions and the fingerprint, and the documents of the registration as a whole
   come last, so neither a list nor an index names what has not arrived; a package deleted at the run's start stays a row of the indexes until its end; until the run ends, the change list can hold new versions beside
@@ -7893,7 +7895,8 @@ Acceptance criteria:
   (the next run completes it, also when its facts are the earlier ones again),
   `TestR_BAS_105_AUnitAnotherBuilderWroteHasNoFingerprint` (the next run deletes what the other one wrote),
   `TestR_BAS_105_AnIndexPageIsWithinTheBoundOfADocument`, `TestR_BAS_105_LossesAreCounted`,
-  `TestR_BAS_105_WhatIsGoneIsDeletedBeforeARender`, milliseconds;
+  `TestR_BAS_105_WhatIsGoneIsDeletedBeforeARender`, `TestR_BAS_105_ARepositoryNoLongerPublicLeavesTheCatalogueFirst` (also when the run
+  ends early), milliseconds;
   ([catalogue_memory_test.go](../../internal/app/catalogue_memory_test.go)) `TestR_BAS_105_TheChartCountsTheCatalogueBuilder`;
   ([wire_bastion_catalogue_test.go](../../internal/app/wire_bastion_catalogue_test.go))
   `TestR_BAS_105_AReplicaThatStartsWithAChangedConfigurationStartsARun` (a start with a drift starts one run, one without none),
@@ -22609,3 +22612,23 @@ repositories a client gets it, and a remote's rules and the requests for an allo
 
 **Choice:** (a). A rule's write starts a run after 5 s, as every change of a repository does. **Applied in the spec:** R-BAS-105.
 Code: `BastionCataloguePackageFacts` of [bastion_catalogue.sql](../../internal/meta/postgres/queries/bastion_catalogue.sql).
+
+### Q-BAS-167280 · What the public set lost is stored at the start of a run, what it gained at its end
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-PUBLICSETFIRST-1) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-BAS-101, R-BAS-105. The public set names the projects and repositories a Bastion shows. A change of it changes the salt of every
+fingerprint, so the run that follows renders the whole catalogue, and it can end early.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The start stores what the old and the new set share, the end stores the new one (chosen) | What is public no longer waits for no render; what is new appears once its documents are there | Two writes of the state where the set got smaller |
+| (b) The start stores the new set | One write | A new repository is named before its page, its set-up and its index are there |
+| (c) The end stores the new set | One write | What is public no longer waits for the render of the whole catalogue |
+
+**Choice:** (a). A repository is in both sets by its name and a project by its key; it is stored as the anonymous caller reads it now, and
+its wiki counts as public only where it was before too. The start keeps the salt of the catalogue as it stands, so the run after one that
+ended early still renders it whole. The set-ups of the repositories and the indexes of what left the set are deleted with the units that
+are gone. **Applied in the spec:** R-BAS-105. Code: `narrowed` and `leftTheSet` of
+[builder.go](../../internal/bastionmain/catalogue/builder.go), `drop` of [pieces.go](../../internal/bastionmain/catalogue/pieces.go).

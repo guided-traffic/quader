@@ -15943,3 +15943,11 @@ Measured on the second development machine (`darwin/arm64`) [V].
 | Integration, `bastion` | the rules and a request of a remote's package, in the world of the catalogue's case | 0.7 s | two tarballs of the npm stub | `integration (bastion)` 0.7 s |
 
 With 25 formats the same: one statement reads the rules of every format.
+
+## 1077. What the public set at the start of a catalogue's run adds (SRF-PUBLICSETFIRST-1, 2027-01-02)
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastionmain/catalogue` | `TestR_BAS_105_ARepositoryNoLongerPublicLeavesTheCatalogueFirst`, three cases of three runs | 0.1 s | one package and one file, answers of a few hundred bytes | none measurable |
+
+With 25 formats the same: the public set knows no format.

@@ -445,7 +445,7 @@ func TestR_BAS_101_TheBatchReadCutsInTheDatabase(t *testing.T) {
 			t.Fatalf("alone %v: %v", alone, err)
 		}
 		piece := []catalogue.Doc{{Path: "packages/piece", SHA256: sha256.Sum256([]byte("piece")), Size: 5, Gzip: []byte("piece")}}
-		own, err := store.Put(t.Context(), id, "pkg", piece, 0)
+		own, err := store.Put(t.Context(), id, "pkg", piece, nil, 0)
 		if err != nil || own == 0 {
 			t.Fatalf("the piece's last number is %d: %v", own, err)
 		}
@@ -458,7 +458,7 @@ func TestR_BAS_101_TheBatchReadCutsInTheDatabase(t *testing.T) {
 			t.Errorf("after a piece the units are %+v and the unit's rows %v up to %d: %v", units, rows, last, err)
 		}
 		// Who read the unit before the piece writes no fingerprint over it, with a piece of its own in between as without.
-		if next, err := store.Put(t.Context(), id, "pkg", piece, 0); err != nil || next != 0 {
+		if next, err := store.Put(t.Context(), id, "pkg", piece, nil, 0); err != nil || next != 0 {
 			t.Errorf("a piece beside another writer's answers the number %d, want the one it was given: %v", next, err)
 		}
 		if alone, err := store.Write(t.Context(), id, "pkg", nil, nil, 0, unit); err != nil || alone {

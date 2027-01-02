@@ -1296,8 +1296,11 @@ Stage: the trigger and the job (R-BAS-105). Subject: a document of a package who
 or whose version was blocked. The catalogue still holds it from the change's commit until the run that the change starts 5 s later has
 written its deletion; a run that is already rendering a large registration takes the change only when it ends (the times of newer checks, which come last,
 add about 5 s, Q-BAS-44950). A package or a file repository that is public no longer is deleted before the run renders anything; a version
-or a file withdrawn from one that stays waits for that one's turn, and the indexes, the set-ups and the public set come at the run's end.
-A narrowed public set changes the salt, so the run that stores it renders every unit again; a run that ends early writes none of the three. A
+or a file withdrawn from one that stays waits for that one's turn. What the public set loses (a project, a repository, a public wiki) leaves the stored set at the run's start,
+and with it the set-ups and the indexes of that project or repository; a Bastion hides what the stored set does not name
+([Q-BAS-376](../spec/bastion.md#q-bas-376--the-public-set-hides-a-package-while-none-of-its-repositories-is-in-it)). Until the run's end stay the rows of a deleted package in the
+indexes of everything else, and until its package's turn the set-up of a version of a package that another public repository holds too. A
+narrowed public set changes the salt, so that run renders every unit again; one that ends early leaves these two to the next. A
 unit whose render fails keeps what was withdrawn inside it until a run renders it; `QuaderBastionCatalogueFailing` reports it. Live with every narrowing;
 the window is the debounce plus a run (measured 0.9 to 1.7 s for three packages in the integration suite; derived, under 1.2 h for a first
 build of 100,000 versions). A signal missed (Valkey
@@ -1378,7 +1381,7 @@ What grows:
 | The documents | 2,670 versions are 37,376 documents and 45 MiB compressed; a version is 14 documents and 15.2 KiB on the mean (measured 2026-11-26). 100,000 versions are about 1.45 GiB for each registration (derived) |
 | The rows of deleted paths | They stay until the registration's catalogue is dropped, without a document |
 | The run time of a first build | At most 12 ms a document (measured); under 1.2 h for 100,000 versions with four workers (derived) |
-| What a worker holds besides the documents in hand | The rows of a list while it reads them, before the bound of a document is applied; the paths and the compressed lists of the package or the file repository in hand; the index of the public packages and the fingerprints of all packages, for the whole run. The chart's memory check counts none of them (read in the code, not measured). A unit that takes the worker above its limit ends the run, and every later run meets it again: the indexes, the set-ups and the public set are not written until it fits |
+| What a worker holds besides the documents in hand | The rows of a list while it reads them, before the bound of a document is applied; the paths and the compressed lists of the package or the file repository in hand; the index of the public packages and the fingerprints of all packages, for the whole run. The chart's memory check counts none of them (read in the code, not measured). A unit that takes the worker above its limit ends the run, and every later run meets it again: the indexes, the set-ups and what the public set gained are not written until it fits |
 | A list above 16 MiB, about 65,000 versions of one package or files of one folder (derived) | It is not on the Bastion though its package is in the index; each version's own page is there, the page says that the main installation shows the list, and the list is counted in `quader_bastion_catalogue_lists_left_out_total` |
 
 No measurement at 100,000 versions exists. What shows it: `quader_bastion_catalogue_bytes` at the Bastion,

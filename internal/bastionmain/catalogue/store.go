@@ -98,17 +98,17 @@ type Store interface {
 	// UnitRows answers the paths of a unit with the hex SHA-256 of their documents, "" for a deleted one, and the highest number of the
 	// change list among them, 0 without one.
 	UnitRows(ctx context.Context, id, unit string) (map[string]string, int64, error)
-	// Put keeps some of a unit's documents ahead of the rest, under numbers of one block of the change list, in one transaction. The unit
-	// keeps its signature objects and loses its fingerprint until Write sets it: a unit whose render ended in between is rendered again at
+	// Put keeps some of a unit's documents and marks the paths del deleted, ahead of the rest, under numbers of one block of the change
+	// list, in one transaction. The unit keeps its signature objects and loses its fingerprint until Write sets it: a unit whose render ended in between is rendered again at
 	// the next run, also when its facts are again the ones it was rendered at before. last is the highest number the caller knows the
 	// unit to hold; Put answers the one to hand to the next write: its own last number, or last where somebody else wrote the unit since,
 	// so that Write sees it too.
-	Put(ctx context.Context, id, unit string, put []Doc, last int64) (int64, error)
+	Put(ctx context.Context, id, unit string, put []Doc, del []string, last int64) (int64, error)
 	// Write keeps the documents put and marks the paths del deleted, all under numbers of one block of the change list, and sets
 	// the unit's fingerprint (nil u deletes the unit), in one transaction. Where the unit holds a number above last, somebody else wrote
 	// it since: the unit then stands without a fingerprint, and Write answers false.
 	Write(ctx context.Context, id, unit string, put []Doc, del []string, last int64, u *Unit) (bool, error)
-	// Finish records what a run leaves.
+	// Finish records what a run leaves, and at its start the public set without what it lost, with the salt and the base URL of before.
 	Finish(ctx context.Context, id string, salt []byte, base string, public iface.CataloguePublic, changed bool) error
 	// Sweep deletes the documents no row names.
 	Sweep(ctx context.Context) (int64, error)
@@ -258,9 +258,9 @@ func (s *DB) UnitRows(ctx context.Context, id, unit string) (map[string]string, 
 }
 
 // Put implements [Store].
-func (s *DB) Put(ctx context.Context, id, unit string, put []Doc, last int64) (next int64, err error) {
+func (s *DB) Put(ctx context.Context, id, unit string, put []Doc, del []string, last int64) (next int64, err error) {
 	err = s.tx(ctx, func(qs *q.Queries) error {
-		own, alone, err := writeRows(ctx, qs, id, unit, put, nil, last)
+		own, alone, err := writeRows(ctx, qs, id, unit, put, del, last)
 		if err != nil {
 			return err
 		}

@@ -32,8 +32,8 @@ RETURNING seq;
 
 -- name: BastionCatalogueStateSet :exec
 -- What a run leaves: the salt and the base URL it rendered with, why it stopped (empty when it did not), the public set, and its
--- times. built_at moves only with a run that changed a document other than the versions' states a newer check for vulnerabilities moved
--- (Q-BAS-44950).
+-- times; at its start the public set without what it lost (Q-BAS-167280). built_at moves only with a run that changed a document other
+-- than the versions' states a newer check for vulnerabilities moved (Q-BAS-44950).
 UPDATE bastion_catalogue_state
    SET salt = sqlc.arg(salt)::bytea, base_url = sqlc.arg(base_url)::text, stopped = sqlc.arg(stopped)::text,
        public = sqlc.arg(public)::jsonb,

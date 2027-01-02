@@ -432,11 +432,40 @@ func (b *Builder) build(ctx context.Context, reg Registration, rep *Report) (sta
 	if !bytes.Equal(st.Salt, r.salt) {
 		b.o.Log.Info("the public catalogue of a Bastion is rendered whole", "bastion", reg.Name)
 	}
+	// What is public no longer leaves the stored set before the run renders, which may end early; what came joins it at the end. The salt
+	// stays the one of the catalogue as it stands, so the run after one that ended early is a whole render still.
+	if set := narrowed(st.Public, public); !slices.Equal(set.Projects, st.Public.Projects) || !slices.Equal(set.Repositories, st.Public.Repositories) {
+		if err := b.o.Store.Finish(ctx, reg.ID, st.Salt, st.BaseURL, set, false); err != nil {
+			return statesLeft{}, err
+		}
+	}
 	later, err := r.units(ctx, repos)
 	if err != nil {
 		return statesLeft{}, err
 	}
 	return later, b.o.Store.Finish(ctx, reg.ID, r.salt, reg.BaseURL, public, r.changed)
+}
+
+// narrowed is what the new public set has of the old one: its projects and repositories that stood there, as they read now, a wiki only
+// where it was public too.
+func narrowed(old, now iface.CataloguePublic) iface.CataloguePublic {
+	var out iface.CataloguePublic
+	keys, wiki := old.ProjectKeys(), map[string]bool{}
+	for _, x := range old.Repositories {
+		wiki[x.Name] = x.Wiki
+	}
+	for _, p := range now.Projects {
+		if slices.Contains(keys, p.Key) {
+			out.Projects = append(out.Projects, p)
+		}
+	}
+	for _, x := range now.Repositories {
+		if open, ok := wiki[x.Name]; ok {
+			x.Wiki = x.Wiki && open
+			out.Repositories = append(out.Repositories, x)
+		}
+	}
+	return out
 }
 
 // repo is a public repository as the builder reads it.
@@ -634,6 +663,9 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 		refs[u] = k.Refs
 	}
 
+	if err := global.drop(ctx, leftTheSet(global.old, repos)); err != nil {
+		return statesLeft{}, err
+	}
 	if err := r.deleteGone(ctx, kept, want, refs); err != nil {
 		return statesLeft{}, err
 	}
@@ -655,6 +687,37 @@ func (r *run) units(ctx context.Context, repos []repo) (statesLeft, error) {
 		defer r.tell()
 		return r.runUnits(ctx, some, kept, refs)
 	}}, r.writeGlobal(ctx, global)
+}
+
+// leftTheSet are the live paths of the registration's own documents that belong to a project or a repository the public set no longer has:
+// its set-ups and the pages of its index.
+func leftTheSet(held map[string]string, repos []repo) []string {
+	public := map[string]bool{}
+	for _, x := range repos {
+		public[x.project], public[x.name()] = true, true
+	}
+	var out []string
+	for path, sha := range held {
+		p, err := iface.ParseCataloguePath(path)
+		if err != nil || sha == "" {
+			continue
+		}
+		switch p.Kind {
+		case iface.CatalogueProjectIndex:
+			if public[p.Project] {
+				continue
+			}
+		case iface.CatalogueRepositoryIndex, iface.CatalogueSetup:
+			if public[p.Project+"/"+p.Repository] {
+				continue
+			}
+		default:
+			continue
+		}
+		out = append(out, path)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // deleteGone deletes every row of the units the build no longer has, and their signature objects from refs. It runs before any render: what

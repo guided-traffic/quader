@@ -180,11 +180,11 @@ func (m *Memory) last(id, unit string) (n int64) {
 }
 
 // Put implements catalogue.Store.
-func (m *Memory) Put(_ context.Context, id, unit string, put []catalogue.Doc, last int64) (int64, error) {
+func (m *Memory) Put(_ context.Context, id, unit string, put []catalogue.Doc, del []string, last int64) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	alone := m.last(id, unit) <= last
-	if err := m.writeRows(id, unit, put, nil); err != nil {
+	if err := m.writeRows(id, unit, put, del); err != nil {
 		return 0, err
 	}
 	if u, ok := m.reg(id).units[unit]; ok {
