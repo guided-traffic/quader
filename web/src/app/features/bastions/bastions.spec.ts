@@ -147,7 +147,7 @@ describe('Bastions screen (R-BAS-007)', () => {
       },
     });
     const rows = [...card(root, 'partners').querySelectorAll('table')[1]!.querySelectorAll('tbody tr')];
-    // A row by its token's description, the first text of its row header ("gone" is also in "5 months ago" + "next month").
+    // A row by its token's description, the first text of its row header ("gone" could stand in another row's text).
     const byName = (n: string) => text(rows.find((r) => text(r.querySelector('th')!).startsWith(n))!);
     // One number for one expiry (Q-UI-1623): the cell's relative time, and the mark without a number.
     expect(byName('twenty days')).toMatch(/in 2 weeks\s*(schedule)?Expires soon/);
@@ -162,7 +162,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     expect(text(toggle.querySelector('.note.warning')!)).toBe('warning“gone” has expired.');
     // Q-UI-959: the hint and the creation under the description; the expiry relative, its date and time as the title.
     expect(byName('far away')).toMatch(/qdr_bst_3kQ9\s*Created 5 months ago/);
-    expect(byName('far away')).toContain('next month');
+    expect(byName('far away')).toContain('in 1 month');
   });
 
   it('R-BAS-007 a URL and an address break only after a dot, a slash or a colon, and every character stays', () => {

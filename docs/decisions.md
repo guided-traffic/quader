@@ -25612,10 +25612,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-1347 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+1348 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 1347 questions</summary>
+<summary>Q-UI: 1348 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -26966,6 +26966,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-143400](spec/api-and-ui.md#q-ui-143400--the-names-a-first-publish-claimed-are-listed-and-removed-in-the-section-names) | The names a first publish claimed are listed and removed in the section Names | Decided by the development agent on 2027-01-01 | (a) in each. | — |
 | [Q-UI-158560](spec/api-and-ui.md#q-ui-158560--the-files-of-hugging-face-oci-and-ollama-name-a-commit-and-a-manifest-by-what-a-person-knows) | The files of Hugging Face, OCI and Ollama name a commit and a manifest by what a person knows | Decided by the development agent on 2027-01-02 | (a). | — |
 | [Q-UI-158580](spec/api-and-ui.md#q-ui-158580--a-details-card-too-tall-for-under-and-above-stands-beside-its-button) | A details card too tall for under and above stands beside its button | Decided by the development agent on 2027-01-02 | (a). | — |
+| [Q-UI-174090](spec/api-and-ui.md#q-ui-174090--a-relative-time-counts-calendar-days-to-13-then-whole-weeks-months-and-years) | A relative time counts calendar days to 13, then whole weeks, months and years | Decided by the development agent on 2027-01-02 (package SRF-RELATIVETIME-1) | (a). | — |
 
 </details>
 

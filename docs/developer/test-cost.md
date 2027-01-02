@@ -16583,3 +16583,13 @@ Measured on the second development machine (`darwin/arm64`) beside other runs [V
 | Integration, `coordination` | `TestR_ARCH_016_ACancelAskedForWhileTheRunFails`: a cancellation with attempts left, on the last attempt, beside a permanent failure, with a job behind it, and after a lost lease | 1.2 s, half of it the reaper's tick | six rows of a few bytes | the area's shard as much |
 
 With 25 formats the same: the jobs' engine knows no format.
+
+## 1130. What the rule of a relative time adds to the web unit tests (SRF-RELATIVETIME-1, 2027-01-02)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | `format-time.spec.ts`: 14 distances both ways in two languages, the days across a change of the clock, the widest words | below 0.1 s | none | none measurable |
+
+With 25 formats the same.

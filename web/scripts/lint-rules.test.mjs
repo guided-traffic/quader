@@ -918,7 +918,7 @@ test('R-UI-250 a time formatted beside the one formatter fails the lint, in the 
   assert.deepEqual(directTimeFormatting(TIME_FORMATTER, "const f = new Intl.DateTimeFormat('en-US');"), []);
 });
 
-test('R-UI-045 "last" in the sentence before a relative time fails the lint, which can begin with it itself ("last week")', () => {
+test('R-UI-045 "last" in the sentence before a relative time fails the lint, which can be a word ("last yesterday")', () => {
   const time = '<quader-time-ago [at]="at" absolute="title" />';
   const bad = [
     `<span><ng-container i18n="@@probe.used">last used</ng-container>&ngsp;${time}</span>`,

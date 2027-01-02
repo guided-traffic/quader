@@ -195,8 +195,8 @@ export function stampSentence(
   return p.before + p.stamp + p.after;
 }
 
-/** The calendar day of a time in the zone, `2026-11-26`: what "today" compares. */
-function dayOf(at: Date, zone: string | undefined): string {
+/** The calendar day of a time in the zone, `2026-11-26`: what "today" compares and a relative time counts. */
+export function dayOf(at: Date, zone: string | undefined): string {
   const f = fields(at, zone);
   return `${f.year}-${f.month}-${f.day}`;
 }

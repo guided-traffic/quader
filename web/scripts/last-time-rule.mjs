@@ -1,5 +1,5 @@
-// R-UI-045: a relative time can itself begin with "last" ("last week", "last month"), so the words of a sentence before it are a verb
-// ("used last week", "written yesterday") or "most recently", never "last" or "last" with its verb, which read "last used last week". A
+// R-UI-045: a relative time is a count or a word ("2 weeks ago", "yesterday", "now"), so the words of a sentence before it are a verb
+// ("used 2 weeks ago", "written yesterday") or "most recently", never "last" or "last" with its verb ("last yesterday", "last now"). A
 // label of its own (a column's heading, a fact's name in a <dt>) is no part of the time's sentence and keeps its words. The rule reads
 // the templates of both applications, the <ng-container>s and <span>s between a text and its time included. Run by check-rules.mjs over
 // src, tested by lint-rules.test.mjs.

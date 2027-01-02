@@ -39,7 +39,7 @@
 //    views are what a second application composes without a session (views-rule.mjs).
 //  - R-UI-250: no time is formatted beside the one formatter: no DatePipe, | date, formatDate, Intl.DateTimeFormat or
 //    toLocale(Date|Time)String outside src/app/shared/time-format.ts (time-format-rule.mjs).
-//  - R-UI-045: "last" stands in no sentence before a relative time, which can begin with it ("last week") (last-time-rule.mjs).
+//  - R-UI-045: "last" stands in no sentence before a relative time (last-time-rule.mjs).
 //  - R-UI-171: a marked value before a full stop, a comma, a colon, a semicolon or a closing parenthesis stands with its mark in
 //    <span class="with-stop">, in a template and in a German target, and the wrapper does not start with a space (with-stop-rule.mjs).
 //  - R-UI-047: a count before a plural noun is said in the singular for one: an ICU plural in a template, a choice by the count in
@@ -347,12 +347,12 @@ for (const file of sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('
   }
 }
 
-// A relative time can begin with "last": the words before it do not (R-UI-045).
+// The words before a relative time are the verb alone, without "last" (R-UI-045).
 for (const file of sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('.spec.ts'))) {
   const rel = relative(root, file).split(sep).join('/');
   for (const { line, text } of lastBeforeRelativeTime(readFileSync(file, 'utf8'))) {
     failed = true;
-    console.error(`R-UI-045: ${rel}:${line}: "last" before a relative time, which can read "last week": the word before it is the verb alone ("used last week"): ${text}`);
+    console.error(`R-UI-045: ${rel}:${line}: "last" before a relative time, which can read "yesterday" or "now": the word before it is the verb alone ("used yesterday"): ${text}`);
   }
 }
 

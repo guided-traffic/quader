@@ -9961,6 +9961,10 @@ The walk of 2026-11-18 found three ways across lists: "4 minutes ago", "Nov 18, 
 - **A log** (the audit log, the issued CI tokens), where the moment is the content, writes the date and the time, `medium`.
 - One wording of a relative time: `relativeTime` ([format-time.ts](../../web/src/app/features/packages/format-time.ts)); `timeAgo`
   ([time-ago.ts](../../web/src/app/shared/ui/time-ago.ts)) is the same in the build's locale. A screen that calls either follows.
+  Below 24 hours it counts whole minutes or hours. From then on it counts calendar days of the reader's zone, or of the zone the page
+  shows: in days up to 13, with the language's words for the near ones ("yesterday", "vorgestern"), in whole weeks from 14 days, in
+  months of 30 days from 30 and in years from 365, always with the number ("in 2 weeks", "1 month ago", "in 1 year")
+  ([Q-UI-174090](#q-ui-174090--a-relative-time-counts-calendar-days-to-13-then-whole-weeks-months-and-years)).
 - No screen of a package or a repository writes a time with the date pipe or a helper of its own: the versions of a package and
   its **First published**, a version's facts and its repositories, the items of a repository and their versions, and the files of a
   folder use `<quader-time-ago>` in the form of their place (the merge of the four packages of the walk, 2026-11-18).
@@ -9968,7 +9972,8 @@ The walk of 2026-11-18 found three ways across lists: "4 minutes ago", "Nov 18, 
 Acceptance criteria:
 
 - Unit tests: `relativeTime` and `timeAgo` give one wording ("now", "1 minute ago", "yesterday", "in 4 weeks"); the list form puts
-  the absolute time into the title; `relativeTimeWords` holds the largest count of every unit in English and German.
+  the absolute time into the title; `relativeTimeWords` holds the largest count of every unit in English and German; the borders of
+  every unit in both directions and both languages, and the days on both sides of a change of the clock.
 ### R-UI-110 · A package's versions as one table
 Priority: **MVP** · Covers: quader-only
 
@@ -24938,6 +24943,9 @@ is next changed. Followed on 2026-11-18, when the four packages of the walk were
 **First published** as a fact), the version page (its line of facts with the absolute time in brackets, its repositories as a list),
 the items of a repository and their versions (they wrote "Nov 18, 2026" and "Nov 18, 2026, 8:17:21 AM") and the files of a folder. **Rationale:** one rule a reader learns once. The development agent revisits the log's form if the owner wants
 relative times there too.
+
+Since 2027-01-02 a distance from 24 hours on counts calendar days, and weeks, months and years carry their number
+([Q-UI-174090](#q-ui-174090--a-relative-time-counts-calendar-days-to-13-then-whole-weeks-months-and-years)).
 
 **Applied in the spec:** R-UI-103; Q-UI-305 and Q-UI-378 revised.
 
@@ -51552,3 +51560,29 @@ pointer when it is placed again.
 **Applied in the spec:** R-UI-256. Code: `detailPlaces` of [detail-popover.ts](../../web/src/app/shared/ui/detail-popover.ts), the render
 check `card-over-mark` of [layout.ts](../../web/e2e/renders/layout.ts). Tests: two cases R-UI-256 of `detail-popover.spec.ts`, one of
 `layout-checks.spec.ts`.
+
+### Q-UI-174090 · A relative time counts calendar days to 13, then whole weeks, months and years
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-RELATIVETIME-1) — selected from the options below; it stands
+until the owner objects. It adds to
+[Q-UI-431](#q-ui-431--a-time-in-a-list-is-relative-with-the-absolute-time-as-its-title-a-log-writes-the-moment).
+
+Context: a language's words for the unit before and after this one ("last week", "next month", "nächstes Jahr") name a week, a month or a
+year of the calendar. A distance cut to whole units is none: 13 days ahead lie in the week after next, and 23 months ahead in the year
+after next. The words for days ("yesterday", "vorgestern") name days, which a distance in hours misses too: 47 hours ago is the day before
+yesterday.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Calendar days up to 13 with the language's words, then whole weeks, months of 30 days and years of 365 with the number (chosen)** | Every wording is true of the date beside it; an expiry within two weeks is told to the day | "in 1 year" stands for 12 to 24 months; the exact date is the title or stands beside |
+| (b) The calendar's weeks, months and years with their words | "next month" is the next month | On the 31st tomorrow is "next month"; a week begins on another day in other countries |
+| (c) The number for days too ("1 day ago") | One form | "yesterday" is the shorter and the more exact word |
+
+**Choice:** (a). The days are those of the zone the page shows, the browser's where it names none. A day of 23 or 25 hours counts as one,
+and a distance of 24 hours is one day at least. The widest wordings a column of times holds follow
+([Q-UI-1069](#q-ui-1069--a-column-of-relative-times-holds-the-widest-relative-time-of-its-language)). A count of days a sentence states by
+itself ("expires in 12 days" of a certificate) is no relative time and stays.
+
+**Applied in the spec:** R-UI-103, Q-UI-431. Code: `relativeTime` and `relativeTimeWords` of
+[format-time.ts](../../web/src/app/features/packages/format-time.ts). Test:
+[format-time.spec.ts](../../web/src/app/features/packages/format-time.spec.ts).

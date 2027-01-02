@@ -9,8 +9,8 @@ function buildLocale(): string {
 
 /**
  * How long ago a time was, in the one wording of the UI (Q-UI-431): "now", "4 minutes ago", "yesterday", "3 months ago". It is
- * `relativeTime` in the locale of the build, for the callers that have no `LOCALE_ID` at hand. It can begin with "last" ("last week"), so
- * the word before it is a verb ("used last week"), never "last" (scripts/last-time-rule.mjs).
+ * `relativeTime` in the locale of the build, for the callers that have no `LOCALE_ID` at hand. The word before it is a verb ("used
+ * yesterday"), never "last" (scripts/last-time-rule.mjs).
  */
 export function timeAgo(iso: string, now: number = Date.now()): string {
   return relativeTime(iso, buildLocale(), now);
@@ -44,10 +44,11 @@ export class TimeAgo {
   readonly at = input.required<string>();
   /** Where the absolute time stands: beside the relative one after a dot, or in the title of a list's cell. */
   readonly absolute = input<'beside' | 'title'>('beside');
-  /** The zone of the absolute time ("UTC" where the page shows times in UTC, as the audit log can); the browser's by default. */
+  /** The zone of the absolute time and of the days the relative one counts ("UTC" where the page shows times in UTC, as the audit log can);
+   *  the browser's by default. */
   readonly zone = input<string | undefined>(undefined);
   /** The time it is now, in milliseconds; a test sets it, the page leaves it to the clock. */
   readonly now = input<number | null>(null);
 
-  protected readonly relative = computed(() => relativeTime(this.at(), this.locale, this.now() ?? Date.now()));
+  protected readonly relative = computed(() => relativeTime(this.at(), this.locale, this.now() ?? Date.now(), this.zone()));
 }
