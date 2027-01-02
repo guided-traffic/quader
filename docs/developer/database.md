@@ -2688,6 +2688,10 @@ the cascade, and writes the file's own row and the version's relations. OCI, NuG
 read of a marked file ([`reread.Files`](../../internal/packages/reread/reread.go)) holds the item and raises last
 ([`packages.Raise`](../../internal/packages/describe.go)).
 
+**Lock order: the package, the version, its findings.** The evaluation job writes findings first and looks at the packages of
+one repository afterwards, by name, in a transaction of its own that holds nothing else
+([Q-VULN-15380](../spec/vulnerability-scanning.md#q-vuln-15380--a-job-looks-once-more-at-the-findings-it-inserted-or-opened-again)).
+
 **Lock order: a remote's document, then the package.** A fill of Cargo, Composer, Conan, Pub, PyPI or RubyGems that records a file holds
 the entry of the document it took the file's facts from (`CargoHoldRemoteIndex`, `ComposerHoldRemoteDocument`, `ConanHoldRemoteDocument`,
 `PubHoldRemoteListing`, `PyPIHoldRemotePage`, `RubyGemsHoldRemoteDocument`, `FOR SHARE`) and only then locks the package's row. Conan holds

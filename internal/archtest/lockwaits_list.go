@@ -123,7 +123,7 @@ func unwordedWaits() map[string][]unwordedWait {
 		"LockMoveSources":                   {{waitContent, "items.lockSources"}},
 		"LockPackage":                       {{waitNoRequest, "conan.unfinishedLocked, layersweep.Sweep.remove, marks.replay, maven.Sweeper.sweepBuilds, npm.replaying.read, oci.Sweeper.untaggedName"}, {waitContent, "ansible.lockForSignature, ansible.writeArchive, ansible.writeVersionDocs, packages.Describe, packages.Writer.EnsureLocked, packages.Writer.Held"}},
 		"LockPackageOfVersion":              {{waitContent, "packages.Writer.LockPackageOf"}},
-		"LockPackagesOfNames":               {{waitContent, "nuget.Store.writeRewrites, terraform.lockPackages"}},
+		"LockPackagesOfNames":               {{waitNoRequest, "store.Eval.LockPackages"}, {waitContent, "nuget.Store.writeRewrites, terraform.lockPackages"}},
 		"LockPackagesOfVersions":            {{waitContent, "items.lockDeleted, items.Store.untrashVersions"}},
 		"LockRemovedItems":                  {{waitContent, "items.lockDeleted"}},
 		"LockSidecarFile":                   {{waitContent, "items.Store.DeclareSidecar"}},

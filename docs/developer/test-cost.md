@@ -16662,5 +16662,17 @@ Measured on the second development machine beside other runs (`darwin/arm64`) [V
 | Tier | What | Run time | Data | Every CI leg gains |
 |---|---|---|---|---|
 | Integration, `vulnfindings` | `TestR_VULN_011_TheLinkOfAFindingMovesOnlyToAStoredVersion`, four cases on one stack | 2 s, 0.8 s of it past the stack | two wheels of a few hundred bytes, three version rows | the `integration` leg 2 s |
+| Integration, `vulnfindings` | `TestR_VULN_011_AJobLooksOnceMoreAtTheFindingsItWrote`, five cases on one stack | 1.1 s, 0.4 s of it past the stack | five version rows, one advisory with an entry for each | the `integration` leg 1 s |
+| Unit, `internal/vuln/evaluate` | `TestR_VULN_011_AJobLooksAgainOncePerRepository` | milliseconds | none | `test` nothing |
 
-With 25 formats the same: one statement moves the link for every format.
+What the second look costs a job ([Q-VULN-15380](../spec/vulnerability-scanning.md#q-vuln-15380--a-job-looks-once-more-at-the-findings-it-inserted-or-opened-again)),
+measured once on the evaluation of the `vulnfindings`, `vulnapi`, `vulnsync`, `apklocal` and `deblocal` tests that writes findings of the most packages,
+four new findings of four packages in two repositories. It is no load measurement:
+
+| | Transactions | Statements, without begin and commit | Time |
+|---|---|---|---|
+| The batch | 1 | 21 | 17.0 ms |
+| The second look, a transaction for each repository | 2 | 4 | 3.6 ms |
+| For comparison, a transaction for each package (another run, its batch 34.2 ms) | 4 | 8 | 8.7 ms |
+
+With 25 formats the same: one statement moves the link for every format, and one look follows the batch whatever the format.

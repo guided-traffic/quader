@@ -331,6 +331,9 @@ type run struct {
 	told map[int64]bool
 	// claimed is the write of the claimed-name matches the commit hook sent with its reads (Q-VULN-384); nil for a job.
 	claimed *claimedWrite
+	// opened collects the findings a job's batch inserted or opened again, which the job looks at once more after its commit (lookAgain). It
+	// is nil, and nothing is noted, for the commit hook, whose transaction holds the package, and for an image, whose findings link no version.
+	opened *[]openedFinding
 }
 
 // wrote tells of a write of findings in a repository, once per run and repository (R-VULN-054).
@@ -617,6 +620,9 @@ func (r *run) transition(ctx context.Context, f *store.Finding, decide func(cur 
 			from = f.Status
 			f.Status, f.BeforeResolution, f.ResolvedReason = want, "", ""
 			f.Revision++
+			if from == vuln.StatusResolved {
+				r.open(f.RepoID, f.Name, f.ID)
+			}
 			return true, from, want, nil
 		}
 		cur, exists, err := r.ev.FindingByID(ctx, f.ID)
@@ -773,6 +779,7 @@ func (r *run) upsert(ctx context.Context, rv repoView, v store.StoredVersion, m 
 		}
 		if inserted {
 			r.wrote(v.RepoID)
+			r.open(v.RepoID, v.Name, nf.ID)
 			if err := r.ev.AddEvent(ctx, nf.ID, vuln.ChangeDetected, "", vuln.StatusNeedsTriage, "", nil); err != nil {
 				return err
 			}

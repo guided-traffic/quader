@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -307,6 +308,142 @@ func TestR_VULN_011_TheLinkOfAFindingMovesOnlyToAStoredVersion(t *testing.T) {
 	}
 }
 
+// TestR_VULN_011_AJobLooksOnceMoreAtTheFindingsItWrote: a finding a job opens again or inserts while its version goes to the trash can ends
+// resolved with the version, by a look after the job's commit that waits at the package's row. A restore or a publish of the version that is
+// open meanwhile keeps the finding open, linked to the stored row. A job that wrote no such finding looks at nothing. Data: five version
+// rows, one advisory with an entry each.
+func TestR_VULN_011_AJobLooksOnceMoreAtTheFindingsItWrote(t *testing.T) {
+	e := newEnvRole(t, "web")
+	const advisory, repo = "GHSA-aaaa-aaaa-0546", "npm-vendor"
+	e.addAdvisory("npm", advisory, "", "vulnerability", "high")
+	removing, db := e.serviceDB(evaluate.Options{}, nil)
+	version := func(e *env, name string) int64 {
+		e.addAffected("npm", advisory, int(e.st.Number(`SELECT count(*) FROM vuln_affected`)), name, everyVersionRange, nil, true, nil)
+		e.addVersion(repo, name, "1.0.0")
+		return e.st.Number(`SELECT v.id FROM package_versions v JOIN packages p ON p.id = v.package_id WHERE p.name = $1`, name)
+	}
+	rescan := func(e *env, tr pgx.QueryTracer) {
+		e.t.Helper()
+		svc, _ := e.serviceDB(evaluate.Options{}, tr)
+		args, err := json.Marshal(vuln.RescanArgs{Repository: repo, RepositoryID: e.st.Number(`SELECT id FROM repositories WHERE key = $1`, repo)})
+		if err != nil {
+			e.t.Error(err)
+			return
+		}
+		if err := svc.RunRescan(context.Background(), &fakeRun{}, args); err != nil {
+			e.t.Error(err)
+		}
+	}
+	is := func(e *env, name, want, history string) {
+		e.t.Helper()
+		if got := e.st.Text(`SELECT f.status || COALESCE(' ' || f.resolved_reason, '') || CASE WHEN v.trashed_at IS NULL THEN ', the stored row' ELSE ', a row in the trash can' END
+			FROM vuln_finding f JOIN package_versions v ON v.id = f.version_id WHERE f.package_name = $1`, name); got != want {
+			e.t.Errorf("the finding is %q, want %q", got, want)
+		}
+		if got := e.history(repo, name, "1.0.0"); got != history {
+			e.t.Errorf("the history is %q, want %q", got, history)
+		}
+	}
+	// resolvedFinding is a finding of the version whose advisory stopped naming it, which the next job opens again.
+	resolvedFinding := func(e *env, name string) int64 {
+		id := version(e, name)
+		rescan(e, nil)
+		e.st.Exec(`UPDATE vuln_finding SET status = 'resolved', status_before_resolution = 'needs_triage', resolved_reason = 'no_longer_affected', resolved_at = now() WHERE version_id = $1`, id)
+		return id
+	}
+	trash := func(e *env, id int64) {
+		e.removal(removing, db, []int64{id}, lockPackage, `UPDATE package_versions SET trashed_at = now() WHERE id = $1`, id)
+	}
+
+	t.Run("R_VULN_011 opened again beside a move to the trash can", func(t *testing.T) {
+		e := e.at(t)
+		const name = "quader-test-look-open"
+		id := resolvedFinding(e, name)
+		tr := &atStatement{}
+		tr.before("VulnRefreshFinding", func() { trash(e, id) })
+		rescan(e, tr)
+		is(e, name, "resolved version_removed, a row in the trash can", "detected,redetected,resolved")
+	})
+
+	t.Run("R_VULN_011 inserted while a move to the trash can holds the package", func(t *testing.T) {
+		e := e.at(t)
+		const name = "quader-test-look-insert"
+		id := version(e, name)
+		e.whileOpenTx(db, func(ctx context.Context, tx meta.Tx) error {
+			raw, _ := postgres.Unwrap(tx)
+			if _, err := raw.Exec(ctx, lockPackage, id); err != nil {
+				return err
+			}
+			_, err := raw.Exec(ctx, `UPDATE package_versions SET trashed_at = now() WHERE id = $1`, id)
+			return err
+		}, `-- name: VulnInsertFinding :`, func() { rescan(e, nil) })
+		is(e, name, "resolved version_removed, a row in the trash can", "detected,resolved")
+	})
+
+	for _, c := range []struct{ by, name, row, link string }{
+		{"a restore", "quader-test-look-restore", `UPDATE package_versions SET trashed_at = NULL WHERE id = $1`, `SELECT 1 WHERE $1::bigint > 0`},
+		{
+			"a publish", "quader-test-look-publish",
+			`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease)
+				SELECT package_id, version, display_version, sort_key, prerelease FROM package_versions WHERE id = $1`,
+			`UPDATE vuln_finding SET version_id = (SELECT max(n.id) FROM package_versions n JOIN package_versions v ON v.package_id = n.package_id WHERE v.id = $1)
+				WHERE version_id = $1`,
+		},
+	} {
+		t.Run("R_VULN_011 opened again beside "+c.by+" after the move", func(t *testing.T) {
+			e := e.at(t)
+			id := resolvedFinding(e, c.name)
+			looks, held, ended := make(chan struct{}), make(chan struct{}), make(chan struct{})
+			tr := &atStatement{}
+			tr.before("VulnRefreshFinding", func() { trash(e, id) })
+			tr.before("LockPackagesOfNames", func() {
+				close(looks)
+				select {
+				case <-held:
+				case <-t.Context().Done():
+				}
+			})
+			go func() { defer close(ended); rescan(e, tr) }()
+			select {
+			case <-looks:
+			case <-ended:
+				t.Fatal("the job ended and looked at nothing again")
+			}
+			if err := db.InTx(t.Context(), func(tx meta.Tx) error {
+				raw, _ := postgres.Unwrap(tx)
+				var pid int64
+				if err := raw.QueryRow(t.Context(), `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
+					return err
+				}
+				if _, err := raw.Exec(t.Context(), lockPackage, id); err != nil {
+					return err
+				}
+				if _, err := raw.Exec(t.Context(), c.row, id); err != nil {
+					return err
+				}
+				if _, err := raw.Exec(t.Context(), c.link, id); err != nil {
+					return err
+				}
+				close(held)
+				e.waitsFor(pid, `-- name: LockPackagesOfNames :`)
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			<-ended
+			is(e, c.name, "needs_triage, the stored row", "detected,redetected")
+		})
+	}
+
+	t.Run("R_VULN_011 a job that opens and inserts nothing", func(t *testing.T) {
+		e, tr := e.at(t), &stmtCounter{}
+		rescan(e, tr)
+		if n := len(slices.DeleteFunc(tr.statements(), func(sql string) bool { return !strings.Contains(sql, "-- name: LockPackagesOfNames :") })); n != 0 {
+			t.Errorf("the job looked %d times, want none", n)
+		}
+	})
+}
+
 // atStatement is a tracer that runs steps before the traced pool sends a statement for the first time.
 type atStatement struct {
 	steps []struct {
@@ -372,14 +509,20 @@ func (e *env) whileOpenTx(db *postgres.DB, write func(context.Context, meta.Tx) 
 		}
 		started = true
 		go func() { defer close(done); beside() }()
-		testenv.WaitFor(e.t, "the other transaction waits at "+statement, 20*time.Second, func() bool {
-			return e.st.Number(`SELECT count(*) FROM pg_stat_activity WHERE $1::bigint = ANY(pg_blocking_pids(pid)) AND strpos(query, $2) > 0`, pid, statement) > 0
-		})
+		e.waitsFor(pid, statement)
 		return nil
 	}); err != nil {
 		e.t.Fatal(err)
 	}
 	<-done
+}
+
+// waitsFor returns once a statement that holds the text waits for the connection of the pid.
+func (e *env) waitsFor(pid int64, statement string) {
+	e.t.Helper()
+	testenv.WaitFor(e.t, "the other transaction waits at "+statement, 20*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM pg_stat_activity WHERE $1::bigint = ANY(pg_blocking_pids(pid)) AND strpos(query, $2) > 0`, pid, statement) > 0
+	})
 }
 
 // removal is a removing transaction of the versions in which the format's hook runs the statement. lock, with the first version as its

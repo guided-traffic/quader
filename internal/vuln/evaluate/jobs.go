@@ -134,7 +134,9 @@ func (s *Service) fullEvaluation(ctx context.Context, run JobRun, cp *evalCheckp
 		last := false
 		started := time.Now()
 		var versions int
+		var opened []openedFinding
 		err := s.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+			opened = nil
 			ev, err := store.EvalOf(tx)
 			if err != nil {
 				return err
@@ -145,7 +147,7 @@ func (s *Service) fullEvaluation(ctx context.Context, run JobRun, cp *evalCheckp
 			}
 			last = len(names) < s.o.BatchNames
 			if len(names) > 0 {
-				versions, err = s.evaluateBatch(ctx, tx, ev, eco, names, 0, vuln.TriggerFull, true, nil, started)
+				versions, opened, err = s.evaluateBatch(ctx, tx, ev, eco, names, 0, vuln.TriggerFull, true, nil, started)
 				if err != nil {
 					return err
 				}
@@ -156,6 +158,9 @@ func (s *Service) fullEvaluation(ctx context.Context, run JobRun, cp *evalCheckp
 			return err
 		})
 		if err != nil {
+			return false, err
+		}
+		if err := s.lookAgain(ctx, opened); err != nil {
 			return false, err
 		}
 		cp.Done += int64(versions)
@@ -175,19 +180,20 @@ func (s *Service) fullEvaluation(ctx context.Context, run JobRun, cp *evalCheckp
 }
 
 // evaluateBatch evaluates every stored version of the names in the repositories of the ecosystem (one repository when repoID is
-// not 0) in the transaction. repos, when nil, is the snapshot. It returns the number of versions evaluated.
+// not 0) in the transaction. repos, when nil, is the snapshot. It returns the number of versions evaluated and the findings the caller
+// gives to lookAgain once the transaction has committed.
 func (s *Service) evaluateBatch(ctx context.Context, tx meta.Tx, ev *store.Eval, eco Ecosystem, names []string, repoID int64, trigger vuln.Trigger,
 	canResolve bool, repos repoLookup, started time.Time,
-) (int, error) {
+) (int, []openedFinding, error) {
 	if repos == nil {
 		var err error
 		if repos, err = s.snapshotLookup(ctx); err != nil {
-			return 0, err
+			return 0, nil, err
 		}
 	}
 	versions, err := ev.StoredVersions(ctx, eco.Formats, names, repoID)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	var existing []store.Finding
 	if repoID != 0 {
@@ -196,14 +202,15 @@ func (s *Service) evaluateBatch(ctx context.Context, tx meta.Tx, ev *store.Eval,
 		existing, err = ev.FindingsForNames(ctx, eco.Name, names)
 	}
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	r := &run{s: s, tx: tx, ev: ev, eco: eco, repos: repos, trigger: trigger, canResolve: canResolve, rule: s.rule}
+	var opened []openedFinding
+	r := &run{s: s, tx: tx, ev: ev, eco: eco, repos: repos, trigger: trigger, canResolve: canResolve, rule: s.rule, opened: &opened}
 	if err := r.evaluateNames(ctx, names, versions, existing); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	r.finish(started)
-	return r.st.versions, nil
+	return r.st.versions, opened, nil
 }
 
 // evaluatePending works off vuln_pending_evaluation in batches of advisories: every stored version of every name the queued
@@ -234,8 +241,10 @@ func (s *Service) evaluatePending(ctx context.Context, run JobRun) (int, error) 
 			return done, context.Cause(ctx)
 		}
 		n := 0
+		var opened []openedFinding
 		started := time.Now()
 		err := s.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+			opened = nil
 			ev, err := store.EvalOf(tx)
 			if err != nil {
 				return err
@@ -274,9 +283,11 @@ func (s *Service) evaluatePending(ctx context.Context, run JobRun) (int, error) 
 				if err != nil {
 					return err
 				}
-				if _, err := s.evaluateBatch(ctx, tx, ev, eco, names, 0, vuln.TriggerAdvisory, canResolveWith(gate), repos, started); err != nil {
+				_, found, err := s.evaluateBatch(ctx, tx, ev, eco, names, 0, vuln.TriggerAdvisory, canResolveWith(gate), repos, started)
+				if err != nil {
 					return err
 				}
+				opened = append(opened, found...)
 			}
 			return ev.DeletePending(ctx, batch)
 		})
@@ -285,6 +296,9 @@ func (s *Service) evaluatePending(ctx context.Context, run JobRun) (int, error) 
 		}
 		if n == 0 {
 			return done, nil
+		}
+		if err := s.lookAgain(ctx, opened); err != nil {
+			return done, err
 		}
 		done += n
 		if err := run.SaveProgress(ctx, int64(done), max(total, int64(done)), ProgressUnit); err != nil {
@@ -562,8 +576,10 @@ func (s *Service) rescanOnce(ctx context.Context, run JobRun, rv repoView, from 
 		}
 		var names []string
 		var n int
+		var opened []openedFinding
 		started := time.Now()
 		err := s.o.Runner.InTx(ctx, func(tx meta.Tx) error {
+			opened = nil
 			ev, err := store.EvalOf(tx)
 			if err != nil {
 				return err
@@ -572,7 +588,7 @@ func (s *Service) rescanOnce(ctx context.Context, run JobRun, rv repoView, from 
 			if err != nil || len(names) == 0 {
 				return err
 			}
-			n, err = s.evaluateBatch(ctx, tx, ev, eco, names, rv.ID, vuln.TriggerRescan, complete, lookup, started)
+			n, opened, err = s.evaluateBatch(ctx, tx, ev, eco, names, rv.ID, vuln.TriggerRescan, complete, lookup, started)
 			return err
 		})
 		if err != nil {
@@ -580,6 +596,9 @@ func (s *Service) rescanOnce(ctx context.Context, run JobRun, rv repoView, from 
 		}
 		if len(names) == 0 {
 			return done, nil
+		}
+		if err := s.lookAgain(ctx, opened); err != nil {
+			return done, err
 		}
 		cursor, done = names[len(names)-1], done+n
 		if err := run.SaveCheckpoint(ctx, evalCheckpoint{Ecosystem: eco.Name, Cursor: cursor, Done: int64(done), Repository: rv.ID, Inputs: inputs}); err != nil {

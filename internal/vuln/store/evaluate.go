@@ -423,6 +423,15 @@ func (e *Eval) FindingsOfVersions(ctx context.Context, versionIDs []int64) ([]st
 	return ids, nil
 }
 
+// LockPackages takes the rows of a repository's packages by their names, in name order, which a removal, a restore and a publish of their
+// versions hold; a name without a row is no error.
+func (e *Eval) LockPackages(ctx context.Context, repoID int64, names []string) error {
+	if _, err := e.qs.LockPackagesOfNames(ctx, q.LockPackagesOfNamesParams{RepoID: repoID, Names: names}); err != nil {
+		return fmt.Errorf("lock the packages: %w", err)
+	}
+	return nil
+}
+
 // ResolveRemovedVersions resolves, of the findings of ids and those of the versions, the ones that are open and whose version is not stored
 // any more, with version_removed.
 func (e *Eval) ResolveRemovedVersions(ctx context.Context, ids []string, versionIDs []int64) ([]Resolved, error) {
