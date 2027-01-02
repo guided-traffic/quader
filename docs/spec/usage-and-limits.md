@@ -3411,7 +3411,7 @@ From the protocol, not run (a run of each would cost minutes for a number the pr
 **Normal use, as the figures take it:**
 
 - **Anonymous** (one address, often a NAT of several people or CI jobs): ten pulls of 40-layer images in a row (480) or two
-  installs of 475 packages at once (950) within the burst; about 40 such installs or 400 such pulls an hour.
+  installs of 475 packages at once (950) within the burst.
 - **Standard** (a person): one install of up to 4,000 packages, or a compose file pulling a dozen images (about 600), at once; an
   install of 475 packages every 2.5 s sustained (190 a second) stays below the rate.
 - **Technical** (a system with one token, a CI runner): twenty parallel jobs of one token, each installing 475 packages within
@@ -3424,21 +3424,18 @@ From the protocol, not run (a run of each would cost minutes for a number the pr
 | (b) One burst for every profile that holds the largest single command (500) | | Simple | A NAT of several people, or twenty CI jobs of one token, meets it; docker then fails |
 | (c) No request figure for signed-in callers | | Nothing to tune | No bound on a token that loops; the hour figure protects the installation's capacity per caller |
 
-**Choice:** (a). The windows of the bursts are 20 s (10 s for Restricted). The hour is consistent with the burst: Anonymous 20 and
-Restricted 25 bursts, Standard 25, Technical 50 (a system runs all day); each is far below what the rate would allow in an hour, so a
-caller that stays at its rate meets the hour figure, not the burst. Only the request figures change: the byte, upstream, parallel and
-refused figures keep the estimates of the first migration (the parallel transfers were set from a measurement of their own on
-2026-11-26, [Q-LIM-294](#q-lim-294--the-built-in-parallel-transfers-are-set-from-a-measurement-of-the-clients), and the byte, upstream
-and refused figures from the uses they hold on the same day, [Q-LIM-296](#q-lim-296--the-built-in-byte-upstream-and-refused-figures-hold-the-uses-each-profile-promises)).
+**Choice:** (a), for the request figures alone. Standard's and Technical's rate and burst stand as option (a) has them. The rate of
+Restricted, the burst of Anonymous and Restricted and every hour are
+[Q-LIM-15190](#q-lim-15190--the-hour-of-anonymous-restricted-and-standard-is-what-the-rate-admits-in-an-hour-technicals-is-twice-its-promise)'s:
+the hour of Anonymous, Restricted and Standard is what the rate admits, and only Technical can meet its hour while it stays at its rate.
+The parallel transfers are
+[Q-LIM-294](#q-lim-294--the-built-in-parallel-transfers-are-set-from-a-measurement-of-the-clients)'s, the byte, upstream and refused
+figures [Q-LIM-296](#q-lim-296--the-built-in-byte-upstream-and-refused-figures-hold-the-uses-each-profile-promises)'s.
 
-*Changed on 2027-01-02* ([Q-LIM-15190](#q-lim-15190--the-hour-of-anonymous-restricted-and-standard-is-what-the-rate-admits-in-an-hour-technicals-is-twice-its-promise)):
-the hour is no longer below the rate for Anonymous, Restricted and Standard, and the burst of Anonymous and Restricted is 2,500. "A caller
-that stays at its rate meets the hour figure, not the burst" holds for Technical alone.
-
-**`package_write`** (Q-LIM-56, a burst of 400 at 10 a second, 1,600 since Q-LIM-292): a pull spends one unit (the `POST` of the
-token); it holds every single-platform push and the measured multi-platform push (95 unsafe requests). The burst of 400 did not hold a
-push of two platforms with more than 65 distinct layers each through `docker push` (three unsafe requests per blob), measured on
-2026-11-25; the burst of 1,600 holds four platforms of 127 layers ([Q-LIM-292](#q-lim-292--the-burst-of-package_write-holds-the-push-of-the-largest-image-on-four-platforms)).
+**`package_write`** (a burst of 1,600 at 10 a second,
+[Q-LIM-292](#q-lim-292--the-burst-of-package_write-holds-the-push-of-the-largest-image-on-four-platforms)) counts what publishes: a push
+spends one unit per manifest, a pull none, since neither the steps of a blob's upload nor the token's request is in the class
+([Q-LIM-4170](#q-lim-4170--the-class-of-writes-counts-what-publishes-not-the-steps-of-a-blobs-upload)).
 
 **Rationale:** the owner's rule asks that normal use never reaches a figure; the measurement shows normal use is dense (a pull of
 48 requests in a third of a second, an install of 475 in 2.5 s), so a burst, not the rate, is what a client meets first. The
@@ -4564,8 +4561,7 @@ could add another `max_buffered_keys` keys.
 ### Q-LIM-4170 · The class of writes counts what publishes, not the steps of a blob's upload
 
 Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it stands until the owner
-objects. What Q-LIM-59 says of `package_write` (a pull spends one unit, which pushes the burst holds) held until this decision; the
-profiles' figures, which the owner decided there, are unchanged.
+objects. The profiles' figures (Q-LIM-59) are not touched by it.
 
 Context: the burst was sized twice by the largest push of an image (Q-LIM-56, Q-LIM-292). A model with a layer per tensor has thousands of
 layers, up to 10,000 ([formats/ollama.md](formats/ollama.md) Q-OLL-71), each with two or three unsafe requests, and a second run asks again

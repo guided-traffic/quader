@@ -4465,7 +4465,7 @@ backup:
   revocation_journal:
     enabled: true          # default (proposed)
     ship_interval: 5s      # default (proposed)
-    replay_margin: 5m      # default (proposed); longer than any transaction (R-HA-015 timeouts)
+    replay_margin: 5m      # default (proposed); longer than a change takes from writing its event, whose time is the entry's `at`, to its commit
 ```
 
 Acceptance criteria:

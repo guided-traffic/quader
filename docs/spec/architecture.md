@@ -1629,84 +1629,9 @@ upstream's answer on unstored. Unit `TestR_ARCH_008_AStateHandsOutTheContentThat
 package formats
 
 // ContractVersion changes whenever a method below changes meaning or leaves (R-ARCH-025). The
-// contract is frozen since the end of M3 (E3.3, ADR-141): every change of it is an ADR, an
-// addition keeps the version, and a breaking change raises it and moves every format in the same
-// change. Version 2 is the project model's (ADR-156): the repository is named by its qualified name, the read scope, the
-// link builder and the refusals changed. Version 3 is the upload sessions' (ADR-178): UploadSessions.Finalize takes the offset of its last
-// bytes and returns the received count with a refusal of it. Version 4 is the upstream presets' (ADR-198): catalog.Facts.UpstreamPresets
-// replaces DefaultUpstreamURL, DefaultExtraHosts and DefaultCredentialHosts. Version 5 is the fetch of a version's (ADR-205):
-// Descriptor.VersionFetch is required of a format with a package view, ViewSizer reports a ViewSize that may be partial or not known,
-// and ItemStore.RecordDownload counts a document a format answers itself. Version 6 is the download limits' (ADR-206): Host.Serve
-// may refuse a download with 429 before its status line, and a route's Kind decides what the limits count it as. Version 7 is the
-// probes' (ADR-207, repositories-and-proxy.md R-REPO-065): a format with the class remote declares its probes (Descriptor.Probes, or
-// NoProbe with the reason), its RemoteAdapter names a probed version's content (ProbeContent), and its handler tells the host of a
-// probe it answered (RemoteFetcher.Probed). Version 8 is the signatures' (ADR-228, signatures.md R-SIG-022): every format declares
-// its signatures and detects them (Format.Signatures); Base returns nil and Register refuses nil. Version 9 is the gate per repository's
-// (ADR-231, signatures.md R-SIG-063): SignatureAdapter.Gate names what the signature gate judges of each stored item, and
-// SignatureVerdicts.Refuse judges a stored document a format serves without the item store. Version 10 is the receipt attestations'
-// (ADR-230, signatures.md R-SIG-044, Q-SIG-67, Q-SIG-180): SignatureAdapter.AttestationSubjects names the stored items Quader attests, the
-// declaration says what it attests or why nothing (Attests, AttestsNone), and NoSignatures takes both reasons. Version 11 is the upstream
-// catalogue's (ADR-277, remote-curation.md R-CUR-006, R-CUR-007, Q-CUR-12): a format with the class remote declares its catalogue
-// (Descriptor.Catalogue, the lookup by exact name at least) and its version canon (Descriptor.VersionCanon). Version 12 is the stored
-// sort key's (ADR-278, api-and-ui.md R-API-029, Q-API-429): ViewAdapter.SortKey gives the key of the format's order of versions, which
-// the host stores with every version row. Versions 13 and 14 are the pre-release's and the range of an allow's (ADR-283). Version 15
-// is the download unit's (ADR-295, operations-and-observability.md R-OPS-049, R-OPS-053): a format with the class remote declares what
-// one download from an upstream is for it (Descriptor.DownloadUnit). Version 16 is the package-level path patterns' (ADR-174,
-// authorization.md Q-AUTHZ-255): VersionPather, ReadScope.VersionsByPath and the caller's version view go, and the catalog's entry
-// carries the test of a path pattern inside a package (catalog.Entry.InPackage). Version 17 is the audit's reach (ADR-150,
-// vulnerability-scanning.md R-VULN-010, Q-VULN-301): VulnerabilityData.InternalNames and PageKey take the audited repository. Version 18
-// is the withheld image's blobs' (ADR-150, formats/oci.md R-OCI-033, Q-OCI-278): ServeFactsKeyer.ServeFactsKey takes the data ports, so
-// a key may depend on what a format's port keeps in memory. Version 19 is the cache that keeps what the upstream deleted (ADR-324,
-// repositories-and-proxy.md R-REPO-029, Q-REPO-494): RemoteAdapter.TracksVersionRemoval goes. Version 20 is the partial merge's
-// (ADR-325), version 21 the checksum sidecars' (ADR-336). Version 22 is the declared length of an upload session (ADR-407, storage.md
-// R-STOR-117): UploadSessions.Start takes the length the client announced at the start. Version 23 is the protocol /files/ (ADR-410,
-// Q-ARCH-1172, repositories-and-proxy.md Q-REPO-545): a format whose protocol is /files/ may declare routes, a file's GET of its remote
-// and virtual classes, and a remote format without package names declares no catalogue and no version canon. Version 24 is the
-// document that names an artifact (ADR-447, repositories-and-proxy.md Q-REPO-570): DocumentNamedArtifacts.NamedByDocument becomes
-// NamingDocument, which names the document, its package's or the repository's one. Version 25 is the catalogue's notes as codes (ADR-585, remote-curation.md Q-CUR-281): discover.SearchPage.Note goes. Version 26 is the cleanup's
-// protections of a page (ADR-681, storage.md Q-STOR-829): CleanupProtector.CleanupProtected takes the packages of a page and answers by
-// package. Version 27 is the route's authorization scheme (ADR-693, identity-and-authentication.md R-AUTH-001): Route.AuthScheme
-// replaces the flag TokenScheme and names the form a route reads besides Bearer and Basic. Version 28 is the next index a miss names
-// (ADR-760, remote-curation.md Q-CUR-301): discover.PackageInfo.NextIndex replaces FirstIndex. Version 29 is the tags page read at a
-// person's lookup alone (ADR-816, formats/ollama.md Q-OLL-75): the optional ShadowLister and its ListPage go, and
-// discover.VersionsRequest.Lookup says which call is a person's lookup. Version 30 is the query credential (ADR-912, Q-ARCH-1505):
-// TrustedPublishing.Audience goes, and Descriptor.QueryCredential names the parameter the authentication stage refuses.
-// Version 31 is the mirror's one answer of a pre-release (ADR-916, Q-ARCH-1509): discover.Bounded.VersionBounds returns discover.Bounds,
-// which carries the view adapter's answer, and discover.Item.Prerelease is the data's flag alone.
-// Version 32 is one rule of a pre-release for both engines (ADR-913, Q-ARCH-1508): discover.Bounds.Prerelease is a
-// discover.PrereleaseRule, so a plan's flag counts only for a format that declares one.
-// Version 33 is the image whose files follow the platform's journal (ADR-917, Q-ARCH-1533): ServeFactsKeyer.ServeFactsKey takes the
-// repository and the path alone, and the kind ServeOCILocalBlob goes; ItemLinker, CommitEvent.Replay and ItemsEvent.Replay are additions.
-// Version 34 is the model whose files follow the journal (ADR-917, Q-ARCH-1539): ItemLinker.PointsAt answers a PointedFile, which can name a
-// second path that holds the target's bytes. WalkNamed is an addition.
-// Version 35 is one journal of removals (ADR-569, Q-ARCH-1546): Descriptor.RemovalJournal goes.
-// Version 36 is the copy's failed fetch (ADR-927, storage.md Q-STOR-21860): CopyFetcher.CopyFetchFailed takes the path alone.
-// Version 37 is the block of an image on /files/ (ADR-930, vulnerability-scanning.md Q-VULN-16590): ImageScanned gains ImageManifest.
-// Version 38 is every level a miss leaves unread (ADR-931, remote-curation.md Q-CUR-9860): discover.PackageInfo.UnreadIndexes replaces
-// NextIndex and names every level of the remote whose index Quader has not read, so that a lookup passes over one whose read failed.
-// Version 39 is the copy that asks the upstream which files a version has (ADR-933, storage.md Q-STOR-36070): CopyFetcher.CopyFetches
-// takes the data ports and the repository and answers a CopyFetch for each file, which may be optional or a listing to read first.
-// Version 40 is the index sets of a name server (ADR-945, repositories-and-proxy.md Q-REPO-8170): NameIndexer.NameIndexes takes the
-// question and the host and answers every set the remote has not stored, several for one publish.
-// Version 41 is the kind of a read decision (Q-ARCH-140600): Host.Authorize asks a read as an artifact when its target is a path Classify
-// gives as Content, whatever the kind of the route, unless the route declares Route.ContentAsDocument.
-// Version 42 is what a removal asks of the package writer (formats/rpm.md Q-RPM-70720): PackageWriter.KeepVersion says whether a version
-// one of whose files was removed still holds a file, and gives it a lead where it lost its own. The same version marks the steps of an
-// upload (usage-and-limits.md Q-LIM-34980): Route.UploadStep says that a route's request publishes nothing by itself.
-// Version 43 is a save that takes one lock for every format (Q-ARCH-180850): catalog.Facts.WritesHoldSettings goes; a write that goes by a
-// setting shares the settings' lock in its commit step.
-// Version 44 is the age of a stored index (ADR-953, repositories-and-proxy.md Q-REPO-192010): NameServer.ServesName answers a NameAnswer,
-// which names the stored documents a "not served" goes by and the lists parsed before; NameIndexer.NameIndexes answers every IndexSet of a
-// publish with its stored index. NameRenewer is an addition.
-// Version 45 is the upstream test at a place a person names (formats/debian.md Q-DEB-76160): catalog.Facts.ProbeBelow, a template with one
-// place holder, replaces ProbeInFolders, and catalog.Facts.ProbeSignedFile names the file with its signature within that the test asks where
-// the probe's file is missing.
-// Version 46 is the ecosystem a repository's settings name (formats/rpm.md Q-RPM-85340): RepositoryEcosystems.RepositoryEcosystem reads the
-// repository's stored document and says whether its settings name the ecosystem.
-// Version 47 is the time of a package's advisories without a record of their changes (formats/pub.md Q-PUB-43620):
-// VulnerabilityData.LastWithdrawn goes.
-// Version 48 is the caller's decision of a file's name (api-and-ui.md Q-UI-158560): FileNamer.FileNames takes a Shown, which says of each
-// file the words come from whether the caller is listed it.
+// contract is frozen since the end of M3 (E3.3, ADR-141): an addition is a decision block of the specification or an ADR and
+// keeps the version; a breaking change is an ADR, raises the version and moves every format in the same change. The comment of
+// the constant in internal/formats/formats.go names what each version changed.
 // A format declares the literal it was written against.
 const ContractVersion = 48
 
@@ -4320,17 +4245,17 @@ version's `Runs` of the scripts' names; `TierLocal`, `TierRemoteCached` and `Tie
 `Revalidated` and `Unknown` are the values of `Currency`.
 
 **The freeze.** The contract is frozen since the end of M3 (E3.3,
-[ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)); it was at `ContractVersion` 1 until the
-project model and is at **2** since ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)):
-the repository a format names is the qualified `qname.Repo` (`RepoRef.Name`, no bare key), the read scope answers
+[ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)); `ContractVersion` of
+[formats.go](../../internal/formats/formats.go) says at which version.
+The repository a format names is the qualified `qname.Repo` (`RepoRef.Name`, no bare key;
+[ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)), the read scope answers
 `MayRead` and `Shape` for a qualified repository, the link builder renders `File` and `Registry` addresses from it, a
-`Refusal` carries `Name` and `CacheView`, a `Request` reports `Addressed()`, and `catalog.ValidID` is gone (the shape of a
-format ID is `qname.ValidFormat`). Every registered format was moved in the same change.
+`Refusal` carries `Name` and `CacheView`, a `Request` reports `Addressed()`, and the shape of a format ID is `qname.ValidFormat`.
 `TestR_ARCH_025_TheFrozenContractChangesOnlyWithItsSurfaceFile` holds the exported surface of `internal/formats` and of
 `internal/formats/catalog`, and the types of the two leaf packages the contract speaks in (`internal/vuln/advisory` with its
 constants, `internal/vuln/match`; ADR-150, Q-VULN-73), equal to
-[internal/formats/testdata/contract.txt](../../internal/formats/testdata/contract.txt); every change of it is an ADR, and
-R-ARCH-025 says which changes keep the version (Q-ARCH-280).
+[internal/formats/testdata/contract.txt](../../internal/formats/testdata/contract.txt).
+R-ARCH-025 says what a change of it is written as and which changes keep the version (Q-ARCH-280).
 
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
@@ -5953,7 +5878,7 @@ kind belongs to one queue, and
 |---|---|---|
 | `default` | API operations and work a request starts: retention runs, `vuln-evaluate`, `vuln-claimed-names`, `vuln-rescan` | 4 |
 | `maintenance` | the scheduled housekeeping: `gc`, `gc-full`, sweeps, cleanups, prunes, `data_migration_*`, `secrets-reencrypt`, `vuln-findings-retention`, `vuln-dismissal-expiry`; `release-check` | 1 |
-| `index` | `nuget-symbol-index` and later index builds | 2 |
+| `index` | the formats' index builds and reindexes (`deb-index`, `rpm-index`, `apk-index`, `npm-reindex`, …), `nuget-symbol-index`, the reads of a remote's indexes and stored files (`deb-remote-parse`, `helm-remote-index`, `npm-remote-describe`, …), `remote-reread`, `signature-fetch` | 2 |
 | `delivery` | webhook deliveries (P1) | 8 |
 | `mirror` | `mirror-pass` (phase 6b); `mirror-dispatch` runs on `dispatch` (Q-ARCH-321, Q-ARCH-1106) | 2 |
 | `vuln` | the advisory sync: `vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev`, `vuln-sync-eol`, `vuln-sync-epss` | 1 |
@@ -6196,7 +6121,7 @@ Normative rules:
 | `secrets-reencrypt` | R-ARCH-021 | Manual task without a schedule, `exclusive`. It refuses to start while the replicas' key rings are incompatible. |
 | `data_migration_<name>` | R-ARCH-026 | Resumable through `checkpoint` |
 | `remote-reread` | [storage.md](storage.md) R-STOR-019, [Q-STOR-8750](storage.md#q-stor-8750--a-marked-file-is-read-again-once-per-release-and-after-its-limits-changed) | Queue `index`, dedup key `remote-reread:<item id>`, `coalesce`: one job per file of a remote that is marked `<prefix>unread` and due, enqueued by the task `describe` alone. It reads the stored object, never the upstream, and commits in one transaction. `MaxAttempts: 5`. |
-| `nuget-symbol-index` | [formats/nuget.md](formats/nuget.md) R-NUGET-021 (P1) | Queue `index`, dedup key `nuget-symbol-index:<version id>`, `exclusive`: one job per symbol package, enqueued in the symbol push's commit, by a reindex of the repository (`nuget-reindex`, queue `index`, `coalesce` on `index:<repository id>`) and, for a package that waits without a job, by the task `describe` ([formats/nuget.md](formats/nuget.md) Q-NUGET-181). The handler re-checks `indexed_at` under the `nuget_symbol_package` row lock, so a released, retried or reindex-started run commits nothing twice; a package that cannot be indexed ends with `index_error` instead of failing the job. |
+| `nuget-symbol-index` | [formats/nuget.md](formats/nuget.md) R-NUGET-021 (P1) | Queue `index`, dedup key `nuget-symbol-index:<item id>` (the `.snupkg`'s), `exclusive`: one job per symbol package, enqueued in the symbol push's commit, by a copy or a restore of a package not indexed yet, by a reindex of the repository (`nuget-reindex`, queue `index`, `coalesce` on `index:<repository id>`) and, for a package that waits without a job, by the task `describe` ([formats/nuget.md](formats/nuget.md) Q-NUGET-181). The handler re-checks `indexed_at` under the `nuget_symbol_package` row lock, so a released, retried or reindex-started run commits nothing twice; a package that cannot be indexed ends with `index_error` instead of failing the job. |
 | `nuget-nuspec-extract` | [formats/nuget.md](formats/nuget.md) Q-NUGET-193 | Queue `index`, dedup key `nuget-nuspec-extract:<version id>`, `exclusive`: one job per version a copy gave a local repository without its `.nuspec`, enqueued in the copy's transaction five seconds ahead, behind the copy's request, which extracts its first four versions itself. The handler reads the `.nuspec` entry of the stored `.nupkg` and commits it as the version's item; a version that left or a `.nuspec` held already ends the job without a write. |
 | `rubygems-index` | [formats/rubygems.md](formats/rubygems.md) R-GEMS-020 | Queue `index`, dedup key `index:<repository id>`, `coalesce`: one build per virtual RubyGems repository or remote with delivery rules, enqueued without delay in the transaction of a change of a local member's gems, of the creation of the repository and of a change of settings, delivery rules or claims, and by a request whose members moved on since the stored build, delayed then so that the build is `rubygems.virtual_index_interval` after the last. A run for a changed gem that starts sooner after the last build than that one took enqueues itself for the rest, at most the interval, and ends. A run reads what each remote member appended since its cursor, appends a line per changed name to `versions` and writes the file anew on the month's first run; it holds no transaction while it reads. `MaxAttempts: 5`. |
 | `cluster-change-prune` | R-ARCH-018 | Scheduled every 10 minutes, `exclusive`. Deletes a `cluster_change` row once the next row of its area is older than `cluster.change_retention`. The newest row of each area is therefore always kept, and a replica that polled within the retention still finds the row at its last applied epoch, which change-area step 5 of R-ARCH-018 checks. Idempotent. |
@@ -8094,7 +8019,7 @@ describe the policy from the first stable release on.
 | Token formats | `qdr_*_` prefixes (INV-8) | A prefix never changes meaning. New token types get new prefixes. A second spelling of the same token (the Hub's `hf_qdr<type><rest>`, ADR-368) is no new type and is read only where a route declares it. |
 | Metrics, log and audit fields | Names and labels | Stable within a major. A renamed metric is emitted under both names for at least 2 minors ([operations-and-observability.md](operations-and-observability.md)). |
 | Bastion interface | `bastion.InterfaceVersion`, an integer of its own, carried in `Quader-Bastion-Interface` ([bastion.md](bastion.md) R-BAS-009) | Main installation and Bastion talk only at the same version; every change of the interface raises it, guarded by its surface file; a release that raises it says so in its notes |
-| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), at 47 since a package's advisories are dated by the hour ([formats/pub.md](formats/pub.md) Q-PUB-43620), at 46 since a repository's settings name its ecosystem ([formats/rpm.md](formats/rpm.md) Q-RPM-85340), at 45 since the upstream test takes a place a person names ([formats/debian.md](formats/debian.md) Q-DEB-76160), at 44 since a name server answers with the stored indexes its answer goes by ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-192010), at 43 since no format says that its writes hold a setting ([Q-ARCH-180850](#q-arch-180850--a-write-that-goes-by-a-setting-shares-the-settings-lock-in-its-commit-step)), at 42 since a removal asks the package writer whether its version stays ([formats/rpm.md](formats/rpm.md) Q-RPM-70720), at 41 since a read decision is asked by what it names ([Q-ARCH-140600](#q-arch-140600--a-read-decision-is-asked-by-what-it-names)), at 40 since a name server names every index set a publish has to have read ([ADR-945](../decisions.md#adr-945--a-name-server-names-every-index-set-a-publish-has-to-have-read), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-8170), at 39 since a copier may ask the upstream which files a version has ([ADR-933](../decisions.md#adr-933--a-copier-may-ask-the-upstream-which-files-a-version-has-and-the-format-contract-rises-to-39), [storage.md](storage.md) Q-STOR-36070), at 38 since a miss names every level whose index is not read ([ADR-931](../decisions.md#adr-931--a-miss-names-every-level-whose-index-is-not-read-and-the-format-contract-rises-to-38), [remote-curation.md](remote-curation.md) Q-CUR-9860), at 37 since a format says which stored paths hold an image's manifest ([ADR-930](../decisions.md#adr-930--a-format-says-which-stored-paths-hold-an-images-manifest-and-the-format-contract-rises-to-37)), at 36 since a format says what a copy lacks and the host why ([ADR-927](../decisions.md#adr-927--a-format-says-what-a-copy-lacks-and-the-host-says-why-the-fetch-failed-and-the-format-contract-rises-to-36), [storage.md](storage.md) Q-STOR-21860), at 35 since every format's removals follow the platform's journal ([ADR-569](../decisions.md#adr-569--a-format-states-in-its-descriptor-that-it-journals-its-removals-itself), [Q-ARCH-1546](#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)), at 34 since a pointer's target can lie at a second path ([ADR-917](../decisions.md#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file), [Q-ARCH-1539](#q-arch-1539--a-pointers-target-may-lie-at-a-second-path)), at 33 since no serve-facts key depends on a port's memory ([ADR-917](../decisions.md#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file), [Q-ARCH-1533](#q-arch-1533--the-journal-names-what-a-push-was-about-and-the-replay-asks-the-format-for-the-rest)), at 32 since both engines read one rule of a pre-release ([ADR-913](../decisions.md#adr-913--both-engines-read-one-rule-of-a-pre-release-and-a-flag-counts-only-where-the-format-declares-one), [Q-ARCH-1508](#q-arch-1508--both-engines-and-a-passs-bounds-read-one-rule-of-a-pre-release)), at 31 since the mirror engine marks a plan's pre-releases ([ADR-916](../decisions.md#adr-916--the-mirror-engine-marks-a-plans-pre-releases-and-a-plan-leaves-out-by-the-bounds-answer), [Q-ARCH-1509](#q-arch-1509--the-mirror-engine-marks-a-plans-pre-releases-from-the-formats-one-declaration)), at 30 since a format names its query credential ([ADR-912](../decisions.md#adr-912--ovsx-sends-its-token-in-the-header-alone-and-a-token-in-the-query-of-a-vs-code-extension-request-is-refused), [Q-ARCH-1505](#q-arch-1505--the-contract-names-a-formats-query-credential-and-the-port-of-trusted-publishing-loses-its-audience)), at 28 since a lookup's miss names the next level whose index is not read ([ADR-760](../decisions.md#adr-760--a-miss-names-the-next-level-whose-index-is-not-read-rpm-and-apk-list-their-levels-and-the-format-contract-rises-to-28), [remote-curation.md](remote-curation.md) Q-CUR-301), at 27 since a route names the authorization scheme it reads ([ADR-693](../decisions.md#adr-693--a-route-names-the-authorization-scheme-it-reads-and-the-format-contract-rises-to-27), [Q-ARCH-1336](#q-arch-1336--a-route-names-the-authorization-scheme-it-reads-in-one-field)), at 26 since a cleanup run reads the formats' protections of a page at once ([ADR-681](../decisions.md#adr-681--a-cleanup-run-reads-the-formats-protections-of-a-page-at-once-and-the-format-contract-rises-to-26), [storage.md](storage.md) Q-STOR-829), at 24 since a format names the document that names an artifact ([ADR-447](../decisions.md#adr-447--the-document-that-names-an-artifact-is-the-formats-to-name), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-570), at 19 since a remote keeps serving what its upstream deleted ([ADR-324](../decisions.md#adr-324--every-remote-keeps-serving-what-the-upstream-deleted-and-the-format-contract-rises-to-19), [repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-494), at 18 since the blobs of a withheld image are withheld with it ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [formats/oci.md](formats/oci.md) Q-OCI-278), at 17 since an audit's internal names depend on the repository it reaches ([ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter), [vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-301), at 16 since path patterns name packages and folders ([ADR-174](../decisions.md#adr-174--the-format-contract-names-the-file-of-a-version-decides-many-paths-at-once-and-gives-formats-the-versions-a-caller-may-read), [authorization.md](authorization.md) Q-AUTHZ-255), at 10 since the receipt attestations ([ADR-230](../decisions.md#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker), [signatures.md](signatures.md) R-SIG-044), at 9 since the gate per repository ([ADR-231](../decisions.md#adr-231--a-repository-can-serve-only-artifacts-with-a-verified-signature-a-gate-at-download-for-every-format-judged-from-stored-verdicts-and-failing-closed), [signatures.md](signatures.md) R-SIG-063), at 8 since the signatures ([ADR-228](../decisions.md#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version), [signatures.md](signatures.md) R-SIG-022), at 7 since the probes ([ADR-207](../decisions.md#adr-207--a-probe-starts-the-download-of-its-version-in-the-background-the-format-contract-is-at-version-7), [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065), at 6 since the download limits ([ADR-206](../decisions.md#adr-206--download-limits-budgets-per-caller-and-repository-technical-tokens-on-three-levels-audit-and-enforce), [usage-and-limits.md](usage-and-limits.md) R-LIM-036), at 5 since the fetch of a version ([ADR-205](../decisions.md#adr-205--the-format-contract-declares-what-a-fetch-of-a-version-is-and-a-size-may-be-partial-or-not-known-the-contract-is-at-version-5)), at 4 since the upstream presets ([ADR-198](../decisions.md#adr-198--the-format-catalog-names-a-formats-upstream-presets-and-the-contract-is-at-version-4)), at 3 since the upload sessions ([ADR-178](../decisions.md#adr-178--the-upload-sessions-finalize-takes-an-offset-and-reports-the-received-count-and-the-contract-is-at-version-3)), after 2 of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project)) | Internal and compile-time checked; no external promise. Every change is an ADR; the rule for changing it is below |
+| Format contract | `formats.ContractVersion`, frozen since the end of M3 ([ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)); the comment of the constant in [formats.go](../../internal/formats/formats.go) names what each version changed | Internal and compile-time checked; no external promise. The rule for changing it is below |
 
 **Major version 0.** Quader releases stay on major version 0 until the owner decides otherwise
 ([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0)); Semantic Release sets each version from the
@@ -8107,15 +8032,16 @@ major, and a breaking change in 0.x is announced in the release notes with its m
 **Evolution of the format contract after the freeze.** The contract froze at `ContractVersion` 1 at the end of M3 (E3.3,
 [ADR-141](../decisions.md#adr-141--the-format-contract-is-frozen-at-version-1)), as the smaller one: what no caller in
 the core could use is not in it (Q-ARCH-256). From the freeze on:
-- *Every change is an ADR.* `TestR_ARCH_025_TheFrozenContractChangesOnlyWithItsSurfaceFile` holds the exported surface
+- *Every change is written down.* An addition is a decision block (`Q-`) of the specification or an ADR; a breaking change is an
+  ADR. `TestR_ARCH_025_TheFrozenContractChangesOnlyWithItsSurfaceFile` holds the exported surface
   of `internal/formats` and of the catalog leaf `internal/formats/catalog` (every type with its exported fields,
   interface methods and methods, every function, every constant and variable with its value), and the types with their
   fields and methods of the leaves the contract exposes (`internal/vuln/advisory`, with its constants, and
   `internal/vuln/match`; their functions are not part of the contract), equal to
   [internal/formats/testdata/contract.txt](../../internal/formats/testdata/contract.txt), whose first line is
   `ContractVersion`. A change of the surface fails the test until the file is regenerated
-  (`go test ./internal/formats -run TestR_ARCH_025 -update-contract`) in the change that carries its ADR. The test does
-  not tell an addition from a breaking change; the ADR decides which it is, by the rules below (Q-ARCH-280).
+  (`go test ./internal/formats -run TestR_ARCH_025 -update-contract`) in the change that carries its decision. The test does
+  not tell an addition from a breaking change; the decision says which it is, by the rules below (Q-ARCH-280).
 - *A new behaviour is added, never inserted.* A behaviour whose presence the core must know, because it changes what an
   engine does (a discovery document, a fill hook, a restore hook), is an optional interface of `internal/formats` with a
   field in `Capabilities`; `CapabilitiesOf` finds it when the format registers, the registry records it, and the core
@@ -8131,10 +8057,7 @@ the core could use is not in it (Q-ARCH-256). From the freeze on:
   call them and implement none, so adding is compatible.
 - *`ContractVersion` rises only when the meaning of an existing method changes* (an argument gains a rule, a result a
   case), a signature changes or a method or field leaves. The change is applied to every registered format in the same
-  change, `Register` refuses a format written against the older number, and its ADR names what breaks. The narrowed
-  signatures of Q-ARCH-260 (a format names only its own repository, H-329) were the first such change on record, and the
-  qualified repository name of the project model ([ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project))
-  raised the version to 2.
+  change, `Register` refuses a format written against the older number, and its ADR names what breaks.
 - The conformance kit gains a check for every new behaviour in the change that adds it, and the written blocks of R-ARCH-008
   and R-ARCH-009 change with the code (`TestR_ARCH_008_TheWrittenContractEqualsTheCode`). A check added to the kit later
   applies to every format in the change that adds it.
@@ -12338,8 +12261,8 @@ until their job is touched.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: `make fuzz-nuget` runs the six targets of `NUGET_FUZZ_TARGETS` one after another. At 30 minutes each that is three hours, longer than any job
-of the workflow may run. The closing run has to fuzz the NuGet readers (`nupkg`, `nuspec`), which parse untrusted archives and XML, and the version and ID rules
+Context: `make fuzz-nuget` runs the targets of `NUGET_FUZZ_TARGETS`, six when this was decided, one after another. At 30 minutes each that is three hours, longer
+than any job of the workflow may run. The closing run has to fuzz the NuGet readers (`nupkg`, `nuspec`), which parse untrusted archives and XML, and the version and ID rules
 (`version`, `id`), which define the order of every version.
 
 | Option | What it means | For | Against |
@@ -12349,16 +12272,15 @@ of the workflow may run. The closing run has to fuzz the NuGet readers (`nupkg`,
 | (c) Three legs as `fuzz-npm` has them, each sequential | Same as (b) with the sequence inside a leg | The shape of the npm job | The same budget problem: two targets of 30 minutes each in one leg, and six in all |
 | (d) The root package's `FuzzR_ARCH_028_Match` joins the run | A target of the root package | Covers the classifier of NuGet | `fuzz-nuget` takes `package:Target` pairs under `internal/formats/nuget/<pkg>`, which the root package is not |
 
-**Choice:** (a). The matrix names the same six pairs as `NUGET_FUZZ_TARGETS` in the Makefile, so the closing run fuzzes what the local target fuzzes.
+**Choice:** (a). The matrix names the same pairs as `NUGET_FUZZ_TARGETS` in the Makefile, each with its package below `internal/`, so the closing run
+fuzzes what the local target fuzzes.
 
 **Rationale:** the wall clock stays at 30 minutes, and a finding is isolated to one leg with its input. The cost is a second copy of the list: a target
 added to `NUGET_FUZZ_TARGETS` is fuzzed in the closing run only when the matrix names it too.
 
-**Revisit:** when the runner pool cannot hold six legs at once, or when the copy of the list drifts (then the workflow reads the list from the Makefile).
+**Revisit:** when the runner pool cannot hold the legs at once, or when the copy of the list drifts (then the workflow reads the list from the Makefile).
 Not decided here: whether the root package's match fuzz belongs to the closing run (option (d)).
 
-Since 2026-11-22 the list holds eight pairs and names each package below `internal/`: the reader of a NuGet signature joined with two targets
-([signatures.md](signatures.md#q-sig-216--quader-reads-nugets-cms-itself-and-a-signer-named-by-its-key)); the matrix names the same eight.
 
 **Applied in the spec:** none (CI wiring). Elsewhere: [release.yml](../../.github/workflows/release.yml) (job `fuzz-nuget`),
 [releasing.md](../developer/releasing.md#ci), [nuget.md](../developer/nuget.md#fuzzing), [build-and-test.md](../developer/build-and-test.md).
@@ -23362,8 +23284,8 @@ objects. Built: [fuzzrotation](../../internal/tools/fuzzrotation/main.go), `make
 `TestR_ARCH_028_TheFuzzRunSharesItsBudget`, `TestR_ARCH_028_AFuzzRunThatStandsStillIsSeen`,
 `TestR_ARCH_028_EveryFuzzTargetHasItsTurnAtNight`, `TestR_ARCH_028_TheReadersAreFuzzedInOneJobOfAFixedTime`.
 
-Context: the readers of foreign bytes, of packages, signatures, tokens, claims, pictures and names, have 129 fuzz targets in 97 packages
-beside the five of the stored format. Every `go test` runs their seeds; new inputs were searched
+Context: the readers of foreign bytes, of packages, signatures, tokens, claims, pictures and names, have well over a hundred fuzz targets
+beside those of the stored format. Every `go test` runs their seeds; new inputs were searched
 for by hand, and for npm and NuGet in the run that closes a phase. By the rule "Tests stay runnable" a night must not grow with the formats.
 
 | Option | For | Against |

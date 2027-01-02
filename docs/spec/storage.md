@@ -14389,8 +14389,8 @@ decision at one format holds for every format (rules.md §5).
 ### Q-STOR-741 · A copied item's format rows are written by the target's format from the source's rows, decided there as a publish
 
 Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the owner objects. Built:
-the interface, `NoCopy` and the engine's call; the copiers of npm (M8-2), NuGet (M8-3), OCI (M8-4), Maven (M8-5), PyPI
-(M8-6), Helm (M8-7), Go (M8-8), Debian (M8-9), Ansible (M8-10), Terraform (M8-11) and Ollama (M8-12); `Register`'s requirement (`checkCopy`
+the interface, `NoCopy` and the engine's call; the formats' copiers
+([which format takes a copy](../developer/format-capabilities.md#packages-and-versions)); `Register`'s requirement (`checkCopy`
 of [formats.go](../../internal/formats/formats.go)).
 
 Context: R-STOR-019 says "format plug-in hooks run for both repositories in the same transaction", but the format contract has no hook for
