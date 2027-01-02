@@ -402,7 +402,7 @@ list, `/authz/me`, the codes and the audit detail over HTTP on three replicas in
 | a session cookie (`Subject.SessionID` or `AuthMethod == "session"`) | `deny.populate` |
 | an endpoint with `cache_fill: false` (`Subject.Endpoint != ""` and `!Subject.CacheFill`) | `deny.populate` |
 | not a remote repository, or a `cacheFillAction` that names neither `read` nor `deploy` | `deny.populate` |
-| the action of `cacheFillAction` (`read` by default, `deploy` for a frozen mirror) | `deny.populate`, `Missing` the action |
+| the action of `cacheFillAction` (`read` by default, `deploy` for a frozen mirror), asked without the two ceilings the read has passed (`withoutCeilings`, Q-AUTHZ-15390) | `deny.populate`, `Missing` the action |
 
 `MayPopulateOn` is the question form: nothing is counted or audited. The remote engine asks it where a refusal is served
 from the cache (an expired document served stale); `MemberUsableOn` asks it for a remote member. `PopulateOn` is the form

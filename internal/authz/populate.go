@@ -50,6 +50,15 @@ func endpointFills(sub Subject) bool { return sub.Endpoint == "" || sub.CacheFil
 // installation's upstream requests and its quota there, such as Docker Hub's pull limit (bastion.md Q-BAS-531).
 func anonymousThroughBastion(sub Subject) bool { return sub.Anonymous && sub.Bastion != "" }
 
+// withoutCeilings is the subject the populate check asks the action of cacheFillAction of: what the caller itself holds. The endpoint's
+// exposure and a Bastion's distribution admit no action but read (R-EP-013, R-AUTHZ-043), and this one is no act of the client, which
+// reads: Quader writes its cache (Q-AUTHZ-15390). They have decided the read of the same coordinate. A CI token's triggering user is
+// built from this subject (boundUser), so its own decision is asked the same way. Only populate calls it, after that read was allowed.
+func (s Subject) withoutCeilings() Subject {
+	s.Endpoint, s.Bastion = "", ""
+	return s
+}
+
 // populate decides the populate check on a coordinate of a remote repository.
 // readRefused says that the refusal is the read decision itself, which the caller
 // answers and audits as a read.
@@ -80,7 +89,7 @@ func (e *Engine) populate(idx *Index, sub Subject, c Coordinate) (d Decision, re
 	}
 	pc := c
 	pc.Actions = []Action{a}
-	pd := e.evaluate(idx, sub, pc)
+	pd := e.evaluate(idx, sub.withoutCeilings(), pc)
 	if pd.Outcome != Allow {
 		return deny, false
 	}

@@ -1259,7 +1259,7 @@ func Allowed(sub Subject, idx *Index, a Action, c Coordinate) bool {
   the coordinate has no endpoint, so a decision cannot be made under another endpoint's ceiling, and
   a subject without an endpoint (a job, a command) has none.
 - **Reads only** (Q-EP-9). On an endpoint with `exposure: rules`, `Admits` refuses every action
-  other than `read`.
+  other than `read`. The populate check asks it for the read alone (R-EP-019).
 - **Beside it, a Bastion's distribution** ([authorization.md](authorization.md) R-AUTHZ-043). A
   request that came through a Bastion carries its registration (`Subject.Bastion`), whose
   distribution is a second ceiling of the same kind, applied in the same place and bound to every
@@ -1709,7 +1709,9 @@ Priority: **MVP** · Covers: quader-only
   Q-AUTHZ-153).
 - Forwarded search (R-NUGET-016) is not forwarded on such an endpoint; the remote answers with its
   cache-only search.
-- With `cache_fill: true`, the subject's populate check decides, as on the default endpoint.
+- With `cache_fill: true`, the subject's populate check decides, as on the default endpoint: on an
+  endpoint with exposure rules too, for what the rules expose, also where `cacheFillAction` is
+  `deploy` ([authorization.md](authorization.md) Q-AUTHZ-15390).
 - A refused upstream contact increments `quader_endpoint_cache_fill_refused_total{endpoint}` and
   writes no negative entry (R-REPO-025 step 9). The remote engine counts the fills it refuses; the
   virtual engine counts each remote member it does not ask for an artifact because the endpoint
@@ -1724,6 +1726,9 @@ Acceptance criteria:
   same command on `customers` succeeds.
 - With `cache_fill: true` on `customers` and a bound token whose service account may populate
   `npmjs`, the first command fetches from the upstream.
+- With `cacheFillAction: deploy` on `npmjs` too, a bound token that holds `deploy` there fetches an
+  exposed, uncached version on `customers`; one with `read` alone gets `403`
+  `populate_not_permitted`.
 
 ## Restores
 
@@ -2060,7 +2065,7 @@ Status: **Decided by the development agent** — selected from the options below
 **Rationale:** Retrieval is the request, and every write path carries checks whose threat model
 assumes internal publishers. An endpoint with `exposure: all` still accepts writes, so an internal
 second endpoint is not limited. The development agent would revisit this when the owner names a
-partner upload case.
+partner upload case. The fill of a remote's cache is no write of the client (R-EP-019).
 
 **Applied in the spec:** R-EP-013.
 

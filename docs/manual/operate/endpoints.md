@@ -24,7 +24,7 @@ The default endpoint serves every family, accepts every token type unbound and a
 one `boundTokensOnly: false` and `pat` in `tokenTypes`, or it refuses personal tokens. With a further endpoint it answers only the
 hosts of `config.server.base_url` and `additional_base_urls`; add others (the in-cluster Service) to `endpoints.default.hosts`.
 
-`uiBaseUrl` is the UI's address in a further endpoint's answers; `""` means no page links or browser login.
+`uiBaseUrl: ""` means no page links or browser login.
 
 ## Configure endpoints with the Helm chart
 
@@ -169,14 +169,14 @@ their canonical form, a crate's as published (`0.1.0+zstd.1.5.6`); a range takes
 - A package document lists only exposed versions; a tag on a hidden version disappears, and `latest` moves to the highest exposed release.
 - Every URL uses the endpoint's host.
 - Publishing answers `403 endpoint_read_only`, `npm audit` `501`.
-- Without cache fill a remote serves only its cache, otherwise `403 populate_not_permitted`: fill it through the default endpoint.
+- Without cache fill a remote serves only its cache, otherwise `403 populate_not_permitted`: fill it through the default endpoint. With
+  it, whoever fills the cache there fills it here.
 - Package times stay real.
 
 ## NuGet through a customer endpoint
 
 - Version lists, registrations and search list only exposed versions; counts and pages follow.
-- A hidden version answers `404`, which the client reports as `NU1102`. Dependencies are not filtered: check their IDs in the **Preview**
-  first.
+- A hidden version answers `404`, which the client reports as `NU1102`. Dependencies are not filtered: check their IDs in the **Preview**.
 - The service index lists no publish resource; a direct push answers `403 endpoint_read_only`.
 - Pre-releases stay hidden unless a rule exposes them, whatever the client asks.
 

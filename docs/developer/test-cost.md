@@ -16593,3 +16593,13 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Web unit | `format-time.spec.ts`: 14 distances both ways in two languages, the days across a change of the clock, the widest words | below 0.1 s | none | none measurable |
 
 With 25 formats the same.
+
+## 1131. What the cases of a frozen mirror's fill on every endpoint add (SRF-POPULATERULES-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/authz` | eight callers on three ways in, the fixed subjects, the explanation, the acts that stay refused, the reach through a Bastion | under 0.05 s | an index of three repositories | none measurable |
+
+With 25 formats: the same.

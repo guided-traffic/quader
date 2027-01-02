@@ -5,7 +5,7 @@ Create, edit or delete a repository, and order a virtual one's members.
 ## Where repositories are
 
 **Your work › Repositories** lists every repository you see, filtered by project, format, class or
-**Disabled only**; the admin area has none. A project's **Repositories** shows its own and offers **New repository**.
+**Disabled only**. A project's **Repositories** shows its own and offers **New repository**.
 The badge **System** marks the two repositories Quader keeps for its scanners ([Upstream registries](upstream-registries.md#where-the-system-repositories-show)).
 
 Classes, keys and addresses: [Repositories](../use/repositories.md). A remote's upstream, cache and mirror:
@@ -23,7 +23,7 @@ Classes, keys and addresses: [Repositories](../use/repositories.md). A remote's 
 
 **Repository set** creates three: `<format>-local`, `-remote` and `-virtual` over both.
 
-**Advanced settings** hold the rest, defaults filled in. A key is unique in its project until a deleted
+**Advanced settings** hold the rest. A key is unique in its project until a deleted
 repository is gone; `batch-create`, `batch-update`, `batch-get`, `batch-delete` and `quick-setup`
 are reserved.
 
@@ -42,7 +42,7 @@ are reserved.
 
 A pattern matches generic files' paths and package or image names elsewhere (`@acme/*`, `team/*`). A remote has none: its
 [delivery rules](remote-repositories.md#delivery-of-a-remote-repository) decide. A virtual repository's
-pattern for `nginx` or `library/nginx` covers both only on its Docker Hub member.
+pattern, a claim or a pin rule for `nginx` or `library/nginx` covers both only on Docker Hub members.
 
 ### Visibility
 
@@ -50,7 +50,7 @@ pattern for `nginx` or `library/nginx` covers both only on its Docker Hub member
 policy names ([Permissions](permissions.md)). A new repository starts at the lower of the installation's default and the project's
 level; a level above the project's is disabled. An Owner may keep, not newly choose, a level restricted to administrators.
 
-Where the format has a README or documentation, **Wiki visibility** gives it a lower level; it opens by itself when the two differ.
+**Wiki visibility** gives a README or documentation a lower level; it opens by itself when the two differ.
 
 ### Format settings
 
@@ -88,8 +88,6 @@ A public package could replace an internal namesake.
 | Shadowing check | A first publish of a name a remote member serves needs a claim or `manage` (`403 shadows_remote_package`), also of one held as fetched copies. Any change that shadows (claim removal, delete, priority switch, Debian suite, RPM path) lists names first, audited, also those [not checked](../operate/limitations.md#remote-repositories-and-bastions) |
 | Pin rule of a virtual repository | Names come only from listed members |
 
-A claim or pin rule on `nginx` or `library/nginx` covers both only for Docker Hub members.
-
 A virtual repository with local and remote members, no pin rule or claim, and the first-publish claim off warns
 `dependency_confusion_unprotected`.
 
@@ -108,7 +106,7 @@ Pin rules, package ownership and these members have no field: change the **Store
 | `priorityMember` | Local or remote member asked first in every virtual repository |
 | `virtual.mergedMetadataTtlSeconds` | Lifetime of merged documents |
 | `remote.connectTimeoutMs`, `readTimeoutMs` | Upstream request timeouts |
-| `remote.cacheFillAction` | What filling the cache needs besides `read`: nothing, or `deploy` |
+| `remote.cacheFillAction` | What filling the cache needs besides `read`: nothing, or `deploy`, which then fills it on every endpoint that fills caches and through a Bastion |
 | `remote.cache.maxStaleSeconds`, `availability.failureThreshold`, `circuitOpenSeconds` | Expired metadata served while the upstream fails; when it counts as down |
 | `remote.integrity`, `remote.limits`, `remote.sourceNetwork` | Checksum and content-type policy, size (but the largest file) and concurrency bounds, the source address |
 
@@ -122,13 +120,13 @@ disabled and listed `suspended` with the change. Set it again, replaced credenti
 
 ## Edit, disable or delete
 
-Each settings section has its own **Save changes**. **Changed by someone else since you
+**Changed by someone else since you
 opened it** offers **Copy my changes**, **Reload (discard mine)** and **Overwrite**. A higher visibility level, a further Bastion, another
 upstream address or host, and a looser malware, signature or vulnerability setting ask for a recent sign-in.
 
 **Advanced** holds **Disable repository**, **Move to another project** ([Projects](projects.md)) and **Delete repository**.
 A disabled remote keeps its cache: **Delete cache** empties it in a background job and needs `delete`
-([Permissions](permissions.md#actions)); without the right to change the settings, **Advanced** shows it alone, as on a well-known registry.
+([Permissions](permissions.md#actions)); without the right to change the settings, **Advanced** shows it alone.
 Deleting is final and asks for the key and a recent sign-in. A member or target of a virtual repository is refused; **Delete** in
 the list's row menu offers **Also remove it from the virtual repositories that include it**. A local or remote repository's
 content goes in a background job.

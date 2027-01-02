@@ -219,6 +219,11 @@ treats such a member as a miss. A customer can therefore neither fill Quader's c
 Quader's upstream traffic depend on its requests. Every prevented contact is counted in `quader_endpoint_cache_fill_refused_total`
 (`TestR_EP_019_TheCacheFillPolicyOfAnEndpoint`).
 
+With `cache_fill: true` the populate check decides as on the default endpoint. The action `cacheFillAction` names is asked of the
+caller's own rights; the exposure has decided the read of the same package and path and is not asked again, since the client writes
+nothing ([Q-AUTHZ-15390](../spec/authorization.md#q-authz-15390--the-action-of-cachefillaction-is-asked-of-what-the-caller-holds)).
+What no rule exposes is fetched by nobody there.
+
 ## How long a change takes
 
 A rule is a row of `endpoint_exposure_rule`. Every write runs in one transaction with the change-log note of the area

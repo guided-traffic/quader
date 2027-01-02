@@ -1196,6 +1196,9 @@ the remote request path (R-REPO-025, step 9) is this setting.
   period has expired, need `read` plus the action named by `cacheFillAction`. Both count as
   populating: a refreshed document advertises versions whose files a read-only caller could not
   fetch.
+- The action `cacheFillAction` names is asked of the caller's own rights. The ceiling of an endpoint with exposure rules and of a
+  Bastion's distribution has decided the read of the same package and path and is not asked again: the client writes nothing
+  ([Q-AUTHZ-15390](#q-authz-15390--the-action-of-cachefillaction-is-asked-of-what-the-caller-holds)).
 - A caller who may read but not populate gets what the cache holds, but for a Go version the policy `require` holds back at Go's own addresses until it
   is verified ([formats/go.md](formats/go.md) Q-GO-5321, the same 403). A direct request for an
   uncached path answers 403 `populate_not_permitted` (the caller may read the repository, so 403
@@ -1316,6 +1319,9 @@ Acceptance criteria:
   remote that fills on read and that a Bastion distributes, the anonymous caller through the Bastion reads, is refused the populate
   check (`403 populate_not_permitted` with nothing cached) and reads a virtual repository's remote member from its cache only; the
   anonymous caller at the main installation's door and a token holder through the Bastion populate.
+- Unit (`TestR_EP_019_ACallerWhoMayDeployFillsOnAnEndpointWithRules` and its neighbours in
+  [populate_ceiling_test.go](../../internal/authz/populate_ceiling_test.go)): on the default endpoint, on one with exposure rules and through
+  a Bastion the same callers fill a remote with `cacheFillAction: deploy`; `deploy` itself stays refused on the latter two.
 - In the `public` project `web`, a merge patch `{"visibility": {"artifacts": "public"}}` on `npmjs` (`cacheFillAction:
   read`) answers 200 with `"warnings": ["public_populates_remote"]`; the same patch on a remote repository with
   `cacheFillAction: deploy` answers 200 without that warning.
@@ -4050,7 +4056,8 @@ exposure ([endpoints.md](endpoints.md) R-EP-013,
   administrators, `content:bypass`, the anonymous subject, a system and a certificate subject included, and never grants. The rows it
   reads are the effective ones (a choice exists only while its Bastion allows the project, migration `00159`), compiled into the grant
   index from the same snapshot; every change of the distribution raises the authorization's epoch, so every replica decides with it within
-  the epoch's bound (R-AUTHZ-028).
+  the epoch's bound (R-AUTHZ-028). The populate check's question for the action of `cacheFillAction` is no action of the request
+  (R-AUTHZ-008).
 - **The answer of a missing repository.** The refusal is the one a repository the index does not know gets for the same subject: `404`
   byte-identical to a missing one for a read with a credential, `401` with the challenge for the anonymous subject, `403` for a write. The
   reason is `deny.distribution` (R-AUTHZ-029), which no answer carries.
@@ -9857,6 +9864,31 @@ Context: a local repository of six formats holds one spelling of a name. Whoever
 
 **Applied in the spec:** R-AUTHZ-018, R-AUTHZ-024; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-023;
 [architecture.md](architecture.md) R-ARCH-008; the name rule of each of the six formats.
+
+### Q-AUTHZ-15390 · The action of `cacheFillAction` is asked of what the caller holds
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-POPULATERULES-1) — selected from the options below; it stands until
+the owner objects. **Built:** `populate` and `Subject.withoutCeilings` of [populate.go](../../internal/authz/populate.go). Tests, unit:
+[populate_ceiling_test.go](../../internal/authz/populate_ceiling_test.go).
+
+Context: an endpoint with exposure rules (R-EP-013) and a Bastion's distribution (R-AUTHZ-043) admit no action but `read`. The populate
+check of a remote with `cacheFillAction: deploy` asks for `read` and for `deploy`.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) Both ceilings decide the read; the second question is what the caller holds (chosen)** | R-EP-019 as written: the subject's populate check decides as on the default endpoint. The client reads, Quader writes its cache | None found: a name no rule exposes ends at the read |
+| (b) The ceilings refuse the second question too | One rule for every question | A frozen mirror is filled by nobody there, whatever the operator grants, and its reach through a Bastion is never `full` |
+
+**Choice:** (a) Both ceilings decide the read, the caller's own rights the action.
+
+| Question | Answer |
+|---|---|
+| Who fills there | Who fills on the default endpoint. The anonymous caller through a Bastion, a browser session, a system, a certificate and a link subject never do, nor anybody with `cache_fill: false` |
+| Token scope, levels, grants | Decide the second question as on the default endpoint |
+| A CI token bound to its triggering user | The user's own decision is asked the same way |
+| A write of the client | Stays under both ceilings: `endpoint_read_only`, and through a Bastion the refusal of R-AUTHZ-043 |
+
+**Applied in the spec:** R-AUTHZ-008, R-AUTHZ-043; [endpoints.md](endpoints.md) R-EP-013, R-EP-019, Q-EP-9.
 
 ## What this does not cover
 
