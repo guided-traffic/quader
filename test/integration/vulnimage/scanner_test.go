@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/ocistub"
 )
@@ -232,6 +234,23 @@ func TestR_VULN_042_ARemoteImageWithoutItsLayersEndsLayerMissing(t *testing.T) {
 	}
 }
 
+// waitSwitch waits until the web replica follows the last committed switch of the repository in both places that refuse a disabled one
+// (Q-VULN-226): the repository snapshot, by which a client's pull of app:1.0 gets status, and the grant index, by which the scanner's
+// pull is decided (authz.Engine.decideSystem). A client's pull alone does not show the second: the replica's own commit drops the
+// snapshot at once, while the index follows with a build in the background (R-AUTHZ-028).
+func (f *flow) waitSwitch(what string, status int) {
+	f.t.Helper()
+	engine, _ := f.api.App.Authorizer().(*authz.Engine)
+	if engine == nil {
+		f.t.Fatal("the web replica has no grant index")
+	}
+	want := f.st.Number(`SELECT epoch FROM cluster_epoch WHERE area = $1`, cluster.AreaRepoConfig)
+	testenv.WaitFor(f.t, what, 30*time.Second, func() bool {
+		return engine.Index().Label().RepoEpoch >= want &&
+			f.do("GET", v2("app")+"/manifests/1.0", nil, "Accept", manifestType).Status == status
+	})
+}
+
 // R-VULN-042: the rows of a disabled repository are not due, so its images are not scanned while the job scans the images of another
 // repository; enabling it makes them due again.
 func TestR_VULN_042_TheImagesOfADisabledRepositoryAreNotScanned(t *testing.T) {
@@ -272,11 +291,8 @@ func TestR_VULN_042_TheImagesOfADisabledRepositoryAreNotScanned(t *testing.T) {
 		t.Fatalf("%d analyses, want the enabled repository's one", n)
 	}
 	patch(`{"disabled":false}`)
-	// The scan listener decides by the replica's grant index, which follows the change at its next epoch: the scan is started once a
-	// client's pull through the same replica sees the repository again, so that the pull is not refused as one of a disabled one.
-	testenv.WaitFor(t, "the repository readable again", 30*time.Second, func() bool {
-		return f.do("GET", v2("app")+"/manifests/1.0", nil, "Accept", manifestType).Status == http.StatusOK
-	})
+	// The scan is started once the replica follows the switch, so that the scanner's pull is not refused as one of a disabled repository.
+	f.waitSwitch("the web replica to hold the repository for enabled", http.StatusOK)
 	f.runScan()
 	testenv.WaitFor(t, "the image scanned after the repository was enabled", 60*time.Second, func() bool {
 		return f.st.Number(`SELECT count(*) FROM vuln_image_scan s JOIN repositories r ON r.id = s.repo_id WHERE r.key = $1 AND s.state = 'scanned'`, repoKey) == 1
@@ -305,13 +321,13 @@ func TestR_VULN_034_AScanRefusedForARepositoryTheListenerHoldsDisabledSpendsNoAt
 	// The worker starts before the row is switched: its start writes repositories of its own (the project upstream), which every
 	// replica follows, and would end the window the test holds open.
 	f.startWorker()
-	// The replica holds the switch once its grant index is also the state its change-log poll applied (staleness 0, R-AUTHZ-028
+	f.waitSwitch("the web replica to hold the repository for disabled", http.StatusNotFound)
+	// The window stays open once the grant index is also the state the replica's change-log poll applied (staleness 0, R-AUTHZ-028
 	// "Confirmation and staleness"): until the poll catches up with the change the replica learned from its own commit, its watch loop
 	// builds the index from the rows again (authz.Engine.watchLoop), and a build after the row's switch below would read the repository
 	// enabled and end the window.
-	testenv.WaitFor(t, "the replica to hold the repository for disabled", 30*time.Second, func() bool {
-		return f.do("GET", v2("app")+"/manifests/1.0", nil, "Accept", manifestType).Status == http.StatusNotFound &&
-			testenv.MetricValue(f.api.Metrics(t), "quader_authz_index_staleness_seconds") == 0
+	testenv.WaitFor(t, "the replica's poll to catch up with its grant index", 30*time.Second, func() bool {
+		return testenv.MetricValue(f.api.Metrics(t), "quader_authz_index_staleness_seconds") == 0
 	})
 	f.st.Exec(`UPDATE repositories SET config = jsonb_set(config, '{disabled}', 'false') WHERE key = $1`, repoKey)
 	f.runScan()
@@ -328,17 +344,15 @@ func TestR_VULN_034_AScanRefusedForARepositoryTheListenerHoldsDisabledSpendsNoAt
 		t.Fatalf("%d analyses of an image the scanner could not pull", n)
 	}
 	// The row says enabled already, so the switch through the API goes off and on again: the second write is the change the replicas
-	// follow.
+	// follow. A scan that ran before the grant index follows it would be refused and put off once more, for a minute.
 	patch(`{"disabled":true}`)
 	patch(`{"disabled":false}`)
-	testenv.WaitFor(t, "the repository readable again", 30*time.Second, func() bool {
-		return f.do("GET", v2("app")+"/manifests/1.0", nil, "Accept", manifestType).Status == http.StatusOK
-	})
+	f.waitSwitch("the web replica to hold the repository for enabled", http.StatusOK)
 	f.st.Exec(`UPDATE vuln_image_scan SET not_before = now()`)
 	f.runScan()
-	testenv.WaitFor(t, "the image scanned once every replica follows the switch", 60*time.Second, func() bool {
+	testenv.WaitForExplained(t, "the image scanned once the web replica follows the switch", 60*time.Second, func() bool {
 		return f.st.Number(`SELECT count(*) FROM vuln_image_scan WHERE state = 'scanned' AND attempts = 0`) == 1
-	})
+	}, func() string { return "the row reads (state, attempts, code): " + f.st.Text(row) })
 }
 
 // R-VULN-041, Q-VULN-168: before any database exists the job still has the scanner analyse what has no analysis; the row stays pending,
