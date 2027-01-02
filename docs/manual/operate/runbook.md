@@ -60,9 +60,9 @@ Valkey holds no only copy: while it is gone nothing fails, and replicas run degr
 
 ### Object store and storage
 
-While another connection answers, only blobs the failing one alone holds answer `503`; an outage never marks a blob missing. A full store
-or quota raises no alert: uploads answer `507 quota_exceeded`, which names the connection, and reads go on
-(`quader_storage_upload_rejections_total{reason="store_full"}`). Free space or raise the quota.
+Only blobs that a failing connection alone holds answer `503`; an outage marks none missing. A full store raises no alert: uploads answer
+`507`, listed in Settings › Storage under **Problems**. Make room, then **Rebuild all indexes** that **Failed**;
+restart no replica before, it stays unready.
 
 | Alert | Sev. | Means | Do |
 |---|---|---|---|

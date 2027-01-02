@@ -4934,8 +4934,28 @@ space or raise the store's quota. OCI answers it as every quota refusal, `413 SI
 ([formats/oci.md](formats/oci.md) R-OCI-008). Each refusal counts `quader_storage_upload_rejections_total{reason="store_full"}`, a refused
 upload stands in the history as `upload_refused` with the code `store_full` (R-STOR-110), and the replica logs one `WARN` line per minute and connection with the store's code and status. Built 2026-12-06 (W68-C:
 [errors.go](../../internal/blob/s3/errors.go) `fullCode` and `diskFull`, the Guard's `full`, `storeFull` of
-[errors.go](../../internal/blob/errors.go)); the codes come from MinIO's and Ceph's documentation and are tested against a fake store,
-not against either product.
+[errors.go](../../internal/blob/errors.go)).
+
+Checked once by hand (2027-01-02) against the MinIO-compatible store of `SILO_IMAGE` in [versions.env](../../tools/versions.env), on a disk
+of 64 MB and with a bucket quota; the unit tests repeat its answers from a fake store. Ceph's code comes from its documentation and was not
+tried. What holds while that store is full:
+
+| Operation | While the connection's store is full or over its quota |
+|---|---|
+| Upload of new content | `507 quota_exceeded`; no item, no blob row and no part stays behind. An upload session stays open until it expires |
+| Upload of content already stored, reads, cached files of a remote | Succeed |
+| Remote-repository miss | `507 quota_exceeded`, from the store's refusal and not before the fetch. A file large enough to stream while it arrives has sent `200` by then and is **cut short**: the client sees a broken transfer. It is not passed through unstored as in an outage |
+| A metadata document whose time has passed | The stored one is served as stale; a new one answers `507` |
+| Delete, trash, garbage collection | Succeed and free the space: the store takes deletes |
+| Index build | The published index is served on. The build is tried five times within about 30 s and then stays `failed` with the store's sentence in its job |
+| Revocation journal | The outbox keeps the entries and ships them once there is room |
+| A replica that starts | Waits for room, not ready (R-STOR-035) |
+
+With room again every call succeeds at its first try, and no circuit was open. **An index whose build used up its attempts does not
+recover by itself**: it stays at its last published state until the next change in it or a requested rebuild of the repository's indexes.
+The same holds for an outage that outlasts the attempts.
+
+MinIO counts a bucket quota by its own scan, so a quota refuses, and room counts, only once the scan has seen the objects.
 
 A read of a stored document that the object store breaks off answers `503 object_store_unavailable` with `Retry-After`, as a store
 that does not open the object does.

@@ -16298,3 +16298,18 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Unit, `internal/malware/modelcheck` | No case added. `TestR_MAL_047_NoDictionaryIsOpenedWithoutAPlace` on the clock of a `synctest` bubble; `TestR_MAL_044_AWalkStopsWithItsCheck` counts the bytes the walk still reads | 0.01 s and 0.02 s, in the race run 0.02 s and 0.38 s | made as it is read | none measurable |
 
 With 25 formats the same: a finding's detail has no format, and neither package grows with one.
+
+## 1107. What an object store that is full adds (B-STOREFULL, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/blob/s3` | one case of `TestErrorMapping`: a full disk answered as `InternalError`, and another `InternalError` beside it | 0.2 s (the retries' waits) | one byte | none measurable |
+| Unit, `internal/blob` | two cases of the history, one of the start check, one connection more in the start of two | under 0.05 s | 1 KB | none measurable |
+| Unit, `internal/uploads` | `TestR_STOR_036_ASessionOnAFullStoreAnswers507AndIsCounted` | under 0.05 s | a few bytes | none measurable |
+| Unit, `internal/proxy` | one assertion more per outcome of a download | none | none | none |
+| By hand, once | the pinned store on a disk of 64 MB and with a bucket quota, every call of R-STOR-036 before, during and after | 75 s | 64 MB, which fill the disk | 0 s: not in CI |
+
+The run by hand is no test of a CI leg: the stack's own object store has no such limit, so it would need a container of its own. With 25
+formats the same: no format is part of it.
