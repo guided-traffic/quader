@@ -3624,7 +3624,7 @@ source package: `VersionPath(name, version)` cannot name a path from the package
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The skeleton has none; the local class decides it with its package screens (chosen) | The kit's fixture holds no pool path of the form `<package>_<version>_<arch>.<ext>` until then; H-720 stated the gap (closed by [authorization.md](../authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path) Q-AUTHZ-343) | No wrong answer is frozen into the contract of the format; the skeleton has no version rows to list | A gap until the local class lands |
+| (a) The skeleton has none; the local class decides it with its package screens (chosen) | The kit's fixture holds no pool path of the form `<package>_<version>_<arch>.<ext>` until then; H-720 stated the gap (settled by [authorization.md](../authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path) Q-AUTHZ-343) | No wrong answer is frozen into the contract of the format; the skeleton has no version rows to list | A gap until the local class lands |
 | (b) A guessed path (`pool/<p>/<name>/<name>_<version>_all.deb`) | A path that is right for nothing but `all` files with source = package | The kit is satisfied | A pattern that hides the real file would not hide the version |
 | (c) A second optional interface that names every file of a version | The contract grows | Exact | A contract change before a second format needs it |
 
@@ -3648,7 +3648,7 @@ file per architecture below the pool directory of its source package.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) No `VersionPather`; the version is decided on the package only | Nothing is guessed | No wrong path | A path pattern on a version's file never hides the version, for any package (the gap H-720 described) |
-| (b) The path `pool/<prefix>/<name>/<name>_<version without epoch>_all.deb` (chosen) | The file of the source package that bears the package's name, for architecture `all` | A pattern that addresses the package by name or the version by its file name hides the version; no contract change | A pattern that addresses a binary package by the directory of another source package, or one architecture, does not hide the version (H-720, closed by [authorization.md](../authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path) Q-AUTHZ-343) |
+| (b) The path `pool/<prefix>/<name>/<name>_<version without epoch>_all.deb` (chosen) | The file of the source package that bears the package's name, for architecture `all` | A pattern that addresses the package by name or the version by its file name hides the version; no contract change | A pattern that addresses a binary package by the directory of another source package, or one architecture, does not hide the version (settled by [authorization.md](../authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path) Q-AUTHZ-343) |
 | (c) A second optional interface that names every file of a version | The contract grows (ADR-141) | Exact | A change of the frozen contract for one format; the decision point would read the data port |
 
 **Choice:** (b).
@@ -4429,7 +4429,7 @@ Debian screens.
 **Choice:** (a). The key changes are offered to the principals who may edit the repository (`repositories:write-config` or Owner of the
 project, the rule of "Save changes") and to those who hold `manage` on it (a permission check of the page); the server enforces `manage`
 on every call and answers 403 otherwise, so the UI only decides what to offer. A holder of `manage` who may not read the configuration
-finds both sections under the facts of the repository's consumer view, by the same check (*added on 2026-12-03*, R-UI-087; H-766 closed).
+finds both sections under the facts of the repository's consumer view, by the same check (*added on 2026-12-03*, R-UI-087).
 The promotion, the removal of the next key and the confirmation of a retirement ask first and say what they erase (the private key) and
 what a client that never replaced its key file then sees; generating a next key and reinstating a withheld key ask nothing, because
 neither erases anything. The list is read again after every call, also after a refusal: the server's state is what the page shows. An
@@ -5177,7 +5177,7 @@ the event stays. **Applied:** `OnItemsRemoved` of [hooks.go](../../../internal/f
 
 ### Q-DEB-160 · The gate of a package file whose index rows are gone parses its indexes and waits 10 seconds
 
-Status: **Decided by the development agent on 2026-12-14** ([storage.md](../storage.md) H-3651 closed) — selected from the
+Status: **Decided by the development agent on 2026-12-14** — selected from the
 options below; it stands until the owner objects. **Built.** R-DEB-022.
 
 Context: the cache cleanup drops an index's rows with its last stored copy ([storage.md](../storage.md) Q-STOR-788). A client whose package
@@ -5935,7 +5935,7 @@ one function: the releases of a Debian remote, the metadata of an RPM remote and
 
 ### Q-DEB-1170 · A package file the upload refuses is marked at its fill and stays in the remote
 
-Status: **Decided by the development agent on 2026-12-25** (SR-235 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** — selected from the
 options below; it stands until the owner objects.
 
 **Built:** `InspectFill` and `markUnread` of [remote_fill.go](../../../internal/formats/deb/remote_fill.go), `commitFill` of

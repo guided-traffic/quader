@@ -1093,7 +1093,7 @@ integration `TestR_HF_035_AVirtualRepositoryReadsAndWritesThroughItsMembers`
 a `manage` holder passed, `shadowCheck: undetermined` (`RecordPublished` in
 [audit.go](../../../internal/formatdata/huggingface/audit.go), called by `recordLocalCommit` of
 [local.go](../../../internal/formats/huggingface/local.go)); unit `TestR_HF_022_R_REPO_048_EachCommitIsRecordedAsAPublishTheCreateWithItsGuards`,
-`TestR_HF_025_CommitWritesOnTheBranchHead`. H-3641 is closed.
+`TestR_HF_025_CommitWritesOnTheBranchHead`.
 
 `POST api/repos/create` with `{"name", "organization", "type", "visibility"}`, all but `name` optional:
 
@@ -2468,7 +2468,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Remove every signal; plain HTTP for every client (chosen) | Headers rewritten, `xetHash` dropped, `xet-read-token` 404 | The client falls back by itself [V-code]; no client setting | Files over 50 GB fail in `huggingface_hub` (H-2921) |
+| (a) Remove every signal; plain HTTP for every client (chosen) | Headers rewritten, `xetHash` dropped, `xet-read-token` 404 | The client falls back by itself [V-code]; no client setting | Files over 50 GB fail in `huggingface_hub` |
 | (b) Pass the Xet signals through | Clients fetch xorbs from the Hub's CAS directly | Files over 50 GB work | Nothing is cached or verified by Quader; the client needs the Hub's network |
 | (c) Implement Xet's read side | `xet-read-token`, reconstructions, xorb ranges at Quader | Every size | A second protocol with its own hashing; L3 by FULL.md |
 
@@ -2643,7 +2643,7 @@ Status: **Decided by the owner on 2026-12-10** (the plan's question 1, his choic
 
 ClamAV does not open a weight file above `malware.scanner.max_file_size` (1 GiB) and does not scan one above `malware.max_size` (4 GiB),
 so under **Only checked artifacts can be downloaded** a remote of models does not work; and it does not read the one way a weight file
-carries code, a pickle that imports functions it calls on load (H-2929 of [malware-scanning.md](../malware-scanning.md), closed).
+carries code, a pickle that imports functions it calls on load.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -2846,15 +2846,14 @@ llama.cpp sends it on `refs`, `tree` and `resolve` and `hf` may hold it from `hf
 `export HF_TOKEN="hf_$(printf %s "${QUADER_TOKEN}" | tr -d _)"`. llama.cpp drops a token in Quader's own spelling with a warning, so its
 request is anonymous and a private repository answers 401; the guide says why `HF_TOKEN` holds the Hub's spelling.
 
-**Applied in the spec:** R-HF-009, R-HF-013, H-3068 (closed); [R-AUTH-001](../identity-and-authentication.md#r-auth-001--credential-sources-and-precedence),
+**Applied in the spec:** R-HF-009, R-HF-013; [R-AUTH-001](../identity-and-authentication.md#r-auth-001--credential-sources-and-precedence),
 [R-AUTH-022](../identity-and-authentication.md#r-auth-022--token-types-and-format), [R-BAS-019](../bastion.md#r-bas-019--credentials-at-the-bastion).
 
 ### Q-HF-53 · A model's latest commit is the one its default branch names
 
 Status: **Decided by the development agent on 2026-12-11**, building HF-LATEST; it stands until the owner objects.
 
-The lists, the model's page and its Latest named the highest hash the latest commit
-(H-3073, closed by this decision): a commit no ref names any more
+The lists, the model's page and its Latest named the highest hash the latest commit: a commit no ref names any more
 ("formerly preview") could be the model's Latest. The Hub's model info resolves the default branch and names no other, and the Hub's default
 branch is `main`.
 
@@ -3383,7 +3382,7 @@ objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored (chosen) | R-REPO-065's probe and its background download | The download starts one request earlier; what the remote fetches is decided as for every probe (`downloadOnProbe`, the cache's `storeArtifacts`, the delivery rules) | A remote with `downloadOnProbe` off starts nothing (H-3625, closed by [Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)) |
+| (a) The reconstruction answers from the listing and tells the remote of a probe of the file; each link tells it again and answers 503 with `Retry-After: 30` until the file is stored (chosen) | R-REPO-065's probe and its background download | The download starts one request earlier; what the remote fetches is decided as for every probe (`downloadOnProbe`, the cache's `storeArtifacts`, the delivery rules) | A remote with `downloadOnProbe` off starts nothing (settled by [Q-HF-123](#q-hf-123--a-xet-reconstruction-starts-its-files-download-whatever-downloadonprobe-says)) |
 | (b) A link fetches the file itself | — | Works whatever the settings | A fetch of up to 150 GiB inside one xorb request, retried by six clients' links at once |
 
 **Choice:** (a). **Applied in the spec:** R-HF-034. *Amended on 2026-12-14 by SW-8
@@ -3615,7 +3614,7 @@ HTTP is the simplest correct answer.
 
 **Choice:** (c), with (b) the recommendation for a package of its own. **Applied in the spec:** H-3626. *Option (b) built on 2026-12-14 by
 FC-45 ([bastion.md](../bastion.md#q-bas-570--a-bastion-serves-a-xet-read-the-main-installation-answers-the-token-and-the-reconstruction-the-bastion-synthesizes-the-xorbs-from-the-file-it-keeps) Q-BAS-570), without the Bastion's own credential kind and grants of the "Against": the main installation answers
-the token and the reconstruction and verifies every xorb's grant; H-3626 is closed. What remains is the Bastion's
+the token and the reconstruction and verifies every xorb's grant. What remains is the Bastion's
 ([security/bastion.md](../../security/bastion.md#h-3649--a-xet-read-file-above-the-bastions-largest-object-is-read-from-the-main-installation-for-every-xorb) H-3649).*
 
 ### Q-HF-115 · A model's and a commit's URL answer 302 to its page and read nothing
@@ -3718,8 +3717,7 @@ Status: **Decided by the development agent on 2026-12-14** — selected from the
 objects.
 
 A remote's file above the Xet threshold that is not stored is fetched only by the background download its reconstruction starts
-(Q-HF-99), and a remote whose `downloadOnProbe` is off started none: its links answered 503 until hf_xet gave up after 6 minutes
-(H-3625). `downloadOnProbe` is about probes, requests that name content without fetching it; a reconstruction fetches the file.
+(Q-HF-99), and a remote whose `downloadOnProbe` is off started none: its links answered 503 until hf_xet gave up after 6 minutes. `downloadOnProbe` is about probes, requests that name content without fetching it; a reconstruction fetches the file.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4172,7 +4170,7 @@ reader's day (api-and-ui.md Q-UI-2419). **Applied in the spec:** R-HF-014.
 
 ### Q-HF-184 · A name that comes in a body keeps the rules of a name in a URL; an upstream's listing does not have to
 
-Status: **Decided by the development agent on 2026-12-23** (SR-047 and SR-204 of the security review) — selected from
+Status: **Decided by the development agent on 2026-12-23** — selected from
 the options below; it stands until the owner objects. Code: `validRefName` of [refs_write.go](../../../internal/formats/huggingface/refs_write.go),
 `ValidFilePath` and `ValidListedPath` of [names.go](../../../internal/formats/huggingface/names.go), `formats.CheckPath`. Tests:
 `TestR_HF_002_NamesAndRevisions`, `TestR_HF_026_ATagsNameAndMessageAreHeldToTheirRules`.
@@ -4193,7 +4191,7 @@ the pass goes on. A format package reaches the rule through `formats.CheckPath`,
 
 ### Q-HF-185 · A new name past 10,000 branches and tags is refused, and so is a restore
 
-Status: **Decided by the development agent on 2026-12-23** (SR-047 of the security review) — selected from the options
+Status: **Decided by the development agent on 2026-12-23** — selected from the options
 below; it stands until the owner objects. Code: `checkNames` of [refs_write.go](../../../internal/formats/huggingface/refs_write.go),
 `giveNamesBack` of [repos.go](../../../internal/formats/huggingface/repos.go), `HuggingFaceCountLocalRefs` and
 `HuggingFaceLocalPackageNames` of [huggingface_local.sql](../../../internal/meta/postgres/queries/huggingface_local.sql). Tests:
@@ -4214,7 +4212,7 @@ the trash can's answer shows. **Applied in the spec:** R-HF-026, R-HF-036, R-HF-
 
 ### Q-HF-186 · A tag's message has at most 4 KiB, and the three texts hold no control characters
 
-Status: **Decided by the development agent on 2026-12-23** (SR-047 and SR-321 of the security review) — selected from
+Status: **Decided by the development agent on 2026-12-23** — selected from
 the options below; it stands until the owner objects. Code: `maxTagMessage` and `plainText` of
 [refs_write.go](../../../internal/formats/huggingface/refs_write.go), `Header` of [commit.go](../../../internal/formats/huggingface/commit.go).
 Tests: `TestR_HF_026_ATagsNameAndMessageAreHeldToTheirRules`, `TestR_HF_025_CommitReaderHoldsTheBodyToItsForm`.
@@ -4265,7 +4263,7 @@ about 300 bytes):
 
 ### Q-HF-188 · An info's Xet members are left out of its text at each read
 
-Status: **Decided by the development agent on 2026-12-24** (SR-012 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-24** — selected from the
 options below; it stands until the owner objects. Code: `withoutXet` of
 [withoutxet.go](../../../internal/formats/huggingface/withoutxet.go).
 Tests: `TestR_HF_008_AnInfoKeepsItsTextWithoutXetHash`, `TestR_HF_008_AnInfoOfAMillionBytesOfNothingCostsOneCopy`.
@@ -4285,7 +4283,7 @@ had sorted keys before, so its `ETag` changes once. **Applied in the spec:** R-H
 
 ### Q-HF-189 · An upstream's document is counted before it is decoded, an info up to 1,000,000 values
 
-Status: **Decided by the development agent on 2026-12-24** (SR-012 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-24** — selected from the
 options below; it stands until the owner objects. Code: [upstream_doc.go](../../../internal/formats/huggingface/upstream_doc.go),
 `convertPage` and `walkPage` of [listing.go](../../../internal/formats/huggingface/listing.go). Tests:
 `TestR_HF_016_AnInfoOfTooManyValuesIsRefused`, `TestR_HF_016_AnEntryPastAListsBoundIsNotDecoded`,
@@ -4312,7 +4310,7 @@ read the ref and the date before it, charged as well.
 
 ### Q-HF-730 · A reconstruction names at most 16,384 xorbs
 
-Status: **Decided by the development agent on 2026-12-25** (SR-101 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** — selected from the
 options below; it stands until the owner objects. Code: `reconstructedXorbs` and `xetReconstruction` of
 [xet_read.go](../../../internal/formats/huggingface/xet_read.go). Test: `TestR_HF_034_AReconstructionNamesABoundedNumberOfXorbs`.
 
@@ -4331,7 +4329,7 @@ the first term. **Applied in the spec:** R-HF-034, R-HF-038.
 
 ### Q-HF-731 · The folder deletions of a commit walk at most 100,000,000 files
 
-Status: **Decided by the development agent on 2026-12-25** (SR-104 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** — selected from the
 options below; it stands until the owner objects. Code: `applyOps` and `maxFolderWalk` of
 [commit.go](../../../internal/formats/huggingface/commit.go). Test: `TestR_HF_025_TheFoldersACommitDeletesWalkABoundedNumberOfFiles`.
 
@@ -4510,7 +4508,7 @@ sets `HF_HUB_DISABLE_XET=1`.
 
 ### Q-HF-732 · A commit is decided on every file it changes, and its listing is not filtered
 
-Status: **Decided by the development agent on 2026-12-25** (SR-272 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** — selected from the
 options below; it stands until the owner objects. Code: `authorizeFiles` and `applyOps` of
 [commit.go](../../../internal/formats/huggingface/commit.go), `preupload` of
 [preupload.go](../../../internal/formats/huggingface/preupload.go). Test: `TestR_HF_025_ACommitIsDecidedOnEveryFileItChanges`.
@@ -4532,7 +4530,7 @@ made again where the branch moved meanwhile. **Applied in the spec:** R-HF-024, 
 
 ### Q-HF-3640 · A front matter is read up to 512 KiB and 100,000 nodes
 
-Status: **Decided by the development agent on 2026-12-25** (which closed H-4304) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it
 stands until the owner objects. Code: `readCardFacts` of [card.go](../../../internal/formats/huggingface/card.go). Test:
 `TestR_HF_047_ADatasetOfManyConfigurationsShowsItsFacts`.
 
@@ -4571,7 +4569,7 @@ ran meanwhile) still refuses the fill as retryable, 502 `upstream_failed`. **App
 
 ### Q-HF-7510 · A former name is answered with a redirect to the current one
 
-Status: **Decided by the development agent on 2026-12-26** (which closed H-4303) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-26** — selected from the options below; it
 stands until the owner objects. Code: [moved.go](../../../internal/formats/huggingface/moved.go), `metadataAnswer` of
 [metadata.go](../../../internal/proxy/metadata.go). Tests: `TestR_HF_002_WhichRedirectOfTheUpstreamMovesAName`,
 `TestR_HF_002_EveryReadRouteRedirectsAFormerName`, `TestR_HF_002_AFormerNameIsAnsweredWithTheCurrentOne`.

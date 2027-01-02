@@ -2076,7 +2076,7 @@ not list. Without the scheme, the first fill of a signed `.vsix` fails in the st
 
 | Option | For | Against |
 |---|---|---|
-| (a) `Detect` names the `.sigzip` with the scheme `openvsx-ed25519`; the format's migration admits it; the store's verdict stays **Scheme not supported** until VSX-6 checks it (chosen) | The store keeps the signature from the first fill; VSX-6 adds the check and nothing else | Until VSX-6 the store shows no verdict for a signature the fill already checked (H-4519, closed by VSX-6: Q-VSX-66) |
+| (a) `Detect` names the `.sigzip` with the scheme `openvsx-ed25519`; the format's migration admits it; the store's verdict stays **Scheme not supported** until VSX-6 checks it (chosen) | The store keeps the signature from the first fill; VSX-6 adds the check and nothing else | Until VSX-6 the store shows no verdict for a signature the fill already checked (closed by VSX-6: Q-VSX-66) |
 | (b) `Detect` finds nothing until VSX-6 | No scheme before its check | The declaration names a signature that nothing detects; kit check 18 wants a candidate |
 | (c) The scheme `unknown` until VSX-6 | No migration of the list | A wrong row VSX-6 has to rewrite |
 
@@ -2594,7 +2594,7 @@ callers.
 
 | Option | For | Against |
 |---|---|---|
-| (a) `Wiki` false: the readme is read by who reads the artifacts, on the page and in the gallery alike (chosen) | No route answers a caller the page refuses; nothing new on the gallery's routes | A repository offers no wiki level of its own for extensions (H-4608) |
+| (a) `Wiki` false: the readme is read by who reads the artifacts, on the page and in the gallery alike (chosen) | No route answers a caller the page refuses; nothing new on the gallery's routes | A repository offers no wiki level of its own for extensions |
 | (b) `Wiki` true now | The wiki level is offered | The gallery's three routes would serve the readme to a caller the page refuses, until each asks the wiki check; kit check 15 fails on them |
 | (c) `Wiki` true with the gallery's readme routes asking `Host.WikiReadable` | The level is offered and holds everywhere | Work on the routes of VSX-4 and the kit's fixture, outside this package |
 
@@ -3144,7 +3144,7 @@ until the owner objects. Built: `prereleaseFlag` of [view.go](../../../internal/
 `vsxremote`.
 
 Context: `1.5.1` with `preRelease` showed **Pre-release** on its page, but not in the lists, and it was the latest version and a download
-without pre-releases took it (H-4607, now closed). The editors offer such a version on their pre-release channel [I].
+without pre-releases took it. The editors offer such a version on their pre-release channel [I].
 
 | Option | For | Against |
 |---|---|---|

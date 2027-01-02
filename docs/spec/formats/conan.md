@@ -2010,7 +2010,7 @@ the owner objects. Built: `TakeRevision` and `Revision` of [formatdata/conan](..
 
 Context: a revision's row stays while its files lie in the trash can. The same revision may come back from there or be uploaded again, and
 before this package an upload reopened the row, so a manifest restored beside the unfinished upload left a revision no request could
-complete (the gap this page named H-4384).
+complete.
 
 | Option | For | Against |
 |---|---|---|
@@ -2027,7 +2027,7 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 the owner objects. Built: `follow` and `mayMove` of [delete.go](../../../internal/formats/conan/delete.go).
 
 Context: the platform deletes a single file at its path, by a cleanup rule and at the end of a move. A revision without `conanfile.py` or
-its archive was listed, could not be installed, and refused the upload that would have repaired it (the gap this page named H-4385).
+its archive was listed, could not be installed, and refused the upload that would have repaired it.
 
 | Option | For | Against |
 |---|---|---|

@@ -1472,7 +1472,7 @@ been fetched.
 
 ### Q-OLL-63 · A tag the remote stores serves the name in the shadowing check
 
-Status: **Decided by the development agent** on 2026-12-15 (H-4397 narrowed) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-15 (H-4397) — selected from the options below; it stands
 until the owner objects. **Built.**
 
 Context: the shadowing check reads a remote member's stored package document first (R-REPO-048 steps 1 and 2) and probes its upstream
@@ -1498,7 +1498,7 @@ keeps a writer's first push of the name out while the upstream answers none" of 
 
 ### Q-OLL-64 · A rule on a remote Ollama repository cleans its cached tags as OCI's are cleaned
 
-Status: **Decided by the development agent** on 2026-12-15 ([storage.md](../storage.md) H-3691 closed) — selected from the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the
 options below; it stands until the owner objects. **Built.** [storage.md](../storage.md) R-STOR-039.
 
 Context: a remote's tag is a cache entry listed by `ollama_remote_tags` (Q-OLL-59), not a version row, so a cleanup rule on a remote
@@ -1630,8 +1630,7 @@ model offers no download into the cache …" of `remote-upstream.spec.ts`. **App
 
 ### Q-OLL-69 · The shadowing check reads the tags page ollama.com lists, after the manifests
 
-Status: **Decided by the development agent** on 2026-12-19 (revising Q-OLL-51 for the preset `ollama`, H-4397
-narrowed) — selected from the options below. **Superseded on 2026-12-20 by the owner's decision
+Status: **Decided by the development agent** on 2026-12-19 (revising Q-OLL-51 for the preset `ollama`, H-4397) — selected from the options below. **Superseded on 2026-12-20 by the owner's decision
 [Q-OLL-75](#q-oll-75--ollamacoms-tags-page-is-read-at-a-persons-lookup-and-nowhere-else):** the check reads no page, and `ShadowList`,
 `ReadShadowList`, the contract's `ShadowLister` and the engine's `probeList` are gone
 ([ADR-816](../../decisions.md#adr-816--the-format-contract-loses-the-list-page-ollamacom-is-read-at-a-persons-lookup-alone)).
@@ -1655,7 +1654,7 @@ flowchart LR
 
 | Option | For | Against |
 |---|---|---|
-| (a) After the two manifest probes found nothing, read the page once, in the round of `latest`, through the engine at the preset's catalogue host (chosen) | Sees every model ollama.com lists, with no request more where a manifest answers; a configuration change's check gets it too, as its one round is `latest`'s | One request to ollama.com per first push of a name no manifest serves, which waits on it (H-4271, gone with Q-OLL-75); a contract interface more (ADR-758) |
+| (a) After the two manifest probes found nothing, read the page once, in the round of `latest`, through the engine at the preset's catalogue host (chosen) | Sees every model ollama.com lists, with no request more where a manifest answers; a configuration change's check gets it too, as its one round is `latest`'s | One request to ollama.com per first push of a name no manifest serves, which waits on it (settled by Q-OLL-75); a contract interface more (ADR-758) |
 | (b) The page first, the manifests only when it lists nothing | One request where the page lists the name | Every first push asks ollama.com, and a markup change decides alone |
 | (c) The page as the probe's document (`ShadowProber`) | No contract change | The probe's request is the remote's: ollama.com would get its credential and signed handshake, and the host check refuses it |
 | (d) Keep Q-OLL-51 | Nothing to build | The owner's case: a model without `latest` is claimed by the first push of another tag |
@@ -1823,7 +1822,7 @@ fixed forms; a tag read back passes the tag grammar again.
 
 ### Q-REPO-629 · The Ollama presets' test asks a small model's manifest
 
-Status: **Decided by the development agent on 2026-12-17** (H-3928 closed), applying the owner's rule that a connection
+Status: **Decided by the development agent on 2026-12-17**, applying the owner's rule that a connection
 test ends with a real request in the format's protocol and that a one-click preset failing its own test is broken — it stands until the
 owner objects. Built: `ollamaProbePath` and `huggingFaceProbePath` of [format.go](../../../internal/formats/ollama/format.go), asked
 through `UpstreamPreset.ProbePath` ([repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-062). Tests:

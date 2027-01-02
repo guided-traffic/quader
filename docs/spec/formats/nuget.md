@@ -3638,7 +3638,7 @@ is not stored is answered as the upstream's failure.
   without an entry is an ID the upstream does not have: the version list and the registration answer 404. The gone rule (R-REPO-079)
   reads a first page that names no next page as every version of the ID, an empty one as none; a feed of more pages is recorded as
   every version of the ID when it is read whole (a rendering, a v2 read, a virtual's merge), once per content of its pages and
-  replica (H-4206 closed). The shadowing probe of R-REPO-048 reads the first page of the ID's feed, up
+  replica. The shadowing probe of R-REPO-048 reads the first page of the ID's feed, up
   to 4 MiB of it; a longer page decides by the entries read whole: one of the ID says served, and it never says not served
   ([Q-NUGET-239](#q-nuget-239--the-shadowing-probe-of-a-v2-upstream-reads-the-first-page-of-the-ids-feed)).
 - An entry: the ID from `d:Id`, else from the Atom `title` (Chocolatey writes no `d:Id` [V-live]); an entry of another ID, or whose
@@ -5591,13 +5591,13 @@ Context: R-NUGET-015 parses every cached `.nupkg` like an upload, records it wit
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `InspectFill` reads the package and holds its identity to the path; an unreadable package gives no inspection; `OnCommit` of a fill records the version from the inspection, and the removal of a cached item removes its version (chosen) | The hook is the check, the commit hook is the record | Nothing is stored for a mismatch; the rows are written in the transaction that stores the item | The hook had no replica, so the archive limits were the defaults (H-336, closed by Q-NUGET-171) |
+| (a) `InspectFill` reads the package and holds its identity to the path; an unreadable package gives no inspection; `OnCommit` of a fill records the version from the inspection, and the removal of a cached item removes its version (chosen) | The hook is the check, the commit hook is the record | Nothing is stored for a mismatch; the rows are written in the transaction that stores the item | The hook had no replica, so the archive limits were the defaults (settled by Q-NUGET-171) |
 | (b) Record the rows from the registration | No inspection | Rows exist before the package | The rows would be the upstream's word, and a package that was never fetched would be a version (H-337) |
 | (c) Refuse an unreadable package with 502 | Stricter | No uninspected bytes in the cache | R-NUGET-015 serves and caches what it cannot read, and a feed with an unusual package would fail a restore |
 
 **Choice:** (a). The ID of the `.nuspec` is compared with the path's under Unicode simple case folding (`id.SameID`), the version by its URL form; the ID passes the upstream rule only through that equality, because the path's ID was validated by it. A symbol package is not refused. A version that is recorded already (the item was evicted and fetched again) keeps its row and takes the new item as its lead item. Nothing is claimed, no tombstone is written and no event is recorded: no request published anything and a remote has no owners. The removal of a `.nupkg` of a remote's cache (an eviction, the items API) removes the version row with its NuGet row and raises the package's revision, and writes no tombstone, because a remote can fetch the version again. An unreadable package is logged where it is found and counted at the commit, where the replica is known: `quader_nuget_remote_unparseable_packages_total{repo}` (the spec's label `repository` is `repo`, as for `quader_nuget_push_replayed_total`).
 
-**Rationale:** the identity is the only check an upstream without a digest allows (H-35); doing it in the hook keeps every waiter of the fetch on one verdict. The development agent revisits the limits when the contract gives a fill hook the replica (H-336). Revisited on 2026-12-03: [Q-NUGET-171](#q-nuget-171--a-cached-package-is-read-within-the-replicas-archive-limits).
+**Rationale:** the identity is the only check an upstream without a digest allows (H-35); doing it in the hook keeps every waiter of the fetch on one verdict. The development agent revisits the limits when the contract gives a fill hook the replica. Revisited on 2026-12-03: [Q-NUGET-171](#q-nuget-171--a-cached-package-is-read-within-the-replicas-archive-limits).
 
 **Applied in the spec:** R-NUGET-028 (the label of the counter). Code: [remote_fill.go](../../../internal/formats/nuget/remote_fill.go), [hooks.go](../../../internal/formats/nuget/hooks.go), [hooks_remove.go](../../../internal/formats/nuget/hooks_remove.go). Tests: `TestR_NUGET_015_InspectFillHoldsTheDeclaredIdentityToThePath`, `TestR_NUGET_003_InspectFillComparesANonASCIIIDAsAClientLowerCasesIt`, `TestR_NUGET_015_AnUnreadablePackageIsServedAsItCameAndGetsNoRows`, `TestR_NUGET_015_AFilledPackageIsRecordedWithTheRowsOfOriginCache`, `TestR_NUGET_015_RemovingACachedPackageRemovesItsVersionAndWritesNoTombstone`, `TestR_NUGET_015_InspectFillHoldsTheDeclaredIdentityToThePath`, `TestFillHook` (`test/integration/proxy`), `TestR_NUGET_015_APackageThatIsNoPackageIsServedAsItCameCountedAndGetsNoRows`.
 
@@ -6171,7 +6171,7 @@ Context: Q-NUGET-56 wanted a remote member to hand the merge its upstream index 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The NuGet virtual adapter reads the member's registration the way the remote's own handler does (chosen) | `Merge` inflates the stored index the engine handed over, reads the pages it lists by address through the member (`Request.Member`, the member's remote engine, its populate right), converts every leaf with `remote.Convert`, and hands the merge entries; the version list is inflated before it is merged | One reading and one conversion for the remote and the virtual repository, so a version shows the same entry through both; the frozen contract is unchanged; a page is fetched, stored and revalidated like the remote's own | A page that cannot be read fails the whole merge, because a merge cannot mark one member partial (H-348); a page has its own period, so the merged entry can hold an older page until the index's entry expires |
+| (a) The NuGet virtual adapter reads the member's registration the way the remote's own handler does (chosen) | `Merge` inflates the stored index the engine handed over, reads the pages it lists by address through the member (`Request.Member`, the member's remote engine, its populate right), converts every leaf with `remote.Convert`, and hands the merge entries; the version list is inflated before it is merged | One reading and one conversion for the remote and the virtual repository, so a version shows the same entry through both; the frozen contract is unchanged; a page is fetched, stored and revalidated like the remote's own | A page that cannot be read fails the whole merge, because a merge cannot mark one member partial; a page has its own period, so the merged entry can hold an older page until the index's entry expires |
 | (b) The remote stores an inlined index under the variant `registration` | `PrepareFill` would assemble index and pages | The merge reads one document | `PrepareFill` sees one fetched document and fetches nothing; the engine would have to fetch pages inside a fill |
 | (c) A hook of the virtual engine through which a format hands over a member's further documents | The engine collects pages like documents | A page failure could make the merge partial | A change of the frozen contract (ADR-141) for one format's paging |
 
@@ -6872,7 +6872,7 @@ R-NUGET-015); a push, a delete, a relist and a symbol push have no canonical pat
 **Choice:** (a). `docSpec.path` and `remoteSpec.path` carry the document's path, `serveFile`, `remoteFile` and
 `virtualFile` the file's, `serveVirtual` the document's; the push, the symbol push, the delete and the relist name the
 version's `.nupkg` or `.snupkg` in the target of `Authorize`, `CheckOwnership` and `Claim`. A delete removes the version's
-files below `{lower_id}/{version}/`; it was decided on its `.nupkg` alone (H-586) until Q-NUGET-121 decided every file.
+files below `{lower_id}/{version}/`; it was decided on its `.nupkg` alone until Q-NUGET-121 decided every file.
 
 **Rationale:** the path a pattern is matched against must be one the content has; the cache layout already says where
 each document lives. The development agent would revisit (b) if registration documents become items of their own.
@@ -7001,7 +7001,7 @@ object store.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Read the file out of the stored `.nupkg` per request through the one reader of a stored package (`nupkg.Open` in the data port), what the `.nuspec` names from `nuget_version.metadata`; no item (chosen) | One statement names the file or answers the 404; the end record, the central directory and the entry are three ranged reads | One reader for the view and the route; nothing to extract at a push, a cache fill, a copy or a restore, no reindex step, no item rows to keep in step with the package; a remote's cached package and a local one are read alike | Up to three ranged reads of the object store per served file (a `304` and a 404 cost none); a file outside the limits is known only when it is read, so its URL is emitted and answers 404 (H-1681, closed by Q-NUGET-194: the reading of the package checks the limits) |
+| (a) Read the file out of the stored `.nupkg` per request through the one reader of a stored package (`nupkg.Open` in the data port), what the `.nuspec` names from `nuget_version.metadata`; no item (chosen) | One statement names the file or answers the 404; the end record, the central directory and the entry are three ranged reads | One reader for the view and the route; nothing to extract at a push, a cache fill, a copy or a restore, no reindex step, no item rows to keep in step with the package; a remote's cached package and a local one are read alike | Up to three ranged reads of the object store per served file (a `304` and a 404 cost none); a file outside the limits is known only when it is read, so its URL is emitted and answers 404 (settled by Q-NUGET-194: the reading of the package checks the limits) |
 | (b) Generated items written at ingestion and by the reindex, as R-NUGET-024 said | The route serves an item | Served like a `.nuspec`, with the item's validators | A second writer of package-derived bytes in the push and the fill transactions; a reindex for every package stored before; the items must follow every removal, trash and restore of the package |
 | (c) A cache of extracted files per replica | (a) with the bytes kept in memory | Fewer object reads for a hot icon | A memory budget for package content beside the rendition cache, for files a client caches itself under the `ETag` |
 
@@ -7119,7 +7119,7 @@ opens the client's configuration (Q-UI-1240).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The three clients stay the tabs; each client's forms are a select **Form** in its tab; Paket, Cake and NUKE run beside the .NET SDK and are forms of its tab (chosen) | Three tabs at 390 px | The row and **Set up client** as for every format; one form shown, the others on demand | Paket's sources are not the .NET CLI's (H-2232) |
+| (a) The three clients stay the tabs; each client's forms are a select **Form** in its tab; Paket, Cake and NUKE run beside the .NET SDK and are forms of its tab (chosen) | Three tabs at 390 px | The row and **Set up client** as for every format; one form shown, the others on demand | Paket's sources are not the .NET CLI's |
 | (b) Paket and Cake as clients with tabs of their own | Five tabs | As nuget.org | Five tabs and **Set up client** do not fit 390 px; each needs a configure snippet Quader does not have |
 | (c) The eight forms as tabs, the clients' sign-in under **Set up client** | nuget.org's tabs | As nuget.org | The tabs no longer name what **Set up client** configures; eight do not fit 1,440 px beside it |
 
@@ -7228,7 +7228,7 @@ when a format's upload needs more than its publish route (a task to follow, as A
 
 ### Q-NUGET-163 · A row-level caller's count of a forwarded search is what the pages seen support
 
-Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #13, H-347 closed): a question whose
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #13): a question whose
 answer follows from the product's purpose or a rule the owner already gave is decided, not presented.
 
 Context: R-NUGET-016, R-NUGET-018 step 6, R-NUGET-034. `totalHits` of a forwarded search was the upstream's less the page's removals. A
@@ -7256,7 +7256,7 @@ An unrestricted caller's count stays the upstream's less the page's removals, al
 
 ### Q-NUGET-170 · A fill of a package queues a job that reads its registration through the remote
 
-Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #88, H-2161 closed): no wrong answers,
+Status: **Decided by the development agent under the owner's rule of 2026-12-02** (decision queue #88): no wrong answers,
 and every format follows one pattern.
 
 Context: R-NUGET-036, Q-NUGET-141. `dotnet restore` reads the flat container only, so a version that only restores cached showed "not
@@ -7279,8 +7279,7 @@ gave is decided, not presented; here D7 (the declared values win) and D11 (a rem
 
 Context: R-NUGET-015. The fill hook met a cached package without its replica and read it within the defaults of `nuget.archive`, while a
 push read within the configured values: an installation that raised `max_entries` or `max_uncompressed_bytes` could push a large package
-and not restore it through a remote, and one that tightened a limit had its remote accept what a push refuses (H-336 of
-[nuget-remote.md](../../security/nuget-remote.md), closed by this decision).
+and not restore it through a remote, and one that tightened a limit had its remote accept what a push refuses.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7655,7 +7654,7 @@ version without the symbol package the source holds, and a restore's replay may 
 
 ### Q-NUGET-193 · A version copied without its `.nuspec` gets it from its package in the copy's request or by a job
 
-Status: **Decided by the development agent** on 2026-12-14 (H-3541 closed), revised on 2026-12-15 (the
+Status: **Decided by the development agent** on 2026-12-14, revised on 2026-12-15 (the
 request extracts first) — selected from the options below; it stands until the owner objects. **Built.**
 
 Context: a remote stores the `.nuspec` it caches as it came, linked to no version (R-NUGET-015, `OnCommit` of
@@ -7765,7 +7764,7 @@ beginning, as a member that is itself another Quader's virtual repository gives 
 
 ### Q-NUGET-194 · The reading of a package checks the limits of its icon and its license file, and the documents link only a file within them
 
-Status: **Decided by the development agent** on 2026-12-15 (H-1681 closed) — selected from the options below; it stands
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands
 until the owner objects. **Built.**
 
 Context: R-NUGET-024 emits no URL for an embedded file outside its limits, but the registration and the search linked every icon and
@@ -8633,7 +8632,7 @@ Tests: `TestR_NUGET_045_AScreenOfAV2RemoteRenewsTheFeedsStoredPages` (unit), the
 Context: a remote of a v2 upstream stores an ID's feed as pages `{lower_id}/.v2/<n>.xml` and none of the registration and version list a
 screen renewed (Q-NUGET-215), so no screen of a v2 remote was ever renewed (measured in the integration test before the change: no
 renewal, no mark of a withdrawn version). The fill of a feed of one page records every version the upstream offers; a feed of more pages
-is recorded only when it is read whole (R-NUGET-045, H-4206).
+is recorded only when it is read whole (R-NUGET-045).
 
 | Option | For | Against |
 |---|---|---|
@@ -8780,7 +8779,7 @@ number, or when a symbol package is found missing after a restore; then (c).
 ### Q-NUGET-262 · A symbol package owns its rows, so one in the trash can blocks no push
 
 Status: **Decided by the development agent on 2026-12-22** — selected from the options below; it stands until the
-owner objects. Closes H-4726.
+owner objects.
 **Built:** migration `00347_nuget_symbol_items` ([database.md](../../developer/database.md#symbol-packages-by-their-item-00347)); the hooks of
 [hooks_remove.go](../../../internal/formats/nuget/hooks_remove.go); the statements of
 [nuget_symbols.sql](../../../internal/meta/postgres/queries/nuget_symbols.sql). Tests: unit
@@ -8999,7 +8998,7 @@ remote's upstream writes its whole answer and gains nothing. Tests:
 
 ### Q-NUGET-3840 · The answers a v2 search page is filled from are read within 64 MiB together
 
-Status: **Decided by the development agent on 2026-12-25** (which closed H-4283) — selected from the options below; it
+Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it
 stands until the owner objects. Code: `maxV2SearchBytes` and `askV2Upstream` of
 [search_v2.go](../../../internal/formats/nuget/search_v2.go), `Budget.V2Search` of
 [v2feed.go](../../../internal/formats/nuget/remote/v2feed.go). Tests: `TestR_NUGET_045_ALargeV2SearchAnswerIsRead`,

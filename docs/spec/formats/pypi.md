@@ -1870,7 +1870,7 @@ a file's row names their digests, which the page announces. A remote holds a whe
 
 | Option | For | Against |
 |---|---|---|
-| (a) The closure names each companion the source holds; the target's row names the digest of a companion the copy brought, none of one it did not (chosen) | The target's page announces only what it serves; uv and pip resolve from `.metadata` as in the source | A copy from a remote announces no core metadata the remote never fetched (H-3544, closed by Q-PYPI-62) |
+| (a) The closure names each companion the source holds; the target's row names the digest of a companion the copy brought, none of one it did not (chosen) | The target's page announces only what it serves; uv and pip resolve from `.metadata` as in the source | A copy from a remote announces no core metadata the remote never fetched (settled by Q-PYPI-62) |
 | (b) The files alone; the target reads the wheel again for its core metadata | No closure | Reads every wheel; the provenance cannot be rebuilt |
 | (c) The source's row as it is | Simple | The target announces a companion it may not hold: a `404` where the page promised a file |
 
@@ -1890,7 +1890,7 @@ the target holds.
 | (b) The yank is never copied | Simple | A broken release, yanked in staging, is installable after its promotion |
 | (c) The source's yank always replaces the target's | The source decides | A copy silently undoes the target's own yank |
 
-**Choice:** (a). **Applied in the spec:** R-PYPI-012, H-3543.
+**Choice:** (a). **Applied in the spec:** R-PYPI-012.
 
 ### Q-PYPI-60 · A removal takes no package row before its items
 
@@ -1925,7 +1925,7 @@ Status: **Decided by the development agent** on 2026-12-15 while building SW-9 �
 owner objects.
 
 Context: a remote's yank is its upstream's, which the page the remote stores says; no yank is set on a remote (R-API-085), so its
-version rows carry none, and a copy that read the row alone left a yank pypi.org set behind (H-3543). PEP 592 yanks a file, Quader a
+version rows carry none, and a copy that read the row alone left a yank pypi.org set behind. PEP 592 yanks a file, Quader a
 version (Q-PYPI-9). The upstream may lift a yank later.
 
 | Option | For | Against |
@@ -1936,7 +1936,7 @@ version (Q-PYPI-9). The upstream may lift a yank later.
 
 **Choice:** (a). A release is yanked when a file the copy takes is listed yanked, with the first reason such a file names: pypi.org yanks a
 release whole, and a file pip would skip stays one. A page that is not stored, or no longer lists the files, yanks nothing; the target's
-own yank of a version it holds stays (Q-PYPI-59). **Applied in the spec:** R-PYPI-012, H-3543 (closed), Q-PYPI-64;
+own yank of a version it holds stays (Q-PYPI-59). **Applied in the spec:** R-PYPI-012, Q-PYPI-64;
 [decisions.md](../../decisions.md) ADR-580. Option (b) is built besides for the remote's own screens since SW-30
 ([Q-PYPI-63](#q-pypi-63--a-remote-records-its-upstreams-yank-at-each-fill)); the copy still reads the page it renewed.
 
@@ -1947,7 +1947,7 @@ owner objects.
 
 Context: a remote stores a wheel's `.metadata` only when a client or a mirror's pass asks for it (R-PYPI-008, R-PYPI-016); a copy takes the
 companions the source holds (Q-PYPI-58), so a wheel copied before that is listed without `core-metadata`, and uv and pip download the whole
-wheel to resolve it (H-3544). A copy links blobs the source holds and writes none.
+wheel to resolve it. A copy links blobs the source holds and writes none.
 
 | Option | For | Against |
 |---|---|---|
@@ -1956,7 +1956,7 @@ wheel to resolve it (H-3544). A copy links blobs the source holds and writes non
 | (c) The remote's fill stores the `METADATA` it reads of the wheel as the `.metadata` | Every remote holds it, also offline | A fill that commits a companion is new to the remote engine; the stored bytes are Quader's, not the upstream's |
 
 **Choice:** (a). Only a wheel's core metadata is fetched; an sdist has none, and a provenance stays the background job's (R-PYPI-029). The
-target's row names the digest of the companion the copy brought. **Applied in the spec:** R-PYPI-012, H-3544 (closed);
+target's row names the digest of the companion the copy brought. **Applied in the spec:** R-PYPI-012;
 [decisions.md](../../decisions.md) ADR-580.
 
 ### Q-PYPI-63 · A remote records its upstream's yank at each fill
@@ -2035,7 +2035,7 @@ flowchart LR
 ### Q-PYPI-70 · A remote's screen renews the project's page it shows the yank from
 
 Status: **Decided by the owner** on 2026-12-15, "(b) Ansicht lädt nach", answering the gap of a remote whose screens showed the yank of the
-project's page as last filled (H-3698, closed by this decision). **Built**: `ViewPages` and `RefreshPage` of
+project's page as last filled. **Built**: `ViewPages` and `RefreshPage` of
 [view_refresh.go](../../../internal/formats/pypi/view_refresh.go) over the remote's refresh of
 [repositories-and-proxy.md](../repositories-and-proxy.md) [Q-REPO-625](../repositories-and-proxy.md#q-repo-625--a-screens-read-renews-a-remotes-stale-page-of-the-package-in-the-background).
 Tests: the PyPI row of `TestR_REPO_027_AStalePageAScreenReadsIsRenewedOnceAndAFreshOneNever` (unit, `internal/formathost`).

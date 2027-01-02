@@ -1797,8 +1797,7 @@ accepted, but the file is created with the backticks (PowerShell issue 9475). Po
 **Choice:** (a). The check (`Get-FileHash -LiteralPath`) is unchanged; the upload's `-InFile <file>` stays the reader's own path, which
 Quader never fills. No other snippet of any format passes a name Quader fills to `-OutFile`, `-Path` or `-LiteralPath`.
 **Not verified:** no Windows PowerShell 5.1 and no PowerShell 7 ran the commands; the behaviour of both is read from PowerShell's source
-(6.0.0's `ResolveFilePath`, `MoveItem` and `RenameItem`), its issues and its documentation. **Applied in the spec:** R-GENERIC-017
-(H-2192 closed); [decisions.md](../../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) ADR-150 (the contract's amendment: an addition, `ContractVersion` stays 18).
+(6.0.0's `ResolveFilePath`, `MoveItem` and `RenameItem`), its issues and its documentation. **Applied in the spec:** R-GENERIC-017; [decisions.md](../../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter) ADR-150 (the contract's amendment: an addition, `ContractVersion` stays 18).
 
 ### Q-GENERIC-20 · A remote or virtual repository is served at `/files/` by the format's route
 
@@ -1986,7 +1985,7 @@ Status: **Decided by the owner on 2026-12-12**: "Option b". Built by GN-P6 (R-GE
 
 Context: every remote reaches the private ranges (R-REPO-038), and a project's Owner who points one at an internal service reads its
 answers ([H-6](../repositories-and-proxy.md#h-6--remote-repositories-reach-private-networks)). Another format's remote asks only its
-protocol's paths and parses what comes back; a generic remote asks any path a reader names and keeps the raw answer (H-3230).
+protocol's paths and parses what comes back; a generic remote asks any path a reader names and keeps the raw answer.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -1994,7 +1993,7 @@ protocol's paths and parses what comes back; a generic remote asks any path a re
 | (b) Private addresses only with a flag a holder of `repositories:write-config` sets, checked at connect time (chosen) | `remote.privateAddresses`, R-GENERIC-033 | A public file host stays the Owner's plain path; an internal file server is one administrator's act | A per-repository egress rule; about 1.5 builder-days |
 | (c) Only a holder of `repositories:write-config` creates a generic remote | One rule | Simplest | A project's Owner cannot create a remote of a public file host |
 
-**Choice:** (b). **Applied in the spec:** R-GENERIC-033, R-GENERIC-026, H-3230; [repositories-and-proxy.md](../repositories-and-proxy.md)
+**Choice:** (b). **Applied in the spec:** R-GENERIC-033, R-GENERIC-026; [repositories-and-proxy.md](../repositories-and-proxy.md)
 R-REPO-038.
 
 ### Q-GENERIC-41 · GitHub's release downloads are the generic format's well-known upstream
@@ -2108,7 +2107,7 @@ format already asks the upstream with a `HEAD` for the name of every path it kno
 
 | Option | For | Against |
 |---|---|---|
-| (a) The format reads the digest from the answer to the name's question and keeps it in the name's document (chosen) | No upstream request more; the format's own code; a second `HEAD` within the name's period answers without asking | A digest stated only past a redirect to another origin is not read (H-3600, closed by Q-GENERIC-51) |
+| (a) The format reads the digest from the answer to the name's question and keeps it in the name's document (chosen) | No upstream request more; the format's own code; a second `HEAD` within the name's period answers without asking | A digest stated only past a redirect to another origin is not read (settled by Q-GENERIC-51) |
 | (b) The engine forwards the digest headers of every format's `HEAD` | One place | Every format's `HEAD` changes, and the two header names reach clients of formats whose upstreams never send them |
 | (c) A contract hook that lets a format name headers of the engine's `HEAD` | Exact | One more optional interface for one format |
 | (d) Trust the digest: check the fill against it | A wrong statement is caught | A stated digest is no publisher's signature; a mismatch would refuse a file the client may still want, for a header the upstream may compute differently |
@@ -2118,12 +2117,12 @@ format already asks the upstream with a `HEAD` for the name of every path it kno
 
 ### Q-GENERIC-51 · The question of a name follows the redirect to another host for the digest
 
-Status: **Decided by the development agent** on 2026-12-15 (the sweep plan, H-3600) — selected from the options below; it stands until
+Status: **Decided by the development agent** on 2026-12-15 (the sweep plan) — selected from the options below; it stands until
 the owner objects. Built.
 
 Context: the question of a name stops at the redirect that leaves the upstream's origin
 ([Q-ARCH-1176](../architecture.md#q-arch-1176--a-format-may-keep-a-redirect-within-the-upstreams-origin-as-a-document)), so where a release
-host redirects its files to an object store, the digest that store states was never read (H-3600). The `GET` of the same file follows
+host redirects its files to an object store, the digest that store states was never read. The `GET` of the same file follows
 that redirect already (R-REPO-039) [V].
 
 | Option | For | Against |

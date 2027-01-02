@@ -1430,7 +1430,7 @@ deploy. It was decided by the development agent on 2026-12-13.
 
 | Option | For | Against |
 |---|---|---|
-| (a) A deploy of a base-version name answers `400 snapshot_not_timestamped`; a read of it answers the newest build (chosen) | Maven 3, Maven 4 and Gradle deploy timestamped builds; Quader never invents a stamp; old readers still find the newest file | sbt's and Maven 2's base-version deploys are refused (H-3412) |
+| (a) A deploy of a base-version name answers `400 snapshot_not_timestamped`; a read of it answers the newest build (chosen) | Maven 3, Maven 4 and Gradle deploy timestamped builds; Quader never invents a stamp; old readers still find the newest file | sbt's and Maven 2's base-version deploys are refused |
 | (b) Quader stamps a base-version deploy itself | sbt deploys | Files of one deploy arrive in separate requests; which belong to one build is a guess |
 | (c) Store base-version files as they come, overwritten | Old clients | A path whose bytes change, outside the documents |
 
@@ -2320,7 +2320,7 @@ reaches about 485 [I]. The refusal says the reason alone, not the path of over a
 
 ### Q-MVN-850 · A copy asks the target's version policy as a deploy does
 
-Status: **Decided by the development agent on 2026-12-25** (SR-112 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** — selected from the
 options below; it stands until the owner objects. Built: `policyRefusal` of [upload.go](../../../internal/formats/maven/upload.go), called by
 `deploy` and, before any row is read, by `OnItemsCopied` of [copy.go](../../../internal/formats/maven/copy.go). Tests:
 `TestR_MVN_005_ACopyAsksTheTargetsVersionPolicy` (unit), a case of `copy-model.spec.ts` (web unit).

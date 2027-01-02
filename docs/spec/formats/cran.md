@@ -2012,7 +2012,7 @@ members.
 
 | Option | For | Against |
 |---|---|---|
-| (a) R's standard columns in R's order, all of them; `File` on every binary; then `Published` and `SHA256`; `License` as written; a missing `NeedsCompilation` stays `NA` (chosen) | The `.rds` equals R's own matrix byte for byte for the same files (`testdata/make.R`); no license database in Quader | A license R would drop shows its text; a hand-made source package without `NeedsCompilation` has none (H-4536, closed by Q-CRAN-60) |
+| (a) R's standard columns in R's order, all of them; `File` on every binary; then `Published` and `SHA256`; `License` as written; a missing `NeedsCompilation` stays `NA` (chosen) | The `.rds` equals R's own matrix byte for byte for the same files (`testdata/make.R`); no license database in Quader | A license R would drop shows its text; a hand-made source package without `NeedsCompilation` has none (settled by Q-CRAN-60) |
 | (b) The same with R's license standardization | R's exact `License` | R's license database and its analysis to keep in step with R; a license dropped to `NA` hides it from every client |
 | (c) The union of the entries' fields as columns, `File` only where R needs it | Smaller matrices | Never R's bytes, so no byte comparison with R's own; the spec's first wording |
 
@@ -2088,7 +2088,7 @@ Context: `R CMD build` always writes `NeedsCompilation` [V-run]; a source packag
 | Option | For | Against |
 |---|---|---|
 | (a) The upload derives it, `yes` with `src/` and `no` without, and keeps it last in the row's fields (chosen) | Every entry says what R's own index would say; R tells the user before an install whether the source needs a compiler | The row holds one field the DESCRIPTION does not |
-| (b) Leave it `NA` | The row is the DESCRIPTION alone | R cannot tell whether a source needs a compiler (H-4536) |
+| (b) Leave it `NA` | The row is the DESCRIPTION alone | R cannot tell whether a source needs a compiler |
 | (c) Refuse a source package without it | A strict upload | A package R installs is refused |
 
 **Choice:** (a). **Applied in the spec:** R-CRAN-005.
@@ -2384,7 +2384,7 @@ through a remote without an extra host [V-run].
 | (a) No hint; the stage `file` names the host a redirect served the file from (chosen) | Nothing to add, as nothing is needed; the operator still sees where files come from | None |
 | (b) The hint `cran_file_host` as planned | The plan's word | It would ask for a setting that changes nothing |
 
-**Choice:** (a). H-4413 is withdrawn. **Applied in the spec:** R-CRAN-019's hints and its sentence on R-universe.
+**Choice:** (a). **Applied in the spec:** R-CRAN-019's hints and its sentence on R-universe.
 
 ### Q-CRAN-81 · A caller who may not fill a remote member sees the entries of its stored files
 

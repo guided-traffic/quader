@@ -2655,7 +2655,7 @@ names, so a change of the keys in between is built again.
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
 until the owner objects. **Built:** `writeEntry` and `LongLine` of [apkindex.go](../../../internal/formats/apk/apkindex/apkindex.go), `LinesFit` of
 [dirindex/bounds.go](../../../internal/formats/apk/dirindex/bounds.go), `mergeFile` of [merge.go](../../../internal/formats/apk/merge.go). R-APK-007,
-R-APK-013, R-APK-018. Closes H-4937.
+R-APK-013, R-APK-018.
 
 Context: a v2 index is read by the line, and apk has a longest line. Quader wrote every field on one, so one package could make its
 directory's index unreadable for every client.

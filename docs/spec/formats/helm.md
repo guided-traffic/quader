@@ -1601,15 +1601,14 @@ Status: **Superseded on 2026-12-15 by [Q-HELM-42](#q-helm-42--a-versions-readme-
 [ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share);
 the text below is kept as it was decided.
 
-Context: `chartFiles` opened and walked the stored archive on every view of a version's page, as an OCI chart's page did (H-2462 of
-[oci-image-facts.md](../../security/oci-image-facts.md)); no gap of this page recorded it.
+Context: `chartFiles` opened and walked the stored archive on every view of a version's page, as an OCI chart's page did; no gap of this page recorded it.
 
 | Option | For | Against |
 |---|---|---|
 | **(a) The port's `ChartFiles` reads through the OCI port's reader and cache `chart_files` ([Q-OCI-341](oci.md#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica)) (chosen)** | One chart in both formats is one blob read once; one bound to size | A Helm page's files count against the OCI pages' bound |
 | (b) A cache of the format's own | Bounds apart | The same chart read twice; two caches of the same thing |
 
-**Choice:** (a). The cost per replica and the gap that remained were the OCI page's (H-3677, closed by Q-HELM-42 and
+**Choice:** (a). The cost per replica and the gap that remained were the OCI page's (settled by Q-HELM-42 and
 [Q-OCI-348](oci.md#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row)). **Applied** until Q-HELM-42:
 `chartFiles` of `view.go` through the port's `ChartFiles` (removed).
 
@@ -1641,15 +1640,15 @@ says nothing of a signature; such a version is copied with the note `helm_proven
 
 ### Q-HELM-42 · A version's README and values are read once and kept with its row
 
-Status: **Decided by the development agent on 2026-12-15** ([oci-image-facts.md](../../security/oci-image-facts.md)
-H-3677 closed) — selected from the options below; it stands until the owner objects. **Built.** R-HELM-021,
+Status: **Decided by the development agent on 2026-12-15**
+— selected from the options below; it stands until the owner objects. **Built.** R-HELM-021,
 [ADR-670](../../decisions.md#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache), replaces
 [Q-HELM-40](#q-helm-40--a-versions-readme-and-values-are-read-through-the-cache-the-oci-format-fills). Amended on 2026-12-25 by
 [Q-HELM-901](#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take): a remote's fill reads the
 archive itself, as option (b), and the job `helm-describe` is gone.
 
 Context: Q-HELM-40 read a version's README and values through the replica cache of the OCI format; past its size a reader who requested
-pages in turn cost an inflation per view (H-3677). An upload walks the whole archive anyway, to read `Chart.yaml` and to check it to its
+pages in turn cost an inflation per view. An upload walks the whole archive anyway, to read `Chart.yaml` and to check it to its
 end (R-HELM-021).
 
 | Option | For | Against |
@@ -1669,8 +1668,7 @@ is what the page shows), `TestR_HELM_013_ARemoteServesAnUpstreamIndex` (integrat
 
 ### Q-HELM-43 · A caller whose grants name charts reads the index of those charts
 
-Status: **Decided by the development agent on 2026-12-18** ([permissions.md](../../security/permissions.md) H-4174
-narrowed) — selected from the options below; it stands until the owner objects. **Built.** R-HELM-006, R-HELM-013, R-HELM-017.
+Status: **Decided by the development agent on 2026-12-18** ([permissions.md](../../security/permissions.md) H-4174) — selected from the options below; it stands until the owner objects. **Built.** R-HELM-006, R-HELM-013, R-HELM-017.
 
 Context: the index's handlers authorized the read of `index.yaml`, a path in no chart, which a grant by name never matches (R-AUTHZ-005,
 Q-AUTHZ-160): a caller with a package include got `404` for the index and so could install nothing, though it could download the archives
@@ -1835,7 +1833,7 @@ form of empty parts was read without an end.
 
 ### Q-HELM-900 · A copy holds the provenance file it brings to the archive
 
-Status: **Decided by the development agent on 2026-12-25** (SR-236 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** — selected from the
 options below; it stands until the owner objects.
 
 **Built:** `checkCopiedProv` of [copy.go](../../../internal/formats/helm/copy.go) over `StoredProvenance` of
@@ -1860,7 +1858,7 @@ the entry is the upstream's by R-COMPOSER-013, and an upstream that means harm s
 
 ### Q-HELM-901 · A remote's fill reads the archive, and a copy takes only one an upload would take
 
-Status: **Decided by the development agent on 2026-12-25** (SR-102 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** — selected from the
 options below; it stands until the owner objects. Amends
 [Q-HELM-42](#q-helm-42--a-versions-readme-and-values-are-read-once-and-kept-with-its-row).
 

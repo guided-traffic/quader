@@ -2423,7 +2423,7 @@ fetched from the location.
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
 | (a) `git::https://github.com/<o>/<r>[.git]?ref=<ref>` and the shorthand `github.com/<o>/<r>[.git]?ref=<ref>`, nothing else (TF-7's choice) | Every other form was answered unchanged (before Q-TF-100) | A table of forms | Every translated location names one tree at one ref; the sample answers of both public registries are this form | A module in a subdirectory of a GitHub repository bypassed Quader |
-| (b) Also a subdirectory, answered as `archive.tar.gz//<dir>?<grant>` of the whole archive stored without its top directory (Q-TF-61) (chosen) | The clients split `//<dir>` off, fetch the archive with the grant and descend into `<dir>` | A second e2e case per client | Covers monorepos; a module's `../` source inside the repository resolves as without Quader | The README stored was the repository's (H-3632, closed by Q-TF-89) |
+| (b) Also a subdirectory, answered as `archive.tar.gz//<dir>?<grant>` of the whole archive stored without its top directory (Q-TF-61) (chosen) | The clients split `//<dir>` off, fetch the archive with the grant and descend into `<dir>` | A second e2e case per client | Covers monorepos; a module's `../` source inside the repository resolves as without Quader | The README stored was the repository's (settled by Q-TF-89) |
 | (c) Also no `ref`, as the default branch | `codeload…/tar.gz/HEAD` | Small | Covers unpinned locations | The first fetch fixes a moving branch for every later install (H-2965 at its worst) |
 
 **Choice:** (b), on 2026-12-14. TF-7 chose (a) because (b) rested on what no client run had shown: whether a registry module's
@@ -2768,7 +2768,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 A module has no digest a client checks (no lock-file entry, no announced hash), so the archive must come from the member whose download
 answer the client followed. The download answer and the archive are two requests; between them the engine's tiers served any member's
-cached copy first (R-REPO-019 step 6), a later remote's among them (H-3049, closed).
+cached copy first (R-REPO-019 step 6), a later remote's among them.
 
 ```
 download ──▶ first member that answers (tf-first) ──▶ X-Terraform-Get: <virtual>/…/archive.tar.gz?qdr_member=<tag of tf-first>&<grant>
@@ -2888,11 +2888,11 @@ Status: **Decided by the development agent** — selected from the options below
 | Option | What it means | Cost [I] | For | Against |
 |---|---|---|---|---|
 | (a) The fill reads the stored download answer and takes its subdirectory as the module's root; without a stored answer it stores no README (chosen) | The download answer is fetched before the archive anyway (Q-TF-62), so the fill finds it in the cache | One read of a stored document at the fill | The README shown is the one the client's `//<dir>` descends to; nothing is guessed | An answer removed between the download's read and the fill (a purge in that moment) leaves the version without a README until the next fill |
-| (b) Read the README at the root, as before | No change | None | Simple | The monorepo's text shown as the module's (H-3632) |
+| (b) Read the README at the root, as before | No change | None | Simple | The monorepo's text shown as the module's |
 | (c) Store every README and pick at the read | The view decides | A view per directory | Changes nothing at the fill | The read must know the answer; a list shows the wrong one until it does |
 
 **Choice:** (a). The fill records the root it read on the archive, which the download answer of the held version reads
-([Q-TF-99](#q-tf-99--a-held-module-archive-carries-its-subdirectory)); H-3632 is closed. **Applied in the spec:** R-TF-017, R-TF-022.
+([Q-TF-99](#q-tf-99--a-held-module-archive-carries-its-subdirectory)). **Applied in the spec:** R-TF-017, R-TF-022.
 
 ### Q-TF-90 · The HCL read is bounded, reads the roots' .tf files and evaluates nothing
 

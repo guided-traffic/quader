@@ -4536,7 +4536,7 @@ A tag links its lead item only (the tag item, whose blob is the manifest documen
 | (a) The format reports the size through an optional interface of the format contract, `ViewSizer`, from the manifest rows of R-OCI-007 (chosen) | `ViewSizes` returns the size by version id; the core asks only a format that has the interface, once for a page of the list and once for the details, and uses the answer in place of the sum of files | No new column on the version, no change to storage or ownership; the number is the one `metadata.size` holds; one statement for a page of the version list (OCI only), the details add one to the two of `Describe`, none on a download (R-ARCH-027); `ContractVersion` stays 3 (ADR-178) and npm and NuGet are not touched or called (ADR-177) | The contract gains an interface and a capability field |
 | (a') A new case of `ViewFields` and a `ViewData.SizeBytes` member (first build, rejected in review) | `Describe` answers the size when asked with a new field | No new interface | An existing method gains a case every adapter has to know and is called for it; against the rule that a new behaviour is added, never inserted (R-ARCH-025) |
 | (b) Link the config and layer blobs to the version | The sum of linked files becomes the image size | The core stays unchanged | A blob shared by two tags or two names would be an item of several versions: it changes what an item belongs to, what a version delete removes and what the sweep keeps (R-OCI-018, R-OCI-020); the file list of a tag would list layers it has no path for |
-| (c) A stored size column on the version | The push writes the size on the version row | Cheapest read | A second copy of a fact the manifest rows hold, and the version row is replaced when a tag moves. The size of an index cannot go stale for its required children, though: they are stored before it (R-OCI-013 step 4, held in the commit transaction), a listed child cannot be removed while the index exists (R-OCI-018), and only the push writes the rows. A foreign child (a descriptor with `urls`) was not required and could be pushed after the index; the screens add the children up at every read (Q-OCI-221), so only an inner index's stored size could miss one (H-672, closed since R-OCI-056 requires every child). That is why the push stores the index's size in the manifest's own row (the choice below) |
+| (c) A stored size column on the version | The push writes the size on the version row | Cheapest read | A second copy of a fact the manifest rows hold, and the version row is replaced when a tag moves. The size of an index cannot go stale for its required children, though: they are stored before it (R-OCI-013 step 4, held in the commit transaction), a listed child cannot be removed while the index exists (R-OCI-018), and only the push writes the rows. A foreign child (a descriptor with `urls`) was not required and could be pushed after the index; the screens add the children up at every read (Q-OCI-221), so only an inner index's stored size could miss one (closed since R-OCI-056 requires every child). That is why the push stores the index's size in the manifest's own row (the choice below) |
 | (d) Add the manifest documents to the sum | Manifest + config + layers | Closer to "bytes stored for the tag" | Differs from `metadata.size` and from the number clients show (`docker images` sums config and layers); the manifests are a few hundred bytes of it |
 
 **Choice:** (a). The version's `sizeBytes` is `metadata.size`: for an image manifest the summed declared size of its config and layers
@@ -4558,7 +4558,7 @@ pushed after the first read is not on the page at all.
 **Applied in the spec:** [R-OCI-031](#r-oci-031--package-screens) (text and the acceptance criterion on the size), `sizeBytes` in R-API-029
 ([api-and-ui.md](../api-and-ui.md)), the OpenAPI description of the field, R-ARCH-008 and R-ARCH-025 ([architecture.md](../architecture.md): the
 contract block, the list of capabilities), [ADR-177](../../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)
-and H-600 (closed by R-OCI-056's refusal). Code: `ViewSizes` in
+and H-600 (settled by R-OCI-056's refusal). Code: `ViewSizes` in
 [view.go](../../../internal/formats/oci/view.go), `PutManifest` and `TagSizes` in [store_manifests.go](../../../internal/formatdata/oci/store_manifests.go) with `OCISetIndexContentSize` and `OCITagSizes` in [oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql), `formats.ViewSizer` and `Capabilities.ViewSizer`, `view.Sizer`, `Service.Versions` and
 `Service.Version` in [service.go](../../../internal/packages/view/service.go), the bridge in [view.go](../../../internal/formathost/view.go), the check of the
 conformance kit in [checks_view.go](../../../internal/formats/formattest/checks_view.go). Tests: `TestR_OCI_031_AVersionOfATagIsTheSizeOfTheImage` (the
@@ -5082,7 +5082,7 @@ Context: R-OCI-028 links every blob or manifest a pushed manifest names that the
 **Choice:** (a), to a depth of four (an index, its manifests, their blobs). What cannot be linked is left to the reference check, which answers `MANIFEST_BLOB_UNKNOWN`.
 The source of a mount through the virtual repository (`from=<project>/<virtual>/<name>`) is resolved the same way by the host.
 
-**Rationale:** the development agent would revisit (b) for a Docker Hub member whose cache holds `library/<name>` for a one-component name (H-702).
+**Rationale:** the development agent would revisit (b) for a Docker Hub member whose cache holds `library/<name>` for a one-component name.
 
 **Applied in the spec:** [R-OCI-028](#r-oci-028--virtual-repository-pushes-through-a-virtual-repository). Code: `linkFromMembers`, `linkManifest`, `linkItem`, `memberManifest` in
 [virtual_write.go](../../../internal/formats/oci/virtual_write.go). Tests: `TestR_OCI_028_ALayerARemoteMemberCachedIsLinkedIntoTheTargetAndNotUploadedAgain`,
@@ -5686,7 +5686,7 @@ spec:** R-OCI-030, [bastion.md](../bastion.md) R-BAS-104 and R-BAS-129, [api-and
 
 ### Q-OCI-278 · The blobs of a withheld image are withheld with it
 
-Status: **Decided by the owner on 2026-12-02** (decision queue D9, H-607; his answer: "a").
+Status: **Decided by the owner on 2026-12-02** (decision queue D9; his answer: "a").
 The outcome stands; since 2026-12-22 the replay moves the blobs to the trash can with the image
 ([Q-OCI-359](#q-oci-359--a-replayed-removal-is-refused-by-nothing-and-a-withheld-image-takes-its-layers-with-it)), and the set of names, the serve-facts kind and the area are gone.
 
@@ -6095,13 +6095,13 @@ would let a `deploy` holder replace it. **Applied in the spec:** R-OCI-055.
 Status: **Decided by the development agent on 2026-12-12** — selected from the options below; it stands until the owner objects. Revises
 [Q-OCI-10](#q-oci-10--references-must-exist-except-a-subject-and-foreign-layers)'s "layers with `urls`". **Revised on 2026-12-15 by the
 owner's rule** ([Q-OCI-344](#q-oci-344--an-image-with-a-foreign-layer-is-refused-and-foreign-is-the-media-type)): an image with a
-foreign layer is refused, so "does not pull offline" (H-3340) became "is not stored"; what is foreign and that no URL is fetched stand.
+foreign layer is refused, so "does not pull offline" became "is not stored"; what is foreign and that no URL is fetched stand.
 
 | Option | For | Against |
 |---|---|---|
-| (a) Foreign by the four non-distributable media types; `urls` a hint; Quader never fetches them (chosen) | The image specification's rule; a distributable layer is always held; no request to an address a pusher chose | An image with foreign layers does not pull offline (H-3340) |
+| (a) Foreign by the four non-distributable media types; `urls` a hint; Quader never fetches them (chosen) | The image specification's rule; a distributable layer is always held; no request to an address a pusher chose | An image with foreign layers does not pull offline |
 | (b) Fetch and cache foreign layers (the catalog's PKG-DOCKER-036) | Offline pulls | A request to any address a manifest names; Windows base layers' licences; non-distributable layers are deprecated |
-| (c) Unchanged: `urls` make a layer foreign | Nothing to build | A pusher skips the upload of any layer by naming a URL; sizes unchecked (H-600) |
+| (c) Unchanged: `urls` make a layer foreign | Nothing to build | A pusher skips the upload of any layer by naming a URL; sizes unchecked |
 
 **Choice:** (a). **Rationale:** image-spec v1.1.1 `layer.md` deprecates non-distributable layers and says `urls` do not make one; fetching
 an address a pusher wrote is a server-side request Quader avoids everywhere. **Applied in the spec:** R-OCI-056; H-600 narrowed, H-672 closed
@@ -6160,7 +6160,7 @@ Status: **Decided by the development agent on 2026-12-12** — selected from the
 | (c) Tags, and digests unchecked | No walk | A digest of an unexposed tag pulls (H-642 stays) |
 
 **Choice:** (a). **Rationale:** R-EP-018 requires that what a document does not list is not downloadable. **Applied in the spec:** R-OCI-057
-(built 2026-12-13), Q-OCI-23, H-642.
+(built 2026-12-13), Q-OCI-23.
 
 ### Q-OCI-320 · An OCI chart shows its images and its provenance as a Helm repository's chart does
 
@@ -6316,7 +6316,7 @@ the candidate first [V, the integration case failed without the step that makes 
 |---|---|---|
 | (a) A check that could not run: the attempts and back-off of R-SIG-011, `failed` after the last, which the daily retry of failed checks takes up; a commit of the layer makes it due at once with its attempts anew, also while its check runs ([Q-SIG-494](../signatures.md#q-sig-494--a-check-in-flight-never-undoes-the-arrival-it-waited-for)) (chosen) | The badge says "Not checked yet" and the gate refuses it as not checked, never as malformed; a client's `--verify`, a later fetch or the daily retry ends it | A chart whose upstream lacks the layer spends five attempts a day, each a warning in the worker's log |
 | (b) Wait without attempts, as `subject_missing` does, until the layer arrives | No retries | A layer nobody stores leaves the row pending for good, and the daily retry, which takes up `failed` only, never sees it |
-| (c) `malformed`, as before | Nothing to build | A valid provenance is refused, and no retry takes it up (H-3374, closed by this decision) |
+| (c) `malformed`, as before | Nothing to build | A valid provenance is refused, and no retry takes it up |
 
 **Choice:** (a). **Applied in the spec:** R-OCI-060; [signatures.md](../signatures.md) R-SIG-011, R-SIG-026, and there, since OC-10,
 the layer of a cosign, Notation or Sigstore signature manifest too, whose commit finds the signature through the manifests that name it
@@ -6415,16 +6415,16 @@ R-OCI-018's table, the trash bullet of R-OCI-007.
 
 Status: **Superseded on 2026-12-15 by [Q-OCI-348](#q-oci-348--a-charts-readme-and-values-are-read-once-and-kept-with-the-manifests-row)**
 (the text is kept with the manifest's row; the cache `chart_files` and `internal/formatdata/chartfiles` are gone). It was decided by the
-development agent on 2026-12-14 ([oci-image-facts.md](../../security/oci-image-facts.md) H-2462 closed),
+development agent on 2026-12-14,
 [ADR-574](../../decisions.md#adr-574--a-charts-files-are-kept-in-one-replica-cache-by-the-archives-digest-which-the-oci-and-the-helm-data-ports-share);
 the text below is kept as it was decided.
 
 Context: `chartDocs` opened the content layer and walked it on every view of a chart's page; the walk inflates what it skips, up to the
-256 MiB declared, so a chart whose first entry is 250 MiB of zeros cost about 76 ms of CPU per view (H-2462, measured 2026-11-30).
+256 MiB declared, so a chart whose first entry is 250 MiB of zeros cost about 76 ms of CPU per view (measured 2026-11-30).
 
 | Option | For | Against |
 |---|---|---|
-| **(a) The files read (`chartarchive.Files`) kept in the registered cache `chart_files` by the layer's SHA-256, 1,024 entries and 16 MiB per replica, shared with the format `helm`; a failed read of the blob not kept (chosen)** | A digest names one content: no invalidation, every replica answers alike; the repository's hold and the reader's decision are still asked first on every view | 16 MiB per replica; a reader who cycles through more charts than it holds still costs a walk per view (H-3677) |
+| **(a) The files read (`chartarchive.Files`) kept in the registered cache `chart_files` by the layer's SHA-256, 1,024 entries and 16 MiB per replica, shared with the format `helm`; a failed read of the blob not kept (chosen)** | A digest names one content: no invalidation, every replica answers alike; the repository's hold and the reader's decision are still asked first on every view | 16 MiB per replica; a reader who cycles through more charts than it holds still costs a walk per view |
 | (b) The archive's bytes kept | The walk could ask for other members later | Up to the archive's size per entry for 128 KiB of use, and the walk still runs per view |
 | (c) A bound on the bytes the walk skips | No memory | Still a walk per view; a chart with a large first file before its README loses its README |
 
@@ -6433,7 +6433,7 @@ Context: `chartDocs` opened the content layer and walked it on every view of a c
 
 ### Q-OCI-342 · A rule on a remote OCI repository selects the tags it lists and removes them as the cache evicts
 
-Status: **Decided by the development agent on 2026-12-15** ([storage.md](../storage.md) H-2577 closed) — selected from the
+Status: **Decided by the development agent on 2026-12-15** — selected from the
 options below; it stands until the owner objects. **Built.** [storage.md](../storage.md) R-STOR-039.
 
 Context: a remote repository keeps a tag as the metadata cache entry `<name>/_tags/<tag>` (R-OCI-036), not as a version row, so a cleanup
@@ -6489,7 +6489,7 @@ non-distributable [V-live, image-spec v1.1.1 `layer.md`], and BuildKit's cache m
 outside the registry; no new code (`oci_manifest_invalid` in the API). A remote's fill answers 502 with the same detail, because the
 fault is the upstream's.
 
-**Applied in the spec:** R-OCI-056 (rewritten), R-OCI-013 steps 3 and 4, PKG-DOCKER-036; H-600 and H-3340 closed.
+**Applied in the spec:** R-OCI-056 (rewritten), R-OCI-013 steps 3 and 4, PKG-DOCKER-036.
 
 ### Q-OCI-345 · An index keeps its platforms; only the one with a foreign layer is refused
 
@@ -6551,13 +6551,13 @@ revalidates (H-3740).
 
 ### Q-OCI-348 · A chart's README and values are read once and kept with the manifest's row
 
-Status: **Decided by the development agent on 2026-12-15** ([oci-image-facts.md](../../security/oci-image-facts.md)
-H-3677 closed) — selected from the options below; it stands until the owner objects. **Built.** R-OCI-042,
+Status: **Decided by the development agent on 2026-12-15**
+— selected from the options below; it stands until the owner objects. **Built.** R-OCI-042,
 [ADR-670](../../decisions.md#adr-670--a-charts-readme-and-values-are-kept-with-its-row-not-in-a-replica-cache), replaces
 [Q-OCI-341](#q-oci-341--a-charts-readme-and-values-are-read-once-per-digest-and-replica).
 
 Context: the cache of Q-OCI-341 read a chart's package once per digest and replica, so a reader who requested more chart pages than it
-held, one after the other, still cost an inflation per view, and concurrent first views each inflated (H-3677).
+held, one after the other, still cost an inflation per view, and concurrent first views each inflated.
 
 | Option | For | Against |
 |---|---|---|
@@ -6838,7 +6838,7 @@ does not (Q-OCI-278).
 | a tag deleted after the backup | served again | gone |
 | a tag moved to an image of the backup, or a new tag on one | the old image, or missing | as at the source |
 | in the trash can at the backup, restored after it | missing | served, with its tags, children and signatures |
-| deleted and pushed again (H-644), or moved away and back | withheld until reinstated | served |
+| deleted and pushed again, or moved away and back | withheld until reinstated | served |
 | what a sweep removed after the backup | served again | gone |
 | the layers of a deleted image, until the source's sweep | 404 | 404: withheld with the image, as the owner decided (Q-OCI-278) |
 | first pushed after the backup | lost | lost: the backup has no row and no file of it |
@@ -7085,7 +7085,7 @@ refused both on a host that did not already hold the layers. What a host makes o
 
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it
 stands until the owner objects. Revises Q-OCI-2590 and Q-OCI-311, narrows
-[Q-VULN-366](../vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan). Closes the gap H-5086.
+[Q-VULN-366](../vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan).
 
 Context: the empty config and BuildKit's cache config took a manifest out of the image scan by their media type alone. A holder of `deploy`,
 or a remote's upstream, could write either type over an image's configuration: no scan, **Not an image**, and past `onMissingData: block`. Only
@@ -7352,7 +7352,7 @@ says the source needs `pull`).
 
 ### Q-OCI-920 · The pull check on a mount's source is made for every route that takes a mount
 
-Status: **Decided by the development agent on 2026-12-25** (SR-100 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** — selected from the
 options below; it stands until the owner objects. Code: `EnforcerOptions.MountSources`, `mountSource` of
 [enforce.go](../../../internal/api/registry/enforce.go), `ollama.MountSource` of [push.go](../../../internal/formats/ollama/push.go).
 Tests: `TestAMountWithoutPullOnTheSourceFallsBackToASession`, `TestTheChallengeOfAMountNamesTheSourcesPullToo`,
@@ -7374,7 +7374,7 @@ the mount of a derived model's base layer answers 201. **Applied in the spec:** 
 
 ### Q-OCI-921 · A cursor of a Quay namespace that Quader did not write starts at the first page
 
-Status: **Decided by the development agent on 2026-12-25** (SR-105 of the security review) — selected from the
+Status: **Decided by the development agent on 2026-12-25** — selected from the
 options below; it stands until the owner objects. Code: `quayNamespace` of [catalogue.go](../../../internal/formats/oci/catalogue.go).
 Test: `TestR_CUR_009_AQuayCursorQuaderDidNotWriteStartsAtTheFirstPage`.
 
@@ -7391,7 +7391,7 @@ ended the request with 500.
 ### Q-OCI-13060 · A chart's dependency in OCI is the image name its address leads to on this installation
 
 Status: **Decided by the development agent on 2026-12-27** — selected from the options below; it
-stands until the owner objects. Closes the gap H-2221. Code:
+stands until the owner objects. Code:
 [dependencies.go](../../../internal/formatdata/oci/dependencies.go) (the names), [dependencies.go](../../../internal/formats/oci/dependencies.go)
 (`RangeHolds`), `ociRegistry` of [wire_endpoints.go](../../../internal/app/wire_endpoints.go) (the installation's addresses).
 
@@ -7440,7 +7440,7 @@ flowchart LR
 ### Q-OCI-21020 · The files of a tar layer are read from the stored layer, page by page
 
 Status: **Decided by the development agent on 2026-12-28** — selected from the options below; it stands until the owner
-objects. Closes the gap H-3141. Code: `ListTar` of [list.go](../../../internal/malware/modelcheck/list.go) (the walk),
+objects. Code: `ListTar` of [list.go](../../../internal/malware/modelcheck/list.go) (the walk),
 [layer_files_api.go](../../../internal/api/v1/layer_files_api.go) (who may ask), [layer-files.ts](../../../web/src/app/views/packages/layer-files.ts)
 (the page).
 

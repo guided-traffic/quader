@@ -1659,7 +1659,7 @@ Context: a remote records what the checksum database answered for each version i
 
 | Option | For | Against |
 |---|---|---|
-| (a) The target answers as every local repository: no record copied, `sumdb/…` `404`; the go command checks the database itself, or the path is in `GONOSUMDB` (chosen) | One rule for a local repository; the client verifies what it always verified, against the same hashes | Through a virtual over the target, the copied public module counts as private (H-3545, closed by Q-GO-42) |
+| (a) The target answers as every local repository: no record copied, `sumdb/…` `404`; the go command checks the database itself, or the path is in `GONOSUMDB` (chosen) | One rule for a local repository; the client verifies what it always verified, against the same hashes | Through a virtual over the target, the copied public module counts as private (settled by Q-GO-42) |
 | (b) Copy the source's record into the target | The screens show the remote's verdict | A local repository has no record table and no relay; a verdict of another repository's fetch shown as the target's |
 | (c) A local repository relays the database for the versions it copied from a verified remote | The relay through a virtual keeps working | A relay rule per version, and a local repository that sends lookups out |
 
@@ -1671,7 +1671,7 @@ since [Q-GO-44](#q-go-44--supported-is-refused-with-403-never-404), and the go c
 Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects. Built. Revises the record half of Q-GO-41, whose option (b) it takes in a narrower form.
 
 Context: under Q-GO-41 a public module promoted into a local member of a virtual counted as private to the relay (Q-GO-35), so a client
-without internet and without a `GONOSUMDB` entry failed its check (H-3545, now closed). A `verified` record states that the database's
+without internet and without a `GONOSUMDB` entry failed its check. A `verified` record states that the database's
 log proves the version's two `h1:` hashes; the copy's bytes are the source's, so the statement holds for the target as it held for the
 source, and the path is in the public log already: a lookup tells the database nothing new.
 

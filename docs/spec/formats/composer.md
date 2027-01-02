@@ -1916,7 +1916,7 @@ the version canon (R-CUR-006) was the normalized form; Packagist, `composer show
 | (b) The normalized form in the canon, the display form beside it | Nothing in the canon changes | Two names per version in the API and the rules |
 | (c) The version as the upstream wrote it | Exactly Packagist's | `v1.2.0` and `1.2.0` two versions to a rule |
 
-**Choice:** (a). **Applied in the spec:** R-COMPOSER-018; closes H-4224.
+**Choice:** (a). **Applied in the spec:** R-COMPOSER-018.
 
 ### Q-COMPOSER-42 · The hint reads the answer alone; a metadata-url on another host is the first document's 502
 

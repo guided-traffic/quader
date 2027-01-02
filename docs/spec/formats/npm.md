@@ -6014,7 +6014,7 @@ dispatcher (those run where packages are served), and the dispatcher serves a pa
 
 **Choice:** (c). On `web` and `all` the registry-relative pattern, with its method and longer path, is more specific than the
 dispatcher's `/api/npm/{projectKey}/{repoKey}/{rest...}`; on an endpoint without `ci_exchange` the router drops both and the
-dispatcher refuses the path as a family it does not serve (H-521). The read-only mode's doors exempt both patterns, as
+dispatcher refuses the path as a family it does not serve. The read-only mode's doors exempt both patterns, as
 `POST /api/v1/auth/oidc/token` is allowed there, and they count among the dispatcher's own under `/api/npm/` (R-BAS-013).
 **Rationale:** the exchange is an identity operation bound to a package, not to a repository; (a) does not reach the role the
 owner put it in, and (b) costs `api` areas it otherwise never needs. **Applied in the spec:** R-NPM-022, the endpoint map.
@@ -6443,7 +6443,7 @@ Status: **Decided by the development agent on 2026-12-22** — selected from the
 owner objects.
 
 Context: a `.sigstore` file deleted by hand, then its version, then the purge of the tarball alone. The restore of the bundle made the
-version live again: the package page listed a version that no client can install (it was the gap H-4736).
+version live again: the package page listed a version that no client can install.
 
 | Option | For | Against |
 |---|---|---|

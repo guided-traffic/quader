@@ -1686,7 +1686,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 Status: **Superseded in part by [Q-CONDA-73](#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels)**
 (the development agent, 2026-12-18): the repository in `channels` and no default channels stand; `channel_alias`, the unconditional
-`mirrored_channels` and `[mirrors]` are replaced, since they made every client fail while the preset was off (H-4169, closed). It was
+`mirrored_channels` and `[mirrors]` are replaced, since they made every client fail while the preset was off. It was
 decided by the development agent on 2026-12-17 — selected from the options below.
 
 | Option | For | Against |
@@ -2097,10 +2097,10 @@ CONDA-9 builds.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The filtered shard index and each filtered shard rendered at the request and kept in the rendition cache under the upstream document's digest and the rules' fingerprint, a filtered shard rendered again from the stored upstream shard when the cache dropped it; the classic index filtered while it is sent, kept for no one (chosen) | No item for bytes the remote derives; a change of the rules counts at the next request; nothing to remove when the rules change | A classic index under rules costs a pass over the stored document per request (H-4105, closed by R-CONDA-018's build in CONDA-9) |
+| (a) The filtered shard index and each filtered shard rendered at the request and kept in the rendition cache under the upstream document's digest and the rules' fingerprint, a filtered shard rendered again from the stored upstream shard when the cache dropped it; the classic index filtered while it is sent, kept for no one (chosen) | No item for bytes the remote derives; a change of the rules counts at the next request; nothing to remove when the rules change | A classic index under rules costs a pass over the stored document per request (settled by R-CONDA-018's build in CONDA-9) |
 | (b) A filtered shard stored as an item | Survives a restart | An item no upstream holds, to remove when the rules change |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-015; H-4105. The classic index under rules is R-CONDA-018's build since CONDA-9
+**Choice:** (a). **Applied in the spec:** R-CONDA-015. The classic index under rules is R-CONDA-018's build since CONDA-9
 ([Q-CONDA-56](#q-conda-56--the-build-reads-the-members-stored-states-never-a-callers)).
 
 ### Q-CONDA-45 · The catalogue reads seven subdirs, and a probe is a `HEAD` of a package file
@@ -2235,10 +2235,10 @@ Context: R-CONDA-018 builds a virtual's classic index by a job (Q-CONDA-15), pac
 
 | Option | For | Against |
 |---|---|---|
-| (a) The members' classic indexes streamed through R-CONDA-018's merge while the answer is sent, each record kept from the member R-CONDA-017 takes its name from, kept for no one (chosen) | A client without shards reads the virtual now, with the same choice as the shard index; the merge holds names and hashes, never a record | Each request reads every member's classic index twice; seconds of CPU over conda-forge's linux-64 (H-4122, closed by R-CONDA-018's build in CONDA-9) |
+| (a) The members' classic indexes streamed through R-CONDA-018's merge while the answer is sent, each record kept from the member R-CONDA-017 takes its name from, kept for no one (chosen) | A client without shards reads the virtual now, with the same choice as the shard index; the merge holds names and hashes, never a record | Each request reads every member's classic index twice; seconds of CPU over conda-forge's linux-64 (settled by R-CONDA-018's build in CONDA-9) |
 | (b) `404` until CONDA-9 | No cost | conda before 26.5.0 refuses the channel |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-017, R-CONDA-018; H-4122. Since CONDA-9 the merge runs in R-CONDA-018's build;
+**Choice:** (a). **Applied in the spec:** R-CONDA-017, R-CONDA-018. Since CONDA-9 the merge runs in R-CONDA-018's build;
 a request merges only where the build does not serve its caller ([Q-CONDA-57](#q-conda-57--the-build-serves-the-callers-of-its-members-any-other-request-is-merged)),
 and since GAP-53b its merge is kept within the cache's bound (Q-CONDA-60750).
 
@@ -2466,18 +2466,18 @@ the options below; it stands until the owner objects. Built: `remoteFilter` of [
 `TestR_AUTHZ_008_AFillForACallerWhoseReadDependsOnTheNameIsDecidedAnywhereInTheRepository` (unit), integration `condaremote`.
 
 Context: the populate check of R-AUTHZ-008 was asked on the path of the index or the shard, which names no package; a grant by name
-matches no such path, so such a caller got `404` where the remote had stored nothing (H-4111). An index lists every name, so no one name
+matches no such path, so such a caller got `404` where the remote had stored nothing. An index lists every name, so no one name
 can be asked before it is fetched.
 
 | Option | For | Against |
 |---|---|---|
 | (a) For a caller with a filter, the check of a path in no package is asked on the repository, the coordinate of "anywhere in this repository" (R-AUTHZ-005, [Q-API-549](../api-and-ui.md#q-api-549--anywhere-in-this-repository-is-the-check-without-package-and-path)); a package file stays decided on its name (chosen) | One coordinate the decision point already answers; the session cookie, `cache_fill: false`, the Bastion's anonymous caller and `cacheFillAction` refuse as before; what the caller is served stays the filter's | `read` and `deploy` are each asked anywhere, not for one name (H-4166) |
 | (b) A shard on its name, the index on the repository | The shard's check names the package it fills | The rendering under rules fetches shards of names the caller may not read for the index it asked; two coordinates for one kind of document |
-| (c) The check on the path, as before | Nothing to build | Name-scoped grants on a remote read only what others fetched (H-4111) |
+| (c) The check on the path, as before | Nothing to build | Name-scoped grants on a remote read only what others fetched |
 
 **Choice:** (a). The format marks the request (`WithRepositoryFill`, [ADR-319](../../decisions.md#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream));
 the host's populate check decides a path in no package on the repository level and records the fill at its path. A caller who reads every
-name keeps the check of the path. **Applied in the spec:** R-CONDA-015; H-4111 closed.
+name keeps the check of the path. **Applied in the spec:** R-CONDA-015.
 
 ### Q-CONDA-71 · The mamba case cuts the snippet's `mirrored_channels`
 
@@ -2526,7 +2526,7 @@ read by [setup_upstream.go](../../../internal/api/v1/setup_upstream.go); unit `T
 Context: a setup snippet must work on every installation (the plain path first), and a new installation has every preset off
 (repositories-and-proxy.md R-REPO-068). Q-CONDA-17's snippets pointed every client at `upstream/conda-forge` whatever its state: with the
 preset off, a stock Miniforge (its own `channels: [conda-forge]`) failed in conda ("UnavailableInvalidChannel … The repository is
-disabled.") and in mamba ("Subdir conda-forge/noarch not loaded!") [V-run, 2026-12-18] (H-4169). No other format's setup knew whether a
+disabled.") and in mamba ("Subdir conda-forge/noarch not loaded!") [V-run, 2026-12-18]. No other format's setup knew whether a
 preset is on; the API now reads it for a format whose text names `.UpstreamOn`: a preset repository of the format in the project upstream
 that is switched on, not being deleted and not closed, and that the snippets' client may read (the reader for snippets with the reader's
 credential, an anonymous caller for snippets without one), so a snippet works for its reader and tells nobody of a preset they could not
@@ -2543,7 +2543,7 @@ sends every name without a preset (`-c pytorch`) to a repository that does not e
 a configuration written while a preset was on still names it after an administrator switches it off, and the guide's troubleshooting
 says to write the setup again. The fact is the contract's `SetupData.UpstreamOn` ([architecture.md](../architecture.md) Q-ARCH-1353,
 [ADR-717](../../decisions.md#adr-717--the-format-contract-gains-the-preset-repositories-a-setup-may-name)). **Applied in the spec:**
-R-CONDA-016, R-CONDA-021, R-CONDA-025; H-4169 closed.
+R-CONDA-016, R-CONDA-021, R-CONDA-025.
 
 ### Q-CONDA-74 · A virtual decides its members for a caller whose read depends on the name anywhere in each member
 
