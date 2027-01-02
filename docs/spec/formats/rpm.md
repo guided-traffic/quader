@@ -1849,10 +1849,10 @@ By the owner's rule "Tests stay runnable", each behaviour once, at the cheapest 
 
 ## Changes to other pages
 
-Made in this change: the six presets' rows of R-REPO-062 ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's and
+Other pages hold what this format adds to them: the six presets' rows of R-REPO-062 ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's and
 R-SIG-063's rows ([signatures.md](../signatures.md)); the shared signing keys and index builds R-REPO-080 and R-REPO-081, their API
-R-API-089 and R-API-090 and their screens R-UI-290 and R-UI-291; the page's rows in [spec/README.md](../README.md). Made by the packages
-that build RPM: Debian's requirements of keys and index state (R-DEB-014 to R-DEB-018) point at the shared ones and lose their routes
+R-API-089 and R-API-090 and their screens R-UI-290 and R-UI-291; the page's rows in [spec/README.md](../README.md);
+Debian's requirements of keys and index state (R-DEB-014 to R-DEB-018) point at the shared ones and lose their routes
 `…/deb/signing-keys` and `…/deb/index`; R-VULN-003's and R-VULN-009's rows, R-VULN-010's default of
 `vulnerabilities.matching.public_upstreams`, R-API-087's row, the contract's `RepositoryEcosystems` (ADR-714) and Q-VULN-386 and
 Q-VULN-387; R-MAL-016's and R-SIG-044's rows, R-OPS-049's row, R-EP-018's formats; bastion.md's section for RPM, R-BAS-141 (made by RPM-5, with the signed metadata it describes; RPM-4 declared the format's
@@ -2114,7 +2114,7 @@ read; the job queue, the publication port and the reindex endpoint are already g
 
 ### Q-RPM-14 · A package's file name is free; the header names it
 
-Status: **Superseded by [Q-RPM-42](#q-rpm-42--a-package-is-uploaded-under-rpms-file-name)** on 2026-12-17 while building RPM-4: a free
+Status: **Superseded by [Q-RPM-42](#q-rpm-42--a-package-is-uploaded-under-rpms-file-name)** on 2026-12-17: a free
 file name leaves the path without the package it holds, and the platform decides deploy, delete and ownership on the path's package
 (R-AUTHZ-005). The decision as it stood follows.
 
@@ -2399,7 +2399,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 
 ### Q-RPM-36 · The reader refuses a header that two readers could read differently
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-3 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: `createrepo_c` 1.2.6 reads a dependency list to the end of its shortest array, gives a file whose directory index is outside the
@@ -2415,7 +2415,7 @@ overlapping data [I]. A header of 1,000,000 entries may hold arrays of 8,000,000
 
 ### Q-RPM-37 · A source package is one with `SOURCEPACKAGE` set or without `SOURCERPM`
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-3 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: `rpmbuild` sets `SOURCEPACKAGE` and leaves `SOURCERPM` out of a source package [V-run]; `createrepo_c` names a package `src`
@@ -2430,7 +2430,7 @@ when `SOURCEPACKAGE` is set [V-doc] its `parsehdr.c`; rpm's `headerIsSource` ask
 
 ### Q-RPM-38 · Upstream metadata are read element by element and merged byte for byte
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-3 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. **Narrowed** on 2026-12-26 by Q-RPM-9710: any prefix is read, and an entry that does not read costs only itself.
 
 Context: Fedora's `primary` is 191 MB uncompressed [V-live]; a virtual copies a remote member's packages into its own `primary`,
@@ -2447,7 +2447,7 @@ and none below [V-run]. Go's XML decoder holds a whole token in memory, and its 
 
 ### Q-RPM-39 · The identities by which module documents are merged
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-3 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-RPM-020 names the identity of a module stream (name, stream, version, context, arch). A modules file also holds
@@ -2464,7 +2464,7 @@ refuses two defaults of one module that name different streams [I].
 
 ### Q-RPM-40 · A group two members define comes whole from the first
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-3 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: a comps group lists packages, an environment lists groups; R-RPM-020 says an `id` two members carry comes from the first. The
@@ -2479,7 +2479,7 @@ file also holds `langpacks`, without an id.
 
 ### Q-RPM-41 · The grammar of a path
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-4 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: a path names a file a client fetches and a directory a `.repo` file's `baseurl` names; rpm's file names hold `~` and `^`
@@ -2494,7 +2494,7 @@ Context: a path names a file a client fetches and a directory a `.repo` file's `
 
 ### Q-RPM-42 · A package is uploaded under rpm's file name
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-4 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. It supersedes [Q-RPM-14](#q-rpm-14--a-packages-file-name-is-free-the-header-names-it).
 
 Context: the platform decides deploy, delete and ownership on the package a path names (`Classify`), and the conformance kit holds every
@@ -2514,7 +2514,7 @@ spec:** R-RPM-009.
 
 ### Q-RPM-43 · A row goes with its item; triggers mark its root
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-4 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: the item store deletes the items of a purge before the format's hook runs, and the deletion of a repository deletes its items in
@@ -2530,7 +2530,7 @@ batches without any hook. RPM-5's build of a root starts when the root's `change
 
 ### Q-RPM-44 · An attached document is a row of its root, read as metadata
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: a root's `comps.xml`, `modules.yaml` and `updateinfo.xml` (R-RPM-011) are replaced by a new upload, are no packages, and are
@@ -2547,7 +2547,7 @@ route matching is class-independent, so one path holds one route of every class.
 
 ### Q-RPM-45 · A change of the folder depth is checked and applied in the repository's update
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: `rpm.depth` is a setting of the repository document (R-RPM-002); the platform saves it in one transaction and calls the
@@ -2566,7 +2566,7 @@ packages, one that comes after the change is held to the new depth
 
 ### Q-RPM-46 · A root that a change of the depth left is retired, then dropped
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: after a change of the depth (Q-RPM-45) the old roots hold no packages; clients whose `baseurl` names them have not been changed
@@ -2584,7 +2584,7 @@ sees an empty repository rather than a `404`. **Applied in the spec:** R-RPM-002
 
 ### Q-RPM-47 · A build publishes each root in a snapshot and a transaction of its own
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: Debian's build reads every due suite in one `REPEATABLE READ` snapshot and publishes them in one transaction (R-DEB-010).
@@ -2599,7 +2599,7 @@ An RPM repository's roots are independent repositories for a client: each `.repo
 
 ### Q-RPM-48 · `modules.yaml` takes module translations as well
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-RPM-011 named three kinds of module document; libmodulemd, which writes and reads `modules.yaml` for dnf, knows a fourth,
@@ -2614,7 +2614,7 @@ Context: R-RPM-011 named three kinds of module document; libmodulemd, which writ
 
 ### Q-RPM-51 · Each distinct packet of RSAHEADER, DSAHEADER and OPENPGP is one signature
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-10 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: rpm 6.1 writes a format 4 package's signature into `RSAHEADER` and a format 6 package's signatures into `OPENPGP` [V-run]; the
@@ -2629,7 +2629,7 @@ same packet in two tags would be one signature shown twice.
 
 ### Q-RPM-52 · The header-and-payload signatures of rpm before 4.14 are not read
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-10 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: rpm before 4.14 wrote beside the header signature a signature of the header and the payload (`PGP` 1002, `GPG` 1005) and no
@@ -2645,7 +2645,7 @@ their end of life.
 
 ### Q-RPM-53 · `rpm.signatureKey` names the fingerprints the signatures claim
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-10 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: the property `rpm.signatureKey` stands in R-RPM-001's table and was not written before RPM-10. The upload reads the signature
@@ -2661,7 +2661,7 @@ header anyway; the verdict comes later from the worker.
 
 ### Q-RPM-54 · A dot file of a tree is a file of the route "any other path"
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-RPM-014 lets a remote pass `.treeinfo` and the other files of a tree, but the grammar of Q-RPM-41 starts every segment with a
@@ -2677,7 +2677,7 @@ letter, a digit or `_`, so `.treeinfo` was no path.
 
 ### Q-RPM-55 · A root's snapshot is a row of the remote's own table, served from it
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-RPM-016 asks for `repomd.xml` and its `.asc` as one snapshot, and R-RPM-017 for a refused pair that never replaces a verified
@@ -2693,7 +2693,7 @@ one. The remote engine keeps each file as a document of its own, refreshed on it
 
 ### Q-RPM-56 · A refused signature is `rpm_upstream_signature_invalid`, a refused digest `upstream_integrity_mismatch`
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-RPM-016 and R-RPM-017 named the codes `upstream_digest_mismatch` and `upstream_signature_invalid`, which the catalogue of
@@ -2708,7 +2708,7 @@ codes does not hold.
 
 ### Q-RPM-57 · The parse fetches `primary` through the remote and changes a root's rows in one transaction
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-RPM-21 decided the job; how it reads the file, what a half-written root is and what happens to a package stored before its row
@@ -2724,7 +2724,7 @@ were open.
 
 ### Q-RPM-58 · The shadowing lookup reads the roots a virtual's `rpm.paths` names
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-REPO-048 asks a remote member whether it serves a name; an RPM remote's tree has roots of every release and architecture, and
@@ -2742,7 +2742,7 @@ parsed before decide until the parse of a renewed release ended. **Applied in th
 
 ### Q-RPM-59 · A cached package is a version: the `<EVR>` of its row, else of its file name
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-6 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. **Amended** on 2026-12-26: a file no row names is named by its header before its file name ([Q-RPM-20090](#q-rpm-20090--a-cached-package-no-row-names-is-identified-by-its-header)).
 
 Context: R-API-081 lists what a remote cached as versions of packages; an RPM file's name is a convention, its row is what the upstream
@@ -2758,7 +2758,7 @@ says.
 
 ### Q-RPM-60 · The catalogue is the parsed rows; its search hint is RPM's own
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-6, **revised** the same day while building RPM-11 —
+Status: **Decided by the development agent** on 2026-12-17, **revised** the same day —
 selected from the options below; it stands until the owner objects. Built: `SearchHintRpmIndex` of
 [catalogue.go](../../../internal/mirror/discover/catalogue.go), the API's enum, `upstream-words.ts`.
 
@@ -2775,7 +2775,7 @@ a closed list in the API.
 
 ### Q-RPM-61 · The presets carry their distributions' release keys, embedded and pinned
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-7 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: the leaf [keys](../../../internal/formats/rpm/keys/keys.go), `keySettings` of
 [presets.go](../../../internal/formats/rpm/presets.go). Tests: `TestR_RPM_017_TheKeysOfThePresets`, `TestR_RPM_018_ThePresets`.
 
@@ -2794,7 +2794,7 @@ ships. **Applied in the spec:** R-RPM-017, R-RPM-018; [repositories-and-proxy.md
 
 ### Q-RPM-62 · openSUSE's preset names the host that serves every file itself
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-7 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: [presets.go](../../../internal/formats/rpm/presets.go). Tests: `TestR_RPM_018_ThePresets`.
 
 Context: `download.opensuse.org` answers `repomd.xml` itself and redirects every other file, a metadata file and a package alike, to a
@@ -2811,7 +2811,7 @@ mirror near the asker (MirrorCache); a remote follows a redirect only to its URL
 
 ### Q-RPM-63 · The connection test reads repomd.xml and its signature in the stage Signature
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-7 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: [remote_probe.go](../../../internal/formats/rpm/remote_probe.go); the words of the hints, the reasons and the
 facts `dataFiles` and `upstreamKeys` in [connection-test-words.ts](../../../web/src/app/shared/ui/connection-test-words.ts), and the
 download sentence of `rpm_upstream_signature_invalid` (the class integrity, [failure.go](../../../internal/proxy/failure.go)) in
@@ -2835,7 +2835,7 @@ fingerprint stands in a refusal's sentence, under **Technical details**. **Appli
 
 ### Q-RPM-64 · A metadata file named by its SHA-512 is held to its name
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-7 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `hashedName` of [paths.go](../../../internal/formats/rpm/paths.go), `BeforeArtifact` of
 [remote.go](../../../internal/formats/rpm/remote.go). Tests: `TestR_RPM_016_TheSnapshotAndTheDigests`.
 
@@ -2869,7 +2869,7 @@ signature in it. The key itself was checked (the [developer page](../../develope
 
 ### Q-RPM-66 · A member path lies below its root
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `memberAt` of [paths.go](../../../internal/formats/rpm/paths.go), `Relocate` of
 [upstream.go](../../../internal/formats/rpm/repodata/upstream.go), `handleMember` of
 [handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go). Tests: `TestR_RPM_019_AMergedFileIsTheMembersElements`, the
@@ -2889,7 +2889,7 @@ would need `..`, which R-RPM-016 refuses in an upstream's `primary` and clients 
 
 ### Q-RPM-67 · The merged metadata need read on every member
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `virtualGate` of [handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go), the code
 `rpm_members_unreadable`. Tests: integration `rpmvirtual`.
 
@@ -2906,7 +2906,7 @@ caller without read on a member would learn its package names and versions from 
 
 ### Q-RPM-68 · A virtual's root records the inputs of its merge; an unchanged check publishes nothing
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `inputs` and `root` of [virtual_build.go](../../../internal/formatdata/rpm/virtual_build.go), the columns
 `rpm_roots.inputs` and `checked_at` (migration `00306_rpm_virtual.sql`), `RpmVirtualsDue` of the queries, the task `rpm-index-refresh`.
 Tests: integration `rpmvirtual`.
@@ -2925,7 +2925,7 @@ time would give every client a new `repomd.xml` and new files every minute, and 
 
 ### Q-RPM-69 · A write to a virtual is the dispatcher's redirect to its deploy target
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: the routes `rpm.package.put`, `rpm.document.put` and their deletes serve the class local alone
 ([routes.go](../../../internal/formats/rpm/routes.go)). Tests: integration `rpmvirtual`.
 
@@ -2938,7 +2938,7 @@ owner objects. Built: the routes `rpm.package.put`, `rpm.document.put` and their
 
 ### Q-RPM-70 · A root the upstream lacks is recorded for the remote's period of a missing file
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Closes the gap of Q-RPM-58, option (a): a path of `rpm.paths` the upstream lacks left the shadowing check undetermined.
 Built: the table `rpm_remote_absent_roots` (migration `00306_rpm_virtual.sql`, transient: a restore drops it and the next lookup asks
 again), `MarkRemoteRootAbsent` of [remote.go](../../../internal/formatdata/rpm/remote.go), the parse job and the virtual's build that
@@ -2968,7 +2968,7 @@ the record carries the time the upstream was asked, and its period counts from i
 
 ### Q-RPM-71 · Any other path of a virtual is its first member's document
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `serveVirtualFile` of [handlers_virtual.go](../../../internal/formats/rpm/handlers_virtual.go), `LocalDocument` of
 [class_virtual.go](../../../internal/formats/rpm/class_virtual.go).
 
@@ -2984,7 +2984,7 @@ beforehand, so they cannot be served as an artifact of a member.
 
 ### Q-RPM-72 · The setup names the folder the reader picks among the repository's
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-11 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `SetupFacts` of [setup.go](../../../internal/formats/rpm/setup.go), the contract's `SetupFacter`
 ([architecture.md](../architecture.md) Q-ARCH-1346), the field of the setup page ([api-and-ui.md](../api-and-ui.md) Q-UI-2359).
 
@@ -3001,7 +3001,7 @@ snippet's `baseurl` names one.
 
 ### Q-RPM-73 · The screen's upload sends the package to the protocol's route
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-11 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `ScreenPublish` of [upload.go](../../../internal/formats/rpm/upload.go), `HttpRpmApi` of
 [rpm-api.ts](../../../web/src/app/api/rpm-api.ts), [rpm-upload-dialog.ts](../../../web/src/app/features/repositories/content/rpm-upload-dialog.ts).
 
@@ -3017,7 +3017,7 @@ Context: an RPM's folder is its path (R-RPM-009); the screen's upload of other f
 
 ### Q-RPM-74 · A version is described by its first binary package
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-11 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `Describe` of [view.go](../../../internal/formats/rpm/view.go), `Store.Describe` and the query `RpmDescribe`,
 [repodata/describe.go](../../../internal/formats/rpm/repodata/describe.go).
 
@@ -3034,7 +3034,7 @@ dependencies: a requirement names a capability (a library, a file, a provide), n
 
 ### Q-RPM-75 · The key panel shows the command that fetches the key file again
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-11 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: `keyRefetchCommand` of [repository-signing-keys.ts](../../../web/src/app/features/repositories/repository-signing-keys.ts).
 
 Context: an announced next key reaches a client only when it fetches the key file again (Q-RPM-9).
@@ -3048,7 +3048,7 @@ Context: an announced next key reaches a client only when it fetches the key fil
 
 ### Q-RPM-76 · The repository's roots stand in its index panel; its packages are one list
 
-Status: **Decided by the development agent** on 2026-12-17 while building RPM-11 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the
 owner objects. Built: the words of [repository-index-state.ts](../../../web/src/app/features/repositories/repository-index-state.ts)
 (`Folder`, "Folders of this repository"); the version's tab Files names each file's path.
 
@@ -3064,7 +3064,7 @@ per release and architecture), and the platform's repository page lists packages
 
 ### Q-RPM-78 · zypper's snippet makes the folder of the key file
 
-Status: **Decided by the development agent** on 2026-12-18 while building RPM-12 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `zypperConfigure` of [setup.go](../../../internal/formats/rpm/setup.go).
 
 Context: the snippet fetched the key into `/etc/pki/rpm-gpg/`, which openSUSE Leap 16 lacks [V-run]: `curl -o` failed, `rpm --import`
@@ -3080,7 +3080,7 @@ found no file, and zypper then refused the repository's `repomd.xml.asc` as sign
 
 ### Q-RPM-79 · zypper checks a remote's metadata without upstream keys only where the distribution signs them
 
-Status: **Decided by the development agent** on 2026-12-18 while building RPM-12 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `zypperConfigure` and the fact `signedMetadata` of `SetupFacts` in [setup.go](../../../internal/formats/rpm/setup.go).
 
 Context: the remote's zypper snippet wrote `repo_gpgcheck=1` whatever the upstream. Through Quader with `--non-interactive`, zypper refuses
@@ -3099,7 +3099,7 @@ no metadata; openSUSE signs its metadata with the key every openSUSE machine has
 
 ### Q-RPM-82 · A version's line is its epoch; its numbers are those of its version
 
-Status: **Decided by the development agent** on 2026-12-18 while building RPM-9 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `VersionLine` of [cleanup.go](../../../internal/formats/rpm/cleanup.go).
 
 Context: a cleanup rule that keeps the newest versions per line (R-STOR-038) asks the format for a version's line and its numbers. An
@@ -3116,7 +3116,7 @@ version (`3.el9`, `3.el9_4`).
 
 ### Q-RPM-83 · A miss reads the version's `<EVR>` from the remote's parsed rows
 
-Status: **Decided by the development agent** on 2026-12-18 while building RPM-9 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: `rpmKeys.Miss` of [keys_rpm.go](../../../internal/vuln/evaluate/keys_rpm.go), the queries of
 [vuln_rpm.sql](../../../internal/meta/postgres/queries/vuln_rpm.sql). For a version no row lists, "no key" is superseded by
 [Q-RPM-9830](#q-rpm-9830--an-rpm-no-row-names-is-compared-by-the-version-of-its-file-name-before-its-fetch).
@@ -3136,7 +3136,7 @@ Context: before a remote fetches a package, the rule of the download is applied 
 
 ### Q-RPM-84 · Both ecosystems are imported; Rocky Linux's records are attributed under CC-BY 4.0
 
-Status: **Decided by the development agent** on 2026-12-18 while building RPM-9 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-18 — selected from the options below; it stands until the
 owner objects. Built: the sources of [source.go](../../../internal/vuln/advisory/source.go).
 
 Context: R-VULN-003 imports an ecosystem only when its records may be redistributed. AlmaLinux's OSV database is MIT [V-live]. Rocky

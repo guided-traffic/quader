@@ -2339,29 +2339,25 @@ renders; no other format's leg gains a second.
 
 ## Changes to other pages
 
-Made in this change: R-REPO-078, Q-REPO-510 to Q-REPO-513, H-2927 and H-2928 ([repositories-and-proxy.md](../repositories-and-proxy.md)),
+Other pages hold what this format adds to them: R-REPO-078, Q-REPO-510 to Q-REPO-513, H-2927 and H-2928 ([repositories-and-proxy.md](../repositories-and-proxy.md)),
 R-STOR-114, Q-STOR-700, Q-STOR-701 and H-2926 ([storage.md](../storage.md)), H-2929 ([malware-scanning.md](../malware-scanning.md)), the
-row and the protocol line of this page in [spec/README.md](../README.md). Made by the packages that build L1 (the plan's checklist): the
+row and the protocol line of this page in [spec/README.md](../README.md); the
 format's row in R-OPS-049's table, in R-REPO-062's preset table and R-REPO-066's list of presets, in R-REPO-065's probe table, in
 R-SIG-063's table, R-ARCH-003's tree line, and the catalog fact `DefaultMaxArtifactBytes` beside `DefaultMetadataTTLSeconds` (Q-HF-11).
 
 L3, made in its specification: [security/huggingface.md](../../security/huggingface.md) and its row in
-[security/README.md](../../security/README.md), this page among R-STOR-117's users ([storage.md](../storage.md)), [ADR-486](../../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token).
-Made by the packages that build it:
-
+[security/README.md](../../security/README.md), this page among R-STOR-117's users ([storage.md](../storage.md)), [ADR-486](../../decisions.md#adr-486--the-urls-a-hugging-face-client-calls-without-its-credential-take-an-upload-grant-or-a-xet-token);
 | Page | Change | Package |
 |---|---|---|
 | [architecture.md](../architecture.md) R-ARCH-008 | `Route.UploadGrant`, `Host.UploadGrants` and the held session's methods of `UploadSessions`; `Route.XetToken`, `Host.XetTokens` and `RegistryTokenGrant` allowed on a `XetToken` route outside `v2/`; `UploadSessions.FindBound` and `Read`, `GroupedBinding`, `BindingPackage` | FC-13, FC-15, FC-17, made |
-| [endpoints.md](../endpoints.md) R-EP-021, R-EP-023 | the upload grant beside the download grant; a Xet token's request gets a grant for the xorb link | FC-13, made; FC-17 |
+| [endpoints.md](../endpoints.md) R-EP-021, R-EP-023 | the upload grant beside the download grant; a Xet token's request gets a grant for the xorb link | FC-13; FC-17 |
 | [storage.md](../storage.md) R-STOR-011, R-STOR-117 | the session held for a later commit (ADR-537); this page among R-STOR-117's built users; the grouped binding, `FindBound` and `Read` (ADR-541, made by FC-15) | FC-13, FC-15, made |
 | [formats/oci.md](oci.md) R-OCI-005, [identity-and-authentication.md](../identity-and-authentication.md) R-AUTH-001 | the registry token's kind Xet (claim `x`), accepted only on `XetToken` routes, made by FC-17 and written down with FC-15's `push` | FC-15, made |
 | [storage.md](../storage.md) Q-STOR-741 | Hugging Face declares `NoCopy` for its commits, no longer for "no local class" | FC-11, made |
 | [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-078 | the format's classes; the catalog fact `DefaultMaxArtifactBytes` 161,061,273,600 | FC-11, FC-16 |
 
 Datasets, made in their specification (2026-12-19): R-REPO-065's row of the format names a dataset's probes
-([repositories-and-proxy.md](../repositories-and-proxy.md)); the route and index rows of this page in [spec/README.md](../README.md).
-Made by the packages that build them ([huggingface-datasets-plan.md](../../projektplan/plans/huggingface-datasets-plan.md)):
-
+([repositories-and-proxy.md](../repositories-and-proxy.md)); the route and index rows of this page in [spec/README.md](../README.md);
 | Page | Change | Package |
 |---|---|---|
 | [security/huggingface.md](../../security/huggingface.md) | the package name in a write's bindings; H-4300 and H-4301 named where the setup is | HFDS-3, HFDS-6, made |

@@ -586,8 +586,8 @@ Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-
 | (b) The updater reads the members and lists them | No parsing in the worker | Parsing where no secret is | The metadata would come from the pod the worker trusts least |
 | (c) The header only | No tar | Least work | The members, which ClamAV's `sigtool` shows too, would be missing |
 
-**Choice:** (a). *Amended on 2026-12-02: a `.cld`, which only an installation's own repository supplies and whose header carries no
-signature, is read under the same bounds to find and check its signed index; its members are taken only once that check passed.*
+**Choice:** (a). A `.cld`, which only an installation's own repository supplies and whose header carries no
+signature, is read under the same bounds to find and check its signed index; its members are taken only once that check passed.
 **Applied in the spec:** R-CLAMAV-003; [malware-scanning.md](../malware-scanning.md) R-MAL-033.
 
 ### Q-CLAMAV-6 · `PrivateMirror` only, no patch files
@@ -657,7 +657,7 @@ Its entry in the decision log: [ADR-225](../../decisions.md#adr-225--the-clamav-
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The certificate subject: no principal, decided by a fixed rule, `read` of a repository that admits certificate readers at `internal` and `public`, not at `private` (chosen) | One subject kind and one rule in the decision point, like the system subjects | Nothing to administer per installation of ClamAV: the CA is the list of who is in; it cannot read anything else, whatever an administrator binds or whatever other repository is `internal`; `private` keeps its meaning, members only | A ClamAV installation cannot read a `private` repository by its certificate (a token of a member's service account does); all certificates of a CA are alike (since 2026-12-26 the listener can admit by DNS name, [Q-ARCH-10760](../architecture.md#q-arch-10760--a-listener-admits-client-certificates-by-host-patterns-on-their-dns-names)) |
+| (a) The certificate subject: no principal, decided by a fixed rule, `read` of a repository that admits certificate readers at `internal` and `public`, not at `private` (chosen) | One subject kind and one rule in the decision point, like the system subjects | Nothing to administer per installation of ClamAV: the CA is the list of who is in; it cannot read anything else, whatever an administrator binds or whatever other repository is `internal`; `private` keeps its meaning, members only | A ClamAV installation cannot read a `private` repository by its certificate (a token of a member's service account does); all certificates of a CA are alike unless the listener admits by DNS name ([Q-ARCH-10760](../architecture.md#q-arch-10760--a-listener-admits-client-certificates-by-host-patterns-on-their-dns-names)) |
 | (b) The certificate's subject bound to a service account (a table of bindings and a screen) | A certificate holder is a principal | Grants, membership and `private` work as for any principal | A binding per installation, a screen, a renamed subject on every renewal policy of the CA; the administration the owner's goal ("nothing further stands in front of a ClamAV installation") avoids |
 | (c) The endpoint's CA admits at every level | The CA is the only door | Simplest | `private` would mean nothing on the endpoint |
 | (d) An internal subject (R-AUTHZ-030) | As a signed-in user | No new kind | It would read every `internal` repository the endpoint exposes, of every project |
@@ -740,8 +740,8 @@ the owner's goal that Quader is the company's central endpoint for ClamAV.
 
 ### Q-CLAMAV-15 · The version row stays as history when its files go
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Amended on
-2026-11-26: the history ends after the installation's rescan cycle `rescan_cycle` ([malware-scanning.md](../malware-scanning.md) R-MAL-037),
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The history ends after the
+installation's rescan cycle `rescan_cycle` ([malware-scanning.md](../malware-scanning.md) R-MAL-037),
 not after the key `malware.rescan.cycle`.
 
 Context: R-MAL-034 keeps a version's metadata after the cleanup removed its files, and R-UI-194 lists such a version as **Files removed** on

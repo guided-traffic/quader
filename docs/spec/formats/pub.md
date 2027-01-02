@@ -1125,17 +1125,17 @@ Acceptance criteria:
 
 ## Changes to other pages
 
-Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
+Other pages hold what this format adds to them: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the ecosystem `Pub` named in R-VULN-003 as specified, not built
-([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that
-build the format (the plan's checklist): R-BAS-095's shape table and the interface version, the error shapes of R-BAS-058 (with
+([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md);
+R-BAS-095's shape table and the interface version, the error shapes of R-BAS-058 (with
 its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-REPO-016's formats, R-STOR-071's row; R-MAL-016's row,
 R-SIG-044's row; R-REPO-079's row, R-REPO-065's probe row, R-OPS-049's row, the guide `pub` and the lookup's row of R-CUR-029
-([remote-curation.md](../remote-curation.md)) (made); R-REPO-066's preset repository, the hint `pubSearch` in Q-CUR-166's
-table, Q-ARCH-1384 of [architecture.md](../architecture.md) (made);
+([remote-curation.md](../remote-curation.md)); R-REPO-066's preset repository, the hint `pubSearch` in Q-CUR-166's
+table, Q-ARCH-1384 of [architecture.md](../architecture.md);
 R-VULN-003's ecosystems as built and its acceptance list, the default of `vulnerabilities.matching.public_upstreams` of R-VULN-010,
 R-EP-018's formats, R-AUTHZ-034's row ([authorization.md](../authorization.md)), R-API-086's row and the runtimes table of
-api-and-ui.md (made); R-API-030's token variable, R-API-085's words and the pasted commands of R-CUR-029 (made).
+api-and-ui.md; R-API-030's token variable, R-API-085's words and the pasted commands of R-CUR-029.
 
 ## Deferred
 

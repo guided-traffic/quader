@@ -4,8 +4,6 @@ Status: specified on 2026-12-19 for the third of the formats of the owner's orde
 pub, Conan). Built so far: the class local, complete with its deletes, the trash can, copy and move, the class remote, which serves
 another Conan remote's and is copied from, and the class virtual, which merges them; the recipe's facts, the screens, the client setup
 and its guide.
-Every requirement names the package of [conan-plan.md](../../projektplan/plans/conan-plan.md) that builds it (`CONAN-<n>`); the plan's table
-says what each shared mechanism already offers, and one package changed the platform's contract (Q-ARCH-1403).
 Facts marked [V] were read in the code at `f5ad9cc8e` (2026-12-19).
 
 This page specifies how Quader serves C and C++ packages to Conan 2: the format `conan` with the classes `local`, `remote` and `virtual`;
@@ -63,8 +61,8 @@ conan-io/conan, commit `008987c1a5e4`, 2026-11-30: `conan/internal/rest/{rest_ro
 reference server `conans/server/service/v2/{service_v2,search}.py`, `conans/server/rest/controller/v2/{ping,users}.py`); [V-live] one
 request to the upstream or the page named, on 2026-12-19; [V-run] Conan 2.35.0 under Python 3.14.11 (pip in `python:3.14-slim`), run on 2026-12-19
 against the reference server conan_server 2.35.0 behind a proxy that logged every request, and against a stand-in that answered as this
-page specifies; [I] inferred, proven by the test the requirement names. The rows of package CONAN-2 carry its tags of 2026-12-20: [V-live]
-one request to ConanCenter; [V-run] Conan 2.35.0 under Python 3.14 (`conan create` and the client's own upload step without a server,
+page specifies; [I] inferred, proven by the test the requirement names. The rows of 2026-12-20 carry tags of their own: [V-live] one request to
+ConanCenter; [V-run] Conan 2.35.0 under Python 3.14 (`conan create` and the client's own upload step without a server,
 `internal/formats/conan/archive/testdata/README.md`).
 
 ## Client behaviour this page relies on
@@ -1084,7 +1082,7 @@ Status: **Built** (the recipe reader, [recipe.go](../../../internal/formats/cona
   of the archives ([malware-scanning.md](../malware-scanning.md) R-MAL-007 [V]). A held file answers `403` with R-CONAN-010's body (R-MAL-016's row).
 - **No advisories** (Q-CONAN-32): OSV holds no Conan data [V-live], so the format declares no ecosystem; a Conan repository is not covered
   (`ecosystem_not_imported`); `conan audit` asks its own provider, which Quader does not serve (H-4345, H-4346). R-VULN-003's sentence of
-  ecosystems OSV lacks names Conan (made with this page).
+  ecosystems OSV lacks names Conan.
 - **No runtime** (Q-CONAN-33): `required_conan_version` names the client, not a runtime with an end of life.
 
 Acceptance criteria:
@@ -1195,15 +1193,15 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 ## Changes to other pages
 
-Made in this change: the preset's row in R-REPO-062's table and the sentence on its probe
+Other pages hold what this format adds to them: the preset's row in R-REPO-062's table and the sentence on its probe
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row ([signatures.md](../signatures.md)); Conan in R-VULN-003's
 sentence of ecosystems OSV lacks ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in
-[spec/README.md](../README.md). Made by CONAN-3: R-ARCH-003's tree, R-API-079's row, R-AUTH-033's row and R-AUTHZ-034's row. Made by
-CONAN-4: R-STOR-071's row. Made by CONAN-5: R-MAL-016's row, R-SIG-044's and R-SIG-063's rows, R-STOR-019's list and the copy's path in
-R-ARCH-008's contract. Made by CONAN-6: R-REPO-079's row, R-REPO-065's probe row, R-REPO-066's preset repository, R-OPS-049's row, the
-guide `conan` and the lookup's row of R-CUR-029 ([remote-curation.md](../remote-curation.md)). Made by CONAN-7: R-OPS-049's mirror, the lookup's rows of R-CUR-029 and the hint `conanSearch` in
+[spec/README.md](../README.md); R-ARCH-003's tree, R-API-079's row, R-AUTH-033's row and R-AUTHZ-034's row;
+R-STOR-071's row; R-MAL-016's row, R-SIG-044's and R-SIG-063's rows, R-STOR-019's list and the copy's path in
+R-ARCH-008's contract; R-REPO-079's row, R-REPO-065's probe row, R-REPO-066's preset repository, R-OPS-049's row, the
+guide `conan` and the lookup's row of R-CUR-029 ([remote-curation.md](../remote-curation.md)); R-OPS-049's mirror, the lookup's rows of R-CUR-029 and the hint `conanSearch` in
 Q-CUR-166's table ([remote-curation.md](../remote-curation.md)); the header of a probe's answer in R-ARCH-008's contract block
-([architecture.md](../architecture.md) Q-ARCH-1406). Made by CONAN-9: the formats R-EP-018 names
+([architecture.md](../architecture.md) Q-ARCH-1406); the formats R-EP-018 names
 ([endpoints.md](../endpoints.md)); R-API-079's row and the fetch rule `FetchLeadName` of R-ARCH-008's contract
 ([architecture.md](../architecture.md) Q-ARCH-1407); the trash can's `revisedAt` ([api-and-ui.md](../api-and-ui.md) Q-UI-2432); the
 quota's answer of R-STOR-029 ([storage.md](../storage.md)). R-VULN-038 needs no change: the format declares no runtime, the row `conan: nil`
@@ -1853,8 +1851,8 @@ holds several recipe revisions and binaries.
 | (c) Any file of the version | Every fetch counts | One install of a binary counts six files |
 | (d) The lead as (a); the downloads are those of `conanfile.py` of every recipe revision, a fetch rule of the contract (chosen) | A new revision keeps the version's number, an install a lockfile pins counts, one install counts once | A rule of the contract for one format ([architecture.md](../architecture.md) Q-ARCH-1407) |
 
-**Choice:** (a) for the lead file, (d) for the downloads; (d) closed the gap H-4386 of (a), whose number said "Never" after each upload of a
-new revision. **Applied in the spec:** R-CONAN-001; [api-and-ui.md](../api-and-ui.md) R-API-079.
+**Choice:** (a) for the lead file, (d) for the downloads, since (a)'s number says "Never" after each upload of a new revision. **Applied in the
+spec:** R-CONAN-001; [api-and-ui.md](../api-and-ui.md) R-API-079.
 
 ### Q-CONAN-43 · An error's body starts with its code
 
@@ -1899,7 +1897,7 @@ Context: "latest" is the revision with the newest time (R-CONAN-005); two replic
 | (a) The database's clock, read once the package's row is locked (chosen) | The revision committed second has the later time, whichever replica took it | — |
 | (b) The replica's clock | No change | Two replicas' clocks decide "latest" |
 
-**Choice:** (a). It closes the gap this page named H-4353. **Applied in the spec:** R-CONAN-005.
+**Choice:** (a). **Applied in the spec:** R-CONAN-005.
 
 ### Q-CONAN-46 · A binary search answers at most 16 MiB
 

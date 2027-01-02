@@ -1369,23 +1369,23 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 ## Changes to other pages
 
-Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
+Other pages hold what this format adds to them: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); `VSCode` in R-VULN-003's list of ecosystems ([vulnerability-scanning.md](../vulnerability-scanning.md));
 the page's rows in [spec/README.md](../README.md); with the local class, R-SIG-044's row of the receipt attestation
-([signatures.md](../signatures.md)). Made by VSX-3: R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-AUTH-033's rows for
+([signatures.md](../signatures.md)); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row, R-AUTH-033's rows for
 code-server and the editors without a credential, R-STOR-071's row (no editor checks a digest of a `.vsix` it downloads [I]), and, ahead
 of the plan, the scheme `openvsx-ed25519` in R-SIG-001's list (Q-VSX-45), R-REPO-065's probe row, R-REPO-066's preset repository,
-R-REPO-079's row, R-OPS-049's row, the guide `vsx` of R-CUR-029 (Q-ARCH-1443). Made by VSX-7: R-STOR-071's row without
-`vsx.gallery.unpkg` (Q-VSX-64), the rule set's listing in R-ARCH-008's text (Q-ARCH-1464). Made by VSX-6: R-MAL-016's row, R-SIG-003's
-list and R-SIG-006's row of the scheme, R-VULN-003's list of ecosystems imported and R-VULN-038's list of formats without a runtime. Made
-by VSX-8: R-CUR-023's row, Q-CUR-166's hint `vsxSearch`, R-REPO-065's probe and stage rows, R-REPO-066's count, R-OPS-049's mirror
-cell. Made by VSX-9: Q-UI-2513 of [api-and-ui.md](../api-and-ui.md), the singular of a plural format name before a noun. Made by VSX-11:
-R-AUTH-033's row for `ovsx publish`, R-AUTHZ-034's row of the readme. Made by VSX-12: R-AUTHZ-034's row for a virtual. Made by
-VSX-TRUST: R-CI-007's binding to a repository (Q-CI-149) of [ci-federation.md](../ci-federation.md), R-AUTH-001's exchange routes
+R-REPO-079's row, R-OPS-049's row, the guide `vsx` of R-CUR-029 (Q-ARCH-1443); R-STOR-071's row without
+`vsx.gallery.unpkg` (Q-VSX-64), the rule set's listing in R-ARCH-008's text (Q-ARCH-1464); R-MAL-016's row, R-SIG-003's
+list and R-SIG-006's row of the scheme, R-VULN-003's list of ecosystems imported and R-VULN-038's list of formats without a runtime;
+R-CUR-023's row, Q-CUR-166's hint `vsxSearch`, R-REPO-065's probe and stage rows, R-REPO-066's count, R-OPS-049's mirror
+cell; Q-UI-2513 of [api-and-ui.md](../api-and-ui.md), the singular of a plural format name before a noun;
+R-AUTH-033's row for `ovsx publish`, R-AUTHZ-034's row of the readme; R-AUTHZ-034's row for a virtual;
+R-CI-007's binding to a repository (Q-CI-149) of [ci-federation.md](../ci-federation.md), R-AUTH-001's exchange routes
 ([identity-and-authentication.md](../identity-and-authentication.md)), R-EP-005's family `ci_exchange` ([endpoints.md](../endpoints.md)),
 Q-HA-72's routes ([ha-and-helm.md](../ha-and-helm.md)), R-ARCH-008's `Host.TrustedPublishing` and `SetupData.CIAudience` (Q-ARCH-1502),
-R-API-030's `.CIAudience` ([api-and-ui.md](../api-and-ui.md)), R-NPM-022's port ([npm.md](npm.md)).
-Made by PRE-MARK: Q-ARCH-1507 of [architecture.md](../architecture.md) with R-ARCH-008's checks 11, 22 and 28, R-API-029 and
+R-API-030's `.CIAudience` ([api-and-ui.md](../api-and-ui.md)), R-NPM-022's port ([npm.md](npm.md));
+Q-ARCH-1507 of [architecture.md](../architecture.md) with R-ARCH-008's checks 11, 22 and 28, R-API-029 and
 Q-API-433 of [api-and-ui.md](../api-and-ui.md), R-CUR-007 and R-CUR-010 of [remote-curation.md](../remote-curation.md).
 
 ## Deferred

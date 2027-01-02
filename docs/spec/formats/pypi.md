@@ -1401,16 +1401,16 @@ Status: **Decided by the development agent** on 2026-12-12 — selected from the
 
 ## Changes to other pages
 
-Made in this change: Q-REPO-552, R-REPO-043's paragraph of artifacts named by their document and the preset's row in R-REPO-062's table
+Other pages hold what this format adds to them: Q-REPO-552, R-REPO-043's paragraph of artifacts named by their document and the preset's row in R-REPO-062's table
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); Q-ARCH-1178 ([architecture.md](../architecture.md)); Q-UI-2016, Q-UI-2017
 and R-API-085's paragraph of yanked versions ([api-and-ui.md](../api-and-ui.md)); ADR-416 ([decisions.md](../../decisions.md)); the
-page's rows in [spec/README.md](../README.md). Made by the packages that build F2 (the plan's checklist): R-ARCH-008's two rows (made); R-ARCH-005's route row and R-API-079's row; R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (made; R-SIG-002's row
+page's rows in [spec/README.md](../README.md); R-ARCH-008's two rows; R-ARCH-005's route row and R-API-079's row; R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (made; R-SIG-002's row
 was made with this page); R-REPO-065's probe row,
-R-REPO-066's preset repository and R-OPS-049's row; R-VULN-056's product list and the ecosystem `PyPI` of R-VULN-003 (made).
+R-REPO-066's preset repository and R-OPS-049's row; R-VULN-056's product list and the ecosystem `PyPI` of R-VULN-003.
 
 The attestations (Q-PYPI-38). Made in their change: R-SIG-080 to R-SIG-084 and Q-SIG-450 to Q-SIG-456 ([signatures.md](../signatures.md));
 H-3311 and H-3313 ([security/artifact-signatures.md](../../security/artifact-signatures.md)); ADR-435
-([decisions.md](../../decisions.md)). Made by their packages: R-SIG-002's and R-SIG-063's rows (made), R-SIG-026's row, the
+([decisions.md](../../decisions.md)). Made by their packages: R-SIG-002's and R-SIG-063's rows, R-SIG-026's row, the
 scheme `pep740` and the reasons in R-SIG-003, R-SIG-005 and R-SIG-006, the candidate's member in R-SIG-022 and
 [architecture.md](../architecture.md) R-ARCH-008 (made, with Q-SIG-457 and ADR-441), the event and metrics of R-SIG-039.
 
@@ -1862,7 +1862,7 @@ owner. **Applied in the spec:** R-PYPI-026 to R-PYPI-030, H-3251, H-3310.
 
 ### Q-PYPI-58 · A copied release takes the companions the source holds
 
-Status: **Decided by the development agent** on 2026-12-14 while building M8-6 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: a wheel's core metadata (R-PYPI-008) and a file's provenance (R-PYPI-027) are items beside their file that no version links;
@@ -1878,7 +1878,7 @@ a file's row names their digests, which the page announces. A remote holds a whe
 
 ### Q-PYPI-59 · A yank travels with a new version; a held version keeps its own
 
-Status: **Decided by the development agent** on 2026-12-14 while building M8-6 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: a yank hangs on a version row (`pypi_yanks`), not on a file. A copy creates the version in the target or joins files to one
@@ -1894,7 +1894,7 @@ the target holds.
 
 ### Q-PYPI-60 · A removal takes no package row before its items
 
-Status: **Decided by the development agent** on 2026-12-14 while building FC-35 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-PYPI-001 listed `RemovalLocker` as implemented, and it is not. `LockRemoval` takes a package row before the item store deletes
@@ -1921,7 +1921,7 @@ Unit `TestR_PYPI_001_ARemovalTakesNoPackageRowBeforeItsItems`.
 
 ### Q-PYPI-61 · A copy out of a remote reads the upstream's yank from the page it renews at the copy
 
-Status: **Decided by the development agent** on 2026-12-15 while building SW-9 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: a remote's yank is its upstream's, which the page the remote stores says; no yank is set on a remote (R-API-085), so its
@@ -1942,7 +1942,7 @@ own yank of a version it holds stays (Q-PYPI-59). **Applied in the spec:** R-PYP
 
 ### Q-PYPI-62 · A copy out of a remote fetches the core metadata of a wheel the remote has not stored
 
-Status: **Decided by the development agent** on 2026-12-15 while building SW-9 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: a remote stores a wheel's `.metadata` only when a client or a mirror's pass asks for it (R-PYPI-008, R-PYPI-016); a copy takes the
@@ -1961,7 +1961,7 @@ target's row names the digest of the companion the copy brought. **Applied in th
 
 ### Q-PYPI-63 · A remote records its upstream's yank at each fill
 
-Status: **Decided by the development agent** on 2026-12-15 while building SW-30 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects. **Built**: [remote_yank.go](../../../internal/formats/pypi/remote_yank.go), `SetRemoteYanks` of
 [formatdata/pypi/store.go](../../../internal/formatdata/pypi/store.go); no migration.
 
@@ -1998,7 +1998,7 @@ sequenceDiagram
 
 ### Q-PYPI-64 · A copy out of a remote refuses a release whose page the upstream did not renew
 
-Status: **Decided by the development agent** on 2026-12-15 while building LO-44 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects. **Built**: `renewRemote` and `staleClosure` of [copy.go](../../../internal/formats/pypi/copy.go), `StoredPageState` of
 [formatdata/pypi/remote_copy.go](../../../internal/formatdata/pypi/remote_copy.go); no migration.
 

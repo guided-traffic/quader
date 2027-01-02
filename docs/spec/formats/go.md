@@ -1,10 +1,8 @@
 # Go modules
 
-Status: specified on 2026-12-13 for block B's F6 and built whole: GO-1 to GO-11 (the leaves, the class local, its delete, the remote,
-the checksum database, the preset and catalogue, the view data and advisories, the virtual, the screens and the setup, the e2e set `go`,
-the virtual's screens) and the copy and move of M8-8. Every
-requirement names the package of [go-plan.md](../../projektplan/plans/go-plan.md) that builds it (`GO-<n>`); F6 needs no package of
-the platform, and the plan's table says why. Facts marked [V] were read in the code at `a9524f166` (2026-12-13).
+Status: specified on 2026-12-13 and built whole: the leaves, the class local, its delete, the remote,
+the checksum database, the preset and catalogue, the view data and advisories, the virtual, the screens and the setup, the e2e set `go`, and the
+copy and move. Facts marked [V] were read in the code at `a9524f166` (2026-12-13).
 
 This page specifies how Quader serves Go modules: the format `go` with the classes `local`, `remote` and `virtual`; the module proxy
 protocol the `go` command speaks to a `GOPROXY` (`@v/list`, `.info`, `.mod`, `.zip`, `@latest`); the upload of a module zip into a local
@@ -78,13 +76,13 @@ Status: **Built**: the format is registered with the classes local, remote and v
 ([format.go](../../../internal/formats/go/format.go)), the remote's rows `probePath`, the TTLs, `MaxDocumentBytes`, `VersionCanon`,
 `DownloadUnit` and `Probes` ([remote.go](../../../internal/formats/go/remote.go)), its data port
 ([formatdata/go](../../../internal/formatdata/go/store.go)), `RawDeployer`, `ScreenPublisher`, `ItemsRestorer`, `RemovalLocker` and, on the
-remote adapter, `FillInspector`, `Catalogue` and `VersionProber`; kit `TestR_GO_001_R_GO_022_Conformance`. GO-7 added `VersionLiner`,
-`DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (R-GO-009, R-GO-020, R-GO-021). GO-5 added the settings
+remote adapter, `FillInspector`, `Catalogue` and `VersionProber`; kit `TestR_GO_001_R_GO_022_Conformance`. It has `VersionLiner`,
+`DependencyRanges`, `VulnerabilityAdapter`, `Exposure` and `DeprecationFinder` (R-GO-009, R-GO-020, R-GO-021), the settings
 schema of the member `go` ([settings.schema.json](../../../internal/formats/go/settings.schema.json)) and the catalog fact
-`ChecksumFormatChecked` (R-GO-012, Q-GO-32). GO-6 added
-`upstreamPresets` ([presets.go](../../../internal/formats/go/presets.go)) and, on the remote adapter, `MirrorLister` and `ProbeHinter`.
-GO-8 added the class virtual with `priorityMembers` and its adapter ([virtual.go](../../../internal/formats/go/virtual.go), kit check 5);
-GO-9 added `clients` and the guide ([setup.go](../../../internal/formats/go/setup.go), [guide.go](../../../internal/formats/go/guide.go))
+`ChecksumFormatChecked` (R-GO-012, Q-GO-32), `upstreamPresets` ([presets.go](../../../internal/formats/go/presets.go)) and, on the remote
+adapter, `MirrorLister` and `ProbeHinter`, the class virtual with `priorityMembers` and its adapter
+([virtual.go](../../../internal/formats/go/virtual.go), kit check 5), `clients` and the guide
+([setup.go](../../../internal/formats/go/setup.go), [guide.go](../../../internal/formats/go/guide.go))
 and `PackagePrefixer` (R-GO-018).
 
 The format `go` is registered in `internal/formats/all` ([all.go](../../../internal/formats/all/all.go) [V], after `helm`). Its package is
@@ -982,8 +980,8 @@ unit `TestR_GO_020_AnAdvisoryNamesAModuleByItsPathAndItsVersionsWithoutV`, `Test
   package); a pre-release and a pseudo-version count in the numbers of their release, `+incompatible` in its version's; a string that is
   no canonical version has no line. No version is protected by the format. Quotas count a module's `.zip` and `.mod` as every stored file.
 - **Malware**: every `.zip` and `.mod` is scanned and gated as every stored file (R-MAL-013; the `.mod` is an ordinary item, Q-GO-25);
-  ClamAV reads zip. When the gate holds a file back the answer is `403` in one line of text (R-MAL-016's row, built with GO-3: the
-  format's `WriteError`, kit check 17).
+  ClamAV reads zip. When the gate holds a file back the answer is `403` in one line of text (R-MAL-016's row: the format's `WriteError`, kit
+  check 17).
 
 Acceptance criteria:
 
@@ -1055,8 +1053,8 @@ seconds in the Tests table of [go.md](../../developer/go.md#tests):
 | Integration | `golocal`, `goremote`, `govirtual`, each with its installations (under a machine load of 20 to 40 on 20 cores) | about 13, 10 and 7 |
 | e2e | the set `go` on the worktree's kind cluster: its go test, the step with the stub's image built ([e2e.md](../../developer/e2e.md#the-go-tests)) | 2.6 to 2.9; 26 to 46 |
 
-GO-9's unit cases (the snippets, the guide, the prefixes) take under 0.01 s each, its 13 web unit cases 1.7 s together, and its
-render screens 15 pairs of screen and kind, 182 s of worker time, of which the 8 pairs of the push's budget take 84 s (measured 2026-12-13) [V].
+The setup's unit cases (the snippets, the guide, the prefixes) take under 0.01 s each, its 13 web unit cases 1.7 s together, and the render
+screens 15 pairs of screen and kind, 182 s of worker time, of which the 8 pairs of the push's budget take 84 s (measured 2026-12-13) [V].
 
 By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), each behaviour once, at the cheapest tier that shows it:
 
@@ -1081,12 +1079,12 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 ## Changes to other pages
 
-Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
-([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build F6 (the plan's
-checklist): R-ARCH-003's tree and R-API-079's row (R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts every
-format); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows (made); R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row (made); the default of
+Other pages hold what this format adds to them: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
+([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md);
+R-ARCH-003's tree and R-API-079's row (R-ARCH-005's table needs no row: its row of `/api/<id>/…` mounts every
+format); R-MAL-016's row, R-SIG-044's and R-SIG-063's rows; R-REPO-065's probe row, R-REPO-066's preset repository and R-OPS-049's row; the default of
 `vulnerabilities.matching.public_upstreams` and the default ecosystems in R-VULN-003 and R-VULN-009, the formats R-EP-018 names, Go's
-rows of R-API-085 and R-API-087 and the formats of the task describe (made).
+rows of R-API-085 and R-API-087 and the formats of the task describe.
 
 ## Deferred
 
@@ -1340,8 +1338,8 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 | (b) The token in `GOPROXY`, as the catalog recommends | One line | The token in `go env`, shell history and CI logs |
 | (c) `GOPRIVATE` | One familiar setting | It sets `GONOPROXY`, so the private modules never ask Quader [V-doc] |
 
-**Choice:** (a). **Applied in the spec:** R-GO-017, R-GO-018. **Revised on 2026-12-15** by
-[Q-GO-43](#q-go-43--the-setup-names-the-checksum-database-at-the-repository): the setup writes `GOSUMDB` too.
+**Choice:** (a). **Applied in the spec:** R-GO-017, R-GO-018. The setup writes `GOSUMDB` too
+([Q-GO-43](#q-go-43--the-setup-names-the-checksum-database-at-the-repository)).
 
 ### Q-GO-18 · The format declares no signature
 
@@ -1401,7 +1399,7 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 ### Q-GO-23 · A published zip is stored as the go command's zip of its files, without folder entries
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-1 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: `git archive --format=zip --prefix=…` writes an entry for the prefix and for every folder before its files [V, run on
@@ -1427,13 +1425,13 @@ flowchart LR
 
 ### Q-GO-24 · A module zip's hash pass is a streaming pass with the format's own declared bounds
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-1, revised on 2026-12-13 after GO-4's measurement — it
-stands until the owner objects. Its bound of 10,000 entries is replaced by 200,000 (Q-GO-350), its ratio of 1,000:1 by 1,032:1 (Q-GO-780).
+Status: **Decided by the development agent** on 2026-12-13 — it stands until the owner objects. The bounds are 200,000 entries (Q-GO-350) and a
+ratio of 1,032:1 (Q-GO-780).
 
 Context: R-ARCH-028's limits bind what is read into memory; a format may add a streaming pass with finite limits of its own, declared
 on its spec page. The `h1:` pass over a module zip keeps nothing of what it inflates; what it reads into memory (`go.mod`, the README's
 cut) stays within R-ARCH-028's defaults [V]. The go command bounds a zip's declared sizes (500 MiB) and has no bound of entries or of a
-ratio [V-doc] x/mod `zip`. GO-4 read the zips of 39 popular modules from proxy.golang.org once on 2026-12-13 [V-live]: under the
+ratio [V-doc] x/mod `zip`. The zips of 39 popular modules from proxy.golang.org, read once on 2026-12-13 [V-live]: under the
 defaults (100:1 plus 128 KiB), klauspost/compress v1.20.2 is refused for `xpress/xpress_data_test.go` (7,766 bytes deflated to
 946,933, 121.9:1); the other 38 pass, the highest ratio of a file 799.2:1 (a small one, within the allowance) and of a larger one
 93.1:1 (docker v24.0.7+incompatible); the most entries 5,293 (aws-sdk-go v1.49.0, 306 MB inflated), and k8s.io/kubernetes v1.37.4
@@ -1448,10 +1446,10 @@ holds 9,122.
 
 ### Q-GO-25 · A version's `.mod` is an ordinary item, and a delete of it alone is refused
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-3 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
-Context: GO-2 committed the `.mod` as a generated companion of the zip. A delete of a folder refuses the whole subtree with
+Context: the `.mod` could be a generated companion of the zip. A delete of a folder refuses the whole subtree with
 `409 generated_item` when it holds an item Quader generated ([storage.md](../storage.md) R-STOR-018 [V]), so a module's folder could not be
 deleted (measured in `golocal` on 2026-12-13). PyPI met the same with a wheel's core metadata and chose (a)
 ([Q-PYPI-27](pypi.md#q-pypi-27--a-wheels-core-metadata-is-an-ordinary-item-and-a-delete-of-it-alone-is-refused)); a decision at one
@@ -1467,7 +1465,7 @@ format holds for every format.
 
 ### Q-GO-27 · A remote keeps a canonical `.info` as a document of the metadata period
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-4 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-GO-010 named a canonical `.info` an item, never fetched again. The route `go.info.get` is of the kind `Metadata` for every class
@@ -1483,7 +1481,7 @@ Context: R-GO-010 named a canonical `.info` an item, never fetched again. The ro
 
 ### Q-GO-28 · A held-back version's files answer the platform's `403`, not `404`
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-4 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-GO-011 said a held-back version's files answer `404`. The remote engine refuses a document or file the delivery rules hold back
@@ -1500,7 +1498,7 @@ delivery check expects that refusal. The go command moves on to the next entry o
 
 ### Q-GO-29 · A retraction is the version's yank with its rationale, a module's deprecation the package's
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-7 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-GO-21 shows Go's own marks and keeps Quader's away; the platform carries two marks every screen and list already shows, a
@@ -1509,14 +1507,14 @@ deprecation (`scope` `version` or `package`) and a yank with a reason (R-API-085
 | Option | For | Against |
 |---|---|---|
 | (a) A retracted version is `yanked` with the rationale; the `Deprecated:` text is the module's deprecation of `scope: package` (chosen) | What the go command does with a retracted version is PEP 592's yank: kept, served, chosen only when named; every list, badge and the filter show them without a screen of Go's own | The operations of R-API-085 that set them answer `409` for Go, as for every format without `Deprecator` and `Yanker` |
-| (b) Both only in the version's metadata | No platform member | The lists, the filter and the version switch show nothing; GO-9 would draw marks of its own |
+| (b) Both only in the version's metadata | No platform member | The lists, the filter and the version switch show nothing; the screens would draw marks of their own |
 | (c) A state "retracted" of the platform | Go's own word | A change of the format contract and of every screen for one format, outside F6's packages |
 
 **Choice:** (a). **Applied in the spec:** R-GO-009, [api-and-ui.md](../api-and-ui.md) R-API-085.
 
 ### Q-GO-31 · `supported` is answered by a query of the database's head that no cache answers
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-GO-14 answers `supported` `200` only to a caller who may fill the remote, decided without an audit event. The go command, once
@@ -1531,12 +1529,11 @@ or the request's mode [V].
 | (b) `RemoteFetcher.MayFill`, the populate question in the format contract | No request | A change of the frozen contract, which needs an ADR of its own (R-ARCH-025) |
 | (c) `Host.PathsAllowed` with the read action | No request, no change | `200` to a reader the remote may not fill for, whose next lookup fails the go command |
 
-**Choice:** (a). **Applied in the spec:** R-GO-014. **Revised on 2026-12-15** by
-[Q-GO-44](#q-go-44--supported-is-refused-with-403-never-404): the refusal is `403`, no longer `404`.
+**Choice:** (a). **Applied in the spec:** R-GO-014. The refusal is `403` ([Q-GO-44](#q-go-44--supported-is-refused-with-403-never-404)).
 
 ### Q-GO-32 · `require` is the Go format's own; the engine leaves it to the checksum database
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-GO-12 maps `require` to "refuses a module the database lacks". The engine refuses, under `require`, every artifact without an
@@ -1555,7 +1552,7 @@ behaviour, no other format sets it, `ContractVersion` stays 24 and the surface f
 
 ### Q-GO-35 · A virtual's relay refuses a module any member keeps private, whatever the caller reads
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-GO-014 keeps a lookup of a local member's module from the database. The core's plan of a request leaves out a member the caller
@@ -1571,7 +1568,7 @@ database.
 
 ### Q-GO-36 · A list a remote member knows answers `200`, empty or not
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: the go command reads `404` on `@v/list` as "no such module" and stops; an empty `200` makes it ask `@latest` [V-doc]. A module
@@ -1586,7 +1583,7 @@ of pseudo-versions alone lists nothing at its upstream.
 
 ### Q-GO-37 · The publish by curl is a snippet of the client `go`, not a client of its own
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-9 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-GO-018's table named `curl` a client beside `go`, with a publish alone. A client of the format list is a tab of **Set up
@@ -1601,7 +1598,7 @@ client**, and Helm's upload by curl is a snippet of the client Helm (R-HELM-020)
 
 ### Q-GO-38 · The screen's upload reads the module and the version from the zip
 
-Status: **Decided by the development agent** on 2026-12-13 while building GO-9 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-GO-006 had the screen's upload take a zip and the version. A module zip names both in the folder of every entry,
@@ -1616,7 +1613,7 @@ Context: R-GO-006 had the screen's upload take a zip and the version. A module z
 
 ### Q-GO-39 · The hint to GONOSUMDB reaches only a caller who may read the module
 
-Status: **Decided by the development agent** on 2026-12-13 while building FU-7 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-GO-35 refuses a lookup of a module any member keeps private, whoever asks, and the refusal's line named the module as private.
@@ -1663,8 +1660,8 @@ Context: a remote records what the checksum database answered for each version i
 | (b) Copy the source's record into the target | The screens show the remote's verdict | A local repository has no record table and no relay; a verdict of another repository's fetch shown as the target's |
 | (c) A local repository relays the database for the versions it copied from a verified remote | The relay through a virtual keeps working | A relay rule per version, and a local repository that sends lookups out |
 
-**Choice:** (a). **Applied in the spec:** R-GO-009, R-GO-014. Its record half is revised by Q-GO-42; its `supported` answers `403`
-since [Q-GO-44](#q-go-44--supported-is-refused-with-403-never-404), and the go command checks through the repository or not at all.
+**Choice:** (a). **Applied in the spec:** R-GO-009, R-GO-014. The record travels with the copy (Q-GO-42); `supported` answers `403`
+([Q-GO-44](#q-go-44--supported-is-refused-with-403-never-404)), and the go command checks through the repository or not at all.
 
 ### Q-GO-42 · A copy carries the source's verified record, and a virtual's relay counts it
 
@@ -1686,8 +1683,8 @@ flowchart LR
 
 | Option | For | Against |
 |---|---|---|
-| (a) Keep Q-GO-41: no record, the module private | Nothing changes | H-3545 stays: a promotion breaks the check of every offline client |
-| (b) The copy takes the source's `verified` record along (`GomodCopySumRecord`); the relay counts a local member's module as public when every live version it holds is proved by a record of the relayed database with its own hashes (`GomodHoldsUnverified`) (chosen) | Closes H-3545; one row per copied version; a published version, a fork with other bytes or a record of another database still keeps the module private | The target's screens show the record the source's fetch made |
+| (a) Keep Q-GO-41: no record, the module private | Nothing changes | A promotion breaks the check of every offline client |
+| (b) The copy takes the source's `verified` record along (`GomodCopySumRecord`); the relay counts a local member's module as public when every live version it holds is proved by a record of the relayed database with its own hashes (`GomodHoldsUnverified`) (chosen) | An offline client verifies a promoted module; one row per copied version; a published version, a fork with other bytes or a record of another database still keeps the module private | The target's screens show the record the source's fetch made |
 | (c) A local repository relays the database itself | — | A local repository that sends lookups out, against R-GO-014 |
 
 **Choice:** (b). **Applied in the spec:** R-GO-009, R-GO-014. It holds with `local.autoClaim` on, the default, since a copy of a fetched
@@ -2340,9 +2337,9 @@ local and a remote of proxy.golang.org; a manual claim of the organization's pre
 
 ### H-3385 · A go command fails while Quader cannot reach the database
 
-Component: the relay (R-GO-014). Subject: every go command that checks a module new to its `go.sum`: since LO-122 none falls back to a
-direct connection, as the setup's `GOSUMDB` names the repository (Q-GO-43) and a `supported` Quader cannot answer `200` is `403`
-(Q-GO-44); before, a client whose `supported` was answered `200`. Every such module fails verification while the database is unreachable
+Component: the relay (R-GO-014). Subject: every go command that checks a module new to its `go.sum`: none falls back to a direct connection, as
+the setup's `GOSUMDB` names the repository (Q-GO-43) and a `supported` Quader cannot answer `200` is `403` (Q-GO-44). Every such module fails
+verification while the database is unreachable
 or the repository relays none; nothing of the relay is stored. What makes it real: the installation's egress to sum.golang.org blocked
 or the database down during a build, a remote without `checksumDatabase` (H-3386), a local repository alone as `GOPROXY`. What would
 narrow it: Quader keeping, for each version it verified, the database's record and its proof under one stored head. Until then a site

@@ -1640,7 +1640,7 @@ Status: **Decided by the development agent** on 2026-12-13 — selected from the
 
 ### Q-MVN-25 · `module-info.class` does not declare Java
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-1 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: a library built for Java 8 that names a module carries a `module-info.class` built for Java 9 or later, which Java 8 never loads:
@@ -1655,7 +1655,7 @@ Context: a library built for Java 8 that names a module carries a `module-info.c
 
 ### Q-MVN-26 · A POM in ISO-8859-1 or US-ASCII is read
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-1 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: untrusted's XML reader takes UTF-8 only [V] [xml.go](../../../internal/formats/untrusted/xml.go); older POMs on Maven Central
@@ -1702,7 +1702,7 @@ Context: Q-STOR-643 (the owner, 2026-12-06) made cleanup rules the one bound of 
 
 ### Q-MVN-28 · A deploy refuses a POM that repeats an element of its identity, not every repeated element
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-2 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: Maven 3.10.3's reader refuses a duplicated tag, strict or not [V, run on 2026-12-13]. MVN-1's reader refuses a repeated element of
@@ -1725,7 +1725,7 @@ flowchart LR
 
 ### Q-MVN-29 · A checksum file on the format's own route is taken by the format host
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-2 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: storage.md R-STOR-010 answers a checksum file's upload on `/files/` and leaves the format's own route to the format; a deploy by
@@ -1758,7 +1758,7 @@ sequenceDiagram
 
 ### Q-MVN-30 · A snapshot version's folder is read as the snapshot's level first
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-3 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: the path `org/acme/lib/4.3-SNAPSHOT/maven-metadata.xml` names two levels at once: the snapshot version `4.3-SNAPSHOT` of
@@ -1777,7 +1777,7 @@ path to find its newest build (R-MVN-008).
 
 ### Q-MVN-31 · A remote renders an artifact's document from the upstream's; a base-version name is its build's file
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-4 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-MVN-014 said the upstream's documents are served as the upstream wrote them. A remote's document must also leave out a version
@@ -1796,7 +1796,7 @@ build.
 
 ### Q-MVN-32 · `checksumPolicy: require` is not applicable to the format
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-4 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: `require` refuses an artifact without an announced SHA-256 or stronger digest (repositories-and-proxy.md R-REPO-041). The checksum
@@ -1813,7 +1813,7 @@ R-MVN-014; repositories-and-proxy.md R-REPO-041.
 
 ### Q-MVN-33 · Google's preset asks a probe of its own; the hosts a preset redirects to are its extra hosts
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: the connection test asks `probePath`, Maven's own artifact document, which every repository that mirrors Maven Central holds.
@@ -1833,7 +1833,7 @@ spec:** R-MVN-015; repositories-and-proxy.md R-REPO-062; the platform's part is
 
 ### Q-MVN-34 · A version's download is its POM, its packaging's main file and Gradle's module
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: a probe's download ahead and a mirror pass store a version (R-REPO-065, R-REPO-051). MVN-4 stored the POM alone. A version's
@@ -1850,7 +1850,7 @@ file names follow from its POM's `<packaging>`, which only the POM tells; Gradle
 
 ### Q-MVN-35 · A dependency's plain version holds that version alone
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-7 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-API-086 lists the packages whose range holds the version on the page, read as the format's client reads it (Q-API-490). Maven
@@ -1867,7 +1867,7 @@ version, which only the whole build's graph decides.
 
 ### Q-MVN-37 · A virtual's group document is assembled from its members at each read
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-6 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: the core's merged-metadata cache (R-REPO-020) keeps a merge until a local member's `rev_seq` of the document's package moves. A
@@ -1883,7 +1883,7 @@ own `rev_seq`, not the group's.
 
 ### Q-MVN-41 · A rule's range is Maven's ranges; a plain version is none
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-EP-012 asks one range in the format's native syntax. Maven writes a dependency's range as one range or a union of several
@@ -1900,7 +1900,7 @@ version as a minimum.
 
 ### Q-MVN-42 · On an endpoint, a group's document is decided as its folder's artifact
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-8 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: every folder `<g>/<a>` is both the artifact `g:a` and the group `g.a` (R-MVN-010), and `Classify` names the artifact, so a read
@@ -1917,7 +1917,7 @@ rule that names packages (`org.acme:*`) does not admit `org:acme`; a rule by pat
 
 ### Q-MVN-39 · A build is superseded from the first storing of a live build above it
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-9 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-MVN-009 counts the window from the later of a build's superseding and its last download, and leaves the moment of superseding
@@ -1933,7 +1933,7 @@ open. A build's files arrive one `PUT` each, builds may arrive out of their orde
 
 ### Q-MVN-40 · A version's page lists at most 100 earlier builds and counts them all
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-9 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: with the sweep off (Q-MVN-27), a CI that deploys on every commit gives a snapshot version thousands of builds (H-3421); the
@@ -1969,7 +1969,7 @@ lists files, not versions. **Applied in the spec:** R-MVN-016; [architecture.md]
 
 ### Q-MVN-43 · The dev edge answers a handshake without SNI with its own certificate
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-11 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: the clients of the e2e sets reach the edge as `https://localhost:<edge port>`. Maven's and Gradle's HTTP transports open Java's
@@ -1987,7 +1987,7 @@ installation's host has a dot, so this is the dev cluster's alone.
 
 ### Q-MVN-45 · One credential named `quader`, the token from the environment
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-10 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-MVN-020 named the `<server>` by the repository's key and the token `${env.QUADER_TOKEN}`. The API rewrites the setup's token
@@ -2003,7 +2003,7 @@ reference for each credential mode (R-API-030). A virtual's reader deploys to it
 
 ### Q-MVN-46 · A file is named by its coordinates, a build by its number and time
 
-Status: **Decided by the development agent** on 2026-12-13 while building MVN-10 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-13 — selected from the options below; it stands until the
 owner objects.
 
 Context: a snapshot build's files are stored under stamped names (`http-client-4.3-20261212.093011-12.jar`); a person recognises the
@@ -2019,7 +2019,7 @@ version, and Maven resolves the base name. A stamp is a build's hash-like detail
 
 ### Q-MVN-47 · A copy into a version the target holds adds the files it lacks
 
-Status: **Decided by the development agent** on 2026-12-14 while building M8-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: a snapshot version is promoted again after a new build, a release is copied twice, two sources hold builds of one snapshot.
@@ -2035,7 +2035,7 @@ R-STOR-019 links each item the target does not hold with the same bytes; the for
 
 ### Q-MVN-48 · A copied build is the copy's caller's
 
-Status: **Decided by the development agent** on 2026-12-14 while building M8-5 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: a build's row names who stored its first file (the version page's "Build 12, built …"). A copy stores files in the target that
@@ -2050,7 +2050,7 @@ the source's uploader never wrote there.
 
 ### Q-MVN-49 · `settings.xml` names the token as the property `env.QUADER_TOKEN`
 
-Status: **Decided by the development agent** on 2026-12-14 while building FC-37 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: the snippet wrote `<password>${QUADER_TOKEN}</password>`. Read on 2026-12-14 in Maven's source [V-code]: Maven 3.9's settings
@@ -2071,7 +2071,7 @@ units `TestR_MVN_020_TheSnippetsOfEveryClass`, `TestR_API_030_EachShellGetsTheTo
 
 ### Q-MVN-50 · The screen's upload reads the POM and takes a release version
 
-Status: **Decided by the development agent** on 2026-12-14 while building FC-36 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the
 owner objects.
 
 Context: every other format with a local class has a screen upload (R-UI-067's plain path); a Maven version is several files whose paths
@@ -2089,7 +2089,7 @@ Code: `planUpload` and `readPom` of [maven-upload-plan.ts](../../../web/src/app/
 
 ### Q-MVN-51 · Matrix parameters are read on Maven's own address: a PUT takes them, a read ignores them
 
-Status: **Decided by the development agent** on 2026-12-15 while building LO-90 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: R-STOR-009 reads a deploy's properties from matrix parameters after the repository key of `/files/`, and answers a read of such
@@ -2108,7 +2108,7 @@ spec:** R-MVN-006, [storage.md](../storage.md) R-STOR-009.
 
 ### Q-MVN-52 · Through /files/ a checksum file and a maven-metadata.xml are taken as the Maven route takes them
 
-Status: **Decided by the development agent** on 2026-12-15 while building LO-90 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: a deploy through `/files/` into a Maven repository is the format's deploy (R-MVN-006). Its answer is the files API's, which
@@ -2125,7 +2125,7 @@ were refused with `400 invalid_path`. A script that uploads a local `~/.m2` fold
 
 ### Q-MVN-53 · On an endpoint that hides a folder's artifact, its group's document lists the plugins it exposes
 
-Status: **Decided by the development agent** on 2026-12-15 while building LO-91 — selected from the options below; it stands until the
+Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the
 owner objects.
 
 Context: Q-MVN-42 decides `org/acme/maven-metadata.xml` as the artifact `org:acme`. An endpoint rule that names packages (`org.acme:*`)
@@ -2260,7 +2260,7 @@ release's archive, not the launcher alone; its repository is 59 MB, not the esti
 
 ### Q-MVN-62 · sbt enters the client image as its release archive, its version read from Maven Central's sbt-launch
 
-Status: **Decided by the development agent** on 2026-12-19 in building SBT-5 — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner
 objects.
 
 The setup writes the override into `~/.config/sbt/sbtopts` (Q-MVN-60), which only sbt's runner script reads; the launcher alone reads no

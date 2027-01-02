@@ -1345,15 +1345,15 @@ commit, a removal that leaves files and a restore, and read again by the task de
   version is protected by the format. Quotas count every stored file and shard row.
 - **Malware**: every package file is scanned and gated as every stored file (R-MAL-013). A `.conda`'s content lies in zstd members of a
   zip, which ClamAV 1.5.5 does not read ([malware-scanning.md](../malware-scanning.md) R-MAL-007 [V]); the scanner hands a zip blob whole,
-  then reads every member again as a part and opens each stored zstd member (Q-CONDA-22, Q-MAL-166, CONDA-3, made;
+  then reads every member again as a part and opens each stored zstd member (Q-CONDA-22, Q-MAL-166, CONDA-3;
   [Q-MAL-16770](../malware-scanning.md#q-mal-16770--every-member-of-every-zip-blob-is-a-part)). A `.tar.bz2` is read as a bzip2
   stream and a tar today [V]. When the gate holds a file back the answer is `403` (R-MAL-016's row).
 
 Acceptance criteria:
 
 - Unit (`conda`, `formatdata/conda`): the runtime of three `python` specs; the match-spec ranges; the kit's lines (check 11). Unit
-  (`unpack`, made): a `.conda` of under 1 KB with the EICAR string in its `pkg-*.tar.zst` hands that file as a part
-  (`TestR_CONDA_023_TheZstdMembersOfACondaAreWalked`). Unit (`scanner`, made): such a `.conda` is `infected`
+  (`unpack`): a `.conda` of under 1 KB with the EICAR string in its `pkg-*.tar.zst` hands that file as a part
+  (`TestR_CONDA_023_TheZstdMembersOfACondaAreWalked`). Unit (`scanner`): such a `.conda` is `infected`
   (`TestR_CONDA_023_TheScannerFindsMalwareInACondasZstdMember`).
 
 ### R-CONDA-024 · Signatures and the Bastion
@@ -1416,15 +1416,15 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 ## Changes to other pages
 
-Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
+Other pages hold what this format adds to them: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
 ([signatures.md](../signatures.md)); the sentence of [vulnerability-scanning.md](../vulnerability-scanning.md) that names the formats OSV has
-no ecosystem of; the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the plan's checklist):
-`RemoteDocument.Open` in R-ARCH-008's contract (made); R-REPO-002's refusal of a format's reserved keys (made); R-MAL-007's row of a
-zip with zstd members (made); R-ARCH-003's tree, R-API-079's row and R-MAL-016's row (made; R-ARCH-005 lists the host's routes and none of a
-format's, so it has no row to add) and R-AUTHZ-034's row (made); R-REPO-065's
-probe row (made), R-CUR-007's hint `condaIndex` (made) and R-REPO-066's preset repositories; R-REPO-048's sentence that names Conda's `NameServer` and the registration's refusal of a format without one (made,
-[architecture.md](../architecture.md) Q-ARCH-1342); R-REPO-016's exception for a virtual Conda repository (made); R-VULN-056's
-list of what a version declares and R-SIG-044's row (made).
+no ecosystem of; the page's rows in [spec/README.md](../README.md);
+`RemoteDocument.Open` in R-ARCH-008's contract; R-REPO-002's refusal of a format's reserved keys; R-MAL-007's row of a
+zip with zstd members; R-ARCH-003's tree, R-API-079's row and R-MAL-016's row (made; R-ARCH-005 lists the host's routes and none of a
+format's, so it has no row to add) and R-AUTHZ-034's row; R-REPO-065's
+probe row, R-CUR-007's hint `condaIndex` and R-REPO-066's preset repositories; R-REPO-048's sentence that names Conda's `NameServer` and the registration's refusal of a format without one (made,
+[architecture.md](../architecture.md) Q-ARCH-1342); R-REPO-016's exception for a virtual Conda repository; R-VULN-056's
+list of what a version declares and R-SIG-044's row.
 
 ## Deferred
 
@@ -1752,7 +1752,7 @@ Status: **Decided by the development agent** on 2026-12-17 — selected from the
 | (a) A zip that holds a member with zstd's magic: each such member's stream is a part, and the zip is handed whole as before (chosen) | A `.conda`'s content is scanned; every other zip is handed to ClamAV as today | The scanner reads the zip's directory |
 | (b) The format unpacks before the scan | No change of the scanner | A format-specific scan path, which R-MAL-007 avoids |
 
-**Choice:** (a). **Applied in the spec:** R-CONDA-023; R-MAL-007's row and [Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them), which settles how the members are found (made). Since
+**Choice:** (a). **Applied in the spec:** R-CONDA-023; R-MAL-007's row and [Q-MAL-166](../malware-scanning.md#q-mal-166--a-zip-blobs-stored-zstd-members-are-read-again-after-the-zip-as-pythons-zipfile-finds-them), which settles how the members are found. Since
 2026-12-26 every member of every zip blob is a part ([Q-MAL-16770](../malware-scanning.md#q-mal-16770--every-member-of-every-zip-blob-is-a-part)).
 
 ### Q-CONDA-23 · The rule libraries are leaves below the format, not the data port

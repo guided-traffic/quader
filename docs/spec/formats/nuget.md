@@ -8265,7 +8265,7 @@ Status: **Decided by the development agent** on 2026-12-18; it stands until the 
 
 ### Q-NUGET-233 · A $top above 6,000 is refused, not cut
 
-Status: **Decided by the development agent** on 2026-12-18 while building NV2-1; it stands until the owner objects. Built
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. Built
 ([query.go](../../../internal/formats/nuget/odata/query.go) `parseCount`).
 
 Context: Q-NUGET-221 honours `$top` up to 6,000 and writes no `next` link when a client names `$top`, because such a client pages by
@@ -8281,7 +8281,7 @@ Context: Q-NUGET-221 honours `$top` up to 6,000 and writes no `next` link when a
 
 ### Q-NUGET-234 · A $filter compares text without case
 
-Status: **Decided by the development agent** on 2026-12-18 while building NV2-1; it stands until the owner objects. Built
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. Built
 ([filter.go](../../../internal/formats/nuget/odata/filter.go) `fold`).
 
 Context: OData compares strings by their code points, and `tolower()` is how a query asks for a comparison without case. PSResourceGet
@@ -8297,7 +8297,7 @@ NuGet.Client lower both sides themselves (`tolower(Id) eq 'qdrtiny'`, [V-run]). 
 
 ### Q-NUGET-235 · A dependency's framework is written as the .nuspec names it
 
-Status: **Decided by the development agent** on 2026-12-18 while building NV2-1; it stands until the owner objects. Built
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. Built
 ([write.go](../../../internal/formats/nuget/odata/write.go) `Dependencies`).
 
 Context: nuget.org writes a dependency's framework as NuGet's short folder name (`netstandard1.3` [V-live]). Quader stores the
@@ -8315,7 +8315,7 @@ PSResourceGet reads only the ID and the range [V-doc].
 
 ### Q-NUGET-236 · An entry names its version in the normalized forms
 
-Status: **Decided by the development agent** on 2026-12-18 while building NV2-1; it stands until the owner objects. Built
+Status: **Decided by the development agent** on 2026-12-18; it stands until the owner objects. Built
 ([write.go](../../../internal/formats/nuget/odata/write.go) `EntryOf`).
 
 Context: R-NUGET-041 had named the version "as pushed" for `Version`. Quader stores a version's full normalized form and its URL form

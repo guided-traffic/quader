@@ -1057,13 +1057,13 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 ## Changes to other pages
 
-Made in this change: Q-REPO-570, R-REPO-043's paragraph of artifacts named by their document and the presets' rows in R-REPO-062's table
+Other pages hold what this format adds to them: Q-REPO-570, R-REPO-043's paragraph of artifacts named by their document and the presets' rows in R-REPO-062's table
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); Q-ARCH-1195 ([architecture.md](../architecture.md)); Q-UI-2030 and Q-UI-2031
 ([api-and-ui.md](../api-and-ui.md)); R-SIG-002's row ([signatures.md](../signatures.md)); R-OCI-042's sentence on the index-based flavor
-([oci.md](oci.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build F3 (the plan's checklist): R-ARCH-008's
+([oci.md](oci.md)); the page's rows in [spec/README.md](../README.md); R-ARCH-008's
 row of `DocumentNamedArtifacts`; the allowed leaf of `internal/archtest`; R-ARCH-005's route row and R-API-079's row; R-SIG-044's and R-SIG-063's rows and R-MAL-016's row (corrected to what Helm prints by HELM-9); R-REPO-065's probe row and R-OPS-049's row;
-R-REPO-066's preset repositories and R-REPO-062's row (made); R-VULN-056's format list; Q-UI-2060 and Q-UI-2061
-([api-and-ui.md](../api-and-ui.md)) and the search hint `helmIndex` in Q-CUR-166's table ([remote-curation.md](../remote-curation.md)) (made).
+R-REPO-066's preset repositories and R-REPO-062's row; R-VULN-056's format list; Q-UI-2060 and Q-UI-2061
+([api-and-ui.md](../api-and-ui.md)) and the search hint `helmIndex` in Q-CUR-166's table ([remote-curation.md](../remote-curation.md)).
 
 ## Deferred
 

@@ -1359,9 +1359,9 @@ Acceptance criteria:
 
 ## Changes to other pages
 
-Made in this change: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
-([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the
-plan's checklist): R-AUTH-001's paragraph and client table, the method's name in R-OPS' metrics and log fields, the tokens page, R-BAS-019's
+Other pages hold what this format adds to them: the preset's row in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
+([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md);
+R-AUTH-001's paragraph and client table, the method's name in R-OPS' metrics and log fields, the tokens page, R-BAS-019's
 credential (with its ADR); R-ARCH-008's remote adapter interfaces and R-REPO-027's refresh of an append-only document (with
 its ADR); R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-REPO-016's formats; R-MAL-016's row, R-SIG-005's
 scheme `gem-x509`, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row; R-REPO-079's row; R-REPO-065's probe row,

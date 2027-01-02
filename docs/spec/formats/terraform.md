@@ -1785,7 +1785,7 @@ code by tests; the decision IDs below are reserved for those edits:
 
 | Page | Change | Package | Decision |
 |---|---|---|---|
-| [README.md](../README.md) | Pages table: the row of this page (made with this page) | — | Q-TF-1 |
+| [README.md](../README.md) | Pages table: the row of this page | — | Q-TF-1 |
 | [architecture.md](../architecture.md) | R-ARCH-003: the tree lines of `internal/formats/terraform` and `internal/formatdata/terraform`; R-ARCH-008: the facts' bound-host paths, the route's grant declaration and the setup's `<package-leaf>`, with their ADRs | TF-1, TF-2, TF-3, TF-5 | Q-EP-100, Q-EP-101, Q-TF-36 |
 | [identity-and-authentication.md](../identity-and-authentication.md) | R-AUTH-001: the download grant as a credential source on declaring routes | TF-2 | Q-EP-100 |
 | [authorization.md](../authorization.md) | R-AUTHZ-007: the Terraform action table; R-AUTHZ-009: the virtual gate of discovery and of the mirror | TF-3, TF-8 | Q-AUTHZ-440 |

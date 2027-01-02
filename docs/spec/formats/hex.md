@@ -1008,7 +1008,7 @@ Status: **Built**: the signature declaration ([signatures.go](../../../internal/
 serve it (R-STOR-071, Q-HEX-57; package HEX-14, kit check 20 and the set `hex`); documentation's route declares nothing.
 
 - **Signatures** (R-SIG-022): a Hex package carries none; the registry is signed by the repository (R-HEX-006), which R-SIG-002's row
-  states (made with this page). `Attests` "every tarball and documentation": Quader's receipt attestation of each (R-SIG-044's row).
+  states. `Attests` "every tarball and documentation": Quader's receipt attestation of each (R-SIG-044's row).
 - **The Bastion** (bastion.md) serves a Hex repository by its rules alone: tarballs and documentation are Downloads with
   `Content-Length` and a strong `ETag` of their SHA-256, a tarball immutable, documentation asked for again at each use (Q-HEX-61); `names`, `versions` and `packages/<name>` are documents with their `ETag` and
   `304`; `public_key` and `installs/hex-1.x.csv` are Computed; every `api/` route is `Volatile`, a publish refused `403 read_only` in the
@@ -1060,15 +1060,15 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 Made with this page: the preset's row in R-REPO-062's table and the sentence on its probe
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row ([signatures.md](../signatures.md)); `Hex` in R-VULN-003's
-list of ecosystems ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md). Made by
-the packages that build the format (the plan's checklist): R-REPO-080's text that a declaring format's remotes have keys, ADR-835;
+list of ecosystems ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md);
+R-REPO-080's text that a declaring format's remotes have keys, ADR-835;
 R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-AUTH-033's row; R-MAL-016's row, R-SIG-044's row, R-STOR-071's
 row; R-REPO-065's probe row, R-REPO-066's preset, R-REPO-079's row, R-OPS-049's row and R-CUR-029's guide; R-VULN-038's
 list of formats without a runtime, the source `EEF-` of R-VULN-003, the public upstream of R-VULN-010, the formats R-EP-018 names and the rows
-of R-API-086 and R-API-087. Made by HEX-9: R-REPO-065's rows of the hints and R-REPO-024's stages, R-CUR-023's row,
-Q-CUR-166's hint `hexNames`, R-OPS-049's mirror cell, R-ARCH-008's `ProbeRun` (Q-ARCH-1492). Made by HEX-REPLACE: R-REPO-011's settings a remote's documents
+of R-API-086 and R-API-087; R-REPO-065's rows of the hints and R-REPO-024's stages, R-CUR-023's row,
+Q-CUR-166's hint `hexNames`, R-OPS-049's mirror cell, R-ARCH-008's `ProbeRun` (Q-ARCH-1492); R-REPO-011's settings a remote's documents
 are checked with (Q-REPO-720 to Q-REPO-722), R-ARCH-008's `RemovedDocuments.Evidence` (Q-ARCH-1498, ADR-905), the event
-`proxy.upstream_replaced` of R-OPS-016's table. Made by HEX-14: R-STOR-071's row and acceptance criteria
+`proxy.upstream_replaced` of R-OPS-016's table; R-STOR-071's row and acceptance criteria
 ([storage.md](../storage.md)).
 
 ## Deferred
@@ -1307,7 +1307,7 @@ Status: **Decided by the development agent** on 2026-12-20 — selected from the
 | (a) hex.pm's name rule without its reserved names; Elixir's order and requirements (chosen) | What the clients and hex.pm accept; a package moves between hex.pm and Quader | — |
 | (b) Plain SemVer 2.0 | Shared code | Elixir orders pre-releases and reads `~>` its own way |
 
-**Choice:** (a). **Applied in the spec:** R-HEX-003. Refined in building HEX-3 (2026-12-21): a publish refuses hex.pm's reserved names
+**Choice:** (a). **Applied in the spec:** R-HEX-003. Refined (2026-12-21): a publish refuses hex.pm's reserved names
 (Q-HEX-52); a route and a remote read its older names (Q-HEX-53).
 
 ### Q-HEX-16 · The registry rendered from rows per request, filtered per caller, with an `ETag`

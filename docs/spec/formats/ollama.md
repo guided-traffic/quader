@@ -995,16 +995,16 @@ The tiers, data and cost are R-OLL-021's; the plan states each package's share a
 
 ## Changes to other pages
 
-Made in this change: R-EP-022, R-EP-023, Q-EP-108 to Q-EP-110, H-3116 and the host-roots table's row ([endpoints.md](../endpoints.md)); R-OCI-043 and Q-OCI-284
+Other pages hold what this format adds to them: R-EP-022, R-EP-023, Q-EP-108 to Q-EP-110, H-3116 and the host-roots table's row ([endpoints.md](../endpoints.md)); R-OCI-043 and Q-OCI-284
 ([formats/oci.md](oci.md)); R-AUTH-049, R-AUTH-050, Q-AUTH-681 to Q-AUTH-683 and H-3117 ([identity-and-authentication.md](../identity-and-authentication.md));
 the session bound's default of 150 GiB in R-STOR-117 and Q-STOR-710 ([storage.md](../storage.md)), R-OCI-051 and Q-OCI-305
 ([formats/oci.md](oci.md)) and ADR-390, with this page named in R-STOR-118 and R-UI-287; R-UI-284 and Q-UI-1981
 ([api-and-ui.md](../api-and-ui.md)); R-MAL-045 ([malware-scanning.md](../malware-scanning.md)); Q-HF-59 and the Deferred line
 ([formats/huggingface.md](huggingface.md)); H-3118 ([bastion.md](../bastion.md), closed by Q-BAS-563 on 2026-12-14); the presets' rows in R-REPO-062's table; ADR-380 to
 ADR-383; the page's row in
-[spec/README.md](../README.md). Made by OL-3: the format's rows in R-OPS-049's and R-REPO-065's tables, the preset repositories in
-R-REPO-066, `TokenSigner` in R-ARCH-008 (ADR-401), the sealed column in R-ARCH-021. Made by the packages that build L2 (the plan's
-checklist): R-SIG-063's table, R-ARCH-003's tree, and the client-facing tables of the README.
+[spec/README.md](../README.md); the format's rows in R-OPS-049's and R-REPO-065's tables, the preset repositories in
+R-REPO-066, `TokenSigner` in R-ARCH-008 (ADR-401), the sealed column in R-ARCH-021;
+R-SIG-063's table, R-ARCH-003's tree, and the client-facing tables of the README.
 
 ## Deferred
 

@@ -1196,10 +1196,10 @@ By the owner's rule "Tests stay runnable" of 2026-11-20 ([test-cost.md](../../de
 
 ## Changes to other pages
 
-Made in this change: the presets' rows in R-REPO-062's table and the sentence on their probe
+Other pages hold what this format adds to them: the presets' rows in R-REPO-062's table and the sentence on their probe
 ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row ([signatures.md](../signatures.md)); OSV's `CRAN` in
-R-VULN-003 ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md). Made by the
-packages that build the format (the plan's checklist): R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-AUTH-033's row; R-MAL-016's row, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row; R-REPO-065's probe row, R-REPO-041's MD5 and
+R-VULN-003 ([vulnerability-scanning.md](../vulnerability-scanning.md)); the page's rows in [spec/README.md](../README.md);
+R-ARCH-003's tree, R-ARCH-005's route row, R-API-079's row and R-AUTH-033's row; R-MAL-016's row, R-SIG-044's and R-SIG-063's rows, R-STOR-071's row; R-REPO-065's probe row, R-REPO-041's MD5 and
 `require` row, R-OPS-049's row, the hint `cranIndex` of Q-CUR-166's table and Q-ARCH-1458, and R-REPO-066's preset repositories, which
 the registered presets bring, with their words of R-UI-272 and `cran` in the API's `RemoteFormatName` (R-ARCH-010); R-VULN-003's ecosystem list, its attribution of `RSEC-` and its acceptance list, R-VULN-010's
 default `public_upstreams`, R-VULN-038's list of formats without a runtime and the formats R-EP-018 names, R-API-086's and R-API-087's

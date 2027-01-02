@@ -1,9 +1,7 @@
 # Composer repositories
 
 Status: specified on 2026-12-18 for the formats of the owner's choice of that day (NuGet v2, Composer, RubyGems, sbt); built whole
-(R-COMPOSER-001 to R-COMPOSER-029) in the packages COMPOSER-1 to COMPOSER-10. Every requirement
-names the package of [composer-plan.md](../../projektplan/plans/composer-plan.md) that builds it (`COMPOSER-<n>`); no package changes the
-platform's contract, and the plan's table says what each shared mechanism already offers. Facts marked [V] were read in the code at
+(R-COMPOSER-001 to R-COMPOSER-029). Facts marked [V] were read in the code at
 `40bb012f8` (2026-12-18).
 
 This page specifies how Quader serves PHP packages to Composer: the format `composer` with the classes `local`, `remote` and `virtual`;
@@ -1060,7 +1058,7 @@ package's banner and its acts in Composer's word, [package-version.ts](../../../
 never holds and the renders' remote never fetches. UI-FOLLOW: the lists' mark in Composer's word, `deprecatedWord` of
 [deprecation-mark.ts](../../../web/src/app/shared/ui/deprecation-mark.ts); web unit `R-COMPOSER-025 …` of `deprecation-mark.spec.ts` and
 `package-list.spec.ts`. The view data, [view.go](../../../internal/formats/composer/view.go), the README read out
-of the archive (`ReadReadme` of [archive.go](../../../internal/formats/composer/archive/archive.go)), since GAP-75 once, at the upload and
+of the archive (`ReadReadme` of [archive.go](../../../internal/formats/composer/archive/archive.go)) once, at the upload and
 at a remote's fill, into the version's row (migration 00385, Q-COMPOSER-7450), the search by description and keyword from the version's
 attributes, and a version's page with **Package**, the dependencies, **Provides and replaces**, **Conflicts** and **Suggests**,
 [composer-facts.ts](../../../web/src/app/views/packages/composer-facts.ts); unit `TestR_COMPOSER_025_AVersionIsDescribedByItsEntryAndItsArchivesReadme`,
@@ -1252,9 +1250,9 @@ By the owner's rule "Tests stay runnable" ([CLAUDE.md](../../../CLAUDE.md)), eac
 
 ## Changes to other pages
 
-Made in this change: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
-([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md). Made by the packages that build the format (the
-plan's checklist): R-ARCH-003's leaves, its tree, R-ARCH-005's route row and R-API-079's row; R-MAL-016's row,
+Other pages hold what this format adds to them: the presets' rows in R-REPO-062's table ([repositories-and-proxy.md](../repositories-and-proxy.md)); R-SIG-002's row
+([signatures.md](../signatures.md)); the page's rows in [spec/README.md](../README.md);
+R-ARCH-003's leaves, its tree, R-ARCH-005's route row and R-API-079's row; R-MAL-016's row,
 R-SIG-044's and R-SIG-063's rows, R-STOR-071's row; R-REPO-065's probe row, R-REPO-066's preset repositories,
 R-REPO-079's rows, R-OPS-049's row, the remote's row of R-STOR-071, R-CUR-029's guide and names, the metric's row of R-OPS-008 and the
 manual's list of upstream registries; the mirror's column of R-OPS-049's row, the hint `composerSearch` of Q-CUR-166's table,
@@ -1361,7 +1359,7 @@ reads dates the same way and its merged indexes take this rule ([alpine.md](alpi
 | (b) The newest time among the inputs (the package's revision, the stored upstream document) | One date for every replica | A claim, a rule or an exposure that changes a document leaves its date, and Composer keeps the old document |
 | (c) No `Last-Modified` | Never a wrong `304` | Every run downloads every document of a tree again |
 
-**Choice:** (a), amended by [Q-COMPOSER-15390](#q-composer-15390--one-table-dates-the-documents-for-every-replica): the date is the
+**Choice:** (a) with [Q-COMPOSER-15390](#q-composer-15390--one-table-dates-the-documents-for-every-replica): the date is the
 database's, not the replica's. **Applied in the spec:** R-COMPOSER-005.
 
 ### Q-COMPOSER-5 · The root document names the metadata, the advisories and the filter lists only
@@ -1630,7 +1628,7 @@ warning that it may block addresses otherwise [V-live]; Drupal.org's terms restr
 | (a) No `Terms`; the remote's guide names the custom `User-Agent` header for a contact (chosen) | Nothing to confirm where nothing is restricted; the contact is the operator's to give, never Quader's | A remote without it sends `quader/<version>` with no contact |
 | (b) Terms for Packagist's best practices | A dialog before use | A confirmation of practices that are no terms; Quader revalidates and bounds its flights already |
 
-**Choice:** (a), amended by
+**Choice:** (a) with
 [Q-REPO-77070](../repositories-and-proxy.md#q-repo-77070--the-contact-address-is-a-setting-of-the-installation-and-goes-only-to-a-registry-that-asks):
 the operator gives the contact once, for the installation. **Applied in the spec:** R-COMPOSER-018.
 
@@ -1830,7 +1828,7 @@ versions and no `dev` one [V-live, 2026-12-19].
 
 Status: **Decided by the development agent** on 2026-12-19 — selected from the options below; it stands until the owner objects.
 
-Context: the plan put the catalogue with COMPOSER-5. A format with the class `remote` registers only with a catalogue, the lookup by
+Context: a format with the class `remote` registers only with a catalogue, the lookup by
 exact name and `VersionProbe` at least, and a probe route ([catalogue.go](../../../internal/formats/catalogue.go),
 [formats.go](../../../internal/formats/formats.go) [V]); kit check 22 refuses `search: none` without a guide of the closed list
 `discover.NameGuides`, and no guide of the list points at Packagist. The owner's complaint of 2026-12-18 that a first lookup on a remote
@@ -1838,8 +1836,8 @@ found nothing asks the lookup to find a package by the name its upstream shows.
 
 | Option | For | Against |
 |---|---|---|
-| (a) The lookup by exact name over both documents and `VersionProbe` now, search `none` with a new guide `composer`; the search through the discovery document's `search` with COMPOSER-5 (chosen) | A remote can be curated from its first package; the guide says where Packagist and Drupal.org show a package's name | A value added to the frozen contract ([ADR-735](../../decisions.md#adr-735--the-name-guides-gain-composer)) and the screen's words for it |
-| (b) The whole catalogue, the search included, now | The tab Upstream complete at once | The search's template, its hosts and the presets' catalogue hosts belong with the mirror and the connection test of COMPOSER-5 |
+| (a) The lookup by exact name over both documents and `VersionProbe` now, search `none` with a new guide `composer`; the search through the discovery document's `search` with the mirror (chosen) | A remote can be curated from its first package; the guide says where Packagist and Drupal.org show a package's name | A value added to the frozen contract ([ADR-735](../../decisions.md#adr-735--the-name-guides-gain-composer)) and the screen's words for it |
+| (b) The whole catalogue, the search included, now | The tab Upstream complete at once | The search's template, its hosts and the presets' catalogue hosts belong with the mirror and the connection test |
 | (c) A guide of another format (`npm`) | No contract change | The screen sends the reader to npm's site |
 
 **Choice:** (a). **Applied in the spec:** R-COMPOSER-018; [remote-curation.md](../remote-curation.md) R-CUR-029.
