@@ -197,7 +197,7 @@ checked every earlier decision against them:
 | [ADR-187](#adr-187--the-jobs-of-the-debian-remote-class-run-on-the-worker-roles-and-find-their-runtime-at-run-time) | The jobs of the Debian remote class run on the worker roles and find their runtime at run time | Decided by the development agent — it stands until the owner objects |
 | [ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries) | Quader is cut into task areas: roles of one binary, network seams only at trust or load boundaries | Accepted (owner decision of 2026-11-04); changed the same day: no fetch service; the cut is ADR-155 |
 | [ADR-154](#adr-154--network-policies-are-ingress-rules-between-the-charts-pods-each-with-its-port) | Network policies are ingress rules between the chart's pods, each with its port | Accepted (owner constraint of 2026-11-04; both charts, owner decision of 2026-11-05) |
-| [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) | Three roles: api, packages and worker; variants are pools | Accepted (owner decision of 2026-11-04; the fetch role dropped the same day; amended on 2026-12-14: `packages` answers npm's exchange below a registry URL) |
+| [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools) | Three roles: api, packages and worker; variants are pools | Accepted (owner decision of 2026-11-04; the fetch role dropped the same day); `packages` answers npm's exchange below a registry URL |
 | [ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project) | Projects own their repositories, members hold roles, names are scoped to the project | Accepted (owner decision of 2026-11-06); the details decided by the development agent — it stands until the owner objects |
 | [ADR-199](#adr-199--the-product-is-renamed-from-trove-to-quader-with-the-token-prefix-qdr_-and-a-new-mark) | The product is renamed from trove to Quader, with the token prefix `qdr_` and a new mark | Accepted (owner decision of 2026-11-17); the prefix `qdr_` chosen by the development agent, open to the owner's objection |
 | [ADR-200](#adr-200--a-lists-filters-open-in-a-drawer-the-apps-one-pattern-for-content-over-the-page) | A list's filters open in a drawer, the app's one pattern for content over the page | Accepted (owner decision of 2026-11-18) for the drawer; its build decided by the development agent, owner review at the walkthrough |
@@ -235,8 +235,8 @@ checked every earlier decision against them:
 | [ADR-244](#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring) | Encrypted connections: Quader's own segment format bound to the content, the wrapped key once at the object, a storage key per connection under the key ring | Accepted (owner decisions of 2026-11-22, decisions 1 (a), 2 (e), 3 (a), 4 (a), 5 (a) with his note, 6 (a), 7 (a) and 15 (a) of his |
 | [ADR-245](#adr-245--the-bastions-cache-is-encrypted-in-the-stored-format-under-one-key-from-its-chart) | The Bastion's cache is encrypted in the stored format under one key from its chart | Accepted (owner decision of 2026-11-22, decision 13 (a) of his working paper on the stored content); the mechanisms decided by |
 | [ADR-250](#adr-250--the-handover-per-blob-to-a-bastion-a-link-and-the-data-key-of-one-released-blob-in-the-answer-to-its-forward) | The handover per blob to a Bastion: a link and the data key of one released blob, in the answer to its forward | Accepted (owner decision of 2026-11-22); the mechanisms decided by the planner in the owner's absence — put to the owner |
-| [ADR-254](#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant) | Read shapes per package at a Bastion: a registry token is full on the images of its grant | Decided by the development agent on 2026-11-22 after the owner's word that its favourite is built; specified, not built |
-| [ADR-255](#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable) | The storage keys of a retired connection can be destroyed, so that what stays at a provider becomes unreadable | Decided by the development agent on 2026-11-22 after the owner's word that its favourite is built; built on 2026-11-23 (package 7), the pool's keys with package 4 |
+| [ADR-254](#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant) | Read shapes per package at a Bastion: a registry token is full on the images of its grant | Decided by the development agent on 2026-11-22 after the owner's word that its favourite is built |
+| [ADR-255](#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable) | The storage keys of a retired connection can be destroyed, so that what stays at a provider becomes unreadable | Decided by the development agent on 2026-11-22 after the owner's word that its favourite is built |
 | [ADR-157](#adr-157--the-backup-lane-is-cut-into-ports-formats-and-registries-that-its-work-packages-fill-in-files-of-their-own) | The backup lane is cut into ports, formats and registries that its work packages fill in files of their own | Decided by the development agent — it stands until the owner objects |
 | [ADR-158](#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers) | A journal object is an envelope around the producer's entry, and replay is a registry of handlers | Decided by the development agent — it stands until the owner objects |
 | [ADR-159](#adr-159--the-data-state-the-format-contract-carries-says-whether-the-ecosystem-has-synced-since-the-last-restore) | The data state the format contract carries says whether the ecosystem has synced since the last restore | Decided by the development agent — it stands until the owner objects |
@@ -406,7 +406,7 @@ shared outage ([Q-STOR-1](spec/storage.md#q-stor-1--readiness-tied-to-object-sto
 **Decision.** Quader is deployed to Kubernetes with a Helm chart.
 
 **Consequences.** [ADR-024](#adr-024--the-helm-chart-is-the-supported-deployment-inv-13) (INV-13) makes the chart the supported deployment and fixes what it
-renders; since 2026-10-28 that is one Deployment per role, the backup CronJob and no ReadWriteMany
+renders: one Deployment per role, the backup CronJob and no ReadWriteMany
 volume ([ADR-093](#adr-093--horizontal-scale-random-distribution-split-roles-drains-without-outage) to [ADR-095](#adr-095--no-readwritemany-storage)). Decided: the HTTPRoute is MVP and a chart-created Gateway P1 ([Q-HA-7](spec/ha-and-helm.md#q-ha-7--priority-of-gateway-api)), and images and
 chart are published to Docker Hub and to the GitHub Pages chart repository (owner decision of 2026-10-29, [ADR-130](#adr-130--the-organisations-ci-and-release-standard); [Q-HA-11](spec/ha-and-helm.md#q-ha-11--publishing-location-of-images-and-chart), which named `ghcr.io` before it).
 
@@ -664,11 +664,6 @@ later minor, rolling upgrade from N-1 to N, deprecated configuration aliases for
 the first stable release. The roadmap and the project plans name releases by the phase or milestone
 they close, never by a number.
 
-**Corrected on 2026-11-30.** This entry said that the beta plan's Version column records the release that
-closes a phase, a column the beta plan does not have (the owner's rule of 2026-11-02), and that the promises of
-R-ARCH-025 hold between 0.x minors with breaking changes announced with a migration path, which
-Q-ARCH-340 set aside until the first stable release.
-
 **Changed on 2026-10-31.** The owner decided that no fixed version number is expected for the beta.
 Until then this entry said that every completed phase is released as the next minor version, with
 `v0.7.0` for the beta, and the plans expected the beta candidate as `v0.7.0`, the beta as `v0.8.0` and
@@ -690,8 +685,8 @@ the releases after it from `v0.9.0` on. Semantic Release had meanwhile cut `v0.2
 decisions of the development agent awaiting the owner's review; the owner's own constraint
 ([ADR-093](#adr-093--horizontal-scale-random-distribution-split-roles-drains-without-outage)) allows more
 than one type of worker and a split service, and further splits existed only as pools of the same two
-roles (R-HA-062, P1, not built). On 2026-11-04, before phase 6b would have put the background mirror
-sync on `worker` as well, the owner asked for options to cut Quader into microservices so that it scales
+roles (R-HA-062). On 2026-11-04, before the background mirror sync went to `worker` as well, the owner
+ asked for options to cut Quader into microservices so that it scales
 better, and chose among four:
 
 | Option | What it is | Scaling gain | Cost | Risk to existing guarantees |
@@ -731,7 +726,7 @@ internet, where an operator wants it, is the outbound proxy of R-REPO-037.
 **Consequences.** ADR-013 and ADR-104 are revised by the cut decision that follows this one; R-ARCH-001,
 R-HA-002 and R-HA-062 are rewritten with it. PostgreSQL stays the system of record of every role, and the
 transactions that hold security guarantees stay in one database. The measured bottlenecks (the CPU
-profile of the npm load in the beta plan's phase 7, the statement count of F-41) are work
+profile of the npm load in the beta plan's phase 7, the statement count) are work
 per request and stay with the roles that serve them.
 
 **Revisit condition.** The PostgreSQL primary is measured as the bottleneck (write load or connection
@@ -767,10 +762,7 @@ rewritten with the specification of the cut; separating egress is Quader's addre
 and, beyond it, the cluster operator's own policy. Each seam between task areas is an ingress rule of
 the receiving role that admits the sending roles on the seam's port.
 
-**Changed on 2026-11-05.** The chart `quader-bastion` rendered an egress policy, on by default (R-BAS-047
-before 2026-11-05: DNS, the main installation's address, Valkey, the cache bucket and the span collector,
-nothing else). The owner extended the rule to both charts and removed it: R-BAS-047 is ingress rules only,
-the values `networkPolicy.egress` and their render guards are gone, and Q-BAS-55 is superseded in part.
+R-BAS-047 is ingress rules only, in both charts (the owner), and Q-BAS-55 is superseded in part.
 Containing the outbound connections of a taken-over Bastion pod is the cluster operator's own policy, recorded
 as the gap [H-522](security/bastion.md#h-522--the-chart-restricts-no-egress-of-the-bastion-pods); the Bastion
 still holds no credential for PostgreSQL, the object store or upstream registries (R-BAS-030).
@@ -784,7 +776,7 @@ rejected keeping its egress policy as an exception, and keeping it off by defaul
 
 ### ADR-155 · Three roles: api, packages and worker; variants are pools
 
-**Status:** Accepted (owner decision of 2026-11-04); the role `fetch` dropped by the owner the same day. Amended on 2026-12-14 by the owner's choice of [Q-HA-72](spec/ha-and-helm.md#q-ha-72--which-role-answers-the-npm-exchange-below-a-registry-url) (b): `packages` answers npm's exchange below a registry URL
+**Status:** Accepted (owner decision of 2026-11-04); the role `fetch` dropped by the owner the same day; by the owner's choice of [Q-HA-72](spec/ha-and-helm.md#q-ha-72--which-role-answers-the-npm-exchange-below-a-registry-url) (b): `packages` answers npm's exchange below a registry URL
 
 **Context.** [ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries)
 cuts Quader into roles of one binary. Which roles exist was
@@ -812,11 +804,11 @@ queue is a pool of that role (R-HA-062), rendered from values without code.
 `bastion` and `backup` stay as they are. A pool per format (`/api/npm/`, `/api/nuget/`) or per queue is option (C)'s
 split, available as values under this decision.
 
-**Consequences.** ADR-013 and ADR-104 are revised by the specification of phase 6a, together with INV-2, R-ARCH-001,
+**Consequences.** ADR-013 and ADR-104 are revised, together with INV-2, R-ARCH-001,
 R-HA-002, R-HA-062 and R-HA-042. Routing splits one host by path prefix between `api` and `packages` (R-HA-037 routes a
 host whole today). Not verified when this was decided, and checked by the specification: that the UI never calls a
 `packages` or `files` route with a session cookie; if it does, that call is served through `api`. The specification of
-phase 6a checked it: the UI's uploads and folders are `PUT /files/…` and its Download buttons navigate to `/files/` and package
+checked: the UI's uploads and folders are `PUT /files/…` and its Download buttons navigate to `/files/` and package
 URLs, all with the session cookie; they move to session-only content routes of `api`
 ([Q-UI-106](spec/api-and-ui.md#q-ui-106--how-the-uis-downloads-and-uploads-reach-api-after-the-cut)). Each role that
 fills or probes an upstream contacts it itself, as before: `packages` for client misses and shadowing probes, `api`
@@ -826,9 +818,9 @@ for upstream tests, `worker` for the mirror's passes and the advisory sync.
 registries, and dropped it the same day after its gains were checked (ADR-153, "Changed on 2026-11-04"). Options (A)
 and (C) named it as well; without it, (A) is `web` and `worker` with queue pools.
 
-**Amended on 2026-12-14.** npm's trusted-publishing exchange below a registry URL (`/api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/…`,
+**npm's exchange.** npm's trusted-publishing exchange below a registry URL (`/api/npm/<projectKey>/<repoKey>/-/npm/v1/oidc/…`,
 [R-NPM-022](spec/formats/npm.md#r-npm-022--trusted-publishing-through-ci-oidc-exchange)) lies in the `/api` prefix of `packages`, and a
-regular-expression edge rule to `api` worked on two controllers only. The owner chose that `packages` answers it ("(b) packages bedient
+regular-expression edge rule to `api` works on two controllers only. The owner chose that `packages` answers it ("(b) packages bedient
 Exchange", [Q-HA-72](spec/ha-and-helm.md#q-ha-72--which-role-answers-the-npm-exchange-below-a-registry-url)): it builds the area
 `ci_exchange`, whose router keeps only that route, and runs the same validation as `api`; it holds no login secret for it. The family
 `ci_exchange` stays one family, so an endpoint without it serves the exchange on neither role.
@@ -844,7 +836,7 @@ work needs a secret the others must not hold.
 
 ### ADR-156 · Projects own their repositories, members hold roles, names are scoped to the project
 
-**Status:** Accepted (owner decision of 2026-11-06); the details it left open decided by the development agent — it stands until the owner objects. Amended on 2026-11-20 by [ADR-209](#adr-209--the-built-in-project-upstream-holds-the-products-well-known-repositories-and-a-virtual-repository-may-list-them): a built-in project `upstream` holds the product's well-known repositories, and a virtual repository may list them beside its own project's
+**Status:** Accepted (owner decision of 2026-11-06); the details it left open decided by the development agent — it stands until the owner objects. Extended by [ADR-209](#adr-209--the-built-in-project-upstream-holds-the-products-well-known-repositories-and-a-virtual-repository-may-list-them): a built-in project `upstream` holds the product's well-known repositories, and a virtual repository may list them beside its own project's
 
 **Context.** Projects came into the beta as a frame for delegated administration
 ([R-AUTHZ-026](spec/authorization.md#r-authz-026--projects-for-delegated-administration), 2026-11-02): a repository belonged
@@ -915,7 +907,7 @@ Quader is pre-alpha: no installation and no client has to keep working ([CLAUDE.
 
 **Decision.**
 - The product is Quader: "Quader" in running text, `quader` in identifiers.
-- The internet-facing cache keeps its name: the Quader Bastion, `quader-bastion` (named "Bastion by Quader" since 2026-11-29,
+- The internet-facing cache keeps its name: the Quader Bastion, `quader-bastion` ("Bastion by Quader",
   [Q-UI-1617](spec/api-and-ui.md#q-ui-1617--every-mark-a-visitor-of-a-bastion-sees-is-the-bastions-tower);
   [ADR-142](#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta)).
 - The derived names: the Go module and the repository `github.com/guided-traffic/quader`; the binary `quader` and its
@@ -957,7 +949,7 @@ leaked token would name the old product). For the name and the mark: none; set b
 **Status:** Accepted (owner decision of 2026-11-18) for the drawer; its build decided by the development agent, owner review at
 the walkthrough
 
-**Context.** In the walk of 2026-11-18 (W-6) the owner called the filter panel beside a list "extremely ugly" and asked for a drawer.
+**Context.** In the walk of 2026-11-18 the owner called the filter panel beside a list "extremely ugly" and asked for a drawer.
 One component carried the filters of every list, and it stood beside the list where the list kept 71 rem and between its button and
 the list where it did not
 ([Q-UI-327](spec/api-and-ui.md#q-ui-327--the-filter-panel-sits-beside-a-list-only-where-the-list-keeps-71-rem-and-a-tables-columns-share-its-rows-width-without-the-scrollbar)):
@@ -988,14 +980,13 @@ it and the scroll block written again).
 [Q-UI-423](spec/api-and-ui.md#q-ui-423--the-drawers-filters-stand-open-apply-closes-it-and-closing-without-apply-keeps-what-the-list-shows).
 ### ADR-202 · The client setup and the guide are one page of a repository
 
-**Status:** Accepted (owner decision of 2026-11-18, the walk through the frontend, W-2: "context instead of choices"). The address,
+**Status:** Accepted (owner decision of 2026-11-18, the walk through the frontend: "context instead of choices"). The address,
 the layout and the change of the API are decided by the development agent — it stands until the owner objects.
 
 **Context.** Quader had two pages for one job. The guides (`/guides`) asked for four things in boxed groups of radio buttons
 (package type, client, repository, repository class) before a boxed contents list and dense prose; the client setup (`/setup`)
 showed the snippets for a repository named in its query. The owner found the guides "so ugly and overloaded that nobody wants to
-work with them", and took the client address out of the list of repositories because an address without its guide has no context
-(W-4).
+work with them", and took the client address out of the list of repositories because an address without its guide has no context.
 
 **Decision.** One page, **Set up client**, belongs to a repository: `/projects/{project}/repositories/{key}/setup`. It asks for
 nothing the repository decides: the format, the class and the repository are its header, the client is one control where the format
@@ -1022,13 +1013,13 @@ Q-UI-480 to Q-UI-488, Q-API-310.
 
 ### ADR-203 · Browse goes; a repository's files live on its page
 
-**Status:** Accepted (owner decision of 2026-11-18, walk objection W-8); the details decided by the development agent — it stands until the
+**Status:** Accepted (owner decision of 2026-11-18, the walk through the frontend); the details decided by the development agent — it stands until the
 owner objects
 
-**Context.** Until 2026-11-18 a project had two ways to the same content. **Browse** (`/projects/<project>/browse/<repo>/<path>`)
+**Context.** A project had two ways to the same content. **Browse** (`/projects/<project>/browse/<repo>/<path>`)
 showed a tree of the project's repositories, folders and files beside a details pane, and it was the only place with upload, new
 folder and delete. The page of a repository ([R-UI-052](spec/api-and-ui.md#r-ui-052--repository-content-page)) listed the files of a
-generic repository too and offered none of these, not even to the project's Owner. In his walk of 2026-11-18 the owner chose one way to
+generic repository too and offered none of these, not even to the project's Owner. On 2026-11-18 the owner chose one way to
 the files, from the repository; keeping both, and keeping Browse for Owners and administrators only, were not chosen.
 
 **Decision.**
@@ -1042,8 +1033,8 @@ the files, from the repository; keeping both, and keeping Browse for Owners and 
   ([R-UI-010 to R-UI-012](spec/api-and-ui.md#r-ui-010--files-of-a-repository),
   [Q-UI-512](spec/api-and-ui.md#q-ui-512--the-operations-stand-where-they-act-and-only-for-who-may-use-them)). The plain reader
   sees the list, a folder, a file, Download and the copy buttons.
-- Copy, move and the trash can are not built, because their operations are not ([R-STOR-019, R-STOR-022, R-STOR-023](spec/storage.md#r-stor-019--copy-and-move),
-  milestones M7 and M8 of the [FULL plan](projektplan/FULL.md)). Their place on the repository's page is decided now: a copy or a move
+- Copy, move and the trash can ([R-STOR-019, R-STOR-022, R-STOR-023](spec/storage.md#r-stor-019--copy-and-move)) have their place on the
+  repository's page too: a copy or a move
   chooses its target repository from a list and its folder by browsing it in the dialog
   ([Q-UI-515](spec/api-and-ui.md#q-ui-515--a-copy-or-a-move-chooses-its-target-repository-from-a-list-and-its-folder-by-browsing-it));
   a repository's trash can is a page of the repository, the installation's an administrator's page
@@ -1068,10 +1059,10 @@ built and the picker of Q-UI-515 proves too slow for a deep target.
 
 ### ADR-204 · An administrator restricts visibility levels to administrators
 
-**Status:** Accepted (owner requirement of 2026-11-18, walk objection W-11); the rules decided by the development agent — it stands until the
+**Status:** Accepted (owner requirement of 2026-11-18, the walk through the frontend); the rules decided by the development agent — it stands until the
 owner objects
 
-**Context.** Since T-18 a project's level is an administrator's and a repository's levels are its Owner's, up to the project's level
+**Context.** A project's level is an administrator's and a repository's levels are its Owner's, up to the project's level
 ([Q-AUTHZ-267](spec/authorization.md#q-authz-267--an-administrator-sets-the-level-of-a-project-its-owner-sets-the-levels-of-its-repositories-within-it)).
 An administrator could not keep a level from the Owners: an Owner of a public project opened any of its repositories to the
 internet. In his walk of 2026-11-18 the owner asked, with the general settings of his GitLab as the reference, for two settings in
@@ -1118,7 +1109,7 @@ whose project level is restricted (the plain path would fail). Each is a decisio
 
 ### ADR-205 · The format contract declares what a fetch of a version is, and a size may be partial or not known; the contract is at version 5
 
-**Status:** Accepted (owner decision of 2026-11-19, walk objection W-24: a remote lists what was fetched, every cell is true, for every
+**Status:** Accepted (owner decision of 2026-11-19, the walk through the frontend: a remote lists what was fetched, every cell is true, for every
 format); the contract change decided by the development agent — it stands until the owner objects
 
 **Context.** The owner saw a remote OCI tag listed with **0 B**, **Last fetched** "Never" and no downloads. The package view counted a
@@ -1154,7 +1145,7 @@ Q-REPO-330, Q-REPO-331.
 
 ### ADR-206 · Download limits: budgets per caller and repository, technical tokens on three levels, Audit and Enforce
 
-**Status:** Accepted (owner decisions of 2026-11-19, walk item W-26: seventeen decisions in his working paper); the mechanisms decided
+**Status:** Accepted (owner decisions of 2026-11-19, the walk through the frontend: seventeen decisions in his working paper); the mechanisms decided
 by the development agent — it stands until the owner objects
 
 **Context.** The owner asked to set, for single users, technical tokens, groups and anonymous addresses, how many requests and how many
@@ -1207,7 +1198,7 @@ R-ARCH-034.
 
 ### ADR-207 · A probe starts the download of its version in the background; the format contract is at version 7
 
-**Status:** Accepted (owner decisions of 2026-11-19, walk item W-25: the trigger, the platforms of an index, the bound by the download
+**Status:** Accepted (owner decisions of 2026-11-19, the walk through the frontend: the trigger, the platforms of an index, the bound by the download
 limits, every format); the mechanisms decided by the development agent — it stands until the owner objects
 
 **Context.** The owner asked that a request which only probes an image, without starting its download, make Quader start the download
@@ -1218,7 +1209,7 @@ and that the download limits bound it; the charge was fixed beforehand in R-LIM-
 
 **Decision.**
 - INV-11 and R-REPO-024 are rewritten: a remote fetches ahead only the content of a version a client probed, charged to that client
-  (*revised on 2026-12-04, #102b:* the system's, once step 9a of the client has room, counted in the remote's ceiling of the client's
+  (the system's, once step 9a of the client has room, counted in the remote's ceiling of the client's
   class by the owner's answer, usage-and-limits.md R-LIM-037, Q-LIM-315),
   unless `remote.downloadOnProbe` is off, and in mode `mirror` what its passes discover
   ([repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-065, Q-REPO-360).
@@ -1261,7 +1252,7 @@ Q-OCI-223, Q-OCI-224; [formats/npm.md](spec/formats/npm.md) Q-NPM-89; [formats/n
 ### ADR-208 · A setup snippet names the parts that are the reader's, and a template declares its examples
 
 **Status:** Decided by the development agent — it stands until the owner objects. Part of the redesign of **Set up client** the owner chose on
-2026-11-20 (W-27, [Q-UI-800](spec/api-and-ui.md#q-ui-800--set-up-client-takes-variant-a-snippets-are-windows-the-page-has-pictures-and-less-text)).
+2026-11-20 ([Q-UI-800](spec/api-and-ui.md#q-ui-800--set-up-client-takes-variant-a-snippets-are-windows-the-page-has-pictures-and-less-text)).
 
 **Context.** The page marks what the reader must replace (`<package>`, an example such as `myapp:1.0`) and where the token goes. A screen that
 guessed these by pattern would mark the tags of a `nuget.config` (`<configuration>` reads like `<package>`), miss every example that has no
@@ -1757,9 +1748,8 @@ runs many ClamAV installations of its own.
   is public by the recommendation put to the owner.
 - The format contract gains `catalog.Facts.SystemOnly` (a fact; the contract's version does not change).
 
-**Consequences.** The worker no longer reaches ClamAV's network; one pod does, which an egress policy admits by label. A taken-over updater
+**Consequences.** One pod alone reaches ClamAV's network, which an egress policy admits by label. A taken-over updater
 can hold back new sets but cannot get a container stored that ClamAV did not sign. The chart refuses a `<fullname>` above 37 characters.
-The owner's installation retires `scanner-clamav` at its next `quader migrate`, and its updater fetches the first set whole.
 
 **Alternatives considered.** The updater pushing into Quader; a shared volume; patches and a `.cld`; a role `updater`; a web server image;
 a key `scanner-clamav`; a preset repository; serving patch files for `DatabaseMirror`; third-party signature sets as sources.
@@ -1874,7 +1864,7 @@ image scanning see an image without its attachments.
 
 **Revisit condition:** a release tag of the form `sha256-<64 hex>` in real use.
 
-**Built** (stage 1, package 1): the contract at version 8 with every format's declaration and detector, kit check 18, the store and the
+**Built:** the contract at version 8 with every format's declaration and detector, kit check 18, the store and the
 hooks that record candidates and origins (Q-SIG-47 to Q-SIG-52), and the OCI attachment tags without a version row.
 
 **Spec:** [signatures.md](spec/signatures.md) R-SIG-022 to R-SIG-025, Q-SIG-32, Q-SIG-43, Q-SIG-47; [formats/oci.md](spec/formats/oci.md) R-OCI-016,
@@ -1918,7 +1908,7 @@ volume; the analyser version as a release constant; the version from the scanner
 **Revisit condition:** Trivy gains a way to read its database from a process of another user; image volumes are on by default in the oldest
 Kubernetes the chart supports; detections wait visibly behind analyses.
 
-**Built (2026-11-21):** the detection in the scanner, the loader of the kind `trivy-db` with the container `database` and the volume
+**Built:** the detection in the scanner, the loader of the kind `trivy-db` with the container `database` and the volume
 `trivy-db`, the check of the kept analysis, one analysis per digest, the process not dumpable, the order of work, the role `all` without a
 scanner; then the analyser from its own image: the init container `trivy`, the volume `trivy-bin`, the pin `TRIVY_IMAGE` with its chart
 test and Renovate group, the release image without the analyser (246.5 MB to 83.3 MB on arm64), `make trivy` out of the image, and the test
@@ -2078,8 +2068,7 @@ R-ARCH-025.
 
 **Context.** The configuration of R-SIG-040 bounds the background fetch of a remote's signatures: `signatures.remote.max_manifests_per_subject`
 and `signatures.max_object_size` decide what one run asks an upstream for. The job `signature-fetch` (internal/signatures/fetch, domain) calls
-the format's `SignatureFetcher` (edge), whose signature carries a context, an upstream and a target; package 3 of stage 1 fixed the two
-bounds as constants of the OCI format until the configuration existed.
+the format's `SignatureFetcher` (edge), whose signature carries a context, an upstream and a target and no bounds.
 
 **Decision.** The contract gains `SignatureFetchLimits` with `WithSignatureFetchLimits` and `SignatureFetchLimitsFrom`: the composition root
 decorates the context of a run with the configured bounds (`fetch.HandlerOptions.RunContext`), and a format's fetch reads them, the defaults
@@ -2156,14 +2145,14 @@ the document (the malware gate and the vulnerability block would still reach the
 
 **Status:** The scope is the owner's decision of 2026-11-22; the design was decided by the planner in the owner's absence. An addition
 to the format contract (`ContractVersion` stays 10) and the Bastion interface's version 4. The registry token's cap at `partial` is
-narrowed to the repository by [ADR-254](#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant) (Q-BAS-167 decided as (b) on 2026-11-22, specified, not built). Built on 2026-11-22: the two contracts and
+narrowed to the repository by [ADR-254](#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant) (Q-BAS-167 decided as (b) on 2026-11-22). Built: the two contracts and
 kit check 19 (`catalog.Facts.Bastion`, `catalog.RepresentationHeaders`, `catalog.PerRequestHeaders`, `catalog.Facts.BoundPrefixes`; the
 handshake's `formats` and `boundRepository`, `Quader-Bastion-Counted`, the registry token's form; the builder's decisions Q-BAS-181 to
-Q-BAS-185). Built the same day: the main installation's side (the backstop admits `/v2/`, the token service and the catalog tell the
+Q-BAS-185), the main installation's side (the backstop admits `/v2/`, the token service and the catalog tell the
 marking their kind, the shape cap and the check below `/v2/`, the six withdrawals in the feed, the handshake's table and bound repository,
 the counted marking; the builder's decisions Q-BAS-186 to Q-BAS-190), and the Bastion's side (the registry root as a family of the
 Bastion, registry tokens, the format table and the bound repository on the link, replay headers, large artifacts and documents through the
-spool, the counted report; the builder's decisions Q-BAS-195 to Q-BAS-203). Built the same day: the client case on kind and the
+spool, the counted report; the builder's decisions Q-BAS-195 to Q-BAS-203), the client case on kind and the
 manual (an image pulled through a Bastion release of the set `oci` by Docker, Podman and a pod's kubelet; the builder's decisions
 Q-BAS-204 to Q-BAS-207).
 
@@ -2198,7 +2187,7 @@ package, Q-BAS-167 (b)); a format that needs a path family INV-6 does not have.
 ### ADR-239 · Several object-store connections: every blob on every connection, a row per copy, one reconciliation and a scrub per copy
 
 **Status:** The scope is the owner's decisions 7, 8, 9, 10 and 14 of 2026-11-22; the design was decided by the planner in the owner's
-absence and is not built. Stage 1 of three; stage 2 (encryption per connection) and stage 3 (signed links) build on its seams.
+absence. Stage 1 of three; stage 2 (encryption per connection) and stage 3 (signed links) build on its seams.
 
 **Context.** Quader assumed one bucket throughout: one configuration block, one client, one circuit breaker, one readiness check,
 metrics without a store label, one content state per blob, and the specification said so (R-STOR-030, assumption A4). A research of
@@ -2223,9 +2212,9 @@ size check compares the copy's stored size, so stage 2 changes values, not inter
 
 **Consequences.** One provider's outage costs neither uploads nor downloads of content another connection holds; with the default a new
 blob lies on one connection until it is copied (H-1251). Deleted content could outlive its deletion on a connection that was down
-(H-1254, closed by Q-STOR-543: the release is recorded and its delete sent when the connection answers again). The evidence of
-R-STOR-027 is corrected by renaming the tests that claimed it for other parts. An installation with one connection is configured as
-before, with an `id` that defaults to `default`.
+(Q-STOR-543: the release is recorded and its delete sent when the connection answers again). The tests
+named after R-STOR-027 show that requirement alone. An installation with one connection is configured
+with an `id` that defaults to `default`.
 
 **Alternatives considered.** Uploads written to every connection before the answer (an outage stops uploads); a passive copy switched by
 hand (R-HA-026's model, an outage needs a person); sharding blobs over buckets for capacity (STOR-026, stays deferred); a queue without a
@@ -2296,9 +2285,9 @@ R-UI-200, R-UI-201, Q-API-400, Q-UI-950 to Q-UI-955; [operations-and-observabili
 ### ADR-243 · A route declares whether its clients check a digest, and kit check 20 holds it
 
 **Status:** Decided by the planner in the owner's absence — put to the owner. An addition to the format contract frozen by
-[ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1); the contract's version does not change. Built on 2026-11-22:
+[ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1); the contract's version does not change. It is
 `formats.Route.ClientDigest`, the refusals of `Register`, kit check 20 with its two defects, the three declarations and the table test
-(the builder's decisions Q-STOR-295 and Q-STOR-296). The serve point reads the declaration since 2026-11-22 (ADR-242's build), which adds
+(the builder's decisions Q-STOR-295 and Q-STOR-296). The serve point reads the declaration (ADR-242), which adds
 the derived `catalog.Entry.ClientDigest` (the format has a route that declares `Checks`, set by `Register` like `Mirror`) to the contract's
 surface file under this ADR: the repository model reads it to answer `storage.downloadLinks` with `not_applicable` (R-STOR-014).
 
@@ -2345,8 +2334,8 @@ the last; a final segment carries the length and the SHA-256; nothing is bound t
 metadata keys written with the bytes: the wrap holds the data key, the digest and the size under a key derived per wrap from the connection's
 storage key, beside the key's identifier, the format and a commitment to the data key (R-STOR-077). The key ring is the root; a storage key per
 encrypted connection and generation and a name key lie once as sealed rows, drawn by Quader, never deleted, exported sealed by a command
-(R-STOR-083, R-STOR-085; *amended on 2026-11-22: the rows are never deleted, and a retired connection's keys can be destroyed on command,
-[ADR-255](#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable)*); the existing rotation re-seals them and touches no object (R-STOR-084). Names are an HMAC of the digest under the
+(R-STOR-083, R-STOR-085; the rows are never deleted, and a retired connection's keys can be destroyed on command,
+[ADR-255](#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable)); the existing rotation re-seals them and touches no object (R-STOR-084). Names are an HMAC of the digest under the
 name key unless `keyed_names: false` (R-STOR-086). Every copy into an encrypted connection gets a new data key, so a server-side copy is made
 only between plain connections (R-STOR-087). An offline command reads and verifies blobs with the ring and the export, without a database
 (R-STOR-089). Vectors are files of the repository, checked once by an independent implementation; the readers are fuzzed nightly (R-STOR-079,
@@ -2384,8 +2373,8 @@ database and no key ring; its cache is disposable.
 **Decision.** With `secrets.cacheKey` in the Bastion's chart, every object of the cache store but the empty access markers is an object of the
 format of ADR-244 under keys derived from that one file (storage key, key identifier, name key), below a tree named by the key's identifier,
 with names that carry no digest and no request path; without it the cache is as before. A new key is a new tree; the sweep removes the old ones
-(R-BAS-061). Built on 2026-11-22: the record lies in front of each object's body (Q-BAS-212); entries and the spool's files are objects of the
-format bound to their names, in place of the entries' key the planner had derived (Q-BAS-213).
+(R-BAS-061). The record lies in front of each object's body (Q-BAS-212); entries and the spool's files are objects of the
+format bound to their names (Q-BAS-213).
 
 **Consequences.** A holder of the cache store learns sizes, counts and times only (H-1318); a key change costs a refill; the Bastion still
 holds no key of the main installation.
@@ -2402,7 +2391,7 @@ encrypting only artifacts and documents (entry names and the audit spool would s
 **Status:** Accepted (owner decision of 2026-11-22, decision 12 (b) of his working paper on the stored content); the mechanisms decided by
 the planner in the owner's absence — put to the owner. Lifts the owner's [Q-BAS-10](spec/bastion.md#q-bas-10--the-cache-an-own-bucket-or-a-local-volume-never-the-main-installations-object-store)
 of [ADR-142](#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta) for a link and a data key per released
-blob and for nothing else. Specified, not built; it builds on the signed links (ADR-242), several connections (ADR-239) and, for encrypted
+blob and for nothing else. It builds on the signed links (ADR-242), several connections (ADR-239) and, for encrypted
 copies, the encryption (ADR-244).
 
 **Context.** The owner wished that "Ein Bastion kann auch einen Read-Only Account auf ein s3 Bucket bekommen und damit die Hauptinstanz weiter
@@ -2415,7 +2404,7 @@ with a data key alone, while its record opens only under the connection's storag
 **Decision.**
 - The Bastion offers on a miss (`Quader-Bastion-Handover: accept; max-size=<n>`, `n` what it would keep), and the main installation answers
   the forward, decided as ever, with the file's own `200` without its bytes, the class `handover` and a marking header that carries the link,
-  its expiry, the digest, the sizes and, for a copy on an encrypted connection, its data key; the interface rises to version 6, after the read shapes per package took 5 ([ADR-254](#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant); *amended on 2026-11-22: it said 5*)
+  its expiry, the digest, the sizes and, for a copy on an encrypted connection, its data key; the interface rises to version 6
   ([bastion.md](spec/bastion.md) R-BAS-072, R-BAS-073, Q-BAS-230, Q-BAS-231).
 - A switch per Bastion registration at the main installation, off by default, on the registration's card; no value in either chart; the
   links' details (minimum size, life, public addresses) are the installation's (R-BAS-071, R-BAS-078, Q-BAS-232;
@@ -2453,7 +2442,7 @@ R-STOR-096, Q-STOR-340 to Q-STOR-347, and the edits of R-STOR-014, R-STOR-070, R
 [operations-and-observability.md](spec/operations-and-observability.md) R-OPS-010; [security/bastion-handover.md](security/bastion-handover.md)
 H-1340, H-1342, H-1343 and H-1345.
 
-**As built, the data keys (package 4 of [the build plan](developer/bastion-handover.md), 2026-11-23):** a copy on an encrypted connection is
+**The data keys ([bastion-handover.md](developer/bastion-handover.md)).** A copy on an encrypted connection is
 handed over with its own data key where no plain copy can serve; the key is opened from the copy the request read (one `HeadObject`, no
 statement), taken after the link is signed, destroyed once the value is encoded, and `bastion.data_key.handed` is committed before the answer
 leaves, a failed insert streaming ([storage.md](spec/storage.md) Q-STOR-470 to Q-STOR-472). With it H-1340 and H-1301's
@@ -2465,7 +2454,7 @@ value is H-1490.
 **Status:** Decided by the development agent on 2026-11-22, after the owner's word that its favourite is built and not what was built first
 ([Q-BAS-167](spec/bastion.md#q-bas-167--a-registry-token-is-checked-by-the-main-installation-and-its-read-shape-is-at-most-partial),
 option (b)); the mechanisms Q-BAS-240 to Q-BAS-254, and Q-BAS-260 and Q-BAS-261 of its build, decided by the development agent.
-Specified; the decision point and the format contract (`PackageReachOn`, kit check 21) built on 2026-11-22, the rest not built. Narrows
+Narrows
 [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table)'s cap of a
 registry token at `partial` to the repository, and changes the condition of the owner's
 [Q-BAS-18](spec/bastion.md#q-bas-18--metadata-shared-for-confirmed-full-readers-filtered-documents-per-caller) from a full read of the
@@ -2520,14 +2509,14 @@ answer, Q-BAS-245 (d)); path-pattern grants that take the gain away from real in
 **Spec:** [bastion.md](spec/bastion.md) R-BAS-080 to R-BAS-088, Q-BAS-240 to Q-BAS-254, Q-BAS-260, Q-BAS-261, Q-BAS-167, and the edits of R-BAS-011, R-BAS-012,
 R-BAS-013, R-BAS-020, R-BAS-022, R-BAS-023, R-BAS-034, R-BAS-040, R-BAS-052, R-BAS-054, R-BAS-058, R-BAS-073, R-BAS-074, Q-BAS-18,
 Q-BAS-198, Q-BAS-200, Q-BAS-202; the gaps H-385, H-1242 and H-1381 to H-1384; from the build Q-BAS-265, Q-BAS-270, Q-BAS-271, the gaps
-H-1395 (closed on 2026-12-03 by [Q-OCI-279](spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it)) and H-1420, H-1295 closed; [developer/bastion-package-shapes.md](developer/bastion-package-shapes.md).
+H-1420; [Q-OCI-279](spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it); [developer/bastion-package-shapes.md](developer/bastion-package-shapes.md).
 
 ### ADR-255 · The storage keys of a retired connection can be destroyed, so that what stays at a provider becomes unreadable
 
 **Status:** Decided by the development agent on 2026-11-22, after the owner's word that its favourite is built and not what was specified
 first ([Q-STOR-309](spec/storage.md#q-stor-309--a-storage-key-is-a-row-with-an-identifier-of-its-own-drawn-at-the-connections-first-start-never-deleted),
 option (b), what the owner had been told when he decided the topic); the mechanisms Q-STOR-400 to Q-STOR-413, Q-BAK-74 to Q-BAK-76 and
-Q-HA-416 and Q-HA-417 decided by the development agent. Built on 2026-11-23 (package 7, with the builder's decisions Q-STOR-460 to Q-STOR-462 and Q-HA-425), with the pool's keys of the backup built by package 4 the same day. Amends
+Q-HA-416 and Q-HA-417 decided by the development agent. Q-STOR-460 to Q-STOR-462 and Q-HA-425 are the builder's. It changes
 [ADR-244](#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring)'s
 "never deleted" (the row stays, its key goes) and touches two things said to the owner: his decision 15 (a) (the storage keys lie once, as
 sealed rows) and the answer (a) of Q-BAK-65 (the pool keeps the digest's name), which the development agent gave him the same evening.
@@ -2555,7 +2544,7 @@ name a retired connection's key for as long as the blob lives.
   (R-STOR-101, Q-STOR-406, Q-STOR-407). An import skips a destroyed key and inserts the destroyed rows it lacks (Q-STOR-409).
 - The destruction is journaled, and a restore to before it destroys the keys again, except for a connection the restoring configuration
   names, whose entry is skipped as stale (R-HA-054, Q-HA-416, Q-HA-417).
-- **What it costs in the backup's pool** (package 4): an encrypted pool object is named `pool/sha256/<hex>.<key id>`, the blob list names
+- **What it costs in the backup's pool:** an encrypted pool object is named `pool/sha256/<hex>.<key id>`, the blob list names
   each digest's pool object and is written after the copies, a blob pooled under a departing connection's key is copied again from a
   connection that stays, a draining connection's copy is read after every other, and every retained backup records which keys its pool and
   its database hold ([backup-and-restore.md](spec/backup-and-restore.md) R-BAK-032, Q-BAK-74 to Q-BAK-76). The re-copied bytes, and such
@@ -2587,11 +2576,10 @@ R-HA-054, Q-HA-416, Q-HA-417; [operations-and-observability.md](spec/operations-
 
 ### ADR-277 · A remote repository can be curated: delivery rules in two modes, an upstream catalogue, downloads ahead and their queue, requests with examination
 
-**Status:** Decided by the owner on 2026-11-23 (task T-24: the wish, the two modes, the deciders, the request, the fetch for
+**Status:** Decided by the owner on 2026-11-23 (the wish, the two modes, the deciders, the request, the fetch for
 examination, and a tab each for the upstream and the queue, [Q-CUR-1](spec/remote-curation.md#q-cur-1--a-remote-repositorys-page-has-tabs-its-content-upstream-and-downloads));
 the design decided by the development agent ([Q-CUR-2](spec/remote-curation.md#q-cur-2--the-words-allow-and-block-two-modes-a-plain-user-reads-no-release)
-to [Q-CUR-28](spec/remote-curation.md#q-cur-28--the-upstream-is-another-surface-the-protocol-routes-keep-what-they-serve)). Specified,
-not built.
+to [Q-CUR-28](spec/remote-curation.md#q-cur-28--the-upstream-is-another-surface-the-protocol-routes-keep-what-they-serve)).
 
 **Context.** The owner, 2026-11-23, 12:38: "In Repositories, die Remote sind, fehlt mir dafür ein Reiter um das Remote zu durchsuchen
 … Wir brauchen in bei Remote-Repos als ein Whitelisting und Blacklisting Konzept. Default ist Blacklisting … Remote-Repos benötigen auch
@@ -2618,14 +2606,14 @@ admitted or hid whole packages; no surface showed its upstream or a failed downl
 a Debian remote's curated view is a virtual repository over it; the page of a remote repository has tabs; R-UI-052, R-REPO-005, R-REPO-024,
 R-REPO-065, R-AUTHZ-008, R-API-081 and INV-11 changed. The security view is [security/remote-curation.md](security/remote-curation.md).
 
-**Built: the upstream catalogue (2026-11-24, package R3).** The five formats implement `formats.Catalogue`, and `Register` refuses a remote
+**The upstream catalogue.** The five formats implement `formats.Catalogue`, and `Register` refuses a remote
 adapter without it. The contract's surface grew by additions that keep version 11: the leaf `discover` gained `UnavailableError`,
 `RepositoryIDer`, `VersionFacts.UnpackedSize`, the page bounds, `ErrBadLevel` and its paging helpers
 ([Q-CUR-60](spec/remote-curation.md#q-cur-60--the-catalogues-upstream-is-lent-by-the-mirror-host-which-the-roles-of-the-management-api-now-build)
 to [Q-CUR-65](spec/remote-curation.md#q-cur-65--a-bulk-and-a-preview-read-the-catalogue-a-preview-is-one-page-of-the-bulks-bound));
 `internal/formats/testdata/contract.txt` holds them.
 
-**Built: a level the upstream does not have (2026-11-24, after the owner's report "Die Suche nach meinem namespace scheitert.").** A
+**A level the upstream does not have** (after the owner's report "Die Suche nach meinem namespace scheitert."). A
 further addition that keeps version 11: `discover.LevelPage.Unknown` (`*discover.UnknownLevel` with `Rule`, `Forbidden` and
 `Suggestion`) and `discover.NameRule` with its two values. A format that tells a level its upstream does not have from an empty one sets
 it at a constant cost, a format that cannot sets nothing and answers as before; kit check 22 holds a case's `UnknownLevel`
@@ -2654,22 +2642,20 @@ No statement can sort by a format's `Compare`.
 
 **Consequences.** Every format with a view implements `SortKey`; a change of a format's encoding or of its pre-release answer is a
 migration step that writes the stored keys anew. The order of publication of a package several repositories hold, and the count of a
-package's versions in the list, still read every version (H-1683). **Revised on 2026-11-25**
-([Q-API-431](spec/api-and-ui.md#q-api-431--every-list-of-versions-is-newest-first-by-its-formats-order-and-a-version-the-format-does-not-rank-comes-below-by-its-time)):
-the class byte is what a statement reads of a key: a version the format does not rank is `NotVersion` (an OCI tag such as `latest`, which
-had the class of a version), the lists order such versions below the ranked ones by their time, and the order of the versions is the
+package's versions in the list, reads every version (H-1683). The class byte
+([Q-API-431](spec/api-and-ui.md#q-api-431--every-list-of-versions-is-newest-first-by-its-formats-order-and-a-version-the-format-does-not-rank-comes-below-by-its-time))
+is what a statement reads of a key: a version the format does not rank is `NotVersion` (an OCI tag such as `latest`), the lists order such versions below the ranked ones by their time, and the order of the versions is the
 API's default.
 
 ### ADR-279 · Administrators see the downloads from upstreams live, and the last 100 finished
 
-**Status:** Decided by the owner on 2026-11-24 (task T-26: the wish, the place at the top right, the running downloads with their progress
+**Status:** Decided by the owner on 2026-11-24 (the wish, the place at the top right, the running downloads with their progress
 and speed, the last 100 with their duration and average speed); its first decision, a download as one artifact's body, is superseded by
 [ADR-295](#adr-295--a-download-is-the-unit-a-person-asked-for-not-one-of-its-files) (the owner, 2026-11-26); the design decided by the development agent
 ([Q-OPS-419](spec/operations-and-observability.md#q-ops-419--a-download-is-the-unit-a-person-asked-for-whatever-caused-it-and-its-files-are-the-artifact-bodies-it-read)
 to [Q-OPS-424](spec/operations-and-observability.md#q-ops-424--one-key-the-publication-interval-the-list-holds-100),
 [Q-UI-1070](spec/api-and-ui.md#q-ui-1070--the-downloads-button-stands-between-documentation-and-the-theme-and-counts-what-runs) to
-[Q-UI-1073](spec/api-and-ui.md#q-ui-1073--the-panel-refreshes-by-polling-while-it-is-seen-and-announces-nothing)). The backend and the
-API are built (T-26 package A, 2026-11-24), and the top bar's button and its panel (T-26 package B, 2026-11-24).
+[Q-UI-1073](spec/api-and-ui.md#q-ui-1073--the-panel-refreshes-by-polling-while-it-is-seen-and-announces-nothing)).
 
 **Context.** The owner, 2026-11-24, 08:20: "Ich will als Admin oben Rechts eine Downlaod Übersicht haben wie aus dem Screenshot. Dort
 werden alle laufenden Downloads, ihr Forschritt, Download-Geschwindigkeit abgebildet. Es werden nur Downloads von Upstream Repos
@@ -2750,7 +2736,7 @@ either. A new format writes one method more.
 [Q-CUR-226](spec/remote-curation.md#q-cur-226--the-mirror-keeps-its-newest-versions-among-what-the-rules-deliver)). It changes the
 frozen format contract: `ContractVersion` 14.
 
-**Context.** The owner's range of versions in a package's allow (W-28, d2 = a, [R-CUR-026](spec/remote-curation.md#r-cur-026--a-range-of-versions-in-a-packages-allow))
+**Context.** The owner's range of versions in a package's allow (d2 = a, [R-CUR-026](spec/remote-curation.md#r-cur-026--a-range-of-versions-in-a-packages-allow))
 is compared in the format's order by the rules' store, by every replica's compiled rule set and by the replay of a restore, none of which
 may import the format registry; the mirror counted its newest versions before the rules decided; and the reason an emptied document
 gives was the mode's alone (`formats.ModeReason`).
@@ -2826,7 +2812,7 @@ the frozen format contract and keeps `ContractVersion` 14: two optional interfac
 
 **Context.** npm, NuGet and Ansible Galaxy each have a deprecation, of a version (npm, NuGet) or of a whole package (an Ansible
 collection), with a message, NuGet's reasons and an alternate package; only npm's reached a screen, as a member of its metadata, and only on
-the version's page (W-30, G4). The owner's rule: a property decided at one format holds for every format that has it, and metadata that is
+the version's page. The owner's rule: a property decided at one format holds for every format that has it, and metadata that is
 there is shown.
 
 **Decision.**
@@ -2852,7 +2838,7 @@ document). OCI images, Debian packages and generic files have none; a Helm chart
 [Q-ANS-129](spec/formats/ansible.md#q-ans-129--the-upstreams-tags-downloads-and-signed-state-are-optional-members-of-every-formats-catalogue)). It adds to the
 frozen format contract and keeps `ContractVersion` 14.
 
-**Context.** The owner's decisions of W-30 (2026-11-25): finding collections as on Galaxy ranks a search by the name, the tags and the
+**Context.** The owner's decisions of 2026-11-25: finding collections as on Galaxy ranks a search by the name, the tags and the
 description; a namespace, a scope or a path prefix has a page in every format (d2 = b); the tab Upstream shows the upstream's tags,
 downloads and signed state. The core ranks no format's rows, knows no format's names and reads no upstream.
 
@@ -2878,7 +2864,7 @@ format contract and keeps `ContractVersion` 14: the leaf's `About` on `PackageIn
 engine finds by assertion, a README a lookup may hand over (`PackageInfo.Readme`), and `formats.UnreachedHost`.
 
 **Context.** The tab Upstream showed a package of a public registry by its name, versions, flags and verdicts; its documentation and its
-licence, links and dependencies appeared only after a version was stored (W-30, G2). The owner's rule of 2026-11-25: documentation that
+licence, links and dependencies appeared only after a version was stored. The owner's rule of 2026-11-25: documentation that
 belongs to the format and is regularly there is shown, and metadata that is there is used.
 
 **Decision.**
@@ -2901,7 +2887,7 @@ belongs to the format and is regularly there is shown, and metadata that is ther
 [Q-NUGET-157](spec/formats/nuget.md#q-nuget-157--the-icon-and-the-licence-file-on-the-screen-come-from-two-management-operations-under-the-read-check)).
 It adds to the frozen format contract and keeps `ContractVersion` 14.
 
-**Context.** W-30's package G6 (2026-11-26): nuget.org offers eight forms of installing a library, and a .NET tool, a template and an
+**Context.** nuget.org offers eight forms of installing a library, and a .NET tool, a template and an
 MSBuild SDK are installed by other commands than a library; the screens are to show a package's icon and licence file, which only the
 stored package holds. The server owns every snippet (R-API-030), and the core reads no format's package.
 
@@ -3000,7 +2986,7 @@ one event are unchanged. With `authz.audit.reads: all` an allowed read stays one
 
 ### ADR-298 · A Bastion's cache is bounded at every commit, and the bytes between a Bastion and the main installation are counted
 
-**Status:** Decided by the builder of W-34's packages without a decision of the owner, on 2026-11-26 — it stands until the owner objects
+**Status:** Decided by its builder without a decision of the owner, on 2026-11-26 — it stands until the owner objects
 ([R-BAS-089](spec/bastion.md#r-bas-089--the-cache-stays-below-its-size-between-sweeps),
 [Q-BAS-301](spec/bastion.md#q-bas-301--a-commit-is-admitted-against-a-running-estimate-of-its-area-and-a-fill-without-room-is-passed-through-unkept)
 to [Q-BAS-305](spec/bastion.md#q-bas-305--the-spool-of-fills-does-not-count-in-the-areas);
@@ -3009,7 +2995,7 @@ to [Q-BAS-305](spec/bastion.md#q-bas-305--the-spool-of-fills-does-not-count-in-t
 [Q-BAS-307](spec/bastion.md#q-bas-307--the-class-of-a-fills-bytes-is-the-class-of-the-request-that-started-it)). It amends
 [ADR-142](#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta)'s cache, whose sweep ran on a timer only.
 
-**Context.** The owner's task W-34 of 2026-11-26: a Bastion faces the internet, it alone takes the traffic and the attacks, and the main
+**Context.** The owner's task of 2026-11-26: a Bastion faces the internet, it alone takes the traffic and the attacks, and the main
 installation behind it is protected from being flooded through it; he fears an attacker who loads a Bastion with many distinct artifacts
 until its cache overflows and nearly every request goes through the main installation and saturates the network between them. The planner
 found that the cache was swept only every 5 minutes and nothing checked the size at a commit, so between two sweeps it grew past
@@ -3033,7 +3019,7 @@ showed 960 KiB in an area of 896 KiB after the fifteenth of 32 fills.
 **Consequences.** A cache volume holds at most `max_bytes`, the spool and the entries and markers, so a flood of fills no longer fills it or
 gets the pod evicted; under a flood fills are passed through unkept and the sweep lists once a second (H-2271). On a shared bucket the bound
 is an estimate (H-2270). The order of eviction and what a churn of distinct artifacts costs the network are unchanged (H-2290) and wait for the
-owner's decisions of W-34. The bytes between the two sides are visible per registration and class and bounded by nothing per Bastion
+owner's decisions. The bytes between the two sides are visible per registration and class and bounded by nothing per Bastion
 (H-2273); a handover's bytes are counted at the Bastion only (R-BAS-090). No migration, no interface change; unit tests of about 0.5 s and one
 integration case of 0.14 s.
 
@@ -3056,11 +3042,11 @@ interface to version 7: `retryAfterMaxSeconds` of the handshake's format table.
 
 **Context.** NuGet's and Ansible Galaxy's `WriteError` tell a client at most 30 s, because their clients count a wait against the timeout of
 the whole command. A Bastion's own refusals (its request and miss limits, its block of 15 minutes doubling to 24 hours, its
-failed-authentication timeout) are rendered without the format's code and told those clients the whole wait (W-34, the planner's E2).
+failed-authentication timeout) are rendered without the format's code and told those clients the whole wait (the planner's E2).
 
 **Decision.**
 - The longest wait a client of a format is told is declared in the format's Bastion facts, 0 for the true wait, whole seconds otherwise.
-  NuGet and Ansible Galaxy declare their `maxRetryAfter` of 30 s, Conan too since 2026-12-31 (Q-CONAN-20230); npm, OCI, Debian and the ClamAV definitions declare none; generic has no
+  NuGet and Ansible Galaxy declare their `maxRetryAfter` of 30 s, Conan too (Q-CONAN-20230); npm, OCI, Debian and the ClamAV definitions declare none; generic has no
   entry in the table and gets the true wait.
 - Kit check 19 holds the declaration to the format's `WriteError` for every format, so the main installation's cap and the Bastion's come
   from the one constant of the format.
@@ -3072,12 +3058,12 @@ question by what its `WriteError` tells. The `t` of every RateLimit member the m
 
 ### ADR-300 · A Bastion is a place of the download limits, configured from the main installation, and names nothing of it
 
-**Status:** Decided by the owner on 2026-11-26 (his working paper of W-34 and W-35, stored at 11:51: k1 to k12, each his choice of an
-option, and his note to k3), with the development agent's decisions inside them — specified, **not built**
+**Status:** Decided by the owner on 2026-11-26 (his working papers, stored at 11:51: k1 to k12, each his choice of an
+option, and his note to k3), with the development agent's decisions inside them
 ([bastion.md](spec/bastion.md#limits-configuration-and-throughput-from-the-main-installation) R-BAS-093 to R-BAS-099, Q-BAS-320 to
 Q-BAS-339; [usage-and-limits.md](spec/usage-and-limits.md#a-bastion-as-a-place) R-LIM-043 to R-LIM-046, Q-LIM-300 to Q-LIM-309;
 [api-and-ui.md](spec/api-and-ui.md#r-ui-240--a-bastions-card-its-limits-its-throughput-and-its-state) R-UI-240 to R-UI-243, Q-UI-1480 to
-Q-UI-1482; the build plan [developer/bastion-limits.md](developer/bastion-limits.md)). It amends
+Q-UI-1482; [developer/bastion-limits.md](developer/bastion-limits.md)). It amends
 [ADR-142](#adr-142--the-bastion-an-internet-facing-read-only-cache-instance-in-the-beta) (a Bastion configured only through its chart,
 writes refused by the main installation) and the model of the download limits
 ([ADR-298](#adr-298--a-bastions-cache-is-bounded-at-every-commit-and-the-bytes-between-a-bastion-and-the-main-installation-are-counted)'s
@@ -3097,7 +3083,7 @@ the main installation.
   `settings` entry of the feed; a replica keeps its last configuration, stores it in its cache backend and falls back to a built-in one that
   fails closed (k1 a; R-BAS-093).
 - A ceiling for all anonymous callers of a Bastion together bounds what they cause at the main installation, and the one-for-one paths go:
-  the Bastion answers anonymous token requests, keeps anonymous documents, refuses writes, and takes the catalog from W-35's catalogue
+  the Bastion answers anonymous token requests, keeps anonymous documents, refuses writes, and takes the catalog from its public catalogue
   (k2 c; R-BAS-094).
 - The Bastion refuses a write itself, `403 read_only`, in one of four error shapes the format declares, with a detail that names nothing of
   the main installation (k3 b with his note; R-BAS-095).
@@ -3107,7 +3093,7 @@ the main installation.
   R-LIM-046).
 - The throughput between the main installation and a Bastion is capped at the Bastion on every byte it reads, with an anonymous share (k8 a;
   R-BAS-097); the cache protects what was served twice (k9 b; R-BAS-098); a Bastion's egress addresses belong to its registration (k12 a).
-- Nothing a Bastion answers names, links to or identifies the main installation (his rule; R-BAS-099). The wire of W-34 and W-35 raises the
+- Nothing a Bastion answers names, links to or identifies the main installation (his rule; R-BAS-099). The wire raises the
   interface version once, to 8.
 
 **Consequences.** Seventeen packages (E1 to E17, of which E1 to E3 and E5 are built) in four waves, with a measurement (E4) that sets the
@@ -3137,7 +3123,7 @@ R-VULN-019, R-VULN-020 and Q-VULN-158 in place.
 
 **Context.** Until then the vulnerabilities of a version and of a package and the advisory read were `authenticated`, and the package list
 dropped its grades for an anonymous caller, so a visitor of a public repository saw no vulnerability anywhere. The owner, answering the
-working paper of W-35: "Natürlich soll die Hauptinstanz Vulnerabilities an öffentlich sichtbaren Repos anzeigen. Ja, dann ändert sich das
+working paper: "Natürlich soll die Hauptinstanz Vulnerabilities an öffentlich sichtbaren Repos anzeigen. Ja, dann ändert sich das
 Verhalten der Hauptinstanz." His purpose: "Damit wollen wir Vertrauen in die ausgelieferten Images schaffen." The same rule holds at the
 coming read-only interface of a Bastion; dismissed findings are not shown, against the development agent's favourite.
 
@@ -3156,7 +3142,7 @@ its gaps (H-2300 to H-2302) are on [security/vulnerability-scanning.md](security
 
 ### ADR-302 · Imprint and privacy notice are the installation's own pages from the chart's Markdown
 
-**Status:** Decided by the owner on 2026-11-26, 11:51 (the working paper of W-35); the design by the development agent
+**Status:** Decided by the owner on 2026-11-26, 11:51 (the working paper); the design by the development agent
 ([Q-UI-1420](spec/api-and-ui.md#q-ui-1420--imprint-and-privacy-notice-are-pages-of-the-installation-from-the-charts-markdown) to
 [Q-UI-1425](spec/api-and-ui.md#q-ui-1425--the-page-has-its-own-heading-and-the-operators-text-follows),
 [Q-BAS-340](spec/bastion.md#q-bas-340--the-bastions-ui-section-holds-the-legal-texts-alone) to
@@ -3182,7 +3168,7 @@ checked for what it says (H-2303), and a Bastion shows its pages only once its w
 
 ### ADR-303 · The public catalogue travels on the Bastion interface as compressed documents under a change list
 
-**Status:** Decided by the owner on 2026-11-26, 11:51 (the working papers of W-34 and W-35: the configuration on the card, the switches
+**Status:** Decided by the owner on 2026-11-26, 11:51 (the working papers: the configuration on the card, the switches
 `gui` and `docs`, the web interface served from a mirrored public catalogue); the wire by the development agent
 ([Q-BAS-320](spec/bastion.md#q-bas-320--the-configuration-travels-as-one-member-with-each-rules-effective-figures-and-its-revision-is-the-registrations)
 to [Q-BAS-322](spec/bastion.md#q-bas-322--both-topics-raise-the-interface-version-once-to-8),
@@ -3210,8 +3196,7 @@ the main installation to carry more, and its version is equal on both sides (R-B
   read routes with a body (`catalog.Facts.Bastion`), and kit check 19 holds the routes to the declaration. The format contract grows by
   these declarations without a raise of `ContractVersion`.
 
-**Consequences.** Every later package of W-34 and W-35 builds against a fixed wire. Until E8 the main installation answers an interim
-configuration equal to today's behaviour; until E15 the probe stays, recognized by its form; until W-35's P6 the catalogue is empty. A
+**Consequences.** Every part of the Bastion builds against a fixed wire. A
 Bastion's token reads what an anonymous visitor reads, in bulk (H-2305); every Bastion learns that some catalogue or configuration changed
 (H-2306); a Bastion's configuration tells its holder the rules and networks of its place (H-2307).
 
@@ -3222,8 +3207,7 @@ davon auszugehen, das es einen Grund gibt wieso ein User auf dem Bastion landet 
 development agent ([Q-BAS-385](spec/bastion.md#q-bas-385--a-forwards-text-is-chosen-at-rendering-from-what-the-error-carries) to
 [Q-BAS-389](spec/bastion.md#q-bas-389--a-system-tokens-subject-stays-readable-and-version-1-is-read-until-its-tokens-expire),
 [R-BAS-114](spec/bastion.md#r-bas-114--a-forwards-problems-name-nothing-of-the-main-installation),
-[R-BAS-115](spec/bastion.md#r-bas-115--a-registry-token-a-bastion-relays-names-nothing-of-the-main-installation)). It builds W-35's P8
-together with W-34's E17.
+[R-BAS-115](spec/bastion.md#r-bas-115--a-registry-token-a-bastion-relays-names-nothing-of-the-main-installation)).
 
 **Context.** E16 kept the Bastion's own answers, the forwarded headers and the remote engine's failures from naming the main installation.
 What a format's handler and the core write on a forwarded route had not been read text by text (H-2295), and a registry token's payload
@@ -3262,17 +3246,17 @@ a page the dropped links could point at.
 
 ### ADR-305 · A Bastion serves a read-only web interface of its own from the public catalogue, never from the main installation
 
-**Status:** Decided by the owner on 2026-11-26 (W-35, his answers g1 to g13: "über die Hauptinstanz kann ich die GUI vom Bastion aktivieren
+**Status:** Decided by the owner on 2026-11-26 (his answers g1 to g13: "über die Hauptinstanz kann ich die GUI vom Bastion aktivieren
 um dem Nutzer zum Beispiel verfügbare Public-Images und die gefundenen Vulnerabilities anzuzeigen … Es gibt im API (und GUI) Interface vom
 Bastion keine Möglichkeit eine schreibende Operation durchzuführen … Je kleiner der Footprint, desto besser!"); the form by the development
 agent ([Q-BAS-390](spec/bastion.md#q-bas-390--the-web-interface-owns--ui-and-everything-below-ui-before-the-engine) to
 [Q-BAS-397](spec/bastion.md#q-bas-397--a-document-is-answered-compressed-as-stored-with-its-sha-256-as-its-etag),
 [R-BAS-116](spec/bastion.md#r-bas-116--the-web-interface-is-a-bundle-of-the-bastions-own-mounted-before-the-engine-that-reaches-nothing-behind-the-bastion)
-to [R-BAS-118](spec/bastion.md#r-bas-118--the-data-a-page-reads-the-main-installations-shapes-below-uidatav1)). It builds W-35's P9.
+to [R-BAS-118](spec/bastion.md#r-bas-118--the-data-a-page-reads-the-main-installations-shapes-below-uidatav1)).
 
-**Context.** The Bastion served package clients only, and the archtest kept the main installation's web interface out of its tree. W-35's
-P2 split the package screens into views without a session or an act (R-UI-223), P7 mirrors the public catalogue into every replica and reads
-it back (R-BAS-113), and W-34 gave the pages a request class of their own (Q-LIM-307).
+**Context.** The Bastion served package clients only, and the archtest kept the main installation's web interface out of its tree. The package
+screens are views without a session or an act (R-UI-223), every replica mirrors the public catalogue and reads
+it back (R-BAS-113), and the pages have a request class of their own (Q-LIM-307).
 
 **Decision.**
 - The web interface is `internal/bastion/gui`, mounted on the client listener before the engine for `/`, `/ui` and everything below
@@ -3290,7 +3274,7 @@ it back (R-BAS-113), and W-34 gave the pages a request class of their own (Q-LIM
 interface shares its origin with the package API (H-2325). No change of the interface, no migration.
 
 **Alternatives considered.** A family of the engine (the forwarding package would hold the pages); the main installation's bundle served
-by the Bastion (its screens and its bytes in the role); server-side rendering at the main installation (Node.js in the image, W-35's B.11);
+by the Bastion (its screens and its bytes in the role); server-side rendering at the main installation (Node.js in the image);
 the main installation's API paths mirrored one by one (an answer for every route the catalogue has no document for).
 
 **Revisit condition:** a second base URL per Bastion (a host of its own for the pages, H-2325), or a Bastion whose rollouts need the hashed
@@ -3298,13 +3282,12 @@ files of the release before (H-2324).
 
 ### ADR-306 · Search engines read a Bastion's pages through a head and a text the Bastion fills from its catalogue
 
-**Status:** Decided by the owner on 2026-11-26 that the web interface is to be found (W-35's g-answers: the Bastion is "für anonyme User aus
-dem Netz die sich über die publizierten Inhalte informieren wollen"); the design by the development agent (W-35's B.11,
-[Q-BAS-405](spec/bastion.md#q-bas-405--the-bastion-fills-the-pages-head-and-text-from-its-catalogue-into-the-applications-indexhtml) to
+**Status:** Decided by the owner on 2026-11-26 that the web interface is to be found (the Bastion is "für anonyme User aus
+dem Netz die sich über die publizierten Inhalte informieren wollen"); the design by the development agent ([Q-BAS-405](spec/bastion.md#q-bas-405--the-bastion-fills-the-pages-head-and-text-from-its-catalogue-into-the-applications-indexhtml) to
 [Q-BAS-414](spec/bastion.md#q-bas-414--the-reader-lists-the-public-packages-under-a-revision-for-the-sitemap),
 [R-BAS-121](spec/bastion.md#r-bas-121--a-pages-head-and-text-for-a-reader-that-runs-no-script) to
 [R-BAS-123](spec/bastion.md#r-bas-123--a-pages-address-over-the-limit-of-the-class-gui-is-a-page-in-the-bastions-shape),
-[R-UI-231](spec/api-and-ui.md#r-ui-231--the-bastions-application-for-search-engines)). It builds W-35's P10.
+[R-UI-231](spec/api-and-ui.md#r-ui-231--the-bastions-application-for-search-engines)).
 
 **Context.** The Bastion's pages are an Angular application (ADR-305): its `index.html` holds a spinner and nothing a crawler that runs no
 script could index, and every page had the same title. The Bastion runs no Node.js, and a page view never reaches the main installation.
@@ -3339,7 +3322,7 @@ Scandruck führen: 'Artefakte die eine hohe Nachfrage haben, werden heufiger ges
 ([Q-MAL-112](spec/malware-scanning.md#q-mal-112--the-floor-of-what-was-downloaded-lately-stays) to
 [Q-MAL-119](spec/malware-scanning.md#q-mal-119--a-verdict-keeps-the-unit-the-engine-of-its-answer-and-the-replica),
 [R-MAL-036](spec/malware-scanning.md#r-mal-036--a-verdict-names-the-scanner-its-engine-and-its-replica),
-[R-MAL-037](spec/malware-scanning.md#r-mal-037--scan-pressure-ranks-the-rescans)). It builds W-36's P1.
+[R-MAL-037](spec/malware-scanning.md#r-mal-037--scan-pressure-ranks-the-rescans)).
 
 **Context.** The rescans were two classes ([Q-MAL-9](spec/malware-scanning.md#q-mal-9--scanning-again-after-a-signature-update)): what
 was downloaded within 7 days at every new database, everything else once its verdict was 30 days old, oldest first, from a mark per run
@@ -3372,13 +3355,12 @@ measurement), or the owner's word on the floor.
 
 ### ADR-315 · The history of the stored content lives in PostgreSQL, written where it happens
 
-**Status:** Decided by the development agent on 2026-11-26 (W-37's B.4, the owner's request of 2026-11-26 for the storage page: "ob es
+**Status:** Decided by the development agent on 2026-11-26 (the owner's request of 2026-11-26 for the storage page: "ob es
 irgendwelche Probleme gibt oder gab … wo diese Fehler auftraten und wieviel Speicher betroffen war";
 [Q-STOR-510](spec/storage.md#q-stor-510--a-trigger-not-go-opens-and-resolves-findings) to
 [Q-STOR-521](spec/storage.md#q-stor-521--the-task-is-hourly-and-exclusive-and-deletes-in-batches-of-10000),
 [R-STOR-108](spec/storage.md#r-stor-108--a-copy-found-damaged-is-a-finding-resolved-by-what-happens-to-its-copy) to
-[R-STOR-110](spec/storage.md#r-stor-110--what-the-reads-and-writes-absorbed-is-counted-per-hour-and-the-history-is-kept-bounded)). It builds
-W-37's P2.
+[R-STOR-110](spec/storage.md#r-stor-110--what-the-reads-and-writes-absorbed-is-counted-per-hour-and-the-history-is-kept-bounded)).
 
 **Context.** The product could tell the present state of its copies and connections, not what went wrong last month: a copy's state is
 overwritten by its repair, the reason a read of the stored format was refused and every fall-over were Prometheus counters only, an outage
@@ -3398,7 +3380,7 @@ a permission to it.
 - A failure is stored as a short code with the start check's step, never as the store's text.
 
 **Consequences.** Every replica writes a statement a minute and one per transition of a circuit; the trigger costs a statement per change
-of a copy's state, none per stamp of the scrub. The storage page (W-37's P3 and P4) reads one database the same for every replica. A
+of a copy's state, none per stamp of the scrub. The storage page reads one database the same for every replica. A
 replica that dies loses up to a minute of counts (H-2423); an outage shorter than the breaker's threshold is not recorded (H-2424); server-side
 encryption is known per connection, not per object (H-2425).
 
@@ -3417,7 +3399,7 @@ mit Aussagekräftigen Darstellungen der getätigten Einstellung (wahrscheinlich 
 development agent ([Q-UI-1580](spec/api-and-ui.md#q-ui-1580--the-storage-page-takes-the-content-panels-width) to
 [Q-UI-1592](spec/api-and-ui.md#q-ui-1592--the-meter-is-a-component-of-the-page),
 [R-UI-262](spec/api-and-ui.md#r-ui-262--admin-area--settings--storage-is-one-page-of-the-stored-content) to
-[R-UI-266](spec/api-and-ui.md#r-ui-266--the-dashboards-card-storage-is-the-pages-summary)). It builds W-37's P3.
+[R-UI-266](spec/api-and-ui.md#r-ui-266--the-dashboards-card-storage-is-the-pages-summary)).
 
 **Context.** The object-store connections had a tab of their own on System status (R-UI-196), and Settings › Storage held only the
 switch of the download links (R-UI-200). The owner named Settings › Storage as the place for the connections, the encryption, the integrity
@@ -3433,8 +3415,7 @@ and what went wrong, configured beside actual, without prose.
 - An explanation is on demand (a column's or a section's help with a link to the manual), never a paragraph above a section.
 
 **Consequences.** A reader who knew the tab looks in Settings once. A settings page reads live (30 s, 3 s while its run runs) without the
-system pages' pause. The page of now ships before the history: the period group, Integrity, Problems and the applied server-side encryption
-come with W-37's P4, and the tile Problems names the problems of now until then.
+system pages' pause.
 
 **Alternatives considered.** The tab for the state of now beside a settings page for the configuration (two places for one connection, two
 cadences); the tab kept with a link from Settings (the owner's place shows a link, not the information).
@@ -3487,7 +3468,7 @@ and [Q-CONDA-75](spec/formats/conda.md#q-conda-75--the-resolution-explanation-of
 `formats.PathInfo` gains `NameFiltered`. A path a format's `Classify` so marks is a document of many names served filtered by name; a
 virtual repository's plan of it and the resolution explanation decide each member's read and fill of it on the member's repository level
 (`virtual.Descriptor.NameFiltered`, `memberCoordinate`). Conda marks its indexes and shards, Cargo its search. An addition, so
-`ContractVersion` stays; `internal/formats/testdata/contract.txt` changes in the same change. *Since 2026-12-18*
+`ContractVersion` stays; `internal/formats/testdata/contract.txt` changes in the same change.
 Helm marks `index.yaml` ([Q-HELM-43](spec/formats/helm.md#q-helm-43--a-caller-whose-grants-name-charts-reads-the-index-of-those-charts))
 and Ansible a remote's API root, role lookup and role search
 ([Q-ANS-168](spec/formats/ansible.md#q-ans-168--a-caller-whose-grants-name-roles-or-collections-reads-a-remotes-api-root-role-lookup-and-role-search));
@@ -3513,7 +3494,7 @@ settings said.
   the format's sentence, `Why` one of a closed list (`discover.SkipReasons`: `docker_schema1`, `foreign_layer`, `not_accepted`), added on
   2026-12-28 for the screens.
 - The engine logs each skip with its reason and counts them per attempt as `versionsSkipped` in the job's result and in the details of
-  `mirror.pass_completed`. Since 2026-12-28 it keeps them per package, and the mirror's status lists them (Q-REPO-69110).
+  `mirror.pass_completed`. It keeps them per package, and the mirror's status lists them (Q-REPO-69110).
 - `ContractVersion` stays (R-ARCH-025: an addition); `internal/formats/testdata/contract.txt` changes in the same change.
 
 **Consequences.** A person finds a skipped tag with its reason on the mirror's status, an operator also in the log and its count in the
@@ -3803,9 +3784,7 @@ development agent decided under his words stand until he objects ([Q-CI-74](spec
 [Q-CI-79](spec/ci-federation.md#q-ci-79--a-withdrawn-issuer-suspends-the-projects-mappings-and-ends-their-tokens),
 [Q-CI-75](spec/ci-federation.md#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping),
 [Q-CI-76](spec/ci-federation.md#q-ci-76--browsing-uses-a-read-only-login-per-provider-registered-once-by-an-administrator),
-[Q-CI-87](spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)). Built: the
-profiles, Bitbucket and the recipes (package P1) and the issuers available to projects (R-CI-035, package P2); the rest specified,
-not built.
+[Q-CI-87](spec/ci-federation.md#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)).
 
 **Context.** The owner asked on 2026-12-04 that pipelines of gitlab.com, github.com, bitbucket.org, other well-known CI systems and
 self-hosted instances read and write artifacts, signing in "mit dem derzeitigen JOB_TOKEN", with the instances an administrator
@@ -3837,7 +3816,7 @@ R-CI-031 to R-CI-039; [identity-and-authentication.md](spec/identity-and-authent
 ### ADR-331 · The format contract gains the version line and the protections of the cleanup rules
 
 **Status:** Decided by the development agent on 2026-12-05 under the owner's widening of #82 ("Speicher aufräumen beziehe ich auf alle
-Formate … nicht die aktuelle major Version - älterer Patch-Level einer älteren Minor-Version") and his answer "a" to O3 of W-82 (the two
+Formate … nicht die aktuelle major Version - älterer Patch-Level einer älteren Minor-Version") and his answer "a" (the two
 order conditions are not offered for Debian; every other format without a reliable major and minor order refuses them alike). It adds to
 the frozen format contract and keeps `ContractVersion` 20.
 
@@ -3858,7 +3837,7 @@ still resolve (an npm dist-tag) or install from an index (Debian's newest per su
 - Kit check 11 holds a format with a view to a declared line: the fixture's `Lines` read exactly, or `NoVersionLine` saying why.
 
 **Consequences.** Both are additions: no format changes code to keep building, and a future format adds one table (`Lines` of its kit
-sample) or one sentence (`NoVersionLine`). The cleanup engine (W82-A) reads both through `CapabilitiesFor`.
+sample) or one sentence (`NoVersionLine`). The cleanup engine reads both through `CapabilitiesFor`.
 
 ### ADR-332 · Cleanup rules: one engine over every format's versions
 
@@ -3867,8 +3846,6 @@ als Permanente Regel oder einmalige Regel … direkt zu löschen oder als "gepla
 Zeitpunkt die geplante Löschung durchzuführen", [the plan's decisions](projektplan/decisions.md#2026-12-05--cleanup-rules-over-every-format-82)) and his answer "b" to O2 (rules on a remote's cache,
 none by default); the form by the development agent ([Q-STOR-546](spec/storage.md#q-stor-546--a-cleanup-rule-is-enabled-when-created-and-schedules-its-deletions-unless-it-says-delete)
 to [Q-STOR-552](spec/storage.md#q-stor-552--the-bounds-are-keys-of-cleanup-and-a-runs-duration-is-one-key-not-a-field-of-each-rule)).
-Built: the engine and the API; the formats' release lines and protections (W82-B), the screens (W82-C), the
-untagged-image retention and a remote OCI repository's cached tags (W82-D, SW-19) were packages of their own.
 
 **Context.** Nothing removed an item that existed: an image's old tags, CI pre-releases and old patch levels stayed forever. The
 specified retention policies (R-STOR-037 to R-STOR-042) were instance-wide, by creation time, and named a `RemoveVersion` hook per format.
@@ -3884,10 +3861,9 @@ specified retention policies (R-STOR-037 to R-STOR-042) were instance-wide, by c
 - A version is removed through the item store under its package's row lock, after a re-evaluation; no `RemoveVersion` hook: the storage
   hooks that keep a format's documents consistent for a person's delete do it for a rule.
 
-**Consequences.** A new format adds its `VersionLine` table and its protections, nothing else. A rule's removal is permanent while the
-trash can is not built (H-2579); a Bastion's cache hits move no last download (H-2576). *Narrowed on 2026-12-05:* a Bastion's replicas
+**Consequences.** A new format adds its `VersionLine` table and its protections, nothing else. A rule's removal goes to the trash can (R-STOR-022). A Bastion's replicas
 report their cache hits once a minute and the condition waits while a registration's reports are overdue
-([bastion.md](spec/bastion.md) R-BAS-140, Q-BAS-561) or a replica ended without its drain (Q-BAS-30160); what is left is H-2576.
+([bastion.md](spec/bastion.md) R-BAS-140, Q-BAS-561) or a replica ended without its drain (Q-BAS-30160); what stays open is H-2576.
 
 **Alternatives considered.** A `RemoveVersion` hook per format: a second removal path beside the storage hooks. Release lines read from the
 version strings by the engine: every format's grammar in one place.
@@ -3918,9 +3894,9 @@ the tokens and the approval belong to the core, which a format reaches only thro
 identity routes and, if its protocol differs, a method of `CommandLineLogins`. The legacy login's `PUT` is reachable without a credential
 (R-AUTH-037).
 
-**Amended on 2026-12-26** ([Q-ARCH-14990](spec/architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents),
-[Q-AUTH-8180](spec/identity-and-authentication.md#q-auth-8180--the-approval-of-npms-web-login-checks-the-address-the-start-does-not)): the
-repository is decided with the credential the login presents. A caller without one is answered from the address alone; one with a credential
+**The credential.** The repository is decided with the credential the login presents
+([Q-ARCH-14990](spec/architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents),
+[Q-AUTH-8180](spec/identity-and-authentication.md#q-auth-8180--the-approval-of-npms-web-login-checks-the-address-the-start-does-not)). A caller without one is answered from the address alone; one with a credential
 hears of a repository it may not see what it hears of a missing one; npm's web login checks its address at the approval.
 
 **Alternatives considered.** Handlers of the composition root beside the dispatcher: no contract change, but a route below a package
@@ -3996,7 +3972,7 @@ formats name dependencies at all was a hard-coded list in `internal/packages/dep
 parser and four to eight fixture lines; one without dependencies writes one sentence. The derived table keeps a versioned Debian `Provides`
 as its bare version (`dependents.Reader` 2), so the task `describe` reads every version of the four formats once.
 
-**Alternatives considered.** W-28's version range of the remote curation (`From`/`To` without a syntax): it reads none of the four
+**Alternatives considered.** The version range of the remote curation (`From`/`To` without a syntax): it reads none of the four
 grammars. Ranges parsed in the core per format name: every format's grammar in one place, against the contract's rule that behaviour of
 a format is the format's. A mark computed at the write and stored: the version on the page is not known at the write.
 
@@ -4137,7 +4113,7 @@ reached through a host that `host_roots` binds to it (R-EP-006, R-EP-007). Only 
   application hands the declared paths to the route-table check, and `/.well-known/` becomes a door of the read-only mode, a family only
   the dispatcher serves, and a protocol path of the download limits.
 - The Bastion receives the paths in the format table and serves none of them; the handshake keeps naming a binding of the registry
-  root's format only (H-3000 in bastion.md, closed by ADR-524).
+  root's format only ([ADR-524](#adr-524--a-bastion-serves-a-bound-host-of-every-format-and-passes-a-signed-token-request-and-a-download-grant-to-the-main-installation) serves a bound host of every format).
 - `internal/formats/testdata/contract.txt` records the field and the constant in the same change.
 
 **Consequences.** A format with a discovery document at the host root declares one path and one route; no dispatcher code changes for
@@ -4231,7 +4207,7 @@ needs the punycode form of a name outside ASCII.
   (`ExecuteGuide`) as `hostvar`.
 - Kit check 8 runs every setup template and every guide section of a repository with no bound host, a host on the scheme's port and one
   with a port of its own.
-- *Amended on 2026-12-11* ([Q-TF-36](spec/formats/terraform.md#q-tf-36--a-providers-local-name-is-the-last-segment-of-its-address-written-by-a-placeholder-of-the-core)):
+- By [Q-TF-36](spec/formats/terraform.md#q-tf-36--a-providers-local-name-is-the-last-segment-of-its-address-written-by-a-placeholder-of-the-core)
   an install template that places `formats.SetupPackageRef` may write the last segment of the package's name, after its last `/`, as
   `formats.SetupPackageLeafRef` (`<package-leaf>`), which the API replaces where it replaces the package, by the segment of the package the
   request names or of the template's `PackageExample`. Kit check 8 refuses it in any other template. A Terraform provider's local name in
@@ -4412,7 +4388,7 @@ hot tables and a statement per table at a choice's end. A lock (Q-TFP-11 (c), (d
 [Q-TFP-37](spec/terraform-provider.md#q-tfp-37--the-documentation-is-written-from-the-providers-schema-read-in-process),
 [Q-TFP-38](spec/terraform-provider.md#q-tfp-38--the-providers-namespace-and-type-are-both-quader)).
 
-**Context.** The provider goes only to the owner's installation while Quader is on major version 0 (Q-TFP-10). The Terraform format
+**Context.** The provider goes to one installation, the project's own, while Quader is on major version 0 (Q-TFP-10). The Terraform format
 signs every provider version with the repository's key and keeps an uploaded signature as the publisher's (Q-TF-8). GitHub Actions can
 give a job an ID token, which an installation exchanges for a CI token whose mapping decides what it may do (R-CI-007).
 
@@ -4710,12 +4686,11 @@ R-AUTHZ-034.
 ### ADR-368 · A Quader token has a second spelling, the Hugging Face Hub's, read only on the routes that declare it
 
 **Status:** Decided by the owner on 2026-12-11 (option b: "Quader nimmt sein eigenes Token auf den HF-Routen auch als 'hf_qdrpat<Rest>'
-an. Dasselbe Token, dieselbe Prüfsumme, kein neues Secret; der Setup-Snippet gibt diese Schreibweise aus."), built by package HF-TOK. An
+an. Dasselbe Token, dieselbe Prüfsumme, kein neues Secret; der Setup-Snippet gibt diese Schreibweise aus."). An
 addition: `ContractVersion` stays 21.
 
 **Context.** llama.cpp's `-hf` sends `HF_TOKEN` only in the Hub's own form (`hf_`, 37 to 256 characters, letters and digits after the
-prefix) and drops every other token, so it read only a public repository
-(H-3068, closed by Q-HF-49).
+prefix) and drops every other token, so it read only a public repository.
 
 **Decision.** `qdr_<type>_<rest>` is also written `hf_qdr<type><rest>`: the token with `hf_` before it and its two underscores dropped,
 58 characters, for the types a client sends (`pat`, `sat`, `cit`). It is the same credential: the stage maps it back
@@ -4754,8 +4729,7 @@ HF-LATEST. An addition: `ContractVersion` stays 21.
 
 **Context.** The package view chose every package's latest version by the format's order of versions (R-API-029). A Hugging Face model's
 versions are commits, ordered by their hash's text so that a range can be built over them (R-CUR-026), and that order says nothing of
-which commit is current: the model's Latest was a commit no ref names any more
-(H-3073, closed by this decision).
+which commit is current: the model's Latest was a commit no ref names any more.
 
 **Decision.** `formats.ViewLatestNamer` (`ViewLatest`) is an optional interface of a `Format`, found by `CapabilitiesOf`
 (`Capabilities.ViewLatest`) and asked by the host's view bridge (`view.LatestNamer`). One question, once per page and format: given the
@@ -4884,8 +4858,7 @@ types. A shared parser: a leaf both formats import, whose every change re-runs b
 
 **Status:** Decided by the development agent on 2026-12-11, planning L2 — it stands until the owner objects
 ([Q-EP-108](spec/endpoints.md#q-ep-108--a-format-other-than-the-registry-roots-may-serve-v2-on-a-host-bound-to-its-repository),
-[Q-OCI-284](spec/formats/oci.md#q-oci-284--one-token-service-and-one-enforcement-point-serve-every-format-below-v2)). Built
-(2026-12-12, package OL-P1; the Ollama key's signature with OL-P2).
+[Q-OCI-284](spec/formats/oci.md#q-oci-284--one-token-service-and-one-enforcement-point-serve-every-format-below-v2)).
 
 **Context.** Ollama calls `/v2/<namespace>/<model>/…` on the host of a model's name and has no setting for a path. `/v2/` belongs to the
 registry root's format, and a format may declare bound paths below `/.well-known/` only (R-EP-006).
@@ -4902,8 +4875,8 @@ flowchart LR
   b -- no --> o["the registry root's format"]
 ```
 
-**Consequences.** One read of the binding per request, as today; one token format and one key ring for both formats. A Bastion does not
-serve such a host yet (H-3118 in bastion.md, closed by ADR-524).
+**Consequences.** One read of the binding per request, as today; one token format and one key ring for both formats. A Bastion
+serves such a host by ADR-524.
 
 **Alternatives considered.** Bound paths below `/v2/` per route: Ollama's paths carry name segments, no literal pattern. A second registry
 root: `/v2/<p>/<r>/…` by path would have two owners. A token service of the format's own: a second issuer of the part whose mistakes
@@ -4919,7 +4892,6 @@ cost most.
 [Q-AUTH-683](spec/identity-and-authentication.md#q-auth-683--the-user-pastes-the-servers-public-key-quader-makes-no-key-for-a-client);
 building it, [Q-AUTH-684](spec/identity-and-authentication.md#q-auth-684--an-ollama-keys-row-keeps-the-line-the-user-pasted),
 [Q-AUTH-685](spec/identity-and-authentication.md#q-auth-685--the-token-lists-show-an-ollama-key-only-when-its-type-is-asked-for)).
-Built (2026-12-12, package OL-P2; the screen with R-UI-284).
 
 **Context.** Ollama sends no password and no token: its server signs the token request with its own ed25519 key.
 
@@ -4944,8 +4916,7 @@ rights. A key pair made by Quader: a private key through a browser. Nonces recor
 ([Q-OLL-5](spec/formats/ollama.md#q-oll-5--a-blobs-get-answers-200-with-its-body-and-a-location-that-authorizes-the-parts),
 [Q-OLL-6](spec/formats/ollama.md#q-oll-6--the-grant-of-a-blob-lives-24-hours),
 [Q-EP-109](spec/endpoints.md#q-ep-109--a-registry-tokens-request-gets-a-grant-on-a-route-that-declares-it-bound-to-the-credential-it-narrows),
-[Q-EP-110](spec/endpoints.md#q-ep-110--a-route-may-give-its-grants-a-life-of-up-to-24-hours)). The platform's part built (2026-12-12,
-package OL-P3: R-EP-023); the blob's `Location` built (2026-12-12, package OL-2: R-OLL-007).
+[Q-EP-110](spec/endpoints.md#q-ep-110--a-route-may-give-its-grants-a-life-of-up-to-24-hours)).
 
 **Context.** Ollama reads a blob's `Location` once and sends up to 16 ranged parts there without `Authorization`, reusing the URL for every
 part and retry of a download that runs for hours; a part's refusal is written into the file and found only at the digest check.
@@ -4965,11 +4936,11 @@ a private model to whoever knows a digest.
 
 ### ADR-486 · The URLs a Hugging Face client calls without its credential take an upload grant or a Xet token
 
-**Status:** Decided by the development agent on 2026-12-13 while specifying Hugging Face L3 (package FC-10 of the formats completion plan;
-[Q-HF-69](spec/formats/huggingface.md#q-hf-69--the-xet-access-token-is-a-registry-token-of-its-own-kind),
+**Status:** Decided by the development agent on 2026-12-13 while specifying Hugging Face
+([Q-HF-69](spec/formats/huggingface.md#q-hf-69--the-xet-access-token-is-a-registry-token-of-its-own-kind),
 [Q-HF-70](spec/formats/huggingface.md#q-hf-70--the-urls-of-an-lfs-upload-carry-a-grant-of-the-batch-requests-token)) — it stands until the
-owner objects. The Xet token and the xorb links built in package FC-17
-([ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item)); the upload grant not built.
+owner objects. The contract of the Xet token and the xorb links is
+[ADR-535](#adr-535--the-format-contract-carries-the-xet-token-and-a-ranged-read-of-a-stored-item)'s.
 
 **Context.** `huggingface_hub` sends the LFS parts, the basic upload and the completion to the URLs the batch answers without any
 credential and without the action's headers; hf_xet sends its CAS requests with the `accessToken` of a token answer, never the client's
@@ -5060,7 +5031,7 @@ Artifaktscans überwacht und leitet. Er [weiß,] wieviele Scanner im Moment zur 
 form by the development agent ([Q-MAL-120](spec/malware-scanning.md#q-mal-120--the-job-malware-scan-grows-into-the-scan-controller) to
 [Q-MAL-127](spec/malware-scanning.md#q-mal-127--the-floors-batches-continue-after-the-last-digest),
 [Q-HA-500](spec/ha-and-helm.md#q-ha-500--the-malware-scanners-service-is-headless-under-a-name-of-its-own),
-[R-MAL-038](spec/malware-scanning.md#r-mal-038--the-scan-controller)). It builds W-36's P2.
+[R-MAL-038](spec/malware-scanning.md#r-mal-038--the-scan-controller)).
 
 **Context.** The job `malware-scan` kept a fixed `malware.concurrency` (4) calls open through one ClusterIP Service, which spread each
 connection at random over the replicas. A replica the autoscaler added added no throughput, two calls could meet on one replica while
@@ -5091,7 +5062,7 @@ is); `concurrency` sized from the replicas' own reports through the ClusterIP Se
 rest on the scanners' statements, H-1161); watching EndpointSlices through the Kubernetes API (list and watch rights for the worker, and a
 second path outside Kubernetes); the scanners pulling work (a scanner would need to write verdicts, ADR-212, ADR-213).
 
-**Revisit condition:** CoreDNS's cache that lags readiness long enough to cost calls in the owner's installation, or a second malware
+**Revisit condition:** CoreDNS's cache that lags readiness long enough to cost calls, or a second malware
 scanning tool beside ClamAV.
 
 ### ADR-317 · A Bastion's Valkey is its own, and the deployments of a registration share its figures through the main installation
@@ -5108,7 +5079,7 @@ to [Q-BAS-541](spec/bastion.md#q-bas-541--a-deployments-flood-figures-its-subjec
 ([R-BAS-138](spec/bastion.md#r-bas-138--the-deployments-of-one-registration-share-its-ceiling-slots-and-throughput)).
 
 **Context.** A Bastion shares its limits, blocks and answers through an optional Valkey (R-BAS-034). Keys never collided with the main
-installation's (Q-BAS-91), but nothing kept a Bastion off the main installation's Valkey, and in the owner's cluster both run in one
+installation's (Q-BAS-91), but nothing kept a Bastion off the main installation's Valkey, and both may run in one
 namespace, the main installation's Valkey Secret in reach of the Bastion's chart.
 
 **Decision.**
@@ -5140,7 +5111,7 @@ refusing to start on the mark (one planted key would crash-loop an internet-faci
 them (a path between the DMZs and a cross-site round trip on every request, and the slots are not in Valkey); shares by demand (a rule
 that flaps and lags); a count over 24 hours (a silent deployment holds half for a day).
 
-**Revisit condition:** a Valkey operator with ACL users in the owner's installation, which would let separate users carry the refusal.
+**Revisit condition:** a Valkey operator with ACL users, which would let separate users carry the refusal.
 
 ### ADR-318 · The documentation leaves the application
 
@@ -5180,8 +5151,7 @@ documentation needs content per installation.
 Q-HF-16 (b)); the form by the development agent
 ([Q-MAL-143](spec/malware-scanning.md#q-mal-143--the-model-checks-verdict-counts-beside-clamavs) to
 [Q-MAL-146](spec/malware-scanning.md#q-mal-146--the-list-is-what-pytorchs-weights-loader-allows-and-numpys-arrays),
-[R-MAL-044](spec/malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)). It builds
-package HF-6 of block L. What is `malicious` is superseded by [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious)
+[R-MAL-044](spec/malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)). What is `malicious` is superseded by [ADR-367](#adr-367--a-model-file-is-infected-only-where-it-is-malicious)
 on 2026-12-11; the rest stands.
 
 **Context.** ClamAV does not open a file above `malware.scanner.max_file_size` (1 GiB) and is not called for one above `malware.max_size`
@@ -5215,8 +5185,8 @@ lines, and its own list to trust); a deny list of known code runners (never comp
 **Status:** Decided by the owner on 2026-12-11 (the rule); the list that carries it out by the development agent
 ([Q-MAL-147](spec/malware-scanning.md#q-mal-147--a-model-file-is-infected-only-where-it-is-malicious) to
 [Q-MAL-152](spec/malware-scanning.md#q-mal-152--a-pickle-that-unpickles-another-from-its-own-bytes-is-unreadable),
-[R-MAL-044](spec/malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)). It builds
-package MAL-MC2 and supersedes the second decision of [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav).
+[R-MAL-044](spec/malware-scanning.md#r-mal-044--the-model-check-a-pickles-imports-the-headers-of-safetensors-and-gguf)). It supersedes
+the second decision of [ADR-359](#adr-359--a-model-file-is-checked-by-quaders-own-model-check-beside-clamav).
 
 **Context.** Under ADR-359 every import outside the list of what weights need was `malicious`, so transformers' `training_args.bin`, a
 Lightning checkpoint and a scikit-learn model were `infected` and refused. The owner, seeing it: "WTF? Was soll das denn? Es ist natürlich
@@ -5324,7 +5294,7 @@ chart pushed to both formats is one blob.
   of the request's context is answered and not kept. An entry larger than the bytes is never kept.
 - `internal/cache` takes both bounds at once: an entry goes while either is crossed.
 
-**Consequences.** A chart is inflated once per replica until the cache lets it go (H-3677, closed by ADR-670).
+**Consequences.** A chart is inflated once per replica until the cache lets it go (ADR-670).
 At its bound the cache holds 16 MiB of text and about 256 KiB of overhead per replica [I]. No change invalidates an entry: a digest names
 one content, and who may see it is decided on every view.
 
@@ -5349,9 +5319,9 @@ and added INV-18 and INV-19:
   2026-11-04 ([ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries), [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools)): roles `api` (route families `ui`, `api`, `ci_exchange`; sessions and login secrets), `packages` (`packages`,
   `files`; tokens only) and `worker` (queues, pools by queue), each its own Deployment; `web` is `api` and `packages` in one
   process, kept as the bridge of the upgrade across the cut ([Q-ARCH-295](spec/architecture.md#q-arch-295--what-becomes-of-the-role-name-web));
-  since 2026-11-19 the chart renders it no longer, and the binary keeps it for development and tests
+  the chart does not render it, and the binary keeps it for development and tests
   ([Q-HA-315](spec/ha-and-helm.md#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests)).
-  Since 2026-11-20 a role `scanner`, the analysis of container images without any secret of the database, the object store or Valkey
+  A role `scanner` holds the analysis of container images without any secret of the database, the object store or Valkey
   ([ADR-212](#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret)).
 - **INV-3:** PostgreSQL is the system of record; Valkey holds shared ephemeral state only, and the
   change log in PostgreSQL replaces `LISTEN/NOTIFY` ([ADR-014](#adr-014--postgresql-is-the-system-of-record-valkey-holds-only-shared-ephemeral-state-inv-3)).
@@ -5406,7 +5376,7 @@ the UI from a CDN: breaks air-gapped installations, which [R-UI-001](spec/api-an
 ### ADR-013 · One binary, roles split from the start, identical replicas per role (INV-2)
 
 **Status:** Decided by the development agent — it stands until the owner objects; the role table changed by the owner's cut into
-task areas on 2026-11-04 ([ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries), [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools)), specified for phase 6a
+task areas on 2026-11-04 ([ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries), [ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools))
 
 **Context.** High availability ([ADR-005](#adr-005--high-availability)) needs replicas that can be added, removed and
 replaced without coordination steps. Changed by the owner's constraints of 2026-10-28
@@ -5436,7 +5406,7 @@ runs as a job or under a lease on a `worker` replica ([ADR-034](#adr-034--one-po
 ([R-HA-002](spec/ha-and-helm.md#r-ha-002--role-split-into-api-packages-and-worker-deployments), whose heading keeps the earlier name `api`), and splitting a role into pools is P1
 ([R-HA-062](spec/ha-and-helm.md#r-ha-062--further-splits-of-a-role-into-several-deployments)). The replica registry's table, heartbeat, pruning of stale rows and read-only API are
 MVP, and so is the UI's system status screen that shows them ([Q-HA-12](spec/ha-and-helm.md#q-ha-12--replica-registry-at-mvp), option (c); [R-UI-038](spec/api-and-ui.md#r-ui-038--system-status)).
-Since 2026-10-28 the registry also records each replica's node and the Sentinels it reaches, so the
+The registry also records each replica's node and the Sentinels it reaches, so the
 status screen groups replicas by role and states drain safety per role ([Q-UI-7](spec/api-and-ui.md#q-ui-7--roles-drain-readiness-and-valkey-on-the-system-status-screen), option (b)).
 
 **Alternatives considered.** A primary node with failover: an election to get right and a single
@@ -5448,8 +5418,7 @@ removes both functions from a node at once.
 
 **Changed on 2026-11-04.** The owner cut Quader into task areas: roles of one binary, each its own Deployment, with network
 seams only at trust or load boundaries ([ADR-153](#adr-153--quader-is-cut-into-task-areas-roles-of-one-binary-network-seams-only-at-trust-or-load-boundaries)), and chose three roles ([ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools)). The role table of this entry is replaced by
-[R-ARCH-001](spec/architecture.md#r-arch-001--one-binary-identical-replicas-process-roles)'s (specified for phase 6a, not built
-yet):
+[R-ARCH-001](spec/architecture.md#r-arch-001--one-binary-identical-replicas-process-roles)'s:
 - **`api`** serves the route families `ui`, `api` and `ci_exchange` and holds the sessions, the OIDC client secrets and the
   local administrator password;
 - **`packages`** serves the route families `packages` and `files` with tokens only, evaluates no session cookie and fills the
@@ -5457,9 +5426,8 @@ yet):
 - **`worker`** runs the job queue, the leases, the scheduler, the mirror's passes and the advisory sync, split into pools by
   queue where an installation wants it;
 - **`backup`** and **`bastion`** stay as they were; **`all`** stays the development role;
-- **`web`**, until then every HTTP request, stays in the binary as `api` and `packages` in one process and was rendered by the
-  chart only as the bridge of the upgrade across the cut ([Q-ARCH-295](spec/architecture.md#q-arch-295--what-becomes-of-the-role-name-web));
-  since 2026-11-19 the chart renders it no longer, because no Quader release precedes the cut, and the binary keeps it for
+- **`web`** stays in the binary as `api` and `packages` in one process ([Q-ARCH-295](spec/architecture.md#q-arch-295--what-becomes-of-the-role-name-web));
+  the chart does not render it, and the binary keeps it for
   development and tests ([Q-HA-315](spec/ha-and-helm.md#q-ha-315--the-charts-upgrade-bridge-across-the-cut-is-removed-the-binary-keeps-the-role-web-for-development-and-tests)).
 
 The chart deploys `api`, `packages` and `worker` as separate Deployments, each with its own replica count, autoscaler,
@@ -5606,8 +5574,8 @@ exist only where a client fixes the path, and none carries a repository key:
 `/-/npm/v1/oidc/token/exchange/package/…` for npm's trusted-publishing exchange
 ([Q-NPM-1](spec/formats/npm.md#q-npm-1--host-root-routes-next-to-inv-6)), and `/v2/`, reserved from the MVP on for the OCI distribution API and answering
 `404` until the OCI format exists ([Q-HA-4](spec/ha-and-helm.md#q-ha-4--reserve-v2-on-the-client-listener-for-oci)). Both amend INV-6. The layout and the ports were
-reviewed and confirmed unchanged ([Q-ARCH-11](spec/architecture.md#q-arch-11--url-layout-and-port-numbers-inv-6), option (a)). Amended on 2026-10-29
-([ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling)): port 8080 is the default endpoint's listener, each further endpoint
+reviewed and confirmed unchanged ([Q-ARCH-11](spec/architecture.md#q-arch-11--url-layout-and-port-numbers-inv-6), option (a)). By
+[ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling) port 8080 is the default endpoint's listener, each further endpoint
 listens on a port of its own, the endpoint is the listener's, `/.well-known/` is reserved, and a host
 may bind its root to one repository. Changed on 2026-11-06 ([ADR-156](#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project), [Q-REPO-212](spec/repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)): the project key is the
 segment before the repository key in protocol and raw-file paths, and the management API addresses a repository below its
@@ -5733,7 +5701,7 @@ principals (users, groups, service accounts, CI identity mappings) to resources 
 key or pattern, narrowed by include and exclude patterns on paths or package names) and the actions
 `read`, `annotate`, `deploy`, `overwrite`, `delete`, `manage`. The effective permission is the
 union of the grants of the principal and its groups, intersected with the presented token's scope
-and, since 2026-10-29, with the exposure of the endpoint the request arrived on, for every subject
+and with the exposure of the endpoint the request arrived on, for every subject
 ([ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling)).
 System administration is a separate role, not a repository action. Every decision can be audited.
 
@@ -5917,7 +5885,7 @@ replica-to-replica network rule ([R-HA-001](spec/ha-and-helm.md#r-ha-001--active
   replica's first readiness; outages never affect readiness, except that a starting replica waits
   for Valkey's first answer for at most `valkey.startup_answer_timeout` (the owner's decision
   [Q-HA-293](spec/ha-and-helm.md#q-ha-293--a-replica-waits-for-valkeys-first-answer-before-its-first-readiness-for-a-bounded-time), 2026-11-20).
-- **Valkey topologies** ([Q-HA-14](spec/ha-and-helm.md#q-ha-14--valkey-topologies-quader-supports), option (b)). Sentinel and, since 2026-12-06, a
+- **Valkey topologies** ([Q-HA-14](spec/ha-and-helm.md#q-ha-14--valkey-topologies-quader-supports), option (b)). Sentinel and a
   managed primary endpoint ([Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel)) are the production topologies,
   and Valkey Cluster is deferred ([ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production)).
 
@@ -6051,8 +6019,8 @@ variable `QUADER_<SECTION>_<KEY>`; secrets are referenced from files or environm
 never written inline into a ConfigMap. Repositories, permissions and CI identity mappings live in
 PostgreSQL and are managed through the API and UI. Login providers, including their claim mapping
 and group rules, are file configuration only. Endpoints are file configuration and their exposure
-rules live in PostgreSQL (since 2026-10-29,
-[ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling)). A declarative bootstrap file (configuration as code)
+rules live in PostgreSQL 
+([ADR-128](#adr-128--endpoints-one-listener-each-identified-by-the-listener-with-exposure-rules-as-a-ceiling)). A declarative bootstrap file (configuration as code)
 is P1 ([ADR-081](#adr-081--configuration-as-code-documents-own-their-objects-plan-before-apply-p1)).
 
 **Consequences.** Bootstrap-critical settings (database, object store, base URL, keys) change by
@@ -6650,9 +6618,9 @@ needs a script, and the topologies decide what the local profile and CI must exe
 - **Least privilege.** TLS and an ACL user for the data nodes and for the Sentinels. Credentials
   are read on every connection attempt, so a rotated Secret takes effect without a restart. With
   `SET … IFEQ` and `DELIFEQ`, both present from 9.0, Quader needs no script for its locks; it runs two scripts, the turn of an
-  upstream host ([Q-REPO-8410](spec/repositories-and-proxy.md#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent)) and, since 2026-11-20, the take of a request's rate windows ([Q-LIM-57](spec/usage-and-limits.md#q-lim-57--the-request-windows-are-decided-and-counted-in-one-step-by-a-script-in-the-round-trip-of-stage-7)), so its ACL user holds `EVALSHA` and `EVAL`.
-- **Topologies** ([Q-HA-14](spec/ha-and-helm.md#q-ha-14--valkey-topologies-quader-supports), option (b)). Sentinel was the only production topology at MVP;
-  a standalone instance exists for development; the primary-endpoint mode for managed services is built since 2026-12-06 and
+  upstream host ([Q-REPO-8410](spec/repositories-and-proxy.md#q-repo-8410--a-remotes-upstream-requests-are-held-to-a-pace-per-minute-before-they-are-sent)) and the take of a request's rate windows ([Q-LIM-57](spec/usage-and-limits.md#q-lim-57--the-request-windows-are-decided-and-counted-in-one-step-by-a-script-in-the-round-trip-of-stage-7)), so its ACL user holds `EVALSHA` and `EVAL`.
+- **Topologies** ([Q-HA-14](spec/ha-and-helm.md#q-ha-14--valkey-topologies-quader-supports), option (b)). Sentinel is a production topology;
+  a standalone instance exists for development; the primary-endpoint mode for managed services
   is a production topology beside Sentinel by the owner's [Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel)
   ([Q-HA-541](spec/ha-and-helm.md#q-ha-541--how-the-endpoint-mode-follows-a-failover)); Valkey Cluster is deferred.
 - **Local profile and CI** ([Q-HA-15](spec/ha-and-helm.md#q-ha-15--valkey-with-sentinel-in-the-local-profile-and-ci), option (d)). `deploy/dev/valkey.yaml` runs Valkey and three
@@ -6662,7 +6630,7 @@ needs a script, and the topologies decide what the local profile and CI must exe
 
 **Consequences.** A failover needs no restart of Quader. A stolen Quader credential cannot run
 scripts inside Valkey. An installation on Valkey 8.x has to upgrade; a managed service without
-Sentinel uses the endpoint mode (since 2026-12-06). Quader maintains the development manifests and their
+Sentinel uses the endpoint mode. Quader maintains the development manifests and their
 Sentinel bootstrap, which keeps every failure scenario of [R-HA-057](spec/ha-and-helm.md#r-ha-057--valkey-failover-outage-and-degraded-mode) a known operation.
 
 **Alternatives considered.** From [Q-ARCH-13](spec/architecture.md#q-arch-13--valkey-client-library-and-supported-valkey-versions): valkey-go with an 8.1 floor, which needs a release
@@ -6682,7 +6650,7 @@ developer's profile.
 **Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** INV-12 says the load exceeds one replica and PostgreSQL connections must not grow
-without bound with the replica count. Until 2026-10-28 every replica opened the main pool (20), the
+without bound with the replica count. Every replica opened the main pool (20), the
 lease pool (4), the fetch lock pool (16) and one `LISTEN` session, all direct or session-mode, and
 transaction-mode poolers were not supported ([Q-HA-6](spec/ha-and-helm.md#q-ha-6--transaction-mode-connection-poolers), earlier option (a)). With 20 `web` and 3
 `worker` replicas plus a surge pod, that is 984 server connections, growing by 41 per replica.
@@ -6742,7 +6710,7 @@ requests reach replicas at random, and an address throttled on one replica was u
 next.
 
 **Decision.** The limiter of [R-ARCH-034](spec/architecture.md#r-arch-034--cluster-wide-rate-limit-counters) counts cluster-wide in Valkey, with a sliding-window
-counter per bucket ([Q-ARCH-17](spec/architecture.md#q-arch-17--rate-limit-counters-across-replicas), option (b)); since 2026-11-20 one script decides and counts, and a refused request counts nothing ([Q-LIM-61](spec/usage-and-limits.md#q-lim-61--every-request-window-of-the-installation-follows-one-rule-a-refused-request-counts-nothing)). The round trip is pipelined,
+counter per bucket ([Q-ARCH-17](spec/architecture.md#q-arch-17--rate-limit-counters-across-replicas), option (b)); one script decides and counts, and a refused request counts nothing ([Q-LIM-61](spec/usage-and-limits.md#q-lim-61--every-request-window-of-the-installation-follows-one-rule-a-refused-request-counts-nothing)). The round trip is pipelined,
 bounded by `valkey.command_timeout` and skipped while the breaker is open. While Valkey is
 unavailable, each replica keeps local buckets at the configured value divided by the live replicas
 of its role. Every class that limits callers uses cluster scope:
@@ -6826,7 +6794,7 @@ queue latency to every miss and only moves the drain problem.
 ### ADR-104 · Subsystems per role: web serves, worker owns background work and leases
 
 **Status:** Decided by the development agent — it stands until the owner objects; the serving role split into `api` and
-`packages` by the owner's decision of 2026-11-04 ([ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools)), specified for phase 6a
+`packages` by the owner's decision of 2026-11-04 ([ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools))
 
 **Context.** [ADR-013](#adr-013--one-binary-roles-split-from-the-start-identical-replicas-per-role-inv-2) splits the roles from the start. Which subsystems each role runs decides what a
 drain of one role affects, which processes hold PostgreSQL sessions, and where work that outlasts a
@@ -6872,7 +6840,7 @@ definition to keep in step. Remote fetches as `worker` jobs ([Q-REPO-7](spec/rep
 every miss.
 
 **Changed on 2026-11-04.** The serving role of this entry is split in two ([ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools); [R-ARCH-001](spec/architecture.md#r-arch-001--one-binary-identical-replicas-process-roles),
-Q-ARCH-294 to Q-ARCH-303; built in the binary by WP6a.1, the chart follows with WP6a.3). What this entry says of `web` holds for both new roles, and
+Q-ARCH-294 to Q-ARCH-303). What this entry says of `web` holds for both new roles, and
 the subsystems divide by route family:
 - **`api`** runs the listener areas of the families `ui`, `api` and `ci_exchange`: the session store, the login, the CI
   exchange, the services of the package and vulnerability screens, and the virtual engine for the resolution explanation over
@@ -6883,7 +6851,7 @@ the subsystems divide by route family:
   the three bounded exceptions that concern remote fetches are its own.
 - **`worker`** is unchanged, and claims the queues `jobs.queues` names or all but `jobs.exclude_queues`; the advisory sync moves
   to a queue `vuln` of its own (Q-ARCH-296).
-- **`web`** is the union of `api` and `packages`, kept for the upgrade bridge (Q-ARCH-295); since 2026-11-19 a development role the
+- **`web`** is the union of `api` and `packages`, a development role (Q-ARCH-295) the
   chart never renders (Q-HA-315).
 
 Readiness, the counters and the labels keep their rules; the registry, the series and the status screen carry the new role
@@ -6961,8 +6929,7 @@ R-PYPI-013.
 
 **Status:** Decided by the development agent on 2026-12-12 in specifying the owner's answer to Q-PYPI-38 ("(c) Store and verify")
 ([Q-SIG-452](spec/signatures.md#q-sig-452--an-uploads-attestations-are-checked-in-the-replica-that-serves-the-upload-while-it-waits))
-— it stands until the owner objects. The port and the check built (PY-P5, `internal/signatures/upload`); no format calls it yet (PY-10 of
-[pypi-plan.md](projektplan/plans/pypi-plan.md)). An addition to the host's `SignatureVerdicts`: `ContractVersion` stays 23.
+— it stands until the owner objects. The port and the check are `internal/signatures/upload`; PyPI calls it. An addition to the host's `SignatureVerdicts`: `ContractVersion` stays 23.
 
 **Context.** Every signature is verified in the worker (Q-SIG-5, R-SIG-011), after the commit that stored it. PEP 740 asks the index to
 refuse an upload when any of its attestations fails, so the verdict is needed before the commit, in the request that the `packages` replica
@@ -7270,7 +7237,7 @@ and the plain path would start wrong. `GOPRIVATE` in the snippet: it also sets `
 
 ### ADR-474 · A fill hook can name its versions' lead files
 
-**Status:** Decided by the development agent on 2026-12-13, fixing package MVN-6 on MVN-7's fill
+**Status:** Decided by the development agent on 2026-12-13
 ([Q-MVN-38](spec/formats/maven.md#q-mvn-38--a-remote-members-version-counts-as-stored-by-its-pom-not-by-a-jar-stored-without-it)). An
 addition to the frozen contract: `ContractVersion` stays 24.
 
@@ -7553,7 +7520,7 @@ egress refusals and integrity failures do not count. Metadata falls back to the 
 by `cache.maxStaleSeconds` when set; artifacts answer 502, 503 or 504 with a specific code. The
 circuit opens on a consecutive-failure threshold and is probed, shared across replicas. Only a
 connection failure before any byte was sent is retried, once. Negative entries live in Valkey
-behind a per-replica L1 since 2026-10-28 ([ADR-098](#adr-098--valkey-holds-coordination-and-the-negative-cache-nothing-served-and-nothing-that-grants)); the circuit and the stored copies stay in
+behind a per-replica L1 ([ADR-098](#adr-098--valkey-holds-coordination-and-the-negative-cache-nothing-served-and-nothing-that-grants)); the circuit and the stored copies stay in
 PostgreSQL. A metadata period of `0` is allowed, because revalidation is conditional and collapsed
 ([Q-REPO-2](spec/repositories-and-proxy.md#q-repo-2--lower-bound-of-the-metadata-period), option (a); revisited on 2026-10-28, unchanged: while Valkey is unavailable a
 repository set to `0` sends up to one conditional request per replica and flight, and the fetch
@@ -7575,7 +7542,7 @@ Upstream removals ([Q-REPO-3](spec/repositories-and-proxy.md#q-repo-3--generic-d
 
 **Consequences.** Offline detection is deterministic and cluster-wide; builds continue on cached
 metadata during outages. Whole-package removals reach cached artifacts in every format; version
-removals only where the format tracks versions (H-5, closed by ADR-324; [ADR-069](#adr-069--versions-removed-upstream-are-hidden-by-default)). A spurious upstream 404 hides
+removals only where the format tracks versions (ADR-324; [ADR-069](#adr-069--versions-removed-upstream-are-hidden-by-default)). A spurious upstream 404 hides
 cached artifacts of that package until its negative entry expires or is invalidated. A new upstream
 version of a NuGet package resolves through Quader within five minutes, at the cost of more
 conditional revalidations, mostly answered with 304.
@@ -7826,7 +7793,7 @@ remote request, in the mirror engine and in the upstream test.
 
 **Consequences.** One migration, no new change area and no new role step. The repository state of `upstream_state` ignores the
 switch's notes. A replica follows within the change log's poll; a failing reload keeps its last state, warned in its log. A fetch
-already sent is cut at the replica's epoch since 2026-12-15 ([Q-REPO-606](spec/repositories-and-proxy.md#q-repo-606--the-switch-cuts-the-fetches-running-on-a-replica-at-its-epoch-there)),
+already sent is cut at the replica's epoch ([Q-REPO-606](spec/repositories-and-proxy.md#q-repo-606--the-switch-cuts-the-fetches-running-on-a-replica-at-its-epoch-there)),
 and the installation's other outbound clients are not stopped (H-3574).
 
 **Alternatives considered.** A row read on every remote request: a database round trip on the hot path. A Valkey key: R-REPO-031
@@ -8160,8 +8127,7 @@ redirecting: exposes the object store to every client network.
 
 **Status:** Decided by the development agent on 2026-12-11 — it stands until the owner objects
 ([Q-STOR-711](spec/storage.md#q-stor-711--a-fill-larger-than-one-part-is-staged-as-an-upload-session-is),
-[R-STOR-118](spec/storage.md#r-stor-118--a-fill-larger-than-one-part-is-staged-in-the-object-store-not-in-the-spool)); built by
-package OM-P2 of FULL.md block L4 on 2026-12-12.
+[R-STOR-118](spec/storage.md#r-stor-118--a-fill-larger-than-one-part-is-staged-in-the-object-store-not-in-the-spool)).
 
 **Context.** A remote's fill is spooled whole before it is verified and committed (R-STOR-004, R-STOR-114), so a replica's spool must hold
 the largest file a remote fetches times the fills at once ([H-2926](spec/storage.md#h-2926--a-fill-holds-the-whole-file-in-the-spool-of-the-replica-that-fetches-it)).
@@ -8306,8 +8272,7 @@ documents would not list them.
 ### ADR-481 · A storage hook's cascade follows the reason of its removal
 
 **Status:** Decided by the development agent on 2026-12-13 while planning M8
-([Q-STOR-744](spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)) — it stands until the owner objects. Built
-by the packages M8-1 (the formats' cascades) and M8-P1 (the trash can) of [m8-plan.md](projektplan/plans/m8-plan.md).
+([Q-STOR-744](spec/storage.md#q-stor-744--a-cascade-follows-the-reason-of-its-removal)) — it stands until the owner objects.
 
 **Context.** `ItemsEvent.Cascade` removes permanently through the item store's `RemoveIn`, while its own comment says a cascade follows
 the reason. Every format therefore cascades only on a permanent removal, and keeps what a trashed file takes along served: Helm's
@@ -8331,7 +8296,7 @@ trash: the companions stay served.
 ([Q-STOR-761](spec/storage.md#q-stor-761--a-copys-shadowing-check-is-the-publishs-run-once-per-name-before-the-transaction),
 [Q-STOR-762](spec/storage.md#q-stor-762--a-copys-target-writer-decides-claims-and-ownership-for-the-copys-caller),
 [Q-STOR-763](spec/storage.md#q-stor-763--a-refused-unit-takes-what-its-hooks-registered-for-the-commit-with-its-savepoint)) — it stands
-until the owner objects. Built (package M8-2 of [m8-plan.md](projektplan/plans/m8-plan.md)).
+until the owner objects.
 
 **Context.** ADR-480 has the target's `OnItemsCopied` decide a unit as the format's publish decides. A publish's shadowing check, its
 claim and its package ownership all read the protocol request [V, [formathost/writer.go](../internal/formathost/writer.go)]; a copy has
@@ -8394,8 +8359,7 @@ protocol.
 ([Q-STOR-764](spec/storage.md#q-stor-764--a-copy-takes-the-signatures-of-its-items-along),
 [Q-STOR-765](spec/storage.md#q-stor-765--a-copy-is-judged-by-the-targets-gates-as-a-publish-there-is),
 [Q-OCI-336](spec/formats/oci.md#q-oci-336--a-closure-item-the-source-cannot-give-refuses-the-version-item-by-item),
-[Q-NPM-101](spec/formats/npm.md#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)) — it stands until the owner objects. Built
-(package M8-4 of [m8-plan.md](projektplan/plans/m8-plan.md)).
+[Q-NPM-101](spec/formats/npm.md#q-npm-101--a-copy-moves-latest-by-the-targets-latest-guard)) — it stands until the owner objects.
 
 **Context.** ADR-480 and ADR-487 have the target's format decide a copy as its publish decides. Three things a publish has were missing: the
 target's settings (npm tagged every copy with the guard on), the platform's gates of a commit (the vulnerability evaluation, the malware
@@ -8552,7 +8516,7 @@ who yanked: a migration for what the repository's class says.
 **Status:** Decided by the development agent on 2026-12-14 while building M8-9
 ([Q-DEB-158](spec/formats/debian.md#q-deb-158--a-copied-package-file-keeps-its-coordinates-and-the-target-creates-the-suites-and-components-it-lacks))
 and M8-10 ([Q-ANS-157](spec/formats/ansible.md#q-ans-157--a-copy-takes-the-generated-documentation-along-and-the-target-generates-what-the-source-did-not))
-— it stands until the owner objects. Built (packages M8-9 and M8-10 of [m8-plan.md](projektplan/plans/m8-plan.md)): Debian's and Ansible's
+— it stands until the owner objects. It gives Debian's and Ansible's
 copiers.
 
 **Context.** ADR-480 has the target's format write a copied version's rows from the source's rows, so no byte is read. A format's publish
@@ -8715,7 +8679,7 @@ and repair Quader, without depending on the state being repaired.
 binding. Its password never enters PostgreSQL: it comes from a mounted Kubernetes Secret, preferably
 as an Argon2id hash (at least m=65536 KiB, t=3, p=4). A plaintext password must have at least 20
 characters and must not be on an embedded list of common passwords, or the replica refuses to start.
-A changed password file ends all local administrator sessions; since 2026-10-28 the first replica that
+A changed password file ends all local administrator sessions; the first replica that
 notices the change does that in one PostgreSQL transaction
 ([ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-local-administrator-lockout-and-rotation-stay-in-postgresql)). The account can be disabled.
 
@@ -8737,7 +8701,7 @@ everywhere quickly.
 
 **Decision.** PostgreSQL stores the SHA-256 of the full token; with 256 bits of entropy a salt or
 slow hash adds nothing. Validation checks syntax and checksum first (no database access on failure),
-then a per-replica cache of positive results, then the database. Revised on 2026-10-28: the cache
+then a per-replica cache of positive results, then the database. The cache
 is invalidated through the `auth` change area of the change log on every revocation, rotation,
 principal change and membership change, with Valkey as the fast path ([ADR-031](#adr-031--caches-validate-themselves-notifications-only-evict-early)), and it answers
 only while the replica's last change-log poll is younger than `auth.revocation_bound` ([ADR-114](#adr-114--authentication-caches-answer-only-while-the-change-log-is-fresh)).
@@ -8874,9 +8838,9 @@ Valkey: session lifetime would depend on Valkey.
 
 **Status:** Decided by the development agent — it stands until the owner objects
 
-**Context.** Until 2026-10-28, [R-AUTH-023](spec/identity-and-authentication.md#r-auth-023--token-storage-validation-and-caching) promised to reject a revoked token within 2 s while
-`LISTEN/NOTIFY` delivered and within the cache TTL (15 s) otherwise. Since the change log
-([ADR-031](#adr-031--caches-validate-themselves-notifications-only-evict-early)), Valkey's state no longer affects the bound. What remains is a replica that cannot
+**Context.** [R-AUTH-023](spec/identity-and-authentication.md#r-auth-023--token-storage-validation-and-caching) promised to reject a revoked token within 2 s while
+`LISTEN/NOTIFY` delivered and within the cache TTL (15 s) otherwise. With the change log
+([ADR-031](#adr-031--caches-validate-themselves-notifications-only-evict-early)), Valkey's state does not affect the bound. What remains is a replica that cannot
 poll, because PostgreSQL is unreachable from it or its poll has stalled; readiness removes such a
 replica only after `cluster.epoch_max_staleness`, which is at least the PostgreSQL readiness window
 of about 15 s.
@@ -8930,13 +8894,9 @@ by side, and a drain can remove any replica at any time.
 **Consequences.** One budget and one answer on every replica, and legitimate traffic, which hits
 the caches, pays no Valkey round trip. A failover that loses markers costs colleagues behind a
 throttled address some `429`s, and only while an attack throttles it. The lockout survives any loss
-of Valkey's data, and the end of old local administrator sessions no longer depends on the noticing replica
-surviving. Local administrator login is unavailable for 2 minutes after a rotation. A kubelet slower than
-the hold, or a rollout that replaces every pod before any of them notices, escaped the hold (H-52);
-[Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)
-closes that with a ledger of keyed password fingerprints that every replica, a starting one included, records.
-Since 2026-12-03 the hold is removed: with the ledger, a replica that holds the old file refuses on its own, so the 2 minutes
-protected nothing.
+of Valkey's data, and the end of old local administrator sessions does not depend on the noticing replica
+surviving. A replica that holds the old password file refuses on its own, by a ledger of keyed password fingerprints that every
+replica, a starting one included, records ([Q-AUTH-610](spec/identity-and-authentication.md#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)).
 
 **Alternatives considered.** Per-replica counters, the earlier rule: a budget that multiplies and a
 fresh throttle per replica. Cluster counters with the local cache as the only exemption: the
@@ -9731,22 +9691,16 @@ live again and its tombstone is gone. Unpublish is how a version that leaked a s
 malicious code is withdrawn, and with a daily backup the window is up to a day. The trash can is
 P1, so in the MVP every deletion is permanent.
 
-**Revised on 2026-12-22** ([Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)): the version's files go to the trash
-can by the platform's journal, a number the backup never held stays taken, and the trash can is the way back; the command
-`quader admin npm reinstate` is gone. What follows is the decision before.
-
-**Decision.** `npm.unpublish` is journaled in the revocation journal ([ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-ordering-not-by-coordination)). Replay withholds a
-restored version that is live with the journaled integrity: it tombstones the version and deletes
-nothing, so no route serves it, `/files` included. An administrator confirms a withdrawal by
-deleting the items or reverses it with `quader admin npm reinstate` ([Q-NPM-12](spec/formats/npm.md#q-npm-12--unpublishes-made-after-a-restored-backups-snapshot), option (c)).
-A version the restored database does not hold is left alone.
+**Decision.** `npm.unpublish` is journaled in the revocation journal ([ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-ordering-not-by-coordination)), and the
+version's files go to the trash can by the platform's journal ([Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags)). A number the
+backup never held stays taken, and the trash can is the way back. A version the restored database does not hold is left alone.
 
 **Consequences.** A withdrawn version stops installing at once after the replay, on both restore
-paths, without a manual step. A mistaken entry costs availability until an administrator
-reinstates the version, never data. A withheld version occupies storage until it is deleted, and
-its bytes stay readable to object-store principals meanwhile. Dist-tag moves and
-deprecations are repeated since 2026-12-27 ([Q-NPM-14280](spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act)); versions published after the snapshot stay lost, which the npm page records as
-[H-51](spec/formats/npm.md#h-51--a-restore-loses-the-npm-versions-newer-than-the-backup-and-the-acts-its-journal-does-not-hold). NuGet's files follow the same rule since 2026-12-22 ([ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones)); it also reserves lost
+paths, without a manual step. A mistaken entry costs availability until the version is restored
+from the trash can, never data. The files occupy storage until the trash can lets them go, and
+their bytes stay readable to object-store principals meanwhile. Dist-tag moves and
+deprecations are repeated ([Q-NPM-14280](spec/formats/npm.md#q-npm-14280--a-restore-repeats-npms-dist-tags-and-deprecations-act-by-act)); versions published after the snapshot stay lost, which the npm page records as
+[H-51](spec/formats/npm.md#h-51--a-restore-loses-the-npm-versions-newer-than-the-backup-and-the-acts-its-journal-does-not-hold). NuGet's files follow the same rule ([ADR-122](#adr-122--a-restore-replays-nuget-publishes-and-deletes-into-tombstones)); it also reserves lost
 numbers.
 
 **Alternatives considered.** Documenting a manual replay: a step easy to miss after a disaster.
@@ -9788,8 +9742,7 @@ versions.
 
 ### ADR-488 · npm's search columns are written with every write of a package's latest
 
-**Status:** Decided by the development agent on 2026-12-13 of
-[formats-completion-plan.md](projektplan/plans/formats-completion-plan.md) — it stands until the owner objects.
+**Status:** Decided by the development agent on 2026-12-13 — it stands until the owner objects.
 
 **Context.** R-NPM-037 asks that a package be found as soon as its publish returns, by the name, description and keywords of its
 `latest`, in local repositories and in a remote's stored documents. `latest` moves with a publish, a dist-tag write, an unpublish, a
@@ -10004,7 +9957,7 @@ conditional request answers 200. No ETag: every revalidation transfers the whole
 
 ### ADR-122 · A restore replays NuGet publishes and deletes into tombstones
 
-**Status:** Decided by the development agent — it stands until the owner objects. Amended on 2026-12-22: the files of a deleted version
+**Status:** Decided by the development agent — it stands until the owner objects. The files of a deleted version
 follow the platform's journal ([Q-NUGET-259](spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file))
 
 **Context.** A restore returns an installation to its backup's snapshot. Versions pushed after the
@@ -10020,7 +9973,7 @@ journal ([ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-orde
   published and deleted after the snapshot stays refused;
 - neither event changes the number of a version the restored database holds, live or in the trash can: its files go into the trash can and
   come back by the platform's entries ([Q-STOR-792](spec/storage.md#q-stor-792--the-platform-journals-every-formats-removal-and-restore-and-its-replay-goes-through-the-trash-can)),
-  in their order, and the storage hooks set and clear its tombstone. Until 2026-12-22 such a version was served again and reported `revived`.
+  in their order, and the storage hooks set and clear its tombstone.
 
 No reservation is made when the replay does not run (journal skipped or disabled, entries not yet
 shipped).
@@ -10028,7 +9981,7 @@ shipped).
 **Consequences.** One ID and version keep one content across a restore. A pipeline that rebuilds
 byte-identically restores its version, and any other build has to take a new number
 (`nuget_version_reserved`). A forged entry can reserve a number for good, which costs availability
-only; since 2026-12-23 forging one takes the key ring ([Q-HA-588](spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). A deleted version is served again only where the journal misses its
+only; forging one takes the key ring ([Q-HA-588](spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). A deleted version is served again only where the journal misses its
 entry ([H-50](spec/formats/nuget.md#h-50--a-restore-revives-nuget-versions-deleted-after-the-backups-snapshot-and-can-free-lost-version-numbers)). npm reserves no lost numbers
 ([ADR-118](#adr-118--a-restore-withholds-npm-versions-unpublished-after-the-snapshot)).
 
@@ -10318,11 +10271,8 @@ decided: [Q-BAK-9](spec/backup-and-restore.md#q-bak-9--backup-cronjob-off-by-def
 **Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** The scheduler's slots, background data migrations and similar work must not run twice
-at once, and a replica that lost its lease must not keep writing. Revisited on 2026-10-28 after the
-owner's constraints: every replica used to keep a coordination session for `LISTEN` and named
-leases, the fetch lock of cache fills was advisory-lock category 2, garbage collection, the orphan
-sweep and retention runs were listed as lease holders, and transaction-mode poolers were not
-supported. Each of these changed.
+at once, and a replica that lost its lease must not keep writing. The design follows the
+owner's constraints of 2026-10-28.
 
 **Decision.** Singleton work takes a session-level advisory lock on a connection from a dedicated
 lease pool, which exists only on `worker` replicas ([ADR-104](#adr-104--subsystems-per-role-web-serves-worker-owns-background-work-and-leases)). Every state change the singleton
@@ -10367,8 +10317,8 @@ lock, and fencing on a Valkey lock does not protect PostgreSQL writes ([Q-HA-6](
 **Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** PostgreSQL and the bucket are backed up by different mechanisms. A point-in-time restore
-of the database must never reference a blob whose object is gone. Revisited on 2026-10-28: Quader's
-own backup ([ADR-097](#adr-097--consistent-backups-to-s3-restored-into-an-empty-installation-inv-19)) became a second restore path at MVP, and a restore from a scheduled backup
+of the database must never reference a blob whose object is gone. Quader's
+own backup ([ADR-097](#adr-097--consistent-backups-to-s3-restored-into-an-empty-installation-inv-19)) is a second restore path, and a restore from a scheduled backup
 undoes up to one backup interval of changes instead of the minutes a point-in-time restore loses.
 
 **Decision.** For the platform layer, three orderings guarantee it: an object is written before any
@@ -10433,7 +10383,7 @@ missing (base URL, database, bucket, key Secret), when HA is enforced with fewer
 per role or without a disruption budget, when the `worker` Deployment has no replicas, when the
 maximum upload exceeds the spool budget, or when the termination grace period is shorter than the
 drain delay plus 15 s. Every secret comes from an existing Kubernetes Secret named in the values.
-Since 2026-10-28 it also refuses: a missing backup target while backups are enabled
+It also refuses: a missing backup target while backups are enabled
 ([Q-HA-17](spec/ha-and-helm.md#q-ha-17--the-backup-cronjob-is-off-by-default)); fewer than three Sentinel addresses under `highAvailability.enforce` ([Q-HA-14](spec/ha-and-helm.md#q-ha-14--valkey-topologies-quader-supports));
 a control endpoint equal to the request endpoint behind a transaction-mode pooler ([Q-HA-20](spec/ha-and-helm.md#q-ha-20--control-connection-behind-a-transaction-mode-pooler));
 replica counts above zero while a restore is enabled ([Q-HA-18](spec/ha-and-helm.md#q-ha-18--how-a-restore-runs-in-the-chart)); and any access mode other than
@@ -10514,7 +10464,7 @@ carry, and the drain test runs with the defaults. A `worker` drain delays queued
 and fails no request. The capacity of one replica is unknown until the reference load test
 publishes it; until then the rule is a documented calculation, not a validation.
 
-**Changed on 2026-11-04.** With the cut into roles ([ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools); specified for phase 6a), the rule applies to `api`, `packages`,
+**Changed on 2026-11-04.** With the cut into roles ([ADR-155](#adr-155--three-roles-api-packages-and-worker-variants-are-pools)), the rule applies to `api`, `packages`,
 `worker` and every pool, and the defaults become two `api`, three `packages` and two `worker` replicas
 ([Q-HA-75](spec/ha-and-helm.md#q-ha-75--default-replica-counts-resources-and-drain-capacity-per-role)): `packages` carries the
 package load that the three `web` replicas carried, `api` a UI and management peak of one replica plus one for the drain. The
@@ -10851,7 +10801,7 @@ Components ([Q-UI-1](spec/api-and-ui.md#q-ui-1--component-library), option (a)):
 - **Icons** come from a self-hosted font used through ligatures. SVG icon registration through
   `MatIconRegistry` is excluded: it takes URLs only from a `bypassSecurityTrust*` value and inserts
   markup through the CDK's Trusted Types policy `angular#components`, which the CSP's
-  `trusted-types` list does not name. Since 2026-11-11 the icon of a package format is its owner's logo where the owner's
+  `trusted-types` list does not name. The icon of a package format is its owner's logo where the owner's
   terms allow it, an `<img>` of the owner's file from the UI's own origin, which needs no registration
   ([Q-UI-225](spec/api-and-ui.md#q-ui-225--a-format-shows-its-owners-logo-where-the-owners-terms-allow-it-else-the-neutral-glyph),
   [Q-UI-226](spec/api-and-ui.md#q-ui-226--a-logo-is-an-image-of-the-owners-file-and-the-dark-scheme-shows-the-owners-light-variant-or-a-plate)).
@@ -11245,7 +11195,7 @@ published from a hijacked account shortly before the Monday run could be merged 
 | (c) No waiting time, the gap written down | No delay | A hijacked version is released before anybody can report it |
 
 **Choice:** (a), for the automerging rules of the managers `gomod` and `github-actions`, the Go version and every pin of
-`tools/versions.env` with its copies, since 2026-12-26 without Syft's (below). The automerge itself is unchanged. A pin without a readable release
+`tools/versions.env` with its copies, without Syft's (below). The automerge itself is unchanged. A pin without a readable release
 date does not wait, the release image's base among them; a module, an action or a Go version without one is held. What waits and what does not: [releasing.md](developer/releasing.md#the-waiting-time-of-renovates-updates);
 what stays open: [H-4881](security/data-and-secret-flow.md#h-4881--a-bad-version-that-nobody-reports-within-seven-days-still-merges).
 
@@ -11287,8 +11237,7 @@ credentials and H-325); [security/README.md](security/README.md#gaps).
 
 **Status:** Accepted (owner constraint, 2026-10-31)
 
-**Context.** Until 2026-10-31 the plan had scanning only as a later item (a scanning engine in block F of
-[FULL.md](projektplan/FULL.md)) and curation as P1 (M12). The owner decided on 2026-10-31 that Quader needs its own scan and a
+**Context.** The owner decided on 2026-10-31 that Quader needs its own scan and a
 vulnerability dashboard, and that both are part of the beta.
 
 **Decision.** Quader scans the packages it stores itself, keeps the results with a triage workflow, and shows them in a
@@ -11299,9 +11248,7 @@ vulnerability report in the API and the UI, in the beta. How it scans is the dev
 **Consequences.** A beta phase and a milestone are added before the HA phase, so that the HA phase hardens the scanner too
 (the beta plan phase 6, roadmap M4b, [Q-ROAD-8](coverage/roadmap.md#q-road-8--where-vulnerability-scanning-goes-in-the-beta)).
 The catalog entries the beta builds are raised to MVP on [security-scanning-and-curation.md](features/security-scanning-and-curation.md).
-With one phase more, the beta release is the release that closes phase 8 instead of phase 7; no version number is expected
-for it ([ADR-124](#adr-124--releases-stay-on-major-version-0); until 2026-10-31 this said the eighth minor release rather than
-the seventh).
+No version number is expected for the beta release ([ADR-124](#adr-124--releases-stay-on-major-version-0)).
 
 **Alternatives considered.** None; set by the owner.
 
@@ -11386,8 +11333,7 @@ vulnerable version is served until a triager blocks it. A dismissal and a block 
 ([H-312](spec/vulnerability-scanning.md#h-312--a-dismissal-lifts-a-block-for-every-consumer-of-the-repository)); the audit
 event of each carries `block: "set"` or `"lifted"`. A policy-based threshold may come with upstream curation (M12).
 
-**Alternatives considered.** Report only; blocking critical findings by default; a severity threshold per repository (the
-design until 2026-10-31); waiting for a scan; a full policy engine; a triage block as a flag or as a list of versions instead
+**Alternatives considered.** Report only; blocking critical findings by default; a severity threshold per repository; waiting for a scan; a full policy engine; a triage block as a flag or as a list of versions instead
 of a status. Decided in [Q-VULN-4](spec/vulnerability-scanning.md#q-vuln-4--what-blocks-a-download-in-the-beta),
 [Q-VULN-5](spec/vulnerability-scanning.md#q-vuln-5--versions-without-advisory-data),
 [Q-VULN-8](spec/vulnerability-scanning.md#q-vuln-8--who-may-triage-findings),
@@ -11423,9 +11369,7 @@ signal. Vendored public packages under claimed names and internal mirrors of the
 
 **Status:** Decided by the development agent on 2026-12-11 — it stands until the owner objects
 ([Q-OCI-300](spec/formats/oci.md#q-oci-300--a-model-is-known-by-its-config-or-its-artifacttype-and-the-empty-config-makes-no-image),
-[Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan)); the kind
-and the rule of no image built on 2026-12-12 (package OM-1 of FULL.md block L4), a model's
-facts and the paths of its files the same day (OM-2).
+[Q-VULN-366](spec/vulnerability-scanning.md#q-vuln-366--a-model-and-an-artifact-of-the-empty-config-are-no-image-to-scan)).
 
 **Context.** The OCI format stores Docker Model Runner's models, CNCF ModelPack (under its two spellings), KitOps ModelKits and ORAS
 artifacts as it stores any artifact. Its test for an image counts a layer of the `application/vnd.docker.` family as a runtime's, so a
@@ -11433,7 +11377,7 @@ Docker model (`application/vnd.docker.ai.gguf.v3`) and an ORAS file (`applicatio
 pulled by the image scanner and fail there; the screens name every model "Other artifact".
 
 **Decision.** A manifest whose config is one of the five model configs, or whose `artifactType` is one of the three model manifest types,
-is a model: the kind `model` with its packaging (`docker`, `modelpack`, `kitops`), never an image; since 2026-12-23 only while it holds
+is a model: the kind `model` with its packaging (`docker`, `modelpack`, `kitops`), never an image, while it holds
 nothing a runtime runs ([Q-OCI-364](spec/formats/oci.md#q-oci-364--a-manifest-that-calls-itself-a-model-is-an-image-while-it-holds-what-a-runtime-runs)): an
 `artifactType` over an image's config, or a model's config over a root filesystem's layer, is an image and is scanned. A manifest whose config is the empty
 descriptor is no image either. A model's config is read for its facts as an image's is; its files are named by the path its layers name.
@@ -11578,7 +11522,7 @@ in `RemoteBase`, and the plan, withheld-term and read-scope questions and the ar
 the resolver (Q-ARCH-270 to Q-ARCH-272); the artifact prefix as a method of the virtual adapter, which npm implements
 since the same commit; the stored versions as a method of the view adapter (Q-ARCH-253), which kit check 11 runs for both;
 and the typed request facts of [ADR-138](#adr-138--what-the-core-knows-of-a-request-reaches-a-format-as-a-typed-value-never-as-an-untyped-slot-or-a-request-copy).
-The freeze review (WP3.5, 2026-11-02) found no npm or NuGet concept left in a shared type, method or field name: what
+The freeze review (2026-11-02) found no npm or NuGet concept left in a shared type, method or field name: what
 remains are labelled examples in comments. It corrected the comments that still described the contract before the freeze,
 and it found that the tests could not hold the rule "every change is an ADR": only the types the spec blocks declare
 were compared member by member, and the kit let routes and hooks pass checks it never ran.
@@ -11624,7 +11568,7 @@ the evolution rule in [Q-ARCH-256](spec/architecture.md#q-arch-256--the-dormant-
 surface file gives way to a compatibility checker against the release, and the version becomes an external promise.
 
 **Spec:** [spec/architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-009, R-ARCH-010, R-ARCH-025;
-[coverage/roadmap.md](coverage/roadmap.md#m3--nuget) E3.3 and WP3.5.
+[coverage/roadmap.md](coverage/roadmap.md#m3--nuget) E3.3.
 
 ### ADR-149 · The format contract gains `SetupData.Bastion` under version 1
 
@@ -11659,7 +11603,7 @@ takes the audited repository and `PageKey` takes the context, the format and the
 signature, so `ContractVersion` is 17. **Revised again by the owner's answer of 2026-12-02**
 ([Q-OCI-278](spec/formats/oci.md#q-oci-278--the-blobs-of-a-withheld-image-are-withheld-with-it), option (a)): the blobs of a withheld
 image are withheld with it, and a blob's serve facts are named only for an image name the replica knows to carry a mark, so
-`ServeFactsKeyer.ServeFactsKey` takes the data ports; a changed signature, so `ContractVersion` is 18. Since 2026-12-22 the blobs go to the trash can with the image and the parameter is gone (version 33, [ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file)). The text below is the record of
+`ServeFactsKeyer.ServeFactsKey` takes the data ports; a changed signature, so `ContractVersion` is 18. The blobs go to the trash can with the image ([ADR-917](#adr-917--a-format-may-ask-the-platform-to-journal-each-stored-file)). The text below is the record of
 the first decision.
 
 **Context.** Vulnerability scanning (M4b, [ADR-131](#adr-131--own-vulnerability-scanning-with-a-dashboard-in-the-beta)) matches
@@ -11702,7 +11646,7 @@ Q-ARCH-193, and the audit's data is the core's).
 
 **Revisit condition:** more optional interfaces accumulate (Q-VULN-15's condition), which would justify a contract version.
 
-**Amendment (phase 6 fix wave, [Q-VULN-73](spec/vulnerability-scanning.md#q-vuln-73--the-frozen-contract-records-the-leaves-it-speaks-in-enabled-is-a-port-field-the-matcher-is-called-not-passed)).**
+**What the contract records ([Q-VULN-73](spec/vulnerability-scanning.md#q-vuln-73--the-frozen-contract-records-the-leaves-it-speaks-in-enabled-is-a-port-field-the-matcher-is-called-not-passed)).**
 `VulnerabilityData` also carries `CountAudit`, `Enabled`, `LocalByDefault`, `PageKey` and `Page` (the audits of R-VULN-017 and
 R-VULN-018: the metric, the two switches and the cache of the NuGet page), all additions in the sense of R-ARCH-025.
 `Enabled` is set explicitly by the composition root (`formathost.VulnPorts.Enabled`), not derived from the wired ports.
@@ -11868,7 +11812,7 @@ lifted in part by the owner on 2026-11-22: a link and the data key per released 
 "The role `bastion` of the Quader image" is changed by the owner's #99 of 2026-12-06 ("a Bastion binary without the main installation's
 code"): the Bastion is the binary `quader-bastion` of its own, which links none of the main installation's subsystems
 ([Q-BAS-22](spec/bastion.md#q-bas-22--the-bastion-is-a-binary-of-its-own-that-links-none-of-the-main-installations-subsystems)), in an
-image of its own, `guidedtraffic/quader-bastion`, released with the product's (W99-B, 2026-12-07).
+image of its own, `guidedtraffic/quader-bastion`, released with the product's (2026-12-07).
 
 **Context.** On 2026-10-31 the owner asked for a second, smaller deployment that serves a main installation's packages close to
 its consumers, read-only, asking the main installation about credentials instead of holding a copy of them; it was planned as
@@ -12055,11 +11999,10 @@ to be one a CI token must not call.
 **Status:** Decided by the owner on 2026-11-02 — option (b) of [Q-ARCH-283](spec/architecture.md#q-arch-283--is-a-migration-on-main-immutable-and-what-does-the-check-hold-to)
 
 **Partly superseded until the first stable release** by [Q-ARCH-340](spec/architecture.md#q-arch-340--no-backward-compatibility-until-the-first-stable-release) (owner, 2026-11-06): the immutability
-check of the `compat` job is switched off. The rule itself holds again since 2026-12-03, when an edited migration stopped the owner's
-installation from upgrading; a unit test compares every file with a list of checksums that is only appended to (R-ARCH-026).
+check of the `compat` job is switched off. The rule itself holds: a unit test compares every file with a list of checksums that is only appended to (R-ARCH-026).
 
 **Context.** On 2026-11-02 the migration `00019_projects.sql`, committed on `main` in `007c3dfc`, was rewritten in `f5273866` into
-expand steps. The owner's dev cluster had applied the first version, and every rollout then failed with a checksum mismatch; the
+expand steps. A cluster had applied the first version, and every rollout then failed with a checksum mismatch; the
 database was reset. The compatibility check compared the migrations only with the latest `v0.*` tag, and the tags `v0.11.0` to `v0.12.0`
 point at commits of `main` made after the rewrite, so the check could not see it. The installation is pre-alpha, so a reset before the beta is an
 accepted cost; reliability of installed data becomes priority 1 once the beta plan is complete.
@@ -12140,8 +12083,8 @@ the methods speak are the leaf `internal/mirror/discover`: the methods and passe
 and page, the plan and its items, the `Upstream` the engine lends a format (its `Get` and `Document` go through the
 repository's client and the remote engine with the background priority) and the `RateLimited` error that a format returns
 unchanged. The architecture test's allow-list for formats gains exactly that leaf; the surface file records its types and
-constants. `ContractVersion` stays 1: no registered format has to implement the interface. npm and NuGet implement it in the
-work packages of phase 6b (Q-ARCH-288); no remote adapter implements the lister until the engine exists, so `mode: mirror` is refused with `not_applicable` (R-REPO-050).
+constants. `ContractVersion` stays 1: no registered format has to implement the interface. A remote adapter
+without the lister has `mode: mirror` refused with `not_applicable` (R-REPO-050).
 
 **Consequences.** A later format joins the mirror mode by implementing four methods; no change of the core. The engine takes a
 format's lister by its type, without importing the contract (Q-ARCH-284).
@@ -12159,7 +12102,7 @@ format's lister by its type, without importing the contract (Q-ARCH-284).
 
 **Status:** Decided by the development agent — it stands until the owner objects.
 
-**Context.** The backup lane (phase 7: create, retention and sweep, restore, the revocation journal, the npm and NuGet parts, the
+**Context.** The backup lane (create, retention and sweep, restore, the revocation journal, the npm and NuGet parts, the
 API and the chart) is built by several work packages in parallel. Without shared contracts they would edit the same files: the
 on-target format is read by the create pipeline, the sweep, verify and restore; the run record by every operation, the API and the
 collector; the restore's derived state belongs to the pages that own it.
@@ -12208,7 +12151,7 @@ The reader lists the UTC days of the window and reports an object it cannot read
 **Consequences.** The identity, authorization, CI, exposure, npm and NuGet parts are added by separate owners without a shared
 switch; an event type without a handler is reported `skipped`.
 
-**Amended on 2026-12-23.** The owner decided on 2026-12-22 that every journal object is authenticated with a key derived from the key ring. The envelope is
+**The signed entry.** The owner decided on 2026-12-22 that every journal object is authenticated with a key derived from the key ring. The envelope is
 `{keyId, mac, signed}`: `signed` is the text of `{v, installation, id, at, event, entry}`, `mac` an HMAC-SHA-256 over it
 ([Q-HA-588](spec/ha-and-helm.md#q-ha-588--an-object-of-the-revocation-journal-is-the-signed-text-of-its-entry)). A restore applies signed entries alone, reports
 every other object, and stops before the first entry when the ring lacks a key
@@ -12267,7 +12210,7 @@ download); the evaluation reading `restored_at` itself on each miss (a query per
 
 **Status:** Decided by the development agent — it stands until the owner objects.
 
-**Context.** The OCI registry ([formats/oci.md](spec/formats/oci.md), T-16) needs things the frozen format contract (ADR-141,
+**Context.** The OCI registry ([formats/oci.md](spec/formats/oci.md)) needs things the frozen format contract (ADR-141,
 R-ARCH-025) does not say: a client address at the root of a host (`/v2/<project>/<key>/`, [Q-OCI-4](spec/formats/oci.md#q-oci-4--the-registry-root-is-mounted-through-the-format-contract-its-repository-less-routes-are-the-cores)),
 a token handshake with the upstream, a revalidation by `HEAD` and a manifest entered under its digest
 ([Q-OCI-13](spec/formats/oci.md#q-oci-13--remotes-the-handshakes-io-in-the-core-revalidation-by-head-a-namespace-prefix-in-the-url),
@@ -12337,7 +12280,7 @@ format); a field `Refusal.Base` (a new member for a fact the catalog holds); a b
 
 **Status:** Decided by the development agent — it stands until the owner objects.
 
-**Context.** R-STOR-011 (unbuilt until T-16 work package 1) keeps a blob that a client sends over several requests and replicas in PostgreSQL and
+**Context.** R-STOR-011 keeps a blob that a client sends over several requests and replicas in PostgreSQL and
 one S3 multipart upload, and finalizes it by a server-side copy to the content address under the commit protocol of R-STOR-005. The
 port of the format contract (`Host.Uploads`, ADR-161) is the host's; the claims, parts, tails and states are not a format's business, and the
 commit protocol takes a spooled body, which a blob that is in the bucket already is not.
@@ -12363,8 +12306,6 @@ commit protocol takes a spooled body, which a blob that is in the bucket already
 - The service has a fault hook (`Service.Fault`, named points of a request) in the form of the collector's: a returned error ends the request as if
   the process had been killed there, with no release of the claim and no clean-up, and a hook may block to hold a request at a point. It is a field
   of the object, not a build tag.
-
-The contract of `UploadSessions` and `UploadSession` is as work package 0 wrote it; nothing in `internal/formats` changed.
 
 **Consequences.** Every replica that takes uploads builds the service with its blob store (`a.uploads`, `wireBlob`); no Valkey is involved at any
 step (R-OCI-032). A format's handlers get the minimum chunk length from `UploadSession.PartSize`. The orphan sweep of R-STOR-026 has its
@@ -12431,7 +12372,7 @@ same key ring refuses the original's registry tokens; versions 1 and 2 are refus
 
 **Context.** A push of an OCI manifest ([formats/oci.md](spec/formats/oci.md) R-OCI-013) writes the manifest item, a tag item, the package
 and version rows, the manifest and reference rows of the format, and must refuse a manifest that names what the repository does not hold,
-without a gap in which a concurrent removal takes a named blob away. The data port of WP0 (ADR-161) had the rows of the format and no way
+without a gap in which a concurrent removal takes a named blob away. The data port (ADR-161) had the rows of the format and no way
 to ask which items exist, which a version points at which manifest, or what the screens list.
 
 **Decision.**
@@ -12592,10 +12533,9 @@ other than OCI needs a cascade that depends on the order of removal.
 
 **Status:** Decided by the development agent — it stands until the owner objects.
 
-**Context.** Finding F-82 (2026-11-08): the npm and NuGet handlers authorized a package without a path, and the decision
-point let a coordinate without a path pass a path set without an include list, so a grant or a token scope that excluded a
-package's paths read, listed and pushed that package through the protocol while `/files/` refused the same file; an
-include refused every package. The decision point also asks questions about a package as a whole of its own (a listing row,
+**Context.** The npm and NuGet handlers name a package, not a path. A coordinate without a path passes a path set without an include list
+and fails one with it, so a grant or a token scope that narrows by paths needs the package's path to be decided the same through the
+protocol and through `/files/`. The decision point also asks questions about a package as a whole of its own (a listing row,
 the ownership of a name, a check of the caller) and had no path to decide them on. The format contract is frozen at version
 2 (ADR-141, R-ARCH-025): every change of it is an ADR.
 
@@ -12762,9 +12702,9 @@ second matcher that tracks ServeMux).
 ### ADR-192 · Visibility levels replace the anonymous switch and the principal `authenticated`
 
 **Status:** Decided by the development agent — it stands until the owner objects. The levels private, internal and public, the
-per-repository wiki level and the user flag `external` set by an administrator are the owner's (task T-18, 2026-11-11).
+per-repository wiki level and the user flag `external` set by an administrator are the owner's (task of 2026-11-11).
 
-**Context.** Three mechanisms opened content before T-18: the runtime switch `anonymousAccess` under its YAML ceiling
+**Context.** Three mechanisms opened content: the runtime switch `anonymousAccess` under its YAML ceiling
 `auth.anonymous.allowed` together with policy entries for the principal `anonymous`; the built-in principal `authenticated` in
 policy entries (Q-AUTHZ-3); and the repository field `requireAuthentication`, which closed again what the first opened. The owner
 asked for GitLab's visibility levels as one mechanism, with a default per installation, a level per project and per repository, a
@@ -12779,12 +12719,10 @@ wiki level apart from the artifacts, and a user flag `external`.
   ([spec/authorization.md](spec/authorization.md) R-AUTHZ-033, Q-AUTHZ-263 to Q-AUTHZ-267).
 - A level is a source of `read` beside grants and roles: `public` for every request, `internal` for every internal subject,
   narrowed by the token scope; nothing but the endpoint's exposure narrows `public` (R-AUTHZ-030, R-AUTHZ-035, Q-AUTHZ-268,
-  Q-AUTHZ-269). Amended by the owner on 2026-11-20: an internal subject is every authenticated subject - users, service accounts'
-  technical tokens, CI tokens - except a user flagged external and that user's tokens, through every door, a Bastion included; the
-  rule built until then (a user through a session or a personal token, not flagged external, not through a Bastion) is gone.
-  Amended by the owner on 2026-11-29: a user is external if its own flag is set or it is a member of at least one group that
-  marks its members external, otherwise internal; the installation setting `newUsersExternal`, which the development agent had
-  added on its own, is gone (Q-AUTH-230). Amended by the owner on 2026-12-10: the token of a public CI issuer (gitlab.com,
+  Q-AUTHZ-269). By the owner's decision of 2026-11-20 an internal subject is every authenticated subject - users, service accounts'
+  technical tokens, CI tokens - except a user flagged external and that user's tokens, through every door, a Bastion included.
+  By that of 2026-11-29 a user is external if its own flag is set or it is a member of at least one group that
+  marks its members external, otherwise internal (Q-AUTH-230). By that of 2026-12-10 the token of a public CI issuer (gitlab.com,
   github.com) is not internal; it reads what is `public` and what its mappings grant, and a private CI's token stays internal
   (Q-AUTHZ-268, [spec/ci-federation.md](spec/ci-federation.md) Q-CI-112).
 - The wiki is the documentation Quader serves or shows apart from the files; one coordinate part decides it, asked through
@@ -12808,8 +12746,7 @@ level cannot hide documentation shipped inside an artifact (H-880 in [security/v
 
 **Alternatives considered.** Levels compiled into policy entries for `anonymous` and `authenticated` (two places that can disagree);
 levels beside the switch (the second mechanism the owner ruled out); live inheritance of the project's level (a raise of a project
-opens repositories nobody chose to open). Groups marked external were first refused here as "not the owner's flag"; that was
-wrong, and since 2026-11-29 they stand beside the flag (Q-AUTH-230).
+opens repositories nobody chose to open).
 
 **Revisit condition:** the owner wants per-principal anonymous exceptions, Owners who open their own projects, or public
 documentation of internal packages.
@@ -12820,7 +12757,7 @@ Q-AUTH-230, Q-AUTH-232, Q-AUTH-233; [spec/api-and-ui.md](spec/api-and-ui.md) R-A
 
 ### ADR-198 · The format catalog names a format's upstream presets, and the contract is at version 4
 
-**Status:** Decided by the development agent — it stands until the owner objects. The four OCI registries are the owner's (task T-21,
+**Status:** Decided by the development agent — it stands until the owner objects. The four OCI registries are the owner's (task of
 2026-11-12: "for Docker: Quay, ghcr, Docker Hub, GitLab").
 
 **Context.** A format declared one well-known upstream as three catalog facts: `DefaultUpstreamURL`, the `DefaultExtraHosts` a repository
@@ -12851,7 +12788,7 @@ repository at create, so a later correction of a preset does not reach existing 
 GitLab remote without its token host); keeping the three fields beside the presets (two shapes of one fact, before the first stable
 release); an additive field with the old three kept (no version rise, but a format could declare both and disagree).
 
-**Revisit condition:** the owner wants installation-specific presets (the open question of T-21), which would merge a settings list into
+**Revisit condition:** the owner wants installation-specific presets, which would merge a settings list into
 `upstreamPresets` at the API and leave the contract as it is.
 
 **Spec:** [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-003, R-REPO-024, R-REPO-052, R-REPO-062, Q-REPO-320 to
@@ -12863,7 +12800,7 @@ R-NUGET-001, [debian.md](spec/formats/debian.md) R-DEB-001, [ansible.md](spec/fo
 
 **Status:** Decided by the development agent — it stands until the owner objects.
 
-**Context.** Task T-18 gives a repository a wiki part whose visibility is set apart from its artifacts (R-AUTHZ-034). The documentation of an Ansible collection (T-19)
+**Context.** A repository has a wiki part whose visibility is set apart from its artifacts (R-AUTHZ-034). The documentation of an Ansible collection
 is wiki content, and so will be the documentation other formats grow. A route that answers the artifact `read` for such content would show it to a caller who may
 install but not read.
 
@@ -12875,7 +12812,7 @@ document that embeds a wiki field leaves the field out. The Ansible list is [R-A
 **Consequences.** Each format that adds documentation adds its list and a registry; the version document of a protocol stays an artifact document, so a client's
 install never depends on the wiki level. The registry proves the surfaces it lists, not that it lists all (H-894).
 
-**Alternatives considered.** The artifact `read` for documentation: leaks the wiki. A check at the dispatcher only: cannot gate a field inside a document. The format deciding levels: a second model beside T-18's.
+**Alternatives considered.** The artifact `read` for documentation: leaks the wiki. A check at the dispatcher only: cannot gate a field inside a document. The format deciding levels: a second model beside the visibility levels.
 
 **Revisit condition:** R-AUTHZ-034 changes what it asks of a format.
 
@@ -12926,7 +12863,7 @@ is an empty result and not an error value. The contract stays at its version and
 **Status:** Decided by the development agent — it stands until the owner objects.
 
 **Context.** R-OCI-035 asks for the specification's own conformance suite in all four categories, through a local and a virtual address, and for every protocol criterion of the format over HTTP. The suite
-is an external test binary that speaks to an address; the criteria need several replicas with a request pinned to each. Finding F-88 asked that a test name carry an ID only for a criterion it proves.
+is an external test binary that speaks to an address; the criteria need several replicas with a request pinned to each. A test name carries an ID only for a criterion it proves.
 
 **Decision.**
 
@@ -12958,7 +12895,7 @@ the e2e rows name them. The deletion path of a virtual repository is covered by 
 
 **Decision.** The client pods (`quader-e2e-oci-<i>`, one container `docker` with the pinned dind image and one `podman`) live in the namespace `quader-e2e-clients` with Pod Security `privileged` and nothing else in it. Their forwarder (the tool of the npm and NuGet client pods) makes `localhost:<edge port>` the registry host, as the setup snippets print it. For the kubelet row the harness puts a forwarder and the dev CA with a `hosts.toml` on the control-plane node, and `deploy/dev/kind.yaml` sets `config_path` of the node's containerd. The Docker Engine mirror row uses the further endpoint `ocimirror` of the dev profile (a bound host, anonymous requests, cache fill).
 
-**Consequences.** A cluster created before this change has to be created again (`config_path`). The pods are a privilege footprint of the dev and CI clusters ([H-750](security/oci-registry.md#h-750--the-oci-client-pods-of-the-e2e-tier-are-privileged-and-the-dev-ca-is-added-to-a-nodes-containerd)). Both clients are pinned by digest in `tools/versions.env` and compared by the tests with the versions they run.
+**Consequences.** The pods are a privilege footprint of the dev and CI clusters ([H-750](security/oci-registry.md#h-750--the-oci-client-pods-of-the-e2e-tier-are-privileged-and-the-dev-ca-is-added-to-a-nodes-containerd)). Both clients are pinned by digest in `tools/versions.env` and compared by the tests with the versions they run.
 
 **Alternatives considered.** The runner's Docker daemon (Q-OCI-21 (b): shared with kind, certificates in the host's `/etc/docker`); an image host the node resolves (Q-OCI-200 (b)); the bound host as a host of the default endpoint (Q-OCI-201 (b): the host check would answer `421` to the other suites).
 
@@ -12970,7 +12907,7 @@ the e2e rows name them. The deletion path of a virtual repository is covered by 
 
 **Status:** Decided by the development agent — it stands until the owner objects.
 
-**Context.** The OCI remote adapter can mirror (R-OCI-026, T-16 WP10). Its plan has to read the manifests an index names before it can name their blobs, an image is
+**Context.** The OCI remote adapter can mirror (R-OCI-026). Its plan has to read the manifests an index names before it can name their blobs, an image is
 many items per tag, and a tag costs a manifest request that Docker Hub counts against an allowance. `discover.Upstream.Artifact` was a stub (not_implemented),
 `SelectItems` counted items, and the plan could not know the bounds the engine would apply afterwards.
 
@@ -12996,7 +12933,7 @@ format for the blobs (a new type and a second call between engine and format); p
 
 **Status:** Decided by the development agent — it stands until the owner objects.
 
-**Context.** Finding F-86 (2026-11-08): the package view computes a version's `sizeBytes` as the sum of its linked file items. An OCI
+**Context.** A finding (2026-11-08): the package view computes a version's `sizeBytes` as the sum of its linked file items. An OCI
 tag links its lead item only, the manifest document, so the list of versions showed a few hundred bytes for an image of tens of MiB.
 The format knows the size (the rows of R-OCI-007); the core cannot. The format contract is frozen at version 2 (ADR-141, R-ARCH-025):
 every change is an ADR, and a new behaviour is an optional interface, never a new case of an existing method.
@@ -13094,15 +13031,14 @@ option (d)): path patterns name packages and folders, never a version. `VersionP
 `CallerVersions`, `VersionView`, `LiveVersions`, `HiddenFingerprint` and the fifth rule of kit check 13 are removed, and
 `catalog.Entry` carries `InPackage`, the test of a path pattern inside a package that `formats.CatalogEntry` derives from the
 format's `Classify` and `PackageDocumentPath`; a removal, so `ContractVersion` is 16. `Host.PathsAllowed` for the files of a
-write stays. **Amended on 2026-12-01** ([Q-AUTHZ-343](spec/authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path),
-the owner's option (c)): `catalog.Facts` gains `NoPackageDocument`, the reason a format with package names has no document per package
+write stays. By [Q-AUTHZ-343](spec/authorization.md#q-authz-343--a-path-pattern-that-restricts-is-refused-on-a-repository-whose-packages-have-no-path),
+the owner's option (c), `catalog.Facts` has `NoPackageDocument`, the reason a format with package names has no document per package
 (Debian, ClamAV), which the writers of grants read to refuse a path pattern that restricts on its repositories; kit check 10 reads it in
-place of the fixture's `NoDocument`, which goes. An addition, so `ContractVersion` stays 16. The text below is the record of the first
+place of a fixture's. An addition, so `ContractVersion` stays 16. The text below is the record of the first
 decision.
 
-**Context.** Finding F-83 (2026-11-08, the penetration test of the F-82 fix): a path pattern finer than a package's folder hid
-a version's file and left what the file holds in the package's documents, the search and the package screens, and a write was
-decided on one path while it wrote or removed several files (H-647, H-646, H-586). The decision point decided every question
+**Context.** A path pattern finer than a package's folder concerns a version's file, and with it what the package's documents, the search
+and the package screens show of it; a write may write or remove several files. The decision point decided every question
 about a package on the package document's path and had no path for a version's file; a format could not ask which versions a
 caller may read without a listing scope, and could decide many paths only one `Authorize` at a time, each recorded and audited.
 The format contract is frozen, at version 3 (ADR-141, ADR-178, R-ARCH-025): every change of it is an ADR.
@@ -13228,7 +13164,7 @@ transaction of the change. The repository service calls `repository.Hooks.OnUpda
 - `handlerFor` composes them: a request addressed to a remote repository goes to the remote handler, every other to the shared one, and a route with neither answers 501.
 - The routes of a flat repository are the remote class's alone and use `registerHandler`.
 
-**Consequences.** No file of another package changes when the remote class lands, and the route table stays frozen (T-17's plan, 2.5).
+**Consequences.** No file of another package changes when the remote class lands, and the route table stays frozen.
 
 **Alternatives considered.** One shared handler per route registered by two packages (a panic at start-up); a class switch inside the local handlers (edits another package's files).
 
@@ -13294,7 +13230,7 @@ when a second format needs it); a handshake in the probe (a request to a second 
 
 ### ADR-524 · A Bastion serves a bound host of every format, and passes a signed token request and a download grant to the main installation
 
-**Status:** Decided by the development agent on 2026-12-14 of the rest plan
+**Status:** Decided by the development agent on 2026-12-14
 ([Q-BAS-563](spec/bastion.md#q-bas-563--a-bastion-serves-a-bound-host-of-every-format-and-reads-a-signed-token-request-and-a-download-grant-as-credentials-it-passes-on),
 [Q-BAS-564](spec/bastion.md#q-bas-564--the-bastions-own-registry-challenge-names-the-scope-of-the-paths-name)). The Bastion interface goes
 to version 26.
@@ -13326,7 +13262,7 @@ the Bastion's own configuration (two sources of one fact); no scope in the chall
 **Spec:** [bastion.md](spec/bastion.md) R-BAS-003, R-BAS-050, R-BAS-051, R-BAS-057;
 [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-050; [endpoints.md](spec/endpoints.md) R-EP-022.
 
-**Extended on 2026-12-14 by package RS-22**
+**The anonymous catalog**
 ([Q-BAS-565](spec/bastion.md#q-bas-565--a-bastion-answers-the-anonymous-catalog-from-its-public-catalogue-and-an-empty-list-while-its-web-interface-is-off)).
 The anonymous `/v2/_catalog` is answered by the Bastion from its public catalogue and never forwarded: the format's public names paged as
 R-OCI-017 pages them, on a bound host those of the bound repository without the prefix. While the web interface is off the list is empty;
@@ -13335,7 +13271,7 @@ off (row 14 of R-BAS-099 would hold only part of the time) and `404` (a client r
 
 ### ADR-528 · A remote passes artifacts through only where its format and its gates allow, streaming through a hash and storing nothing
 
-**Status:** Decided by the development agent on 2026-12-14 of the rest plan
+**Status:** Decided by the development agent on 2026-12-14
 ([Q-REPO-595](spec/repositories-and-proxy.md#q-repo-595--pass-through-is-a-formats-choice-and-a-gate-that-needs-the-stored-copy-refuses-it),
 [Q-REPO-596](spec/repositories-and-proxy.md#q-repo-596--a-remote-that-passes-through-downloads-nothing-ahead),
 [Q-REPO-597](spec/repositories-and-proxy.md#q-repo-597--an-artifact-passed-through-streams-through-a-hash-and-answers-a-range-whole),
@@ -13486,7 +13422,7 @@ library, and it reads the whole directory with the language's evaluation of `.tf
 
 ### ADR-551 · The format contract gains the hook that drops the rows of a removed document
 
-**Status:** Decided by the development agent on 2026-12-14 of the rest plan. An addition: `ContractVersion`
+**Status:** Decided by the development agent on 2026-12-14. An addition: `ContractVersion`
 stays 24.
 
 **Context.** npm, Helm and Debian parse a metadata document at its fill into rows of their own tables. The task `remote-cache-cleanup`
@@ -13535,9 +13471,8 @@ checks with it, and is meant for `Volatile` routes. A discovery route outside th
 serves below a package family (R-BAS-013). A public discovery document with every service: names the module and provider paths of a
 repository the caller may not read.
 
-**Amended on 2026-12-24** ([Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)). The flag lets an anonymous caller through on a host bound to the repository alone, and `Register` refuses it on a
-route whose template is none of the format's `BoundPaths`. Below `/api/<id>/` the handler's answer told a repository of the format from
-every other name; there the caller hears the `401` of every route. `ContractVersion` stays 35.
+**Where it holds** ([Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)). The flag lets an anonymous caller through on a host bound to the repository alone, and `Register` refuses it on a
+route whose template is none of the format's `BoundPaths`. Below `/api/<id>/` the caller hears the `401` of every route. `ContractVersion` stays 35.
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-009, Q-ARCH-1276; [formats/terraform.md](spec/formats/terraform.md)
 R-TF-002, Q-TF-92; [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-036.
@@ -13660,19 +13595,17 @@ format that states none, on the fixture's change cases, and checks that the remo
 replay withhold and lift. A format that keeps its own journal names it, so the choice is read in the descriptor and in
 `internal/formats/testdata/contract.txt`.
 
-Since 2026-12-22 Ansible, npm and Debian state none: their files follow the platform's journal and their own events carry what it does not
+The files of Ansible, npm and Debian follow the platform's journal and their own events carry what it does not
 know, the version numbers, npm's dist-tags and Debian's suites
 ([Q-ANS-172](spec/formats/ansible.md#q-ans-172--the-archives-of-a-deletion-follow-the-platforms-journal-and-ansibles-events-mirror-the-numbers),
 [Q-NPM-134](spec/formats/npm.md#q-npm-134--npms-files-follow-the-platforms-journal-and-its-own-events-mirror-the-numbers-and-the-tags),
 [Q-DEB-302](spec/formats/debian.md#q-deb-302--debians-files-follow-the-platforms-journal-and-its-own-event-carries-only-where-a-file-is-listed)).
-OCI states none either and has no event of its own in the journal
+OCI has no event of its own in the journal
 ([Q-OCI-358](spec/formats/oci.md#q-oci-358--an-images-files-follow-the-platforms-journal-and-a-push-is-journaled-by-the-file-it-was-about)), and neither has Ollama
 ([Q-OLL-77](spec/formats/ollama.md#q-oll-77--a-models-files-follow-the-platforms-journal-and-a-push-is-journaled-by-its-tag)), and NuGet's two events
 carry the version numbers alone ([Q-NUGET-259](spec/formats/nuget.md#q-nuget-259--nugets-files-follow-the-platforms-journal-and-its-own-events-decide-only-numbers-without-a-file)).
-No format states one since 2026-12-22.
-
-**Ended on 2026-12-22** ([Q-ARCH-1546](spec/architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)): the field, its
-consumers and the kit's branches are gone, and check 9 replays the platform's entries for every format. `ContractVersion` is 35.
+The field is gone ([Q-ARCH-1546](spec/architecture.md#q-arch-1546--every-formats-removals-follow-the-platforms-journal-and-the-descriptor-states-nothing)): check 9 replays the
+platform's entries for every format. `ContractVersion` is 35.
 
 **Alternatives considered.** A boolean: it would not say why, and the reason is what a reviewer checks. Both journals for the six formats:
 two replays of one removal, a trash operation beside a tombstone. An optional interface on the format: a descriptor field is declarative
@@ -13821,8 +13754,7 @@ insensitive), so the database's `row_readable` and the Go filter decide the same
 (`HideOrigin`).
 
 **Consequences.** A reader's call on remotes costs two indexed reads more, and one read of stored versions per remote with an open entry. A version
-written between the item's commit and its examination row is covered by the entry's name. The vulnerability findings lists ask it since
-2026-12-15 (Q-VULN-374), the malware finds and the lists of the signatures since 2026-12-24
+written between the item's commit and its examination row is covered by the entry's name. The vulnerability findings lists (Q-VULN-374), the malware finds and the lists of the signatures ask it
 ([Q-MAL-178](spec/malware-scanning.md#q-mal-178--what-shows-a-stored-file-through-malwares-scope-withholds-what-an-examination-keeps)).
 
 **Alternatives considered.** A column on the package rows marking an examination's content: a write on every examination, allow and
@@ -13854,7 +13786,7 @@ them. A kind's facts are added as a branch with statements of their own, never a
 **Alternatives considered.** The query as a named prepared statement with `force_generic_plan` for the session, directly or through
 PgBouncer's `max_prepared_statements`: it saves the call's 20 µs and keeps starting and ending the whole plan, for a setting on every
 statement of the request pool. A `LANGUAGE sql` function the planner inlines: planned with the calling statement on every call. The
-function as it was.
+function unchanged.
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-027, Q-ARCH-1297; [ha-and-helm.md](spec/ha-and-helm.md) Q-HA-565.
 
@@ -13959,9 +13891,9 @@ changes; a Bastion's catalogues are rendered again once (revision `catalogue/6`)
 change and every stored row is rebuilt, and `array_to_tsvector` would lose positions and weights. `textfold.Words` cutting as the parser
 does: Go would copy part of PostgreSQL's parser, which a release may change unseen.
 
-*Amended on 2026-12-16 by the development agent* ([Q-NPM-124](spec/formats/npm.md#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix)):
+By [Q-NPM-124](spec/formats/npm.md#q-npm-124--only-the-last-part-of-a-word-the-parser-cuts-is-a-prefix)
 the question is `prefix_tsquery(…)` of that text, a database function (migration 00287) that reads each word with the same parser and
-marks only its last part as a prefix, so `1e5x` finds `1e5xylo` and no longer `1e55 xylophone`; `to_tsquery` is called nowhere else, and
+marks only its last part as a prefix, so `1e5x` finds `1e5xylo` and not `1e55 xylophone`; `to_tsquery` is called nowhere else, and
 the case-fold rule names it outside the function.
 
 **Spec:** [formats/npm.md](spec/formats/npm.md) R-NPM-037, Q-NPM-115, Q-NPM-124; [formats/nuget.md](spec/formats/nuget.md) R-NUGET-010,
@@ -13992,8 +13924,7 @@ protocol version 0 and 1 answers, submodules, symbolic links and SHA-256 reposit
 and its tree of modules for two commands. The `git` binary: a program of its own in every image, run on untrusted input, with hooks,
 configuration and submodules to turn off and a sandbox to keep.
 
-*Amended on 2026-12-27 by the development agent*
-([Q-TF-15400](spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit)): one module joins `go.mod`,
+By [Q-TF-15400](spec/formats/terraform.md#q-tf-15400--an-object-made-for-a-sha-1-collision-refuses-the-commit) one module joins `go.mod`,
 the hash of the object ids, `github.com/pjbgf/sha1cd`. It is a SHA-1 that detects a collision attack, which Go's library does not, and a
 commit with an object that shows one is refused.
 
@@ -14143,13 +14074,11 @@ costs a migration and a few KiB per chart, which pre-alpha weighs nothing agains
   its commit; a layer stored later is read by the job `oci-describe`, which the layer's commit (`QueueBlobReads`) or the manifest's commit
   queues; a push takes the text over from a manifest of the same name with the same layer.
 - Helm: `helm_versions.chart_files`. The upload's one walk reads README and values beside `Chart.yaml`, and so does a remote's fill, before
-  the last bytes reach its first client (since 2026-12-25,
-  [Q-HELM-901](spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take); a job read
-  the stored archive before).
+  the last bytes reach its first client 
+  ([Q-HELM-901](spec/formats/helm.md#q-helm-901--a-remotes-fill-reads-the-archive-and-a-copy-takes-only-one-an-upload-would-take)).
 - A copy carries the column; OCI's queues the read of a copy its source had not read; the trash keeps both rows, so a restore keeps the text.
 - A view reads the row and never opens the archive; the hold of the blob and the reader's decision are still asked on every view. A row
-  not read yet shows neither; the task `describe` queues the jobs for such rows, so a chart stored before this change is read by the
-  worker's first run, not by a reader.
+  not read yet shows neither; the task `describe` queues the jobs for such rows, so a chart is read by the worker, not by a reader.
 
 **Consequences.** No reader can make a replica inflate an archive; the cost is paid once per manifest push or fill, by the pusher's request
 or a worker. Each chart row holds at most 128 KiB of text and its JSON (a check bounds the column at 1 MiB). The registered cache
@@ -14714,10 +14643,10 @@ route.
 
 **Spec:** [architecture.md](spec/architecture.md) R-ARCH-009; [formats/cargo.md](spec/formats/cargo.md) R-CARGO-003, R-CARGO-019.
 
-**Amended on 2026-12-18**. The answer is about the repository the client addressed (`rq.Addressed()`: the virtual
+**Which repository.** The answer is about the repository the client addressed (`rq.Addressed()`: the virtual
 repository for a member's request), and it is `false` without asking the decision point where the request's endpoint refuses a request
 without a credential (`auth.anonymous: false`, R-EP-010): the decision point does not know that door, which the authentication stage
-holds, and a further endpoint, closed by default, told a client that no token was needed. Both live in `edge.AnonymousReadable`, which
+holds. Both live in `edge.AnonymousReadable`, which
 the client setup and the guide ask as well. Hugging Face's model info names a repository `private` by it
 ([formats/huggingface.md](spec/formats/huggingface.md) R-HF-020).
 
@@ -14740,7 +14669,7 @@ by. The sync imports every ecosystem of `Ecosystems` with the format's adapter; 
 repository in the one of its upstream, from the snapshot on the hot path and from the repository row in a job. A repository a format
 matches in none is outside the scanning (`format_not_scanned`); a change of the upstream that moves a repository to another ecosystem,
 or to none, rescans it and resolves its findings of the old one with `scanning_disabled`.
-*Amended on 2027-01-01* ([Q-RPM-85340](spec/formats/rpm.md#q-rpm-85340--a-setting-names-the-distribution-of-an-rpm-repository)):
+By [Q-RPM-85340](spec/formats/rpm.md#q-rpm-85340--a-setting-names-the-distribution-of-an-rpm-repository)
 `RepositoryEcosystem` and `EcosystemOf` also take the repository's stored document and say whether its settings name the ecosystem, which
 decides before the upstream.
 
@@ -14757,7 +14686,7 @@ implements it; no other format does. No migration: `vuln_finding` and `vuln_affe
 
 ### ADR-717 · The format contract gains the preset repositories a setup may name
 
-**Status:** Decided by the development agent on 2026-12-18, in the rework of package CONDA-13
+**Status:** Decided by the development agent on 2026-12-18
 ([Q-ARCH-1353](spec/architecture.md#q-arch-1353--a-formats-setup-can-learn-which-preset-repositories-of-the-project-upstream-are-on),
 [Q-CONDA-73](spec/formats/conda.md#q-conda-73--the-setup-names-a-preset-only-while-it-is-on-each-name-in-custom_channels)). An
 addition: `ContractVersion` stays where it stands.
@@ -14910,7 +14839,7 @@ click: trust on first use the administrator never saw (Q-RPM-95 (c)).
 
 ### ADR-724 · The format catalog says which formats' clients need an index of the whole repository
 
-**Status:** Decided by the development agent on 2026-12-18, in the rework of package NAME-INDEX
+**Status:** Decided by the development agent on 2026-12-18
 ([Q-AUTHZ-458](spec/authorization.md#q-authz-458--the-warning-of-a-package-pattern-that-leaves-a-client-without-its-index)). An
 addition: `ContractVersion` stays where it stands.
 
@@ -14944,8 +14873,7 @@ gigabytes allocated for a root of thousands of packages, and many clients ask it
 
 **Decision.** `formats.RenditionCache` gains `Load(ctx, key, render)`: a hit, else the result of the render in flight for the key, else
 a render whose result every concurrent `Load` of the key waits for and shares, also a document above the bound, which is then not
-stored; an error is shared and not stored, except one that is the rendering request's own (`errs.Own`, amended on 2026-12-29 by package
-SRF-READINGWAITER-1): it answers that request alone, and a caller that waited renders under its own context, as it does when its leader's
+stored; an error is shared and not stored, except one that is the rendering request's own (`errs.Own`): it answers that request alone, and a caller that waited renders under its own context, as it does when its leader's
 context ended; a panicking render fails its waiters and panics in its leader. `formathost`'s cache and its stand-in without a budget join per key; the kit's host renders without
 joining. The bound of one entry stays an eighth of `cache.rendition_bytes`. RPM's cut loads its `repomd.xml`, each generation's cut and
 each cut file through it, reads the remote members' cache state once per `virtual.mergedMetadataTtlSeconds` through it, and is served
@@ -15048,7 +14976,7 @@ R-CUR-029.
 
 ### ADR-745 · The setup contract writes a package's head and its leaf apart
 
-**Status:** Decided by the development agent on 2026-12-18 in planning sbt, built by package SBT-3
+**Status:** Decided by the development agent on 2026-12-18
 ([Q-ARCH-1380](spec/architecture.md#q-arch-1380--a-setup-template-can-write-a-packages-head-and-its-leaf-apart)). An addition:
 `ContractVersion` stays where it stands.
 
@@ -15364,7 +15292,7 @@ interface: every client would need each format's presets and settings.
 [Q-NUGET-251](spec/formats/nuget.md#q-nuget-251--a-nuget-lookup-reads-what-the-three-galleries-offer-to-copy-on-every-remote),
 [Q-NUGET-252](spec/formats/nuget.md#q-nuget-252--a-lookup-on-a-v2-upstream-reads-every-page-of-the-ids-feed) and
 [Q-NUGET-253](spec/formats/nuget.md#q-nuget-253--a-v2-upstream-is-searched-through-its-search-for-the-newest-version-of-each-package);
-amended the same day by
+with
 [Q-NUGET-254](spec/formats/nuget.md#q-nuget-254--a-chocolatey-packages-description-is-markdown-and-shows-as-its-readme) and
 [Q-NUGET-255](spec/formats/nuget.md#q-nuget-255--a-lookup-on-a-v2-upstream-reads-the-later-pages-the-remote-holds-from-its-store).
 An addition: `ContractVersion` stays where it stands.
@@ -15713,7 +15641,7 @@ engine's check and the commit recorded a checked gem as unchecked, and an unchec
   that SHA-256.
 
 **Consequences.** A hook reads what was checked from the event, never from a document read again. No other format reads the field yet;
-Composer still reads its stored document in the hook and refuses a fill whose entry is gone (`502`). (HELD-FOLLOW: Composer's hook reads it
+Composer still reads its stored document in the hook and refuses a fill whose entry is gone (`502`). (Composer's hook reads it
 too and records an entry only where it names the SHA-1 the fill was held to,
 [R-COMPOSER-016](spec/formats/composer.md#r-composer-016--remote-archives-their-hosts-and-their-checksums); the kit's check 28 commits
 every planned file held to its gate's digests, [R-ARCH-010](spec/architecture.md#r-arch-010--format-registry-and-conformance-kit).)
@@ -15893,7 +15821,7 @@ search in PUB-6 (the search's hint and an upstream without `api/search` belong w
 
 ### ADR-811 · The format contract gains the repository's host rule in a probe's answer and pub's search hint
 
-**Status:** Decided by the development agent on 2026-12-20 (written down in PUB-FOLD), building
+**Status:** Decided by the development agent on 2026-12-20, building
 [Q-PUB-22](spec/formats/pub.md#q-pub-22--the-formats-probe-is-the-listing-of-meta) and
 [Q-PUB-23](spec/formats/pub.md#q-pub-23--the-catalogue-searches-through-apisearch-where-the-upstream-answers-it)
 ([Q-ARCH-1384](spec/architecture.md#q-arch-1384--the-contract-gains-the-repositorys-host-rule-in-a-probes-answer-and-the-search-hint-pubsearch-as-additions)).
@@ -15926,11 +15854,11 @@ screen would tell the reader that a searching upstream has no search.
 
 ### ADR-813 · Kit check 21 compares nothing while a format has no read built
 
-**Status:** Withdrawn on 2026-12-20 with package CONAN-4: Conan's reads are built, no format needs the exemption, and the check fails again
+**Status:** Withdrawn on 2026-12-20: Conan's reads are built, no format needs the exemption, and the check fails again
 for every format with package names whose cases compare nothing. Was: decided by the development agent the same day.
 
 **Context.** Check 21 ([spec/bastion.md](spec/bastion.md) R-BAS-086) compares the answer of a package's reader with that of a
-repository's reader. Conan's uploads (CONAN-3) were built before its reads (CONAN-4), so for one package every read answered `404` and no
+repository's reader. Conan's uploads were built before its reads, so for one package every read answered `404` and no
 fixture could satisfy the check.
 
 **Decision.** For that package alone, a format passed check 21 without a comparison when each of its `Metadata` and `Download` routes stood
@@ -16120,7 +16048,7 @@ the owner decided that the page is read when a person looks a model up and nowhe
 registry for each tag's manifest. A model nobody has looked up runs with its held tags and `latest`, and its bulk says so. A first push of
 a public model without `latest` under another tag is not seen
 ([H-4397](security/repository-model.md#h-4397--a-public-ollama-model-without-latest-is-claimed-by-the-first-push-of-another-tag)), and
-a push no longer waits on ollama.com (H-4271 is gone).
+a push does not wait on ollama.com.
 
 **Alternatives considered.** Keeping the push's read of the page (option 1 of the three put to the owner): he chose option 2. Keeping
 `ShadowLister` unused for a later format: an interface no format implements is surface without a test.
@@ -16139,9 +16067,7 @@ to [Q-CUR-316](spec/remote-curation.md#q-cur-316--a-downloads-stages-are-the-run
 [Q-UI-2460](spec/api-and-ui.md#q-ui-2460--a-failed-downloads-stages-and-a-connection-tests-share-one-display),
 [Q-UI-2461](spec/api-and-ui.md#q-ui-2461--the-failures-cell-is-one-sentence-and-the-opened-row-shows-the-stages-the-attempts-and-the-trace),
 [Q-REPO-696](spec/repositories-and-proxy.md#q-repo-696--a-mirrors-failed-package-keeps-the-queues-failure-and-its-list-is-the-mirror-statuss-readers)
-and [Q-OPS-500](spec/operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id).
-Built in part (DL-WHY-1 the classes and the retry decision, DL-WHY-2 what an attempt keeps and a job's trace, DL-WHY-3 the API with
-the stages, all 2026-12-21); the rest not built (plan [dl-why-plan.md](projektplan/plans/dl-why-plan.md)). `ContractVersion` is not raised.
+and [Q-OPS-500](spec/operations-and-observability.md#q-ops-500--a-jobs-run-is-a-span-of-its-own-and-every-log-line-of-it-carries-its-trace-id). `ContractVersion` is not raised.
 
 **Context.** A model whose manifest named more layers than Quader's bound failed on the tab Downloads as "upstream error ·
 `upstream_failed`", attempt 4 of 5. The formats and the engine raise 181 errors under two unspecific upstream codes for an upstream's failure, an answer
@@ -16253,7 +16179,7 @@ same memory and a second read.
 `ContractVersion` stays where it stands.
 
 **Context.** A remote whose catalogue answers no search names a guide of the closed list `discover.NameGuides` (R-CUR-029, kit check 22);
-a VSX remote searches nothing before package VSX-8.
+a VSX remote searches nothing.
 
 **Decision.** `discover.NameGuideVSX` (`vsx`) joins the list and the API's enum of `guide`, worded in English and German: the
 namespace and the name from the end of an open-vsx.org page's address, joined with a dot.
@@ -16448,7 +16374,7 @@ R-REPO-048; [formats/cran.md](spec/formats/cran.md) Q-CRAN-77, H-4591; [formats/
 
 ### ADR-885 · A file whose every stored copy is damaged says why, and a remote fetches it again
 
-**Status:** Decided by the owner on 2026-12-21 ("Option A" of package BLOB-WHY); the code, the sentences and the counts by the development
+**Status:** Decided by the owner on 2026-12-21 ("Option A"); the code, the sentences and the counts by the development
 agent, building [Q-STOR-846](spec/storage.md#q-stor-846--a-file-whose-every-stored-copy-is-damaged-answers-500-blob_unreadable) to
 Q-STOR-848, [Q-REPO-701](spec/repositories-and-proxy.md#q-repo-701--a-lost-items-answer-names-the-damage-and-whose-the-failed-fetch-was)
 and [Q-ARCH-1475](spec/architecture.md#q-arch-1475--an-internal-error-may-show-a-sentence-its-caller-wrote-for-the-client); they stand
@@ -16580,7 +16506,7 @@ another format's package).
 `ContractVersion` stays where it stands.
 
 **Context.** A remote whose catalogue answers no search names a guide of the closed list `discover.NameGuides` (R-CUR-029, kit check 22);
-a Hex remote searches nothing before package HEX-9.
+a Hex remote searches nothing.
 
 **Decision.** `discover.NameGuideHex` (`hex`) joins the list and the API's enum of `guide`, worded in English and German: the name from
 the heading of the package's page on hex.pm.
@@ -16740,7 +16666,7 @@ path itself (R-BAS-019, Q-BAS-151980). `internal/formats/testdata/contract.txt` 
 ADR-550 (the lookup still runs first). Answering a credential that comes with the request (a lookup per daily check, and a stale token
 fails a path that needs none).
 
-**Amended on 2026-12-24** ([Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)). `ConstantAnswer.Page` names a screen of the web interface in place of a body: the route answers `303` to it on the
+**A page as the answer** ([Q-ARCH-1602](spec/architecture.md#q-arch-1602--a-route-without-an-allowing-decision-answers-every-repository-name-alike-a-login-aside)). `ConstantAnswer.Page` names a screen of the web interface in place of a body: the route answers `303` to it on the
 request's endpoint, `404` on one that names no page. `Register` takes a page or a body, and a page of the letters of a screen's address
 alone. `ServeConstant` takes the endpoint's page builder and returns that `404`. Cargo's `cargo.me` declares it (R-CARGO-014). An addition:
 `ContractVersion` stays 35.
@@ -16966,7 +16892,7 @@ their view adapter's rule beside the engine's.
 - Kit checks 11, 22 and 28 hold the stored flag, the catalogue and the mirror plans to one answer.
 
 **Consequences.** A flagged version is a pre-release in every list and in a download's bounds. Rows written before keep `false`
-(pre-alpha, no migration). The mirror plans keep their own number rule (H-4688, closed by ADR-916). `internal/formats/testdata/contract.txt` records
+(pre-alpha, no migration). The mirror plans keep their own number rule (ADR-916). `internal/formats/testdata/contract.txt` records
 `NewVersion.Prerelease`, `Facts.PrereleaseFlag`, `FlagPrerelease` and `VersionFacts.Flagged`.
 
 **Alternatives considered.** `Prerelease` taking the stored row (a breaking contract change for one format). The view reading each
@@ -17636,7 +17562,7 @@ check at start and the chart count the registry's caches in bytes and did not kn
 
 **Decision.** `Host.Readings()` lends the replica's `ReadingCache`. `LoadReading` returns the kept reading under a `ReadingKey` (format,
 kind, variant, the document's digest) or reads it once for all who ask at the same time; the reader returns its bytes with it. An error
-is shared as ADR-725 says: one that is the reading request's own answers it alone (amended on 2026-12-29). `Put`
+is shared as ADR-725 says: one that is the reading request's own answers it alone. `Put`
 replaces a reading that depends on something no key can name. `ReadingsOf` finds the cache for code that is lent an upstream or the data
 ports in place of a host; `NoReadings` keeps nothing.
 
