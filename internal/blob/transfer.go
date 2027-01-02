@@ -89,6 +89,7 @@ func (s *Store) writeTo(ctx context.Context, sp *Spooled, cands []*Connection, n
 			if fatal == nil {
 				fatal = r.err
 				cancel()
+				s.metrics.UploadRefused(r.w.conn.ID(), fatal, sp.Size)
 				if errors.Is(r.err, ErrSpoolChanged) {
 					s.log.Error("the spool no longer holds the bytes that were uploaded, so nothing is stored; check the volume of the spool",
 						"connection", r.w.conn.ID(), "sha256", sp.SHA256.Hex(), "error", r.err)

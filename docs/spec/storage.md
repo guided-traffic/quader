@@ -4931,8 +4931,8 @@ over to the next connection ([Q-STOR-562](#q-stor-562--a-full-store-answers-507-
 answers `507` with the problem code `quota_exceeded`, no `Retry-After`, and the members `scope: "object-store"`, `connection` (the
 connection's id) and `storeCode` (the store's code, `HTTP 507` when it sent none); the detail says that an administrator has to free
 space or raise the store's quota. OCI answers it as every quota refusal, `413 SIZE_INVALID` with that detail as its message
-([formats/oci.md](formats/oci.md) R-OCI-008). Each refusal counts `quader_storage_upload_rejections_total{reason="store_full"}`, and
-the replica logs one `WARN` line per minute and connection with the store's code and status. Built 2026-12-06 (W68-C:
+([formats/oci.md](formats/oci.md) R-OCI-008). Each refusal counts `quader_storage_upload_rejections_total{reason="store_full"}`, a refused
+upload stands in the history as `upload_refused` with the code `store_full` (R-STOR-110), and the replica logs one `WARN` line per minute and connection with the store's code and status. Built 2026-12-06 (W68-C:
 [errors.go](../../internal/blob/s3/errors.go) `fullCode` and `diskFull`, the Guard's `full`, `storeFull` of
 [errors.go](../../internal/blob/errors.go)); the codes come from MinIO's and Ceph's documentation and are tested against a fake store,
 not against either product.
@@ -5337,7 +5337,9 @@ Priority: **P1** · Covers: STOR-011
   `quader_storage_writes_fallen_over_total{connection,reason}` (the connection that failed, the failure's code) and `write_fallover` in
   the history; an upload refused with fewer than `min_copies` copies counts `quader_storage_uploads_unavailable_total` and
   `upload_refused` with its bytes, on the connection whose failure ended it (the first target whose circuit is open when none could be
-  tried).
+  tried). An upload the store itself refuses, because it is full (`store_full`) or because its credential or bucket does not allow the
+  write, counts `upload_refused` on that connection too, a request of an upload session included, so that **Problems** names it
+  (`Metrics.UploadRefused`); a repeated request counts again.
 - **Transfer.** R-STOR-006 applies per connection with that connection's `payload_checksum`, checksum modes and storage class; the
   replica's `storage.object_store.multipart.max_concurrent_parts` is shared by all its connections.
 
@@ -7443,7 +7445,8 @@ storage:
 
 Acceptance criteria:
 
-- Fall-overs, a read no copy served, a write the next connection took, a refused upload and a refusal of the stored format are handed to
+- Fall-overs, a read no copy served, a write the next connection took, a refused upload (by too few copies, by a full store, by a store
+  that does not allow the write) and a refusal of the stored format are handed to
   the recorder beside their metrics (unit, `internal/blob`; `TestR_STOR_110_TheStoreCountsWhatItAbsorbed`); the recorder sums them per hour
   and flushes them (unit, `internal/blob/history`; `TestR_STOR_110_CountsAreFlushedPerHour`); two replicas' flushes of one hour add up
   (integration; `TestR_STOR_110_TheRecordAgainstTheDatabase`).

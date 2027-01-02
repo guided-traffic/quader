@@ -6,6 +6,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -60,7 +61,7 @@ const (
 	HistoryReadFallOver         = "read_fallover"          // a read left a copy for the next (quader_storage_reads_fallen_over_total)
 	HistoryReadUnavailable      = "read_unavailable"       // no copy could serve a read (quader_storage_reads_unavailable_total)
 	HistoryWriteFallOver        = "write_fallover"         // the next connection took a write (quader_storage_writes_fallen_over_total)
-	HistoryUploadRefused        = "upload_refused"         // fewer than min_copies copies were written (quader_storage_uploads_unavailable_total)
+	HistoryUploadRefused        = "upload_refused"         // fewer than min_copies copies were written (quader_storage_uploads_unavailable_total), or the store refused the write (UploadRefused)
 	HistoryCopyFailed           = "copy_failed"            // the reconciliation could not make a copy (quader_storage_reconcile_failures_total)
 	HistoryEncryptedReadRefused = "encrypted_read_refused" // a check of the stored format refused a read (quader_storage_encrypted_read_failures_total)
 )
@@ -253,6 +254,15 @@ func (m *Metrics) uploadUnavailable(conn, code string, bytes int64) {
 	if m != nil {
 		m.uploadsUnavailable.Inc()
 		m.count(conn, HistoryUploadRefused, code, bytes)
+	}
+}
+
+// UploadRefused counts in the history an upload of bytes that the store of conn answered with a refusal of its own, which no other
+// connection takes over: a full store (507, R-STOR-036) or a credential or bucket that does not allow the write. Any other err, an
+// outage and nil included, counts nothing here.
+func (m *Metrics) UploadRefused(conn string, err error, bytes int64) {
+	if m != nil && (object.IsFull(err) || object.IsConfig(err)) {
+		m.count(conn, HistoryUploadRefused, FailureCode(err), bytes)
 	}
 }
 

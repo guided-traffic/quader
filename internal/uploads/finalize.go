@@ -384,7 +384,7 @@ func (s *Service) completeParts(ctx context.Context, p pin, r row, parts []part,
 		}
 		return s.failSession(ctx, r, "the multipart upload refused a part it was sent", err)
 	default:
-		return blob.MapStoreError(err)
+		return s.writeRefused(p, err, r.Received)
 	}
 	return nil
 }
@@ -499,7 +499,7 @@ func (s *Service) completeSmall(ctx context.Context, p pin, r row) error {
 		if p.algorithm == "sha256" {
 			sum = object.Checksum{Algorithm: "sha256", Value: empty[:]}
 		}
-		return blob.MapStoreError(p.objects().Put(ctx, p.dataKey(r.ID), bytes.NewReader(nil), 0, sum, nil))
+		return s.writeRefused(p, p.objects().Put(ctx, p.dataKey(r.ID), bytes.NewReader(nil), 0, sum, nil), 0)
 	}
 	merged, err := s.joinTails(ctx, p, r, r.Tails, nil, nil)
 	if err != nil {
@@ -518,7 +518,7 @@ func (s *Service) completeSmall(ctx context.Context, p pin, r row) error {
 		return err
 	}
 	defer merged.Close()
-	return blob.MapStoreError(p.objects().Put(ctx, p.dataKey(r.ID), merged.Reader(), merged.Size, p.checksumOf(merged), nil))
+	return s.writeRefused(p, p.objects().Put(ctx, p.dataKey(r.ID), merged.Reader(), merged.Size, p.checksumOf(merged), nil), merged.Size)
 }
 
 // tailAsPart sends the recorded tail, its segments joined, as the last part. One continuation does it under a short claim of its own

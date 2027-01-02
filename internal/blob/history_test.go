@@ -219,6 +219,50 @@ func TestR_STOR_110_TheStoreCountsWhatItAbsorbed(t *testing.T) {
 			t.Fatalf("counted %v", got)
 		}
 	})
+	t.Run("R-STOR-110 R-STOR-036 an upload the store itself refuses is counted as upload_refused on its connection: store_full for a full store, access_denied for a credential without the permission", func(t *testing.T) {
+		for _, c := range []struct {
+			err  *object.StoreError
+			want string
+		}{
+			{&object.StoreError{Op: "PutObject", Code: "XMinioStorageFull", Status: 507, Kind: object.KindFull}, "one upload_refused store_full 1024"},
+			{&object.StoreError{Op: "PutObject", Code: "AccessDenied", Status: 403, Kind: object.KindConfig}, "one upload_refused access_denied 1024"},
+		} {
+			s := newTwoStores(t, 1)
+			s.one.SetFault(func(op, _ string) error {
+				if op == "put" {
+					return c.err
+				}
+				return nil
+			})
+			if _, err := s.commit(t, data); err == nil {
+				t.Fatal("the upload was taken")
+			}
+			if got := s.sink.counted(); !slices.Equal(got, []string{c.want}) {
+				t.Errorf("counted %v, want %s", got, c.want)
+			}
+		}
+	})
+	t.Run("R-STOR-110 R-STOR-036 the copy of a staged blob that a full store refuses is counted as upload_refused store_full", func(t *testing.T) {
+		s := newTwoStores(t, 1)
+		s.one.Set("quader/_uploads/s/data", data, s.one.Now())
+		sp, err := s.store.Ingest(context.Background(), bytes.NewReader(data), blob.IngestOptions{ContentLength: int64(len(data))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { sp.Close() })
+		s.one.SetFault(func(op, _ string) error {
+			if op == "copy" {
+				return &object.StoreError{Op: "CopyObject", Code: "XMinioStorageFull", Status: 507, Kind: object.KindFull}
+			}
+			return nil
+		})
+		if _, err := s.store.Commit(context.Background(), blob.Staged("one", sp.Digests, "quader/_uploads/s/data"), noLink); err == nil {
+			t.Fatal("the blob was committed")
+		}
+		if got := s.sink.counted(); !slices.Equal(got, []string{"one upload_refused store_full 1024"}) {
+			t.Fatalf("counted %v", got)
+		}
+	})
 }
 
 func TestR_STOR_109_FailureCodesAndSteps(t *testing.T) {

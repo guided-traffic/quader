@@ -376,7 +376,7 @@ func (s *Service) endOfBody(ctx context.Context, p pin, r row, writer string, h 
 			return streamed{}, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(terr))
 		}
 		if err := p.objects().Put(ctx, key, body, size, sum, nil); err != nil {
-			return streamed{}, blob.MapStoreError(err)
+			return streamed{}, s.writeRefused(p, err, size)
 		}
 		out.newObjects = []string{key}
 		out.e.Segments = sealed
@@ -445,6 +445,13 @@ func extraSize(b *blob.Spooled) int64 {
 	return b.Size
 }
 
+// writeRefused is the answer of a request whose write of size bytes to the session's connection ended with err, nil for none; a refusal of
+// the store itself is counted in the storage history (R-STOR-110).
+func (s *Service) writeRefused(p pin, err error, size int64) error {
+	s.metrics.UploadRefused(p.conn.ID(), err, size)
+	return blob.MapStoreError(err)
+}
+
 // partDeadline is the longest a part upload may take: below the lease the claim was renewed to right before, so that no upload of a
 // part outlives the claim it was started under (a stale writer's part would otherwise land after the recorded one).
 func (s *Service) partDeadline() time.Duration { return s.cfg.WriterLease - s.cfg.WriterLease/4 }
@@ -463,7 +470,7 @@ func (s *Service) sendPart(ctx context.Context, p pin, id uuid.UUID, uploadID st
 	if uploadID == "" {
 		created, err = p.objects().CreateMultipart(ctx, p.dataKey(id), p.algorithm, nil)
 		if err != nil {
-			return part{}, "", blob.MapStoreError(err)
+			return part{}, "", s.writeRefused(p, err, 0)
 		}
 		uploadID = created
 		defer func() {
@@ -486,7 +493,7 @@ func (s *Service) sendPart(ctx context.Context, p pin, id uuid.UUID, uploadID st
 	defer cancel()
 	up, err := p.objects().UploadPart(pctx, p.dataKey(id), uploadID, number, body, size, sum)
 	if err != nil {
-		return part{}, "", blob.MapStoreError(err)
+		return part{}, "", s.writeRefused(p, err, size)
 	}
 	sent = part{Number: number, ETag: up.ETag, StoredSize: size, StoredSHA256: stored, Segments: sealed}
 	if seg != nil {

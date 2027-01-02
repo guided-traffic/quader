@@ -104,6 +104,7 @@ func (s *Store) putStaged(ctx context.Context, sp *Spooled) ([]copyWrite, error)
 		first, err = s.copyStaged(ctx, c, sp)
 	}
 	if err != nil {
+		s.metrics.UploadRefused(c.ID(), err, sp.Size)
 		return nil, err
 	}
 	writes := []copyWrite{first}
