@@ -1,14 +1,7 @@
 # CI OIDC federation
 
-Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and R-CI-028 to R-CI-030, see the contract page
-[ci-federation.md](../developer/ci-federation.md); GitHub, Bitbucket and every other CI system (R-CI-025, R-CI-026, R-CI-031 to
-R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2, the CI view (R-CI-036) by package P3, the
-provider connections (R-CI-037) by package P4, the pipeline picker (R-CI-038) by package P5 and the read of every job of an issuer
-(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 is built in its server, API and screens on 2026-12-09; R-CI-027's snippets of GitLab, GitHub and Bitbucket are built (P1), its snippet for the delegate who owns a mapping on 2026-12-14 (RS-19). R-CI-022
-is withdrawn by the owner
-([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)). R-CI-040, the pipeline that provisions the installation,
-is built in its server and API on 2026-12-10 and its screen the same day; R-CI-041, the pipeline that provisions a project, is
-built on 2026-12-14 (RS-19).
+Status: built; see the contract page [ci-federation.md](../developer/ci-federation.md).
+R-CI-022 is withdrawn by the owner ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
 This page specifies how a CI job gets Quader permissions without a stored secret. The job asks its CI system for an OIDC ID
 token addressed to Quader and exchanges it at `POST /api/v1/auth/oidc/token` for a short-lived `qdr_cit_` token (INV-8,
@@ -988,14 +981,14 @@ ci:
   `allowed_audiences`. The next exchange on B of a token whose `aud` is
   `https://vault.example.com` answers 400 `audience_invalid` and issues no token.
 
-**The second entry: npm's trusted publishing** ([formats/npm.md](formats/npm.md) R-NPM-022, built on 2026-12-14). npm's two exchange
+**The second entry: npm's trusted publishing** ([formats/npm.md](formats/npm.md) R-NPM-022). npm's two exchange
 routes run this exchange with a request the handler builds: the ID token as `subject_token` of type `id_token`, no `scope`, `ttl` from
 `npm.trusted_publishing.token_ttl`, and a package binding (`ci.PackageBinding`: format, name, the format's audit event). The order,
 the limiters, the validation, the mappings, the transaction and the audit are this requirement's; a binding replaces the scope's
 narrowing by the scope of [Q-CI-144](#q-ci-144--a-package-bound-exchange-stores-one-grant-for-the-package-and-checks-deploy-at-issue).
 The errors come in npm's shape, not as OAuth answers (R-NPM-022).
 
-**The same entry for ovsx** ([formats/vsx.md](formats/vsx.md) R-VSX-027, built on 2026-12-21). ovsx's exchange below a VS Code extension
+**The same entry for ovsx** ([formats/vsx.md](formats/vsx.md) R-VSX-027). ovsx's exchange below a VS Code extension
 repository builds the same request with no `ttl` (the default of R-CI-016 applies) and a binding that also names the repository of its
 path. The token then publishes the extension in that repository alone
 ([Q-CI-149](#q-ci-149--a-package-binding-may-name-the-repository-the-client-publishes-to)); the audit is `ci.exchange.succeeded` with
@@ -2546,7 +2539,7 @@ ci:
       exempt_cidrs: []                # default (proposed); example: ["10.20.0.0/16"], a runner network
 ```
 
-`per_issuer_per_second` of the earlier per-replica design no longer exists; Quader refuses to start
+There is no key `per_issuer_per_second`; Quader refuses to start
 when it is set and names the key and its replacement.
 
 **Acceptance criteria**
@@ -2572,17 +2565,14 @@ pipeline signs in with its job's OIDC ID token only, and no CI system's native j
 hands it to could replay it, and Quader would hold a live credential of the CI system. Only GitLab documents a call that tells a third
 party which job a native token belongs to, and that call names no ref protection, so the mode could never have granted a write.
 
-What stays: the exchange answers a native job-token subject type with `unsupported_subject_token_type` and a `glcbt-` value sent as an
-ID token with `wrong_subject_token_type` (R-CI-004 step 2). Package P1 removed the rest: the issuer field `job_token_fallback` and the
-configuration key `ci.job_token_fallback` (now an unknown key), the mapping field `subject_kinds`, the issuance column `subject_kind`,
-the unreachable reasons `job_token_rejected`, `job_not_running` and `gitlab_unreachable`, the event `ci.job_token.lookup` and the
-metrics `quader_ci_job_token_lookups_total` and `quader_ci_job_token_lookup_duration_seconds`. The gaps of the mode (the former H-28
-and H-29) went with it; their numbers are not reused.
+The exchange answers a native job-token subject type with `unsupported_subject_token_type` and a `glcbt-` value sent as an
+ID token with `wrong_subject_token_type` (R-CI-004 step 2). Nothing else of the mode exists: no issuer field
+and no configuration key `job_token_fallback` (an unknown key), no mapping field `subject_kinds`, no event and no metric.
 
 ### R-CI-023 · Delegated mapping management
 Priority: **P1** · Covers: CIOIDC-006, CIOIDC-015, ADMAPI-030
 
-Built (server and API 2026-12-07, the screens 2026-12-08, see below): the table `ci_delegations` and the foreign key of
+Built: the table `ci_delegations` and the foreign key of
 `ci_mappings.delegation_id` (migration [00220](../../internal/meta/postgres/migrations/00220_ci_delegations.sql)), the service
 ([delegations.go](../../internal/ci/delegations.go)), the bounds of a save (`claims.CheckDelegated`,
 [delegation.go](../../internal/ci/claims/delegation.go), called by `MappingService.check`), the admission of a delegate (`ciDelegation`
@@ -2704,10 +2694,10 @@ of the delegation's tier.
 ### R-CI-024 · Grants derived from the job's subject
 Priority: **P1** · Covers: CIOIDC-012, CIOIDC-010
 
-Built in its server, API and screens on 2026-12-09 (the screens: [api-and-ui.md](api-and-ui.md) R-UI-035, R-UI-036, Q-UI-1862 to
+Built in its server, API and screens (the screens: [api-and-ui.md](api-and-ui.md) R-UI-035, R-UI-036, Q-UI-1862 to
 Q-UI-1864). The save checks the three kinds (below), the exchange resolves
 the triggering user, the claim groups and `DerivedReadOnly` in its transaction and freezes their IDs in the bundle
-(`claims.FrozenVersion` 7, [Q-CI-105](#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier)
+([Q-CI-105](#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier)
 to [Q-CI-108](#q-ci-108--the-exchange-scope-counts-the-derived-principals-the-dry-run-shows-the-claim-groups)), and every request
 reads the frozen users and accounts as they are now and decides with them
 ([authorization.md](authorization.md) Q-AUTHZ-421 to Q-AUTHZ-424, [identity-and-authentication.md](identity-and-authentication.md)
@@ -2815,7 +2805,7 @@ which narrows:
 ### R-CI-025 · GitHub Actions as a CI issuer
 Priority: **MVP** · Covers: CIOIDC-003
 
-Built (package P1): the profile `github` of [internal/ci/profile](../../internal/ci/profile/table.go), the defaults it gives an issuer
+Built: the profile `github` of [internal/ci/profile](../../internal/ci/profile/table.go), the defaults it gives an issuer
 (`buildIssuer`, [issuers_validate.go](../../internal/ci/issuers_validate.go)) and the snippet `github-actions`
 ([mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go)); tested by
 `TestR_CI_025_GitHubActionsExchanges` (integration) and `TestR_CI_031_EachProfileResolvesItsRolesFromItsFixture`. One of the named
@@ -2848,8 +2838,8 @@ Same mechanism, kind `github`, with the profile of R-CI-031:
   [formats/npm.md](formats/npm.md) R-NPM-022. The default `allowed_audiences` of R-CI-001 contains
   that value for a registry URL on Quader's base URL, so no audience setting is needed for it.
 - The profile names `ref_protected` the protection claim, so the `unprotected_write` rule reads it (R-CI-011).
-  **Correction (2026-12-04):** the claim is in the live discovery document's `claims_supported` but absent from GitHub's
-  documented claim table. The fixture of package P1 is GitHub's documented example with every claim of the live
+  The claim is in the live discovery document's `claims_supported` but absent from GitHub's
+  documented claim table. The fixture is GitHub's documented example with every claim of the live
   `claims_supported` (read 2026-12-04), not a recorded token ([Q-CI-88](#q-ci-88--a-profiles-token-is-recorded-where-it-can-be-reached-else-documented-and-marked-so));
   an absent claim never equals `true`, so a token without it matches no write mapping. GitHub's `ref` is the full ref (`refs/heads/main`). For reusable workflows,
   `job_workflow_ref` can pin the called workflow.
@@ -2893,7 +2883,7 @@ Same mechanism, kind `github`, with the profile of R-CI-031:
 ### R-CI-026 · Generic OIDC issuers
 Priority: **MVP** · Covers: CIOIDC-002, CIOIDC-004
 
-Built (package P1): kind `generic` with or without a recipe (`buildProfile`, `presetOf`,
+Built: kind `generic` with or without a recipe (`buildProfile`, `presetOf`,
 [issuers_validate.go](../../internal/ci/issuers_validate.go); `profile.Of`), tested by `TestR_CI_034_AGenericIssuerFromARecipe`.
 Every CI system that is not a named kind (Q-CI-72). Kind `generic` accepts any issuer that
 publishes OIDC discovery or a configured `jwks_uri` and signs with an allowed asymmetric algorithm. The recipes of
@@ -2952,20 +2942,19 @@ owns the mapping (`?tier=delegation:<id>`, the declaration's `ciDelegation`, as 
 The operation itself is MVP for `gitlab-ci` and the formats npm and NuGet: R-API-035 declares it and R-UI-035 shows it (an
 Owner of a project reads the snippet of a mapping of its project through
 `GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}`, Q-CI-37). The `github-actions` and `bitbucket-pipelines` snippets
-are built with package P1 ([mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go)). The delegate who owns the
-mapping reads its snippet with `tier=delegation:<id>` on the instance route, from its editor's **CI snippet** (built 2026-12-14, RS-19;
-a delegation's tier with a project answers 422 on `/tier`). The `.npmrc` or
+are built ([mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go)). The delegate who owns the
+mapping reads its snippet with `tier=delegation:<id>` on the instance route, from its editor's **CI snippet** (a delegation's tier with a project answers 422 on `/tier`). The `.npmrc` or
 `nuget.config` lines name the repositories the mapping's inline grants name by key and whose format is the client's, at
 their addresses `/api/<format>/<projectKey>/<repoKey>/`; a
 mapping that names none (patterns, classes, templates, policies) gets a placeholder the administrator replaces. The job of `terraform`
-(TF-5, [mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go) `terraformScript`) exports the token as
+([mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go) `terraformScript`) exports the token as
 `TF_TOKEN_<host>` of the host the registry's endpoint binds to that repository, writes the `credentials` block into
 `~/.terraformrc` for a host with a port, and says how a host is bound when none is; its GitLab job is the stage `provision` on the image
 `hashicorp/terraform` with its entrypoint cleared, and the hidden job `.quader` installs curl and jq with `apk` on an Alpine image
 ([Q-CI-133](#q-ci-133--the-hidden-job-installs-curl-and-jq-with-the-images-own-package-manager)). The UI shows it on the CI identity screen
 ([api-and-ui.md](api-and-ui.md), UI-049) with a copy button. With `tier=provisioning`, `mapping` names a provisioning choice of the
 issuer (R-CI-040), or on the project route the project's choice (R-CI-041), and the snippet is its Terraform job ([terraform-provider.md](terraform-provider.md) R-TFP-012,
-[Q-CI-140](#q-ci-140--the-snippet-of-a-provisioning-choice-is-a-tier-of-the-snippet-route)), built on 2026-12-11 (TFP-7). Bitbucket's
+[Q-CI-140](#q-ci-140--the-snippet-of-a-provisioning-choice-is-a-tier-of-the-snippet-route)). Bitbucket's
 step installs curl and jq where its image lacks them, for every format.
 
 **Acceptance criteria**
@@ -3110,7 +3099,7 @@ maintenance:
 ### R-CI-031 · Provider profiles and the normalised job identity
 Priority: **MVP** · Covers: CIOIDC-002, CIOIDC-003
 
-Built (package P1): [internal/ci/profile](../../internal/ci/profile/profile.go) (the table and its fixtures),
+Built: [internal/ci/profile](../../internal/ci/profile/profile.go) (the table and its fixtures),
 `claims.Roles` and `claims.Identity` ([roles.go](../../internal/ci/claims/roles.go)), the issuer's role claims and tolerated
 audiences (migration `ci_provider_profiles`), the normalised issuance record and owner key, `GET /api/v1/ci/profiles`; tested by
 `TestR_CI_031_EachProfileResolvesItsRolesFromItsFixture`, `TestR_CI_031_AToleratedAudienceStandsBesideQuadersButNeverAlone` and
@@ -3171,7 +3160,7 @@ flowchart LR
 ### R-CI-032 · Writes where the CI system asserts no protection
 Priority: **MVP** · Covers: quader-only
 
-Built (package P1): `checkProtection` and `claims.Unconfirmed` ([check.go](../../internal/ci/claims/check.go)),
+Built: `checkProtection` and `claims.Unconfirmed` ([check.go](../../internal/ci/claims/check.go)),
 `Roles.Unconfirmed` and `Roles.WritePins` ([roles.go](../../internal/ci/claims/roles.go)), the derived `unconfirmedProtection` of the
 mapping resource and the note of the mapping list and the editor (R-UI-035); tested by
 `TestR_CI_032_AWriteWhereTheCISystemAssertsNoProtection` and the integration cases of Bitbucket and Kubernetes. The owner's
@@ -3202,7 +3191,7 @@ R-CI-011's `unprotected_write` cannot apply, and `allow_unprotected_refs` lifts 
 ### R-CI-033 · Bitbucket Pipelines as a CI issuer
 Priority: **MVP** · Covers: quader-only
 
-Built (package P1): the profile `bitbucket` and the snippet `bitbucket-pipelines`; tested by
+Built: the profile `bitbucket` and the snippet `bitbucket-pipelines`; tested by
 `TestR_CI_033_BitbucketPipelinesExchanges`. A named kind of the owner's launch set (Q-CI-72), kind `bitbucket`:
 
 - One issuer per workspace: `https://api.bitbucket.org/2.0/workspaces/<workspace>/pipelines-config/identity/oidc`; its discovery
@@ -3225,7 +3214,7 @@ Built (package P1): the profile `bitbucket` and the snippet `bitbucket-pipelines
 ### R-CI-034 · Recipes of generic issuers and their recorded tokens
 Priority: **MVP** · Covers: CIOIDC-002, CIOIDC-004
 
-Built (package P1): the recipes of [table.go](../../internal/ci/profile/table.go) and their fixtures; tested by
+Built: the recipes of [table.go](../../internal/ci/profile/table.go) and their fixtures; tested by
 `TestR_CI_031_EachProfileResolvesItsRolesFromItsFixture`, `TestR_CI_034_AGenericIssuerFromARecipe` and
 `TestR_CI_034_AnEntraIssuerNamesItsAudience`. Every CI system outside the named
 kinds is a `generic` issuer (Q-CI-72). A **recipe** prefills the issuer
@@ -3268,7 +3257,7 @@ holds):
 ### R-CI-035 · Issuers available to projects
 Priority: **P1** · Covers: CIOIDC-006
 
-Built (package P2): [issuers_availability.go](../../internal/ci/issuers_availability.go), `Choices` of
+Built: [issuers_availability.go](../../internal/ci/issuers_availability.go), `Choices` of
 [issuers_read.go](../../internal/ci/issuers_read.go), `availableTo` of [mappings_write.go](../../internal/ci/mappings_write.go), the
 migration `00199_ci_issuer_availability`. An administrator decides which CI systems projects may use (the owner's "Nur freigegebene
 Instanzen können dann in Repos referenziert werden", [Q-CI-74](#q-ci-74--an-administrator-makes-an-issuer-available-to-projects),
@@ -3297,7 +3286,7 @@ Instanzen können dann in Repos referenziert werden", [Q-CI-74](#q-ci-74--an-adm
 ### R-CI-036 · The CI view: every mapping by pipeline and by repository, with its effective grants
 Priority: **P1** · Covers: quader-only
 
-Built (package P3): [view.go](../../internal/ci/view.go), `GrantsOf` of [grants_of.go](../../internal/authz/grants_of.go),
+Built: [view.go](../../internal/ci/view.go), `GrantsOf` of [grants_of.go](../../internal/authz/grants_of.go),
 `PinnedValues` of [condition.go](../../internal/ci/claims/condition.go), [ci_view_api.go](../../internal/api/v1/ci_view_api.go). An
 issuer's `every-job` mapping (R-CI-039) is the first row of its issuer, "Every job", with its own route. The instance-wide view the owner asked for ("welche
 Befugnisse in welchen Pipelines freigeschaltet sind", [Q-CI-75](#q-ci-75--one-instance-wide-ci-view-lists-and-edits-every-mapping),
@@ -3352,7 +3341,7 @@ A provider connection is an app registration at one provider instance, so users 
 | `bitbucket` | `https://bitbucket.org`, `https://api.bitbucket.org/2.0` | `/site/oauth2/authorize` (no PKCE documented; client authentication at the token endpoint) | none: the provider's page is linked | `GET /user` (`uuid`, `username`) |
 | `forgejo` | `web_url` required, `<web>/api/v1` | none: a pasted scoped token | none | `GET /user` with `Authorization: token` |
 
-Built (package P4): [config/ci.go](../../internal/config/ci.go) (`CIProvider`, `validateProviders`),
+Built: [config/ci.go](../../internal/config/ci.go) (`CIProvider`, `validateProviders`),
 [account/declared.go](../../internal/ci/account/declared.go) (`ApplyDeclared`, run by `applyDeclaredCIProviders` of
 [migrate_declared.go](../../internal/app/migrate_declared.go)), `ListCiProviders` in
 [ci_accounts_api.go](../../internal/api/v1/ci_accounts_api.go), the chart's `secrets.ciProviders`. Tests:
@@ -3401,7 +3390,7 @@ In the mapping editor, a user picks tenant, repository, branch and environment a
 | `bitbucket` | the issuer's workspace alone (`GET /workspaces/{slug}`), else `GET /user/permissions/workspaces` | `GET /repositories/{workspace}?q=name~"…"` | `GET /repositories/{workspace}/{slug}/refs/branches`, protection not said | none: the tokens carry no environment claim | `next` |
 | `forgejo` | the user and `GET /user/orgs` | `GET /repos/search?uid=&exclusive=true&q=` | `GET /repos/{owner}/{repo}/branches`, its `protected` | none | `Link` |
 
-Built (package P5): [browse](../../internal/ci/browse) (one file per kind, `Service`), [mappings_pick.go](../../internal/ci/mappings_pick.go)
+Built: [browse](../../internal/ci/browse) (one file per kind, `Service`), [mappings_pick.go](../../internal/ci/mappings_pick.go)
 (`ConditionOfPick`), [issuers_browse.go](../../internal/ci/issuers_browse.go) (`BrowseKind`, `DefaultBrowseProvider`),
 [ci_browse_api.go](../../internal/api/v1/ci_browse_api.go), migration `ci_browse`. The REST shapes come from the providers'
 documentation, not from recordings ([testdata](../../internal/ci/browse/testdata/sources.json)). Tests: the adapters on those shapes
@@ -3416,7 +3405,7 @@ and the pick per profile (unit), `TestR_CI_038_Browse*` against the provider dou
 ### R-CI-039 · Every job of an issuer reads
 Priority: **P1** · Covers: quader-only
 
-Built (package P7): the node `everyJob` of [condition.go](../../internal/ci/claims/condition.go), its save rules in
+Built: the node `everyJob` of [condition.go](../../internal/ci/claims/condition.go), its save rules in
 [check.go](../../internal/ci/claims/check.go) (`checkEveryJobTier`, `checkReadOnly`, and `PinViolation` and `WriteRuleViolation`
 for an issuer change and a policy write), the tier and its address in
 [mappings_every_job.go](../../internal/ci/mappings_every_job.go), the token's owner in [ttl.go](../../internal/ci/ttl.go), the
@@ -3460,7 +3449,7 @@ instance reads a set of repositories named once, without a grant per repository.
 ### R-CI-040 · A pipeline an administrator chooses provisions the installation
 Priority: **P1** · Covers: quader-only
 
-Built in its server and API on 2026-12-10, its screen the same day. Specified 2026-12-10 for the Terraform provider
+Built in its server, API and screen, for the Terraform provider
 ([terraform-provider.md](terraform-provider.md)). The owner, 2026-12-10: "… es soll auch wieder möglich sein, die Provisionierung
 Ci-Token based vorzunehmen. Hierfür kann im Admin Panel eine Pipeline gewählt werden." Without it a CI token is refused on every
 management operation but its own token's read and revocation (R-CI-013, Q-CI-18), so a pipeline provisions only with a stored token
@@ -3544,7 +3533,7 @@ audit events (`actor.ci`, [event.go](../../internal/audit/event.go)), the end of
 ### R-CI-041 · A project's Owner chooses a pipeline that provisions the project
 Priority: **P1** · Covers: quader-only
 
-Built on 2026-12-14 (RS-19), later than R-CI-040 ([Q-CI-124](#q-ci-124--a-projects-provisioning-pipeline-follows-the-installations)).
+Built, later than R-CI-040 ([Q-CI-124](#q-ci-124--a-projects-provisioning-pipeline-follows-the-installations)).
 An Owner of a project chooses, on an issuer available to projects (R-CI-035), a pipeline that administers that project: its members,
 policies, repositories and project CI mappings, as the Owner's own administration through a session does (R-AUTHZ-026). It never gives
 more than the Owner's role in that project, never another project, and it ends when its writer stops being an Owner. Gate, guard and
@@ -4304,10 +4293,8 @@ names this extra step and whose rule on forged entries refers to it.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-This question was raised on 2026-10-28 by the owner's Valkey, horizontal-scale, backup and
-storage-class constraints. Until then every replica held the key set from PostgreSQL and reloaded
-it on `NOTIFY quader_ci_issuer_keys`, and the scheduled refresh claimed rows with
-`FOR UPDATE SKIP LOCKED` while it fetched. Four things changed. Quader issues no `NOTIFY` any more
+The owner's Valkey, horizontal-scale, backup and storage-class constraints of 2026-10-28 bound the answer.
+Quader issues no `NOTIFY`
 ([architecture.md](architecture.md) Q-ARCH-15), and no transaction may wait on an outbound call
 (R-ARCH-019). `web` replicas run no background work (INV-2). And a restore from a scheduled backup
 is an MVP path (INV-19).
@@ -4404,9 +4391,8 @@ R-BAK-022 (`system_state` key `restored_at`), [ha-and-helm.md](ha-and-helm.md) R
 (`post-restore` sets it too), [architecture.md](architecture.md) R-ARCH-030 (the replay set and
 issuance records in the PostgreSQL rows of the usage map).
 
-**Amended 2026-12-09 (a finding under load, decided by the development agent):** two exchanges of one single-use `jti` at
-once met in the upsert, and the second waited there for the first one's outcome. A first transaction slower than the request's
-statement bound turned that wait into a 5xx, and every waiting replay held a database connection meanwhile.
+**Two exchanges of one single-use `jti` at once** (decided by the development agent on 2026-12-09) meet in the upsert, where the second
+would wait for the first one's outcome and hold a database connection meanwhile.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4417,13 +4403,13 @@ statement bound turned that wait into a 5xx, and every waiting replay held a dat
 **Choice:** (b). A second presentation of a single-use token is a replay whatever the first one's outcome, so it need not wait for
 that outcome. With single use off the exchanges still wait on the row, because each is counted.
 
-**Amended 2026-12-16** by [architecture.md](architecture.md#q-arch-1314--a-lock-whose-subject-is-a-name-is-keyed-by-the-id-of-the-names-row)
-Q-ARCH-1314: the claim of (b) hashed the issuer and the `jti` into the one-`bigint` key of an advisory lock, which R-ARCH-017 forbids
-(no category hashes its key; two `jti`s whose hashes met would refuse each other). The claim is now the `jti`'s row, taken
+By [architecture.md](architecture.md#q-arch-1314--a-lock-whose-subject-is-a-name-is-keyed-by-the-id-of-the-names-row)
+Q-ARCH-1314 the claim is no advisory lock (no category hashes its key; two `jti`s whose hashes met would refuse each other) but the
+`jti`'s row, taken
 `FOR UPDATE SKIP LOCKED`: a single-use exchange writes the row with count 0 in a short transaction of its own before the exchange's,
-so the claim finds a committed row and never waits for another exchange's insert. What (b) chose stays: a replay neither waits nor holds
-a connection past its refusal, the claim ends with the transaction and holds through a transaction-mode pooler. What changes: one short
-transaction more per single-use exchange, and a refused or failed exchange leaves the row at count 0, which counts as unused and which
+so the claim finds a committed row and never waits for another exchange's insert. A replay neither waits nor holds
+a connection past its refusal; the claim ends with the transaction and holds through a transaction-mode pooler. The price is one short
+transaction more per single-use exchange; a refused or failed exchange leaves the row at count 0, which counts as unused and which
 the cleanup task deletes with the others.
 
 ### Q-CI-14 · Exchange rate limits across replicas
@@ -4443,7 +4429,7 @@ that limits callers. Two consequences are specific to this endpoint:
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Per replica, as before | In-memory buckets per address and per issuer | No round trip | The budget is the configured value times a replica count that autoscaling changes, and the answer depends on the replica (INV-18); contradicts Q-ARCH-17 |
+| (a) Per replica | In-memory buckets per address and per issuer | No round trip | The budget is the configured value times a replica count that autoscaling changes, and the answer depends on the replica (INV-18); contradicts Q-ARCH-17 |
 | (b) Cluster scope with the earlier buckets and values | 60 per minute and address (burst 20), 100 per second and issuer, counted across replicas | Smallest change | A runner fleet behind one NAT address gets 60 exchanges a minute in total. Anyone can exhaust a public issuer's bucket with forged tokens from a handful of addresses. |
 | (c) Cluster scope; an address bucket sized for runner fleets with exempt networks, and a per-subject bucket after validation instead of the per-issuer bucket | Per address 600 per minute (burst 100) with `exempt_cidrs`; per CI issuer and project (the first pin claim) 300 per minute (burst 100), counted only for tokens that passed R-CI-004 | One budget whatever the replica count. Forged tokens, and outsiders' projects on a public issuer, cannot spend a project's budget. A runaway pipeline is bounded per project. | Two more settings. One source address gets more attempts than one replica used to give it. |
 | (d) Cluster scope, per address only | No second bucket | Simplest | Nothing bounds one project's PostgreSQL writes, and an exempt network is bounded only by the replicas' in-flight limits |
@@ -4476,16 +4462,14 @@ aggregation buffer).
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-This question was raised on 2026-10-28 by the same constraints. Mapping changes used to reach the
-other replicas through `NOTIFY` on commit. Since [architecture.md](architecture.md) Q-ARCH-15 they
-arrive through a Valkey message within milliseconds, or through the change-log poll within
-`cluster.epoch_poll_interval` when Valkey is unavailable. R-CI-007 already re-checked the matched
-mappings in the exchange transaction, which catches a disable or an edit of a matched mapping. It
+Mapping changes
+arrive ([architecture.md](architecture.md) Q-ARCH-15) through a Valkey message within milliseconds, or through the change-log poll within
+`cluster.epoch_poll_interval` when Valkey is unavailable. R-CI-007 re-checks the matched
+mappings in the exchange transaction, which catches a disable or an edit of a matched mapping. That alone
 does not catch a mapping that was created, enabled or moved to a lower `priority` number and would
 now match first. Under first match (Q-CI-1) that is how an administrator narrows what a job gets,
-and a lagging replica would hand out the broader grant. It also re-evaluated only the mappings when
-the issuer row's `version` had changed, so a token validated under issuer settings that had just
-been narrowed (an audience removed, single use switched on) was still issued. INV-3 says that
+and a lagging replica would hand out the broader grant. The same holds for issuer settings that
+have just been narrowed (an audience removed, single use switched on). INV-3 says that
 losing Valkey costs performance, never correctness.
 
 | Option | What it means | For | Against |
@@ -4516,8 +4500,7 @@ which works through a transaction-mode pooler (R-ARCH-019), would then replace t
 `version` columns as revision columns. R-CI-007: the re-check names the counter, validates again on
 an issuer change, the second and third bullets of what it prevents, and two new acceptance
 criteria. R-CI-002: every issuer write notifies the change area `ci_mappings`. R-CI-009: the cache paragraph and
-`ci.mappings.cache_safety_ttl`. R-CI-019: every mapping write increments the counter; the
-acceptance criterion no longer relies on `NOTIFY`. R-CI-020: the metric
+`ci.mappings.cache_safety_ttl`. R-CI-019: every mapping write increments the counter. R-CI-020: the metric
 `quader_ci_mapping_set_stale_total`. Cross-page: [backup-and-restore.md](backup-and-restore.md)
 R-BAK-022 (the four CI revision columns in the initial registry).
 
@@ -4549,7 +4532,7 @@ Status: **Decided by the development agent** — selected from the options below
 R-AUTHZ-014 gives a CI token rights that no policy row holds: the inline grants rendered at the exchange, the cap `read` of a
 cross-project token and the project identity of its owner records. R-AUTHZ-015 forbids a query to PostgreSQL for grant
 evaluation in the steady state, and a revocation must reach every replica within the bound of R-AUTH-023. The exchange
-(W4) writes the data, the evaluator (W5) reads it, and both need one agreed carrier.
+writes the data, the evaluator reads it, and both need one agreed carrier.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4571,38 +4554,29 @@ in which case the cache entry would hold a digest and the grants would load thro
 `internal/auth/token` (`Info.CI`, `CITRequest`, `IssueCITx`), `internal/auth` (`Result.CI`), `internal/httpserver`
 (`Principal.CI`), `internal/authz` (`Subject.CI`, `CIGrantSet`, `CIProject`).
 
-**Amended 2026-11-02 (work package W2, a finding of the manual work):** the bundle of the contracts held one project, one
-group list, one list of inline grants and one list of caps for the whole token, but a token unites the match of the system
-tier with the matches of any number of project tiers (R-CI-009 steps 2 to 4, Q-CI-26), and a cap `read` bounds only the
-grants of the mapping that opted in (R-CI-012). With one bundle-wide project the evaluator could not bound each inline grant
-by its own tier's project, and a bundle-wide cap would cap the system mapping's grants too. The choice (a) stands; the
-bundle is now per contributing mapping: `claims.Frozen` keeps the identity (issuer, GitLab project), the principal set
-(`Mappings`, `MappingIDs`) and the classification, and `Contributions` holds one `claims.FrozenMapping` per mapping with its
-reference and ID, its tier, for a project tier its project by key and ID, its groups, its rendered inline grants (already
-bounded by its caps, `claims.Freeze`) and its caps, which the evaluator applies to that mapping's policy, group and inline
-grants only. The JSON carries `version` (`claims.FrozenVersion`, 1); `claims.DecodeFrozen` refuses another version and a
-bundle whose contributions disagree with its mappings or whose project tier lacks its project, and the token validator
-treats that as a storage fault, never as an acceptance. No row with the earlier shape exists (the exchange was not built).
-Applied in the spec: R-CI-017. Code: `internal/ci/claims/grants.go` (`Frozen`, `FrozenMapping`, `FrozenProject`, `Add`,
-`Check`, `DecodeFrozen`), `scope.go` (`Freeze`, `NarrowFrozen`, `InlineScope`).
+**The bundle is per contributing mapping.** A token unites the match of the system tier with the matches of any number of project
+tiers (R-CI-009 steps 2 to 4, Q-CI-26), and the evaluator bounds each inline grant by its own tier's project. So `claims.Frozen` keeps
+the identity (issuer, CI project), the principal set (`Mappings`, `MappingIDs`), the classification, the `authzEpoch` the exchange read
+and `publicIssuer`, the issuer's setting as the exchange read it
+([Q-CI-112](#q-ci-112--the-bundle-records-whether-the-issuer-is-public-and-switching-an-issuer-public-ends-its-tokens)): the token of a
+public issuer is not internal (R-AUTHZ-030). `Contributions` holds one `claims.FrozenMapping` per mapping with
 
-**Amended 2026-11-03 by [Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token):** the bundle is version 2.
-A contribution carries `expiresAt` when its mapping's `max_ttl_seconds` ends it before the token, and the bundle carries the
-`authzEpoch` the exchange read; the evaluator ignores a contribution after its expiry and, on an index at least that fresh, a
-contribution whose mapping is no longer active. `DecodeFrozen` reads version 1 too and refuses a version-1 bundle with a member of
-version 2.
+- its reference and ID, its tier, and for a project tier its project by key and ID;
+- the principal IDs of its groups, its rendered inline grants (`claims.Freeze`), and its `grantVersion`
+  ([R-CI-013](#r-ci-013--grant-specification), owner's choice of 2026-11-30): the
+  evaluator ignores a contribution whose mapping an index at least as fresh as the bundle holds at another grant version, or no longer
+  holds active;
+- what the derived grants name (R-CI-024: the triggering user, the service accounts, the claim groups and whether they only read), the
+  mapping's writer (Q-AUTHZ-430) and what a provisioning choice administers (R-CI-040, R-CI-041);
+- `expiresAt` when its mapping's `max_ttl_seconds` ends it before the token
+  ([Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token)).
 
-**Amended 2026-11-30 by the owner's choice D5 (c) (R-CI-013, R-CI-017):** the bundle is version 3. A contribution carries the principal
-IDs of its mapping's groups instead of their names and its mapping's `grantVersion`; the evaluator ignores a contribution whose mapping
-an index at least as fresh as the bundle holds at another grant version. `DecodeFrozen` reads version 3 only: pre-alpha, no reader of
-an earlier shape is kept (H-427).
-
-**Amended 2026-12-09 by [Q-CI-9](#q-ci-9--default-for-cross-project-fork-pipelines) (R-CI-012, R-CI-017):** the bundle is version 6. No
-fork's pipeline gets a token, so the bundle carries no cross-project classification and a contribution no caps.
-
-**Amended 2026-12-10 by [Q-CI-112](#q-ci-112--the-bundle-records-whether-the-issuer-is-public-and-switching-an-issuer-public-ends-its-tokens)
-(R-CI-005, R-CI-017):** the bundle is version 7 and carries `publicIssuer`, the issuer's setting as the exchange read it; the token of
-a public issuer is not internal (R-AUTHZ-030). `DecodeFrozen` reads version 7 only.
+No fork's pipeline gets a token ([Q-CI-9](#q-ci-9--default-for-cross-project-fork-pipelines)), so the bundle carries no cross-project
+classification and a contribution no caps. The JSON carries `version` (`claims.FrozenVersion`); `claims.DecodeFrozen` reads the current
+version only (pre-alpha, no reader of an earlier shape is kept, H-427) and refuses a bundle whose contributions disagree with its
+mappings or whose project tier lacks its project; the token validator treats that as a storage fault, never as an acceptance. Code:
+`internal/ci/claims/grants.go` (`Frozen`, `FrozenMapping`, `FrozenProject`, `Add`, `Check`, `DecodeFrozen`), `scope.go` (`Freeze`,
+`NarrowFrozen`, `InlineScope`).
 
 ### Q-CI-18 · Where the gate lives that admits CI tokens on a few operations only
 
@@ -4648,9 +4622,9 @@ algorithm check (step 3) before the issuer selection (step 5), but the algorithm
 | (b) Copy it into `internal/ci/subject` | Two verifiers | No change to the login | Two verifiers that drift; the next RFC 8725 finding is fixed twice, or once |
 | (c) A JOSE library | A new dependency | Maintained elsewhere | A dependency for ~300 lines the repository already has, and a second behavior to audit |
 
-**Choice:** (a). Work package W2 moves `jws.go` (with its tests) to `internal/auth/jws`, exports what the login and the
-key store need (`Parse`, `Verify`, the JWK types, `ParseJWKS`, `SelectKey`) and adds the CI rules; `internal/auth/oidc`
-keeps its behavior and imports it. `internal/ci/subject` stays independent of it by taking its keys as `subject.Key`
+**Choice:** (a). `internal/auth/jws` holds `jws.go` with its tests, exports what the login and the
+key store need (`Parse`, `Verify`, the JWK types, `ParseJWKS`, `SelectKey`) and has the CI rules; `internal/auth/oidc`
+imports it. `internal/ci/subject` stays independent of it by taking its keys as `subject.Key`
 (a `crypto.PublicKey` with its metadata), which the key store builds. The validation is two calls, `Parse` (steps 1, 2, the
 shape of 3, 4) and `Verify` (the rest), because the issuer is selected between them from the unverified `iss`: a token
 of an unknown issuer answers `unknown_issuer` before its algorithm is judged. Both are 400 `invalid_request` (R-CI-008).
@@ -4661,7 +4635,7 @@ issuer selection, which is what R-CI-004 step 5 demands. A shared verifier is th
 in one place. The development agent would revisit this if the login's verifier needs a rule that the CI side must not have.
 
 **Applied in the spec:** R-CI-004 (the two calls). Code: `internal/ci/subject` (the contract), `internal/archtest/layers.go`
-(the leaf `internal/auth/jws` is registered; the package arrives with W2).
+(the leaf `internal/auth/jws`).
 
 ### Q-CI-20 · Schema points where the specification's data models and the existing schema disagree
 
@@ -4695,23 +4669,20 @@ issuance records of a deleted issuer; the answer would then be an export before 
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Seven work packages build the federation in parallel, and two packages that must not import the domain package need its
+Two packages that must not import the domain package need its
 types: `internal/authz` (the evaluator reads the frozen bundle) and `internal/auth/token` (it carries the bundle).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) One package `internal/ci` | Everything in it | One import | `authz` and `token` would import `ci`, which imports `authz` and `token`: a cycle |
 | (b) A domain package and three leaves | `internal/ci` (types, service interfaces, stubs, metrics), and the leaves `internal/ci/reason` (the reason names), `internal/ci/claims` (condition, glob, template, grant specification, scope grammar, save-time rules, the frozen bundle) and `internal/ci/subject` (the subject-token validation) | The pure code is testable without a database and shared by the exchange, the dry run and the save; `authz` and `token` import a leaf | Four packages to learn |
-| (c) A package per work package | `ci/issuers`, `ci/mappings`, `ci/exchange`, … | Each work package owns a directory | Their shared types need a fifth package anyway |
+| (c) A package per concern | `ci/issuers`, `ci/mappings`, `ci/exchange`, … | Each concern has a directory | Their shared types need a fifth package anyway |
 
 **Choice:** (b). The interfaces (`Issuers`, `Mappings`, `Exchanger`, `Revoker`, `Issuances`) are in `internal/ci/services.go`
-and `exchange.go`, one file per concern, so each work package builds its implementation in files of its own; the stubs
-(`StubIssuers`, …) answer 501 `ci_not_implemented` and are wired in `internal/app/wire_ci.go` until a work package replaces its
-member and deletes its stub. The three tasks (`ci-keys-refresh`, `ci-replay-cleanup`, `ci-issuance-retention`) are registered
-with their schedules and the exclusive mode, and their handlers treat the not-implemented answer of a stub as "nothing to do
-yet", so they succeed and need no edit when the service arrives. `quader migrate` calls `Issuers.ApplyDeclared` only when
-`ci.issuers` is not empty until W1 exists, so a configuration that declares issuers stops the migration loudly instead of
-being ignored; W1 calls it always, so an empty list disables the issuers removed from the configuration.
+and `exchange.go`, one file per concern. A service a replica was built without answers 501 `ci_not_implemented`
+([stubs.go](../../internal/ci/stubs.go)). The three tasks (`ci-keys-refresh`, `ci-replay-cleanup`, `ci-issuance-retention`) are registered
+with their schedules and the exclusive mode. `quader migrate` always calls `Issuers.ApplyDeclared`, so an empty list disables the issuers
+removed from the configuration.
 
 **Rationale:** the cycle forces the split, and the pure functions are the part with the most acceptance criteria, which
 unit tests can pin without a stack. The development agent would revisit the three leaves if one of them ends up with fewer
@@ -4801,9 +4772,7 @@ validation ever tries an HMAC verification with a key it holds.
 
 Status: **Decided by the owner on 2026-11-02** — option (d).
 
-Context: the tests of this page need GitLab ID tokens. WP4.6 had planned a real GitLab instance in
-the full run of Test and Release, on the commit that closes the phase and as the M4 exit. R-CI-028
-had its end-to-end suite run the reference pipeline against a GitLab test instance. The issuer
+Context: the tests of this page need GitLab ID tokens, of a real GitLab instance or of the issuer double. The issuer
 double ([test/oidcstub](../../test/oidcstub)) signs GitLab-shaped tokens and is the only way to get
 the faults of R-CI-003 and the malformed tokens of R-CI-004. What keeps it GitLab-shaped is a
 comparison with what a real GitLab issues.
@@ -4834,7 +4803,7 @@ CI would have caught and a re-recording would not.
 **Applied in the spec:** the format row of the comparison table (`CI_JOB_TOKEN`), R-CI-004 (`nbf`),
 R-CI-006 (the observed claim set, the claim table, `default:` and both acceptance criteria),
 R-CI-012 (the fork facts, the last acceptance criterion), R-CI-028 (runs against the double), H-27
-(observed); [roadmap.md](../coverage/roadmap.md) E4.1 and WP4.6.
+(observed).
 
 ### Q-CI-26 · Project administrators manage the CI mappings of their project
 
@@ -4844,7 +4813,7 @@ from the options below; it stands until the owner objects. **Superseded in part 
 
 The owner's use cases: a project administrator adds the pipelines of a GitLab project to those that may write to the
 project's repositories; it gives a whole GitLab instance or group read access to the whole project or to one repository of
-it; a pipeline creates its token through the exchange (unchanged). R-CI-023 had delegation only as P1, to a group.
+it; a pipeline creates its token through the exchange. R-CI-023's delegation goes to a group.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4855,7 +4824,7 @@ it; a pipeline creates its token through the exchange (unchanged). R-CI-023 had 
 **Choice:** (a). `ci_mappings` carries `tier = 'project:<key>'` and `project_id` (foreign key `ON DELETE RESTRICT`); a project
 with mappings answers `409 project_not_empty`. A project administrator sees the issuers read-only, its own tier's mappings
 and dry run, and the issuances of tokens whose mappings include one of the project's (in the MVP, because an administrator
-who writes the mapping must see what it issued); the token carries each contributing mapping's project (`FrozenMapping.Project`, Q-CI-17 as amended), so the evaluator compiles the inline
+who writes the mapping must see what it issued); the token carries each contributing mapping's project (`FrozenMapping.Project`, Q-CI-17), so the evaluator compiles the inline
 grants only against the project's repositories. The bounds are in R-CI-019.
 
 **Rationale:** the owner decided the direction. The mechanism follows the project model already built: the switch that
@@ -4871,15 +4840,15 @@ scopes, the person and the claim snapshot is Q-CI-52).
 `…In` methods of `Mappings`, `Issuers.Choices`, `Issuances.ListForProject`, `MappingSet.OnlyTier`), `claims.FrozenMapping.Project`,
 `claims.IssuerFacts.Project`, `internal/api/v1/ci_project_api.go`, `api/openapi.yaml`.
 
-**Amended 2026-11-03 by [Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token) and
-[Q-CI-49](#q-ci-49--what-bounds-the-cost-of-an-exchange):** the project tier is bounded in what it reaches of a token as well as in what
+By [Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token) and
+[Q-CI-49](#q-ci-49--what-bounds-the-cost-of-an-exchange) the project tier is bounded in what it reaches of a token as well as in what
 it grants. Its render failure drops its own contribution, its `max_ttl_seconds` ends its own contribution, and its disable or delete
 ends its own contribution in every token, which revokes only a token left without another live contribution
 ([Q-CI-70](#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one));
 it never owns a token the system tier contributes to. Its tier holds at most `ci.mappings.max_per_project` mappings of an issuer, and its
 administrator's create checks the prefix before the name is looked up ([Q-CI-51](#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer)).
 
-**Amended 2026-12-08 by [Q-CI-97](#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights):** a project's Maintainers manage its mappings too, each within its own rights
+By [Q-CI-97](#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights) a project's Maintainers manage its mappings too, each within its own rights
 ([Q-CI-98](#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change)).
 
 ### Q-CI-27 · The reason of a missing or malformed time claim
@@ -4980,15 +4949,15 @@ R-CI-002 says the reason names of a management write (`pin_claim_not_immutable`,
 **Choice:** (c). The named rules of the issuers are `pin_claim_not_immutable`, `public_issuer_required`, `kind_not_available`,
 `job_token_fallback_not_available` and the four validation codes `discovery_unreachable`, `issuer_mismatch`, `no_usable_keys`,
 `algorithms_not_offered` (pointer `/issuer`); every other violation (`invalid_name`, `invalid_kind`, `algorithm_not_allowed`,
-`invalid_issuer`, `immutable`, …) answers `validation_failed`. The mapping rules of R-CI-010 to R-CI-014 follow the same shape
-(work package W3): the rules of R-CI-019 that the specification names (`pin_required`, `catch_all_condition`, …) are the `code` and
+`invalid_issuer`, `immutable`, …) answers `validation_failed`. The mapping rules of R-CI-010 to R-CI-014 follow the same shape:
+the rules of R-CI-019 that the specification names (`pin_required`, `catch_all_condition`, …) are the `code` and
 stay in `errors[]` with the pointer of the member.
 
 **Rationale:** it is what the rest of the management API does, so the UI's handling by `code` (R-UI-042) and by pointer works
 unchanged. The development agent would revisit this if a client needs every violation of a request as a top-level code.
 
 **Applied in the spec:** R-CI-002 (the representation list names the shape). Code: `internal/ci/issuers_validate.go`
-(`validationError`), [docs/developer/ci-federation.md](../developer/ci-federation.md) (the contract for W3).
+(`validationError`), [docs/developer/ci-federation.md](../developer/ci-federation.md) (the contract of the mappings).
 
 ### Q-CI-31 · The syntax of `ca_bundle_ref` and the trust an issuer's fetches use
 
@@ -5028,15 +4997,15 @@ Status: **Decided by the development agent** — selected from the options below
 Three points of the contract page could not be built as written. (1) `ci_issuer_keys.jwks` is `NOT NULL`, so an issuer whose first
 fetch fails has no row to carry `last_error`, yet R-CI-003 expects `GET …/keys` to show the class. (2) `?cascade=true` must delete
 the mappings in the issuer's transaction, but `Mappings` had only methods that open their own. (3) Disabling or deleting an issuer
-must revoke its tokens in the same transaction, but the revoker is work package W5's and a stub answers 501.
+must revoke its tokens in the same transaction, and an issuer that never issued a token has nothing to revoke.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (1a) Record the failure only on an existing row | A never-fetched issuer shows nothing | No placeholder | The case an operator needs most (a new issuer that cannot be reached) is invisible, and the task retries every run |
 | (1b) A placeholder row: an empty set and `fetched_at` at the epoch (chosen) | The failure is stored; the placeholder has no keys and is older than `max_stale`, so it fails closed | `last_error` and `next_refresh_at` work for every issuer | A row without a set: the status, the age gauge and the due query treat `fetched_at <= epoch` as "no set" |
-| (2) `Mappings.DeleteForIssuerTx` (chosen) | W3's store deletes the issuer's mappings and principals on the caller's transaction | One transaction, one event per mapping | Adds a method to the contract; the stub answers 501 until W3 |
-| (3a) Always call the revoker | A stub answers 501 for every disable and delete | Simple | An issuer that never issued a token cannot be disabled until W5 |
-| (3b) Call it when the issuer has an issuance record (chosen) | A token exists only with its issuance record, written in the exchange transaction | Nothing to revoke without a record; fails closed (501, nothing written) with one | A second place that knows how tokens are found; W5's revoker still decides what to revoke |
+| (2) `Mappings.DeleteForIssuerTx` (chosen) | The mapping store deletes the issuer's mappings and principals on the caller's transaction | One transaction, one event per mapping | Adds a method to the contract |
+| (3a) Always call the revoker | One path for every disable and delete | Simple | A call that has nothing to do for an issuer that never issued a token |
+| (3b) Call it when the issuer has an issuance record (chosen) | A token exists only with its issuance record, written in the exchange transaction | Nothing to revoke without a record | A second place that knows how tokens are found; the revoker still decides what to revoke |
 
 **Choice:** (1b), (2), (3b).
 
@@ -5057,7 +5026,7 @@ first.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The save adds an entry with `read`; an entry that exists keeps its actions (chosen) | The policy's actions are the policy's: an administrator widens the entry in the policy | Least privilege by default; one place for what a policy grants; the policy's own API and audit keep their meaning | A write through a policy takes two steps; the policy write meets the save-time rules (R-CI-010, R-CI-011) of the mappings it reaches since 2026-11-30 (R-CI-013) |
+| (a) The save adds an entry with `read`; an entry that exists keeps its actions (chosen) | The policy's actions are the policy's: an administrator widens the entry in the policy | Least privilege by default; one place for what a policy grants; the policy's own API and audit keep their meaning | A write through a policy takes two steps; the policy write meets the save-time rules (R-CI-010, R-CI-011) of the mappings it reaches (R-CI-013) |
 | (b) The entry gets every action but `manage` | The mapping receives what the policy could give | One step | A mapping that lists a policy silently receives writes; every such save would need the write rules of R-CI-011 for a grant its author never wrote |
 | (c) `policies` becomes a list of `{name, actions}` | The body states the actions | Explicit | Changes the wire form of R-CI-013, the spec's examples and the UI; two statements of one grant (the body's and the policy's) |
 | (d) The save only checks that the policy already lists the mapping | No write into the policy | No side effect | Impossible on create |
@@ -5071,12 +5040,12 @@ mapping's event shows the policies in its before and after record.
 
 **Rationale:** it keeps the one rule that a policy says what it grants and a mapping only joins it, and it makes the default the
 safe one. The development agent would revisit (a) for (c) if administrators routinely need the policy to grant writes in the same
-request that creates the mapping, or if the review at the walkthrough wants the policy's own audit event for the change.
+request that creates the mapping.
 
 **Applied in the spec:** R-CI-013 (the first bullet: what the save writes and what it keeps), R-CI-010 and R-CI-011 (the write rules
-count the entries' actions). A policy write that would widen a mapping past those rules is refused since 2026-11-30 (R-CI-013,
+count the entries' actions). A policy write that would widen a mapping past those rules is refused (R-CI-013,
 `internal/ci/policy_guard.go`).
-The policy's own event for the change came on 2026-11-28 (`authz.PolicyListChange`). Code: `internal/ci/mappings_bind.go`
+The policy has an event of its own for the change (`authz.PolicyListChange`). Code: `internal/ci/mappings_bind.go`
 (`resolveGrants`, `applyBindings`, `releaseBindings`), `queries/ci_mappings.sql` (`CiMappingPolicyBindings`, `CiPoliciesLock`, `CiPolicyEntryDelete`).
 
 ### Q-CI-36 · What the dry run answers where it cannot know
@@ -5084,8 +5053,8 @@ The policy's own event for the change came on 2026-11-28 (`authz.PolicyListChang
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 The dry run (R-CI-019) evaluates the mapping set of the issuer on a claim set. Three of its answers need something it does not
-have: whether a `scope` item is held through a policy or a group (the authorization index is the use-time evaluator's, work package
-W5), what the lifetime is (`ComputeTTL` is the exchange's, work package W4), and what a request without `now` should do with
+have: whether a `scope` item is held through a policy or a group (the authorization index is the use-time evaluator's),
+what the lifetime is (`ComputeTTL` is the exchange's), and what a request without `now` should do with
 the time claims.
 
 | Option | What it means | For | Against |
@@ -5103,9 +5072,7 @@ are checked only when the request carries `now` and both `exp` and `iat`, by the
 PostgreSQL and not from the replica's copy, so an administrator who just saved a mapping sees it.
 
 **Rationale:** the dry run is a tool for the author of a mapping, and a mapping that lists a policy is the normal one; an answer
-that says what it did not check is more useful than a refusal, and (c) would make a read depend on an index it does not own. The
-development agent would revisit (b) when the evaluator of W5 can answer the held question without a request, and the lifetime when
-W4 exports `ComputeTTL` (the dry run then calls it).
+that says what it did not check is more useful than a refusal, and (c) would make a read depend on an index it does not own.
 
 **Applied in the spec:** R-CI-019 (the dry run's answer: `selected`, `failedLeaf`, the warning, the time check). Code:
 `internal/ci/mappings_evaluate.go`, `internal/ci/subject/times.go`.
@@ -5137,7 +5104,7 @@ administrator who writes a mapping needs the pipeline for it).
 revisit (b) if administrators of projects complain about the message, which a detail per case can mend without a second code.
 
 **Applied in the spec:** R-CI-019 (the project bounds: the policy answer, the snippet route), R-AUTHZ-026 (Deleting a project and the
-table row name the CI mappings), R-API-035. The gap H-413 no longer exists: a mapping name is bare and unique per issuer and tier.
+table row name the CI mappings), R-API-035. A mapping name is bare and unique per issuer and tier.
 Code: `internal/ci/mappings_bind.go`, `internal/ci/mappings_write.go` (`create`, `lockMapping`), `internal/project` (`Project.CIMappings`),
 `internal/api/v1/ci_project_api.go`, `api/openapi.yaml` (`getProjectCiSnippet`).
 
@@ -5248,14 +5215,12 @@ criterion). Code: `internal/ci/ttl.go` (`ComputeTTL`), `internal/ci/exchange_req
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-CI-003's key rules existed twice: in `internal/ci/keys_jwks.go`, written by W1 while the shared leaf did not exist, and in
-`jws.ParseJWKS` of `internal/auth/jws` (W2, Q-CI-19). They disagreed in places: W1 ignored a second key of the same `kid` and kept a
-key whose private half was published (it only stripped the members), W2 refused the private key and a key whose own `alg` names
-another curve, and the reasons were different texts. The key status showed W1's verdict while the validation fitted W2's.
+Context: both the issuer store, which keeps a fetched key set and shows each key's state, and the validation read R-CI-003's key rules.
+The question is whether they share one reader (`jws.ParseJWKS` of `internal/auth/jws`, Q-CI-19).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Keep W1's rules, remove `ParseJWKS` | The issuer store's parser stays | No change to the key store | The login keeps a parser of its own or moves onto W1's, which lives in a domain package the login must not import |
+| (a) Keep the issuer store's rules, remove `ParseJWKS` | The issuer store's parser stays | No change to the key store | The login keeps a parser of its own or moves onto the store's, which lives in a domain package the login must not import |
 | (b) Keep `ParseJWKS`; the key store reduces a fetched set entry by entry with it and reads the stored form with it again (chosen) | A usable key is stored with its public members, an ignored one with its `kid`, `kty`, `alg` and the stable reason; the candidates are `jws.Candidates` | One implementation for the login, the key status and the validation; the stable reason names; a private key is never usable | The reasons in the key status change (`rsa_key_too_small` instead of a sentence); a repeated `kid` is no longer a rule |
 | (c) Both, with a test that holds them equal | Two parsers and a comparison | No migration of code | Two places to fix the next RFC 8725 finding, which Q-CI-19 chose against |
 
@@ -5366,12 +5331,9 @@ Examples gain a rule for branch pipelines.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the security audit of phase 5 (2026-11-03, HIGH). R-CI-009 says that tiers combine by union and that a project's mapping
-can shadow no other tier, but a project tier's mapping reached the whole token of every job it matched. Its `max_ttl_seconds`
-bounded the token (the smallest bound of all contributing mappings; 1 s refused every exchange with `ttl_below_minimum`), a render
-failure of its template failed the exchange after the system tier had contributed, and its disable or delete revoked every token
-whose issuance record listed it, the system tier's included. A project administrator could thereby deny every job a system mapping
-serves, and shorten what the administrators grant.
+Context: R-CI-009 says that tiers combine by union and that a project's mapping can shadow no other tier. Three things of a mapping could
+reach beyond its own grants: its `max_ttl_seconds`, a render failure of its template, and its disable or delete. What each of them may
+do to a token that another tier contributes to is this decision.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5393,12 +5355,9 @@ serves, and shorten what the administrators grant.
   its own bound, whichever is shorter, frozen as `FrozenMapping.ExpiresAt` on the database clock that the token row's expiry counts
   from (`CiExchangeClock`). A contribution's window below `ci.token.min_ttl` is not refused; the owner's is, as before. Saves refuse a
   `max_ttl_seconds` of a mapping or an issuer below `ci.token.min_ttl`.
-- **Bundle version 2.** `claims.FrozenVersion` is 2: `expiresAt` per contribution and the `authzEpoch` the exchange read in its
-  transaction. `DecodeFrozen` still reads version 1, because a token issued before the upgrade lives on for up to
-  `ci.token.max_ttl` and needs no expiry of its own (its lifetime was the minimum over all its mappings); it refuses a version-1
-  bundle with a member of version 2 and every other version. The version moved instead of adding optional members, because a reader
-  of version 1 would ignore `expiresAt` and grant a project's contribution beyond its bound; it now refuses the bundle, as a storage
-  fault (H-427). Version 3 (2026-11-30, Q-CI-17 amended) replaced the reader of version 1.
+- **The bundle** carries `expiresAt` per contribution and the `authzEpoch` the exchange read in its transaction. A new member moves
+  the version instead of being optional, because a reader that does not know `expiresAt` would grant a project's contribution beyond
+  its bound; `DecodeFrozen` reads the current version only and refuses every other as a storage fault (Q-CI-17).
 - **Revocation.** A system mapping's disable or delete revokes as before: the tokens it owns and those whose record lists it (it owns
   every token it contributes to). A project mapping's revokes the tokens it owns only. For the other tokens, the evaluator
   (`Index.CIGrants`) ignores a contribution after its expiry, and a contribution whose mapping a grant index at least as fresh as the
@@ -5408,7 +5367,7 @@ serves, and shorten what the administrators grant.
   it cannot know a mapping created just before the exchange.
 
 **Rationale:** the union of R-CI-009 is only a union if each tier's input stays its own: the frozen bundle was already per
-contribution (Q-CI-17 as amended), and lifetime and liveness are two more things that belong to a contribution. Keeping the system
+contribution (Q-CI-17), and lifetime and liveness are two more things that belong to a contribution. Keeping the system
 tier's render failure fatal and its revocation unchanged leaves the administrators' semantics as specified; the project tiers lose
 their reach into the other tiers. Deciding liveness in the evaluator reuses the index every request already confirms (R-AUTHZ-028)
 instead of a second write path into tokens. The development agent would revisit this if the index rebuilds caused by mapping writes
@@ -5417,30 +5376,27 @@ end to take effect within the revocation bound rather than the index's (H-425); 
 
 **Applied in the spec:** R-CI-001 (`max_ttl_seconds` between the two bounds), R-CI-009 (steps 4 and 6, the owner, an acceptance
 criterion), R-CI-016 (the formula, the contribution window, the floor at the save, an acceptance criterion), R-CI-017 (the bundle,
-revocation per tier, the contribution dropped at use time, the principal mirror, an acceptance criterion), Q-CI-17 and Q-CI-26
-(amended). Code: `internal/ci/select.go` (`Select`, `SelectTraced`, `Dropped`), `internal/ci/ttl.go` (`ComputeLifetime`,
+revocation per tier, the contribution dropped at use time, the principal mirror, an acceptance criterion), Q-CI-17 and Q-CI-26. Code: `internal/ci/select.go` (`Select`, `SelectTraced`, `Dropped`), `internal/ci/ttl.go` (`ComputeLifetime`,
 `tokenOwner`), `internal/ci/exchange_tx.go` (`mint`), `internal/ci/revoke.go`, `internal/ci/mappings_write.go`
-(`notifyMappingState`), `internal/ci/claims/grants.go` (version 2), `internal/authz/ci.go` (`ciContributes`),
+(`notifyMappingState`), `internal/ci/claims/grants.go`, `internal/authz/ci.go` (`ciContributes`),
 `internal/authz/index.go` and `source.go` (`Snapshot.CIMappings`), `queries/ci_exchange.sql` (`CiExchangeClock`),
 `queries/ci_mappings.sql` (`CiMappingsActive`), `queries/ci_issuances.sql` (`CiIssuanceTokensOfMapping`). Tests:
 `TestR_CI_009_*` (`test/integration/ci/tiers_test.go`, `internal/authz/ci_test.go`, `internal/ci/exchange_service_test.go`,
 `internal/ci/claims/bounds_test.go`), `TestR_CI_009_AProjectTiersRenderFailureDropsOnlyItsContribution`,
 `TestR_CI_016_AMappingsBoundEndsOnlyItsOwnContribution`, `TestR_CI_016_ABoundBelowTheFloorIsRefusedAtTheSave`.
 
-**Amended 2026-12-02 by [Q-CI-70](#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one):**
-the revocation above is replaced. A mapping's end, of either tier, takes its contribution out of every token that carries it within the
+**The revocation is that of [Q-CI-70](#q-ci-70--a-mappings-end-ends-its-contribution-within-the-revocation-bound-and-the-token-passes-to-the-longest-remaining-one):**
+a mapping's end, of either tier, takes its contribution out of every token that carries it within the
 revocation bound; a token whose owner it was passes to the longest remaining contribution; only a token left without a live
-contribution is revoked. The evaluator's check of the index stays as the second line.
+contribution is revoked. The evaluator's check of the index is the second line.
 
 ### Q-CI-48 · A declared issuer's issuer URL and kind never change under its name
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the security audit of phase 5 (2026-11-03, MEDIUM). `quader migrate` replaced a declared issuer by name with whatever the
-entry said, `issuer` URL and `kind` included, although the API refuses both as `immutable`. The pins of its mappings, the package owners
-`ci:<issuer>:repo:<id>` (stored by issuer ID) and the unpinned mappings of a private issuer moved under the same ID to another
-GitLab instance, whose projects with the same IDs then held what the old instance's had; the old key set stayed valid until the next
-refresh, and nothing was revoked.
+Context: the API refuses a change of an issuer's `issuer` URL and `kind` as `immutable`, because the pins of its mappings and the package
+owners `ci:<issuer>:repo:<id>` (stored by issuer ID) mean the projects of that one instance. A declared issuer is matched by its name, so
+an entry in the configuration can name another URL or kind under the same name.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5463,11 +5419,8 @@ explicit, audited rename operation would be the way, not an in-place edit.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the security audit of phase 5 (2026-11-03, MEDIUM). Every validly signed token of an issuer, whichever project it comes from,
-evaluated up to `ci.mappings.max_per_issuer` (1,000) mappings shared by all tiers, each to its end with a trace, its regular
-expressions compiled twice per evaluation and its literals decoded per evaluation, with no bound on a literal's size, while the
-exchange held the issuer row `FOR SHARE` and a connection. One project's administrator could fill the issuer's limit and make every
-exchange of every other project expensive.
+Context: an exchange evaluates the mappings of its issuer, of all tiers, while it holds the issuer row `FOR SHARE` and a connection, and
+any project of the issuer can start one. Its cost must not grow with what one project's administrator stores.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5501,10 +5454,8 @@ of the conditions by their pin values (an `in` on `project_id` decides most mapp
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the security audit of phase 5 (2026-11-03, LOW). A changed `jwks_uri` or `discovery_url` kept the stored key set of the old
-location until the next refresh (up to `ci.signing_keys.max_refresh_interval`, 24 h), so keys the administrator meant to stop trusting
-kept validating tokens. Switching `public_issuer` on, or removing a claim from `pin_claims`, left the mappings saved under the old
-settings in force, although their saves would now be refused (`pin_required`, `unpinned_write`).
+Context: a change of an issuer's settings can narrow what it trusts: a new `jwks_uri` or `discovery_url`, `public_issuer` switched on, a
+claim removed from `pin_claims`. The question is what happens to the stored key set and to the mappings saved under the old settings.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5530,25 +5481,21 @@ would fetch before the commit.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. **Superseded in part by [Q-AUTHZ-214](authorization.md#q-authz-214--a-projects-ci-mappings-are-named-within-the-project-like-its-policies-and-service-accounts)**: a project's mappings are named within the project without a prefix, so the check of the prefix before the lookup goes; the 409 answers only for a name of the project's own tier because the name is scoped to it.
 
-Context: the security audit and the code review of phase 5 (2026-11-03, LOW). Four edges of the exchange and the mapping writes:
-a `scope` key that names no repository answered `scope_malformed` and one that exists `scope_not_granted`, an oracle of repository
-existence for every job a mapping matches, so for every project administrator who controls a pipeline; a project administrator's
-create answered `409 already_exists` before it checked the project's prefix, so it learnt whether any mapping of any tier had any
-name; `ci.replay.retention_after_expiry: 0` let the cleanup, which compares on the database clock, delete the `jti` of a single-use
-token that a replica with a lagging clock still accepts, and the stored `exp` was truncated to the second; and a replica whose copy
-of the issuers lagged refused a just-created or re-enabled issuer until the copy's `SafetyTTL` (10 min), because a miss was answered
-from the copy.
+Context: four edges of the exchange and the mapping writes need an answer: what a `scope` key that names no repository answers beside one
+that exists and is not granted; what a project administrator's create may learn of other tiers' names; how long a used `jti` is kept
+when replicas' clocks differ from the database's (`ci.replay.retention_after_expiry`); and what a replica does with an issuer its copy
+does not hold yet.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Close each edge where it is (chosen) | An unknown key answers `scope_not_granted` with the description of every item that is not granted; the project's prefix is checked before the name is looked up; `retention_after_expiry` at least 1 minute and the stored `exp` rounded up; a miss or a disabled hit of the issuer copy re-reads the issuers, at most once per replica and `cluster.epoch_poll_interval` | No existence oracle; the 409 only for the caller's own namespace; a margin for clock skew; a new issuer within one poll interval on any replica | A typo in a scope key reads as "not granted"; made-up `iss` values cost one read of the issuers per interval and replica |
-| (b) Document the edges | Widen H-413 and H-418 | No change | An oracle and a probe stay open to every project administrator |
-| (c) Reserve the project prefixes against the system tier too | A system mapping's name never starts with a project's key and a hyphen, as Q-AUTHZ-200 does for global policies | H-413 would close completely | The project create would have to check the mapping names of every issuer; the system tier's administrators are trusted with any name |
+| (b) Document the edges | A gap (H-418) | No change | An oracle and a probe stay open to every project administrator |
+| (c) Reserve the project prefixes against the system tier too | A system mapping's name never starts with a project's key and a hyphen, as Q-AUTHZ-200 does for global policies | No name of another tier to collide with | The project create would have to check the mapping names of every issuer; the system tier's administrators are trusted with any name |
 
-**Choice:** (a). The finding "project key prefixes overlap" is not reachable: no project key is another's followed by a hyphen
+**Choice:** (a). Project key prefixes do not overlap: no project key is another's followed by a hyphen
 ([authorization.md](authorization.md) Q-AUTHZ-176, `project_key_overlap` both ways), so a mapping of project `ab` named `ab-c-…`
-can never be project `ab-c`'s; `TestQ_CI_51_AProjectAdministratorProbesNoNameOutsideItsPrefix` holds it. What the probe could reach
-beyond the prefix was the order of the checks, which (a) fixes; what remains under the prefix is H-413.
+can never be project `ab-c`'s. A mapping's name is bare and unique per issuer and tier, so a create tells nothing of another tier's
+names.
 
 **Rationale:** an anonymous endpoint and a delegated write answer only what the caller may know; the re-read follows the protocol R-CI-003
 already uses for an unknown `kid`, with the same bound. The development agent would revisit the scope answer if clients need to tell a
@@ -5560,7 +5507,7 @@ the configuration), R-CI-019 (the prefix before the lookup). Code: `internal/ci/
 `UnknownKey`), `internal/authz/ci_scope.go`, `internal/ci/mappings_write.go` (`create`), `internal/ci/claims/check.go`
 (`CheckProjectName`), `internal/config/ci.go`, `internal/ci/exchange_tx.go` (`ceilUnix`), `internal/ci/issuers_read.go` (`Resolve`,
 `rereadIssuers`). Tests: `TestR_CI_007_AnUnknownScopeKeyAnswersAsANotGrantedOne`, the scope cases of
-`TestR_CI_008_EveryReasonOfTheErrorTable` (`exchange_errors_test.go`), `TestQ_CI_51_AProjectAdministratorProbesNoNameOutsideItsPrefix`, `TestR_CI_018_TheReplayRetentionHasAFloor`,
+`TestR_CI_008_EveryReasonOfTheErrorTable` (`exchange_errors_test.go`), `TestR_CI_018_TheReplayRetentionHasAFloor`,
 `TestR_CI_018_TheStoredSubjectExpiryRoundsUp`, `TestR_CI_003_ALaggingReplicaLearnsANewIssuerWithinThePollInterval`.
 
 ### Q-CI-52 · The state of an issuance record, and what a project's view of one shows
@@ -5666,10 +5613,8 @@ Status: Decided by the development agent — selected from the options below; it
 
 Its entry in the decision log: [ADR-158](../decisions.md#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers).
 
-Context: the comparators of R-CI-020 read `maxTtlSeconds: 0` as a bound of 0, which "is not larger" than 3600, while the write paths
-store a bound of 0 or less as `NULL` and read it back as unbounded: a forged `ci.issuer.updated` or `ci.mapping.updated` with
-`"maxTtlSeconds": 0` removed the bound. A negative `clockSkewSeconds` passed as "not larger" and moved the restore cut-off of R-CI-018
-before `restored_at`. Both are values the API refuses on a save.
+Context: the write paths store a bound of 0 or less as `NULL`, which reads back as unbounded, and the API refuses such a value on a save. A
+journaled record carries the values as JSON, and a comparator must not take a value the API refuses for a narrowing.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5784,7 +5729,7 @@ weighed.
 | (c) GitLab and GitHub named, the rest `generic` without recipes | Smallest | — | bitbucket.org, which the owner named, becomes a hand-made issuer |
 
 **Choice:** (a), the owner's decision. Each recipe's token is recorded where an agent can reach the system, else taken from the
-provider's documentation and marked so (package P1).
+provider's documentation and marked so.
 
 **Rationale:** the owner's decision. The development agent records no revisit condition.
 
@@ -5827,7 +5772,7 @@ disabled ones included (`Choices` of [issuers_read.go](../../internal/ci/issuers
 | (c) Every enabled issuer is available | No switch | — | The administrator cannot approve an instance for system use without offering it to every project |
 
 **Choice:** (a). Withdrawing availability suspends the project mappings of that issuer and revokes their tokens, without deleting
-them; switching it on again restores them (package P2).
+them; switching it on again restores them.
 
 **Rationale:** a withdrawn approval must end the reference at once, and an administrator's switch must not destroy an Owner's work.
 The development agent would revisit (a) if an installation needs an issuer for some projects only.
@@ -5845,7 +5790,7 @@ können.") — selected from the options below; it stands until the owner object
 | (a) The CI view lists every mapping by pipeline and by repository with its effective grants, and edits them in place (chosen) | R-CI-036, R-UI-279 | Answers both questions an administrator asks: what may this pipeline do, who may write here | Effective grants need the authorization index |
 | (b) The issuer's Mappings tab, across issuers | A list of mappings | Small | Shows policy names, not what they give; nothing per repository |
 
-**Choice:** (a). Every edit is the mapping's existing `PUT` with `If-Match`; the view adds no write of its own (package P3).
+**Choice:** (a). Every edit is the mapping's existing `PUT` with `If-Match`; the view adds no write of its own.
 
 **Rationale:** "welche Befugnisse" are the actions a pipeline ends up with, so the view resolves policies and groups; the reverse
 view answers who can write to a repository. The development agent would revisit (a) if the grant resolution cost more than a
@@ -5876,7 +5821,7 @@ development agent would revisit (a) for a provider whose administrators refuse a
 
 ### Q-CI-80 · Provider connections are declared in the values only
 
-Status: **Decided by the development agent** (decision d of the CI plan, package P4); it stands until the owner objects.
+Status: **Decided by the development agent**; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5894,7 +5839,7 @@ would revisit (a) if administrators had to register connections more often than 
 
 ### Q-CI-81 · Browsing exists only where a pick becomes a pin
 
-Status: **Decided by the development agent** (decision e of the CI plan, package P5); it stands until the owner objects.
+Status: **Decided by the development agent**; it stands until the owner objects.
 
 Context: the owner asked that a user can search the CI providers made available, "z.B. bei Github eine private Organisation zu
 durchsuchen und dort Repositories und Branches auszuwählen um mit der Rechtevergabe zu beginnen". Which CI systems get a picker?
@@ -5914,7 +5859,7 @@ repository at a provider Quader can browse.
 
 ### Q-CI-84 · The picker stores display labels beside the IDs
 
-Status: **Decided by the development agent** (decision h of the CI plan, package P5); it stands until the owner objects.
+Status: **Decided by the development agent**; it stands until the owner objects.
 
 Context: a picked condition compares IDs (`repository_id equals "812734"`). A reader of the mapping list or the CI view sees the
 number and no name until a job has run.
@@ -5935,15 +5880,15 @@ were taken for the truth (H-2575).
 
 ### Q-CI-85 · A browse key travels as a query parameter, and a cursor is a page value
 
-Status: **Decided by the development agent** (package P5); it stands until the owner objects.
+Status: **Decided by the development agent**; it stands until the owner objects.
 
-Context: the plan named the routes `…/browse/repositories/{rid}/branches`. GitHub's, Bitbucket's and Forgejo's repository key is
+Context: the branches of a repository need a route. GitHub's, Bitbucket's and Forgejo's repository key is
 `owner/name`, and the providers page by a URL they hand out.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) `…/browse/branches?repository=owner/name`; the next page is the provider's page value, checked against `^[A-Za-z0-9_-]{1,128}$` (chosen) | One route per list; a cursor is never a URL | A slash in a key survives every proxy; the server never follows a URL a provider or a client gave | The path does not nest |
-| (b) The key in the path, `%2F`-escaped | Nested routes | As planned | Proxies and routers decode `%2F` differently |
+| (b) The key in the path, `%2F`-escaped | Nested routes | The path nests | Proxies and routers decode `%2F` differently |
 | (c) The provider's next URL as the cursor | No parsing | Exact | The server would call a URL the client sent: a request to any host |
 
 **Choice:** (a). A list the provider cannot search (GitHub's branches and environments and installations, Forgejo's organizations
@@ -5959,8 +5904,7 @@ within a page if a provider offers a search for it.
 Status: **Decided by the owner on 2026-12-04** — "CI decision 4: Option b." (his CI decision 4).
 
 Context: tokens of Azure DevOps via Entra and of Kubernetes service accounts (Tekton, Argo) name a service connection or a namespace
-and service account, but no repository or branch, so Q-CI-73's pin cannot apply. The chosen row is his; the other is the alternative
-the plan weighed.
+and service account, but no repository or branch, so Q-CI-73's pin cannot apply. The chosen row is his.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5989,7 +5933,7 @@ the options below; it stands until the owner objects.
 
 **Choice:** (a). Never writes ("lesen"), and only on an issuer that is not public: on gitlab.com, github.com or bitbucket.org
 "every job" would be every account on the internet, so there the broadest mapping is every job of one group, organisation or
-workspace, pinned by its ID (R-CI-005). Package P7 built it ([Q-CI-89](#q-ci-89--the-every-job-mapping-is-written-by-one-put-and-its-refusals-reuse-the-mapping-rules) to [Q-CI-91](#q-ci-91--the-screen-edits-what-every-job-reads-and-keeps-what-only-the-api-set)).
+workspace, pinned by its ID (R-CI-005). [Q-CI-89](#q-ci-89--the-every-job-mapping-is-written-by-one-put-and-its-refusals-reuse-the-mapping-rules) to [Q-CI-91](#q-ci-91--the-screen-edits-what-every-job-reads-and-keeps-what-only-the-api-set) say how.
 
 **Rationale:** one mapping per issuer gives one line per issuer in the CI view and a fixed principal `ci:<issuer>/every-job` for
 policies. Because every job of the issuer becomes an internal subject, it also reads every `internal` repository (H-1052,
@@ -6040,7 +5984,7 @@ Status: **Decided by the development agent under the owner's words of 2026-12-04
 referenziert werden") — selected from the options below; it stands until the owner objects.
 
 Context: Q-CI-74 gives each issuer an administrator's switch. What happens to the project mappings already on an issuer when the
-switch goes off, and what the switch governs beside a disabled issuer, is this decision (decision c of the CI plan).
+switch goes off, and what the switch governs beside a disabled issuer, is this decision.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6061,13 +6005,13 @@ The development agent would revisit (a) if Owners need to edit a suspended mappi
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the plan gave a generic issuer four role claims (protection, repository, ref, environment). The other roles (tenant, run, job,
+Context: a generic issuer has fields for four role claims (protection, repository, ref, environment). The other roles (tenant, run, job,
 actor, event, the identity of R-CI-032's second case) have no field, and a Kubernetes token names its namespace and service account
 inside the object `kubernetes.io`, while CircleCI's claim names hold dots (`oidc.circleci.com/org-id`).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The four fields only, each a claim name | The plan's | Smallest | A Kubernetes write can never be pinned (no field for the identity), the issuance record of a recipe names no run or job, and a dotted name cannot be told from a path |
+| (a) The four fields only, each a claim name | No recipe | Smallest | A Kubernetes write can never be pinned (no field for the identity), the issuance record of a recipe names no run or job, and a dotted name cannot be told from a path |
 | (b) The issuer records its `recipe`; the recipe gives every role, the four fields override theirs, each a claim path (a list of members) (chosen) | Migration `ci_provider_profiles`: `recipe`, four `text[]` columns | Every role of the recipe is known; a path is unambiguous; a generic issuer without a recipe names its four roles itself | A recipe is a little more than a prefill: it is read at every exchange |
 | (c) A field per role | No recipe at run time | Everything editable | Eleven fields an administrator never needs |
 
@@ -6082,12 +6026,12 @@ role the recipe gets wrong, which is then one field more.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the plan let the double serve one issuer per profile on one listener and pick a base claim set by `MintOptions.Profile`. The
+Context: the tests need issuers of several CI systems, each with its own claim set. The
 double depends on the standard library only, so it cannot read the profiles of `internal/ci/profile`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Several issuers on one listener, `MintOptions.Profile` | The plan's | One process for every system | The double imports the product's profile table, or keeps a copy that drifts |
+| (a) Several issuers on one listener, `MintOptions.Profile` | One double | One process for every system | The double imports the product's profile table, or keeps a copy that drifts |
 | (b) One double per issuer, `Config.Path` for an issuer URL with a path and `MintOptions.Base` for the claim set, which the test takes from the profile's fixture (chosen) | Each double has its own keys | The double stays standard library; the fixture is the one source; "a token of issuer A is not verified with B's keys" holds by construction | A test of two systems starts two doubles (milliseconds) |
 
 **Choice:** (b). The end-to-end set `ci` keeps one double, GitLab's; no new leg (CLAUDE.md).
@@ -6108,7 +6052,7 @@ Context: the owner's D2 asks for "one recorded token each". GitLab's are recorde
 | (a) Wait for recordings | Nothing ships unrecorded | Every fixture is real | No work could start; accounts the agents do not open |
 | (b) Record what can be reached, take the rest from the providers' documentation, each fixture naming its source (`recorded <date> on <system>` or `documented <url>`) (chosen) | `internal/ci/profile/fixtures/*.json` | No work waits; the gap is visible in the fixture and the manual | A documented example can differ from a real token |
 
-**Choice:** (b). Package P1 recorded none beyond GitLab's: GitHub, Bitbucket, CircleCI, Buildkite and Entra need an account; Forgejo,
+**Choice:** (b). None is recorded beyond GitLab's: GitHub, Bitbucket, CircleCI, Buildkite and Entra need an account; Forgejo,
 Jenkins and a Kubernetes cluster were not started for one claim set each. GitHub's fixture is its documented example with every claim of
 the live discovery document's `claims_supported` (read 2026-12-04).
 **Rationale:** the first real token replaces its fixture: one file and its unit test, which checks that the profile's roles still
@@ -6117,7 +6061,7 @@ resolve. The development agent would revisit this as soon as an owner or a build
 
 ### Q-CI-89 · The every-job mapping is written by one PUT, and its refusals reuse the mapping rules
 
-Status: **Decided by the development agent** (package P7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-CI-039 fixes the resource (`GET|PUT|DELETE …/every-job`, one per issuer) and the save codes, not how a first one is
 created, nor how an issuer switch to public or a policy write that widens it answers.
@@ -6139,7 +6083,7 @@ detail.
 
 ### Q-CI-90 · The every-job mapping owns a token before a project's mapping
 
-Status: **Decided by the development agent** (package P7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: a token belongs to one contribution, whose `max_ttl_seconds` is the token's (R-CI-016, Q-CI-47): the system tier's, else the
 longest project contribution. A job that no system mapping matches but the every-job mapping and a project's mapping do needs an
@@ -6157,10 +6101,10 @@ it if the owner wants a project's bound to win.
 
 ### Q-CI-91 · The screen edits what every job reads, and keeps what only the API set
 
-Status: **Decided by the development agent** (package P7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: the owner's rule "simple by default, details on demand" (2026-11-12) and the plan's "the editor's actions are `read` only,
-with no condition builder". The API resource is a whole mapping (groups, several inline grants, paths, a lifetime, options).
+Context: the owner's rule "simple by default, details on demand" (2026-11-12): the editor's actions are `read` only,
+with no condition builder. The API resource is a whole mapping (groups, several inline grants, paths, a lifetime, options).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6176,15 +6120,15 @@ says why there is no every job and points to the mappings below it, where one pi
 
 ### Q-CI-92 · Withdrawing an issuer from projects leaves its every-job mapping
 
-Status: **Decided by the development agent** (package P7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-CI-035 (package P2) suspends a project's mappings on an issuer that an administrator withdrew from projects
+Context: R-CI-035 suspends a project's mappings on an issuer that an administrator withdrew from projects
 ([Q-CI-79](#q-ci-79--a-withdrawn-issuer-suspends-the-projects-mappings-and-ends-their-tokens)). The every-job mapping also gives jobs of
 every project a token, so the question is whether a withdrawal reaches it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Untouched: it stays live like a system mapping (chosen) | P2's suspension keys on a project's tier (`project_id`), which the every-job mapping has none of | Availability is the administrators' approval of Owners' references; the every-job mapping is the administrators' own grant on the issuer, as a system mapping is. The owner's words name "every valid job of instance XY", not projects that were approved | A withdrawal does not stop what every job reads: the administrator stops it with **Stop** |
+| (a) Untouched: it stays live like a system mapping (chosen) | The suspension keys on a project's tier (`project_id`), which the every-job mapping has none of | Availability is the administrators' approval of Owners' references; the every-job mapping is the administrators' own grant on the issuer, as a system mapping is. The owner's words name "every valid job of instance XY", not projects that were approved | A withdrawal does not stop what every job reads: the administrator stops it with **Stop** |
 | (b) Suspended with the project mappings | Every job reads only while the issuer is available | One switch ends every grant that reaches a project's job | Mixes two decisions: an issuer kept from Owners (the default) could never let every job read |
 
 **Choice:** (a).
@@ -6194,7 +6138,7 @@ development agent would revisit it if the owner wants one switch to stop every g
 
 ### Q-CI-93 · A pipeline of the CI view is what the pin rules read at the top of a condition
 
-Status: **Decided by the development agent** (CI package P3, 2026-12-04).
+Status: **Decided by the development agent** (2026-12-04).
 
 Context: R-CI-036 groups the mappings into pipelines by "the repository pin of a mapping's top-level `all`". A condition can name a
 repository in many places; which of them makes a pipeline, and what a pipeline's row is called, is this decision.
@@ -6488,7 +6432,7 @@ from the configuration does.
 
 **Choice:** (a). The provider's issuer is read again from `auth.oidc.providers` at the exchange: a provider no longer configured, or
 one whose issuer is no longer the CI issuer's, is `login_provider_gone` whatever `if_unknown` says. The details are
-`triggering_user_unknown`, `triggering_user_inactive`, `login_provider_gone` and, since 2026-12-23,
+`triggering_user_unknown`, `triggering_user_inactive`, `login_provider_gone` and
 `triggering_user_local_administrator` ([identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-698); the body never carries them (R-CI-008). The denial
 audit writes the first denial of an address and reason in a minute and counts the rest (R-CI-021), so a second detail of the same
 address in that minute is only counted.
@@ -6507,7 +6451,7 @@ available at use time. Open was what of the derived grants the bundle holds.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The IDs (the user, the accounts, the claim groups) and `DerivedReadOnly`; status and grants are read live (chosen) | `claims.FrozenVersion` 5; a disabled account, user or deleted group gives nothing at once | A removal reaches a live token within the revocation bound; the write rule of Q-CI-100 is decided once, on the mapping as the exchange read it | A CI-side membership change waits for the next exchange |
+| (a) The IDs (the user, the accounts, the claim groups) and `DerivedReadOnly`; status and grants are read live (chosen) | A disabled account, user or deleted group gives nothing at once | A removal reaches a live token within the revocation bound; the write rule of Q-CI-100 is decided once, on the mapping as the exchange read it | A CI-side membership change waits for the next exchange |
 | (b) The grants themselves | No lookup at use time | — | A revoked grant would live as long as the token |
 | (c) Nothing; resolve at use time from the mapping | Always current | — | Needs the subject token's claims at every request |
 
@@ -6640,7 +6584,7 @@ setting can change while tokens live.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The bundle carries `publicIssuer` as the exchange read it; switching the issuer public revokes its tokens (chosen) | Version 7 of the bundle; `writeUpdate` revokes as for a disable | The decision reads no row; no token of a CI that is now public reads `internal`, from the commit of the switch on | Running jobs of that issuer fail at their next request and need a new exchange |
+| (a) The bundle carries `publicIssuer` as the exchange read it; switching the issuer public revokes its tokens (chosen) | A member of the bundle; `writeUpdate` revokes as for a disable | The decision reads no row; no token of a CI that is now public reads `internal`, from the commit of the switch on | Running jobs of that issuer fail at their next request and need a new exchange |
 | (b) The bundle carries it, nothing revokes | The tokens issued while private read `internal` until they end | No job breaks | For up to `ci.token.max_ttl` a token of a CI the administrator just called public reads what a public CI's token must not |
 | (c) The evaluator reads the issuer's setting live, from the grant index | A switch reaches every token within the index's bound | No revocation | The grant index carries the issuers too and rebuilds on every issuer write; a bundle no longer says what it reads |
 
@@ -6815,7 +6759,7 @@ path to what the thing needs to work. A provisioning choice needs two answers: w
 **Choice:** (a). **Rationale:** what a provisioning token may change is the risk of the choice, so it stands where the choice is
 made; the default is still one click.
 
-**Applied in the spec:** R-CI-040; [authorization.md](authorization.md) Q-AUTHZ-445 (amended).
+**Applied in the spec:** R-CI-040; [authorization.md](authorization.md) Q-AUTHZ-445.
 
 ### Q-CI-137 · The screen fills in a choice's name, priority and reads
 
@@ -6836,7 +6780,7 @@ the pipeline and what it administers (Q-CI-136).
 **Applied in the spec:** R-CI-040.
 ### Q-CI-133 · The hidden job installs curl and jq with the image's own package manager
 
-Status: **Decided by the development agent on 2026-12-10** (TF-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
 
 The GitLab snippet's hidden job `.quader` needs curl and jq for the exchange and installed them with `apt-get` when either was missing.
 The Terraform job's image, `hashicorp/terraform`, is Alpine, which has no `apt-get`.
@@ -6854,7 +6798,7 @@ between the two families of images, and it runs only when a tool is missing.
 
 ### Q-CI-140 · The snippet of a provisioning choice is a tier of the snippet route
 
-Status: **Decided by the development agent on 2026-12-11** (TFP-7) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-11** — selected from the options below; it stands until the owner objects.
 
 R-TFP-012 asks for the job of a provisioning choice. The snippet route names a mapping of the system tier, the project route one of the
 project's tier; a choice is a mapping of the tier `provisioning` (R-CI-040).
@@ -6882,7 +6826,7 @@ The job of a choice differs from a mapping's Terraform job where a choice needs 
 
 ### Q-CI-141 · A project's choice acts with its writer's Owner role, checked at every request
 
-Status: **Decided by the development agent on 2026-12-14** (RS-19) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects.
 
 R-CI-041: the choice "ends when its writer stops being an Owner". The writer is the user who last wrote the choice
 (`ci_mappings.updated_by`, the contribution's `Writer`), whom the request's stage reads already for Q-AUTHZ-430 (`CIPrincipals`).
@@ -6905,7 +6849,7 @@ remember to switch it off.
 
 ### Q-CI-142 · A project's choices are first-match among themselves and step back before the installation's
 
-Status: **Decided by the development agent on 2026-12-14** (RS-19) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects.
 
 A project's choice is a mapping of the project's tier, where the first match decides (R-CI-009).
 
@@ -6925,7 +6869,7 @@ no capability crosses into a project its choice does not name.
 
 ### Q-CI-143 · A project's choice administers its project with the Owner's role on the declared operations
 
-Status: **Decided by the development agent on 2026-12-14** (RS-19) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6944,7 +6888,7 @@ pipeline may call.
 
 ### Q-CI-144 · A package-bound exchange stores one grant for the package and checks deploy at issue
 
-Status: **Decided by the development agent on 2026-12-14** (FC-5) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-14** — selected from the options below; it stands until the owner objects.
 
 Context: R-NPM-022 asks for a token whose scope carries one grant, the package include pattern equal to the name and the actions `read`
 and `deploy`, and for a 403 when the mapping's grants allow `deploy` of the package in no npm local repository. The scope grammar
@@ -6964,7 +6908,7 @@ safely; the issue-time question keeps a mapping without the package from minting
 
 ### Q-CI-145 · An unsaved issuer's test answers in stages; a broken rule of a create fails its stage Address
 
-Status: **Decided by the development agent on 2026-12-17** (CT-3) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-17** — selected from the options below; it stands until the owner objects.
 
 Context: the owner's rule that every connection test an administrator starts shows its stages (R-UI-288, 2026-12-17). The issuer test
 answered 200 with the key status or 422 with the code of a create, which named a class and a host and nothing of the stage that failed.
@@ -6985,7 +6929,7 @@ the field with the same rule. A body that cannot be read (400) and a test beyond
 
 ### Q-CI-146 · Discovery and Keys check what a create's fetch checks, and a failed one shows what it read
 
-Status: **Decided by the development agent on 2026-12-17** (CT-3) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-17** — selected from the options below; it stands until the owner objects.
 
 Context: a create with `validate` fetches the discovery document and the key set (R-CI-003) and fails with one class; the stored line
 of a fetch (`last_error`) and its audit event hold no byte of an answer. A connection test's failed stage carries its last request and
@@ -7005,7 +6949,7 @@ came. The budget bounds how fast the test reads addresses.
 
 ### Q-CI-147 · An issuer's own CA bundle is named by its reference where TLS names the trust store
 
-Status: **Decided by the development agent on 2026-12-17** (CT-3) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-17** — selected from the options below; it stands until the owner objects.
 
 Context: the stage TLS names the file of the trust store whose root verified the certificate (R-UI-288). An issuer's `ca_bundle_ref`
 `env:QUADER_CIC_<NAME>` is written to a private file of the process (Q-CI-31), whose path says nothing to the reader.
@@ -7040,7 +6984,7 @@ in [mappings_test.go](../../test/integration/ci/mappings_test.go), run by `make 
 
 ### Q-CI-149 · A package binding may name the repository the client publishes to
 
-Status: **Decided by the development agent on 2026-12-21** (VSX-TRUST) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-21** — selected from the options below; it stands until the owner objects.
 
 Context: ovsx posts its ID token below the repository it publishes to ([formats/vsx.md](formats/vsx.md) R-VSX-027). The binding of
 Q-CI-144 grants the package on every repository of the format, issued when any local repository allows `deploy` of it.
@@ -7059,7 +7003,7 @@ Q-VSX-105. Code: `bindPackageIn` in [exchange_scope.go](../../internal/ci/exchan
 
 ### Q-CI-150 · What a provisioning choice administers is compared as a set of texts
 
-Status: **Decided by the development agent on 2026-12-23** (SRF-CI-1) — selected from the options below; it stands until the
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the
 owner objects.
 
 Context: the comparator of R-CI-020 did not read `options.provisioning` (Q-CI-127). A restore reported a narrowed choice as `already in
@@ -7080,7 +7024,7 @@ Q-CI-104. A pattern to a key it covers is the price: it fails closed, and only a
 
 ### Q-CI-151 · A provisioning choice without ordinary grants narrows like any other
 
-Status: **Decided by the development agent on 2026-12-23** (SRF-CI-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent on 2026-12-23** — selected from the options below; it stands until the owner
 objects.
 
 Context: R-CI-020 counts an after-state without a grant as not narrowing, because R-CI-013 refuses an empty grant. A provisioning
@@ -7145,7 +7089,7 @@ branch stands in the quotes its name does not hold; a name with both kinds is le
 
 ### Q-CI-250 · The record of a used ID token outlives the largest clock skew
 
-Status: **Decided by the development agent on 2026-12-24** (SRI-CIREPLAY-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until
 the owner objects.
 
 Context: the clean-up added the issuer's `clock_skew` as it is when the task runs, the exchange accepts a token until `exp` plus the skew
@@ -7190,7 +7134,7 @@ repository keys, of signatures and of apk indexes stop at 8192 bits.
 
 ### Q-CI-850 · A leaf that ignores case pins nothing
 
-Status: **Decided by the development agent on 2026-12-24** (SRI-CIPIN-1) — selected from the options below; it stands until
+Status: **Decided by the development agent on 2026-12-24** — selected from the options below; it stands until
 the owner objects. **Built:** `Node.exact` of [condition.go](../../internal/ci/claims/condition.go), asked by `Pins`, `PinsEquals` and
 `pinsWithin`; the editor's `pinsProject`, `missingWritePins`, `withPin` and `foldedPins` of
 [ci-model.ts](../../web/src/app/features/ci/ci-model.ts). Tests: a row each in `TestR_CI_010_TopLevelFacts`,
