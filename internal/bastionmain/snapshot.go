@@ -97,9 +97,8 @@ type snapshotState struct {
 	configuration map[string]SnapshotRow
 }
 
-// RegistrationSnapshot is the replica's snapshot of the registrations. Before its first load, and while a load fails, it keeps what
-// it had: no handover and no network for any registration before the first. It is safe for concurrent use; a nil snapshot answers
-// as an empty one.
+// RegistrationSnapshot is the replica's snapshot of the registrations. A replica serves only once it has read them (Start); while a
+// later load fails it keeps what it had. It is safe for concurrent use; a nil snapshot answers as an empty one.
 type RegistrationSnapshot struct {
 	load func(ctx context.Context) ([]SnapshotRow, error)
 	log  *slog.Logger
@@ -113,6 +112,7 @@ type RegistrationSnapshot struct {
 	// that brings it, because the forwarded headers from it count for every request, a Bastion's or not.
 	trusted atomic.Pointer[[]netip.Prefix]
 
+	first  cache.FirstRead
 	kick   chan struct{}
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -302,9 +302,12 @@ func (s *RegistrationSnapshot) Reload() {
 // Name implements the composition root's Component.
 func (s *RegistrationSnapshot) Name() string { return "bastion-registrations" }
 
-// Start loads the rows once and runs the loop.
+// Start loads the rows, within the bound of cache.FirstRead, and runs the loop: a disabled registration is disabled on the replica from
+// its first request (R-BAS-133). The start fails when no load succeeds.
 func (s *RegistrationSnapshot) Start(ctx context.Context) error {
-	s.refresh(ctx)
+	if err := s.first.Do(ctx, s.log, "the Bastion registrations", s.read); err != nil {
+		return err
+	}
 	lctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	s.cancel = cancel
 	s.wg.Add(1)
@@ -334,18 +337,23 @@ func (s *RegistrationSnapshot) Stop(context.Context) error {
 	return nil
 }
 
-// refresh reads the rows and replaces the snapshot; a failed read keeps the last one.
+// refresh reads the rows after the first time; a failed read keeps the last snapshot.
 func (s *RegistrationSnapshot) refresh(ctx context.Context) {
-	lctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	if err := s.read(ctx); err != nil && ctx.Err() == nil {
+		s.log.Warn("the Bastion registrations were not read; the last snapshot stays", "error", err)
+	}
+}
+
+// read reads the rows and replaces the snapshot.
+func (s *RegistrationSnapshot) read(ctx context.Context) error {
+	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	rows, err := s.load(lctx)
+	rows, err := s.load(rctx)
 	if err != nil {
-		if ctx.Err() == nil {
-			s.log.Warn("the Bastion registrations were not read; the last snapshot stays", "error", err)
-		}
-		return
+		return err
 	}
 	s.set(rows)
+	return nil
 }
 
 // set replaces the snapshot with rows, reports a registration whose handover turned on after the first load and one that turned

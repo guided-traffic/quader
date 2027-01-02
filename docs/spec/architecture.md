@@ -6408,6 +6408,9 @@ Caches:
 - Keys that make an entry self-validating are preferred over change messages: a source digest, a
   `rev_seq`, or an epoch counter like the one in [authorization.md](authorization.md). Change
   messages then only evict early.
+- **What a replica decides with is read before it serves.** A snapshot without a safe value of its own (the switch "Only checked
+  artifacts", the download limits, the Bastion registrations) is read at the start until a read succeeds, for at most 30 s, and the start
+  fails after it (`cache.FirstRead`, [Q-MAL-132200](malware-scanning.md#q-mal-132200--a-replica-serves-only-once-it-has-read-what-it-decides-with)).
 - **A format keeps nothing parsed of its own.** What is worth keeping of a stored document from one request to the next goes through
   `Host.Readings()`, weighs its bytes and counts in `cache.reading_bytes`
   ([Q-ARCH-72510](#q-arch-72510--what-a-format-keeps-parsed-of-a-stored-document-lives-in-one-cache-of-the-core)).

@@ -784,7 +784,8 @@ place are not looked at: a repository rule replaces the instance's for that repo
 decision 3), within R-LIM-016.
 
 Resolution runs in memory on a compiled index of the rules, the profiles, the project maxima and the settings (`limits.Index`),
-rebuilt on a change of the area `limits` (R-ARCH-018); it reads no database. The authentication stage has resolved the groups.
+rebuilt on a change of the area `limits` (R-ARCH-018); it reads no database. A replica serves only once it has loaded the index
+([Q-MAL-132200](malware-scanning.md#q-mal-132200--a-replica-serves-only-once-it-has-read-what-it-decides-with)). The authentication stage has resolved the groups.
 
 Worked examples (instance rules: `group` `web-devs` → Standard, `group` `contractors` → Restricted, the built-ins; project `web`
 has no rules):

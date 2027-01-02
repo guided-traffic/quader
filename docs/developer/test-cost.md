@@ -16758,3 +16758,14 @@ Measured on the development machine (`darwin/arm64`) beside other runs [V].
 | Render | the screen `package-version-oci-facts-many` | the time of one screen | an answer changed in the browser | none: a part of the renders a change of the page starts |
 
 With 25 formats the same: no other format is part of it.
+
+## 1144. What the first read of a replica's settings adds (SRF-MALSWITCHREAD-1, 2027-01-02)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/cache` | `TestR_ARCH_018_TheFirstReadIsTriedUntilItsBound` | milliseconds, on the test's own clock | none | none measurable |
+| Unit, `internal/app`, `internal/bastionmain` | `TestR_MAL_019_AReplicaServesOnceItHasReadTheSwitch`, `TestR_LIM_013_AReplicaServesOnceItHasReadTheLimits`, `TestR_BAS_133_AReplicaServesOnceItHasReadTheRegistrations` | below 0.05 s | none | none measurable |
+
+With 25 formats the same: no format is part of it.

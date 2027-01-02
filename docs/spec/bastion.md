@@ -9378,7 +9378,8 @@ Priority: **MVP** · Covers: DIST-025
   From its snapshot, the recognition stage (R-BAS-008) answers a forward, the check and the three catalogue routes of a disabled
   registration `503 bastion_disabled`, a problem of the interface that the Bastion never passes on; the handshake, the feed and the
   download intake answer as before, so the Bastion learns the disable, confirms it and reports the downloads a soft disable lets finish.
-  A hard disable cancels the registration's forwards in flight on every main replica as its snapshot takes it.
+  A hard disable cancels the registration's forwards in flight on every main replica as its snapshot takes it. A main replica serves only
+  once it has read the registrations ([Q-MAL-132200](malware-scanning.md#q-mal-132200--a-replica-serves-only-once-it-has-read-what-it-decides-with)).
 - **The Bastion's answer** ([Q-BAS-514](#q-bas-514--a-disabled-bastion-answers-503-in-the-formats-shape-and-names-no-disable)). While
   disabled, every new request gets `503` with `Retry-After: 300` capped per format (R-BAS-091), in the format's error shape with the code
   and the detail of the Bastion's own `503 unavailable` (R-BAS-029, R-BAS-099: it names nothing of the main installation and does not say

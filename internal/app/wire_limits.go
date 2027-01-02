@@ -222,7 +222,7 @@ func (a *App) limitsFailedCredential() func(*http.Request, error) {
 
 // limitsIndex holds the compiled index of the limits (R-LIM-013): loaded at start, rebuilt on a change of the area limits and
 // of the repository configuration (a renamed or moved repository is a place of another name), and at least once a minute.
-// A replica that has not loaded it yet decides with the built-in defaults of an empty index: Enforce, every subject unlimited.
+// A replica serves only once it has loaded it (Q-MAL-132200).
 type limitsIndex struct {
 	snapshot func(context.Context) (limits.Snapshot, error)
 	log      *slog.Logger
@@ -232,6 +232,7 @@ type limitsIndex struct {
 	onInstall func(*limits.Index)
 	// epoch is quader_limits_index_epoch: the epoch of the area limits the index in use holds every change up to (Q-LIM-111)
 	epoch prometheus.Gauge
+	first cache.FirstRead
 
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -274,10 +275,11 @@ func (x *limitsIndex) reload() {
 // Name implements Component.
 func (x *limitsIndex) Name() string { return "limits-index" }
 
-// Start loads the index once and runs the reload loop; a failed load is retried by the loop, the replica decides with the
-// defaults meanwhile.
+// Start loads the index, within the bound of cache.FirstRead, and runs the reload loop; the start fails without an index.
 func (x *limitsIndex) Start(ctx context.Context) error {
-	x.load(ctx)
+	if err := x.first.Do(ctx, x.log, "the download limits", x.read); err != nil {
+		return err
+	}
 	lctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	x.cancel = cancel
 	x.wg.Add(1)
@@ -298,15 +300,19 @@ func (x *limitsIndex) Start(ctx context.Context) error {
 	return nil
 }
 
+// load is a read after the first one: a failure keeps the last index.
 func (x *limitsIndex) load(ctx context.Context) {
-	lctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	if err := x.read(ctx); err != nil && ctx.Err() == nil {
+		x.log.Warn("the index of the download limits was not loaded; the last one stays", "error", err)
+	}
+}
+
+func (x *limitsIndex) read(ctx context.Context) error {
+	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	snap, err := x.snapshot(lctx)
+	snap, err := x.snapshot(rctx)
 	if err != nil {
-		if ctx.Err() == nil {
-			x.log.Warn("the index of the download limits was not loaded; the last one stays", "error", err)
-		}
-		return
+		return err
 	}
 	idx := limits.NewIndex(snap)
 	x.cur.Store(idx)
@@ -316,6 +322,7 @@ func (x *limitsIndex) load(ctx context.Context) {
 	if x.onInstall != nil {
 		x.onInstall(idx)
 	}
+	return nil
 }
 
 // newLimitsIndexEpoch registers quader_limits_index_epoch (Q-LIM-111): what a change of the limits waits for before it is

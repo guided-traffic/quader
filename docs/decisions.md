@@ -22678,10 +22678,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-MAL
 
-187 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
+188 questions on [spec/malware-scanning.md](spec/malware-scanning.md).
 
 <details>
-<summary>Q-MAL: 187 questions</summary>
+<summary>Q-MAL: 188 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -22872,6 +22872,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-MAL-88270](spec/malware-scanning.md#q-mal-88270--content-that-gets-a-pickles-name-is-checked-again-at-once) | Content that gets a pickle's name is checked again at once | Decided by the development agent on 2026-12-31 in building package SRF-PICKLENAMEDUE-1 | (a) A stored file that later gets the name of a pickle is checked again at once | — |
 | [Q-MAL-101810](spec/malware-scanning.md#q-mal-101810--an-arrays-description-is-given-back-once-the-array-is-read) | An array's description is given back once the array is read | Decided by the development agent on 2027-01-01 in building package SRF-JOBLIBFOREST-1 | (a). | — |
 | [Q-MAL-116770](spec/malware-scanning.md#q-mal-116770--a-rar-5-archive-is-announced-to-clamd-at-any-place-of-a-part) | A RAR 5 archive is announced to `clamd` at any place of a part | Decided by the development agent on 2027-01-01 in building package SRF-RAR5EMBED-1 | (a). | — |
+| [Q-MAL-132200](spec/malware-scanning.md#q-mal-132200--a-replica-serves-only-once-it-has-read-what-it-decides-with) | A replica serves only once it has read what it decides with | Decided by the development agent on 2027-01-02 (SRF-MALSWITCHREAD-1) | (a) The start reads the snapshot until a read succeeds, once a second for at most 30 s, and fails after it with a sentence that names what was not read | — |
 
 </details>
 
