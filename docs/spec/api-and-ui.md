@@ -6056,9 +6056,10 @@ flowchart LR
   image whose tag is a commit "web/app, Commit tag"), then who deleted, replaced or which cleanup rule removed
   it, when, the size and the files' count, and the days it is still kept. **Folder or path** filters by the path's prefix (`?path=`).
   The admin page adds the column **Repository**.
-- A row's details (the chevron): the path the deletion named where the name is a version's, a commit's hash with its copy action, the time
-  it is kept until, and its first
-  eight files with their sizes; each file's SHA-256 stands behind **Checksums**, with a copy action (R-UI-283), never as a name
+- A row's details (the chevron): the path the deletion named where the name is a version's, a commit's hash or a Conan revision's hashes
+  with their copy actions, the time it is kept until, and its first eight files with their sizes. A file of a commit or a revision below
+  the deleted folder is named with the time of it (`committedAt`, `revisedAt`). Each file's SHA-256 stands behind **Checksums**, with a
+  copy action (R-UI-283), never as a name
   (Q-UI-2086). The count of the rest, "and N more files", links to the deletion's page `…/trash/{id}`, headed by the deletion's name,
   which lists every file with its size and checksums a page at a time with **Load more**, reads itself again while it is seen and says
   when the deletion is gone; the trail names it by the deletion (Q-UI-2091).
@@ -16033,6 +16034,11 @@ sinnvolle Art, aber im UI immer ein Detail des Artefakts."
 - **A deleted commit.** The trash can, its questions and notices name it by its model and its time, "acme/tiny, Commit from 03.12.2026
   10:00": its branches may name another commit by then. The audit log, whose events hold no time of the commit, reads "acme/tiny Commit",
   and a file of it "config.json in acme/tiny, Commit". The hash stands in the deletion's details and behind the button of a file.
+- **A file by its stored path.** A list that names a file outside its folder (the audit log, a deletion's files, a search's hit, a find, a
+  signature, a copy's refused files) says what lies in a commit's or a Conan revision's folder by its name there and what it belongs to: "config.json in
+  acme/tiny, Commit", "export/conanfile.py in acme/1.0.0", "conan_package.tgz in Package of acme/1.0.0". A deletion's files carry the time
+  of their commit or revision, which the name adds: "config.json in acme/tiny, Commit from 03.12.2026 10:00". The commit, the revisions and
+  the package ID stand behind the row's checksums button where it has one, and on the file's page.
 - **What keeps its hash.** The protocols, the API, the snippets and the addresses: a page's URL holds a commit's hash, a pull command an
   image's digest, an API answer every checksum; a client is given the hash it asks for before the download.
 - **A value of a hash's shape that is no hash** (a request ID an error notice shows for support, R-UI-042) is marked as such and stays
@@ -16068,6 +16074,7 @@ The audit of 2026-12-11 (the renders of every screen with the check, English):
 | A folder of a Conan revision or package in a repository's files: its row, the path, the questions and the properties (SRF-CONANHASHNAMES-1, 2027-01-01) | `files-conan` | "Recipe revision of" its time, a package by its settings, the hashes behind the button ([Q-UI-143390](#q-ui-143390--the-files-of-a-conan-repository-name-a-revision-by-its-time-and-a-package-by-its-settings)) |
 | A commit's folder, an image's manifest and its parts in a repository's files (SRF-HASHFOLDERS-1, 2027-01-02) | `files-huggingface`, `files-oci` | the commit's branches and tags or its date, "Manifest of 1.4.0, latest", "Part of image web/app", the hash behind the button ([Q-UI-158560](#q-ui-158560--the-files-of-hugging-face-oci-and-ollama-name-a-commit-and-a-manifest-by-what-a-person-knows)) |
 | A deleted commit of a model in the trash can and the audit log, and its files there (SRF-TRASHCOMMITNAME-1, 2027-01-02) | `trash-huggingface`, `admin-audit-commit` | the model and the commit's time, "acme/tiny, Commit from 03.12.2026 10:00"; "Commit" in the audit log; the hash in the row's details and behind the button |
+| A file of a Conan revision or of a commit by its stored path: the trash can, the audit log, the search's files (SRF-TRASHFILETIME-1, 2027-01-02) | `trash-conan`, `trash-huggingface`, `admin-audit-conan` | its name there, the recipe or the model, and in the trash can the time; the hashes in the row's details and behind the button |
 
 Built (UI-HASH): the check `hashPrimary` of [layout.ts](../../web/e2e/renders/layout.ts), run by [render.spec.ts](../../web/e2e/renders/render.spec.ts);
 [hash-details.ts](../../web/src/app/shared/ui/hash-details.ts) (`<quader-hash-details>`); [commit-name.ts](../../web/src/app/views/packages/commit-name.ts)

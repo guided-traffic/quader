@@ -143,13 +143,26 @@ func TestR_HF_025_AModelIsWrittenThroughTheWriteRoutes(t *testing.T) {
 	a := e.st.Do(e.r, http.MethodGet, "/api/v1/trash-can/operations?repository="+project+"/"+repo, e.admin, nil)
 	var list struct {
 		Items []struct {
-			Format, Package, Version string
-			CommittedAt              time.Time
+			ID, Format, Package, Version string
+			CommittedAt                  time.Time
 		}
 	}
 	if err := json.Unmarshal(a.Body, &list); err != nil || len(list.Items) != 1 || list.Items[0].Format != "huggingface" || list.Items[0].Package != model ||
 		list.Items[0].Version != c1.CommitOID || time.Since(list.Items[0].CommittedAt).Abs() > time.Hour {
-		t.Errorf("the trash can after the first commit's deletion: %d %s (%v)", a.Status, a.Body, err)
+		t.Fatalf("the trash can after the first commit's deletion: %d %s (%v)", a.Status, a.Body, err)
+	}
+	// Each of its files says the same time, by which a deletion of several commits tells them apart.
+	a = e.st.Do(e.r, http.MethodGet, "/api/v1/trash-can/items?operationId="+list.Items[0].ID, e.admin, nil)
+	var held struct {
+		Items []struct{ CommittedAt time.Time }
+	}
+	if err := json.Unmarshal(a.Body, &held); err != nil || len(held.Items) == 0 {
+		t.Fatalf("the files of the first commit's deletion: %d %s (%v)", a.Status, a.Body, err)
+	}
+	for _, f := range held.Items {
+		if !f.CommittedAt.Equal(list.Items[0].CommittedAt) {
+			t.Errorf("a file's commit time %v, want %v", f.CommittedAt, list.Items[0].CommittedAt)
+		}
 	}
 
 	trashed := func() string {

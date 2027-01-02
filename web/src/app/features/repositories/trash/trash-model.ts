@@ -1,6 +1,6 @@
 import { TrashOperation, TrashRestoreResult, TrashSettings } from '../../../api/trash-api';
 import { fileTitle, fileWords } from '../../../shared/blob-name';
-import { commitOf, storedPathWords } from '../../../shared/folder-names';
+import { hashFolderOf, pathHashes, storedPathWords } from '../../../shared/folder-names';
 import { formatTime } from '../../../shared/time-format';
 import { VersionWords, versionWords } from '../../../shared/upstream-downloads/download-subject';
 import { HashFact } from '../../../shared/ui/hash-details';
@@ -30,35 +30,38 @@ export function deletionName(op: Pick<TrashOperation, 'format' | 'package' | 've
   }
   if (op.package) return op.package;
   if (op.label) return fileTitle(op.path, op.label);
-  return fileWords(op.path) === lastSegment(op.path) ? op.path : fileWords(op.path);
+  return storedPathWords(op.path, op.format);
 }
 
-/** The hash the version a deletion took is written as (a model's commit, an image's commit tag), a detail of the row; none for another. */
-export function deletionHashes(op: Pick<TrashOperation, 'format' | 'version' | 'committedAt'>): readonly HashFact[] {
+/**
+ * The hashes of what a deletion took, a detail of the row: the one its version is written as (a model's commit, an image's commit tag),
+ * else those of the folders its path names (a Conan recipe revision, a package's ID and revision); none for another.
+ */
+export function deletionHashes(op: Pick<TrashOperation, 'format' | 'path' | 'version' | 'committedAt'>): readonly HashFact[] {
   const { hash } = versionOf(op);
-  return hash ? [hash] : [];
+  return hash ? [hash] : pathHashes(op.path, op.format);
 }
 
-/** The hash of the commit a deletion's file lies in, beside the file's own in its checksums; none for a file of no commit. */
+/** The hashes of the commit or the revision a deletion's file lies in, beside the file's own in its checksums; none for another file. */
 export function entryHashes(op: Pick<TrashOperation, 'format'>, path: string): readonly HashFact[] {
-  const commit = commitOf(path, op.format);
-  return commit ? [commit] : [];
+  return pathHashes(path, op.format);
 }
 
 /**
  * A file of a deletion as its details name it: by its path below the deleted folder, by its name where the deletion was the file, and a
  * file named by its digest by the image it belongs to (R-UI-283), an image's tag (`<image>/_tags/<tag>`) by its tag and image, a file of a
- * model deleted whole by its name in its commit, and a file its upstream names by a content address by its `label` (Q-UI-2625).
+ * commit or a revision that is not the deleted folder's own by its name there and the time of it (`at`), "config.json in acme/tiny, Commit
+ * from 03.12.2026 10:00", and a file its upstream names by a content address by its `label` (Q-UI-2625).
  */
-export function entryName(op: Pick<TrashOperation, 'format' | 'path'>, path: string, label?: string): string {
+export function entryName(op: Pick<TrashOperation, 'format' | 'path'>, path: string, label?: string, at?: string | null): string {
   if (label) return fileTitle(path, label);
   const tag = /^(.+)\/_tags\/([^/]+)$/.exec(path);
   if (tag) return $localize`:@@trash.details.tag:Tag ${tag[2]}:tag: of image ${tag[1]}:image:`;
   const words = fileWords(path);
   if (path === op.path || !path.endsWith(words)) return words;
-  const inside = path.startsWith(`${op.path}/`);
-  if (commitOf(path, op.format) && !(inside && commitOf(op.path, op.format))) return storedPathWords(path, op.format);
-  return inside ? path.slice(op.path.length + 1) : path;
+  const folder = hashFolderOf(path, op.format);
+  if (folder && folder !== hashFolderOf(op.path, op.format)) return storedPathWords(path, op.format, at);
+  return path.startsWith(`${op.path}/`) ? path.slice(op.path.length + 1) : path;
 }
 
 /**
@@ -123,11 +126,6 @@ export function conanAlsoDeleted(path: string): string | null {
 /** Whether the row's name is the path itself: then the details need not repeat it. */
 export function namedByPath(op: Pick<TrashOperation, 'format' | 'package' | 'version' | 'path' | 'label' | 'committedAt'>): boolean {
   return deletionName(op) === op.path;
-}
-
-function lastSegment(path: string): string {
-  const parts = path.split('/').filter((p) => p !== '');
-  return parts[parts.length - 1] ?? path;
 }
 
 /**

@@ -48,7 +48,7 @@ import {
 import type { AgentFormId } from '../../core/agent-registry';
 import { AgentForms, AgentMark, AgentMarks, FillOutcome } from '../../shared/agent-fill';
 import { fillDocument } from '../../shared/agent-fill-map';
-import { pathWords } from '../../shared/blob-name';
+import { storedPathWords } from '../../shared/folder-names';
 
 /** An input as a preview compares it: a preview is current while the form says what it was taken of. */
 function comparable(input: CleanupRuleInput): string {
@@ -75,7 +75,7 @@ function comparable(input: CleanupRuleInput): string {
   styleUrl: './cleanup-rule-editor.scss',
 })
 export class CleanupRuleEditor implements HasUnsavedChanges, OnInit {
-  protected readonly pathWords = pathWords;
+  protected readonly pathWords = storedPathWords;
   private readonly api = inject(CleanupApi);
   private readonly repositories = inject(RepositoriesApi);
   private readonly catalog = inject(FormatCatalog);

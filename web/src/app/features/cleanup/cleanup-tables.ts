@@ -26,7 +26,7 @@ import {
   packageColumn,
   versionColumn,
 } from './cleanup-model';
-import { pathWords } from '../../shared/blob-name';
+import { storedPathWords } from '../../shared/folder-names';
 
 /**
  * The rules of a scope (storage.md R-STOR-037): each by its key, a link to its page, with what it does in one sentence, when it runs,
@@ -446,7 +446,7 @@ export class CleanupExceptions {
   `,
 })
 export class CleanupKept {
-  protected readonly pathWords = pathWords;
+  protected readonly pathWords = storedPathWords;
   readonly items = input.required<readonly CleanupRunItem[]>();
   readonly unit = input<CleanupUnit>('version');
   /** An instance-wide rule's run names each unit's repository. */

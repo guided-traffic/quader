@@ -1562,3 +1562,12 @@ quader-audit-log .item-path quader-parts-text .piece:last-of-type {
 quader-audit-log .item-path quader-hash-details {
   margin-inline-start: -24px;
 }
+
+// Among cards the link is a box of its own: it and the button stand on the line's bottom, so the button is beside the last line, in the
+// room kept there, and never over the first.
+quader-audit-log .quader-data-table.stacked .item-path {
+  > quader-hash-details,
+  &:has(> quader-hash-details) > :is(a, span) {
+    vertical-align: bottom;
+  }
+}

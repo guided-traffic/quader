@@ -16224,6 +16224,16 @@ export interface components {
             operationId: string;
             /** Format: date-time */
             expiresAt: string;
+            /**
+             * Format: date-time
+             * @description The time of the revision the file is of, as `TrashOperation.revisedAt`: a Conan binary's package revision, or the recipe revision; `null` for every other file.
+             */
+            revisedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description The time of the commit the file is of, as `TrashOperation.committedAt`; `null` for every other file.
+             */
+            committedAt?: string | null;
         };
         /** @description What a restore takes; exactly one of `operationId`, `ids` and `source`. */
         TrashRestoreInput: {

@@ -118,6 +118,20 @@ describe('The file search in the browser (R-UI-015)', () => {
     expect(rows(r.root)[0]!.querySelector('quader-client-command-menu button')!.getAttribute('aria-label')).not.toContain('a6fa4896');
   });
 
+  it('R-UI-283 a hit in a Conan revision names its folder by the recipe, the revision a detail', async () => {
+    const rrev = '5b'.repeat(16);
+    const r = await open({ q: 'conanfile' }, (get) => {
+      (get(SearchApi) as FakeSearchApi).fileHits = [fileHit('web', 'cpp', `acme/1.0.0/_/_/${rrev}/export/conanfile.py`, { format: 'conan', match: 'prefix' })];
+    });
+    const row = rows(r.root)[0]!;
+    const folder = row.querySelector('.hit-folder')!;
+    expect(text(folder)).toContain('export in acme/1.0.0');
+    expect(text(folder)).not.toContain(rrev);
+    expect(folder.getAttribute('aria-label')).toBe('Show in its folder export in acme/1.0.0');
+    expect(folder.getAttribute('href')).toContain(rrev);
+    expect(row.querySelector('quader-hash-details button')!.getAttribute('aria-label')).toBe('Checksums of conanfile.py');
+  });
+
   it('R-UI-015 a file of a disabled repository offers no address and no command, and its repository says Disabled', async () => {
     const r = await open({ q: 'setup' }, (get) => {
       const search = get(SearchApi) as FakeSearchApi;

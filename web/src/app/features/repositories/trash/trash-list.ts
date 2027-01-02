@@ -297,7 +297,7 @@ interface RowFiles {
                       <ul class="files" [attr.aria-label]="filesLabel(op)">
                         @for (e of page.items.slice(0, detailFiles); track e.id) {
                           <li>
-                            <span class="file-name" translate="no">{{ entryName(op, e.path, e.label) }}</span>
+                            <span class="file-name" translate="no">{{ entryName(op, e.path, e.label, e.committedAt ?? e.revisedAt) }}</span>
                             <span class="muted">{{ size(e.size) }}</span>
                             <quader-hash-details
                               [hashes]="hashes(op, e)"

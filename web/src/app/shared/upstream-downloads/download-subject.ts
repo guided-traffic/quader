@@ -2,7 +2,8 @@ import { PackageVersionRef } from '../../api/packages-api';
 import { UpstreamDownload } from '../../api/upstream-downloads-api';
 import { commitName } from '../../views/packages/commit-name';
 import { MODEL_FORMAT } from '../../views/packages/model-commit';
-import { fileWords, pathWords } from '../blob-name';
+import { fileWords } from '../blob-name';
+import { storedPathWords } from '../folder-names';
 import { commitTagFact, commitTagName, isCommitTag } from '../commit-tag';
 import { HashFact, commitHashFact, digestFact } from '../ui/hash-details';
 
@@ -87,5 +88,5 @@ export function subjectText(s: DownloadSubject): string {
 /** The title of a row's subject: the name with the whole version, the file's path where no digest names it. */
 export function subjectTitle(d: Named): string {
   const s = subjectOf(d);
-  return d.name === '' && s.hash === null ? pathWords(d.path) : subjectText(s);
+  return d.name === '' && s.hash === null ? storedPathWords(d.path, d.repository.format) : subjectText(s);
 }

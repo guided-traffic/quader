@@ -2,7 +2,7 @@ import { CopyCode, CopyFetchFailure, CopyMessage, CopyNoteCode, CopyResult, Copy
 import { isFilesAddress } from '../../../api/refs';
 import { FormatDescriptor, RepositorySummary, refOf } from '../../../api/repositories-api';
 import { isSystemRepositoryName } from '../../../core/upstream-project';
-import { pathWords } from '../../../shared/blob-name';
+import { storedPathWords } from '../../../shared/folder-names';
 import { commitTagFact, commitTagName, isCommitTag } from '../../../shared/commit-tag';
 import { inFrontText } from '../../../shared/in-front';
 import { HashFact } from '../../../shared/ui/hash-details';
@@ -273,7 +273,7 @@ export function refusedGroups(refused: readonly CopyMessage[], sourcePath: strin
   for (const m of refused) {
     const key = m.fetch ? `${m.code} ${fetchFailureText(m.fetch)}` : m.code;
     const g = groups.get(key) ?? { code: m.code, text: m.text, fetch: m.fetch, paths: [] };
-    const words = pathWords(m.path);
+    const words = storedPathWords(m.path);
     g.paths.push(words !== m.path ? words : m.path.startsWith(`${sourcePath}/`) ? m.path.slice(sourcePath.length + 1) : m.path.slice(m.path.lastIndexOf('/') + 1));
     groups.set(key, g);
   }

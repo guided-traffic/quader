@@ -33961,9 +33961,11 @@ type TokenWarningCode string
 
 // TrashEntry One trashed file (storage.md R-STOR-023).
 type TrashEntry struct {
-	ExpiresAt time.Time      `json:"expiresAt"`
-	Id        int64          `json:"id"`
-	Kind      TrashEntryKind `json:"kind"`
+	// CommittedAt The time of the commit the file is of, as `TrashOperation.committedAt`; `null` for every other file.
+	CommittedAt *time.Time     `json:"committedAt,omitempty"`
+	ExpiresAt   time.Time      `json:"expiresAt"`
+	Id          int64          `json:"id"`
+	Kind        TrashEntryKind `json:"kind"`
 
 	// Label As `PackageFile.label`; absent for a file that has a name of its own.
 	Label       *string            `json:"label,omitempty"`
@@ -33973,10 +33975,13 @@ type TrashEntry struct {
 	Path string `json:"path"`
 
 	// Repository The qualified name `<projectKey>/<repoKey>`.
-	Repository string    `json:"repository"`
-	Sha256     string    `json:"sha256"`
-	Size       int64     `json:"size"`
-	TrashedAt  time.Time `json:"trashedAt"`
+	Repository string `json:"repository"`
+
+	// RevisedAt The time of the revision the file is of, as `TrashOperation.revisedAt`: a Conan binary's package revision, or the recipe revision; `null` for every other file.
+	RevisedAt *time.Time `json:"revisedAt,omitempty"`
+	Sha256    string     `json:"sha256"`
+	Size      int64      `json:"size"`
+	TrashedAt time.Time  `json:"trashedAt"`
 
 	// TrashedBy The principal that deleted, `<kind>:<name>`; `null` for none.
 	TrashedBy *string `json:"trashedBy"`

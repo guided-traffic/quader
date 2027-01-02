@@ -58,7 +58,7 @@ import { deletionName, entryHashes, entryName } from './trash-model';
       >
         @for (e of files.items(); track e.id) {
           <tr data-testid="trash-deletion-file">
-            <th scope="row" class="file-name" translate="no">{{ entry(op, e.path, e.label) }}</th>
+            <th scope="row" class="file-name wrap-name" translate="no">{{ entry(op, e.path, e.label, e.committedAt ?? e.revisedAt) }}</th>
             <td class="num">{{ size(e.size) }}</td>
             <td class="end">
               <quader-hash-details [hashes]="hashes(op, e)" [label]="checksumsLabel(e)" />

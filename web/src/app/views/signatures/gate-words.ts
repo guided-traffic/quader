@@ -1,5 +1,5 @@
 import { SignatureGatePreview, SignatureGateReason, SignatureGateRefusedReason, SignatureImpact, SignatureRelease } from '../../api/signatures-api';
-import { pathWords } from '../../shared/blob-name';
+import { storedPathWords } from '../../shared/folder-names';
 
 /**
  * The words of a repository's gate (R-SIG-068, R-SIG-074): one place for what each reason is called and what it says, so that the
@@ -186,5 +186,5 @@ export function impactItems(i: SignatureImpact): readonly string[] {
  */
 export function releaseArtifact(r: Pick<SignatureRelease, 'package' | 'version' | 'path'>): string {
   if (r.package) return r.version ? `${r.package} ${r.version}` : r.package;
-  return (r.path && pathWords(r.path)) || $localize`:@@sig.release.an-artifact:An artifact`;
+  return (r.path && storedPathWords(r.path)) || $localize`:@@sig.release.an-artifact:An artifact`;
 }

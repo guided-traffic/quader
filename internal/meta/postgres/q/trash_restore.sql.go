@@ -157,12 +157,16 @@ const listTrashedItems = `-- name: ListTrashedItems :many
 SELECT i.id, o.repo_id, pr.key::text AS project_key, r.key::text AS repo_key, (i.path COLLATE "C")::text AS path, i.kind,
        COALESCE(i.size, 0)::bigint AS size, i.blob_sha256, i.trashed_at,
        COALESCE(CASE tb.kind WHEN 'ci_mapping' THEN 'ci' ELSE tb.kind END || ':' || tb.name, '')::text AS trashed_by,
-       o.id::text AS operation_id, (o.trashed_at + make_interval(days => $1::integer))::timestamptz AS expires_at
+       o.id::text AS operation_id, (o.trashed_at + make_interval(days => $1::integer))::timestamptz AS expires_at,
+       cr.revised_at, COALESCE(cv.attributes ->> 'committedAt', '')::text AS committed_at, cv.created_at AS commit_made_at
   FROM items i
   JOIN trash_operations o ON o.id = i.trash_operation
   JOIN repositories r ON r.id = o.repo_id
   JOIN project pr ON pr.id = r.project_id
   LEFT JOIN principal tb ON tb.id = i.trashed_by
+  LEFT JOIN conan_files cf ON r.format = 'conan' AND cf.item_id = i.id
+  LEFT JOIN conan_revisions cr ON cr.id = cf.revision_id
+  LEFT JOIN package_versions cv ON r.format = 'huggingface' AND cv.id = i.version_id
  WHERE i.trashed_at IS NOT NULL
    AND ($2::text = '' OR i.trash_operation = NULLIF($2::text, '')::uuid)
    AND ($3::bigint = 0 OR i.repo_id = $3::bigint)
@@ -183,22 +187,27 @@ type ListTrashedItemsParams struct {
 }
 
 type ListTrashedItemsRow struct {
-	ID          int64
-	RepoID      int64
-	ProjectKey  string
-	RepoKey     string
-	Path        string
-	Kind        string
-	Size        int64
-	BlobSha256  []byte
-	TrashedAt   pgtype.Timestamptz
-	TrashedBy   string
-	OperationID string
-	ExpiresAt   pgtype.Timestamptz
+	ID           int64
+	RepoID       int64
+	ProjectKey   string
+	RepoKey      string
+	Path         string
+	Kind         string
+	Size         int64
+	BlobSha256   []byte
+	TrashedAt    pgtype.Timestamptz
+	TrashedBy    string
+	OperationID  string
+	ExpiresAt    pgtype.Timestamptz
+	RevisedAt    pgtype.Timestamptz
+	CommittedAt  string
+	CommitMadeAt pgtype.Timestamptz
 }
 
 // One page of the trash entries (R-STOR-023), newest first: one operation's (operation ” for none), or one repository's whose path is the
-// prefix or lies below it, after the cursor (the last row's id). trash: lists the trashed rows.
+// prefix or lies below it, after the cursor (the last row's id). revised_at is the time of the revision the file is of, in a format whose
+// versions have revisions (formats/conan.md R-CONAN-015); committed_at and commit_made_at as in ListTrashOperations, of the file's own
+// version; NULL or ” for every other file (api-and-ui.md R-UI-283). trash: lists the trashed rows.
 func (q *Queries) ListTrashedItems(ctx context.Context, arg ListTrashedItemsParams) ([]ListTrashedItemsRow, error) {
 	rows, err := q.db.Query(ctx, listTrashedItems,
 		arg.Days,
@@ -228,6 +237,9 @@ func (q *Queries) ListTrashedItems(ctx context.Context, arg ListTrashedItemsPara
 			&i.TrashedBy,
 			&i.OperationID,
 			&i.ExpiresAt,
+			&i.RevisedAt,
+			&i.CommittedAt,
+			&i.CommitMadeAt,
 		); err != nil {
 			return nil, err
 		}

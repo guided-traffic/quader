@@ -51,6 +51,10 @@ func (e *env) removals() {
 			if got, want := e.revisedAt(c.deleted), e.revisionTime(c.timed); !got.Equal(want) {
 				t.Errorf("the trash can's time of %s: %v, want %v", c.deleted.Dir(), got, want)
 			}
+			// Its files each carry the time of their own revision (R-UI-283).
+			if got, want := e.fileRevisedAt(c.deleted), e.revisionTime(c.deleted); !got.Equal(want) {
+				t.Errorf("the time of the manifest of %s: %v, want %v", c.deleted.Dir(), got, want)
+			}
 		}
 		e.remove(one.Dir())
 		refused(t, e.get(e.carol, ref+"/latest"), http.StatusNotFound, "not_found", "")
@@ -213,6 +217,28 @@ func (e *env) revisedAt(r conantest.Revision) time.Time {
 		}
 	}
 	e.t.Fatalf("no time for the entry %s of %s: %s", id, r.Dir(), a.Body)
+	return time.Time{}
+}
+
+// fileRevisedAt is the time the files of the entry that holds a revision's manifest say of the manifest.
+func (e *env) fileRevisedAt(r conantest.Revision) time.Time {
+	e.t.Helper()
+	a := e.st.Do(e.r, http.MethodGet, "/api/v1/trash-can/items?operationId="+e.operation(r), e.admin, nil)
+	var list struct {
+		Items []struct {
+			Path      string    `json:"path"`
+			RevisedAt time.Time `json:"revisedAt"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(a.Body, &list); a.Status != http.StatusOK || err != nil {
+		e.t.Fatalf("the files of the entry: %d %s (%v)", a.Status, a.Body, err)
+	}
+	for _, f := range list.Items {
+		if f.Path == r.Stored("conanmanifest.txt") {
+			return f.RevisedAt
+		}
+	}
+	e.t.Fatalf("no manifest of %s: %s", r.Dir(), a.Body)
 	return time.Time{}
 }
 

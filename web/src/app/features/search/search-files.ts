@@ -39,7 +39,8 @@ import {
 import { Segment, highlight } from './highlight';
 import { SimilarMark } from './similar-mark';
 import { fileTitle } from '../../shared/blob-name';
-import { HashDetails, HashFact, fileNameFact, realNameOf, sha256Fact } from '../../shared/ui/hash-details';
+import { pathHashes, storedPathWords } from '../../shared/folder-names';
+import { HashDetails, HashFact, checksumsOf, fileNameFact, realNameOf, sha256Fact } from '../../shared/ui/hash-details';
 
 /** Rows per page, with **Load more** (R-API-010), as every tab of the results page. */
 const PAGE = 25;
@@ -208,7 +209,6 @@ interface Chip extends ListChip {
         </div>
       }
       @for (h of list.items(); track h.project + '/' + h.repository + '/' + h.path) {
-        @let folder = folderOf(h.path);
         <tr>
           <th scope="row" class="wrap-name">
             <!-- The file's icon on the first line of its name, the name with the match bold and, where it only resembles the text, the
@@ -226,9 +226,9 @@ interface Chip extends ListChip {
                      the size here, not in a column of its own, keeps the hits a table at 1,024 px with where each is. -->
                 <span class="secondary hit-facts" translate="no"
                   ><a class="hit-folder" [routerLink]="folderLink(h)" [attr.aria-label]="folderLabel(h)"
-                    ><span class="material-icons" aria-hidden="true">folder</span><span class="hit-folder-text">{{ folder ? folder + '/' : '/' }}</span></a
+                    ><span class="material-icons" aria-hidden="true">folder</span><span class="hit-folder-text">{{ folderText(h) }}</span></a
                   ><span class="hit-size">&ngsp;·&ngsp;{{ size(h.size) }}</span
-                  >@if (title(h) !== h.name) {&ngsp;<quader-hash-details [hashes]="realName(h)" [label]="realNameOf(title(h))" />}@if (h.package; as p) {<span class="hit-package"
+                  >@if (title(h) !== h.name) {&ngsp;<quader-hash-details [hashes]="realName(h)" [label]="realNameOf(title(h))" />} @else if (folderHashes(h).length > 0) {&ngsp;<quader-hash-details [hashes]="folderHashes(h)" [label]="checksumsOf(h.name)" />}@if (h.package; as p) {<span class="hit-package"
                       >&ngsp;·&ngsp;<a [routerLink]="versionLink(h)">{{ p.name }}&nbsp;{{ p.version }}</a></span
                     >}</span
                 >
@@ -313,7 +313,6 @@ export class SearchFiles {
 
   protected readonly caption = $localize`:@@search.group.files:Files`;
   protected readonly fileIcon = iconOf('file');
-  protected readonly folderOf = folderOf;
   protected readonly verb = contentShapeOf('generic').commandVerb;
   protected readonly disabledTip = $localize`:@@search.files.disabled-tip:The repository is disabled: nobody can download this file until it is enabled again.`;
 
@@ -417,8 +416,22 @@ export class SearchFiles {
     return filesCommands(`${h.project}/${h.repository}`, folderOf(h.path).split('/'));
   }
 
+  /** The folder as the row names it: its path, or what a person knows one by that a commit or a revision names (R-UI-283). */
+  protected folderText(h: FileHit): string {
+    const folder = folderOf(h.path);
+    const words = storedPathWords(folder, h.format);
+    return words === folder ? `${folder}/` : words;
+  }
+
+  /** The file's SHA-256 and the hashes of such a folder, behind the row's button; none for a folder of a name of its own. */
+  protected folderHashes(h: FileHit): readonly HashFact[] {
+    const hashes = pathHashes(h.path, h.format);
+    return hashes.length > 0 ? [sha256Fact(h.sha256), ...hashes] : [];
+  }
+  protected readonly checksumsOf = checksumsOf;
+
   protected folderLabel(h: FileHit): string {
-    const folder = folderOf(h.path) || '/';
+    const folder = storedPathWords(folderOf(h.path), h.format) || '/';
     return $localize`:@@search.files.show-folder:Show in its folder ${folder}:folder:`;
   }
 

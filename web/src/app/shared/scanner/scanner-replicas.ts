@@ -6,7 +6,8 @@ import { ScannerList, ScannerReplica } from '../../api/system-api';
 import { DataTable, TableColumn } from '../ui/data-table';
 import { Disclosure } from '../ui/disclosure';
 import { HashDetails, sha256Fact } from '../ui/hash-details';
-import { aFile, aFileChecksums, pathWords } from '../blob-name';
+import { aFile, aFileChecksums } from '../blob-name';
+import { storedPathWords } from '../folder-names';
 import { NoValue } from '../ui/no-value';
 import { TimeAgo } from '../ui/time-ago';
 import { isImageScannerKind, podDatabase, scannerGroup } from './scanner-model';
@@ -350,7 +351,7 @@ export function scannerReasonText(reason: string): string | null {
   `,
 })
 export class ScannerReplicas {
-  protected readonly pathWords = pathWords;
+  protected readonly pathWords = storedPathWords;
   /** A file the reader is not shown, named without its digest (R-UI-283). */
   protected readonly aFile = aFile();
   protected readonly aFileChecksums = aFileChecksums();

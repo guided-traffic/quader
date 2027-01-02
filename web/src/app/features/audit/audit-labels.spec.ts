@@ -52,4 +52,21 @@ describe('What a row of several events names', () => {
     expect(file![0]!.link).toContain(commit);
     expect(auditPathHashes(e.path!)).toEqual([expect.objectContaining({ value: commit })]);
   });
+
+  it('R-UI-283 a file of a Conan revision or package reads by its name and the recipe, never by the hashes, which are its details', () => {
+    const [rrev, pkg, prev] = ['5b'.repeat(16), '8f'.repeat(20), 'c3'.repeat(16)];
+    const named = (path: string, format: string | null): string[] =>
+      eventTarget({ repository: 'ml/cpp', path, resource: { type: 'artifact', id: null, name: null } } as AuditEvent, format, null).lines[1]!.map((p) => p.text);
+    const revision = `acme/1.0.0/team/stable/${rrev}`;
+    const archive = `${revision}/package/${pkg}/${prev}/conan_package.tgz`;
+    for (const format of ['conan', null]) {
+      expect(named(`${revision}/export/conanfile.py`, format)).toEqual(['export/conanfile.py in acme/1.0.0@team/stable']);
+      expect(named(archive, format)).toEqual(['conan_package.tgz in Package of acme/1.0.0@team/stable']);
+      expect(auditPathHashes(archive, format).map((h) => h.value)).toEqual([rrev, pkg, prev]);
+    }
+    expect(named(revision, 'conan')).toEqual(['acme/1.0.0@team/stable, Recipe revision']);
+    // Another repository's path of a like shape, and a path whose format is not known, keep their names.
+    expect(named(archive, 'generic')).toEqual([archive]);
+    expect(named(`${revision}/notes.txt`, null)).toEqual([`${revision}/notes.txt`]);
+  });
 });

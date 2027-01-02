@@ -39304,6 +39304,16 @@ components:
         expiresAt:
           type: string
           format: date-time
+        revisedAt:
+          type: [string, "null"]
+          format: date-time
+          description: >-
+            The time of the revision the file is of, as `TrashOperation.revisedAt`: a Conan binary's package revision, or the recipe
+            revision; `null` for every other file.
+        committedAt:
+          type: [string, "null"]
+          format: date-time
+          description: The time of the commit the file is of, as `TrashOperation.committedAt`; `null` for every other file.
     TrashRestoreInput:
       type: object
       additionalProperties: false

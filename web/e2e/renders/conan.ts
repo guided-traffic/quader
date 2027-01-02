@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { APIRequestContext, Page } from '@playwright/test';
+import { APIRequestContext, Page, expect } from '@playwright/test';
 import { amend } from './answer';
 import { expectStatus, patient, tarEntry, tarGz } from './seed';
+import { settleAct } from './settle';
 
 /*
  * The Conan repositories and packages of the renders. Each revision is uploaded as `conan upload` does: file by file to
@@ -268,6 +269,8 @@ const net241 = recipe('acme-net/2.4.1', NET('builds with ninja'));
 const net230old = recipe('acme-net/2.3.0', NET('first build of 2.3'));
 const net230 = recipe('acme-net/2.3.0', NET('2.3 with ninja'));
 const net230arm = binary(net230, arm, defaults, 'acme-net 2.3.0 armv8');
+/** It goes to the trash can with its recipe revision. */
+const net230oldLinux = binary(net230old, linux, defaults, 'acme-net 2.3.0 first linux');
 
 /** The revisions in the order they are uploaded: the older revision of a version first, so the newer one is "latest". */
 const UPLOADS: readonly Revision[] = [
@@ -334,7 +337,7 @@ export async function seedConanRecipes(ctx: APIRequestContext, project: string, 
   const trash = await patient(() => ctx.get(`/api/v1/trash-can/operations?${q}`, { headers }));
   await expectStatus(trash, [200], `trash can of ${conanNativeRepos.local}`);
   const deleted = ((await trash.json()) as { items: unknown[] }).items.length > 0;
-  for (const r of deleted ? UPLOADS : [net230old, net230, net230arm, binary(net230, linux, defaults, 'acme-net 2.3.0 linux'), ...UPLOADS]) {
+  for (const r of deleted ? UPLOADS : [net230old, net230oldLinux, net230, net230arm, binary(net230, linux, defaults, 'acme-net 2.3.0 linux'), ...UPLOADS]) {
     await upload(ctx, base, headers, r);
   }
   await upload(ctx, base, headers, SIGNED);
@@ -467,9 +470,17 @@ export async function* conanDeleteWalk(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
 }
 
-/** The repository's trash can: the older recipe revision of acme-net 2.3.0 and one binary of the newer, each named by its time. */
+/**
+ * The repository's trash can: the older recipe revision of acme-net 2.3.0 with its binary and one binary of the newer, each named by its
+ * time; the revision's details, its files by their names and the package's time, the hashes with their copy actions (R-UI-283).
+ */
 export async function* conanTrash(page: Page): AsyncGenerator<string> {
-  await page.locator('main [data-testid="trash-row"]').nth(1).waitFor();
+  const rows = page.locator('main [data-testid="trash-row"]');
+  await rows.nth(1).waitFor();
   await page.waitForLoadState('networkidle');
   yield '';
+  await rows.nth(1).locator('[data-testid="trash-row-toggle"]').click();
+  await expect(page.locator('main [data-testid="trash-details"] ul.files li').first()).toBeVisible();
+  await settleAct(page);
+  yield 'details';
 }

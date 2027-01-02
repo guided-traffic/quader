@@ -16454,3 +16454,15 @@ Measured on the first development machine (unit) and on the second (integration)
 | Integration, `bastion` | one subtest on the installation and the Bastion the handover's test has: a service account whose uncached bytes are used up | under 0.01 s, and one package more published | one tarball of a few hundred bytes | none measurable |
 
 With 25 formats the same: the offer knows no format.
+
+## 1120. What the names of a deletion's files and of Conan paths add (SRF-TRASHFILETIME-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Web unit | a case each of `trash-model.spec.ts`, `audit-labels.spec.ts` and `search-files.spec.ts` | 0.1 s together | strings | none measurable |
+| Integration | `conanlocal`, `huggingfacelocal`: a read of a deletion's files in the cases of the deletes | milliseconds | none | none measurable |
+| Render | `trash-conan` (a second picture), `admin-audit-conan` (three), English and German | about 10 s in each language | one binary more in the seed, under 1 KB | none: the render job alone |
+
+With 25 formats the same: two formats name folders by a hash.

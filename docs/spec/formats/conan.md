@@ -607,7 +607,8 @@ remote, `conanremote`; CONAN-12: **Delete** of a recipe revision and of a binary
   alone.
 - **The trash can** (R-STOR-022, R-STOR-023) holds one entry per request, so `conan remove` of a version leaves one for each of its recipe
   revisions, and **Delete folder** on the version's folder one for the version. A restore brings a revision back under its old time (Q-CONAN-53), also
-  beside revisions uploaded since. It is refused, and the files stay in the trash can, where it would leave half a revision:
+  beside revisions uploaded since. The screens name an entry's files by their names, the recipe and the time of their own revision
+  (`revisedAt`), never by a hash ([R-UI-283](../api-and-ui.md#r-ui-283--a-hash-is-a-detail)). It is refused, and the files stay in the trash can, where it would leave half a revision:
 
   | Restored | Refused when |
   |---|---|

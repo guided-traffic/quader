@@ -190,7 +190,7 @@ import {
   forbiddenLink,
   seededBastion,
 } from './bastions';
-import { auditCommit, auditRows } from './audit-rows';
+import { auditCommit, auditConan, auditRows } from './audit-rows';
 import { auditSearch, auditSearchChips } from './audit-search';
 import { avatarCrop } from './avatar';
 import { answerUnlistedRemote, debDownloadsWalk, downloadsWalk, genericDownloadsWalk, syncEditWalk } from './downloads';
@@ -9570,6 +9570,8 @@ export const screens: readonly Screen[] = [
   // The events of a local Hugging Face repository as the server wrote them (R-UI-283, models.ts): a commit by "Commit", its files by their
   // names in it, a deletion opened with the hashes of an item.
   { id: 'admin-audit-commit', path: `/ui/admin/audit?repository=${otherProject}%2F${localModel.key}`, kinds: ['admin'], walk: auditCommit, tables: 'quader-audit-log quader-data-table', de: true, only: narrowAndWide },
+  // The deletions of a local Conan repository (conan.ts): a file by its name and the recipe, and the search's hits of its recipes' files.
+  { id: 'admin-audit-conan', path: `/ui/admin/audit?repository=${mainProject}%2F${conanNativeRepos.local}&action=artifact.deleted`, kinds: ['admin'], walk: auditConan, tables: 'quader-audit-log quader-data-table', de: true, only: narrowAndWide },
   // The search by person, token and address and the strip of the counts (R-UI-037, the owner's review of 2026-12-04), answered in the
   // browser: the day, the month, the search open, a steady month and a burst; then (-chips) a token, an address, a person and a /24 at
   // 30 days and a token and a /24 at 24 hours. Two screens, which the parts of the renders take apart (run 47509819494). Under the admin

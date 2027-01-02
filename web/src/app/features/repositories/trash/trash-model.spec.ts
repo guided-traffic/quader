@@ -35,7 +35,29 @@ describe('The trash model', () => {
     expect(deletionName(trashOperation({ format: 'oci', package: 'portal/api', version: 'sha-4f2a9c1', path: 'portal/api/_tags/sha-4f2a9c1' }))).toBe('portal/api, Commit tag');
     // A file of it by its place there; one of a model deleted whole with the commit it lay in, the hash among its checksums.
     expect(entryName({ format: op.format, path }, `${path}/onnx/model.onnx`)).toBe('onnx/model.onnx');
-    expect(entryName({ format: op.format, path: 'models/acme/tiny' }, `${path}/onnx/model.onnx`)).toBe('onnx/model.onnx in acme/tiny, Commit');
+    const whole = { format: op.format, path: 'models/acme/tiny' };
+    expect(entryName(whole, `${path}/onnx/model.onnx`)).toBe('onnx/model.onnx in acme/tiny, Commit');
+    // With the time of its own commit, which tells it from the same file of another commit.
+    expect(entryName(whole, `${path}/onnx/model.onnx`, undefined, op.committedAt)).toBe(`onnx/model.onnx in acme/tiny, Commit from ${shown}`);
+  });
+
+  it('R-UI-283 a file of a deleted Conan version is named by its name, the recipe and its revision\'s time, and the hashes are details', () => {
+    const [rrev, pkg, prev] = ['5b'.repeat(16), '8f'.repeat(20), 'c3'.repeat(16)];
+    const revision = `acme/1.0.0/_/_/${rrev}`;
+    const archive = `${revision}/package/${pkg}/${prev}/conan_package.tgz`;
+    const at = '2026-12-30T09:00:00Z';
+    const names = (path: string): string[] => [
+      entryName({ format: 'conan', path }, `${revision}/export/conanfile.py`, undefined, at),
+      entryName({ format: 'conan', path }, archive, undefined, at),
+    ];
+    const binary = `conan_package.tgz in Package of acme/1.0.0, ${formatTime(at)}`;
+    expect(names('acme/1.0.0')).toEqual([`export/conanfile.py in acme/1.0.0, ${formatTime(at)}`, binary]);
+    expect(names(revision)).toEqual(['export/conanfile.py', binary]);
+    expect(entryName({ format: 'conan', path: `${revision}/package/${pkg}/${prev}` }, archive, undefined, at)).toBe('conan_package.tgz');
+    const op = { format: 'conan', package: 'acme', version: '1.0.0' };
+    expect(deletionHashes(trashOperation({ ...op, path: revision })).map((h) => h.value)).toEqual([rrev]);
+    expect(deletionHashes(trashOperation({ ...op, path: `${revision}/package/${pkg}/${prev}` })).map((h) => h.value)).toEqual([rrev, pkg, prev]);
+    expect(deletionHashes(trashOperation({ ...op, path: 'acme/1.0.0' }))).toEqual([]);
   });
 
   it('R-CONAN-015 R-UI-283 a deletion of a part of a Conan version says which part in words, and its refused restore what to do first', () => {

@@ -914,10 +914,7 @@ func (s *Store) TrashOperations(ctx context.Context, in TrashOperationsQuery) ([
 				ID: r.ID, Repo: RepoRef{ID: r.RepoID, Name: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, Class: r.Class, Format: r.Format},
 				Path: r.Path, Cause: r.Cause, Package: r.Package, Version: r.Version, Items: r.Items, Bytes: r.Bytes,
 				TrashedAt: r.TrashedAt.Time, TrashedBy: r.TrashedBy, ExpiresAt: r.ExpiresAt.Time, RevisedAt: r.RevisedAt.Time,
-				CommittedAt: r.CommitMadeAt.Time,
-			}
-			if at, err := time.Parse(time.RFC3339, r.CommittedAt); err == nil {
-				out[i].CommittedAt = at
+				CommittedAt: commitTime(r.CommittedAt, r.CommitMadeAt.Time),
 			}
 			if r.PurgeFailures > 0 {
 				out[i].Failure = &PurgeFailure{
@@ -943,6 +940,10 @@ type TrashEntry struct {
 	TrashedBy string
 	Operation string
 	ExpiresAt time.Time
+	// RevisedAt is the time of the revision the file is of (formats/conan.md R-CONAN-015), CommittedAt that of its commit
+	// (formats/huggingface.md R-HF-014), as [TrashOperation] says them; zero for none.
+	RevisedAt   time.Time
+	CommittedAt time.Time
 }
 
 // TrashEntriesQuery is one page of the entries: one operation's, or a repository's at a path prefix, after the last id.
@@ -974,11 +975,20 @@ func (s *Store) TrashEntries(ctx context.Context, in TrashEntriesQuery) ([]Trash
 			out[i] = TrashEntry{
 				ID: r.ID, Repo: qname.Repo{Project: r.ProjectKey, Key: r.RepoKey}, RepoID: r.RepoID, Path: r.Path, Kind: r.Kind, Size: r.Size,
 				SHA256: r.BlobSha256, TrashedAt: r.TrashedAt.Time, TrashedBy: r.TrashedBy, Operation: r.OperationID, ExpiresAt: r.ExpiresAt.Time,
+				RevisedAt: r.RevisedAt.Time, CommittedAt: commitTime(r.CommittedAt, r.CommitMadeAt.Time),
 			}
 		}
 		return nil
 	})
 	return out, err
+}
+
+// commitTime is the time a commit's version recorded, else when it was made; zero for a version that is no commit.
+func commitTime(recorded string, made time.Time) time.Time {
+	if at, err := time.Parse(time.RFC3339, recorded); err == nil {
+		return at
+	}
+	return made
 }
 
 // LiveVersions is what a repository holds of a package name: Held a live version, Own one that is no upstream's (R-REPO-048).

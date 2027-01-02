@@ -10,7 +10,8 @@ import { Disclosure } from '../../../shared/ui/disclosure';
 import { formatCount } from '../../../shared/format-count';
 import { Count } from '../../../shared/ui/figure';
 import { HashDetails, HashFact, checksumsOf, sha256Fact } from '../../../shared/ui/hash-details';
-import { blobName, pathWords } from '../../../shared/blob-name';
+import { blobName } from '../../../shared/blob-name';
+import { pathHashes, storedPathWords } from '../../../shared/folder-names';
 import { formatSize } from '../../packages/format-size';
 import { fileSizeHelp } from '../../../shared/file-size';
 
@@ -34,7 +35,7 @@ export const DAMAGED_SHOWN = 20;
           <tr>
             <!-- The blob by the file that holds it, its size under it; its digest behind the button (R-UI-283). -->
             <th scope="row">
-              <span class="blob-name"><span translate="no">{{ name(b) }}</span><quader-hash-details [hashes]="[digest(b)]" [label]="hashLabel(b)" /></span>
+              <span class="blob-name"><span translate="no">{{ name(b) }}</span><quader-hash-details [hashes]="hashes(b)" [label]="hashLabel(b)" /></span>
               <span class="secondary">{{ size(b.size) }}</span>
             </th>
             <td>
@@ -106,7 +107,7 @@ export const DAMAGED_SHOWN = 20;
   styleUrl: './storage-sections.scss',
 })
 export class DamagedBlobs {
-  protected readonly pathWords = pathWords;
+  protected readonly pathWords = storedPathWords;
   private readonly api = inject(StorageApi);
   private readonly notifier = inject(Notifier);
   private readonly failureToasts = inject(FailureToasts);
@@ -135,8 +136,9 @@ export class DamagedBlobs {
     return blobName(b.items[0]);
   }
 
-  protected digest(b: DamagedBlob): HashFact {
-    return sha256Fact(b.sha256);
+  /** The blob's digest, and the hashes of the folders the path beside it names in words. */
+  protected hashes(b: DamagedBlob): readonly HashFact[] {
+    return [sha256Fact(b.sha256), ...(b.items[0] ? pathHashes(b.items[0].path) : [])];
   }
 
   protected hashLabel(b: DamagedBlob): string {

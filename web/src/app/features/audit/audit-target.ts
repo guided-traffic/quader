@@ -3,7 +3,7 @@ import { filesCommands, repositoryCommands } from '../../core/project-links';
 import { NamespaceRule, nameParts, namespaceCommands } from '../../views/packages/namespaces';
 import { packageCommands, versionCommands } from '../packages/package-links';
 import type { GroupSubject } from './audit-group';
-import { commitOf, storedPathWords } from '../../shared/folder-names';
+import { pathHashes, storedPathWords } from '../../shared/folder-names';
 import { HashFact, digestFact } from '../../shared/ui/hash-details';
 
 /*
@@ -196,10 +196,9 @@ function kindPage(kind: string): string[] | null {
 
 /**
  * The hashes an event's path holds, behind the button beside its words (R-UI-283): the digest an image's layer, config or manifest is named
- * by, and the commit a model's file lies in; none for a path a person named.
+ * by, the commit a model's file lies in, and a Conan file's revisions and package ID; none for a path a person named.
  */
 export function auditPathHashes(path: string, format: string | null = null): readonly HashFact[] {
   const last = path.slice(path.lastIndexOf('/') + 1);
-  const commit = commitOf(path, format);
-  return [...(/^(?:sha256:)?[0-9a-f]{64}$/.test(last) ? [digestFact(last)] : []), ...(commit ? [commit] : [])];
+  return [...(/^(?:sha256:)?[0-9a-f]{64}$/.test(last) ? [digestFact(last)] : []), ...pathHashes(path, format)];
 }

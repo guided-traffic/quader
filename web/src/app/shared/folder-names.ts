@@ -154,17 +154,38 @@ export function folderHashes(path: string, format: string, names: readonly PathN
   return facts;
 }
 
-/**
- * A path as a list names it that carries no names of the folders (the audit log, a deletion's files): what lies in a commit's folder by its
- * name there and the model, "config.json in acme/tiny, Commit", the folder "acme/tiny, Commit"; any other by {@link pathWords}. Without the
- * format, which is not read yet or belongs to a repository that is gone, the path's layout says it. The hash is {@link commitOf}.
- */
-export function storedPathWords(path: string, format: string | null): string {
-  return commitFolder(path, format ?? MODEL_FORMAT, []) ? itemTitle({ path }, MODEL_FORMAT) : pathWords(path);
+/** A path below a recipe revision as only a Conan repository lays it out, for a screen that does not know the repository's format. */
+const CONAN_ONLY = /^(?:[^/]+\/){4}[0-9a-f]{32}(?:[0-9a-f]{8})?\/(?:export|package\/[0-9a-f]{40})(?:\/|$)/;
+
+/** The deepest folder named by a hash at or above a stored path: by the repository's format, and where it is null by the path's layout. */
+function storedFolder(path: string, format: string | null): CommitFolder | HashFolder | null {
+  const commit = commitFolder(path, format ?? MODEL_FORMAT, []);
+  return commit ?? (format === null && !CONAN_ONLY.test(path) ? null : hashFolder(path, format ?? 'conan'));
 }
 
-/** The commit whose folder a path names or lies in, as a detail with its copy action; null for another path. */
-export function commitOf(path: string, format: string | null): HashFact | null {
-  const commit = commitFolder(path, format ?? MODEL_FORMAT, []);
-  return commit && commitHashFact(commit.commit);
+/**
+ * A path as a list names it that carries no names of the folders (the audit log, a deletion's files, a find's): what lies in a commit's
+ * folder by its name there and the model, "config.json in acme/tiny, Commit", what lies in a revision's by its name and the recipe,
+ * "export/conanfile.py in acme/1.0.0", "conaninfo.txt in Package of acme/1.0.0"; any other by {@link pathWords}. `at` is the time of that
+ * commit or revision where the list has it, which tells it from the others. The `format` is null where the list does not say it, it is not
+ * read yet or the repository is gone. The hashes are {@link pathHashes}.
+ */
+export function storedPathWords(path: string, format: string | null = null, at?: string | null): string {
+  const f = storedFolder(path, format);
+  if (!f) return pathWords(path);
+  if ('commit' in f) return itemTitle({ path, pathNames: at ? [{ path: f.folder, committedAt: at }] : [] }, MODEL_FORMAT);
+  if (at) return itemTitle({ path, pathNames: [{ path: f.folder, revisedAt: at }] }, 'conan');
+  const folder = fileTitle(f.folder, f.pkg || f.within ? null : $localize`:@@trash.part.conan-recipe:Recipe revision`, 'conan');
+  return f.within ? $localize`:@@folder.within:${f.within}:name: in ${folder}:folder:` : folder;
+}
+
+/** The hashes of the folders a stored path names or lies in, each a detail with its copy action: a commit, a recipe revision, a package. */
+export function pathHashes(path: string, format: string | null = null): readonly HashFact[] {
+  const f = storedFolder(path, format);
+  return f ? folderHashes(path, 'commit' in f ? MODEL_FORMAT : 'conan') : [];
+}
+
+/** The path of the deepest folder named by a hash at or above a stored path; null for a path without one. */
+export function hashFolderOf(path: string, format: string | null): string | null {
+  return storedFolder(path, format)?.folder ?? null;
 }

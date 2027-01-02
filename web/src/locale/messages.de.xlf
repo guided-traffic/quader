@@ -123,7 +123,7 @@
     <unit id="pkg.meta.new-tab">
       <notes>
         <note category="location">src/app/app.html:58,61</note>
-        <note category="location">src/app/features/audit/audit-log.ts:630</note>
+        <note category="location">src/app/features/audit/audit-log.ts:629</note>
         <note category="location">src/app/features/repositories/remote-cache.ts:383,385</note>
         <note category="location">src/app/features/search/search-field.ts:139</note>
         <note category="location">src/app/shared/legal-bar.ts:40,42</note>
@@ -8238,7 +8238,7 @@
     </unit>
     <unit id="storage.period.24h">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:489</note>
+        <note category="location">src/app/features/audit/audit-log.ts:488</note>
         <note category="location">src/app/features/settings/storage/storage-history.ts:31</note>
       </notes>
       <segment>
@@ -8248,7 +8248,7 @@
     </unit>
     <unit id="storage.period.7d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:491</note>
+        <note category="location">src/app/features/audit/audit-log.ts:490</note>
         <note category="location">src/app/features/settings/storage/storage-history.ts:33</note>
       </notes>
       <segment>
@@ -8258,7 +8258,7 @@
     </unit>
     <unit id="storage.period.30d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:493</note>
+        <note category="location">src/app/features/audit/audit-log.ts:492</note>
         <note category="location">src/app/features/settings/storage/storage-history.ts:35</note>
       </notes>
       <segment>
@@ -8268,7 +8268,7 @@
     </unit>
     <unit id="storage.period.90d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:495</note>
+        <note category="location">src/app/features/audit/audit-log.ts:494</note>
         <note category="location">src/app/features/settings/storage/storage-history.ts:37</note>
       </notes>
       <segment>
@@ -8278,7 +8278,7 @@
     </unit>
     <unit id="storage.period.1y">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:497</note>
+        <note category="location">src/app/features/audit/audit-log.ts:496</note>
         <note category="location">src/app/features/settings/storage/storage-history.ts:39</note>
       </notes>
       <segment>
@@ -8288,7 +8288,7 @@
     </unit>
     <unit id="audit.horizon.24h">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:503</note>
+        <note category="location">src/app/features/audit/audit-log.ts:502</note>
       </notes>
       <segment>
         <source>Events of the last 24 hours</source>
@@ -8297,7 +8297,7 @@
     </unit>
     <unit id="audit.horizon.7d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:505</note>
+        <note category="location">src/app/features/audit/audit-log.ts:504</note>
       </notes>
       <segment>
         <source>Events of the last 7 days</source>
@@ -8306,7 +8306,7 @@
     </unit>
     <unit id="audit.horizon.30d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:507</note>
+        <note category="location">src/app/features/audit/audit-log.ts:506</note>
       </notes>
       <segment>
         <source>Events of the last 30 days</source>
@@ -8315,7 +8315,7 @@
     </unit>
     <unit id="audit.horizon.90d">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:509</note>
+        <note category="location">src/app/features/audit/audit-log.ts:508</note>
       </notes>
       <segment>
         <source>Events of the last 90 days</source>
@@ -8324,7 +8324,7 @@
     </unit>
     <unit id="audit.horizon.1y">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:511</note>
+        <note category="location">src/app/features/audit/audit-log.ts:510</note>
       </notes>
       <segment>
         <source>Events of the last year</source>
@@ -8333,7 +8333,7 @@
     </unit>
     <unit id="audit.horizon.label">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:513</note>
+        <note category="location">src/app/features/audit/audit-log.ts:512</note>
       </notes>
       <segment>
         <source>Time range</source>
@@ -8342,7 +8342,7 @@
     </unit>
     <unit id="audit.details.label">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:634</note>
+        <note category="location">src/app/features/audit/audit-log.ts:633</note>
       </notes>
       <segment>
         <source>Details of the event of <ph id="0" equiv="time" disp="r.event.occurredAt"/></source>
@@ -8351,7 +8351,7 @@
     </unit>
     <unit id="audit.copy-id">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:764</note>
+        <note category="location">src/app/features/audit/audit-log.ts:763</note>
       </notes>
       <segment>
         <source>Copy the event ID</source>
@@ -8360,7 +8360,7 @@
     </unit>
     <unit id="audit.copy-trace">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:765</note>
+        <note category="location">src/app/features/audit/audit-log.ts:764</note>
       </notes>
       <segment>
         <source>Copy the trace ID</source>
@@ -8369,7 +8369,7 @@
     </unit>
     <unit id="audit.copy-details">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:771</note>
+        <note category="location">src/app/features/audit/audit-log.ts:770</note>
       </notes>
       <segment>
         <source>Copy the details</source>
@@ -8378,7 +8378,7 @@
     </unit>
     <unit id="audit.copy-resource">
       <notes>
-        <note category="location">src/app/features/audit/audit-log.ts:772</note>
+        <note category="location">src/app/features/audit/audit-log.ts:771</note>
       </notes>
       <segment>
         <source>Copy the resource ID</source>
@@ -25378,8 +25378,8 @@
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:118</note>
         <note category="location">src/app/features/repositories/repository-class.ts:48</note>
         <note category="location">src/app/features/repositories/upstream/upstream-package.ts:409</note>
-        <note category="location">src/app/features/search/search-files.ts:337</note>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:126</note>
+        <note category="location">src/app/features/search/search-files.ts:336</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:127</note>
         <note category="location">src/app/features/settings/storage/findings-list.ts:194</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:142</note>
         <note category="location">src/app/features/system/backups/backups-page.ts:207</note>
@@ -35369,7 +35369,7 @@
     <unit id="owners.publishers.conditional">
       <notes>
         <note category="location">src/app/features/packages/publishers-table.ts:55,58</note>
-        <note category="location">src/app/features/permissions/access-holders.ts:85,88</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:86,89</note>
       </notes>
       <segment>
         <source>Only for the jobs whose claims match</source>
@@ -35424,7 +35424,7 @@
     <unit id="owners.col.principal">
       <notes>
         <note category="location">src/app/features/packages/publishers-table.ts:135</note>
-        <note category="location">src/app/features/permissions/access-holders.ts:180</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:181</note>
       </notes>
       <segment>
         <source>Principal</source>
@@ -35443,7 +35443,7 @@
     <unit id="owners.col.through">
       <notes>
         <note category="location">src/app/features/packages/publishers-table.ts:142</note>
-        <note category="location">src/app/features/permissions/access-holders.ts:194</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:195</note>
       </notes>
       <segment>
         <source>Through</source>
@@ -35920,7 +35920,7 @@
     </unit>
     <unit id="holders.explain">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:91,93</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:92,94</note>
       </notes>
       <segment>
         <source>Explain</source>
@@ -35929,7 +35929,7 @@
     </unit>
     <unit id="holders.hint">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:103,104</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:104,105</note>
       </notes>
       <segment>
         <source>A token can hold less than its owner, and an endpoint&apos;s exposure rules can refuse more. A group&apos;s members hold what the group holds.</source>
@@ -35938,7 +35938,7 @@
     </unit>
     <unit id="holders.loading">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:105,108</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:106,109</note>
       </notes>
       <segment>
         <source>Reading who has access.</source>
@@ -35947,7 +35947,7 @@
     </unit>
     <unit id="holders.all">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:168</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:169</note>
       </notes>
       <segment>
         <source>Show all <ph id="0" equiv="count" disp="this.read()?.principals.length ?? 0"/></source>
@@ -35956,7 +35956,7 @@
     </unit>
     <unit id="holders.caption-item">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:173</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:174</note>
       </notes>
       <segment>
         <source>Who has access to <ph id="0" equiv="item" disp="what"/> in <ph id="1" equiv="repository" disp="q.repository"/></source>
@@ -35965,7 +35965,7 @@
     </unit>
     <unit id="holders.caption">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:174</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:175</note>
       </notes>
       <segment>
         <source>Who has access to <ph id="0" equiv="repository" disp="q.repository"/></source>
@@ -35974,7 +35974,7 @@
     </unit>
     <unit id="holders.empty">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:176</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:177</note>
       </notes>
       <segment>
         <source>No person, group, service account or CI mapping holds a permission here.</source>
@@ -35983,7 +35983,7 @@
     </unit>
     <unit id="holders.col.principal-help">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:181</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:182</note>
       </notes>
       <segment>
         <source>A person, a group, a service account or a CI mapping that holds a permission here. A group is listed as the group.</source>
@@ -35992,7 +35992,7 @@
     </unit>
     <unit id="holders.col.actions">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:187</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:188</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -36001,7 +36001,7 @@
     </unit>
     <unit id="holders.col.actions-help">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:188</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:189</note>
       </notes>
       <segment>
         <source>What the principal may do here: read, annotate, deploy, overwrite, delete, manage.</source>
@@ -36010,7 +36010,7 @@
     </unit>
     <unit id="holders.col.through-help">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:195</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:196</note>
       </notes>
       <segment>
         <source>Where the permission comes from: a role in the project, a permission policy, the repository&apos;s own service account, a system role or a grant of a CI mapping.</source>
@@ -36019,7 +36019,7 @@
     </unit>
     <unit id="holders.col.explain">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:198</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:199</note>
       </notes>
       <segment>
         <source>Explain</source>
@@ -36028,7 +36028,7 @@
     </unit>
     <unit id="holders.level.internal">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:216</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:217</note>
       </notes>
       <segment>
         <source>Besides those listed, every signed-in internal user reads it: its visibility is Internal.</source>
@@ -36037,7 +36037,7 @@
     </unit>
     <unit id="holders.level.public">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:218</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:219</note>
       </notes>
       <segment>
         <source>Besides those listed, everyone reads it, also without signing in: its visibility is Public.</source>
@@ -36046,7 +36046,7 @@
     </unit>
     <unit id="holders.explain-label">
       <notes>
-        <note category="location">src/app/features/permissions/access-holders.ts:253</note>
+        <note category="location">src/app/features/permissions/access-holders.ts:254</note>
       </notes>
       <segment>
         <source>Explain the access of <ph id="0" equiv="name" disp="name"/></source>
@@ -65340,7 +65340,7 @@
     </unit>
     <unit id="trash.details.tag">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:56</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:59</note>
       </notes>
       <segment>
         <source>Tag <ph id="0" equiv="tag" disp="tag[2]"/> of image <ph id="1" equiv="image" disp="tag[1]"/></source>
@@ -65349,7 +65349,7 @@
     </unit>
     <unit id="trash.part.conan-recipe-at">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:98</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:101</note>
         <note category="location">src/app/shared/folder-names.ts:100</note>
       </notes>
       <segment>
@@ -65359,9 +65359,10 @@
     </unit>
     <unit id="trash.part.conan-recipe">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:99</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:102</note>
         <note category="location">src/app/shared/folder-names.ts:90</note>
         <note category="location">src/app/shared/folder-names.ts:150</note>
+        <note category="location">src/app/shared/folder-names.ts:178</note>
       </notes>
       <segment>
         <source>Recipe revision</source>
@@ -65370,7 +65371,7 @@
     </unit>
     <unit id="trash.part.conan-binaries-at">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:102</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:105</note>
       </notes>
       <segment>
         <source>Every binary of the recipe revision of <ph id="0" equiv="time" disp="at"/></source>
@@ -65379,7 +65380,7 @@
     </unit>
     <unit id="trash.part.conan-binaries">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:103</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:106</note>
       </notes>
       <segment>
         <source>Every binary of a recipe revision</source>
@@ -65388,7 +65389,7 @@
     </unit>
     <unit id="trash.part.conan-binary-at">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:105</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:108</note>
       </notes>
       <segment>
         <source>Binary of <ph id="0" equiv="time" disp="at"/></source>
@@ -65397,7 +65398,7 @@
     </unit>
     <unit id="trash.part.conan-binary">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:105</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:108</note>
       </notes>
       <segment>
         <source>Binary</source>
@@ -65406,7 +65407,7 @@
     </unit>
     <unit id="files.delete.conan-recipe">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:116</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:119</note>
       </notes>
       <segment>
         <source>A recipe revision goes whole: its other files and its binaries go with it.</source>
@@ -65415,7 +65416,7 @@
     </unit>
     <unit id="files.delete.conan-binary">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:119</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:122</note>
       </notes>
       <segment>
         <source>A binary goes whole: its other files go with it.</source>
@@ -65424,7 +65425,7 @@
     </unit>
     <unit id="trash.kept.next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:144</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:142</note>
       </notes>
       <segment>
         <source>Until the next cleanup</source>
@@ -65433,7 +65434,7 @@
     </unit>
     <unit id="trash.kept.one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:146</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:144</note>
       </notes>
       <segment>
         <source>1 more day</source>
@@ -65442,7 +65443,7 @@
     </unit>
     <unit id="trash.kept.days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:147</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:145</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="days" disp="days"/> more days</source>
@@ -65451,7 +65452,7 @@
     </unit>
     <unit id="trash.cause.overwrite">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:157</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:155</note>
       </notes>
       <segment>
         <source>Replaced by <ph id="0" equiv="person" disp="person(op.trashedBy)"/></source>
@@ -65460,7 +65461,7 @@
     </unit>
     <unit id="trash.cause.cleanup">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:159</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:157</note>
       </notes>
       <segment>
         <source>Removed by a cleanup rule</source>
@@ -65469,7 +65470,7 @@
     </unit>
     <unit id="trash.cause.unfinished">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:161</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:159</note>
       </notes>
       <segment>
         <source>Unfinished upload, removed automatically</source>
@@ -65478,7 +65479,7 @@
     </unit>
     <unit id="trash.cause.delete">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:163</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:161</note>
       </notes>
       <segment>
         <source>Deleted by <ph id="0" equiv="person" disp="person(op.trashedBy)"/></source>
@@ -65487,7 +65488,7 @@
     </unit>
     <unit id="trash.refusal.exists">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:209</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:207</note>
       </notes>
       <segment>
         <source>Another file is at this path now.</source>
@@ -65496,7 +65497,7 @@
     </unit>
     <unit id="trash.refusal.type-conflict">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:211</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:209</note>
       </notes>
       <segment>
         <source>A folder is at this path now.</source>
@@ -65505,7 +65506,7 @@
     </unit>
     <unit id="trash.refusal.republished">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:213</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:211</note>
       </notes>
       <segment>
         <source>This version was published again after it was deleted.</source>
@@ -65514,7 +65515,7 @@
     </unit>
     <unit id="trash.refusal.gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:215</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:213</note>
       </notes>
       <segment>
         <source>It left the trash can meanwhile.</source>
@@ -65523,7 +65524,7 @@
     </unit>
     <unit id="trash.refusal.not-admitted">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:217</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:215</note>
       </notes>
       <segment>
         <source>The repository&apos;s include and exclude patterns no longer admit this path.</source>
@@ -65532,7 +65533,7 @@
     </unit>
     <unit id="trash.refusal.quota">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:219</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:217</note>
       </notes>
       <segment>
         <source>The repository&apos;s storage quota would be exceeded.</source>
@@ -65541,7 +65542,7 @@
     </unit>
     <unit id="trash.refusal.shadows">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:221</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:219</note>
       </notes>
       <segment>
         <source>A remote repository beside it serves this package name now.</source>
@@ -65550,7 +65551,7 @@
     </unit>
     <unit id="trash.refusal.shadow-check">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:223</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:221</note>
       </notes>
       <segment>
         <source>Whether a remote repository serves this package name could not be checked. Try again later. If it stays so, someone who may manage the repository restores it or claims the name.</source>
@@ -65559,7 +65560,7 @@
     </unit>
     <unit id="trash.refusal.package-owned">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:225</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:223</note>
       </notes>
       <segment>
         <source>This package has other owners: one of them, or someone who manages the repository, restores it.</source>
@@ -65568,7 +65569,7 @@
     </unit>
     <unit id="trash.refusal.conan-recipe">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:227</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:225</note>
       </notes>
       <segment>
         <source>The recipe revision of this binary is not in the repository: restore that first.</source>
@@ -65577,7 +65578,7 @@
     </unit>
     <unit id="trash.refusal.nuget-package">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:229</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:227</note>
       </notes>
       <segment>
         <source>The package of these symbols is not in the repository: restore that first.</source>
@@ -65586,7 +65587,7 @@
     </unit>
     <unit id="trash.refusal.huggingface-refs">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:231</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:229</note>
       </notes>
       <segment>
         <source>The model or dataset would then have more than 10,000 branches and tags: delete some of them first.</source>
@@ -65595,7 +65596,7 @@
     </unit>
     <unit id="trash.refusal.package-exists">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:233</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:231</note>
       </notes>
       <segment>
         <source>It was created again under the same name after the deletion: delete the new one first.</source>
@@ -65604,7 +65605,7 @@
     </unit>
     <unit id="trash.refusal.other">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:235</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:233</note>
       </notes>
       <segment>
         <source>The repository refused it.</source>
@@ -65613,7 +65614,7 @@
     </unit>
     <unit id="files.delete.fate.file-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:258</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:256</note>
       </notes>
       <segment>
         <source>The file is deleted for good.</source>
@@ -65622,7 +65623,7 @@
     </unit>
     <unit id="files.delete.fate.item-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:260</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:258</note>
       </notes>
       <segment>
         <source>It is deleted for good.</source>
@@ -65631,7 +65632,7 @@
     </unit>
     <unit id="files.delete.fate.items-gone">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:262</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:260</note>
       </notes>
       <segment>
         <source>They are deleted for good.</source>
@@ -65640,7 +65641,7 @@
     </unit>
     <unit id="files.delete.fate.file-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:268</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:266</note>
       </notes>
       <segment>
         <source>The file goes to the trash can until the next cleanup.</source>
@@ -65649,7 +65650,7 @@
     </unit>
     <unit id="files.delete.fate.file-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:270</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:268</note>
       </notes>
       <segment>
         <source>The file goes to the trash can and can be restored for 1 day.</source>
@@ -65658,7 +65659,7 @@
     </unit>
     <unit id="files.delete.fate.file-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:271</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:269</note>
       </notes>
       <segment>
         <source>The file goes to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -65667,7 +65668,7 @@
     </unit>
     <unit id="files.delete.fate.item-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:273</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:271</note>
       </notes>
       <segment>
         <source>It goes to the trash can until the next cleanup.</source>
@@ -65676,7 +65677,7 @@
     </unit>
     <unit id="files.delete.fate.item-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:275</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:273</note>
       </notes>
       <segment>
         <source>It goes to the trash can and can be restored for 1 day.</source>
@@ -65685,7 +65686,7 @@
     </unit>
     <unit id="files.delete.fate.item-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:276</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:274</note>
       </notes>
       <segment>
         <source>It goes to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -65694,7 +65695,7 @@
     </unit>
     <unit id="files.delete.fate.items-next-run">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:278</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:276</note>
       </notes>
       <segment>
         <source>They go to the trash can until the next cleanup.</source>
@@ -65703,7 +65704,7 @@
     </unit>
     <unit id="files.delete.fate.items-one">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:280</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:278</note>
       </notes>
       <segment>
         <source>They go to the trash can and can be restored for 1 day.</source>
@@ -65712,7 +65713,7 @@
     </unit>
     <unit id="files.delete.fate.items-days">
       <notes>
-        <note category="location">src/app/features/repositories/trash/trash-model.ts:281</note>
+        <note category="location">src/app/features/repositories/trash/trash-model.ts:279</note>
       </notes>
       <segment>
         <source>They go to the trash can and can be restored for <ph id="0" equiv="days" disp="days"/> days.</source>
@@ -72508,8 +72509,8 @@
     </unit>
     <unit id="search.files.filter.path">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:95,97</note>
-        <note category="location">src/app/features/search/search-files.ts:498</note>
+        <note category="location">src/app/features/search/search-files.ts:96,98</note>
+        <note category="location">src/app/features/search/search-files.ts:511</note>
       </notes>
       <segment>
         <source>Path</source>
@@ -72518,7 +72519,7 @@
     </unit>
     <unit id="search.files.filter.path-hint">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:108,111</note>
+        <note category="location">src/app/features/search/search-files.ts:109,112</note>
       </notes>
       <segment>
         <source>* within a folder, ** across folders, ? one character.</source>
@@ -72527,8 +72528,8 @@
     </unit>
     <unit id="search.files.filter.property">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:112,114</note>
-        <note category="location">src/app/features/search/search-files.ts:500</note>
+        <note category="location">src/app/features/search/search-files.ts:113,115</note>
+        <note category="location">src/app/features/search/search-files.ts:513</note>
       </notes>
       <segment>
         <source>Property</source>
@@ -72537,7 +72538,7 @@
     </unit>
     <unit id="search.files.filter.property-hint">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:125,128</note>
+        <note category="location">src/app/features/search/search-files.ts:126,129</note>
       </notes>
       <segment>
         <source>A key and one of its values, as key=value.</source>
@@ -72546,8 +72547,8 @@
     </unit>
     <unit id="search.files.filter.project">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:129,130</note>
-        <note category="location">src/app/features/search/search-files.ts:502</note>
+        <note category="location">src/app/features/search/search-files.ts:130,131</note>
+        <note category="location">src/app/features/search/search-files.ts:515</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -72556,7 +72557,7 @@
     </unit>
     <unit id="search.files.filter.any-project">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:131,132</note>
+        <note category="location">src/app/features/search/search-files.ts:132,133</note>
       </notes>
       <segment>
         <source>Every project</source>
@@ -72565,8 +72566,8 @@
     </unit>
     <unit id="search.files.filter.repository">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:140,142</note>
-        <note category="location">src/app/features/search/search-files.ts:506</note>
+        <note category="location">src/app/features/search/search-files.ts:141,143</note>
+        <note category="location">src/app/features/search/search-files.ts:519</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -72575,8 +72576,8 @@
     </unit>
     <unit id="search.files.filter.format">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:149</note>
-        <note category="location">src/app/features/search/search-files.ts:514</note>
+        <note category="location">src/app/features/search/search-files.ts:150</note>
+        <note category="location">src/app/features/search/search-files.ts:527</note>
       </notes>
       <segment>
         <source>Format</source>
@@ -72585,7 +72586,7 @@
     </unit>
     <unit id="search.files.filter.from">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:160,161</note>
+        <note category="location">src/app/features/search/search-files.ts:161,162</note>
       </notes>
       <segment>
         <source>From</source>
@@ -72594,7 +72595,7 @@
     </unit>
     <unit id="search.files.filter.to">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:164,165</note>
+        <note category="location">src/app/features/search/search-files.ts:165,166</note>
       </notes>
       <segment>
         <source>To (included)</source>
@@ -72603,8 +72604,8 @@
     </unit>
     <unit id="search.files.filter.not-downloaded">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:171,173</note>
-        <note category="location">src/app/features/search/search-files.ts:532</note>
+        <note category="location">src/app/features/search/search-files.ts:172,174</note>
+        <note category="location">src/app/features/search/search-files.ts:545</note>
       </notes>
       <segment>
         <source>Not downloaded since</source>
@@ -72613,7 +72614,7 @@
     </unit>
     <unit id="search.results.loading">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:189,190</note>
+        <note category="location">src/app/features/search/search-files.ts:190,191</note>
         <note category="location">src/app/features/search/search-results.ts:130,131</note>
         <note category="location">src/app/features/search/search-results.ts:200,201</note>
         <note category="location">src/app/features/search/search-results.ts:298,299</note>
@@ -72626,7 +72627,7 @@
     </unit>
     <unit id="search.files.clear">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:201,203</note>
+        <note category="location">src/app/features/search/search-files.ts:202,204</note>
       </notes>
       <segment>
         <source>Clear all filters</source>
@@ -72635,7 +72636,7 @@
     </unit>
     <unit id="search.files.empty-hint">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:204,206</note>
+        <note category="location">src/app/features/search/search-files.ts:205,207</note>
       </notes>
       <segment>
         <source> A file is found by a part of its name of three characters or more, a similar spelling, its checksum (SHA-256, SHA-1, MD5 or SHA-512), or its path or a property under Filters. </source>
@@ -72655,7 +72656,7 @@
     </unit>
     <unit id="search.files.disabled-tip">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:318</note>
+        <note category="location">src/app/features/search/search-files.ts:317</note>
       </notes>
       <segment>
         <source>The repository is disabled: nobody can download this file until it is enabled again.</source>
@@ -72664,7 +72665,7 @@
     </unit>
     <unit id="repo.content.col.name">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:328</note>
+        <note category="location">src/app/features/search/search-files.ts:327</note>
         <note category="location">src/app/views/files/folder-view.ts:252</note>
       </notes>
       <segment>
@@ -72674,7 +72675,7 @@
     </unit>
     <unit id="search.col.name.help">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:332</note>
+        <note category="location">src/app/features/search/search-files.ts:331</note>
       </notes>
       <segment>
         <source>Under each name stand the file&apos;s folder, its size and the version it belongs to.</source>
@@ -72683,7 +72684,7 @@
     </unit>
     <unit id="search.col.where">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:334</note>
+        <note category="location">src/app/features/search/search-files.ts:333</note>
         <note category="location">src/app/features/search/search-results.ts:81</note>
       </notes>
       <segment>
@@ -72693,7 +72694,7 @@
     </unit>
     <unit id="repo.content.col.modified">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:336</note>
+        <note category="location">src/app/features/search/search-files.ts:335</note>
         <note category="location">src/app/views/files/folder-view.ts:255</note>
       </notes>
       <segment>
@@ -72703,8 +72704,8 @@
     </unit>
     <unit id="search.files.filter.created">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:348</note>
-        <note category="location">src/app/features/search/search-files.ts:526</note>
+        <note category="location">src/app/features/search/search-files.ts:347</note>
+        <note category="location">src/app/features/search/search-files.ts:539</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -72713,8 +72714,8 @@
     </unit>
     <unit id="search.files.filter.modified">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:349</note>
-        <note category="location">src/app/features/search/search-files.ts:527</note>
+        <note category="location">src/app/features/search/search-files.ts:348</note>
+        <note category="location">src/app/features/search/search-files.ts:540</note>
       </notes>
       <segment>
         <source>Last change</source>
@@ -72723,8 +72724,8 @@
     </unit>
     <unit id="search.files.filter.downloaded">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:350</note>
-        <note category="location">src/app/features/search/search-files.ts:528</note>
+        <note category="location">src/app/features/search/search-files.ts:349</note>
+        <note category="location">src/app/features/search/search-files.ts:541</note>
       </notes>
       <segment>
         <source>Last download</source>
@@ -72733,7 +72734,7 @@
     </unit>
     <unit id="search.files.too-long">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:373</note>
+        <note category="location">src/app/features/search/search-files.ts:372</note>
       </notes>
       <segment>
         <source>Files are searched by name for at most 100 characters. Type a shorter text.</source>
@@ -72742,7 +72743,7 @@
     </unit>
     <unit id="search.files.required">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:374</note>
+        <note category="location">src/app/features/search/search-files.ts:373</note>
       </notes>
       <segment>
         <source>Type a name, a checksum or a path.</source>
@@ -72751,7 +72752,7 @@
     </unit>
     <unit id="search.files.none-checksum">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:376</note>
+        <note category="location">src/app/features/search/search-files.ts:375</note>
       </notes>
       <segment>
         <source>No file you may read has the checksum “<ph id="0" equiv="text" disp="term"/>”.</source>
@@ -72760,7 +72761,7 @@
     </unit>
     <unit id="search.results.none">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:377</note>
+        <note category="location">src/app/features/search/search-files.ts:376</note>
         <note category="location">src/app/features/search/search-results.ts:516</note>
       </notes>
       <segment>
@@ -72770,7 +72771,7 @@
     </unit>
     <unit id="search.files.none-property">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:379</note>
+        <note category="location">src/app/features/search/search-files.ts:378</note>
       </notes>
       <segment>
         <source>No file you may read has the property “<ph id="0" equiv="property" disp="property"/>”.</source>
@@ -72779,7 +72780,7 @@
     </unit>
     <unit id="search.files.none-path">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:380</note>
+        <note category="location">src/app/features/search/search-files.ts:379</note>
       </notes>
       <segment>
         <source>No file you may read lies at “<ph id="0" equiv="path" disp="q.pathGlob ?? &apos;&apos;"/>”.</source>
@@ -72788,7 +72789,7 @@
     </unit>
     <unit id="search.files.show-folder">
       <notes>
-        <note category="location">src/app/features/search/search-files.ts:422</note>
+        <note category="location">src/app/features/search/search-files.ts:435</note>
       </notes>
       <segment>
         <source>Show in its folder <ph id="0" equiv="folder" disp="folder"/></source>
@@ -76922,7 +76923,7 @@
     </unit>
     <unit id="malware.controller.running">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:26</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:27</note>
       </notes>
       <segment>
         <source>Scan controller running</source>
@@ -76931,7 +76932,7 @@
     </unit>
     <unit id="malware.controller.idle">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:28</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:29</note>
       </notes>
       <segment>
         <source>Scan controller idle: nothing presses</source>
@@ -76940,7 +76941,7 @@
     </unit>
     <unit id="malware.controller.no-scanner">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:30</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:31</note>
       </notes>
       <segment>
         <source>Scan controller waits: no scanner reachable</source>
@@ -76949,7 +76950,7 @@
     </unit>
     <unit id="malware.controller.no-database">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:32</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:33</note>
       </notes>
       <segment>
         <source>Scan controller waits: no signatures yet</source>
@@ -76958,7 +76959,7 @@
     </unit>
     <unit id="malware.controller.no-address">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:34</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:35</note>
       </notes>
       <segment>
         <source>Scan controller waits: no scanner configured</source>
@@ -76967,7 +76968,7 @@
     </unit>
     <unit id="malware.controller.unreported">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:36</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:37</note>
       </notes>
       <segment>
         <source>The scan controller has not reported since the start</source>
@@ -76976,7 +76977,7 @@
     </unit>
     <unit id="malware.controller.reason.loading">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:44</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:45</note>
       </notes>
       <segment>
         <source>loading new signatures</source>
@@ -76985,7 +76986,7 @@
     </unit>
     <unit id="malware.controller.reason.draining">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:46</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:47</note>
       </notes>
       <segment>
         <source>shutting down</source>
@@ -76994,7 +76995,7 @@
     </unit>
     <unit id="malware.controller.reason.busy">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:48</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:49</note>
       </notes>
       <segment>
         <source>every slot was taken</source>
@@ -77003,7 +77004,7 @@
     </unit>
     <unit id="malware.controller.reason.clamd">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:50</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:51</note>
       </notes>
       <segment>
         <source>clamd did not answer</source>
@@ -77012,7 +77013,7 @@
     </unit>
     <unit id="malware.controller.reason.disk">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:52</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:53</note>
       </notes>
       <segment>
         <source>its disk is full or failing</source>
@@ -77021,7 +77022,7 @@
     </unit>
     <unit id="malware.controller.reason.refused">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:54</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:55</note>
       </notes>
       <segment>
         <source>refused the new signatures</source>
@@ -77030,7 +77031,7 @@
     </unit>
     <unit id="malware.controller.reason.unreachable">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:56</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:57</note>
       </notes>
       <segment>
         <source>not reachable</source>
@@ -77039,7 +77040,7 @@
     </unit>
     <unit id="malware.queue.asked">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:69</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:70</note>
       </notes>
       <segment>
         <source>A download waits</source>
@@ -77048,7 +77049,7 @@
     </unit>
     <unit id="malware.queue.new">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:71</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:72</note>
       </notes>
       <segment>
         <source>New, not checked yet</source>
@@ -77057,7 +77058,7 @@
     </unit>
     <unit id="malware.queue.retry-attempts">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:75</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:76</note>
       </notes>
       <segment>
         <source>Retry after <ph id="0" equiv="attempts" disp="e.attempts"/> failed attempts</source>
@@ -77066,7 +77067,7 @@
     </unit>
     <unit id="malware.queue.retry">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:76</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:77</note>
       </notes>
       <segment>
         <source>Retry after a failed attempt</source>
@@ -77075,7 +77076,7 @@
     </unit>
     <unit id="malware.queue.signatures-day">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:84</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:85</note>
       </notes>
       <segment>
         <source>Signatures 1 day newer</source>
@@ -77084,7 +77085,7 @@
     </unit>
     <unit id="malware.queue.signatures-days">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:85</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:86</note>
       </notes>
       <segment>
         <source>Signatures <ph id="0" equiv="days" disp="n"/> days newer</source>
@@ -77093,7 +77094,7 @@
     </unit>
     <unit id="malware.queue.download">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:92</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:93</note>
       </notes>
       <segment>
         <source>1 download since its check</source>
@@ -77102,7 +77103,7 @@
     </unit>
     <unit id="malware.queue.downloads">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:93</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:94</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> downloads since its check</source>
@@ -77111,7 +77112,7 @@
     </unit>
     <unit id="malware.queue.requested-rescan">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:98</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:99</note>
       </notes>
       <segment>
         <source>Rescan requested</source>
@@ -77120,7 +77121,7 @@
     </unit>
     <unit id="malware.queue.requested-limits">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:101</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:102</note>
       </notes>
       <segment>
         <source>Limits changed</source>
@@ -77129,7 +77130,7 @@
     </unit>
     <unit id="malware.queue.requested-recent">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:104</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:105</note>
       </notes>
       <segment>
         <source>Downloaded lately</source>
@@ -77138,7 +77139,7 @@
     </unit>
     <unit id="malware.controller.slots">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:175</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:176</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> of 1 slot in use} other {<ph id="1" equiv="INTERPOLATION"/> of <ph id="2" equiv="INTERPOLATION_1"/> slots in use}}</source>
@@ -77147,7 +77148,7 @@
     </unit>
     <unit id="malware.controller.checks">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:177,178</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:178,179</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 check in the last hour} other {<ph id="0" equiv="INTERPOLATION"/> checks in the last hour}}</source>
@@ -77156,7 +77157,7 @@
     </unit>
     <unit id="malware.controller.busy">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:185,186</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:186,187</note>
       </notes>
       <segment>
         <source>Busy <ph id="0" equiv="INTERPOLATION" disp="{{ busy() }}"/> of the last hour</source>
@@ -77165,7 +77166,7 @@
     </unit>
     <unit id="malware.controller.per-scan">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:188,189</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:189,190</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ perScan() }}"/> s a check</source>
@@ -77174,7 +77175,7 @@
     </unit>
     <unit id="malware.controller.as-of">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:191</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:192</note>
       </notes>
       <segment>
         <source>as of</source>
@@ -77183,7 +77184,7 @@
     </unit>
     <unit id="malware.controller.paused">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:202,203</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:203,204</note>
       </notes>
       <segment>
         <source>Paused</source>
@@ -77192,7 +77193,7 @@
     </unit>
     <unit id="malware.controller.resting">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:204,206</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:205,207</note>
       </notes>
       <segment>
         <source>Resting</source>
@@ -77201,7 +77202,7 @@
     </unit>
     <unit id="malware.controller.until">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:212,213</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:213,214</note>
       </notes>
       <segment>
         <source>until <pc id="0" equivStart="START_TAG_TIME" equivEnd="CLOSE_TAG_TIME" type="other" dispStart="&lt;time class=&quot;nowrap&quot; [attr.datetime]=&quot;until&quot;&gt;" dispEnd="&lt;/time&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ until | time: &apos;time&apos; }}"/></pc></source>
@@ -77210,7 +77211,7 @@
     </unit>
     <unit id="malware.controller.advice-head">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:221</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:222</note>
       </notes>
       <segment>
         <source>Add scanner replicas.</source>
@@ -77219,7 +77220,7 @@
     </unit>
     <unit id="malware.controller.waiting">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:225,227</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:226,228</note>
       </notes>
       <segment>
         <source>Waiting</source>
@@ -77228,7 +77229,7 @@
     </unit>
     <unit id="malware.controller.nothing-waits">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:228,230</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:229,231</note>
       </notes>
       <segment>
         <source>Nothing</source>
@@ -77237,7 +77238,7 @@
     </unit>
     <unit id="malware.controller.lane.asked">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:232,234</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:233,235</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 for a download} other {<ph id="0" equiv="INTERPOLATION"/> for a download}}</source>
@@ -77246,7 +77247,7 @@
     </unit>
     <unit id="malware.controller.lane.new">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:235,236</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:236,237</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ c.lanes.new | number }}"/> new</source>
@@ -77255,7 +77256,7 @@
     </unit>
     <unit id="malware.controller.lane.retry">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:238,240</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:239,241</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 to retry} other {<ph id="0" equiv="INTERPOLATION"/> to retry}}</source>
@@ -77264,7 +77265,7 @@
     </unit>
     <unit id="malware.controller.lane.pressure">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:241,242</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:242,243</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ c.lanes.pressure | number }}"/> by scan pressure</source>
@@ -77273,7 +77274,7 @@
     </unit>
     <unit id="malware.queue.pressure">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:275,276</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:276,277</note>
       </notes>
       <segment>
         <source>Scan pressure <ph id="0" equiv="INTERPOLATION" disp="{{ e.pressure | number }}"/> %</source>
@@ -77282,7 +77283,7 @@
     </unit>
     <unit id="malware.queue.checked">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:277</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:278</note>
       </notes>
       <segment>
         <source>checked</source>
@@ -77291,7 +77292,7 @@
     </unit>
     <unit id="malware.queue.due">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:279</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:280</note>
       </notes>
       <segment>
         <source>due</source>
@@ -77300,7 +77301,7 @@
     </unit>
     <unit id="malware.queue.first">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:288,290</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:289,291</note>
       </notes>
       <segment>
         <source>The first <ph id="0" equiv="INTERPOLATION" disp="{{ c.queue.length }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ waiting() | number }}"/>.</source>
@@ -77309,7 +77310,7 @@
     </unit>
     <unit id="malware.queue.heading">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:359</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:360</note>
       </notes>
       <segment>
         <source>Queue by scan pressure</source>
@@ -77318,7 +77319,7 @@
     </unit>
     <unit id="malware.queue.col.file">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:367</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:369</note>
       </notes>
       <segment>
         <source>File</source>
@@ -77327,7 +77328,7 @@
     </unit>
     <unit id="malware.queue.col.why">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:370</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:372</note>
       </notes>
       <segment>
         <source>Why it is due</source>
@@ -77336,7 +77337,7 @@
     </unit>
     <unit id="malware.queue.col.why-help">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:372</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:374</note>
       </notes>
       <segment>
         <source>Downloads that wait come first, then new files, then retries, then rechecks by scan pressure: how much newer today&apos;s signatures are and how often the file was downloaded since. A recheck is due at 100 %.</source>
@@ -77345,7 +77346,7 @@
     </unit>
     <unit id="malware.advice.checks-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:390</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:392</note>
       </notes>
       <segment>
         <source>1 check waits</source>
@@ -77354,7 +77355,7 @@
     </unit>
     <unit id="malware.advice.checks">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:390</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:392</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count(a.waiting)"/> checks wait</source>
@@ -77363,7 +77364,7 @@
     </unit>
     <unit id="malware.advice.hours-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:391</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:393</note>
       </notes>
       <segment>
         <source>about 1 hour of work</source>
@@ -77372,7 +77373,7 @@
     </unit>
     <unit id="malware.advice.hours">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:391</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:393</note>
       </notes>
       <segment>
         <source>about <ph id="0" equiv="hours" disp="hours"/> hours of work</source>
@@ -77381,7 +77382,7 @@
     </unit>
     <unit id="malware.advice.slots-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:394</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:396</note>
       </notes>
       <segment>
         <source>for the 1 slot, busy <ph id="0" equiv="busy" disp="busy"/> of the last hour</source>
@@ -77390,7 +77391,7 @@
     </unit>
     <unit id="malware.advice.slots">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:395</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:397</note>
       </notes>
       <segment>
         <source>for the <ph id="0" equiv="count" disp="count(capacity)"/> slots, busy <ph id="1" equiv="busy" disp="busy"/> of the last hour</source>
@@ -77399,7 +77400,7 @@
     </unit>
     <unit id="malware.advice.each-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:396</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:398</note>
       </notes>
       <segment>
         <source>of 1 slot</source>
@@ -77408,7 +77409,7 @@
     </unit>
     <unit id="malware.advice.each">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:396</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:398</note>
       </notes>
       <segment>
         <source>of <ph id="0" equiv="count" disp="count(a.slotsEach)"/> slots</source>
@@ -77417,7 +77418,7 @@
     </unit>
     <unit id="malware.advice.more-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:399</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:401</note>
       </notes>
       <segment>
         <source>About 1 more replica <ph id="0" equiv="each" disp="each"/> clears them within an hour.</source>
@@ -77426,7 +77427,7 @@
     </unit>
     <unit id="malware.advice.more">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:400</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:402</note>
       </notes>
       <segment>
         <source>About <ph id="0" equiv="count" disp="count(a.more)"/> more replicas <ph id="1" equiv="each" disp="each"/> clear them within an hour.</source>
@@ -77435,7 +77436,7 @@
     </unit>
     <unit id="malware.advice.load">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:401</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:403</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="checks" disp="checks"/>, <ph id="1" equiv="work" disp="work"/> <ph id="2" equiv="slots" disp="slots"/>. <ph id="3" equiv="more" disp="more"/></source>
@@ -77444,7 +77445,7 @@
     </unit>
     <unit id="malware.queue.count-one">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:412</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:414</note>
       </notes>
       <segment>
         <source>1 file listed here, the next to be checked</source>
@@ -77453,7 +77454,7 @@
     </unit>
     <unit id="malware.queue.count">
       <notes>
-        <note category="location">src/app/features/settings/malware-controller.ts:412</note>
+        <note category="location">src/app/features/settings/malware-controller.ts:414</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> files listed here, the next to be checked</source>
@@ -81881,7 +81882,7 @@
     </unit>
     <unit id="storage.blob.corrupt">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:44,45</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:45,46</note>
       </notes>
       <segment>
         <source>Corrupt</source>
@@ -81890,7 +81891,7 @@
     </unit>
     <unit id="storage.blob.missing">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:49,50</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:50,51</note>
       </notes>
       <segment>
         <source>Missing</source>
@@ -81899,7 +81900,7 @@
     </unit>
     <unit id="storage.damaged.no-copy">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:58,60</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:59,61</note>
       </notes>
       <segment>
         <source>No copy</source>
@@ -81908,7 +81909,7 @@
     </unit>
     <unit id="storage.damaged.trashed">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:66,68</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:67,69</note>
       </notes>
       <segment>
         <source>(in the trash)</source>
@@ -81917,7 +81918,7 @@
     </unit>
     <unit id="storage.damaged.more-items">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:73,74</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:74,75</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {and 1 more} other {and <ph id="0" equiv="INTERPOLATION"/> more}}</source>
@@ -81926,7 +81927,7 @@
     </unit>
     <unit id="storage.damaged.no-item">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:77,79</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:78,80</note>
       </notes>
       <segment>
         <source>No item; a cache entry, a UI asset or an avatar</source>
@@ -81935,7 +81936,7 @@
     </unit>
     <unit id="storage.damaged.check">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:90,91</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:91,92</note>
       </notes>
       <segment>
         <source>Check again</source>
@@ -81944,7 +81945,7 @@
     </unit>
     <unit id="storage.damaged.more">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:99</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:100</note>
       </notes>
       <segment>
         <source>The list shows the first <ph id="0" equiv="INTERPOLATION" disp="{{ d.items.length }}"/>.</source>
@@ -81953,7 +81954,7 @@
     </unit>
     <unit id="storage.damaged.verify">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:101,104</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:102,105</note>
       </notes>
       <segment>
         <source>lists every one.</source>
@@ -81962,7 +81963,7 @@
     </unit>
     <unit id="storage.damaged.caption">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:119</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:120</note>
       </notes>
       <segment>
         <source>Blobs no connection holds whole</source>
@@ -81971,7 +81972,7 @@
     </unit>
     <unit id="storage.damaged.hint-short">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:120</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:121</note>
       </notes>
       <segment>
         <source>Not served until a copy returns: a later upload of the same file, a refetch or the object&apos;s return.</source>
@@ -81980,7 +81981,7 @@
     </unit>
     <unit id="storage.damaged.col.blob">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:122</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:123</note>
       </notes>
       <segment>
         <source>Blob</source>
@@ -81989,7 +81990,7 @@
     </unit>
     <unit id="storage.damaged.col.state">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:123</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:124</note>
       </notes>
       <segment>
         <source>State</source>
@@ -81998,7 +81999,7 @@
     </unit>
     <unit id="storage.damaged.col.copies">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:124</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:125</note>
       </notes>
       <segment>
         <source>Copies</source>
@@ -82007,7 +82008,7 @@
     </unit>
     <unit id="storage.damaged.col.item">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:125</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:126</note>
       </notes>
       <segment>
         <source>Referenced by</source>
@@ -82016,7 +82017,7 @@
     </unit>
     <unit id="storage.copy.present">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:157</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:159</note>
       </notes>
       <segment>
         <source>present</source>
@@ -82025,7 +82026,7 @@
     </unit>
     <unit id="storage.copy.missing">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:159</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:161</note>
       </notes>
       <segment>
         <source>missing</source>
@@ -82034,7 +82035,7 @@
     </unit>
     <unit id="storage.copy.corrupt">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:161</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:163</note>
       </notes>
       <segment>
         <source>corrupt</source>
@@ -82043,7 +82044,7 @@
     </unit>
     <unit id="storage.copy.deleting">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:163</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:165</note>
       </notes>
       <segment>
         <source>being deleted</source>
@@ -82052,7 +82053,7 @@
     </unit>
     <unit id="storage.damaged.check-label">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:173</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:175</note>
       </notes>
       <segment>
         <source>Check the copies of <ph id="0" equiv="blob" disp="this.name(b)"/> again</source>
@@ -82061,7 +82062,7 @@
     </unit>
     <unit id="storage.damaged.checked-ok">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:184</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:186</note>
       </notes>
       <segment>
         <source>A connection holds <ph id="0" equiv="blob" disp="this.name(b)"/> whole again.</source>
@@ -82070,7 +82071,7 @@
     </unit>
     <unit id="storage.damaged.checked-still">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:185</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:187</note>
       </notes>
       <segment>
         <source>No connection holds <ph id="0" equiv="blob" disp="this.name(b)"/> whole yet.</source>
@@ -82079,7 +82080,7 @@
     </unit>
     <unit id="storage.damaged.count-tip-one">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:196</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:198</note>
       </notes>
       <segment>
         <source>1 blob listed here</source>
@@ -82088,7 +82089,7 @@
     </unit>
     <unit id="storage.damaged.count-tip">
       <notes>
-        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:196</note>
+        <note category="location">src/app/features/settings/storage/damaged-blobs.ts:198</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> blobs listed here</source>
@@ -98491,7 +98492,7 @@
     </unit>
     <unit id="malware.coverage.current">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:42</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:43</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n(a.current)"/> under today&apos;s signatures</source>
@@ -98500,7 +98501,7 @@
     </unit>
     <unit id="malware.coverage.older">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:43</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:44</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n(a.older)"/> under older ones</source>
@@ -98509,7 +98510,7 @@
     </unit>
     <unit id="malware.coverage.due">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:44</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:45</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n(a.due)"/> due</source>
@@ -98518,7 +98519,7 @@
     </unit>
     <unit id="malware.coverage.overdue">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:45</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:46</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n(a.overdue)"/> overdue</source>
@@ -98527,7 +98528,7 @@
     </unit>
     <unit id="malware.coverage.unchecked">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:46</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:47</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n(a.unchecked)"/> not checked yet</source>
@@ -98536,7 +98537,7 @@
     </unit>
     <unit id="malware.details.age.current">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:55</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:56</note>
         <note category="location">src/app/shared/malware/malware-mark.ts:350,352</note>
       </notes>
       <segment>
@@ -98546,7 +98547,7 @@
     </unit>
     <unit id="malware.details.age.older">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:57</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:58</note>
         <note category="location">src/app/shared/malware/malware-mark.ts:356,358</note>
       </notes>
       <segment>
@@ -98556,7 +98557,7 @@
     </unit>
     <unit id="malware.details.age.due">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:59</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:60</note>
         <note category="location">src/app/shared/malware/malware-mark.ts:360,362</note>
       </notes>
       <segment>
@@ -98566,7 +98567,7 @@
     </unit>
     <unit id="malware.details.age.overdue">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:61</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:62</note>
         <note category="location">src/app/shared/malware/malware-mark.ts:363,366</note>
       </notes>
       <segment>
@@ -98576,7 +98577,7 @@
     </unit>
     <unit id="malware.coverage.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:78,80</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:79,81</note>
       </notes>
       <segment>
         <source>How current the checks are</source>
@@ -98585,7 +98586,7 @@
     </unit>
     <unit id="malware.coverage.oldest">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:102</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:103</note>
       </notes>
       <segment>
         <source>oldest check</source>
@@ -98594,7 +98595,7 @@
     </unit>
     <unit id="malware.coverage.counted">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:105</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:106</note>
       </notes>
       <segment>
         <source>counted</source>
@@ -98603,7 +98604,7 @@
     </unit>
     <unit id="malware.coverage.uncounted">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:110,112</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:111,113</note>
       </notes>
       <segment>
         <source>Not counted yet: the scan controller counts every five minutes while it runs.</source>
@@ -98612,7 +98613,7 @@
     </unit>
     <unit id="malware.coverage.released">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:133,135</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:134,136</note>
       </notes>
       <segment>
         <source>(released)</source>
@@ -98621,7 +98622,7 @@
     </unit>
     <unit id="malware.details.daily">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:138,139</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:139,140</note>
         <note category="location">src/app/shared/malware/malware-mark.ts:315,316</note>
         <note category="location">src/app/shared/malware/malware-mark.ts:329,330</note>
       </notes>
@@ -98632,7 +98633,7 @@
     </unit>
     <unit id="malware.coverage.loading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:153,155</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:154,156</note>
       </notes>
       <segment>
         <source>Loading how current the checks are.</source>
@@ -98641,7 +98642,7 @@
     </unit>
     <unit id="malware.coverage.oldest-heading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:250</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:251</note>
       </notes>
       <segment>
         <source>Checked longest ago</source>
@@ -98650,7 +98651,7 @@
     </unit>
     <unit id="malware.coverage.col.file">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:258</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:260</note>
       </notes>
       <segment>
         <source>File</source>
@@ -98659,7 +98660,7 @@
     </unit>
     <unit id="malware.coverage.col.checked">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:259</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:261</note>
       </notes>
       <segment>
         <source>Checked</source>
@@ -98668,7 +98669,7 @@
     </unit>
     <unit id="malware.coverage.col.current">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:260</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:262</note>
       </notes>
       <segment>
         <source>How current</source>
@@ -98677,7 +98678,7 @@
     </unit>
     <unit id="malware.coverage.oldest-count-one">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:293</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:295</note>
       </notes>
       <segment>
         <source>1 file listed here, checked longest ago</source>
@@ -98686,7 +98687,7 @@
     </unit>
     <unit id="malware.coverage.oldest-count">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:293</note>
+        <note category="location">src/app/features/vulnerabilities/malware-coverage.ts:295</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="formatCount(n)"/> files listed here, checked longest ago</source>
@@ -98793,9 +98794,9 @@
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:49,50</note>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:50</note>
         <note category="location">src/app/features/vulnerabilities/malware-finds.ts:245</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:83,84</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:84</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:234</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:84,85</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:85</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:235</note>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:59,60</note>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:60</note>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:191</note>
@@ -98811,7 +98812,7 @@
     <unit id="malware.filter.any-repository">
       <notes>
         <note category="location">src/app/features/vulnerabilities/malware-finds.html:51,52</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:85,86</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:86,87</note>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:61,62</note>
         <note category="location">src/app/features/vulnerabilities/signature-releases.ts:69,70</note>
       </notes>
@@ -99652,7 +99653,7 @@
     </unit>
     <unit id="sig.badge.invalid">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:33</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:34</note>
         <note category="location">src/app/views/signatures/signature-words.ts:62</note>
       </notes>
       <segment>
@@ -99662,7 +99663,7 @@
     </unit>
     <unit id="sig.finding.blocked">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:33</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:34</note>
       </notes>
       <segment>
         <source>Blocked signer</source>
@@ -99671,7 +99672,7 @@
     </unit>
     <unit id="security.signatures.heading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:49,50</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:50,51</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -99680,7 +99681,7 @@
     </unit>
     <unit id="sig.findings.title">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:64,66</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:65,67</note>
       </notes>
       <segment>
         <source>Findings</source>
@@ -99689,9 +99690,9 @@
     </unit>
     <unit id="sig.findings.filter.kind">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:76</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:76</note>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:233</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:77</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:77</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:234</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -99700,7 +99701,7 @@
     </unit>
     <unit id="sig.findings.filter.any">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:77,78</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:78,79</note>
         <note category="location">src/app/features/vulnerabilities/signature-refusals.ts:69,70</note>
       </notes>
       <segment>
@@ -99710,7 +99711,7 @@
     </unit>
     <unit id="sig.findings.loading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:98,99</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:99,100</note>
       </notes>
       <segment>
         <source>Loading the signature findings.</source>
@@ -99719,7 +99720,7 @@
     </unit>
     <unit id="sig.findings.more-repositories">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:135</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:136</note>
       </notes>
       <segment>
         <source>and <ph id="0" equiv="INTERPOLATION" disp="{{ f.repositoryCount - 1 }}"/> more</source>
@@ -99728,7 +99729,7 @@
     </unit>
     <unit id="sig.findings.search">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:239</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:240</note>
       </notes>
       <segment>
         <source>Search by signer</source>
@@ -99737,7 +99738,7 @@
     </unit>
     <unit id="sig.findings.caption">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:240</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:241</note>
       </notes>
       <segment>
         <source>Invalid signatures and blocked signers</source>
@@ -99746,7 +99747,7 @@
     </unit>
     <unit id="sig.findings.empty">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:241</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:242</note>
       </notes>
       <segment>
         <source>No invalid signatures.</source>
@@ -99755,7 +99756,7 @@
     </unit>
     <unit id="sig.findings.empty-filtered">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:242</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:243</note>
       </notes>
       <segment>
         <source>No finding matches the filters.</source>
@@ -99764,7 +99765,7 @@
     </unit>
     <unit id="sig.findings.col.artifact">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:244</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:245</note>
       </notes>
       <segment>
         <source>Artifact</source>
@@ -99773,7 +99774,7 @@
     </unit>
     <unit id="sig.findings.col.kind">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:245</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:246</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -99782,7 +99783,7 @@
     </unit>
     <unit id="sig.findings.col.signer">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:246</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:247</note>
       </notes>
       <segment>
         <source>Signer</source>
@@ -99791,7 +99792,7 @@
     </unit>
     <unit id="sig.findings.col.found">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:247</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:248</note>
       </notes>
       <segment>
         <source>Found</source>
@@ -99800,7 +99801,7 @@
     </unit>
     <unit id="sig.release.an-artifact">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:283</note>
+        <note category="location">src/app/features/vulnerabilities/signature-findings.ts:284</note>
         <note category="location">src/app/views/signatures/gate-words.ts:189</note>
       </notes>
       <segment>
@@ -105719,6 +105720,7 @@
     <unit id="folder.within">
       <notes>
         <note category="location">src/app/shared/folder-names.ts:128</note>
+        <note category="location">src/app/shared/folder-names.ts:179</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="f.within"/> in <ph id="1" equiv="folder" disp="folder"/></source>
@@ -107829,7 +107831,7 @@
     </unit>
     <unit id="scanners.reason.database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:19</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:20</note>
       </notes>
       <segment>
         <source>No database loaded yet</source>
@@ -107838,7 +107840,7 @@
     </unit>
     <unit id="scanners.reason.clamd">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:21</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:22</note>
       </notes>
       <segment>
         <source>clamd does not answer</source>
@@ -107847,7 +107849,7 @@
     </unit>
     <unit id="scanners.reason.disk">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:23</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:24</note>
       </notes>
       <segment>
         <source>Disk full or failing</source>
@@ -107856,7 +107858,7 @@
     </unit>
     <unit id="scanners.reason.analyser">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:25</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:26</note>
       </notes>
       <segment>
         <source>Analyser does not run</source>
@@ -107865,7 +107867,7 @@
     </unit>
     <unit id="scanners.reason.certificate">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:27</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:28</note>
       </notes>
       <segment>
         <source>Certificate not loaded</source>
@@ -107874,7 +107876,7 @@
     </unit>
     <unit id="scanners.reason.spool">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:29</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:30</note>
       </notes>
       <segment>
         <source>Spool not writable</source>
@@ -107883,7 +107885,7 @@
     </unit>
     <unit id="scanners.reason.starting">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:31</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:32</note>
       </notes>
       <segment>
         <source>Still starting</source>
@@ -107892,7 +107894,7 @@
     </unit>
     <unit id="scanners.reason.seed">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:33</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:34</note>
       </notes>
       <segment>
         <source>Seed not finished yet</source>
@@ -107901,7 +107903,7 @@
     </unit>
     <unit id="scanners.none.reporting">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:105,106</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:106,107</note>
       </notes>
       <segment>
         <source>No replica of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> has reported itself, so no <ph id="2" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> scanner is known to run.</source>
@@ -107910,7 +107912,7 @@
     </unit>
     <unit id="scanners.none.unverified">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:109,110</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:110,111</note>
       </notes>
       <segment>
         <source>The replicas of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> are not listed: without TLS, or without the name of their certificate, the scan listener cannot tell their kind.</source>
@@ -107919,7 +107921,7 @@
     </unit>
     <unit id="scanners.none.updater">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:117,118</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:118,119</note>
       </notes>
       <segment>
         <source>This installation runs no <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc></pc> pod: no <ph id="3" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> updater is configured (<pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="5" equiv="INTERPOLATION_2" disp="{{ urlKey() }}"/></pc> is empty).</source>
@@ -107928,7 +107930,7 @@
     </unit>
     <unit id="scanners.none.none">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:119,120</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:120,121</note>
       </notes>
       <segment>
         <source>This installation runs no <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc></pc> pod: no <ph id="3" equiv="INTERPOLATION_1" disp="{{ g.tool }}"/> scanner is configured (<pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="5" equiv="INTERPOLATION_2" disp="{{ urlKey() }}"/></pc> is empty).</source>
@@ -107937,7 +107939,7 @@
     </unit>
     <unit id="scanners.none.off">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:124,125</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:125,126</note>
       </notes>
       <segment>
         <source>No replica of <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ g.deployment }}"/></pc> is listed.</source>
@@ -107946,7 +107948,7 @@
     </unit>
     <unit id="scanners.updater.daily">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:156</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:157</note>
       </notes>
       <segment>
         <source>daily built</source>
@@ -107955,7 +107957,7 @@
     </unit>
     <unit id="scanners.slots-value">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:169,170</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:170,171</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ r.slots.inUse }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ r.slots.total }}"/></source>
@@ -107964,7 +107966,7 @@
     </unit>
     <unit id="scanners.db.current">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:218,219</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:219,220</note>
       </notes>
       <segment>
         <source>Database in use</source>
@@ -107973,7 +107975,7 @@
     </unit>
     <unit id="scanners.db.built">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:220</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:221</note>
       </notes>
       <segment>
         <source>built</source>
@@ -107982,7 +107984,7 @@
     </unit>
     <unit id="scanners.db.older">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:224,225</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:225,226</note>
       </notes>
       <segment>
         <source>Older database</source>
@@ -107991,7 +107993,7 @@
     </unit>
     <unit id="scanners.db.none">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:227,228</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:228,229</note>
       </notes>
       <segment>
         <source>No database yet</source>
@@ -108000,7 +108002,7 @@
     </unit>
     <unit id="scanners.state.lost">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:236,237</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:237,238</note>
       </notes>
       <segment>
         <source>Lost</source>
@@ -108009,7 +108011,7 @@
     </unit>
     <unit id="scanners.state.ready">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:240,241</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:241,242</note>
       </notes>
       <segment>
         <source>Ready</source>
@@ -108018,7 +108020,7 @@
     </unit>
     <unit id="scanners.state.starting">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:243,245</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:244,246</note>
       </notes>
       <segment>
         <source>Starting</source>
@@ -108027,7 +108029,7 @@
     </unit>
     <unit id="scanners.state.draining">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:246,248</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:247,249</note>
       </notes>
       <segment>
         <source>Draining</source>
@@ -108036,7 +108038,7 @@
     </unit>
     <unit id="scanners.state.unready">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:249,251</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:250,252</note>
       </notes>
       <segment>
         <source>Unready</source>
@@ -108045,7 +108047,7 @@
     </unit>
     <unit id="scanners.col.pod-database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:404</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:405</note>
       </notes>
       <segment>
         <source>Database</source>
@@ -108054,7 +108056,7 @@
     </unit>
     <unit id="scanners.col.pod-database-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:405</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:406</note>
       </notes>
       <segment>
         <source>The advisory database the pod detects with. Database in use: the one Quader uses now, with how long ago it was built. Older database: the pod is still loading the one in use, which takes under a minute, or its container database cannot load it; that container&apos;s log says why. No database yet: the pod&apos;s first load has not finished.</source>
@@ -108063,7 +108065,7 @@
     </unit>
     <unit id="scanners.caption">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:409</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:410</note>
       </notes>
       <segment>
         <source>Replicas of <ph id="0" equiv="deployment" disp="d"/></source>
@@ -108072,7 +108074,7 @@
     </unit>
     <unit id="scanners.fold">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:415</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:416</note>
       </notes>
       <segment>
         <source>Replicas of <ph id="0" equiv="deployment" disp="d"/> (<ph id="1" equiv="count" disp="n"/>)</source>
@@ -108081,8 +108083,8 @@
     </unit>
     <unit id="scanners.col.name">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:427</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:445</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:428</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:446</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -108091,7 +108093,7 @@
     </unit>
     <unit id="scanners.col.node">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:428</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:429</note>
       </notes>
       <segment>
         <source>Node</source>
@@ -108100,7 +108102,7 @@
     </unit>
     <unit id="scanners.col.version">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:429</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:430</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -108109,8 +108111,8 @@
     </unit>
     <unit id="scanners.col.state">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:430</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:446</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:431</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:447</note>
       </notes>
       <segment>
         <source>State</source>
@@ -108119,7 +108121,7 @@
     </unit>
     <unit id="scanners.col.since">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:433</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:434</note>
       </notes>
       <segment>
         <source>State changed</source>
@@ -108128,7 +108130,7 @@
     </unit>
     <unit id="scanners.col.since-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:434</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:435</note>
       </notes>
       <segment>
         <source>When the replica entered the state it shows, or the reason beside it changed.</source>
@@ -108137,7 +108139,7 @@
     </unit>
     <unit id="scanners.col.heartbeat">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:437</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:438</note>
       </notes>
       <segment>
         <source>Heartbeat</source>
@@ -108146,9 +108148,9 @@
     </unit>
     <unit id="scanners.col.tool">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:439</note>
         <note category="location">src/app/shared/scanner/scanner-replicas.ts:440</note>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:447</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:441</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:448</note>
       </notes>
       <segment>
         <source>Tool</source>
@@ -108157,7 +108159,7 @@
     </unit>
     <unit id="scanners.col.updater-database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:453</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:454</note>
       </notes>
       <segment>
         <source>Definitions it holds</source>
@@ -108166,7 +108168,7 @@
     </unit>
     <unit id="scanners.col.database">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:454</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:455</note>
       </notes>
       <segment>
         <source>Signature database</source>
@@ -108175,7 +108177,7 @@
     </unit>
     <unit id="scanners.col.slots">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:461</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:462</note>
       </notes>
       <segment>
         <source>Slots</source>
@@ -108184,7 +108186,7 @@
     </unit>
     <unit id="scanners.col.slots-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:463</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:464</note>
       </notes>
       <segment>
         <source>The scans the replica runs now, of the scans it runs at a time.</source>
@@ -108193,7 +108195,7 @@
     </unit>
     <unit id="scanners.col.calls">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:471</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:472</note>
       </notes>
       <segment>
         <source>Working on</source>
@@ -108202,7 +108204,7 @@
     </unit>
     <unit id="scanners.col.calls-help">
       <notes>
-        <note category="location">src/app/shared/scanner/scanner-replicas.ts:472</note>
+        <note category="location">src/app/shared/scanner/scanner-replicas.ts:473</note>
       </notes>
       <segment>
         <source>What the replica checks now, by its own report, and for how long.</source>
@@ -113316,7 +113318,7 @@
     </unit>
     <unit id="upstream-downloads.by-digest">
       <notes>
-        <note category="location">src/app/shared/upstream-downloads/download-subject.ts:22</note>
+        <note category="location">src/app/shared/upstream-downloads/download-subject.ts:23</note>
       </notes>
       <segment>
         <source>by digest</source>

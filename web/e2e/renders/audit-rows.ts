@@ -1,5 +1,6 @@
 import { Page, expect } from '@playwright/test';
 import { Schema, answer } from './answer';
+import { conanRecipe } from './conan';
 import { deletedModel } from './models';
 import { settleAct } from './settle';
 
@@ -300,9 +301,9 @@ export async function* auditRows(page: Page): AsyncGenerator<string> {
   await page.unroute(isItems);
 }
 
-/** The log of a local Hugging Face repository as the server wrote it: its rows, then the deletion of a model of one commit opened with an item's hashes. */
-export async function* auditCommit(page: Page): AsyncGenerator<string> {
-  const toggle = page.locator('main th.target', { hasText: deletedModel.sketch }).first().locator('button[aria-expanded]');
+/** The log of a repository as the server wrote it: its rows, then the newest one that names `text`, opened with an item's hashes. */
+async function* deletionOpened(page: Page, text: string): AsyncGenerator<string> {
+  const toggle = page.locator('main th.target', { hasText: text }).first().locator('button[aria-expanded]');
   await expect(toggle).toBeVisible();
   await page.waitForLoadState('networkidle');
   yield '';
@@ -313,4 +314,19 @@ export async function* auditCommit(page: Page): AsyncGenerator<string> {
   await hashes.click();
   await expect(page.locator('.cdk-overlay-container .hash-facts code').first()).toBeVisible();
   yield 'opened';
+}
+
+/** A local Hugging Face repository's, with the deletion of a model of one commit. */
+export const auditCommit = (page: Page): AsyncGenerator<string> => deletionOpened(page, deletedModel.sketch);
+
+/**
+ * A local Conan repository's deletions, the files of one by their names and the recipe (R-UI-283); then the search for the
+ * recipes' files, whose folders are named by a revision.
+ */
+export async function* auditConan(page: Page): AsyncGenerator<string> {
+  yield* deletionOpened(page, conanRecipe.name);
+  await page.goto('/ui/search?q=conanfile&kind=file');
+  await expect(page.locator('main .hit-folder').first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield 'search';
 }

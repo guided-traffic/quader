@@ -198,6 +198,7 @@ func (s *Server) listTrashItems(r *http.Request) (Page[gen.TrashEntry], error) {
 		out.Items = append(out.Items, gen.TrashEntry{
 			Id: e.ID, Repository: e.Repo.String(), Path: e.Path, Kind: gen.TrashEntryKind(e.Kind), Size: e.Size, Sha256: hex.EncodeToString(e.SHA256),
 			TrashedAt: e.TrashedAt.UTC(), TrashedBy: optString(e.TrashedBy), OperationId: op, ExpiresAt: e.ExpiresAt.UTC(),
+			RevisedAt: optTime(e.RevisedAt), CommittedAt: optTime(e.CommittedAt),
 		})
 	}
 	labels := make([]labelledFile, len(page.Items))

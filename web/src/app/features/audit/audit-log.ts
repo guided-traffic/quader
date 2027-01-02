@@ -43,7 +43,7 @@ import { actLabel, auditVersion, groupSize, groupSubject, groupTook, isFileItem 
 import { AuditSearch, SearchChoice, SearchKind, tokenStateWord } from './audit-search';
 import { AuditStrip } from './audit-strip';
 import { Target, auditPathHashes, eventTarget, groupTarget, serviceAccountCommands } from './audit-target';
-import { commitOf, storedPathWords } from '../../shared/folder-names';
+import { pathHashes, storedPathWords } from '../../shared/folder-names';
 import { VersionWords } from '../../shared/upstream-downloads/download-subject';
 import { HashDetails, HashFact, checksumsOf, digestFact, fingerprintFact, fingerprintsOf, sha256Fact } from '../../shared/ui/hash-details';
 
@@ -413,10 +413,9 @@ export class AuditLog {
     return storedPathWords(path, this.formatOf(e));
   }
 
-  /** The hashes of a file of an opened row: its own, and the commit it lies in. */
+  /** The hashes of a file of an opened row: its own, and those of the commit or the revision it lies in. */
   protected fileHashes(e: AuditEvent, path: string, sha256: string): readonly HashFact[] {
-    const commit = commitOf(path, this.formatOf(e));
-    return [sha256Fact(sha256), ...(commit ? [commit] : [])];
+    return [sha256Fact(sha256), ...pathHashes(path, this.formatOf(e))];
   }
 
   /** A version of an event in the log's words, and the hash it is written as. */

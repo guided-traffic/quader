@@ -4,6 +4,7 @@ import { EffectivePermissions, EffectivePrincipal, EffectiveTarget, OwnershipApi
 import { LIVE_SLOW_MS, live, refreshResource } from '../../core/live-refresh';
 import { SessionStore } from '../../core/session-store';
 import { pathTitle } from '../../shared/blob-name';
+import { storedPathWords } from '../../shared/folder-names';
 import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
@@ -168,7 +169,7 @@ export class AccessHolders {
   protected readonly showAllText = computed(() => $localize`:@@holders.all:Show all ${this.read()?.principals.length ?? 0}:count:`);
   protected readonly caption = computed(() => {
     const q = this.question();
-    const what = q.package || (q.path && pathTitle(q.path, q.label));
+    const what = q.package || (q.path && (q.label ? pathTitle(q.path, q.label) : storedPathWords(q.path)));
     return what
       ? $localize`:@@holders.caption-item:Who has access to ${what}:item: in ${q.repository}:repository:`
       : $localize`:@@holders.caption:Who has access to ${q.repository}:repository:`;
