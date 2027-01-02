@@ -45,10 +45,7 @@ func (s *Server) ListSupportBundles(w http.ResponseWriter, r *http.Request) {
 	}
 	out := gen.SupportBundleList{Items: make([]gen.SupportBundleSummary, 0, len(list))}
 	for _, b := range list {
-		out.Items = append(out.Items, gen.SupportBundleSummary{
-			Id: parseUUID(b.ID), Name: b.Name, Description: b.Description, State: gen.SupportBundleState(b.State),
-			CreatedAt: b.CreatedAt, CreatedBy: b.CreatedBy, ExpiresAt: b.ExpiresAt, SizeBytes: b.SizeBytes,
-		})
+		out.Items = append(out.Items, supportBundleSummary(b, internalCaller(r.Context())))
 	}
 	writeJSON(w, r, http.StatusOK, out)
 }
@@ -86,14 +83,23 @@ func (s *Server) GetSupportBundle(w http.ResponseWriter, r *http.Request, id gen
 		httpserver.Problem(w, r, errs.Wrap(err, "api.getSupportBundle"))
 		return
 	}
-	writeJSON(w, r, http.StatusOK, supportBundleBody(b))
+	writeJSON(w, r, http.StatusOK, supportBundleBody(b, internalCaller(r.Context())))
 }
 
-func supportBundleBody(b support.Bundle) gen.SupportBundle {
+// supportBundleSummary is a bundle in the list; names says whether the caller is told who collected it (internalCaller).
+func supportBundleSummary(b support.Bundle, names bool) gen.SupportBundleSummary {
+	return gen.SupportBundleSummary{
+		Id: parseUUID(b.ID), Name: b.Name, Description: b.Description, State: gen.SupportBundleState(b.State),
+		CreatedAt: b.CreatedAt, CreatedBy: nameFor(names, b.CreatedBy), ExpiresAt: b.ExpiresAt, SizeBytes: b.SizeBytes,
+	}
+}
+
+// supportBundleBody is a bundle with its parts; names as in supportBundleSummary.
+func supportBundleBody(b support.Bundle, names bool) gen.SupportBundle {
 	in := b.Include
 	out := gen.SupportBundle{
 		Id: parseUUID(b.ID), Name: b.Name, Description: b.Description, State: gen.SupportBundleState(b.State),
-		CreatedAt: b.CreatedAt, CreatedBy: b.CreatedBy, CollectUntil: b.CollectUntil, CompletedAt: b.CompletedAt,
+		CreatedAt: b.CreatedAt, CreatedBy: nameFor(names, b.CreatedBy), CollectUntil: b.CollectUntil, CompletedAt: b.CompletedAt,
 		ExpiresAt: b.ExpiresAt, SizeBytes: b.SizeBytes, Parts: make([]gen.SupportBundlePart, 0, len(b.Parts)),
 		Include: gen.SupportBundleInclude{
 			SystemInfo: &in.SystemInfo, EffectiveConfig: &in.EffectiveConfig, ConfigExport: &in.ConfigExport, Logs: &in.Logs,

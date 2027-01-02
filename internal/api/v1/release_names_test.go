@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/history"
+	"github.com/guided-traffic/quader/internal/cleanup"
 	"github.com/guided-traffic/quader/internal/downloadlinks"
 	"github.com/guided-traffic/quader/internal/limits"
 	limitstore "github.com/guided-traffic/quader/internal/limits/store"
@@ -23,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures"
 	"github.com/guided-traffic/quader/internal/signing"
 	signingstore "github.com/guided-traffic/quader/internal/signing/store"
+	"github.com/guided-traffic/quader/internal/support"
 	"github.com/guided-traffic/quader/internal/sysstate"
 )
 
@@ -182,11 +184,11 @@ func (f malwareSettingsFake) Database(context.Context) (malware.Database, error)
 	return malware.Database{}, nil
 }
 
-// TestR_MAL_019_R_STOR_014_R_REPO_031_R_OPS_012_R_EP_016_R_BAS_134_R_LIM_033_ASettingNamesWhoKeepsItToInternalCallersOnly: who changed a
-// setting of the installation last, and who created it, is told to an internal caller at the main installation's own door and is null for
+// TestR_MAL_019_R_STOR_014_R_STOR_037_R_REPO_031_R_OPS_012_R_OPS_027_R_EP_016_R_BAS_134_R_LIM_033_ASettingNamesWhoKeepsItToInternalCallersOnly:
+// who changed a setting of the installation last, and who created it, is told to an internal caller at the main installation's own door and is null for
 // every other one, as are the note of a limit and of an acknowledged damaged copy; the setting stays (Q-API-15270). Unit with fakes,
 // microseconds.
-func TestR_MAL_019_R_STOR_014_R_REPO_031_R_OPS_012_R_EP_016_R_BAS_134_R_LIM_033_ASettingNamesWhoKeepsItToInternalCallersOnly(t *testing.T) {
+func TestR_MAL_019_R_STOR_014_R_STOR_037_R_REPO_031_R_OPS_012_R_OPS_027_R_EP_016_R_BAS_134_R_LIM_033_ASettingNamesWhoKeepsItToInternalCallersOnly(t *testing.T) {
 	const who = "user:olga"
 	s := New(Options{})
 	l := LimitsServices{Principals: oneUser{"u-9", "olga"}}
@@ -197,6 +199,7 @@ func TestR_MAL_019_R_STOR_014_R_REPO_031_R_OPS_012_R_EP_016_R_BAS_134_R_LIM_033_
 	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	readOnly := sysstate.Maintenance{Mode: sysstate.ModeReadOnly, By: "olga", Since: at}
 	damaged := history.Finding{ID: 7, Acknowledged: at, AcknowledgedBy: "u-9", ByName: "olga", Note: why}
+	bundle := support.Bundle{ID: "0193f2a0-7c1e-7b55-9a10-3f2c8d4e5a61", Name: "case 7", State: "ready", CreatedBy: "u-9"}
 	for _, caller := range namesFor {
 		ctx := caller.ctx(t.Context())
 		names := internalCaller(ctx)
@@ -249,6 +252,16 @@ func TestR_MAL_019_R_STOR_014_R_REPO_031_R_OPS_012_R_EP_016_R_BAS_134_R_LIM_033_
 				map[string]any{"id": "r-1", "note": told(why), "createdBy": told("olga"), "updatedBy": told("olga")},
 			},
 			"a limit as the release ships it": {s.ruleRep(ctx, l, limitstore.Names{}, x, shipped), map[string]any{"id": "r-2", "note": "Signed-in users."}},
+			"a support bundle in the list":    {supportBundleSummary(bundle, names), map[string]any{"name": "case 7", "createdBy": told("u-9")}},
+			"a support bundle":                {supportBundleBody(bundle, names), map[string]any{"name": "case 7", "createdBy": told("u-9")}},
+			"an instance-wide cleanup rule": {
+				cleanupStoredRule(cleanup.Rule{Key: "old", CreatedBy: "u-9", UpdatedBy: "u-9"}, false, names),
+				map[string]any{"key": "old", "createdBy": told("u-9"), "updatedBy": told("u-9")},
+			},
+			"a repository's cleanup rule": {
+				cleanupStoredRule(cleanup.Rule{Key: "old", RepoID: 3, CreatedBy: "u-9", UpdatedBy: "u-9"}, false, names),
+				map[string]any{"key": "old", "createdBy": "u-9", "updatedBy": "u-9"},
+			},
 			"a lifted block of the installation": {
 				s.blockRep(ctx, l, limitstore.Names{}, limitstore.BlockRow{ID: "b-1", PlaceKey: "instance", LiftedBy: "u-9"}),
 				map[string]any{"id": "b-1", "liftedBy": told("olga")},

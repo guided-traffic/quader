@@ -2820,7 +2820,7 @@ type Job struct {
 	State     JobState                `json:"state"`
 	Target    *JobTarget              `json:"target"`
 
-	// TriggeredBy The ID of the principal that started the job; `null` for scheduled and system runs.
+	// TriggeredBy The ID of the principal that started the job; null for scheduled and system runs, and for a caller who did not start the job and is not internal or asks through a Bastion (Q-API-15270).
 	TriggeredBy *string `json:"triggeredBy"`
 }
 

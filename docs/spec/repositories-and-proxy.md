@@ -1284,7 +1284,8 @@ repositories keep an index of their own is the format's to say ([Q-REPO-681](#q-
 - `GET` on the same path answers `200` with `{"job": …}`, the newest job of the format's reindex kind for the repository whatever its
   state (for the formats with a job-built index the kind of every index build, also the automatic ones), or `{"job": null}` when none is kept. It needs `manage`
   on the repository and answers `422` as the `POST` does. `triggeredBy` and `replica` are given only to a caller who holds
-  `settings:read` or started the job, the readers of `GET /api/v1/system/jobs/{id}` (R-API-015). A screen that offers the reindex
+  `settings:read` or started the job, the readers of `GET /api/v1/system/jobs/{id}` (R-API-015), and `triggeredBy` as that read tells it
+  (Q-API-15270). A screen that offers the reindex
   reads it while it is seen, so a reindex started elsewhere shows in place ([api-and-ui.md](api-and-ui.md) R-UI-213,
   [formats/nuget.md](formats/nuget.md) Q-NUGET-183). A repository's page offers it wherever this `GET` answers a holder of `manage`
   ([api-and-ui.md](api-and-ui.md) R-UI-291, [Q-UI-2407](api-and-ui.md#q-ui-2407--every-reindex-the-server-accepts-is-offered-in-the-section-indexes)):

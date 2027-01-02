@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -24,32 +25,32 @@ func TestR_OPS_019_TheErrorOfAJobRowBecomesAJobError(t *testing.T) {
 	}
 
 	t.Run("all three members", func(t *testing.T) {
-		e := toJob(row(`{"code":"job_failed","detail":"x","attempt":2}`)).Error
+		e := toJob(t.Context(), row(`{"code":"job_failed","detail":"x","attempt":2}`)).Error
 		if e == nil || string(e.Code) != "job_failed" || e.Detail == nil || *e.Detail != "x" || e.Attempt == nil || *e.Attempt != 2 {
 			t.Fatalf("%+v", e)
 		}
 	})
 	t.Run("a code alone", func(t *testing.T) {
-		e := toJob(row(`{"code":"cancelled"}`)).Error
+		e := toJob(t.Context(), row(`{"code":"cancelled"}`)).Error
 		if e == nil || string(e.Code) != "cancelled" || e.Detail != nil || e.Attempt != nil {
 			t.Fatalf("%+v", e)
 		}
 	})
 	t.Run("the reaper's error has no attempt", func(t *testing.T) {
-		e := toJob(row(`{"code":"attempts_exhausted","detail":"the lease expired on the last attempt"}`)).Error
+		e := toJob(t.Context(), row(`{"code":"attempts_exhausted","detail":"the lease expired on the last attempt"}`)).Error
 		if e == nil || e.Detail == nil || !strings.Contains(*e.Detail, "lease expired") || e.Attempt != nil {
 			t.Fatalf("%+v", e)
 		}
 	})
 	t.Run("SQL NULL, JSON null, a row without a code and a row that is no object are no error", func(t *testing.T) {
 		for _, col := range []string{"", "null", `{"detail":"x"}`, `{"code":""}`, `[1]`, `"text"`, `{`} {
-			if e := toJob(row(col)).Error; e != nil {
+			if e := toJob(t.Context(), row(col)).Error; e != nil {
 				t.Errorf("%q gave %+v", col, e)
 			}
 		}
 	})
 	t.Run("a member the schema does not declare is not answered", func(t *testing.T) {
-		body, err := json.Marshal(toJob(row(`{"code":"job_failed","secret":"s3cr3t"}`)))
+		body, err := json.Marshal(toJob(t.Context(), row(`{"code":"job_failed","secret":"s3cr3t"}`)))
 		if err != nil || strings.Contains(string(body), "s3cr3t") || strings.Contains(string(body), "secret") {
 			t.Fatalf("%s %v", body, err)
 		}
@@ -59,7 +60,7 @@ func TestR_OPS_019_TheErrorOfAJobRowBecomesAJobError(t *testing.T) {
 // R-OPS-019, Q-OPS-186: a result that is an object reaches the API, the shape of every job kind.
 func TestR_OPS_019_TheResultOfAJobRowIsAnObject(t *testing.T) {
 	r := q.GetJobViewRow{Kind: "vuln-sync-osv", State: "succeeded", Result: []byte(`{"ecosystems":[{"ecosystem":"npm","rejected":1}]}`)}
-	got := toJob(r).Result
+	got := toJob(t.Context(), r).Result
 	if got == nil || (*got)["ecosystems"] == nil {
 		t.Fatalf("%v", got)
 	}
@@ -93,11 +94,38 @@ func TestR_API_015_TheProgressUnitsAreTheOnesTheJobsDeclare(t *testing.T) {
 		return r
 	}
 	for _, u := range jobs.Units() {
-		if p := toJob(row(string(u))).Progress; p == nil || p.Unit == nil || string(*p.Unit) != string(u) {
+		if p := toJob(t.Context(), row(string(u))).Progress; p == nil || p.Unit == nil || string(*p.Unit) != string(u) {
 			t.Errorf("the unit %s is answered as %+v", u, p)
 		}
 	}
-	if p := toJob(row("pairs")).Progress; p == nil || p.Unit != nil || p.Done != 3 {
+	if p := toJob(t.Context(), row("pairs")).Progress; p == nil || p.Unit != nil || p.Done != 3 {
 		t.Errorf("a stored text that is no unit is answered as %+v", p)
+	}
+}
+
+// R-API-015, R-OPS-019: who started a job is told to an internal caller at the main installation's own door and, to every caller, of the
+// jobs it started itself, which is what offers a person the cancelling of their own job; for every other caller it is null and the job
+// stays (Q-API-15270). Unit, microseconds.
+func TestR_API_015_R_OPS_019_WhoStartedAJobIsToldToInternalCallersAndToThemselves(t *testing.T) {
+	const own, other = "0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e11", "0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e22"
+	for _, caller := range namesFor {
+		ctx := caller.ctx(t.Context())
+		if p := httpcaller.PrincipalFrom(ctx); !p.Anonymous {
+			p.ID = own
+			ctx = httpcaller.WithPrincipal(ctx, p)
+		}
+		for by, told := range map[string]bool{own: caller.names || callerID(ctx) == own, other: caller.names, "": false} {
+			r := q.GetJobViewRow{Kind: "gc", State: "running"}
+			if by != "" {
+				if err := r.CreatedBy.Scan(by); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := map[string]any{"kind": "gc", "state": "running", "triggeredBy": nil}
+			if told {
+				want["triggeredBy"] = by
+			}
+			t.Run(caller.name+" of a job started by "+by, func(t *testing.T) { wantMembers(t, toJob(ctx, r), want) })
+		}
 	}
 }

@@ -3491,7 +3491,7 @@ API:
 |---|---|---|---|
 | `GET /api/v1/system/tasks` | `limit`, `cursor` (Q-OPS-48) | `200` per task: `name`, `schedule`, `enabled`, `nextRunAt`, `running`, `lastRun{jobId,startedAt,finishedAt,outcome,replica}`; `schedule` and `nextRunAt` are `null` for a manual-only task | `system.read` |
 | `POST /api/v1/system/tasks/{name}/run` | optional task parameters, e.g. `{"dryRun":true}` | `202 {"job":{…}}` with `Location` of the job ([api-and-ui.md](api-and-ui.md) R-API-015); `409 {"job":{…}}` if a run of the task, or of a task sharing its dedup key, is already queued or running; `409` problem when the task's precondition fails (`key_ring_incompatible` for `secrets-reencrypt`); `404` unknown task; `503` in read-only mode for mutating tasks (R-OPS-024) | system administrator |
-| `GET /api/v1/system/jobs` | `kind`, `state` (the job states of R-ARCH-016: `queued`, `running`, `succeeded`, `failed`, `cancelling`, `cancelled`), `limit`, `cursor` | `200` jobs with `id`, `kind`, `state`, `replica`, `enqueuedAt`, `startedAt`, `finishedAt`, `attempt`, `progress`, `error`, `triggeredBy` | `system.read`; any other caller sees only the jobs it started (R-API-015) |
+| `GET /api/v1/system/jobs` | `kind`, `state` (the job states of R-ARCH-016: `queued`, `running`, `succeeded`, `failed`, `cancelling`, `cancelled`), `limit`, `cursor` | `200` jobs with `id`, `kind`, `state`, `replica`, `enqueuedAt`, `startedAt`, `finishedAt`, `attempt`, `progress`, `error`, `triggeredBy` | `system.read`; any other caller sees only the jobs it started (R-API-015); `triggeredBy` is `null` for a caller who did not start the job and is not internal or asks through a Bastion ([Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)) |
 | `GET /api/v1/system/jobs/{id}` | — | `200` one job, including its result summary | `system.read`, or the caller started the job (R-API-015) |
 | `POST /api/v1/system/jobs/{id}/cancel` | — | `202`; the job turns `cancelling` and stops at its next checkpoint; `409` if finished | system administrator, or the caller started the job (R-API-015) |
 
@@ -3998,7 +3998,7 @@ must be fetched from the platform's log stack.
 | Method and path | Request / response | Permission |
 |---|---|---|
 | `POST /api/v1/system/support-bundles` | parameters below → `202 {"id":"…","job":{…}}` | system administrator |
-| `GET /api/v1/system/support-bundles` | `200` list: `id`, `name`, `description`, `state`, `createdAt`, `createdBy`, `expiresAt`, `sizeBytes` | system administrator |
+| `GET /api/v1/system/support-bundles` | `200` list: `id`, `name`, `description`, `state`, `createdAt`, `createdBy` (`null` for a caller who is not internal or asks through a Bastion, as in the bundle's own read, [Q-API-15270](api-and-ui.md#q-api-15270--who-keeps-a-setting-of-the-installation-is-told-to-an-internal-caller-only)), `expiresAt`, `sizeBytes` | system administrator |
 | `GET /api/v1/system/support-bundles/{id}` | `200` metadata, parameters and part list; `404` | system administrator |
 | `GET /api/v1/system/support-bundles/{id}/download` | `200 application/x-tar` stream; `409` while collecting; `404` | system administrator |
 | `DELETE /api/v1/system/support-bundles/{id}` | `204`; `404` | system administrator |

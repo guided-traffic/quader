@@ -67,7 +67,7 @@ func (s *Server) GetRepositoryReindex(w http.ResponseWriter, r *http.Request, pr
 		if err != nil || len(rows) == 0 {
 			return err
 		}
-		j := toJob(jobFields(rows[0]))
+		j := toJob(r.Context(), jobFields(rows[0]))
 		out.Job = &j
 		if rows[0].CreatedBy.Valid {
 			createdBy = rows[0].CreatedBy.String()

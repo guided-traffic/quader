@@ -35,7 +35,7 @@ func jobHref(id string) string { return "/api/v1/system/jobs/" + id }
 // generated row types have the same fields, so they convert to it.
 type jobFields = q.GetJobViewRow
 
-func toJob(r jobFields) gen.Job {
+func toJob(ctx context.Context, r jobFields) gen.Job {
 	id := r.ID.String()
 	j := gen.Job{
 		Id: openapi_types.UUID(r.ID.Bytes), Kind: r.Kind, State: gen.JobState(r.State),
@@ -72,8 +72,9 @@ func toJob(r jobFields) gen.Job {
 	}
 	j.Result, j.Error = jsonObject(r.Result), jobError(r.Error)
 	if r.CreatedBy.Valid {
-		by := r.CreatedBy.String()
-		j.TriggeredBy = &by
+		if by := r.CreatedBy.String(); internalCaller(ctx) || by == callerID(ctx) {
+			j.TriggeredBy = &by
+		}
 	}
 	if r.TargetKind.Valid && r.TargetKey.Valid {
 		j.Target = &gen.JobTarget{Kind: r.TargetKind.String, Key: r.TargetKey.String}
@@ -199,7 +200,7 @@ func (s *Server) queryJobs(ctx context.Context, lq ListQuery, createdBy string) 
 				Kinds: kinds, States: states, CreatedBy: createdBy, AfterAt: afterAt, AfterID: afterID, RowLimit: limit,
 			})
 			for _, row := range rows {
-				out = append(out, toJob(jobFields(row)))
+				out = append(out, toJob(ctx, jobFields(row)))
 			}
 			return err
 		}
@@ -207,7 +208,7 @@ func (s *Server) queryJobs(ctx context.Context, lq ListQuery, createdBy string) 
 			Kinds: kinds, States: states, CreatedBy: createdBy, AfterAt: afterAt, AfterID: afterID, RowLimit: limit,
 		})
 		for _, row := range rows {
-			out = append(out, toJob(jobFields(row)))
+			out = append(out, toJob(ctx, jobFields(row)))
 		}
 		return err
 	})
@@ -223,7 +224,7 @@ func (s *Server) loadJob(ctx context.Context, id string) (j gen.Job, createdBy s
 			return err
 		}
 		found = true
-		j = toJob(rows[0])
+		j = toJob(ctx, rows[0])
 		createdBy = ""
 		if rows[0].CreatedBy.Valid {
 			createdBy = rows[0].CreatedBy.String()

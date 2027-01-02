@@ -12002,7 +12002,7 @@ export interface paths {
          *     progress and, once it ended, its result. A screen that offers the reindex reads it again while it is seen, so a reindex
          *     started elsewhere shows in place (R-UI-213, Q-NUGET-183). For a Debian, Conda, RubyGems, RPM or apk repository the kind is that
          *     of every index build, also the automatic ones. `triggeredBy` and `replica` are given only to a caller who holds `settings:read` or started the
-         *     job, as `GET /api/v1/system/jobs/{id}` gives the job only to those. It is refused where the `POST` is: `422 not_applicable`
+         *     job, as `GET /api/v1/system/jobs/{id}` gives the job only to those, and `triggeredBy` as that read tells it (Q-API-15270). It is refused where the `POST` is: `422 not_applicable`
          *     for a remote or a virtual repository without an index of its own and for a local one of a format without a reindex. The index panel offers the reindex where this answers (Q-UI-2405). Needs `manage` on the repository.
          */
         get: operations["getRepositoryReindex"];
@@ -15007,8 +15007,8 @@ export interface components {
             state: components["schemas"]["SupportBundleState"];
             /** Format: date-time */
             createdAt: string;
-            /** @description The ID of the administrator who created the bundle. */
-            createdBy: string;
+            /** @description The ID of the administrator who created the bundle; null for a caller who is not internal or asks through a Bastion (Q-API-15270). */
+            createdBy: string | null;
             /** Format: date-time */
             expiresAt: string;
             /**
@@ -15028,7 +15028,8 @@ export interface components {
             state: components["schemas"]["SupportBundleState"];
             /** Format: date-time */
             createdAt: string;
-            createdBy: string;
+            /** @description As in `SupportBundleSummary`. */
+            createdBy: string | null;
             /**
              * Format: date-time
              * @description The deadline of the collection, `support.collect_timeout` after the creation; a bundle still collecting then turns `partial`.
@@ -15893,7 +15894,7 @@ export interface components {
             } | null;
             /** @description Why the last attempt failed or why the job ended without succeeding; `null` until an attempt failed or the job was cancelled. */
             error: components["schemas"]["JobError"] | null;
-            /** @description The ID of the principal that started the job; `null` for scheduled and system runs. */
+            /** @description The ID of the principal that started the job; null for scheduled and system runs, and for a caller who did not start the job and is not internal or asks through a Bastion (Q-API-15270). */
             triggeredBy: string | null;
             target: components["schemas"]["JobTarget"] | null;
             /** @description The path to poll. */
@@ -33578,9 +33579,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            /** @description The id of the principal who created the rule; null once that principal is gone, and with `readOnly`. */
+            /** @description The id of the principal who created the rule; null once that principal is gone, with `readOnly`, and in an instance-wide rule for a caller who is not internal or asks through a Bastion (Q-API-15270). */
             createdBy: string | null;
-            /** @description The id of the principal who changed the rule last; null with `readOnly`. */
+            /** @description The id of the principal who changed the rule last; null as `createdBy` is. */
             updatedBy: string | null;
             /** @description The versions the rule holds marked for a scheduled deletion, with `readOnly` those of the listed repository. */
             marks: number;

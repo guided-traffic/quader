@@ -583,7 +583,8 @@ share one database and one Valkey.
 - **Jobs** ([jobs_api.go](../../internal/api/v1/jobs_api.go)): rows of `job`, read from PostgreSQL by every replica. The list
   is newest first over `(created_at, id)` (indexes `job_created`, `job_kind_created`), filtered by `kind` and `state`
   (repeat the parameter). `replica` is the name of the replica that claimed the job (`job.ran_by`, set by the claim and kept
-  when the job ends, Q-OPS-46); `triggeredBy` the principal.
+  when the job ends, Q-OPS-46); `triggeredBy` the principal, told to an internal caller and to the one who started the job
+  (`toJob`, Q-API-15270).
 - **Tasks** ([tasks_api.go](../../internal/api/v1/tasks_api.go)): `jobs.Registry.ResolveTasks` merges the registered tasks with
   `maintenance.tasks`. A manual-only task (`jobs.TaskSpec.ManualOnly`) has no schedule and no `maintenance.tasks` entry
   (an entry stops start-up and names the key). `POST …/run` checks the optional parameters against the type the task

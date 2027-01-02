@@ -246,10 +246,14 @@ func (s *Server) cleanupRunRep(ctx context.Context, run cleanup.Run) cleanupRunR
 
 // cleanupStoredRule is a rule as it is stored, without what is read beside it. listed is the form of an instance-wide rule in a
 // repository's list (R-STOR-037): what the rule does to that repository, so the selectors, which name other repositories, and the
-// administrators who wrote it are left out, for every caller.
-func cleanupStoredRule(r cleanup.Rule, listed bool) cleanupRuleRep {
+// administrators who wrote it are left out, for every caller. Who wrote an instance-wide rule is told where names is set
+// (internalCaller); a repository's own rule names its writers to whoever reads it (Q-API-15270).
+func cleanupStoredRule(r cleanup.Rule, listed, names bool) cleanupRuleRep {
 	if listed {
-		r.Spec.Repositories, r.CreatedBy, r.UpdatedBy = nil, "", ""
+		r.Spec.Repositories = nil
+	}
+	if listed || (r.RepoID == 0 && !names) {
+		r.CreatedBy, r.UpdatedBy = "", ""
 	}
 	out := cleanupRuleRep{
 		ID: r.ID, Key: r.Key, Scope: r.Scope(), Description: r.Description, Enabled: r.Enabled, Lifetime: r.Lifetime, RunAt: r.RunAt,
@@ -283,7 +287,7 @@ func (s *Server) cleanupListedRule(ctx context.Context, r cleanup.Rule, repoID i
 	if err != nil {
 		return cleanupRuleRep{}, err
 	}
-	out := cleanupStoredRule(r, true)
+	out := cleanupStoredRule(r, true, false)
 	repo, _ := rd.ByID(ctx, repoID)
 	out.Warnings = cleanupWarningReps(cleanup.WarningsAt(repo))
 	out.Marks, err = svc.MarkCount(ctx, r.ID, repoID)
@@ -295,7 +299,7 @@ func (s *Server) cleanupRuleRep(ctx context.Context, r cleanup.Rule) (cleanupRul
 	if err != nil {
 		return cleanupRuleRep{}, err
 	}
-	out := cleanupStoredRule(r, false)
+	out := cleanupStoredRule(r, false, internalCaller(ctx))
 	var repo repository.Repository
 	if r.RepoID != 0 {
 		out.Repository = cleanupRepoName(ctx, rd, r.RepoID)

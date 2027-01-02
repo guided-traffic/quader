@@ -19979,7 +19979,7 @@ type CleanupRule struct {
 	Action    CleanupRuleAction `json:"action"`
 	CreatedAt time.Time         `json:"createdAt"`
 
-	// CreatedBy The id of the principal who created the rule; null once that principal is gone, and with `readOnly`.
+	// CreatedBy The id of the principal who created the rule; null once that principal is gone, with `readOnly`, and in an instance-wide rule for a caller who is not internal or asks through a Bastion (Q-API-15270).
 	CreatedBy   *string `json:"createdBy"`
 	Description string  `json:"description"`
 	Enabled     bool    `json:"enabled"`
@@ -20009,7 +20009,7 @@ type CleanupRule struct {
 	Spec       CleanupSpec      `json:"spec"`
 	UpdatedAt  time.Time        `json:"updatedAt"`
 
-	// UpdatedBy The id of the principal who changed the rule last; null with `readOnly`.
+	// UpdatedBy The id of the principal who changed the rule last; null as `createdBy` is.
 	UpdatedBy *string          `json:"updatedBy"`
 	Warnings  []CleanupWarning `json:"warnings"`
 }
@@ -23412,7 +23412,7 @@ type Job struct {
 	State     JobState                `json:"state"`
 	Target    *JobTarget              `json:"target"`
 
-	// TriggeredBy The ID of the principal that started the job; `null` for scheduled and system runs.
+	// TriggeredBy The ID of the principal that started the job; null for scheduled and system runs, and for a caller who did not start the job and is not internal or asks through a Bastion (Q-API-15270).
 	TriggeredBy *string `json:"triggeredBy"`
 }
 
@@ -33045,9 +33045,11 @@ type SupportBundle struct {
 	CollectUntil time.Time `json:"collectUntil"`
 
 	// CompletedAt When the bundle turned `ready`, `partial` or `failed`; `null` while it collects.
-	CompletedAt *time.Time         `json:"completedAt"`
-	CreatedAt   time.Time          `json:"createdAt"`
-	CreatedBy   string             `json:"createdBy"`
+	CompletedAt *time.Time `json:"completedAt"`
+	CreatedAt   time.Time  `json:"createdAt"`
+
+	// CreatedBy As in `SupportBundleSummary`.
+	CreatedBy   *string            `json:"createdBy"`
 	Description string             `json:"description"`
 	ExpiresAt   time.Time          `json:"expiresAt"`
 	Id          openapi_types.UUID `json:"id"`
@@ -33165,8 +33167,8 @@ type SupportBundleState string
 type SupportBundleSummary struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// CreatedBy The ID of the administrator who created the bundle.
-	CreatedBy   string             `json:"createdBy"`
+	// CreatedBy The ID of the administrator who created the bundle; null for a caller who is not internal or asks through a Bastion (Q-API-15270).
+	CreatedBy   *string            `json:"createdBy"`
 	Description string             `json:"description"`
 	ExpiresAt   time.Time          `json:"expiresAt"`
 	Id          openapi_types.UUID `json:"id"`

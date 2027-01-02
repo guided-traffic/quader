@@ -931,6 +931,8 @@ Rules this page adds:
   the principal cancels it through a session or a token that inherits its rights; a token whose scope
   does not inherit them answers 403 and cancels only as a holder of `settings:write` (Q-API-215). Reading
   the job stays open to such a token, so a pipeline polls the job it started.
+- `triggeredBy` names who started a job to an internal caller at the main installation's own door, and to every caller for the jobs it
+  started itself; for any other reader it is `null` (Q-API-15270).
 - Partial failures appear in the job result as a list of at most 100 entries plus the true failure
   count.
 - **What the progress counts** ([Q-UI-1885](#q-ui-1885--a-jobs-progress-names-its-unit-by-a-code-and-the-screens-say-it-in-words)).
@@ -50412,7 +50414,8 @@ version's state, and a refusal kept on one endpoint made another answer **not fo
 
 Status: **Decided by the development agent** on 2027-01-02 (package SRF-EDITORNAME-1) — selected from the options below; it stands until the
 owner objects. Tests: the unit tests `ASettingNamesWhoKeepsItToInternalCallersOnly`, `AProjectsLimitNamesItsWriterToItsOwner` and
-`ANoteThatIsWithheldOutlivesAWrite` of [release_names_test.go](../../internal/api/v1/release_names_test.go).
+`ANoteThatIsWithheldOutlivesAWrite` of [release_names_test.go](../../internal/api/v1/release_names_test.go), and
+`WhoStartedAJobIsToldToInternalCallersAndToThemselves` of [jobs_api_test.go](../../internal/api/v1/jobs_api_test.go).
 
 Context: `settings:read`, `endpoints:read` and `limits:read` can be held by an external auditor or administrator, a project's Owner, who
 can be external, reads its project's maximum, and every signed-in account reads the maintenance mode. The settings name the accounts that
@@ -50428,13 +50431,16 @@ administer the installation.
 maximum; `changedBy` of the offline switch; `setBy` of the log levels' override; `by` of the maintenance mode; who acknowledged a storage
 finding, and the note; `createdBy` and `updatedBy` of an exposure rule, a limit
 profile and a limit of the installation or a Bastion, and that limit's note; `allowedBy` of a project a Bastion may distribute; `liftedBy` of a block of the
-installation or a Bastion. What is a project's own keeps its names for an internal caller and for the project's Owner:
+installation or a Bastion; `createdBy` of a support bundle; `createdBy` and `updatedBy` of an instance-wide cleanup rule. `triggeredBy` of a
+job follows the same rule, and the caller who started the job reads its own ID there: the screen offers **Cancel** by it. What is a
+project's own keeps its names for an internal caller and for the project's Owner:
 its limits with their notes, its ceilings and blocks; its cleanup, delivery and claim rules keep them for who may read those. A replace of a
 limit by a caller who reads `null` for its note keeps the note, unless it sends another. The note a built-in limit is shipped with is
 Quader's own text and is told to every reader until the limit's first change. The records of access keep theirs for who may read them, as
 [Q-AUTHZ-1142](authorization.md#q-authz-1142--who-added-an-owner-is-named-to-an-internal-caller) does for `policies:read`. The offline
 switch's reason stays for every reader: it says why the installation is offline, and a write replaces it. **Applied in the spec:** R-MAL-019,
-R-STOR-014, R-STOR-111, R-REPO-031, R-OPS-012, R-OPS-024, R-EP-016, R-BAS-134, R-LIM-031 to R-LIM-033, R-UI-179. Code: `nameFor` of
+R-STOR-014, R-STOR-037, R-STOR-111, R-REPO-031, R-API-015, R-OPS-012, R-OPS-019, R-OPS-024, R-OPS-027, R-EP-016, R-BAS-134,
+R-LIM-031 to R-LIM-033, R-UI-179. Code: `nameFor` of
 [malware_controller_api.go](../../internal/api/v1/malware_controller_api.go), `toldAuthors` of
 [limits_api.go](../../internal/api/v1/limits_api.go).
 

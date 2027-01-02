@@ -81,7 +81,7 @@ func TestR_STOR_037_AnInstanceWideRuleListedAtARepositoryNamesNoOther(t *testing
 			Repositories: &cleanup.Repositories{Include: []string{"a/x", "b/secret"}, Exclude: []string{"b/other"}},
 		},
 	}
-	listed, whole := visit(t, "CleanupRule", cleanupStoredRule(r, true)), visit(t, "CleanupRule", cleanupStoredRule(r, false))
+	listed, whole := visit(t, "CleanupRule", cleanupStoredRule(r, true, true)), visit(t, "CleanupRule", cleanupStoredRule(r, false, true))
 	if b, _ := json.Marshal(listed); strings.Contains(string(b), "secret") || strings.Contains(string(b), "b/other") || strings.Contains(string(b), by) {
 		t.Errorf("the listed form: %s", b)
 	}
