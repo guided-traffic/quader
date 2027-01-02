@@ -7,7 +7,7 @@ package e2e
 // what quader then holds for the documentation is read back through the Galaxy route `docs-blob/` with the client's token and through
 // the operations of the screens. The remote class does the same over the counting Galaxy test upstream, whose document carries script;
 // the virtual class reads the winner's documentation. The browser journeys (web/e2e/formats/ansible) run from TestAnsibleDocsJourney and TestAnsibleDocsRemoteScreens. The
-// wiki row of R-ANS-046 belongs to the task that adds the wiki part (R-ANS-037).
+// wiki row of R-ANS-046 is TestAnsibleDocsWiki_R_ANS_046 of ansible_wiki_test.go.
 
 import (
 	"net/url"
