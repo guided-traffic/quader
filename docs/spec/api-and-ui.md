@@ -32498,7 +32498,7 @@ element by default, and an arrow of 8 by 4 px in the 4 px between the bubble and
 
 **Choice:** (a). The shadow is `--quader-elevation-2`, as for the toast, not a shadow token of its own (the style guide adds none).
 The arrow points at the element's middle, read from where the bubble stands, also where the window's edge pushed the bubble aside
-(at 390 px). A scroll moves the bubble with its element, as the reference's does, where it used to close it. The inverse surface tokens had no other use and are gone. **Rationale:** the owner's direction is to copy the reference
+(at 390 px). A scroll moves the bubble with its element, as the reference's does. **Rationale:** the owner's direction is to copy the reference
 and add no styling of one's own; the pale bubble in the dark scheme was the visible defect. The development agent revisits the
 place above the element if a tooltip is found to cover the control the user needs next.
 
@@ -35208,9 +35208,7 @@ eleven routes without a screen, and a save refused by the server in the editors 
 | (b) A screen per state | | Every state's failure alone | About twice the loads |
 | (c) Every state for every kind that reaches it | | | Most states are the same for every kind |
 
-**Choice:** (a). What the inventory named and was left out, with its reason: the command menus of NuGet, Ansible Galaxy and generic files
-(the one panel of `client-command-menu.ts`, taken for OCI, npm and Debian, whose two forms of a command, a field and a code window, it
-shows; H-2005); the question of **Revoke matching tokens** (the plain shape of the confirm dialog, `make ui-states`; the seed's one
+**Choice:** (a). What the inventory named and was left out, with its reason: the question of **Revoke matching tokens** (the plain shape of the confirm dialog, `make ui-states`; the seed's one
 issuance has expired by the time the walk runs, so the count is 0); the "Technical details" folds (the `failure-…` screens of
 [server-texts.ts](../../web/e2e/renders/server-texts.ts) took them before this decision); Add member's person search (a dialog,
 `make ui-states`'s `project-member-search`); the upstream registry's folds (opened by the walk `clamavRegistry`). The npm tags' tooltip
@@ -47645,19 +47643,11 @@ each with a list seen cost a replica under 1 % of a core and 22 statements a sec
 the largest cost measured was a fast view that stayed fast, which the steps of R-UI-213's fast cadence now bound. The development agent would build the answer of what changed when the reads of live views are a tenth of a replica's API
 requests or of PostgreSQL's statements in an installation's metrics, or when a live list's refresh costs more than about 50 statements.
 
-### H-2005 · The command menus of NuGet, Ansible Galaxy and generic files are not pictured
-
-Component: the panel of a version's commands (`client-command-menu.ts`, Q-UI-1066). Subject: a reader of a NuGet, Ansible or generic
-repository who opens it. Dormant: the render set opens the panel for an OCI remote's tag, an npm version and a Debian version
-(`…-menu`, the walk `commandMenuOpen`), whose commands are a field and a code window, the two forms the panel has; it is as wide as its
-longest command within 24 to 48 rem and the window. What makes it real: a format whose command is of a third form, or whose clients
-are many enough to make the panel taller than a phone's window; then its screen gets the walk.
-
 ### H-1911 · No check measures a dialog state's colours
 
 Component: `make ui-states` (Q-UI-1142). Subject: a reader in the dark scheme. With `UI_STATES_PICTURES=1` each state is pictured in the
 light and the dark scheme (`<state>-dark-<width>.png`), but the checks measure the layout only: a colour wrong only in dark (the pale
-tooltip of 2026-11-13) is found by a person looking at the pictures, not by a failure. Live since the target.
+tooltip of 2026-11-13) is found by a person looking at the pictures, not by a failure. Live.
 
 ### H-1860 · A heading narrower than 20 letters, and a heading of a screen outside the German pass, are held by no check
 
@@ -47739,10 +47729,10 @@ for `helm` (one line in `FORMAT_ICONS`).
 
 ### H-2081 · Documentation that belongs to OCI, Debian and generic files is not shown as documentation
 
-R-UI-218 turns on a format whose documentation is regularly present; OCI, Debian and generic files keep their table. Documentation some
-of their packages carry is not shown: a Helm chart's README inside an OCI artifact, an image's `org.opencontainers.image.description`
-annotation, a Debian package's long description and its `/usr/share/doc` files. Each would need a reader of its own and a decision of the
-owner whether it is regularly present.
+R-UI-218 turns on a format whose documentation is regularly present; OCI, Debian and generic files keep their table, so a package of theirs
+does not open on its documentation. What some of them carry stands on the version's page: a Helm chart's README (R-OCI-042), an image's
+description (R-OCI-039), a Debian package's long description. A Debian package's files below `/usr/share/doc` are not shown but for its
+copyright file's licences. Leading with any of it needs the owner's word that it is regularly present.
 
 ### H-2391 · A screen's first load is measured only where a walk holds it
 
