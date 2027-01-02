@@ -28,7 +28,7 @@ The token is the remote's one Hub account. **Everyone who may read the repositor
 
 ## Configure the client
 
-**Set up client** writes the variables. Use a Quader token with read access to the repository, not one of the Hub. `HF_TOKEN` holds it in the Hub's spelling, `hf_qdr…` (the token with `hf_` before it and without its underscores), because llama.cpp sends a token only in that form; `hf` takes either.
+**Set up client** writes the variables. Use a Quader token with read access to the repository, not one of the Hub. `HF_TOKEN` holds it in the Hub's spelling, `hf_qdr…` (the token with `hf_` before it and without its underscores), which llama.cpp and huggingface.js require; `hf` takes either.
 
 ```sh
 # example: the remote hf-models of the project platform

@@ -132,7 +132,7 @@ Sources: `huggingface_hub` 2.7.0 (tag `v2.7.0`, commit b91bdbd, the version of t
 | A repository ID is `[namespace/]name`, each segment 1 to 96 of `A-Z a-z 0-9 _ . -` that starts and ends with a letter, a digit or `_`; `--`, `..` and a trailing `.git` are refused | [V-code] `utils/_validators.py` `validate_repo_id`, `REPO_ID_REGEX` | R-HF-002 |
 | `ModelInfo` requires `id` alone; `foo.git` is no valid repository ID | [V-code] `hf_api.py`, `utils/_validators.py` | R-HF-020 |
 | LFS batch: `POST {id}.git/info/lfs/objects/batch`, `application/vnd.git-lfs+json`, `{operation, transfers, objects: [{oid, size}], hash_algo: "sha256", ref?}`; per object `oid` and `size` required, no `actions` means stored and skipped, `error {code, message}`; multipart when `actions.upload.header.chunk_size` is set: the header's digit keys are the part URLs, as many as ⌈size / chunk_size⌉; each part a `PUT` without credential, one after another, whose `ETag` is required; the completion a `POST` of `{oid, parts: [{partNumber, etag}]}` without credential; basic a `PUT` without credential; `verify` a `POST` of `{oid, size}` with the token | [V-code] `lfs.py` | R-HF-027, R-HF-028 |
-| huggingface.js asks `transfers` `basic`, `multipart` and optionally `xet`, `hash_algo: "sha_256"`, uses Xet only when the batch answers `transfer: "xet"`, asks 100 files a batch and sends them before the next batch, sends five parts at once without a retry, ends the commit at the first object's `error` with its `message`, and verifies nothing | [V-code] `packages/hub/src/lib/commit.ts` | R-HF-027, R-HF-028 |
+| huggingface.js asks `transfers` `basic`, `multipart` and optionally `xet`, `hash_algo: "sha_256"`, uses Xet only when the batch answers `transfer: "xet"`, asks 100 files a batch and sends them before the next batch, sends five parts at once without a retry, ends the commit at the first object's `error` with its `message`, and verifies nothing; it refuses an access token that does not start with `hf_` before it sends anything | [V-code] `packages/hub/src/lib/commit.ts`; the token and the five parts seen with 2.19.1 on 2027-01-02 | R-HF-027, R-HF-028 |
 | git-lfs: `transfers`, `hash_algo`, `expires_in` and `expires_at` of an action; multipart is no git-lfs adapter | [V-doc] git-lfs `docs/api/batch.md` | R-HF-027 |
 | hf_xet asks the write token at `{endpoint}/api/models/{id}/xet-write-token/{rev}` (`/None?create_pr=1` for a pull request) with the client's token and reads JSON `{accessToken, exp, casUrl}`; with no endpoint it takes the first answer's `casUrl` for the whole upload and ignores a refresh's; CAS requests carry the Xet token, never the client's | [V-code] `_commit_api.py` `_upload_xet_files`, `utils/_xet.py`; xet-core `cas_client/auth.rs`, `hub_client/types.rs`, `xet_pkg/src/xet_session/common.rs` | R-HF-029, R-HF-030 |
 | `casUrl` is a prefix: every route is `{casUrl}/v1/…` or `{casUrl}/v2/…` | [V-code] xet-core `cas_client/remote_client.rs` | R-HF-030, R-HF-034 |
@@ -1362,9 +1362,10 @@ carries an upload grant: R-EP-021's form, bound to the batch request's token, th
 - **Parts in order** ([Q-HF-71](#q-hf-71--an-lfs-part-that-arrives-early-waits-for-its-turn)): a session takes bytes in order. A part that
   arrives before its predecessor is complete waits, its body unread, until its turn, at most 5 minutes, then 409; a part already received
   answers its ETag without reading the body (a retry). huggingface_hub sends parts one by one, huggingface.js five at once [V-code].
-  *Measured on 2026-12-16* with `@huggingface/hub` 2.18.1 (`uploadFile`, Node.js 26.14.0) against a local repository at the smallest
-  `storage.uploads.part_size`, 5 MiB: one file of 12,582,912 bytes in three parts, whose three `PUT`s started within 2 ms of each other;
-  `uploadFile` answered in 1.29 s with the commit, and `downloadFile` read the file back with an equal SHA-256.
+  *Measured on 2027-01-02* with `@huggingface/hub` 2.19.1 (`uploadFile`, Node.js 26.14.0) against a local repository at the smallest
+  `storage.uploads.part_size`, 5 MiB: one file of 28,311,675 bytes in six parts, five `PUT`s in flight at once over one HTTP/2
+  connection; the commit followed, and the file read back had an equal SHA-256. With 2.18.1 three parts passed the same way on
+  2026-12-16.
 - **Held for the commit:** an assembled session waits for the commit that names its oid (R-HF-025). One no commit takes expires as any
   session (`session_ttl`, `session_max_age`); until then its bytes count toward the caller's `storage.uploads.max_staged_bytes`.
 

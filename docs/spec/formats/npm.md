@@ -1275,7 +1275,7 @@ Acceptance criteria:
 
 - `npm login --registry=https://quader.example.com/api/npm/web/npm-all/ --auth-type=web`, `pnpm login
   --auth-type=web` and `yarn npm login --web-login` (Yarn 4) each complete after approval in the
-  browser and write a working token into the client's file (`~/.npmrc`; pnpm 12: `~/.config/pnpm/auth.ini`; Yarn: `~/.yarnrc.yml`); also in the `scatter`
+  browser and write a working token into the client's file (`~/.npmrc`; pnpm 11 and 12: `~/.config/pnpm/auth.ini`; Yarn: `~/.yarnrc.yml`); also in the `scatter`
   profile of [architecture.md](../architecture.md) R-ARCH-032, where the access logs show the
   start, the approval page's requests and the polls on all three replicas.
 - After an approval, two polls of the same `doneUrl` sent at the same moment to two replicas yield
@@ -1298,7 +1298,8 @@ revokes that token and answers 200 whatever it is. Neither reads the `Authorizat
   (ADR-334, Q-ARCH-14990); the legacy `PUT` is reachable without a credential (R-AUTH-037).
 - `yarn npm login` (Yarn 2+ without `--web-login`) and pnpm 10's login (npm's, with `--auth-type=legacy`) use the same route.
   pnpm 11 and 12 start their own web login and ask for a password only when the start answers 404 or 405, which it never does
-  while the command-line login is on. Yarn 4 writes the token into an entry of `npmRegistries` in `~/.yarnrc.yml` whose
+  while the command-line login is on. Both ways were run with pnpm 11.29.1 and 12.29.0 on 2027-01-02, the 404 put in by a proxy: the
+  stored token installs and publishes. Yarn 4 writes the token into an entry of `npmRegistries` in `~/.yarnrc.yml` whose
   `npmAlwaysAuth`, false unless set, outweighs the project's: the guide tells the user to set it there (R-NPM-041).
 - The logout path carries a token; its redaction is R-AUTH-001.
 

@@ -1337,7 +1337,7 @@ Acceptance criteria:
 Priority: **MVP** · Covers: BEYOND-030
 
 The figure `parallelTransfers` counts transfers (R-LIM-007), and one act of a client holds several at once (decision 23). How many,
-per format and client, measured on 2026-11-26 or taken from the client where no measurement ran
+per format and client, measured on 2026-11-26 or 2027-01-02, or taken from the client where no measurement ran
 ([Q-LIM-294](#q-lim-294--the-built-in-parallel-transfers-are-set-from-a-measurement-of-the-clients)):
 
 | Format | Client and act | Transfers at once | Source |
@@ -1353,7 +1353,28 @@ per format and client, measured on 2026-11-26 or taken from the client where no 
 | npm | `yarn install` (Yarn 1.22; Yarn 4.18) | 8; 32 | measured |
 | NuGet | `dotnet restore` (.NET SDK 10.0.403) | no bound: one per package of the restore, 200 of 200 | measured |
 | Debian | `apt-get install`, `apt-get download` (APT 3.0.4) | 1: one connection per host, its pipelined requests answered in order | measured |
-| Ansible Galaxy | `ansible-galaxy collection install` | 1: one archive after the other | the client, not measured |
+| Ansible Galaxy | `ansible-galaxy collection install` (ansible-core 2.21.6) | 1: one archive after the other | measured |
+| PyPI | `pip install` (pip 26.3.1) | 1 | measured |
+| PyPI | `uv pip install` (uv 0.13.15); `poetry install` (Poetry 2.5.3) | 50; 24 | measured |
+| Maven | `mvn` (Maven 3.10.3); `sbt update` (sbt 1.13.2); `gradle` (Gradle 9.9.4) | 5; 6; 20 | measured |
+| Go modules | `go mod download` (Go 1.27.5) | one per CPU: 20 on 20, 4 on 4 | measured |
+| Cargo | `cargo fetch` (Cargo 1.100.1) | no bound seen: 85 of 85 crates | measured |
+| RubyGems | `bundle install` (Bundler 4.0.20) | one per CPU: 20 on 20, 4 on 4 | measured |
+| pub | `dart pub get` (Dart 3.14.4) | 16 | measured |
+| Composer | `composer install` (Composer 2.11.4) | 12 | measured |
+| Hex | `rebar3` (3.27.0) | 1 | measured |
+| conda | `conda` 26.9.4; `mamba` 2.9.0 | 5; 5 | measured |
+| conda | `pixi install` (pixi 0.87.0) | no bound seen: 93 of 97 packages at once | measured |
+| Conan | `conan install` (Conan 2.35.0) | one per package, at most one per CPU: 10 of 10 packages; `core.download:parallel` sets another bound | measured; the bound from the client |
+| CRAN | `download.packages` (R 4.6.2) | 15 | measured |
+| RPM | `dnf` (4.20.0; dnf5 5.4.6.0); `zypper` (1.14.102) | 3; 5 | measured |
+| Alpine | `apk add` (apk-tools 2.14.13 and 3.0.12) | 1 | measured |
+| Terraform | `terraform init` (Terraform 1.17.2) | 1 | measured |
+| Terraform | `tofu init` (OpenTofu 1.13.11) | one per provider: 6 of 6 | measured |
+| Hugging Face | `hf download` (huggingface_hub 2.7.0) | 8 | measured |
+| Hugging Face | `snapshotDownload` (huggingface.js 2.19.1) | 1 | measured |
+| VS Code extensions | code-server 4.151.0, several extensions at once | one per extension: 8 of 8 | measured |
+| Helm charts, classic | `helm dependency update` (Helm 4.3.3) | 1 | measured |
 | Generic | `curl`, `wget`, a download from the screen | 1 per file | the clients |
 
 - **The words a person reads** name the figure as what it counts, never as downloads: the API's member `parallelTransfers` and the
@@ -3942,9 +3963,13 @@ npm (15 transfers each) need 300, and a single `dotnet restore` of 200 packages 
 **The measurement**, run once on 2026-11-26 on a development machine (`linux/arm64` containers, 20 cores) with the client images of
 the e2e harness (Docker 29.9.3 with its own daemon, Podman 5.8.9, the npm clients of R-NPM-045, the .NET SDK 10.0.403, APT 3.0.4)
 against a stub server that held each transfer 0.5 s before its body, as a slow network does, and counted the transfers in progress at
-once; not a test of the suite. The table of R-LIM-041 lists every client; the stub served an image of 40 layers, five of 10 layers, 200
-npm packages, 200 NuGet packages and 50 Debian packages. A client that the harness has no image of (ansible-galaxy's install, helm, a
-Kubernetes node) is taken from the client.
+once; not a test of the suite. The table of R-LIM-041 lists every client, the later ones included; the stub served an image of 40 layers, five of 10 layers, 200
+npm packages, 200 NuGet packages and 50 Debian packages. A Kubernetes node and a chart in OCI are taken from the client.
+
+**The other formats' clients** were measured the same way once on 2027-01-02, against Quader itself behind a proxy that held each
+download 0.5 s and counted. No client with a bound opens more than uv's 50, so the figures below hold. Cargo and pixi have no bound: an
+anonymous `cargo fetch` of 85 crates and a `pixi install` of 97 packages, both cached, ran in `enforce` under Anonymous' 64 without a
+refused request.
 
 | Option | Anonymous, Standard, Technical, Restricted | For | Against |
 |---|---|---|---|
@@ -3954,8 +3979,8 @@ Kubernetes node) is taken from the client.
 | (d) Larger: Technical 4,096 | | No CI fleet ever waits | One token could hold every request slot of a replica |
 
 **Choice:** (a): Anonymous 64, Standard 250, Technical 1,000, Restricted 64. Technical holds the twenty CI jobs of R-LIM-010 for every
-measured client with a bound (npm 300, pnpm 10 and 11 1,000, Yarn 4 640, podman 120; pnpm 12 on runners of 20 cores 1,280, of which 280
-wait a moment), 66 jobs running npm, or 333 hosts pulling with docker. A client without a bound (`dotnet restore`, `ctr`) opens one
+client with a bound measured that day (npm 300, pnpm 10 and 11 1,000, Yarn 4 640, podman 120; pnpm 12 on runners of 20 cores 1,280, of which 280
+wait a moment), 66 jobs running npm, or 333 hosts pulling with docker. A client without a bound (`dotnet restore`, `ctr`, Cargo, pixi) opens one
 transfer per package or layer; what is beyond the figure waits up to 10 s for a place, and takes the place of a transfer of the caller
 that ends on its replica (Q-LIM-316, H-2261).
 
@@ -4867,14 +4892,15 @@ upstream fetches (INV-11), not correctness.
 
 ### H-2261 · A client without a bound of its own opens one transfer per package or layer
 
-Component: the parallel transfers (R-LIM-024) and the clients of R-LIM-041 without a bound: `dotnet restore` (one transfer per package
-of the restore) and `ctr images pull` (one per layer). Subject: a caller whose restore or pull has more packages or layers than its
-figure. Live in `enforce`. The transfers beyond the figure wait up to `limits.parallel.wait` (10 s). A finished transfer's place goes to the
+Component: the parallel transfers (R-LIM-024) and the clients of R-LIM-041 without a bound: `dotnet restore`, `cargo fetch` and
+`pixi install` (one transfer per package), `tofu init` (one per provider) and `ctr images pull` (one per layer). Subject: a caller
+whose restore or pull has more packages or layers than its figure. Live in `enforce`. The transfers beyond the figure wait up to `limits.parallel.wait` (10 s). A finished transfer's place goes to the
 caller's next transfer on the replica at once (Q-LIM-316), so short transfers beyond the figure pass one after the other within the wait
 (unit, in memory; not run with a client). What makes it real: large packages, a slow link or a low figure, where those before take longer
 than the wait; the transfer then gets `429`. A place comes back only with a flush where it was freed on another replica than the waiting
-transfer's, after it was handed on for 5 s, and where its transfer was answered by a signed link or handed to a Bastion. NuGet retries about once a second without reading `Retry-After`. The numbers of R-LIM-041 were
-measured once against a stub, not against Quader; ansible-galaxy, helm and a Kubernetes node were not measured. What a remote has not
+transfer's, after it was handed on for 5 s, and where its transfer was answered by a signed link or handed to a Bastion. NuGet retries about once a second without reading `Retry-After`;
+what Cargo and pixi do at that 429 was not run. The numbers of R-LIM-041 were measured once each, those of 2026-11-26 against a stub;
+a Kubernetes node, Ollama, Mix, Gleam, pak, renv and llama.cpp were not measured. What a remote has not
 cached waits a second time, for its caller's part of the fetch slots ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-040),
 up to `proxy.queue_timeout_seconds`.
 

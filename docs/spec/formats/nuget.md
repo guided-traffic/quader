@@ -9337,11 +9337,16 @@ and a remote's fill keeps the row of a version it recorded already when it fetch
 remote's cached version only once the version is deleted from the remote and fetched anew. Dormant today: no installation is in use. Real once a release fixes the reader in a way that changes what a cached
 package's registration, search entry or classification says.
 
-### H-1682 · No client that asks for the embedded files was run against them
+### H-1682 · Visual Studio was not run against the embedded files
 
-The routes are held by unit tests, the kit and one integration case (R-NUGET-024's acceptance criteria). The clients that ask for them,
-the Visual Studio package manager (the icon of a search result and the README of a version, `ReadmeUriTemplate/6.13.0` from NuGet 6.13)
-and a browser following a license link, were not run: Visual Studio runs on Windows only and is not in the end-to-end images.
+The routes are held by unit tests, the kit and one integration case (R-NUGET-024's acceptance criteria). The client that shows them, the
+Visual Studio package manager (the icon of a search result, the license link and the README of a version, `ReadmeUriTemplate/6.13.0`
+from NuGet 6.13), was not run: Visual Studio runs on Windows only and is not in the end-to-end images. The license was read on
+2027-01-02 by what runs elsewhere, against a local repository that is not public: NuGet's client library (`NuGet.Protocol` of the .NET
+SDK 10.0.403) gives the `licenseUrl` of a package with a license file as Quader's address `…/<id>/<version>/license`, which answers the
+text as `text/plain` to the feed's credential and to a browser signed in to Quader, and 401 to a caller without either; for a license
+expression it gives `https://licenses.nuget.org/<expression>`. Chocolatey 2.8.0 prints the same address (`choco info`), and
+`dotnet package search` prints no license. The icon and the README were not read by a client.
 `dotnet restore`, `dotnet add package` and `nuget.exe restore` read the package itself and never ask for these routes, by the client's
 documented resources; that was not checked against a request log. The manual check of R-NUGET-024's first criterion is not recorded.
 The end-to-end set of NuGet asks the README route for a package `dotnet pack` built with its README file and expects 200 (its status
