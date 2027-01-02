@@ -121,13 +121,14 @@ func (s *Service) ApplyImage(ctx context.Context, tx meta.Tx, in ImageApply) err
 	return nil
 }
 
-// ResolveImageFindings resolves findings of images by id with version_removed: the manifest is gone from the repository.
-func (s *Service) ResolveImageFindings(ctx context.Context, tx meta.Tx, ids []string) error {
+// ResolveImageFindings resolves findings of images with version_removed as they were read: the manifest is gone from the repository. One that
+// was written meanwhile is left to the next run.
+func (s *Service) ResolveImageFindings(ctx context.Context, tx meta.Tx, gone []store.ReadFinding) error {
 	ev, err := store.EvalOf(tx)
 	if err != nil {
 		return err
 	}
-	done, err := ev.Resolve(ctx, ids, vuln.ResolvedVersionRemoved)
+	done, err := ev.Resolve(ctx, gone, 0, vuln.ResolvedVersionRemoved)
 	if err != nil {
 		return err
 	}

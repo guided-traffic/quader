@@ -655,13 +655,22 @@ func (q *Queries) VulnDeleteClaimedMatches(ctx context.Context, arg VulnDeleteCl
 	return err
 }
 
-const vulnDeleteFinding = `-- name: VulnDeleteFinding :exec
-DELETE FROM vuln_finding WHERE id = $1::text::uuid
+const vulnDeleteFinding = `-- name: VulnDeleteFinding :execrows
+DELETE FROM vuln_finding WHERE id = $1::text::uuid AND revision = $2::bigint
 `
 
-func (q *Queries) VulnDeleteFinding(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, vulnDeleteFinding, id)
-	return err
+type VulnDeleteFindingParams struct {
+	ID             string
+	ExpectRevision int64
+}
+
+// The finding that merged into another one, only while it has the revision the merge read (Q-VULN-65).
+func (q *Queries) VulnDeleteFinding(ctx context.Context, arg VulnDeleteFindingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, vulnDeleteFinding, arg.ID, arg.ExpectRevision)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const vulnDeleteFindingEvent = `-- name: VulnDeleteFindingEvent :exec
@@ -1760,7 +1769,14 @@ func (q *Queries) VulnRepositoryInputs(ctx context.Context, id int64) ([]VulnRep
 
 const vulnResolveFindings = `-- name: VulnResolveFindings :many
 WITH old AS (
-    SELECT id, status FROM vuln_finding WHERE id = ANY($2::text[]::uuid[]) AND status <> 'resolved' FOR UPDATE
+    SELECT f.id, f.status
+      FROM vuln_finding f
+      JOIN (SELECT unnest($2::text[]::uuid[]) AS id, unnest($3::bigint[]) AS revision) h
+        ON h.id = f.id AND h.revision = f.revision
+     WHERE f.status <> 'resolved'
+       AND (f.version_id = $4::bigint
+            OR NOT EXISTS (SELECT 1 FROM package_versions pv WHERE pv.id = f.version_id AND pv.trashed_at IS NULL))
+       FOR UPDATE OF f
 )
 UPDATE vuln_finding f
    SET status = 'resolved', status_before_resolution = old.status, resolved_reason = $1::text, resolved_at = now(),
@@ -1771,8 +1787,10 @@ RETURNING f.id::text AS id, old.status::text AS old_status
 `
 
 type VulnResolveFindingsParams struct {
-	Reason string
-	Ids    []string
+	Reason    string
+	Ids       []string
+	Revisions []int64
+	VersionID int64
 }
 
 type VulnResolveFindingsRow struct {
@@ -1781,9 +1799,16 @@ type VulnResolveFindingsRow struct {
 }
 
 // quader resolves findings: the previous status is kept in status_before_resolution. Only a finding that is not resolved yet
-// changes, so a batch retried after a lost commit changes nothing the second time. The old status is returned for the events.
+// changes, so a batch retried after a lost commit changes nothing the second time. A finding is resolved only as the caller read it, at its
+// revision, and only where it points to the version the caller evaluated (0 for none) or to no stored one (R-VULN-011, Q-VULN-15540). The
+// old status is returned for the events.
 func (q *Queries) VulnResolveFindings(ctx context.Context, arg VulnResolveFindingsParams) ([]VulnResolveFindingsRow, error) {
-	rows, err := q.db.Query(ctx, vulnResolveFindings, arg.Reason, arg.Ids)
+	rows, err := q.db.Query(ctx, vulnResolveFindings,
+		arg.Reason,
+		arg.Ids,
+		arg.Revisions,
+		arg.VersionID,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -27107,10 +27107,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-293 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+294 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 293 questions</summary>
+<summary>Q-VULN: 294 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -27384,6 +27384,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-14900](spec/vulnerability-scanning.md#q-vuln-14900--a-status-badge-has-the-usual-shape-of-a-badge-in-darker-colours) | A status badge has the usual shape of a badge, in darker colours | Decided by the owner on 2027-01-01 after he saw the sheet ("Die dunkleren Töne, Form passt so") | (b) The usual shape, drawn by Quader | — |
 | [Q-VULN-15330](spec/vulnerability-scanning.md#q-vuln-15330--who-triaged-a-finding-and-what-they-wrote-is-told-to-an-internal-caller-only) | Who triaged a finding, and what they wrote, is told to an internal caller only | Decided by the development agent on 2027-01-02 (package SRF-TRIAGENAMES-1) | (b) To an internal caller at the main installation's own door only, as a release of the malware scan ([Q-MAL-179](spec/malware-scanning.md#q-mal-179--who-released-a-file-and-why-is-told-to-an-internal-caller-only)); the comment with the name | — |
 | [Q-VULN-15380](spec/vulnerability-scanning.md#q-vuln-15380--a-job-looks-once-more-at-the-findings-it-inserted-or-opened-again) | A job looks once more at the findings it inserted or opened again | Decided by the development agent on 2027-01-02 | (d). | — |
+| [Q-VULN-15540](spec/vulnerability-scanning.md#q-vuln-15540--a-job-evaluates-a-name-again-when-a-finding-it-would-resolve-was-written-meanwhile) | A job evaluates a name again when a finding it would resolve was written meanwhile | Decided by the development agent on 2027-01-02 | (c). | — |
 | [Q-VULN-16500](spec/vulnerability-scanning.md#q-vuln-16500--a-record-above-max_record_size-is-read-as-a-stream-and-applied-with-its-names-and-ranges) | A record above `max_record_size` is read as a stream and applied with its names and ranges | Decided by the development agent | (d), with these bounds: | — |
 | [Q-VULN-16510](spec/vulnerability-scanning.md#q-vuln-16510--the-reapers-verdict-on-a-sync-records-worker_lost-on-the-first-ecosystem-that-is-not-done) | The reaper's verdict on a sync records `worker_lost` on the first ecosystem that is not done | Decided by the development agent | (c), with these bounds: | — |
 | [Q-VULN-16590](spec/vulnerability-scanning.md#q-vuln-16590--an-images-manifest-is-asked-for-by-its-digest-on-files-too) | An image's manifest is asked for by its digest on /files/ too | Decided by the development agent on 2026-12-27 | (c) The file layer asks the format whether the path holds an image's manifest, and then the enforcer's one decision | [ADR-930](#adr-930--a-format-says-which-stored-paths-hold-an-images-manifest-and-the-format-contract-rises-to-37) |

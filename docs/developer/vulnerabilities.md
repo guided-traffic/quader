@@ -531,7 +531,11 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
   there is one: the stronger status (`strength`: blocked, confirmed, needs_triage, dismissed; a resolved finding counts as its status before), the history moved (`MergeInto`), the audit event
   `vulnerability.finding.status_changed` with `block` when the version's block changes. `EvaluateMiss` reads the findings by the group's identifier (`RekeyTargets`) and lets the strongest finding decide.
 - **Conditional writes.** `upsert` inserts with `RETURNING id` and reads the finding by identity when it exists; `run.transition` is the one place that changes a status for the evaluation: a conditional
-  `UPDATE … WHERE status = $read AND revision = $read`, three attempts with a re-read, then the change no longer applies. `VulnSetFindingStatus` keeps the triage comment unless the finding leaves `dismissed`.
+  `UPDATE … WHERE status = $read AND revision = $read`, three attempts with a re-read, then the change no longer applies. `run.resolve` resolves at the
+  revision the run read, and only a finding that links the version of the run or no stored one (`VulnResolveFindings`); for a finding it leaves, a job notes the name in `run.again` and `evaluateBatch` reads the versions and
+  findings of these names again and evaluates them, up to three times, while the commit hook and an image read the finding alone again
+  ([Q-VULN-15540](../spec/vulnerability-scanning.md#q-vuln-15540--a-job-evaluates-a-name-again-when-a-finding-it-would-resolve-was-written-meanwhile)). `run.mergeInto` deletes the merged finding at its revision. A new write of the
+  evaluation by a finding's id takes the revision its decision was made on. `VulnSetFindingStatus` keeps the triage comment unless the finding leaves `dismissed`.
 - **History.** A bare `modified` is `VulnTouchFindingModified` (no revision, no event); `redetectedEvent` takes back a `resolved` event of reason `version_removed` younger than `flapWindow` (one hour) and writes
   `redetected` once (Q-VULN-66).
 - **Cost of a commit.** `OnVersionCommitted` reads six statements (`RepositoryInputs`, `ItemVersion`, `FindingsOfRepoNames`, `DataComplete`, `AffectedForNames`, `ClaimHolders`), a seventh for an internal name (the prune of claimed matches, which

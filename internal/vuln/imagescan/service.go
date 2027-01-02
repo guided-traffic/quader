@@ -75,7 +75,7 @@ type Rows interface {
 	Discover(ctx context.Context, delay time.Duration, limit int) (int64, error)
 	// LayersCame makes the scans that failed for missing layers due again once the layers were stored (Q-VULN-3850).
 	LayersCame(ctx context.Context) (int64, error)
-	Orphans(ctx context.Context, limit int) ([]string, error)
+	Orphans(ctx context.Context, limit int) ([]store.ReadFinding, error)
 	DueCount(ctx context.Context, dbDigest string) (int64, error)
 	Due(ctx context.Context, dbDigest string, retry store.Retry, limit int) ([]store.ImageDue, error)
 	NextNew(ctx context.Context) (time.Duration, bool, error)
@@ -339,17 +339,17 @@ func (s *Service) discover(ctx context.Context) error {
 
 func (s *Service) resolveOrphans(ctx context.Context) error {
 	for {
-		ids, err := s.o.Images.Orphans(ctx, orphanBatch)
+		gone, err := s.o.Images.Orphans(ctx, orphanBatch)
 		if err != nil {
 			return err
 		}
-		if len(ids) == 0 {
+		if len(gone) == 0 {
 			return nil
 		}
-		if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error { return s.o.Evaluate.ResolveImageFindings(ctx, tx, ids) }); err != nil {
+		if err := s.o.DB.InTx(ctx, func(tx meta.Tx) error { return s.o.Evaluate.ResolveImageFindings(ctx, tx, gone) }); err != nil {
 			return err
 		}
-		if len(ids) < orphanBatch {
+		if len(gone) < orphanBatch {
 			return nil
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"time"
@@ -191,26 +192,37 @@ func (s *Service) evaluateBatch(ctx context.Context, tx meta.Tx, ev *store.Eval,
 			return 0, nil, err
 		}
 	}
-	versions, err := ev.StoredVersions(ctx, eco.Formats, names, repoID)
-	if err != nil {
-		return 0, nil, err
-	}
-	var existing []store.Finding
-	if repoID != 0 {
-		existing, err = ev.FindingsOfRepoNames(ctx, repoID, eco.Name, names)
-	} else {
-		existing, err = ev.FindingsForNames(ctx, eco.Name, names)
-	}
-	if err != nil {
-		return 0, nil, err
-	}
 	var opened []openedFinding
-	r := &run{s: s, tx: tx, ev: ev, eco: eco, repos: repos, trigger: trigger, canResolve: canResolve, rule: s.rule, opened: &opened}
-	if err := r.evaluateNames(ctx, names, versions, existing); err != nil {
-		return 0, nil, err
+	r := &run{
+		s: s, tx: tx, ev: ev, eco: eco, repos: repos, trigger: trigger, canResolve: canResolve, rule: s.rule, opened: &opened, again: map[string]bool{},
+	}
+	// The names whose findings changed beside the run are evaluated again, from what is stored by then (run.resolve).
+	evaluated := 0
+	for attempt := 0; len(names) > 0 && attempt < transitionAttempts; attempt++ {
+		versions, err := ev.StoredVersions(ctx, eco.Formats, names, repoID)
+		if err != nil {
+			return 0, nil, err
+		}
+		var existing []store.Finding
+		if repoID != 0 {
+			existing, err = ev.FindingsOfRepoNames(ctx, repoID, eco.Name, names)
+		} else {
+			existing, err = ev.FindingsForNames(ctx, eco.Name, names)
+		}
+		if err != nil {
+			return 0, nil, err
+		}
+		if err := r.evaluateNames(ctx, names, versions, existing); err != nil {
+			return 0, nil, err
+		}
+		if attempt == 0 {
+			evaluated = r.st.versions
+		}
+		names = slices.Sorted(maps.Keys(r.again))
+		clear(r.again)
 	}
 	r.finish(started)
-	return r.st.versions, opened, nil
+	return evaluated, opened, nil
 }
 
 // evaluatePending works off vuln_pending_evaluation in batches of advisories: every stored version of every name the queued

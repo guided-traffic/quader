@@ -354,12 +354,14 @@ func (e *Eval) TouchModified(ctx context.Context, id string, modifiedUs int64) e
 	return e.qs.VulnTouchFindingModified(ctx, q.VulnTouchFindingModifiedParams{ID: id, AdvisoryModifiedUs: modifiedUs})
 }
 
-// MergeInto moves the history of a finding to another one of the same version and deletes it.
-func (e *Eval) MergeInto(ctx context.Context, from, to string) error {
+// MergeInto moves the history of a finding to another one of the same version and deletes it while it has the revision the caller read. It
+// reports whether it did: a finding that was written meanwhile stays, and the caller reads it again.
+func (e *Eval) MergeInto(ctx context.Context, from string, revision int64, to string) (bool, error) {
 	if err := e.qs.VulnMoveFindingEvents(ctx, q.VulnMoveFindingEventsParams{FromID: from, ToID: to}); err != nil {
-		return err
+		return false, err
 	}
-	return e.qs.VulnDeleteFinding(ctx, from)
+	n, err := e.qs.VulnDeleteFinding(ctx, q.VulnDeleteFindingParams{ID: from, ExpectRevision: revision})
+	return n > 0, err
 }
 
 // RecentEvent is one of the last events of a finding with its age.
@@ -398,12 +400,23 @@ type Resolved struct {
 	Old vuln.Status
 }
 
-// Resolve resolves the findings that are not resolved yet with a reason; the findings it changed are returned.
-func (e *Eval) Resolve(ctx context.Context, ids []string, reason vuln.ResolvedReason) ([]Resolved, error) {
-	if len(ids) == 0 {
+// ReadFinding is a finding at the revision its reader decided on.
+type ReadFinding struct {
+	ID       string
+	Revision int64
+}
+
+// Resolve resolves with a reason the findings that are not resolved yet, still have the revision that was read, and point to the version the
+// caller evaluated (0 for none) or to no stored one; the findings it changed are returned.
+func (e *Eval) Resolve(ctx context.Context, read []ReadFinding, versionID int64, reason vuln.ResolvedReason) ([]Resolved, error) {
+	if len(read) == 0 {
 		return nil, nil
 	}
-	rows, err := e.qs.VulnResolveFindings(ctx, q.VulnResolveFindingsParams{Ids: ids, Reason: string(reason)})
+	ids, revisions := make([]string, len(read)), make([]int64, len(read))
+	for i, f := range read {
+		ids[i], revisions[i] = f.ID, f.Revision
+	}
+	rows, err := e.qs.VulnResolveFindings(ctx, q.VulnResolveFindingsParams{Ids: ids, Revisions: revisions, VersionID: versionID, Reason: string(reason)})
 	if err != nil {
 		return nil, fmt.Errorf("resolve findings: %w", err)
 	}

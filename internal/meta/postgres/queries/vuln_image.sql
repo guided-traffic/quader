@@ -211,7 +211,7 @@ UPDATE vuln_image_scan s
 
 -- name: VulnImageOrphanFindings :many
 -- The findings of images whose manifest is gone from the repository (the scan row went with it): they resolve with version_removed.
-SELECT f.id::text AS id
+SELECT f.id::text AS id, f.revision::bigint AS revision
   FROM vuln_finding f
  WHERE f.ecosystem = 'OCI' AND f.status IN ('needs_triage', 'confirmed', 'blocked', 'dismissed')
    AND NOT EXISTS (SELECT 1 FROM vuln_image_scan s

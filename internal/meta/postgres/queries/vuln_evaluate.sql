@@ -277,8 +277,9 @@ UPDATE vuln_finding SET advisory_id = sqlc.arg(advisory_id)::text, revision = re
 -- The history of a finding that merges into another one (two findings of one version whose advisories joined one alias group).
 UPDATE vuln_finding_event SET finding_id = sqlc.arg(to_id)::text::uuid WHERE finding_id = sqlc.arg(from_id)::text::uuid;
 
--- name: VulnDeleteFinding :exec
-DELETE FROM vuln_finding WHERE id = sqlc.arg(id)::text::uuid;
+-- name: VulnDeleteFinding :execrows
+-- The finding that merged into another one, only while it has the revision the merge read (Q-VULN-65).
+DELETE FROM vuln_finding WHERE id = sqlc.arg(id)::text::uuid AND revision = sqlc.arg(expect_revision)::bigint;
 
 -- name: VulnRecentFindingEvents :many
 -- The last events of a finding, newest first, with their age: the evaluation coalesces a resolution that did not last (Q-VULN-66).
@@ -293,9 +294,18 @@ DELETE FROM vuln_finding_event WHERE finding_id = sqlc.arg(finding_id)::text::uu
 
 -- name: VulnResolveFindings :many
 -- quader resolves findings: the previous status is kept in status_before_resolution. Only a finding that is not resolved yet
--- changes, so a batch retried after a lost commit changes nothing the second time. The old status is returned for the events.
+-- changes, so a batch retried after a lost commit changes nothing the second time. A finding is resolved only as the caller read it, at its
+-- revision, and only where it points to the version the caller evaluated (0 for none) or to no stored one (R-VULN-011, Q-VULN-15540). The
+-- old status is returned for the events.
 WITH old AS (
-    SELECT id, status FROM vuln_finding WHERE id = ANY(sqlc.arg(ids)::text[]::uuid[]) AND status <> 'resolved' FOR UPDATE
+    SELECT f.id, f.status
+      FROM vuln_finding f
+      JOIN (SELECT unnest(sqlc.arg(ids)::text[]::uuid[]) AS id, unnest(sqlc.arg(revisions)::bigint[]) AS revision) h
+        ON h.id = f.id AND h.revision = f.revision
+     WHERE f.status <> 'resolved'
+       AND (f.version_id = sqlc.arg(version_id)::bigint
+            OR NOT EXISTS (SELECT 1 FROM package_versions pv WHERE pv.id = f.version_id AND pv.trashed_at IS NULL))
+       FOR UPDATE OF f
 )
 UPDATE vuln_finding f
    SET status = 'resolved', status_before_resolution = old.status, resolved_reason = sqlc.arg(reason)::text, resolved_at = now(),

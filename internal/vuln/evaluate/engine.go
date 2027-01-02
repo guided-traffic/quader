@@ -334,6 +334,9 @@ type run struct {
 	// opened collects the findings a job's batch inserted or opened again, which the job looks at once more after its commit (lookAgain). It
 	// is nil, and nothing is noted, for the commit hook, whose transaction holds the package, and for an image, whose findings link no version.
 	opened *[]openedFinding
+	// again collects the names of a job's batch whose findings were not as the run read them when it resolved them: evaluateBatch evaluates
+	// them again. nil for the commit hook and for an image.
+	again map[string]bool
 }
 
 // wrote tells of a write of findings in a repository, once per run and repository (R-VULN-054).
@@ -547,7 +550,7 @@ func (r *run) apply(ctx context.Context, rv repoView, v store.StoredVersion, fou
 	if !r.canResolve {
 		return nil
 	}
-	byReason := map[vuln.ResolvedReason][]string{}
+	byReason := map[vuln.ResolvedReason][]store.ReadFinding{}
 	for _, f := range live {
 		if f.Status == vuln.StatusResolved || found[f.AdvisoryID] != nil || returned[f] {
 			continue
@@ -556,10 +559,10 @@ func (r *run) apply(ctx context.Context, rv repoView, v store.StoredVersion, fou
 		if withdrawn[f.AdvisoryID] {
 			reason = vuln.ResolvedWithdrawn
 		}
-		byReason[reason] = append(byReason[reason], f.ID)
+		byReason[reason] = append(byReason[reason], store.ReadFinding{ID: f.ID, Revision: f.Revision})
 	}
 	for _, reason := range []vuln.ResolvedReason{vuln.ResolvedWithdrawn, vuln.ResolvedNoLongerAffected} {
-		if err := r.resolve(ctx, byReason[reason], reason); err != nil {
+		if err := r.resolve(ctx, v, byReason[reason], reason); err != nil {
 			return err
 		}
 		if len(byReason[reason]) > 0 {
@@ -579,16 +582,42 @@ func findingOfAdvisory(list []*store.Finding, gone map[*store.Finding]bool, self
 	return nil
 }
 
-// resolve resolves findings and writes their history.
-func (r *run) resolve(ctx context.Context, ids []string, reason vuln.ResolvedReason) error {
-	if len(ids) == 0 {
-		return nil
+// resolve resolves findings of the version as the run read them and writes their history. A finding it leaves was written meanwhile, or
+// belongs to another stored row of the version. A job then judges the name again (run.again): the version, or what it is matched under, may
+// not be what the job read. The version of a commit and an image are what they were, so there the finding alone is read again.
+func (r *run) resolve(ctx context.Context, v store.StoredVersion, read []store.ReadFinding, reason vuln.ResolvedReason) error {
+	for range transitionAttempts {
+		done, err := r.ev.Resolve(ctx, read, v.VersionID, reason)
+		if err != nil {
+			return err
+		}
+		if err := r.s.resolvedEvents(ctx, r.ev, done, reason); err != nil || len(done) == len(read) {
+			return err
+		}
+		if r.again != nil {
+			r.again[v.Name] = true
+			return nil
+		}
+		if read, err = r.openOnes(ctx, read); err != nil {
+			return err
+		}
 	}
-	done, err := r.ev.Resolve(ctx, ids, reason)
-	if err != nil {
-		return err
+	return nil
+}
+
+// openOnes reads the findings again and returns those that are not resolved.
+func (r *run) openOnes(ctx context.Context, read []store.ReadFinding) ([]store.ReadFinding, error) {
+	var open []store.ReadFinding
+	for _, f := range read {
+		cur, exists, err := r.ev.FindingByID(ctx, f.ID)
+		if err != nil {
+			return nil, err
+		}
+		if exists && cur.Status != vuln.StatusResolved {
+			open = append(open, store.ReadFinding{ID: cur.ID, Revision: cur.Revision})
+		}
 	}
-	return r.s.resolvedEvents(ctx, r.ev, done, reason)
+	return open, nil
 }
 
 func (s *Service) resolvedEvents(ctx context.Context, ev *store.Eval, done []store.Resolved, reason vuln.ResolvedReason) error {
@@ -690,18 +719,35 @@ func effective(f *store.Finding) vuln.Status {
 	return vuln.StatusNeedsTriage
 }
 
+// mergeInto moves the history of f to g and deletes f as the run read it. A finding that was written meanwhile is read again, so what g takes
+// over is what f says; false when another evaluation has merged it already.
+func (r *run) mergeInto(ctx context.Context, f, g *store.Finding) (bool, error) {
+	for range transitionAttempts {
+		merged, err := r.ev.MergeInto(ctx, f.ID, f.Revision, g.ID)
+		if err != nil || merged {
+			return merged, err
+		}
+		cur, exists, err := r.ev.FindingByID(ctx, f.ID)
+		if err != nil || !exists {
+			return false, err
+		}
+		*f = cur
+	}
+	return false, fmt.Errorf("vuln evaluate: the finding %s changed at each of %d attempts to merge it", f.ID, transitionAttempts)
+}
+
 // merge folds the finding f, whose advisory joined the alias group of g's advisory, into g (Q-VULN-65). Both say that the same
 // advisory affects the version; the survivor g takes the stronger status (blocked, confirmed, needs_triage, dismissed), f's
 // history moves to it and f is deleted, so the version never has a finding that resolves as no longer affected while it is, and
 // never loses a block by the order the rows were read in. A change of the version's block is an audit event.
 func (r *run) merge(ctx context.Context, rv repoView, v store.StoredVersion, m *matched, f, g *store.Finding) error {
+	if merged, err := r.mergeInto(ctx, f, g); err != nil || !merged {
+		return err
+	}
 	pol := vuln.PolicyFor(rv.Settings, rv.Ecosystem, r.s.o.Enabled, r.s.o.Enforcement)
 	_, fBlocked := pol.BlockReasonOf(f.Kind, f.Status)
 	_, gBlocked := pol.BlockReasonOf(g.Kind, g.Status)
 	fromAdvisory, fromStatus := f.AdvisoryID, f.Status
-	if err := r.ev.MergeInto(ctx, f.ID, g.ID); err != nil {
-		return err
-	}
 	r.wrote(rv.ID)
 	if err := r.ev.AddEvent(ctx, g.ID, vuln.ChangeAdvisoryChanged, g.Status, g.Status, "", map[string]any{
 		"canonicalId": map[string]string{"from": fromAdvisory, "to": g.AdvisoryID}, "mergedFinding": f.ID, "mergedStatus": string(fromStatus),

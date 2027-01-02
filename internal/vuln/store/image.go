@@ -217,10 +217,14 @@ func (s *Images) Rearm(ctx context.Context, repoID int64) (n int64, err error) {
 }
 
 // Orphans returns open and dismissed findings of images whose manifest is gone.
-func (s *Images) Orphans(ctx context.Context, limit int) ([]string, error) {
-	var out []string
-	err := s.tx(ctx, func(qs *q.Queries) (err error) {
-		out, err = qs.VulnImageOrphanFindings(ctx, rows32(limit))
+func (s *Images) Orphans(ctx context.Context, limit int) ([]ReadFinding, error) {
+	var out []ReadFinding
+	err := s.tx(ctx, func(qs *q.Queries) error {
+		rows, err := qs.VulnImageOrphanFindings(ctx, rows32(limit))
+		out = make([]ReadFinding, len(rows))
+		for i, r := range rows {
+			out[i] = ReadFinding(r)
+		}
 		return err
 	})
 	return out, err

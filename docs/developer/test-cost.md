@@ -16676,3 +16676,17 @@ four new findings of four packages in two repositories. It is no load measuremen
 | For comparison, a transaction for each package (another run, its batch 34.2 ms) | 4 | 8 | 8.7 ms |
 
 With 25 formats the same: one statement moves the link for every format, and one look follows the batch whatever the format.
+
+## 1137. What the cases of a finding written beside the job that resolves it add (SRF-RESOLVESTALE-1, 2027-01-02)
+
+Measured on the second development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Integration, `vulnfindings` | `TestR_VULN_011_AJobResolvesOnlyWhatItJudged`, eight cases on one stack | 1.6 s, 1 s of it past the stack | five apk packages of about 575 bytes, one npm tarball, about a dozen version rows, eight advisories | the `integration` leg 2 s |
+| Integration, `vulnfindings` | `TestR_VULN_012_AMergeTakesTheStatusTheFindingHas` | 0.7 s | one version row, two advisories | the `integration` leg 1 s |
+
+A rescan of one package with one finding that it resolves runs 14 statements, as many as a resolve by id alone
+([Q-VULN-15540](../spec/vulnerability-scanning.md#q-vuln-15540--a-job-evaluates-a-name-again-when-a-finding-it-would-resolve-was-written-meanwhile)).
+
+With 25 formats the same: the resolve is one for every format, and the apk cases stand for the formats matched by their files' packages.

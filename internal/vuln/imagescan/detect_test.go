@@ -382,7 +382,7 @@ func (f *fakeRows) NextNew(context.Context) (time.Duration, bool, error) {
 }
 
 func (f *fakeRows) Discover(context.Context, time.Duration, int) (int64, error) { return 0, nil }
-func (f *fakeRows) Orphans(context.Context, int) ([]string, error)              { return nil, nil }
+func (f *fakeRows) Orphans(context.Context, int) ([]store.ReadFinding, error)   { return nil, nil }
 func (f *fakeRows) DueCount(context.Context, string) (int64, error)             { return int64(len(f.due)), nil }
 func (f *fakeRows) PruneSBOMs(context.Context) (int64, error)                   { return 0, nil }
 func (f *fakeRows) Rearm(context.Context, int64) (int64, error)                 { return 0, nil }
