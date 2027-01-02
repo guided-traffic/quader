@@ -97,7 +97,7 @@ func serveRemoteList(ctx context.Context, rq *formats.Request, w http.ResponseWr
 	}
 	return list{
 		variant: l.path + part + "@" + strings.Join(l.docs, "+") + "#" + formats.DocumentFingerprint(rq), rev: rev.Revision,
-		media: l.media, changed: changed,
+		media: l.media, changed: changed, cut: l.stored,
 		render: func(ctx context.Context, filter nameFilter) ([]byte, error) { return l.render(ctx, st, filter) },
 	}.serve(ctx, rq, w, view)
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -213,6 +214,15 @@ func (r partsResolver) Metadata(ctx context.Context, rq *formats.Request, p form
 	return out, nil
 }
 
+// Plan is the plan the parts come from: a remote member whose part is restricted is one the caller may not fill.
+func (r partsResolver) Plan(_ context.Context, _ *formats.Request, p formats.Path, _ formats.PathInfo) (*formats.VirtualPlan, error) {
+	out := &formats.VirtualPlan{Admitted: true}
+	for _, d := range r.parts[p.Path] {
+		out.Members = append(out.Members, formats.PlannedMember{Member: d.Member, Tier: d.Tier, Position: d.Position, MayFill: d.Tier == formats.TierRemote && !d.Restricted})
+	}
+	return out, nil
+}
+
 // TestR_PUB_018_TheListingIsServedOnTheVirtualsAddress: the listing a client reads of a merge (R-PUB-018): every archive on the virtual's
 // address, latest over the union without the retracted versions, the discontinuation of the first member that holds the package, an ETag
 // that answers 304, a version's document cut from it, and the advisories of the virtual's name in the same listing (R-PUB-020), none for an
@@ -290,6 +300,48 @@ func TestR_PUB_018_TheListingIsServedOnTheVirtualsAddress(t *testing.T) {
 	partial.parts[path] = nil
 	if r := get(partial, path); r.Code != http.StatusBadGateway || r.Header().Get("Cache-Status") != "quader; detail=partial" {
 		t.Errorf("a partial merge that lists nothing: %d %v %s, want 502", r.Code, r.Header(), r.Body)
+	}
+}
+
+// TestR_PUB_007_ASharedCacheKeepsTheListingOfEveryCallerWithoutACredential: a package's listing, a version's document and the advisories of a
+// repository that is readable without a credential say public to the caller who sent none; to a caller with a credential, where the part of a
+// remote member is cut to what it stores, and where a member is missing they say no-cache. Unit, parts of a few kilobytes, milliseconds.
+func TestR_PUB_007_ASharedCacheKeepsTheListingOfEveryCallerWithoutACredential(t *testing.T) {
+	path := listingPath(kitPackage)
+	local := formats.MemberDocument{Member: vLocal, Tier: formats.TierLocal, Position: 0, Doc: vpart(rows.Package{}, "1.0.0")}
+	whole := formats.MemberDocument{Member: vRemote, Tier: formats.TierRemote, Position: 1, Doc: kitListing("1.5.0", "2.0.0")}
+	cut := whole
+	cut.Restricted, cut.CachedVersions = true, map[string]bool{"1.5.0": true}
+	data := kitAdvisories()
+	data.records[kitPackage] = []advisory.Advisory{record("GHSA-kit0-kit0-0009", kitPackage, at(12), advisory.Affected{Ranges: before("1.5.0")})}
+	anonymous := authz.Subject{Anonymous: true}
+	for _, c := range []struct {
+		name    string
+		sub     authz.Subject
+		remote  formats.MemberDocument
+		partial bool
+		want    string
+	}{
+		{"no credential", anonymous, whole, false, docPublic},
+		{"a credential", authz.Subject{}, whole, false, docPrivate},
+		{"a part cut to what the member stores", anonymous, cut, false, docPrivate},
+		{"a member missing", anonymous, whole, true, docPrivate},
+	} {
+		o := hostOptions()
+		o.Class, o.Subject, o.Vulnerabilities = formats.Virtual, c.sub, data
+		o.Resolver = partsResolver{parts: map[string][]formats.MemberDocument{path: {local, c.remote}}, partial: c.partial}
+		o.Members = []repository.Repository{vrepo(vLocal), vrepo(vRemote)}
+		for i := range o.Members {
+			o.Members[i].Visibility.Artifacts = repository.LevelPublic
+		}
+		h := formattest.NewHost(formatAt(testHour), o)
+		h.Repo().Visibility.Artifacts = repository.LevelPublic
+		for _, p := range []string{path, path + "/versions/1.5.0", path + "/advisories"} {
+			r, err := send(h, http.MethodGet, p, nil)
+			if err != nil || r.Code != http.StatusOK || r.Header().Get("Cache-Control") != c.want {
+				t.Errorf("%s, %s: %v %d, Cache-Control %q, want %q", c.name, p, err, r.Code, r.Header().Get("Cache-Control"), c.want)
+			}
+		}
 	}
 }
 

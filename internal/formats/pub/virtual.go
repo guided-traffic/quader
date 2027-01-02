@@ -315,6 +315,13 @@ func (f *Format) virtualListingOf(ctx context.Context, rq *formats.Request, w ht
 		return Listing{}, err
 	}
 	l := Listing{Name: name, Partial: m.Partial}
+	if rq.Subject.Anonymous {
+		plan, err := rq.Host.Resolver().Plan(ctx, rq, p, f.Classify(p))
+		if err != nil {
+			return Listing{}, err
+		}
+		l.Restricted = slices.ContainsFunc(plan.Members, func(m formats.PlannedMember) bool { return m.Tier == formats.TierRemote && !m.MayFill })
+	}
 	reads := make(map[string]map[string]bool, len(x.Holders))
 	copies := true // no member yet but those with copies alone
 	for _, h := range x.Holders {

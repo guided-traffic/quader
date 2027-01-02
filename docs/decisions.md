@@ -23798,10 +23798,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-PUB
 
-73 questions on [spec/formats/pub.md](spec/formats/pub.md).
+74 questions on [spec/formats/pub.md](spec/formats/pub.md).
 
 <details>
-<summary>Q-PUB: 73 questions</summary>
+<summary>Q-PUB: 74 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -23878,6 +23878,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-PUB-29520](spec/formats/pub.md#q-pub-29520--the-time-of-the-advisories-moves-when-a-record-stops-naming-the-package) | The time of the advisories moves when a record stops naming the package | Decided by the development agent on 2026-12-31 (package SRF-PUBNAMEGONE-1) | (a) The time a name was left, one row per name, by Quader's clock | — |
 | [Q-PUB-29530](spec/formats/pub.md#q-pub-29530--a-key-of-a-flow-collection-whose-colon-two-readings-place-apart-is-refused) | A key of a flow collection whose colon two readings place apart is refused | Decided by the development agent on 2026-12-31 (package SRF-PUBYAMLFLOW-1) | (a) Refused with its line, by what stands in the source beside the key | — |
 | [Q-PUB-43620](spec/formats/pub.md#q-pub-43620--the-time-of-the-advisories-is-the-start-of-the-current-hour) | The time of the advisories is the start of the current hour | Decided by the development agent on 2027-01-01 (package SRF-PUBADVISORYRANGE-1) | (a) The start of the current hour, UTC, whenever the answer holds an advisory | [ADR-958](#adr-958--the-format-contract-no-longer-reads-when-an-advisory-of-a-package-was-withdrawn) |
+| [Q-PUB-59100](spec/formats/pub.md#q-pub-59100--a-shared-cache-keeps-the-list-every-caller-without-a-credential-gets) | A shared cache keeps the list every caller without a credential gets | Decided by the development agent on 2027-01-02 (package SRF-LISTCACHEHEADER-1) | (a). | — |
 
 </details>
 

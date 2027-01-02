@@ -410,8 +410,10 @@ PUB-4: the `ETag` is the SHA-256 of the bytes served (Q-PUB-40).*
   A package without a version the caller may read answers `404`.
 - `Content-Type: application/vnd.pub.v2+json`; a strong `ETag`, the SHA-256 of the bytes served, which changes with the package's
   revision, the advisory state, the caller's view and the address the listing names (Q-PUB-40), `If-None-Match` answered `304` [V-run:
-  the client sends it]; `Vary: Accept`; `Cache-Control: no-cache` for a repository that needs a credential, `public, max-age=60` for a
-  public one.
+  the client sends it]; `Vary: Accept`.
+- A listing, a version's document and the advisories say `public, max-age=60` when the repository is readable without a credential, the
+  caller sent none, no member is missing from the listing and no member's part is cut to what it stores; every other answer says
+  `no-cache` ([Q-PUB-59100](#q-pub-59100--a-shared-cache-keeps-the-list-every-caller-without-a-credential-gets)).
 - **Nothing to recalculate** (PKG-PUB-016): the listing is the rows, so R-REPO-016's operation answers `405` for the format.
 - **The storage layout** (PKG-PUB-013): each archive is stored at its route path `packages/<name>/versions/<version>.tar.gz`; the format's
   rows keep the pubspec as JSON, the SHA-256, the retraction and the package's discontinuation.
@@ -420,6 +422,8 @@ Acceptance criteria:
 
 - Integration (`publocal`): the listing byte for byte after two publishes, a retraction and a discontinuation; `304` on the second read;
   a version the caller may not read is left out; an unknown package `404` with the JSON body.
+- Unit (`pub`, `TestR_PUB_007_ASharedCacheKeepsTheListingOfEveryCallerWithoutACredential`): the `Cache-Control` of the three documents to
+  a caller without and with a credential, with a member's part cut to what it stores, and with a member missing.
 
 ### R-PUB-008 · The archive and the deprecated per-version endpoints
 Priority: **P2** · Covers: PKG-PUB-005, PKG-PUB-009
@@ -2444,6 +2448,29 @@ upstream's versions, the members of a virtual, the rights and the rules.
 Quader drops the upstream's time and states its own, so that delays do not add up; it stores such a listing anew once an hour. Two replicas
 whose clocks differ state two hours around the turn of one, which costs a client one question. **Applied in the spec:** R-PUB-020,
 [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-004, R-VULN-006, R-VULN-026.
+
+### Q-PUB-59100 · A shared cache keeps the list every caller without a credential gets
+
+Status: **Decided by the development agent** on 2027-01-02 (package SRF-LISTCACHEHEADER-1) — selected from the options below; it stands
+until the owner objects. Built: `keptPublic` of [handlers_local.go](../../../internal/formats/pub/handlers_local.go) and `cacheControl` of
+[index.go](../../../internal/formats/cran/index.go); tests
+`TestR_PUB_007_ASharedCacheKeepsTheListingOfEveryCallerWithoutACredential` and
+`TestR_CRAN_008_ASharedCacheKeepsTheListOfEveryCallerWithoutACredential`.
+
+Context: the lists of pub and CRAN are kept by address in a cache in front of Quader when they say `public`. A caller who may not fill a
+remote is listed what the remote stores, a caller who may is listed all its upstream has ([authorization.md](../authorization.md)
+R-AUTHZ-008), and a merge goes on without a member that cannot be asked (R-REPO-020).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) `public` for the whole list, to a caller who sent no credential; `no-cache` for every other (chosen)** | One address has one list in the cache; the clients of a public repository ask without a credential | A client with a credential asks Quader each time, which its `ETag` makes a `304` |
+| (b) `Vary: Authorization` | Each credential keeps its list | It tells neither a session nor a merge without a member apart; a cache holds a list per token |
+| (c) `no-cache` for every list | One rule | A cache in front of a public repository asks Quader for every read |
+
+**Choice:** (a). A shared cache in front of a public repository still gets the anonymous list and keeps it for a minute. Where the
+repository's `cacheFillAction` is `deploy`, and through a Bastion, a caller without a credential fills no remote: the lists of a virtual
+repository with a remote member and those of a CRAN remote say `no-cache` there. pub asks the plan of the merge (`Resolver.Plan`) for a caller without a credential alone. **Applied in
+the spec:** R-PUB-007, [cran.md](cran.md) R-CRAN-005, R-CRAN-008.
 
 ## What this does not cover
 

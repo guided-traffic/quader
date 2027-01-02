@@ -78,10 +78,11 @@ func classOf(rq *formats.Request) formats.Class {
 	return rq.Repo.Class
 }
 
-// keptPublic reports whether a shared cache may keep a document made of the listing: a repository everyone reads, and a listing no member
-// is missing from, which the next request may complete (R-REPO-019 step 7).
+// keptPublic reports whether a shared cache may keep a document made of the listing (R-PUB-007): the one every caller without a credential
+// gets of a repository readable without one, no member missing from it, which the next request may complete (R-REPO-019 step 7), and no
+// member's part cut to what it stores.
 func keptPublic(ctx context.Context, rq *formats.Request, l Listing) bool {
-	return !l.Partial && rq.Host.ReadableAnonymously(ctx, rq)
+	return !l.Partial && !l.Restricted && rq.Subject.Anonymous && rq.Host.ReadableAnonymously(ctx, rq)
 }
 
 // localListingOf is the listing of a local repository's package for the caller of rq (R-PUB-007): the package's read decided, the live

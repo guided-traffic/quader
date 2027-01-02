@@ -48,6 +48,9 @@ type Listing struct {
 	// Partial says that a member of a virtual repository could not be asked (R-REPO-019 step 7): the listing is not kept by a shared
 	// cache.
 	Partial bool
+	// Restricted says that a remote member's part is cut to what it stores, since the caller may not fill it (R-AUTHZ-008): the listing is
+	// not kept by a shared cache either. It is asked for a caller without a credential alone, whose listing such a cache may keep.
+	Restricted bool
 }
 
 // renderListing renders a listing in the members' order of the repository specification v2 (R-PUB-007): name, isDiscontinued and
@@ -143,8 +146,8 @@ func jsonString(s string) []byte {
 	return bytes.TrimSuffix(b.Bytes(), []byte("\n"))
 }
 
-// Cache-Control of a listing and a version's document (R-PUB-007): a repository that needs a credential revalidates every time, which
-// the ETag makes a 304; a public one may be kept for a minute.
+// Cache-Control of a listing and a version's document (R-PUB-007): a shared cache may keep for a minute the one every caller without a
+// credential gets (keptPublic); every other is revalidated each time, which the ETag makes a 304.
 const (
 	docPrivate = "no-cache"
 	docPublic  = "public, max-age=60"

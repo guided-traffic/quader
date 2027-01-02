@@ -235,6 +235,11 @@ func (vm *vmerge) partial() bool {
 	return slices.ContainsFunc(vm.ms, func(m *vmember) bool { return m.failure != nil })
 }
 
+// whole reports a merge no member is missing from and none of whose parts is cut to what its remote stores.
+func (vm *vmerge) whole() bool {
+	return !vm.partial() && !slices.ContainsFunc(vm.ms, (*vmember).restricted)
+}
+
 // changed is the newest time of the members' states: a kept list's Last-Modified.
 func (vm *vmerge) changed() time.Time {
 	var t time.Time
@@ -542,7 +547,7 @@ func (f *Format) handleVirtualList(ctx context.Context, rq *formats.Request, w h
 	if vm.partial() {
 		w.Header().Set("Cache-Status", statusPartial)
 	}
-	return answerList(w, rq, media, cacheControl(ctx, rq), body, etag, changed)
+	return answerList(w, rq, media, cacheControl(ctx, rq, vm.whole()), body, etag, changed)
 }
 
 // kept is the list under key (Q-CRAN-84): the kept one while its claim decisions are this request's answers still, else rendered and kept,

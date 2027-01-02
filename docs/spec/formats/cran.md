@@ -318,8 +318,8 @@ Each contrib directory's index is rendered from one parsed form into three files
 - **Rendered from parsed fields**: no byte of a DESCRIPTION or an upstream index reaches an index but through the leaf's renderer, which
   writes a value's lines as continuation lines and refuses a field name or a value it would not read back (Q-CRAN-38).
 - **The headers**: an `ETag` of the index's revision (R-CRAN-008) or of the stored document and the caller's view (R-CRAN-016), `304` to
-  `If-None-Match` (pak sends it [V-doc]); `Last-Modified` of the revision, none on a list made for one request (R-CRAN-008); `Cache-Control: no-cache` for a repository that needs a
-  credential, `public, max-age=60` for a public one.
+  `If-None-Match` (pak sends it [V-doc]); `Last-Modified` of the revision, none on a list made for one request (R-CRAN-008); `Cache-Control`
+  as R-CRAN-008 says.
 
 Acceptance criteria:
 
@@ -419,6 +419,9 @@ flowchart LR
   A caller who reads no package hears what the read of the path says: the challenge, or `404`.
   `Classify` marks the indexes and `Meta/archive.rds` `NameFiltered`, so the resolution explanation and a virtual repository's plan decide
   a caller's read of them anywhere in the repository (Q-AUTHZ-456).
+- **The shared cache**: a list says `public, max-age=60` when the repository is readable without a credential, the caller sent none, the
+  merge is whole and the list is not cut to what a remote stores; every other answer says `no-cache`
+  ([Q-PUB-59100](pub.md#q-pub-59100--a-shared-cache-keeps-the-list-every-caller-without-a-credential-gets)). It holds for every class.
 - **Nothing to recalculate** (PKG-CRAN-008): R-REPO-016 answers `405` for the format.
 - **The storage layout**: each file is stored once at its upload path (`src/contrib/<file>`, `<binary dir>/<file>`); `Archive/` is an
   address of the same item, never a copy (R-CRAN-009).
@@ -428,6 +431,9 @@ Acceptance criteria:
 - Integration (`cranlocal`): the three forms byte for byte after two uploads of a name and a binary; `304` on a second read; a name the
   caller may not read left out; an empty `bin/windows/contrib/4.6` answered with an empty index; an upload then a read on another
   replica's handler without a wait.
+- Unit (`cran`, `TestR_CRAN_008_ASharedCacheKeepsTheListOfEveryCallerWithoutACredential`): the `Cache-Control` of an index in its three
+  forms and of `Meta/archive.rds`, and of their `304`, of a remote and of a virtual, to a caller without and with a credential, to one who
+  may not fill, and with a member missing.
 
 ### R-CRAN-009 · Archived versions: `Archive/` and `Meta/archive.rds`
 Priority: **P2** · Covers: PKG-CRAN-009

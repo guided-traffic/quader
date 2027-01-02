@@ -16734,3 +16734,14 @@ With 25 formats the same: the view reads the filter before any format is asked.
 | Integration, `test/integration/ociremote` | a subtest of `TestR_CUR_015_WhatOnlyAWaitingTagHoldsIsTheDecidersAlone` reads the images of the stored image with and without a cursor | below 1 s | nothing more | below 1 s, the `ociremote` area only |
 
 With 25 formats the same: the package view decides the name before any format is asked.
+
+## 1142. What the lists a shared cache keeps add to pub and CRAN (SRF-LISTCACHEHEADER-1, 2027-01-02)
+
+Measured on the development machine (`darwin/arm64`) beside other runs [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/pub` | `TestR_PUB_007_ASharedCacheKeepsTheListingOfEveryCallerWithoutACredential`: four callers, three documents | below 10 ms | parts of a few hundred bytes | none measurable |
+| Unit, `internal/formats/cran` | `TestR_CRAN_008_ASharedCacheKeepsTheListOfEveryCallerWithoutACredential`: seven callers, four lists, each read twice | 30 ms | lists of a few hundred bytes | none measurable |
+
+With 25 formats the same: no other format's list says `public`.

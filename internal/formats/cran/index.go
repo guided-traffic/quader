@@ -14,8 +14,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/cran/rows"
 )
 
-// The answers of the indexes and of Meta/archive.rds (R-CRAN-005, R-CRAN-009): a repository that needs a credential revalidates every
-// time, which the ETag makes a 304; a public one may be kept for a minute.
+// The answers of the indexes and of Meta/archive.rds (R-CRAN-005, R-CRAN-009): a shared cache may keep for a minute the list every caller
+// without a credential gets (cacheControl); every other is revalidated each time, which the ETag makes a 304.
 const (
 	listPrivate = "no-cache"
 	listPublic  = "public, max-age=60"
@@ -93,6 +93,8 @@ type list struct {
 	rev     int64
 	media   string
 	changed time.Time
+	// cut says that the list names what a remote stores alone, since the caller may not fill it (storedOnly).
+	cut bool
 	// render reads what the repository stores, for the names the filter lets pass (nil: every name). It runs for every caller of the key,
 	// so what a request may be refused, a fetch above all, stands before it (Q-CONDA-44240).
 	render func(ctx context.Context, filter nameFilter) ([]byte, error)
@@ -106,7 +108,7 @@ type list struct {
 // The callers who read every name share one rendition, and so do those of one read set (Q-CRAN-21610). Its ETag is a hash of the key, so a
 // 304 renders nothing.
 func (l list) serve(ctx context.Context, rq *formats.Request, w http.ResponseWriter, view *callerView) error {
-	cache := cacheControl(ctx, rq)
+	cache := cacheControl(ctx, rq, !l.cut)
 	key, kept := view.key(formats.RenditionKey{
 		Repo: rq.RepoRef(), Variant: l.variant, Encoding: "identity", Endpoint: rq.Endpoint.Name, Exposure: rq.Endpoint.ExposureFingerprint,
 		Settings: strconv.FormatInt(rq.Repo.Serving, 10), RenderVersion: RenderVersion, RevSeq: formats.RevSeq(l.rev),
@@ -130,9 +132,10 @@ func (l list) serve(ctx context.Context, rq *formats.Request, w http.ResponseWri
 	return writeList(w, rq.Method, l.media, cache, body, etag, l.changed)
 }
 
-// cacheControl is the Cache-Control of the lists of the request's repository.
-func cacheControl(ctx context.Context, rq *formats.Request) string {
-	if rq.Host.ReadableAnonymously(ctx, rq) {
+// cacheControl is the Cache-Control of a list (R-CRAN-008): public for the one every caller without a credential gets of a repository
+// readable without one. A list is whole when no member is missing from it and no part of it is cut to what a remote stores.
+func cacheControl(ctx context.Context, rq *formats.Request, whole bool) string {
+	if whole && rq.Subject.Anonymous && rq.Host.ReadableAnonymously(ctx, rq) {
 		return listPublic
 	}
 	return listPrivate

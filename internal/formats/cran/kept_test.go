@@ -277,20 +277,29 @@ type callerSet struct{ r formattest.Reader }
 func (c callerSet) Fingerprint() string    { return c.r.Set }
 func (c callerSet) Reads(name string) bool { return c.r.Reads(name) }
 
+// threeMembersOf are the members of threeMembers, their artifacts at the level.
+func threeMembersOf(artifacts string) []repository.Repository {
+	var out []repository.Repository
+	for _, m := range []struct {
+		id, key string
+		class   formats.Class
+	}{{"8", "b", formats.Local}, {"7", "a", formats.Local}, {"9", "far", formats.Remote}} {
+		r := repository.Repository{
+			ID: m.id, Name: qname.Repo{Project: "it", Key: m.key}, Class: m.class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
+		}
+		r.Visibility.Artifacts = artifacts
+		out = append(out, r)
+	}
+	return out
+}
+
 // threeMembers is a virtual repository of the local members b, with acmeboot and acmehello, and a, with acmehello and acmetool, and of a remote
 // that lists acmefar; every name archives a version.
 func threeMembers(t *testing.T, who *memberCaller, away map[string]string) (*formattest.Host, *keptUpstream) {
 	t.Helper()
 	o, up := hostOptions(), upstreamOf("acmefar")
 	o.Class, o.RepoID, o.Remote, o.Resolver = formats.Virtual, 30, up, callerPlan{who: who, away: away}
-	for _, m := range []struct {
-		id, key string
-		class   formats.Class
-	}{{"8", "b", formats.Local}, {"7", "a", formats.Local}, {"9", "far", formats.Remote}} {
-		o.Members = append(o.Members, repository.Repository{
-			ID: m.id, Name: qname.Repo{Project: "it", Key: m.key}, Class: m.class, Format: string(ID), Lifecycle: repository.Active, Version: 1,
-		})
-	}
+	o.Members = threeMembersOf("")
 	h, item := formattest.NewHost(New(), o), int64(1<<41) // of no other file of the host
 	for _, s := range []struct {
 		repo int64
