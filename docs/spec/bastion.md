@@ -2535,8 +2535,9 @@ it, the replicas share:
   flood ([H-2453](../security/bastion.md#h-2453--the-bastions-valkey-grows-with-the-addresses-of-a-flood)).
 - **The keys as formed** ([Q-BAS-91](#q-bas-91--the-bastions-keys-are-formed-by-the-cluster-package-without-a-keyspace-and-reuse-the-fetch-lock)):
   `quader-bastion:<valkey.key_prefix>:<mechanism>:v1:<parts>`: `block:v1:<address>`, `block:level:v1:<address>`,
-  `timeout:v1:<address>`, `count:v1:blocked`, `count:v1:limited`, `ans:v1:<kind>:<sha256>`, `lock:fetch:v1:<sha256>`, `sweep:v1`, `catalogue:v1`, and the counters `rl:v1:…` of R-ARCH-034.
-  The table above names the families; the version segment, the encoding of an address and the reuse of the fetch lock are decided
+  `timeout:v1:<address>`, `count:v1:blocked`, `count:v1:limited`, `ans:v1:<kind>:<sha256>`, `lock:fetch:v1:<sha256>`, `sweep:v1`, `catalogue:v1`, the counters `throughput:v1:<name>:<index>` (R-BAS-097) and
+  `budget:v1:<name>:<index>` (R-BAS-096), whose index counts windows from the Unix epoch, and the counters `rl:v1:…` of R-ARCH-034.
+  The table above names the other families; the version segment, the encoding of an address and the reuse of the fetch lock are decided
   in Q-BAS-91.
 - **Signed answers** ([Q-BAS-93](#q-bas-93--the-store-signs-and-verifies-the-answer-records)): the store signs a record on `Put` and verifies it on `Get`; a
   record that fails is not returned, is deleted (only if it still holds the failed value) and counts as `bad_signature`.

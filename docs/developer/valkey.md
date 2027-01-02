@@ -106,7 +106,7 @@ Every key is `<key_prefix><keyspace>:<mechanism>:v<version>[:<part>...]`; channe
 4. Add the row to the usage table of R-ARCH-030 and a test with the R- ID in the subtest name.
 5. A changed encoding gets a new version number, never an edited one.
 
-(R-ARCH-030 names `internal/cluster/keys.go` for the registry; the family registry is in `valkey_keys.go` because that package is shared with other work. The families of each milestone sit between `// >>> M<n> <area>` and `// <<< M<n> <area>` markers there: `lock:fetch`, `fill` and `neg` in `M2 proxy`.)
+(The registry and most families are in `valkey_keys.go`, between `// >>> M<n> <area>` and `// <<< M<n> <area>` markers: `lock:fetch`, `fill`, `neg` and `pace` in `M2 proxy`. `lim` is registered in `valkey_limits.go`, `probe` in `valkey.go`, the channels `inv` and `sig` in `valkey_bus.go`.)
 
 ## Rate-limit counters
 

@@ -6892,11 +6892,11 @@ Normative rules:
   - A rate-limit counter cannot block a bucket for longer than its window, because each window has
     its own key.
 - **Small values.** No value or payload exceeds 1 KiB.
-- **One gateway.** Only `internal/cluster/kv` talks to Valkey. Key families and channel families are registered in
-  `internal/cluster/kv/valkey_keys.go`, and a key is formed only by `(*Valkey).Key(family, parts...)`.
-  A part matches `^[A-Za-z0-9_-]{1,128}$`, so a dotted name such as `auth.credential_failures` is
-  written with underscores. Other packages use `FlightLock`, the negative-cache store, the limiter
-  and `Notify`.
+- **One gateway.** Only `internal/cluster/kv` talks to Valkey. Key families and channel families are registered at package
+  level there, by `registerKeyFamily` and `registerChannelFamily`, most of them in `valkey_keys.go`, and a key is formed only by the
+  unexported `formKey` and `formKeyTTL` of `*Valkey`. A part matches `^[A-Za-z0-9_-]{1,128}$`, so a limiter's dotted name such as
+  `auth.credential_failures` is written with hyphens: `auth-credential_failures`. Other packages see no key: they use the typed
+  API of a mechanism (`FlightLock`, `NegativeStore`, `Limiter`, `LimitCounters`, `Pace`, `TokenSeen`) and `Notify`.
 - **No persistence assumed.** Quader treats every Valkey restart as a loss of all its data. AOF and
   RDB persistence are the operator's choice. Quader works under every `maxmemory-policy`: an
   eviction counts as an expiry. A Valkey that refuses a write (`noeviction` at its memory limit, a
