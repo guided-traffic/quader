@@ -3254,7 +3254,7 @@ upstream's key (R-RPM-025), with which a client of a preset checks `repo_gpgchec
 | Option | For | Against |
 |---|---|---|
 | (a) Cut a remote's metadata and sign the cut with the repository's key | A remote narrowed like a local | The remote's setup names the upstream's key, which no longer verifies; a client would trust Quader's key for metadata it did not build |
-| (b) A remote exposed whole: a rule on it narrows nothing and is refused with `422` `dimension_not_supported` and the reason (chosen) | The upstream's signature stays what a client checks; a subset is a virtual over the remote, whose metadata Quader signs | A remote alone cannot be narrowed |
+| (b) A remote exposed whole: a rule on it narrows nothing and is refused with `422` `validation_failed`, the reason `not_for_kind` and a sentence (chosen) | The upstream's signature stays what a client checks; a subset is a virtual over the remote, whose metadata Quader signs | A remote alone cannot be narrowed |
 | (c) A remote not exposable | No rule to explain | An endpoint cannot serve a distribution's mirror at all |
 
 **Choice:** (b), through the contract's `ExposureDimensions.Whole` ([endpoints.md](../endpoints.md) Q-EP-115). **Applied in the spec:**

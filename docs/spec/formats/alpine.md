@@ -2348,7 +2348,7 @@ Context: a remote passes its upstream's indexes, signed by keys Alpine's and Ope
 | Option | For | Against |
 |---|---|---|
 | (a) Cut a remote's indexes and sign the cut with a key of the remote | A remote narrowed like a local | A key per remote, its custody and rotation, and a key file on every client that trusts only the distribution's keys today |
-| (b) A remote exposed whole: a rule that narrows it is refused with `422` `dimension_not_supported` and the reason (chosen) | The upstream's signature stays what a client checks; a subset is a virtual over the remote, whose indexes Quader signs (Q-APK-74) | A remote alone cannot be narrowed |
+| (b) A remote exposed whole: a rule that narrows it is refused with `422` `validation_failed`, the reason `not_for_kind` and a sentence (chosen) | The upstream's signature stays what a client checks; a subset is a virtual over the remote, whose indexes Quader signs (Q-APK-74) | A remote alone cannot be narrowed |
 | (c) A remote not exposable | No rule to explain | An endpoint cannot serve a distribution's mirror at all |
 
 **Choice:** (b), as RPM's (rpm.md Q-RPM-92). **Applied in the spec:** R-APK-025.
