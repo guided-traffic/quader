@@ -1965,15 +1965,15 @@ Acceptance criteria (`TestR_BAK_025_Checks`, `TestR_BAK_025_KeepRules`, `TestR_B
 Priority: **P1** · Covers: quader-only
 
 What the backup and the restore do when the installation keeps its blobs on several connections ([storage.md](storage.md) R-STOR-050
-to R-STOR-063). **Built** (the rest of package E of the build plan, [docs/developer/backup.md](../developer/backup.md)): the backup's
+to R-STOR-063). **Built** ([docs/developer/backup.md](../developer/backup.md)): the backup's
 copy over the copies ([copy.go](../../internal/backup/create/copy.go), [blobsource.go](../../internal/backup/blobsource.go)),
 `backup.source.connections` ([internal/config/backup.go](../../internal/config/backup.go)), the manifest's `source.connections`, the
 restore into the first connection without drain with checks 5 and 7 per connection
 ([restore/](../../internal/backup/restore)) and the fix-up `storage-copies`
 ([storage_copies.go](../../internal/backup/fixup/storage_copies.go)), the journal of every source connection
-([replay/reader.go](../../internal/journal/replay/reader.go)) and the protection reads of `backup-check` per connection. Not here:
-`restore-versions` per connection, an operator command of package D, and a restore onto existing blob stores, which is R-BAK-025 (P1);
-the second half of the second criterion below needs the reconciliation (package C).
+([replay/reader.go](../../internal/journal/replay/reader.go)) and the protection reads of `backup-check` per connection. `restore-versions`
+works per connection too (`--connection`); a restore onto existing blob stores is R-BAK-025. The second half of the second criterion
+below needs the reconciliation.
 
 - **Which copy a backup reads** ([Q-BAK-62](#q-bak-62--a-backup-reads-one-copy-per-blob-the-one-that-allows-a-server-side-copy-first)).
   For each pinned digest the run takes the copies of `blob_copies` in state `present` on connections in its own configuration, read at
@@ -2050,22 +2050,21 @@ Acceptance criteria:
   added).
 - A restore into an installation with two connections writes every blob into the first, records a `present` copy row for each there and a
   `storage_connections` row for both, and no queue row (integration, `TestR_BAK_021_RestoreEndToEnd`, whose destination has a second
-  connection, no run added); after one reconciliation run every blob is present on the second (the reconciliation, package C, is built; the
-  test does not run it).
+  connection, no run added); after one reconciliation run every blob is present on the second (the test does
+  not run the reconciliation).
 - A restore whose second connection holds a foreign object exits `6` naming check 5 and that connection (unit, `TestR_BAK_020_Checks`).
 
 ### R-BAK-031 · Backup and restore of encrypted connections
 Priority: **P1** · Covers: quader-only
 
 What the backup and the restore do with the copies of an encrypted connection ([storage.md](storage.md) R-STOR-075 to R-STOR-091, stage 2 of
-the owner's topic of 2026-11-22). **Built** (package 4 of [stored-content-encryption.md](../developer/stored-content-encryption.md)):
+the owner's topic of 2026-11-22). **Built** ([stored-content-encryption.md](../developer/stored-content-encryption.md)):
 the copy of an encrypted copy into the pool ([copy.go](../../internal/backup/create/copy.go)), the backup's storage keys
 ([storagekeys.go](../../internal/backup/storagekeys.go)), the deep verification ([verify.go](../../internal/backup/verify/verify.go)), the
 restore's table and its drawing of keys ([sealed.go](../../internal/backup/restore/sealed.go)) and the fix-up's copy rows of an encrypted sink
 ([storage_copies.go](../../internal/backup/fixup/storage_copies.go)), with the decisions
 [Q-BAK-80](#q-bak-80--a-re-pooled-pin-starts-with-the-pool-object-it-inherits) to
-[Q-BAK-83](#q-bak-83--a-deep-verification-without-the-key-ring-reads-an-encrypted-pool-objects-record-from-its-head); the refusals of the
-two commands that stood in for it until then (storage.md Q-STOR-384) are gone.
+[Q-BAK-83](#q-bak-83--a-deep-verification-without-the-key-ring-reads-an-encrypted-pool-objects-record-from-its-head).
 
 - **The pool keeps the copy as stored** ([Q-BAK-65](#q-bak-65--the-pool-keeps-an-encrypted-copy-as-stored-with-its-record-under-the-digests-name)):
   when R-BAK-030 picks a copy on an encrypted connection, the pool object `pool/sha256/<h0h1>/<h2h3>/<hex>.<key id>` is that copy's
@@ -2131,7 +2130,7 @@ Acceptance criteria (integration, `test/integration/backup`, one case, PostgreSQ
 ### R-BAK-032 · The pool's keys, their record and the re-pool
 Priority: **P1** · Covers: quader-only
 
-**Built** (package 4 of [stored-content-encryption.md](../developer/stored-content-encryption.md)): the pool names and the blob
+**Built** ([stored-content-encryption.md](../developer/stored-content-encryption.md)): the pool names and the blob
 list's column ([format/](../../internal/backup/format)), the provisional and the final list, the pins with their pool and the re-pool
 ([diff.go](../../internal/backup/create/diff.go), [copy.go](../../internal/backup/create/copy.go),
 [finalize.go](../../internal/backup/create/finalize.go)), the migration `00111_backup_pin_pool`, the manifest's `storageKeys` and the
@@ -3755,7 +3754,7 @@ when no other is present, so that a backup never records a sound blob as damaged
 
 ### Q-BAK-80 · A re-pooled pin starts with the pool object it inherits
 
-Status: **Decided by the builder** (package 4 of the encryption) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-255](../decisions.md#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable).
 
@@ -3773,7 +3772,7 @@ must tell a re-pooled entry (keep the inherited object, never damaged) from a ne
 
 ### Q-BAK-81 · The re-pool's second condition is the copy's own read of the present copies
 
-Status: **Decided by the builder** (package 4 of the encryption) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-255](../decisions.md#adr-255--the-storage-keys-of-a-retired-connection-can-be-destroyed-so-that-what-stays-at-a-provider-becomes-unreadable).
 
@@ -3792,7 +3791,7 @@ of [copy.go](../../internal/backup/create/copy.go).
 
 ### Q-BAK-82 · The keys a restore draws lie sealed in its marker until the fix-up inserts them
 
-Status: **Decided by the builder** (package 4 of the encryption) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-244](../decisions.md#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring).
 
@@ -3811,7 +3810,7 @@ write and name under the same keys, or the objects it wrote cannot be opened by 
 
 ### Q-BAK-83 · A deep verification without the key ring reads an encrypted pool object's record from its head
 
-Status: **Decided by the builder** (package 4 of the encryption) — selected from the options below; the owner reviews it.
+Status: **Decided by the builder** — selected from the options below; the owner reviews it.
 
 Its entry in the decision log: [ADR-244](../decisions.md#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring).
 
@@ -3830,7 +3829,7 @@ Context: R-BAK-031 had `verify --deep` download a pool object with a record and 
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (availability of what was stored; a backup exists to
 restore).
 
-Context: H-1440. A pool object is written once per digest, so a damaged one was inherited by every later backup until its key's
+Context: a pool object is written once per digest, so a damaged one was inherited by every later backup until its key's
 connection departed. The backup pod holds no key and cannot open an encrypted copy. With one encrypted connection the only sound copy is
 often under the same key, so the new object has the damaged object's name.
 
@@ -3897,9 +3896,8 @@ A scheduled verification is worth something only if its result lands where that 
   `record_refused` naming H-555 (the Job fails). `--trigger manual` (the default) logs it and ends by its findings.
 - **Bounded record.** At most the first 1,000 findings are stored, `findingsTruncated` and `findings_count` say the rest; the command
   prints all.
-- **The verification leaves `backup_run`**: the operation `verify` is gone from its check and its rows are deleted (no backward
-  compatibility before the first stable release). `GET /api/v1/system/backups/verifications` lists the record, the summary gains
-  `verification`; the operation filter of the runs loses `verify`.
+- **A verification is no `backup_run`**: the table's check knows no operation `verify`. `GET /api/v1/system/backups/verifications` lists the record, the summary gains
+  `verification`; the operation filter of the runs has no `verify`.
 - **Replicas export, no pod listens.** `quader_backup_last_verify_*` read the newest verification that ended `completed` or `failed`
   (an interrupted one says nothing about the target), its `findings_count` (all of them); `quader_backup_verified_snapshot_timestamp_seconds`
   the snapshot of the newest backup it found (no series while none); `quader_backup_verify_expected_interval_seconds` the new key
@@ -3907,9 +3905,8 @@ A scheduled verification is worth something only if its result lands where that 
   interval from a cron string. Two alerts, separate from `QuaderBackupStale`: `QuaderBackupVerifyStale` (no verification within 1.5
   verify intervals, or none in a whole interval) and `QuaderBackupTargetBehind` (the newest backup in the target was older than 1.5
   backup intervals at the newest verification's end: the run table may record a success the target does not hold). The verify pod opens
-  no listener (TLS everywhere: nothing to serve), and neither does the backup pod any more: its plain-HTTP metrics listener for "clusters
-  that scrape Jobs" could never be scraped, since the chart's NetworkPolicy admits nothing to a Job; the two counters it served
-  (`quader_backup_copied_*_total`) are gone, the run's `blobsCopied` and `bytesCopied` are the record.
+  no listener (TLS everywhere: nothing to serve), and neither does the backup pod: the chart's
+  NetworkPolicy admits nothing to a Job. The run's `blobsCopied` and `bytesCopied` are the record of what it copied.
 - **No audit event** for a verification (not asked; the table is the record), **no manual-verify panel** (not asked; the manual names
   `kubectl create job --from=cronjob/<fullname>-backup-verify`).
 
@@ -4089,7 +4086,7 @@ rest of the choice.
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: the restored installation keeps the installation id (R-BAK-022), and the marker `<prefix>/_connection` named only the
-installation and the connection, so the old installation's start check accepted a location a restore had taken over (H-2750).
+installation and the connection, so the old installation's start check accepted a location a restore had taken over.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -4165,11 +4162,11 @@ then. The refusal names the connection and the time of the last sign and says to
 ### Q-BAK-137 · A displaced replica writes nothing: its uploads and its journal objects are refused
 
 Status: **Decided by the development agent** on 2026-12-15 — selected from the options below; it stands until the owner
-objects. Closes H-3671.
+objects.
 
 Context: the fence of Q-BAK-134 stopped deletes only. A displaced replica's uploads landed in the restored installation's locations as
 orphans, which its orphan sweep removes once deletions resume (Q-BAK-135), and its journal shipper wrote the old database's entries below
-`_journal/`, which a later restore of the restored installation would replay there (H-3671).
+`_journal/`, which a later restore of the restored installation would replay there.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
