@@ -8,16 +8,19 @@ import (
 	"slices"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
 // LoggedOut is what logout found: the provider and the stored ID token of the
-// ended session, for RP-initiated logout (R-AUTH-013). Ended is false when the
-// cookie named no live session; logout is idempotent.
+// ended session, for RP-initiated logout (R-AUTH-013), and whose session it was,
+// the actor of auth.logout. Ended is false when the cookie named no live
+// session; logout is idempotent.
 type LoggedOut struct {
 	Ended      bool
 	ID         string
+	Actor      audit.Actor
 	ProviderID string
 	IDToken    string
 }
@@ -44,10 +47,11 @@ func (s *Store) Logout(r *http.Request) (LoggedOut, error) {
 		return LoggedOut{}, nil
 	}
 	row := rows[0]
-	if err := s.checkCSRF(r, row.ID, row.CsrfSha256); err != nil {
+	actor := actorOf(principal.Principal{ID: row.PrincipalID, Kind: kindOf(row.IsBreakGlass), Name: row.PrincipalName})
+	if err := s.checkCSRF(r, row.ID, actor, row.CsrfSha256); err != nil {
 		return LoggedOut{}, err
 	}
-	out := LoggedOut{ID: row.ID, ProviderID: row.ProviderID, IDToken: row.IDToken}
+	out := LoggedOut{ID: row.ID, Actor: actor, ProviderID: row.ProviderID, IDToken: row.IDToken}
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queries(tx)
 		if err != nil {

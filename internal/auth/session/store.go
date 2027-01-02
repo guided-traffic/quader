@@ -216,14 +216,23 @@ func (e *entry) advance(t time.Time) {
 	e.mu.Unlock()
 }
 
-func (e *entry) info() Info {
-	kind := principal.KindUser
-	if e.breakGlass {
-		kind = principal.KindBreakGlass
+// kindOf is the kind of a session's principal: the local administrator's or a user's (R-AUTHZ-010).
+func kindOf(breakGlass bool) principal.Kind {
+	if breakGlass {
+		return principal.KindBreakGlass
 	}
+	return principal.KindUser
+}
+
+// actorOf names a session's principal as the actor of an event of its request.
+func actorOf(p principal.Principal) audit.Actor {
+	return audit.Actor{Kind: string(p.Kind), ID: p.ID, Name: p.Name, AuthMethod: "session"}
+}
+
+func (e *entry) info() Info {
 	return Info{
 		ID:         e.id,
-		Principal:  principal.Principal{ID: e.principalID, Kind: kind, Name: e.principalName, Status: principal.Status(e.principalStatus)},
+		Principal:  principal.Principal{ID: e.principalID, Kind: kindOf(e.breakGlass), Name: e.principalName, Status: principal.Status(e.principalStatus)},
 		AuthMethod: e.authMethod, ProviderID: e.providerID, BreakGlassKey: e.breakGlassKey, AuthenticatedAt: e.authenticatedAt,
 		ExpiresAt: e.expiresAt(), csrf: e.csrf, authLocal: e.authLocal,
 	}

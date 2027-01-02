@@ -24,10 +24,10 @@ const maxCSRFDedup = 10000
 // X-CSRF-Token header whose SHA-256 equals the session's, and an origin that is
 // the base URL's. A failure is ErrCSRF (403 csrf_failed) and is audited.
 func (s *Store) CheckCSRF(r *http.Request, si Info) error {
-	return s.checkCSRF(r, si.ID, si.csrf)
+	return s.checkCSRF(r, si.ID, actorOf(si.Principal), si.csrf)
 }
 
-func (s *Store) checkCSRF(r *http.Request, sessionID string, want []byte) error {
+func (s *Store) checkCSRF(r *http.Request, sessionID string, actor audit.Actor, want []byte) error {
 	if !CSRFChecked(r.Method) {
 		return nil
 	}
@@ -41,7 +41,7 @@ func (s *Store) checkCSRF(r *http.Request, sessionID string, want []byte) error 
 		return nil
 	}
 	s.m.csrfFailed.Inc()
-	s.auditCSRF(r, sessionID, check)
+	s.auditCSRF(r, sessionID, actor, check)
 	return ErrCSRF
 }
 
@@ -109,7 +109,7 @@ func NormalizeOrigin(raw string) string {
 
 // auditCSRF writes auth.csrf_failed at most once per session and minute on this
 // replica.
-func (s *Store) auditCSRF(r *http.Request, sessionID, check string) {
+func (s *Store) auditCSRF(r *http.Request, sessionID string, actor audit.Actor, check string) {
 	now := time.Now()
 	s.cmu.Lock()
 	if last, ok := s.csrfLast[sessionID]; ok && now.Sub(last) < csrfEventEvery {
@@ -123,7 +123,7 @@ func (s *Store) auditCSRF(r *http.Request, sessionID, check string) {
 	s.cmu.Unlock()
 	details, _ := json.Marshal(map[string]string{"session_id": sessionID, "method": r.Method, "path": storedtext.Cut(r.URL.Path, 512), "check": check})
 	s.o.Audit.Record(r.Context(), audit.Event{
-		Type: audit.EventAuthCSRFFailed, Actor: audit.Actor{Kind: "user"}, Outcome: audit.Failure, Reason: "csrf_failed",
+		Type: audit.EventAuthCSRFFailed, Actor: actor, Outcome: audit.Failure, Reason: "csrf_failed",
 		Source: s.source(r), Details: details,
 	})
 }

@@ -35,7 +35,7 @@ func (s *Service) Logout(ctx context.Context, in LogoutInput) LogoutOutput {
 		}
 		details, _ := json.Marshal(map[string]any{"session_id": in.Session.ID, "rp_initiated": rp})
 		s.o.Audit.Record(ctx, audit.Event{
-			Type: audit.EventAuthLogout, Actor: audit.Actor{Kind: "user"}, Outcome: audit.Success, Source: in.Source, Details: details,
+			Type: audit.EventAuthLogout, Actor: in.Session.Actor, Outcome: audit.Success, Source: in.Source, Details: details,
 		})
 	}
 	return LogoutOutput{RedirectTo: redirect}

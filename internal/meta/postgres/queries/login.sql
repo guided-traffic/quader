@@ -138,11 +138,14 @@ VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(secret_sha256)::bytea, sqlc.arg(csrf_
         NULLIF(sqlc.arg(break_glass_generation)::bigint, 0), NULLIF(sqlc.arg(break_glass_key)::text, ''));
 
 -- name: SessionForLogout :many
--- Logout reads the row in any state: it is idempotent (R-AUTH-013).
-SELECT s.id::text AS id, s.csrf_sha256, s.principal_id::text AS principal_id,
+-- Logout reads the row in any state: it is idempotent (R-AUTH-013). The principal is the actor of its events (R-OPS-016).
+SELECT s.id::text AS id, s.csrf_sha256, s.principal_id::text AS principal_id, p.name AS principal_name,
+       coalesce(u.is_break_glass, false)::bool AS is_break_glass,
        coalesce(s.provider_id, '')::text AS provider_id, coalesce(s.id_token, '')::text AS id_token,
        (s.ended_at IS NULL AND s.absolute_expires_at > now() AND s.last_seen_at + s.idle_timeout > now())::bool AS live
   FROM ui_session s
+  JOIN principal p ON p.id = s.principal_id
+  LEFT JOIN app_user u ON u.principal_id = s.principal_id
  WHERE s.secret_sha256 = sqlc.arg(secret_sha256)::bytea;
 
 -- name: EndSessionsOfPrincipal :many

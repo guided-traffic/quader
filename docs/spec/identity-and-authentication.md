@@ -1275,6 +1275,7 @@ Priority: **MVP** · Covers: AUTHN-038
 
 - ends the session (reason `logout`) and records the end in the change area `auth` in the same
   transaction (R-AUTH-023);
+- writes `auth.logout` with the session's user, or the local administrator, as its actor;
 - clears `__Host-qdr_session` and `__Host-qdr_csrf` with `Max-Age=0`, `Secure` and `Path=/`
   and without `Domain`. The browser ignores a `__Host-` Set-Cookie that lacks these attributes,
   so a bare `Max-Age=0` would leave the cookie in place;
@@ -4610,7 +4611,7 @@ or authorization codes.
 | `auth.breakglass.login`, `auth.breakglass.locked`, `auth.breakglass.unlocked` | R-AUTH-014, R-AUTH-038, R-AUTH-015 (`unlocked`, Q-AUTH-37); never outcome `success`: `warning` for a sign-in, a lock and an unlock, `failure` for a refused sign-in ([Q-AUTH-423](#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity)); `auth.breakglass.login` carries `usernameMatched` and never the presented username; with security keys declared, `securityKey` (the key of a sign-in, R-AUTH-048), `signatureCounter: not_grown` when the key's counter did not grow (Q-AUTH-20124) and for a refusal `factor` (`password` or `security_key`) with `check` | yes |
 | `auth.logout`, `auth.session.ended` (admin, evicted, principal disabled, provider removed) | R-AUTH-009, R-AUTH-010, R-AUTH-013 | yes; idle and absolute expiry are not recorded |
 | `ci_account.connected`, `ci_account.disconnected`, `ci_account.used`, `ci_account.provider_revocation` | R-AUTH-047: provider, account, login, `how`, `by` (user, admin, configuration), the call and count of a use, the `outcome` of a revocation; never a token | yes; `.used` and `.provider_revocation` asynchronous |
-| `auth.csrf_failed` | R-AUTH-012 | yes, at most one per session and minute on each replica; a log-volume bound, not a count |
+| `auth.csrf_failed` | R-AUTH-012; its actor is the session's user | yes, at most one per session and minute on each replica; a log-volume bound, not a count |
 | `auth.credential.rejected` | R-AUTH-001 for malformed or unknown credentials | log stream and metric only, because of volume |
 | `auth.registry_token.denied` | the OCI token service (P1, [formats/oci.md](formats/oci.md) R-OCI-034) for a token request the stage refused with 401: `reason` (`invalid_token`, `credentials_required`, `principal_disabled`), `credential` (`basic`, `bearer`, `form`, `ollama_key`, `none`, `unreadable`); the endpoint in the event's column | yes, asynchronous, deduplicated per client address, endpoint, reason and credential within `audit.token_rejection_dedup_window` (Q-OCI-53); no event per issued registry token |
 | `token.rejected` | R-AUTH-023 for a revoked or expired token whose row exists | yes, at most one per token and hour in the whole cluster (R-AUTH-023 step 4); signals a leak or a stale client |

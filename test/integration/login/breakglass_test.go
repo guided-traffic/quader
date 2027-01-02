@@ -73,6 +73,17 @@ func TestR_AUTH_014_BreakGlass(t *testing.T) {
 		if len(evs) != 1 || evs[0].Outcome != audit.Warning || evs[0].Actor.Kind != "break_glass" {
 			t.Fatalf("events %+v", evs)
 		}
+		// R-OPS-016: its sign-out names the local administrator, not a user without a name.
+		again := e.browser()
+		if resp, body := again.localLogin("admin", bgPassword); resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("%d %s", resp.StatusCode, body)
+		}
+		if resp, body := again.post("/auth/logout", "", nil); resp.StatusCode != http.StatusOK {
+			t.Fatalf("logout: %d %s", resp.StatusCode, body)
+		}
+		if out := e.audit.events(audit.EventAuthLogout); len(out) != 1 || out[0].Actor.Kind != "break_glass" || out[0].Actor.Name != "admin" {
+			t.Fatalf("events %+v", out)
+		}
 	})
 
 	t.Run("R-AUTH-014 no session of the local administrator is written for another method, and none of its method for a user", func(t *testing.T) {

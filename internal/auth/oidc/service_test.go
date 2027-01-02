@@ -34,6 +34,7 @@ func TestR_AUTH_013_Logout(t *testing.T) {
 	p.doc.EndSessionEndpoint = "https://idp.test/logout?tenant=a"
 	s := &Service{o: Options{Audit: spy, BaseURL: "https://quader.test/"}, byID: map[string]*Provider{"corp": p}}
 	src := audit.Source{ClientAddr: "192.0.2.7", UserAgent: "test"}
+	ada := audit.Actor{Kind: "user", ID: "p-1", Name: "ada", AuthMethod: "session"}
 
 	t.Run("R-AUTH-013 a cookie of an ended or unknown session leads to the logged-out page and records nothing", func(t *testing.T) {
 		out := s.Logout(context.Background(), LogoutInput{Source: src})
@@ -44,14 +45,14 @@ func TestR_AUTH_013_Logout(t *testing.T) {
 
 	t.Run("R-AUTH-013 a session that was ended leads to the logged-out page and records auth.logout", func(t *testing.T) {
 		spy.events = nil
-		out := s.Logout(context.Background(), LogoutInput{Session: session.LoggedOut{Ended: true, ID: "s-1"}, Source: src})
+		out := s.Logout(context.Background(), LogoutInput{Session: session.LoggedOut{Ended: true, ID: "s-1", Actor: ada}, Source: src})
 		if out.RedirectTo != LoggedOutPath || len(spy.events) != 1 {
 			t.Fatalf("redirect %q, %d events", out.RedirectTo, len(spy.events))
 		}
 		ev := spy.events[0]
 		var d map[string]any
 		_ = json.Unmarshal(ev.Details, &d)
-		if ev.Type != audit.EventAuthLogout || ev.Source != src || d["session_id"] != "s-1" || d["rp_initiated"] != false {
+		if ev.Type != audit.EventAuthLogout || ev.Actor != ada || ev.Source != src || d["session_id"] != "s-1" || d["rp_initiated"] != false {
 			t.Fatalf("event %+v details %v", ev, d)
 		}
 	})

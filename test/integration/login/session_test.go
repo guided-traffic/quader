@@ -65,8 +65,13 @@ func TestR_AUTH_013_Logout(t *testing.T) {
 		}) {
 			t.Fatal("the logged-out cookie still authenticates on some replica")
 		}
-		if n := len(e.audit.events(audit.EventAuthLogout)); n != 1 {
-			t.Fatalf("auth.logout events = %d", n)
+		evs, in := e.audit.events(audit.EventAuthLogout), e.audit.events(audit.EventAuthLoginSucceeded)
+		if len(evs) != 1 || len(in) != 1 {
+			t.Fatalf("auth.logout events = %d, auth.login.succeeded events = %d", len(evs), len(in))
+		}
+		// R-OPS-016: the event names who signed out, as the sign-in's event does.
+		if out, who := evs[0].Actor, in[0].Actor; out.Name == "" || out.Kind != who.Kind || out.ID != who.ID || out.Name != who.Name {
+			t.Fatalf("the sign-out names %+v, the sign-in %+v", out, who)
 		}
 	})
 

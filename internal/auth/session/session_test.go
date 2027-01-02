@@ -141,9 +141,13 @@ func TestR_AUTH_012_CSRF(t *testing.T) {
 		for range 5 {
 			_ = s.CheckCSRF(req(http.MethodPost, nil), info)
 		}
-		_ = s.CheckCSRF(req(http.MethodPost, nil), Info{ID: "s2", csrf: Hash(token)})
+		ada := principal.Principal{ID: "p2", Kind: principal.KindUser, Name: "ada"}
+		_ = s.CheckCSRF(req(http.MethodPost, nil), Info{ID: "s2", Principal: ada, csrf: Hash(token)})
 		if n := spy.count(audit.EventAuthCSRFFailed); n != 2 {
 			t.Fatalf("events = %d, want 2", n)
+		}
+		if a := spy.evs[1].Actor; a != (audit.Actor{Kind: "user", ID: "p2", Name: "ada", AuthMethod: "session"}) {
+			t.Fatalf("the event names %+v", a)
 		}
 	})
 	t.Run("R-AUTH-012 the error maps to 403 csrf_failed and ErrInvalid to 401 session_expired", func(t *testing.T) {
