@@ -2566,7 +2566,7 @@ the retired connection left. What it does not hold: an export made before, a Qua
 versions, log and archive still open the keys with the key ring (H-1370 to H-1372); backups the check does not see lose their encrypted pool
 objects (H-1373); a data key handed to a Bastion opens its object without the storage key (H-1374); a journal entry made up by a holder of the key ring can destroy a retired connection's
 keys at a restore before the operator does (H-4751), not a configured one's (Q-HA-417); the ciphertext stays at the provider until the bucket is emptied. About 0.3 s of unit tests, 0.1 s in `blob`, about 0.1 s in `backup` and about
-2 s in `api` (measured, [stored-content-encryption.md](developer/stored-content-encryption.md#package-7-destroying-a-retired-connections-keys-as-built)).
+2 s in `api` (measured, [stored-content-encryption.md](developer/stored-content-encryption.md#destroying-a-retired-connections-keys)).
 
 **Alternatives considered.** Keys never deleted (Q-STOR-309 (a)); keys deleted when a connection retires (c); one generation or one key
 destroyed alone; the row deleted or its value replaced by a marker; judging backups by listing the target or reading the pool; no re-pool, or

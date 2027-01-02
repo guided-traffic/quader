@@ -1,10 +1,7 @@
-# Curating a remote repository: the work packages
+# Curating a remote repository
 
-Status: specified on 2026-11-23; the contracts package (C), the delivery rules (R2) and the downloads ahead with their queue (R4) built on 2026-11-23 and 2026-11-24, the tab strip and the tab Downloads (R5a), the requests, examination and retention (R2b), the upstream catalogue (R3) and the tab Upstream with the settings' section Delivery (R5b) on 2026-11-24, and the clients and documents (R6) the same day. The specification is [spec/remote-curation.md](../spec/remote-curation.md) with the format
-pages' requirements (R-NPM-049, R-NUGET-035, R-OCI-038, R-DEB-036, R-ANS-047) and the changed sentences its section "Changes to other
-pages" lists; the security view is [security/remote-curation.md](../security/remote-curation.md). This page cuts the work into packages
-for builders, in the order they can land, each a whole feature that leaves `main` working, with the files and directories each owns so
-that several builders work at once, the contracts between them, and the tests each writes with what they cost.
+The specification is [spec/remote-curation.md](../spec/remote-curation.md), with the formats' requirements (R-NPM-049, R-NUGET-035,
+R-OCI-038, R-DEB-036, R-ANS-047); the security view is [security/remote-curation.md](../security/remote-curation.md).
 
 ## What to have in your head first
 
@@ -19,34 +16,16 @@ that several builders work at once, the contracts between them, and the tests ea
   row instead of a job, and [background_download.go](../../internal/formathost/background_download.go)'s run is the run of every row.
 - **Every scan starts at the item store's commit** ([wire_formats.go](../../internal/app/wire_formats.go)), so an examination needs no new
   trigger; it only stores.
-- **C raised the contract to version 11** with the catalogue's declaration and the version canon (R-CUR-007, R-ARCH-010); the
+- **The catalogue's declaration and the version canon are part of the format contract** (R-CUR-007, R-ARCH-010). The
   written contract of R-ARCH-008 is held equal to the code by `TestR_ARCH_008_TheWrittenContractEqualsTheCode`, and its surface by
-  `testdata/contract.txt` (`go test ./internal/formats -run TestR_ARCH_025 -update-contract`), so a package that changes the contract
+  `testdata/contract.txt` (`go test ./internal/formats -run TestR_ARCH_025 -update-contract`), so whoever changes the contract
   changes both in the same change.
 - **The catalogue's browsing calls are the leaf's** (`discover.Catalogue` in
   [catalogue.go](../../internal/mirror/discover/catalogue.go)): the engine and a bulk's expansion are domain packages and call them without
   importing the contract; `formats.Catalogue` embeds them and adds `VersionProbe`, which only the queue's run in `internal/formathost`
   calls (Q-CUR-109).
 
-## The packages
-
-| Package | Delivers | Depends on | Builder-days (estimate) |
-|---|---|---|---|
-| **C · Contracts** (built) | the migration of every table, the domain package's skeleton and its layer row, the catalogue's interface and types, the version canon, the descriptor's declaration and contract version 11 with every format's declaration (the floor: lookup), the error codes, the audit events' registrations, the configuration keys, the job queue `downloads` | — | 0.5 |
-| **R2 · Delivery rules** (built) | R-CUR-001 to R-CUR-006, R-CUR-017 (the mirror's scope), the rules' API; the refusal before a fill, at the serve point and in the five formats' documents (kit check 23); the virtual walk; the journal and the Bastion's feed; the listing marks; a remote without patterns | C | 2.5 |
-| **R3 · Upstream catalogue** (built) | R-CUR-007 to R-CUR-009: the catalogue engine (lent upstream that stores nothing, budget, cache, bounds, second hosts), the five formats' catalogues (kit check 22) and the check of `Register` that a remote adapter implements `formats.Catalogue` (Q-CUR-109), the Debian parse's descriptions, the API with the vulnerability verdicts of unstored versions | C | 2 |
-| **R4 · Downloads ahead and the queue** | R-CUR-010 to R-CUR-013: the queue's store, dispatch, run, retries and failures in words; the probe's row; bulks and their expansion; the API; the client failure rows; the charge; a fill without a client is no refused download (Q-CUR-22) | C (the expansion calls the catalogue's interface; its integration case of a bulk lands with whichever of R3 and R4 lands second) | 2 |
-| **R2b · Requests, examination, retention** (built) | R-CUR-014 to R-CUR-016: requests and askers, the examination a request starts, allow and decline, the list with client refusals, discard and the retention task, their events, journal and replay | R2, R4 | 1.5 |
-| **R5a · The tab strip and the tab Downloads** (built) | R-CUR-018: the strip on a remote's page with the three addresses, the tab Downloads with its states, filters, failure detail, retry and cancel | R4 | 1 |
-| **R5b · The tab Upstream and the settings** (built) | R-CUR-018: search, levels, lookup, a package's versions with states and verdicts, the actions, the preview of a bulk, the rule list, the requests panel, the settings section Delivery, the glossary rows | R2, R3, R2b, R5a | 2 |
-| **R6 · Clients and documents** (built) | the end-to-end case per format in its own leg; the manual's pages (the tabs, curation, the queue); the developer pages this change touches (formats, proxy, mirror) | R5b | 1 |
-
-**Who works at once** (at most four builders): C alone first (half a day); then R2, R3 and R4 side by side; then R2b and R5a side by side
-(and whichever of the three is still open); then R5b; then R6. A research or a planner does not take a builder's place.
-
-## C · Contracts
-
-Built on 2026-11-23. What it holds, and what the next packages build on:
+## Contracts
 
 | File or directory | What |
 |---|---|
@@ -56,23 +35,18 @@ Built on 2026-11-23. What it holds, and what the next packages build on:
 | [discover/catalogue.go](../../internal/mirror/discover/catalogue.go) | the browsing calls `discover.Catalogue` (`CatalogueCaps`, `Search`, `Children`, `Package`), their types and `ErrNotOffered` (Q-CUR-109) |
 | [formats/catalogue.go](../../internal/formats/catalogue.go) | `formats.Catalogue` (the leaf's calls and `VersionProbe`), `CatalogueDeclaration` and its check in `Register`; `RemoteCaps.Catalogue` found by `CapabilitiesOf` ([remote.go](../../internal/formats/remote.go)) |
 | [catalog.go](../../internal/formats/catalog/catalog.go) | `VersionCanon` beside `Names`, `Entry.VersionCanon`, `Registry.CanonicalVersion(format, version)`; `UpstreamPreset.CatalogueHosts` (checked like `ExtraHosts`; Docker Hub's, GitLab's and Ollama's presets declare one) |
-| [formats.go](../../internal/formats/formats.go) | `Descriptor.Catalogue`, `Descriptor.VersionCanon`, `ContractVersion = 11`; [testdata/contract.txt](../../internal/formats/testdata/contract.txt) |
-| every format's `format.go` with the class remote (npm, NuGet, OCI, Debian, Ansible Galaxy at C; every format with the class remote but generic since) | its declaration (the lookup, and for search and levels a reason until R3; NuGet's "no levels" is final) and its version canon; pinned by `TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue` and `TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon` in [internal/formats/all](../../internal/formats/all/catalogue_test.go) |
+| [formats.go](../../internal/formats/formats.go) | `Descriptor.Catalogue`, `Descriptor.VersionCanon`; [testdata/contract.txt](../../internal/formats/testdata/contract.txt) |
+| every format's `format.go` with the class remote, but generic | its declaration (the lookup, search and levels, or the reason why one is missing) and its version canon; pinned by `TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue` and `TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon` in [internal/formats/all](../../internal/formats/all/catalogue_test.go) |
 | `docs/spec/architecture.md` R-ARCH-008 and R-ARCH-010 | the interface, the declaration and the descriptor members as `TestR_ARCH_008_TheWrittenContractEqualsTheCode` holds them; the version and the checks of `Register` |
 | [codes.go](../../internal/errs/codes.go) (`>>> remote curation`) | `not_allowed_in_repository` (403), `too_many_rules` (422), `invalid_version` (422), `catalogue_not_offered` (400), `catalogue_not_found` (404), `catalogue_budget_exhausted` (429), `catalogue_answer_too_large` (502), `download_queue_full` (429), `already_queued` (409), `index_read_failed` (409), `not_retryable` (409), `already_delivered` (409), `too_many_requests` (429), `delivered` (409) |
-| [events_remote_curation.go](../../internal/audit/events_remote_curation.go) | the twelve events of R-CUR-019 with their schemas, modes, webhook and journal flags; `remote.examination.discarded` classified as yielding no entry in [feed.go](../../internal/bastionmain/feed.go), its row in the table of R-HA-054, its replay handler pending in `cmd/quader/journal_handlers_test.go` until R2b; the audit log's names of the twelve in `web/src/app/features/audit/audit-labels.ts` with their German texts |
+| [events_remote_curation.go](../../internal/audit/events_remote_curation.go) | the twelve events of R-CUR-019 with their schemas, modes, webhook and journal flags; `remote.examination.discarded` classified as yielding no entry in [feed.go](../../internal/bastionmain/feed.go), its row in the table of R-HA-054; the audit log's names of the twelve in `web/src/app/features/audit/audit-labels.ts` with their German texts |
 | [remote_curation.go](../../internal/config/remote_curation.go), [jobs.go](../../internal/config/jobs.go), [maintenance.go](../../internal/config/maintenance.go) | `proxy.delivery.*`, `proxy.catalogue.*` (with `cache_ttl` and `timeout` as durations), `proxy.downloads.*`, `jobs.workers.downloads` and the queue `downloads`, the tasks' schedules |
-
-Not in C, and so the next package's: the registration of the kind `remote-download` and of the two tasks with the job framework (R4
-registers the kind and the dispatch task, R2b the cleanup task), the check of `Register` that a remote
-adapter implements `formats.Catalogue` (R3, with the five catalogues, Q-CUR-109), the repository members `remote.delivery.*` (R2).
 
 Tests (unit, about 0.1 s together): `internal/formats` (the declaration's checks), `internal/formats/all` (the pins and the canons),
 `internal/audit` (the events), `internal/config` (the defaults and bounds), `internal/archtest` (the layer row), `internal/remotecuration`
-(the vocabulary held to the migration's CHECK lists, the retry classes, the stubs). The migration is applied by every integration area's
-database, so the shards gain no test and about one second of migration.
+(the vocabulary held to the migration's CHECK lists, the retry classes, the stubs).
 
-## R2 · Delivery rules
+## Delivery rules
 
 | Area | Files |
 |---|---|
@@ -88,12 +62,10 @@ database, so the shards gain no test and about one second of migration.
 | Journal and feed | `internal/journal/` (replay of the parts), `internal/bastionmain/feed.go` |
 | The record of a refusal | the upsert into `remote_delivery_requests` (`refusals`) with the event's throttle, a writer in `internal/remotecuration/rules` |
 
-Contracts to the others: `remotecuration.Decider` (C's port, implemented here); the refusal's code and text; the listing's `delivery` state for R3
-and the screens.
+The others use `remotecuration.Decider` (implemented here), the refusal's code and text, and the listing's `delivery` state.
 
-**As built** (2026-11-23, [Q-CUR-40](../spec/remote-curation.md#q-cur-40--a-refusals-count-is-summed-on-the-replica-and-written-every-five-seconds)
-to [Q-CUR-42](../spec/remote-curation.md#q-cur-42--the-places-the-rules-decide-as-built-kit-check-23-oci-and-debian-in-the-kit), which also
-lists what of R2 is not built):
+**The files** ([Q-CUR-40](../spec/remote-curation.md#q-cur-40--a-refusals-count-is-summed-on-the-replica-and-written-every-five-seconds)
+to [Q-CUR-42](../spec/remote-curation.md#q-cur-42--the-places-the-rules-decide-as-built-kit-check-23-oci-and-debian-in-the-kit)):
 
 | File or directory | What |
 |---|---|
@@ -114,11 +86,9 @@ Tests (R-CUR-022): unit, the decision table and the comparator (about 1 s); kit 
 modes and with no upstream request for what the rules refuse; integration, step 5a of a running installation once on npm
 (`TestR_CUR_003_…` in the area `npm`), the Debian remote under its virtual repository (`debvirtual`) and OCI's manifest by digest and
 referrers tag (`ociremote`, `TestR_OCI_038_…`), plus `TestR_CUR_002_…`, `TestR_CUR_004_…`,
-`TestR_CUR_005_…`, `TestR_CUR_006_…` and the mirror's `TestR_CUR_017_…` (about 10 s); the existing tests that set patterns on a remote
-are rewritten to rules in the same change (their count is listed in the commit). Data: the stubs' existing corpora. What a leg gains: the
-unit job about 1 s, the integration shards about 20 s.
+`TestR_CUR_005_…`, `TestR_CUR_006_…` and the mirror's `TestR_CUR_017_…` (about 10 s). Data: the stubs' corpora.
 
-**What the landing added** (the three conditions before R2 landed, and the three tests its first report left open):
+**The mirror's bound, the forms and the Bastion:**
 
 | Where | What |
 |---|---|
@@ -133,10 +103,10 @@ milliseconds, no data); `TestR_REPO_056_MirrorStatusDocument` and `TestR_REPO_05
 `TestR_CUR_005_TheRowsOfTheProjectUpstream` (integration, area `repository`, about 0.5 s on one replica, rule rows only);
 `TestR_CUR_006_TheRulesAndTheModeNarrowedAfterARestorePointAreReplayed` (integration, area `backup`, about 1.2 s, about 100 rule rows);
 the web's unit tests of the forms and the status (Vitest, milliseconds each); the subtest of `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage`
-(area `npm`, about 0.1 s, one tarball) that holds R4's queue to the rules' decider: a reader may not start a version a rule blocks, a
+(area `npm`, about 0.1 s, one tarball) that holds the queue to the rules' decider: a reader may not start a version a rule blocks, a
 Maintainer may, and its row reads `blocked`.
 
-## R3 · Upstream catalogue
+## Upstream catalogue
 
 | Area | Files |
 |---|---|
@@ -176,9 +146,9 @@ and [Q-CUR-270](../spec/remote-curation.md#q-cur-270--read-the-index-is-a-row-of
 | [upstream_catalogue.sql](../../internal/meta/postgres/queries/upstream_catalogue.sql) | the stored versions of a page: the version rows, and an OCI remote's listed tags with the view `oci_remote_tags`'s rules written per entry (Q-CUR-156); Debian's directories, indexes, search and rows |
 | [checks_catalogue.go](../../internal/formats/formattest/checks_catalogue.go) | kit check 22 and its fixture types; `testformat.CatalogueRawVersions` |
 | [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), `api/openapi.yaml` (`# >>> T-24 catalogue`) | the five operations and each row's state; `note` as a code (`guardNote`; `packageNote` for a list held in part, Q-NUGET-42900); a reader's hidden hits and lookups in mode `onlyAllowed` (`hidden`, `hiddenPackage`, Q-CUR-280); the names the caller may not read (`catalogueCall.reads`, asked before `hidden`, before the upstream and again of the answer's name; `catalogue.NotFound`, Q-CUR-343); the verdicts over [vuln.MissVerdicts](../../internal/vuln/miss_verdicts.go) and `evaluate.Service.Covers` |
-| [discover/about.go](../../internal/mirror/discover/about.go), `Engine.Readme` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go), [upstream_readme_api.go](../../internal/api/v1/upstream_readme_api.go) | R-CUR-028 (W-30 G2): the facts of the newest version on `PackageInfo.About` (bounded by `CutAbout`, links by `WebAddress`), the optional call `discover.Documented.Readme` that `npm`, `nuget`, `ansible` and `huggingface` implement (`catalogue_about.go`, `catalogue_readme.go`, `catalogue_card.go`), a README the lookup hands over (`PackageInfo.Readme`, npm) kept by `keepReadme`; `GET …/upstream/readme` after the wiki question (`mayReadUpstreamWiki`) and the upstream's limit (`upstreamLimitHolds`); `formats.UnreachedHost` for an address the lent upstream refused |
+| [discover/about.go](../../internal/mirror/discover/about.go), `Engine.Readme` of [catalogue.go](../../internal/remotecuration/catalogue/catalogue.go), [upstream_readme_api.go](../../internal/api/v1/upstream_readme_api.go) | R-CUR-028: the facts of the newest version on `PackageInfo.About` (bounded by `CutAbout`, links by `WebAddress`), the optional call `discover.Documented.Readme` that `npm`, `nuget`, `ansible` and `huggingface` implement (`catalogue_about.go`, `catalogue_readme.go`, `catalogue_card.go`), a README the lookup hands over (`PackageInfo.Readme`, npm) kept by `keepReadme`; `GET …/upstream/readme` after the wiki question (`mayReadUpstreamWiki`) and the upstream's limit (`upstreamLimitHolds`); `formats.UnreachedHost` for an address the lent upstream refused |
 | [upstream-docs.ts](../../web/src/app/features/repositories/upstream/upstream-docs.ts) | the facts line, the README (24 rem, **Show the whole README**; folded in a row), the dependencies folded, and the states (none, unreachable, limited, failed) of R-CUR-028 (Q-UI-1340) |
-| [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go) | R4's rest: the preview's counts (`preview`) and a section's start (`sectionOffered`) |
+| [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go) | the preview's counts (`preview`) and a section's start (`sectionOffered`) |
 | [wire_upstream_catalogue.go](../../internal/app/wire_upstream_catalogue.go) | the engine of the process, the limiters `catalogue.repository` and `catalogue.person`, the lender over the area `mirror-engine`, now built on `api` and `web` too ([steps.go](../../internal/app/steps.go)) |
 
 Tests and what they cost (each run once):
@@ -357,9 +327,9 @@ the error that stopped it, and its size; a call that needs the list whole checks
 
 What a leg gains: the unit job about a millisecond; the web unit job about 0.1 s.
 
-## R4 · Downloads ahead and the queue
+## Downloads ahead and the queue
 
-Built on 2026-11-23 (R-CUR-010 to R-CUR-013, Q-CUR-80 to Q-CUR-85). No migration: the tables are 00114's. What it holds:
+R-CUR-010 to R-CUR-013, Q-CUR-80 to Q-CUR-85. The tables are migration 00114's.
 
 | File or directory | What |
 |---|---|
@@ -369,7 +339,7 @@ Built on 2026-11-23 (R-CUR-010 to R-CUR-013, Q-CUR-80 to Q-CUR-85). No migration
 | [remote_downloads.sql](../../internal/meta/postgres/queries/remote_downloads.sql) | every statement of the queue; a row and a bulk cross the boundary as `to_jsonb` text, decoded by one function each; the repository's row `FOR NO KEY UPDATE` before every start (Q-CUR-82); `RemoteDownloadDebDirs` for Debian's `AnyIndex` scope; `RemoteDownloadList` lists rows queued together (a bulk's, one creation time) by id ascending, the order they run (Q-CUR-181) |
 | [background_download.go](../../internal/formathost/background_download.go) | `MirrorHost.RunDownload`, the run of every row: what has nothing to do (`skipped`), the charge (`limits.Engine.Resume`), the plan (the row's probe, else `formats.VersionProber`), `ProbeContent`, the fills in the run's window, the refusals counted and kept, the failure in words (`proxy.Describe`); `MirrorHost.Versions` and `Packages`, the planner of a bulk over the format's catalogue (R3); `Versions` takes the bulk's `queue.Selection` and applies it with a `queue.Picker` over the repository's format while it pages |
 | [probe.go](../../internal/formathost/probe.go) | the decision on a probe inserts a row of origin `probe` through the port `Downloads` (`Queued`, `AddProbe`) and counts through `ProbeCounter` |
-| `version_probe.go` of [npm](../../internal/formats/npm/version_probe.go), [nuget](../../internal/formats/nuget/version_probe.go), [oci](../../internal/formats/oci/version_probe.go), [deb](../../internal/formats/deb/version_probe.go), [ansible](../../internal/formats/ansible/version_probe.go) (R4's five; every format whose catalogue is built implements it since, as `Catalogue` embeds it) | `formats.VersionProber`: npm, NuGet and Debian from their mirror plan's rows (`formats.ProbeFromPlan`), OCI the tag's manifest by its digest, Ansible Galaxy the archive after its version document; Debian looks in every verified suite and parsed binary index (`rows.MirrorScope.AnyIndex`, [mirror_store.go](../../internal/formatdata/deb/mirror_store.go)) |
+| `version_probe.go` of [npm](../../internal/formats/npm/version_probe.go), [nuget](../../internal/formats/nuget/version_probe.go), [oci](../../internal/formats/oci/version_probe.go), [deb](../../internal/formats/deb/version_probe.go), [ansible](../../internal/formats/ansible/version_probe.go) and every other format with a catalogue, as `Catalogue` embeds it | `formats.VersionProber`: npm, NuGet and Debian from their mirror plan's rows (`formats.ProbeFromPlan`), OCI the tag's manifest by its digest, Ansible Galaxy the archive after its version document; Debian looks in every verified suite and parsed binary index (`rows.MirrorScope.AnyIndex`, [mirror_store.go](../../internal/formatdata/deb/mirror_store.go)) |
 | [catalogue.go](../../internal/formats/catalogue.go), [remote.go](../../internal/formats/remote.go) | `VersionProber`, embedded by `Catalogue`; `RemoteCaps.VersionProbe` |
 | [failure.go](../../internal/proxy/failure.go), [attemptlog.go](../../internal/proxy/attemptlog.go), [classify.go](../../internal/proxy/classify.go), [fetch.go](../../internal/proxy/fetch.go) | `proxy.Exchange` (the step, the address without its query, the status, the excerpt, the Retry-After) as the cause of the engine's error; the attempt's record of the last answer (`WithAttemptLog`, `recordAnswer`, `Attempts` for the queue's dispatch); `Describe(ctx, err)` (with `target` from `upstream.RefusedTarget`, the cause of a refused address; an unspecific code by the recorded answer, a bound by `errs.BoundOf`; `codeRows`, one row per code with an upstream kind, held by `TestR_CUR_034_EveryUpstreamCodeHasItsClass`; the side, and Quader's sentence through `Failure.Sentence` of [sentence.go](../../internal/remotecuration/sentence.go), R-CUR-034); `ClientFailures` and the leader's record of a client's failure (Q-CUR-84) |
 | [fill.go](../../internal/proxy/fill.go), [enforce.go](../../internal/vuln/enforce/enforce.go) | `Miss.NoClient`: a fill without a client refused by the miss gate counts no refused download and writes no event (Q-CUR-22) |
@@ -385,13 +355,10 @@ Built on 2026-11-23 (R-CUR-010 to R-CUR-013, Q-CUR-80 to Q-CUR-85). No migration
 
 The run's end: a cancelled job ends its row `cancelled`; a job that reached its 30 minutes ends its attempt `bound` (Q-CUR-83); a job
 released at shutdown or whose lease was lost leaves its row `running` with its job, which runs again or which the dispatch finds orphaned.
-The delivery rules' decider is `repository.Decider` over the replica's snapshot, wired with R2's landing (`remoteDownloadsAPI` in [wire_remote_downloads.go](../../internal/app/wire_remote_downloads.go)): who may start a version and the
+The delivery rules' decider is `repository.Decider` over the replica's snapshot (`remoteDownloadsAPI` in [wire_remote_downloads.go](../../internal/app/wire_remote_downloads.go)): who may start a version and the
 row's member `delivery` read it. A request looks the rules up once, where it loads its repository (`rulesOf`: `downloadTarget.Rules`,
 `catalogueCall.rules`), a sync's step before its loop (`filterOf`), the examinations' view once per repository (`Withheld`). A lookup
 that fails is passed on: `503` to a request, a step that is repeated. Never answer it with "delivered".
-
-Not built here, and why: a sub-section's bulk and the counts of a package's preview waited for the catalogue and are R3's (Q-CUR-65); the tab
-**Downloads** is R5a's; the examination's rows (`remote_examinations`) and the request's examination are R2b's (built, below).
 
 Tests and what they cost (each run once, R-CUR-022):
 
@@ -419,7 +386,7 @@ What a leg gains: the unit job well under a second; the integration shards about
 3 s, Debian 1.3 s). A new format adds its `version_probe.go` and kit check 28 over its Delivery fixture, milliseconds; an integration case of its own
 only where its plan reads rows of its own store, as Debian's does.
 
-### What an attempt keeps (DL-WHY-2)
+### What an attempt keeps
 
 Built on 2026-12-21 (R-CUR-035 but the stages, R-OPS-018's job runs; Q-CUR-319, Q-CUR-320, Q-OPS-501, Q-OPS-502). No migration: the
 row's `failure` is jsonb and carries it.
@@ -454,7 +421,7 @@ flowchart LR
 
 What a leg gains: the unit job about 20 ms, the `npm` shard about 0.05 s.
 
-### The details through the API (DL-WHY-3)
+### The details through the API
 
 Built on 2026-12-21 (R-CUR-036, R-CUR-035's stages; Q-CUR-321 to Q-CUR-324). A cancelled run keeps the row's failure (`settle`,
 Q-CUR-323).
@@ -469,7 +436,7 @@ Q-CUR-323).
 
 | Where | What |
 |---|---|
-| [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go) | `failureView(f, reader, whole)`: the excerpt, headers, target and each exchange's `answeredHost` only where `reader.upstream` (`upstreamReader`; a preview's and the limit's: `manages`); the addresses and the limit's host only where `reader.addresses` (`failureReader`: an upstream reader, or `readsConfig`), else `addressWithheld`, the preset's `upstreamName` and `withheldDetail`'s sentence (`Failure.Sentence` of [sentence.go](../../internal/remotecuration/sentence.go), Q-CUR-325); `side` falls back to the class's for a failure kept before DL-WHY-1; `previewFailure` describes an error of the kinds `UpstreamFailed` and `UpstreamTimeout` with the `Describer` (`proxy.Attempts`, wired in `remoteDownloadsAPI`) |
+| [remote_downloads_api.go](../../internal/api/v1/remote_downloads_api.go) | `failureView(f, reader, whole)`: the excerpt, headers, target and each exchange's `answeredHost` only where `reader.upstream` (`upstreamReader`; a preview's and the limit's: `manages`); the addresses and the limit's host only where `reader.addresses` (`failureReader`: an upstream reader, or `readsConfig`), else `addressWithheld`, the preset's `upstreamName` and `withheldDetail`'s sentence (`Failure.Sentence` of [sentence.go](../../internal/remotecuration/sentence.go), Q-CUR-325); `side` falls back to the class's for a failure kept without one; `previewFailure` describes an error of the kinds `UpstreamFailed` and `UpstreamTimeout` with the `Describer` (`proxy.Attempts`, wired in `remoteDownloadsAPI`) |
 | [upstream_address.go](../../internal/api/v1/upstream_address.go) | who is told an address of the upstream (Q-CUR-325, Q-CUR-344): `readsAddresses(project)`, shared with `failureReader`; `tellsUpstreamAddress(item)` for a stored file, asked by its description (`describeItem`) and by `signatureOrigin`: no address or one stored as public (`items.Item.UpstreamPublic`, Q-CUR-93310), no lookup; then the repository's row (a local one tells nobody), the grant index (`manages`, a question that audits nothing; an act calls `mustManage`, whose refusal is recorded, Q-AUTHZ-52950) and the capability. A new answer that names where a file came from asks it |
 | [contracts.go](../../internal/remotecuration/contracts.go) | `Failure.Brief(path)`: the failure without the excerpt, the headers and the earlier attempts, kept by the queue's `Failed` and by the overview's unit (`upstream_download.failure`, migration 00331) |
 | [upstream_catalogue_api.go](../../internal/api/v1/upstream_catalogue_api.go), [upstream_downloads_api.go](../../internal/api/v1/upstream_downloads_api.go) | `versionFailed`; `catalogueUpstream` (a level's `unknown.upstream`: the preset's name, the host to a manager or a reader of the configuration, else `null`, Q-CUR-332); `panelReaders`, `finishedFailure` and the waiting queue's `upstream` |
@@ -484,12 +451,12 @@ Q-CUR-323).
 | `TestR_CUR_034_AnArchivePastTheRatioIsQuadersRefusalInEveryFormat`, `TestR_CUR_034_ALimitOnTheSizeOfAFileSaysWhoRaisesIt` (`internal/proxy`), `TestR_CUR_011_ARefusalOfAnAnswerEndsTheLimit` (`internal/remotecuration/queue`) | unit | about 0.1 s together | crafted archives of a few kilobytes |
 | `TestR_CUR_034_TheBoundKeysOfTheAPIAreTheCodes`, `TestR_CUR_009_AnUnknownLevelNamesTheUpstream` (`internal/api/v1`), `TestR_CUR_034_QuadersSentenceNamesTheBoundByItsKey` (`internal/remotecuration`) | unit | milliseconds | the API document; four readers |
 
-## R2b · Requests, examination, retention
+## Requests, examination, retention
 
-Built on 2026-11-24 (R-CUR-014 to R-CUR-016, [Q-CUR-140](../spec/remote-curation.md#q-cur-140--an-examination-row-names-the-files-its-runs-stored-a-discard-removes-what-belongs-to-the-version-alone)
+R-CUR-014 to R-CUR-016 ([Q-CUR-140](../spec/remote-curation.md#q-cur-140--an-examination-row-names-the-files-its-runs-stored-a-discard-removes-what-belongs-to-the-version-alone)
 to [Q-CUR-148](../spec/remote-curation.md#q-cur-148--every-persons-ask-is-recorded-the-last-asker-who-withdraws-ends-an-entry-no-client-was-refused)).
 Migration [00115_remote_examination_files.sql](../../internal/meta/postgres/migrations/00115_remote_examination_files.sql): the files of an
-examination row, the origin, request and charge of a bulk, and why an entry's examination did not start. What it holds:
+examination row, the origin, request and charge of a bulk, and why an entry's examination did not start.
 
 | File or directory | What |
 |---|---|
@@ -500,10 +467,10 @@ examination row, the origin, request and charge of a bulk, and why an entry's ex
 | [background_download.go](../../internal/formathost/background_download.go) `examinationOf`, [mirror_host.go](../../internal/formathost/mirror_host.go) `admitted` | a run that stored a file of a version the rules do not deliver holds it for examination with its files; a row of the queue is admitted past the rules, a pass of the mirror is not (Q-CUR-147) |
 | [rules/store](../../internal/remotecuration/rules/store/store.go) `examinationsDelivered` | an allow written, or a block removed, removes the examination rows of its subject that the rules then deliver (`Target.Mode` carries the caller's mode) |
 | [delivery_requests_api.go](../../internal/api/v1/delivery_requests_api.go), `api/openapi.yaml` (`# >>> T-24 requests`) | the list, the ask, allow, decline, withdraw and the discard, and who may call them (R-CUR-005) |
-| [wire_delivery_requests.go](../../internal/app/wire_delivery_requests.go) | both services, built at their first use in every role; the task `remote-examination-cleanup` (queue `maintenance`, mutating; it left `tasksNotBuilt`); the API's services; `examinedReader`, the `rc.WithheldReader` handed to the package view, the files view, the catalogue's API and malware's scope; `withheldContent`, which asks the data port of the repository's format (a new format that stores files under their digest adds its own) |
+| [wire_delivery_requests.go](../../internal/app/wire_delivery_requests.go) | both services, built at their first use in every role; the task `remote-examination-cleanup` (queue `maintenance`, mutating); the API's services; `examinedReader`, the `rc.WithheldReader` handed to the package view, the files view, the catalogue's API and malware's scope; `withheldContent`, which asks the data port of the repository's format (a new format that stores files under their digest adds its own) |
 | [withheld.go](../../internal/remotecuration/withheld.go), `Withheld` of [list.go](../../internal/remotecuration/requests/list.go) | what a request's examination keeps from a reader who does not decide (Q-CUR-283): one read of the open entries with an asker (`DeliveryRequestsPendingNames`), their stored versions and the files of their examination rows (`DeliveryRequestsExamined`), decided by the rules; what names no version, an image's and a model's manifests and blobs, through `requests.Options.Content` (`WithheldContent` of [oci](../../internal/formatdata/oci/withheld.go) and [ollama](../../internal/formatdata/ollama/withheld.go): the walk of the references starts at the delivered tags, and what it does not reach of the name's manifests and blobs is withheld, Q-CUR-108150), for the names whose tags the rules decide one by one (`Rules.NarrowsVersions`), read once per set at the first question (`Withheld.Content`, `ContentOf`, `Above`), its error kept; each surface asks it only for a caller who does not decide: `requestView`, `hiddenOrigin` (the queue's `HideOrigin`), `storedOf`, `Scope.withhold` of the package view (a row filter's factor), `Service.Suggest` of the search field (the ids, `Withheld.IDs`), `keptFrom` of [kept.go](../../internal/files/kept.go), `withhold` of [report.go](../../internal/vuln/report/report.go) (the findings statements' `withheld_rows` and `withheld_packages`, R-VULN-019), `withholds` of [malware_scope_kept.go](../../internal/api/v1/malware_scope_kept.go) (the malware finds and the signatures' lists, Q-MAL-178) |
 
-Not built here: the catalogue's lookup of an ask, which R3 wires into `requests.Options.Lookup`; the screens (R5b). The gauge
+The catalogue's lookup of an ask is `requests.Options.Lookup`. The gauge
 `quader_remote_delivery_requests_open` (R-CUR-019) is the queue's: `Metrics.requestsOpen`, set by `Dispatch` from
 `Maintenance.OpenRequests` (`DeliveryRequestsOpenCounts`, [sync_pg.go](../../internal/remotecuration/queue/sync_pg.go), Q-CUR-271).
 
@@ -523,14 +490,9 @@ Tests and what they cost (each run once):
 What a leg gains: the unit job well under a second; the integration shards about 14 s (npm 11 s, postgres 1.7 s, backup 1 s). No format adds anything:
 the examination, the discard and the retention are the same for every format with a remote class (Q-CUR-140).
 
-## R5a and R5b · The screens
+## The screens
 
-| Package | Files |
-|---|---|
-| R5a (built) | see the table below |
-| R5b (built) | see the second table below |
-
-R5a, built on 2026-11-24 (R-CUR-018, Q-CUR-130 to Q-CUR-133):
+The tab strip and the tab Downloads (R-CUR-018, Q-CUR-130 to Q-CUR-133):
 
 | File | What |
 |---|---|
@@ -538,25 +500,24 @@ R5a, built on 2026-11-24 (R-CUR-018, Q-CUR-130 to Q-CUR-133):
 | [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts), `.html` | the input `tab`; **Upstream** and **Downloads** in the strip of a remote's page for a signed-in caller (`remoteTabs`), of an unlisted remote once its queue has answered that caller (`unlistedQueue`, Q-UI-125465); the view `downloads`; the address of a local or virtual repository's tab Downloads leads to its content; the repository's `cacheFillAction` for the tab |
 | [repository-tabs.ts](../../web/src/app/features/repositories/content/repository-tabs.ts) | the strip of every repository's page (`remote` for **Upstream** and **Downloads**, `details` for **Details**, the last, Q-UI-1067): the content tab captioned as its list, **Downloads** with `· n failed`; it reads the counts once on the content tab, the tab Downloads passes its own |
 | [downloads/](../../web/src/app/features/repositories/downloads/remote-downloads.ts) | `remote-downloads.ts`, `.html`, `.scss`: the table **Bulk downloads** over the head (a bulk's **Status**, its state and one sentence from `bulkStatus` of `download-words.ts`, Q-UI-2553; its counters, **Cancel** or **Start again**, Q-CUR-168), the head (states, **Failure**, **Retry all failed**, the pause), the bulk's line, the table of rows, the opened row (its whole failure read with `GET downloads/{id}` while it is open, R-CUR-036), the refresh of both; `download-failure.ts`, `.html`, `.scss`: an opened row's or a bulk's failure (R-UI-299): `<quader-stages>` of [stages.ts](../../web/src/app/shared/ui/stages.ts) (a row's only), the attempts and what follows, the facts with the trace ID's copy, **Copy report**; with `byPath` (a format without package names) the rows alone under **File**, no bulk or sync read (Q-UI-2021); `download-limit-notice.ts`, `.html`, `.scss`: the notice above them while an upstream's rate limit holds the queue (Q-UI-1100, the offer of an account of Q-UI-1160); `download-syncs.ts`, `.html`: the section **Kept in sync** over the bulks (R-CUR-027, Q-CUR-250), its rows' menu and its own live read (`DOWNLOADS_REFRESH_MS` of `downloads-refresh.ts` while a run is in progress); `download-words.ts`: the words of the states, outcomes, classes and steps, the interval of the syncs (`syncIntervalSentence`), a bulk's range of versions (`versionRangeText`, "From 5.0.0 up to 5.4.7", on the bulk's line in the table and above its rows, Q-CUR-193), the failure's one line, and `failureSentence`, the failure in the screen's language from its bound, its status, its code and `target`, else its class (Q-CUR-169; a new code of the engine or the queue gets a sentence here and a row in Q-CUR-169's table); `notRetriedText` and `followText` (what follows an attempt), `downloadStageRows`, `attemptLines` and `downloadReport` (R-UI-299); `classCodeSentence`, the sentence of a failure that carries only its class and code (the tab Upstream's version row, the top bar's panel), `requestStageRows`, the three stages a screen draws for a failure without stages (a preview's, a mirror package's, Q-UI-2490), and `mirrorFollow`, what a mirror's pass does with a failed package (R-REPO-086); `?row=` opens a listed row once, so **Details** of the tab Upstream and **Show in queue** of the panel land on it opened |
-| [remote-downloads-api.ts](../../web/src/app/api/remote-downloads-api.ts) | `RemoteDownloadsApi` over R-CUR-012's operations (the start and the preview are R5b's), bound to its HTTP implementation by its own `@Injectable`, the fake in [fakes-remote-downloads.ts](../../web/src/app/api/testing/fakes-remote-downloads.ts) |
+| [remote-downloads-api.ts](../../web/src/app/api/remote-downloads-api.ts) | `RemoteDownloadsApi` over R-CUR-012's operations (the start and the preview are in the next table), bound to its HTTP implementation by its own `@Injectable`, the fake in [fakes-remote-downloads.ts](../../web/src/app/api/testing/fakes-remote-downloads.ts) |
 | [problem-messages-downloads.ts](../../web/src/app/core/http/problem-messages-downloads.ts) | the words of `not_retryable`, `already_queued`, `download_queue_full` |
 | [downloads.ts](../../web/e2e/renders/downloads.ts), `screens.ts` | the renders: `repository-npm-remote-downloads` (the seed's queue, then bulks and a queue of every state answered in the browser, a failure opened, a bulk, the bulk that failed before its first row) and `repository-oci-probed-downloads` (a probe's row of the server's own); [downloads-failed.ts](../../web/e2e/renders/downloads-failed.ts): `remote-downloads-failed`, an Ollama remote's failures of every side and retry decision opened, as `ada` and `sam` (R-UI-299); [downloads-why.ts](../../web/e2e/renders/downloads-why.ts): `upstream-version-failed` (its **Details** followed), `download-preview-failed` and the failures of `mirror-failures`; `upstream-downloads-panel-failed` in [upstream-downloads.ts](../../web/e2e/renders/upstream-downloads.ts) |
 
 Tests and what they cost: [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts), web unit,
 twelve cases, about 0.7 s, rows of a few hundred bytes in memory; the renders gain two screens (the walk's four states as three users,
-one state as one user, at three widths and two schemes: about 45 s on the development machine). No Go, no integration or end-to-end case: the queue's API is R4's and
-held there.
+one state as one user, at three widths and two schemes: about 45 s on the development machine). No integration or end-to-end case: the queue's API is
+held at its own tier.
 
-What is rendered before each lands (rule 11; both schemes, 1440 px and 375 px, as `sam`, `priya` and `ada`, realistic data, never committed):
-R5a, the strip on an npm and an OCI remote and its absence on a local one, the tab Downloads empty, with waiting and running rows, with a
-failed row opened, with a bulk; R5b, every state of R-CUR-018: a search with states, a reader in mode `onlyAllowed`, a package with
+What is rendered (both schemes, 1440 px and 375 px, as `sam`, `priya` and `ada`, realistic data): the strip on an npm and an OCI remote and its absence on a local one, the tab Downloads empty, with waiting and running rows, with a
+failed row opened, with a bulk; every state of R-CUR-018: a search with states, a reader in mode `onlyAllowed`, a package with
 thousands of versions, ghcr.io's lookup only, the upstream down, the budget used up, a too large document, Debian with a suite not read, the
 requests panel, the preview, the rule list, the settings section. Tests: web unit (Vitest, seconds), the UI layout checks gain about 20
 screens (about 60 s).
 
-R5b, built on 2026-11-24 (R-CUR-018, [Q-CUR-150](../spec/remote-curation.md#q-cur-150--the-strip-holds-the-content-upstream-and-downloads-for-every-signed-in-reader-the-strip-counts-the-open-requests-itself)
+The tab Upstream and the settings' section Delivery (R-CUR-018, [Q-CUR-150](../spec/remote-curation.md#q-cur-150--the-strip-holds-the-content-upstream-and-downloads-for-every-signed-in-reader-the-strip-counts-the-open-requests-itself)
 to [Q-CUR-155](../spec/remote-curation.md#q-cur-155--the-catalogues-own-states-are-sentences-of-the-screen-the-upstreams-own-sentences-stand-as-the-upstream-wrote-them)).
-No Go and no API change: the screens speak the operations of R2, R3, R4 and R2b as built. What every format shows comes from the
+What every format shows comes from the
 repository's capabilities (`GET …/upstream`), so a new format adds nothing to the screens but, where it names a level of a new kind or a
 verdict that cannot exist, one word in [upstream-words.ts](../../web/src/app/features/repositories/upstream/upstream-words.ts).
 
@@ -589,13 +550,13 @@ state said once, two cases of about 0.2 s together, Q-UI-1190 to Q-UI-1192);
 [dist-tags.spec.ts](../../web/src/app/views/packages/dist-tags.spec.ts), one case of pure functions, milliseconds; [repository-delivery.spec.ts](../../web/src/app/features/repositories/repository-delivery.spec.ts),
 two cases, about 0.2 s; one case of [remote-downloads.spec.ts](../../web/src/app/features/repositories/downloads/remote-downloads.spec.ts)
 changed for the third tab. The renders gain six screens: about 4 minutes on the development machine, most of it the npm walk; its package
-answers 24 versions, since a page of 100 stacked at 390 px is a picture of about 20,000 px. No Go, no integration or end-to-end case: the
-operations are R2's, R3's, R4's and R2b's and held there; the end-to-end case of each format is R6's.
+answers 24 versions, since a page of 100 stacked at 390 px is a picture of about 20,000 px. No integration or end-to-end case: the
+operations are held at their own tier; the end-to-end case of each format is [below](#clients-and-documents).
 
-## R6 · Clients and documents
+## Clients and documents
 
-Built on 2026-11-24 ([Q-CUR-160](../spec/remote-curation.md#q-cur-160--an-oci-referrers-tag-is-no-version-it-follows-its-subject) to
-[Q-CUR-163](../spec/remote-curation.md#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view)).
+The decisions are [Q-CUR-160](../spec/remote-curation.md#q-cur-160--an-oci-referrers-tag-is-no-version-it-follows-its-subject) to
+[Q-CUR-163](../spec/remote-curation.md#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view).
 
 | File | What |
 |---|---|
@@ -604,26 +565,25 @@ Built on 2026-11-24 ([Q-CUR-160](../spec/remote-curation.md#q-cur-160--an-oci-re
 | [24-upstream.spec.ts](../../web/e2e/tests/24-upstream.spec.ts) | the journey of the tab Upstream: a Reader looks up and asks, a Maintainer allows from the requests, the version is delivered; `TestE1_11Journeys` publishes its package to the npm test upstream (`QUADER_E2E_UPSTREAM_PACKAGE`) |
 | [remote-curation.md](../manual/security/remote-curation.md) (manual) | the page of curating a remote: the rules, the tab Upstream, requests, allowing, downloads ahead, the tab Downloads, the clients' table; the help of the tabs Upstream and Downloads opens it ([help-topics.ts](../../web/src/app/core/help-topics.ts)) |
 
-What the cases found and what holds each now, at its cheapest tier:
+What the formats' clients need and what holds it, at its cheapest tier:
 
-| Defect | Fixed in | Held by |
+| What holds | Where | Held by |
 |---|---|---|
-| A manifest by digest of an image with version rules answered 500: the decision read the stored tags with no transaction | `TagTargets` in [store_signatures.go](../../internal/formatdata/oci/store_signatures.go) | `TestR_OCI_038_AnAllowedTagsManifestIsServedByItsDigestAndAReferrersTagFollowsItsSubject` (area `ociremote`) |
-| Docker's referrers tag (`sha256-<hex>`) was refused as a version, and the pull of an allowed tag failed (Q-CUR-160) | `Classify` in [paths.go](../../internal/formats/oci/paths.go), `remoteManifestGet` in [remote_handlers.go](../../internal/formats/oci/remote_handlers.go) | the same case |
-| A Debian remote APT read by hash parsed no index: no rows for the catalogue, a download ahead or the pool digests (Q-CUR-162) | `byHashFilled` in [hooks.go](../../internal/formats/deb/hooks.go) | `TestR_DEB_023_AnIndexFetchedByItsHashIsParsed` (area `debremote`) |
-| Every catalogue call of the role `api` panicked: its background engine registered the caches of the read-only view a second time (Q-CUR-163) | `proxy.Options.View`, [wire_virtual_engine.go](../../internal/app/wire_virtual_engine.go), [wire_mirror_host.go](../../internal/app/wire_mirror_host.go) | `TestR_CUR_009_TheCatalogueAnswersOnAReplicaOfTheRoleAPI` (area `npm`) |
+| A manifest by digest of an image with version rules is decided by the stored tags that name it | `TagTargets` in [store_signatures.go](../../internal/formatdata/oci/store_signatures.go) | `TestR_OCI_038_AnAllowedTagsManifestIsServedByItsDigestAndAReferrersTagFollowsItsSubject` (area `ociremote`) |
+| Docker's referrers tag (`sha256-<hex>`) is no version; it follows its subject (Q-CUR-160) | `Classify` in [paths.go](../../internal/formats/oci/paths.go), `remoteManifestGet` in [remote_handlers.go](../../internal/formats/oci/remote_handlers.go) | the same case |
+| An index APT reads by its hash is parsed like one read by its name (Q-CUR-162) | `byHashFilled` in [hooks.go](../../internal/formats/deb/hooks.go) | `TestR_DEB_023_AnIndexFetchedByItsHashIsParsed` (area `debremote`) |
+| The background engine of the role `api` shares the caches of its read-only view (Q-CUR-163) | `proxy.Options.View`, [wire_virtual_engine.go](../../internal/app/wire_virtual_engine.go), [wire_mirror_host.go](../../internal/app/wire_mirror_host.go) | `TestR_CUR_009_TheCatalogueAnswersOnAReplicaOfTheRoleAPI` (area `npm`) |
 
 Tests and what they cost: the five cases, 2.7 to 11.4 s each in their own leg beyond the set's fixture, bytes to kilobytes
 ([e2e.md](e2e.md#what-a-new-format-adds-to-the-tests) has the table); the journey about 6 s in the set `access-long` (5.9 s measured, the npm test upstream and one package of a few hundred bytes); the integration cases
 about 2 s each (`ociremote` gains two subtests, `debremote` and `npm` one case each). No leg loads another format's client.
 
-The developer pages this change touches: [mirror.md](mirror.md) (the scope `remote.mirror.include` and the rules in the pass's admission,
+Related pages: [mirror.md](mirror.md) (the scope `remote.mirror.include` and the rules in the pass's admission,
 the engine of the role `api`), [coordination.md](coordination.md) (the queue `downloads` and the two tasks), [deb.md](deb.md) (the parse
-of a by-hash index); [formats.md](formats.md) and [proxy.md](proxy.md) held what R2, R3 and R4 changed already.
+of a by-hash index), [formats.md](formats.md) and [proxy.md](proxy.md).
 
 ## What was not verified
 
-- The migration is 00114 (00113 is the version list keyset of another package, which lands first); a package that adds a migration takes the next free one when it lands.
 - Docker Hub's search, Quay's and GitLab's APIs and npm's replication host were read live once on 2026-11-23; their answers' fields are
   observed, not specified by their operators (R-OCI-038, upstream research).
 - Whether a GitLab registry credential is accepted by the GitLab REST API was not tried; the catalogue sends none there.

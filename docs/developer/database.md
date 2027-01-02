@@ -1509,7 +1509,7 @@ follows 00104_signature_releases.
 ## The keys of encrypted stored content (00107)
 
 [00107_storage_keys](../../internal/meta/postgres/migrations/00107_storage_keys.sql) is an expand step of package 2 of the encryption of
-stored content ([stored-content-encryption.md](stored-content-encryption.md#package-2-the-keys-as-built), [spec](../spec/storage.md)
+stored content ([stored-content-encryption.md](stored-content-encryption.md#the-keys), [spec](../spec/storage.md)
 R-STOR-083): `storage_keys`, a row per storage key or name key ever drawn or imported, never deleted (00112 lets a destroyed key keep its row without its sealed value, R-STOR-097, [below](#destroyed-storage-keys-00112)), with the key sealed by the key ring under
 its `key_id` (the sealed column `keys.Column()`); CHECKs that the identifier names the row's kind, connection and generation (Q-STOR-324), a
 unique key per connection, kind and generation and a partial unique index of the active key per connection and kind, which decides two
@@ -1523,7 +1523,7 @@ class `data` ([tables_storage_keys.go](../../internal/meta/postgres/tables_stora
 ## Destroyed storage keys (00112)
 
 [00112_storage_keys_destroyed](../../internal/meta/postgres/migrations/00112_storage_keys_destroyed.sql) is an expand step of package 7 of
-the encryption ([stored-content-encryption.md](stored-content-encryption.md#package-7-destroying-a-retired-connections-keys-as-built),
+the encryption ([stored-content-encryption.md](stored-content-encryption.md#destroying-a-retired-connections-keys),
 [spec](../spec/storage.md) R-STOR-097, R-STOR-103): `storage_keys.sealed_key` becomes nullable and `destroyed_at` joins it; the state's
 CHECKs of 00107 (the column CHECK `storage_keys_state_check` and the third table CHECK, which PostgreSQL named `storage_keys_check2`) are
 replaced by four named ones: the state is `active`, `retired` or `destroyed`, `retired_at` is set unless the row is active, and a destroyed
@@ -1537,7 +1537,7 @@ is renamed when it lands first.
 ## The curation of a remote repository (00114)
 
 [00114_remote_curation](../../internal/meta/postgres/migrations/00114_remote_curation.sql) is the expand step of the contracts package of
-T-24 ([remote-curation.md](remote-curation.md#c--contracts), [spec](../spec/remote-curation.md) R-CUR-006, R-CUR-011, R-CUR-015,
+T-24 ([remote-curation.md](remote-curation.md#contracts), [spec](../spec/remote-curation.md) R-CUR-006, R-CUR-011, R-CUR-015,
 R-CUR-016, R-DEB-036). New tables, keys and indexes inline: `remote_delivery_requests` (one open entry per repository and subject, a
 partial unique index) with `remote_delivery_request_askers` (an index by person for a person's own entries),
 `remote_delivery_rules` (the subject is the identity: a unique index over the kind and the coalesced pattern, name and version),

@@ -1,67 +1,36 @@
-# Encryption of stored content: the build plan
+# Encryption of stored content
 
-Status: specified on 2026-11-22; package 1, the format and its tools, built on 2026-11-22 ([below](#package-1-the-format-as-built));
-package 2, the keys, built on 2026-11-22 ([below](#package-2-the-keys-as-built)); package 3, the encrypted connections in the store and the
-sessions, built on 2026-11-22 ([below](#package-3-encrypted-connections-as-built)): `encrypted: true` is accepted by the configuration
-and, since package 6, by the chart; package 4, the jobs, the backup and the restore, built on 2026-11-23
-([below](#package-4-as-built)); package 5, the Bastion's cache, built on 2026-11-22 on the format
-([below](#package-5-the-bastions-cache-as-built)); package 6, the offline tool, the chart's acceptance, the rest of the API and the
-documentation, built on 2026-11-23 ([below](#package-6-the-offline-tool-the-chart-the-api-and-the-documentation-as-built));
-package 7, the destruction of a retired connection's keys,
-built on 2026-11-23 ([below](#package-7-destroying-a-retired-connections-keys-as-built)) ([storage.md](../spec/storage.md#encryption-of-stored-content) R-STOR-048, R-STOR-075 to
-R-STOR-091, R-STOR-097 to R-STOR-103; [backup-and-restore.md](../spec/backup-and-restore.md) R-BAK-031, R-BAK-032; [bastion.md](../spec/bastion.md) R-BAS-061;
-[architecture.md](../spec/architecture.md) R-ARCH-021; [ha-and-helm.md](../spec/ha-and-helm.md) R-HA-072;
-[ADR-244](../decisions.md#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring),
-[ADR-245](../decisions.md#adr-245--the-bastions-cache-is-encrypted-in-the-stored-format-under-one-key-from-its-chart); security pages
-[stored-content-format.md](../security/stored-content-format.md), [stored-content-keys.md](../security/stored-content-keys.md),
-[stored-content-visibility.md](../security/stored-content-visibility.md)). Stage 2 of the owner's topic on the stored content. This page is
-the build plan: the seven packages, what each owns, the order against stage 1's packages ([blob-store.md](blob-store.md#several-connections-the-build-plan)),
-the tests and what they cost.
+An encrypted connection keeps every blob in Quader's own segment format. The requirements are R-STOR-048, R-STOR-075 to R-STOR-091 and
+R-STOR-097 to R-STOR-103 of [storage.md](../spec/storage.md#encryption-of-stored-content),
+[R-BAK-031 and R-BAK-032](../spec/backup-and-restore.md#r-bak-031--backup-and-restore-of-encrypted-connections),
+[R-BAS-061](../spec/bastion.md#r-bas-061--the-cache-encrypted-in-the-stored-format) and
+[R-HA-072](../spec/ha-and-helm.md#r-ha-072--the-object-store-connections-in-the-chart); the decisions behind them are
+[ADR-244](../decisions.md#adr-244--encrypted-connections-quaders-own-segment-format-bound-to-the-content-the-wrapped-key-once-at-the-object-a-storage-key-per-connection-under-the-key-ring)
+and [ADR-245](../decisions.md#adr-245--the-bastions-cache-is-encrypted-in-the-stored-format-under-one-key-from-its-chart). The security pages are
+[stored-content-format.md](../security/stored-content-format.md), [stored-content-keys.md](../security/stored-content-keys.md) and
+[stored-content-visibility.md](../security/stored-content-visibility.md).
 
 ## What has to be in your head first
 
-- **Stage 1 leaves the seams; stage 2 fills them.** The store's interface carries object metadata, the copy row has `object_key`,
-  `stored_size` and `storage_key_id`, every size check compares `stored_size`, and each connection has one reader and one naming function
-  ([storage.md](../spec/storage.md) R-STOR-062). On a plain connection the reader is the identity and the name is `blob.Key`; stage 2 gives an
-  encrypted connection a reader that decrypts and a name that is keyed. Nothing above `internal/blob` learns of encryption: a format, the
-  scanners and every caller of `blob.Store.Open` see plaintext.
+- **Nothing above `internal/blob` learns of encryption.** Each connection has one reader and one naming function
+  ([storage.md](../spec/storage.md) R-STOR-062). On a plain connection the reader is the identity and the name is `blob.Key`; an encrypted
+  connection has a reader that decrypts and a name that is keyed. A format, the scanners and every caller of `blob.Store.Open` see plaintext.
 - **The format is a leaf.** `internal/blob/blobcrypt` knows bytes, keys and records, standard library only; it knows no connection, no
   database and no store. Everything else calls it.
 - **The record lies once, at the object.** No column holds a data key or a wrap; `blob_copies.storage_key_id` is bookkeeping (the counts of
   the API, which generation wraps how much), never what a read opens. A read opens what the object's metadata names.
 - **Storage keys are rows, sealed by the key ring.** Register the sealed columns and the key ring's status, canary, compatibility check and
-  re-encrypt task cover them; there is no second mechanism to build for the rotation.
+  re-encrypt task cover them; the rotation has no second mechanism.
 - **An unknown key is not damage.** Every other failure of the record or a segment marks the copy `corrupt`; `unknown_key` marks nothing,
   because the export's import can still bring the key back. A destroyed key is damage: `destroyed_key` marks, because nothing brings that key
   back (R-STOR-101).
 - **A key is destroyed only with its whole retired connection, and its row stays.** Nothing destroys a key by itself; the operator's command
-  refuses while anything Quader still serves needs one, the pool of a retained backup included, which is why package 4 names an encrypted
+  refuses while anything Quader still serves needs one, the pool of a retained backup included, which is why the backup names an encrypted
   pool object by its key and copies it again from a connection that stays (R-STOR-097 to R-STOR-100, R-BAK-032).
 - **No copy of ciphertext between connections.** Every copy into an encrypted connection is new bytes under a new data key; server-side copies
   stay a matter between plain connections.
 
-## Work packages
-
-At most four packages run at once, counting the packages of stage 1 that run then. Directories (or, where named, files) of packages that run
-at the same time are disjoint.
-
-| Package | After | What it builds | Owns |
-|---|---|---|---|
-| **1 · The format and its tools** | nothing; it can start before stage 1 lands | The codec of R-STOR-076 to R-STOR-078: segments, the final segment, `S(L)` and its inverse, the range planner, the nonce derivation of R-STOR-080, the record (encode, decode, wrap, unwrap, commitment), the keyed name of R-STOR-086, the tail segments of R-STOR-081, a reader that runs the checks of R-STOR-077 in their order with named errors; the vector files and the independent check of R-STOR-079 (run once, the result recorded below); the five fuzz targets, the nightly job of R-STOR-091 and its Makefile target | `internal/blob/blobcrypt/` (new), `tools/blobvectors/` (new), the job `fuzz-stored-format` in `.github/workflows/performance.yml`, a Makefile block `fuzz-stored-format` |
-| **2 · The keys** (built, [below](#package-2-the-keys-as-built)) | stage 1's package A (the table `storage_connections`, the connection set, the marker and the start check) | The migration of R-STOR-083 (`storage_keys`, `storage_connections.keyed_names`, `upload_sessions.sealed_data_key` and `sealed_segments`, the stored columns of `upload_session_parts`); the two sealed columns registered; drawing keys at first sight with the refusal over a used location; holding them per replica, the change area `storage_keys` and the re-read for an unknown identifier; `quader admin storage keys export`, `import` and `new-generation` with their audit events (R-STOR-085); `CopyDataKey` and its architecture rule (R-STOR-083; the callers it allows are `internal/blob` and `internal/downloadlinks`, the handover's package, R-STOR-096 and [bastion-handover.md](bastion-handover.md)) | `internal/blob/keys/` (new), the stage's migration and `queries/storage_keys.sql` under `internal/meta/postgres/`, `cmd/quader/admin_storage_keys.go`, `internal/app/wire_storage_keys.go`, the change area in `internal/cluster/areas.go`, the rule in `internal/archtest` |
-| **3 · Encrypted connections in the store, and the sessions** (built, [below](#package-3-encrypted-connections-as-built)) | 1, 2, and stage 1's packages A and B | `encrypted: true` accepted with `keyed_names` and the part-size rule (R-STOR-075); the start check's requirement of `metadata`; the naming function for keyed names; the connection's encrypting writer and decrypting reader: the commit's writes with the record and `HeadObject`'s check, the copy row's `stored_size` and `storage_key_id` (R-STOR-080); whole and ranged reads, the marks, `unknown_key`, the metric (R-STOR-082); the sessions with the sealed data key, the tails, the counter and both finalize paths (R-STOR-081); the conformance pass with an encrypted connection; the integration case of a rotation (R-STOR-084) | `internal/config/storage.go` (stage 2's rules), `internal/blob` (all files but `gc*.go`, `sweep.go` and the packages `blobcrypt`, `keys`, `reconcile`, `scrub`, `verify`), `internal/blob/s3`, `internal/blob/blobtest`, `internal/uploads`, `internal/app/wire_blob.go`, `test/integration/blob/rotation_test.go`, the encrypted pass in `test/integration/blob/conformance_test.go` |
-| **4 · The jobs, the backup and the restore** (built, [below](#package-4-as-built)) | 3, and stage 1's packages B (orphan sweep), C (reconciliation), D (scrub, operator check) and E (backup, restore) | The reconciliation's four cases and the spool for streams into an encrypted connection, the scrub's marks and repair, the orphan sweep's reading of the record, the operator check's record (R-STOR-087); the pool with records, `verify --deep` with and without `--key-ring`, the restore's table and its drawing of keys (R-BAK-031); the pool's keys and the re-pool (R-BAK-032): pool names with the key's identifier, the blob list's pool column and its final write after the copies, pins with `pool` kept until the run's end, the manifest's `storageKeys` and its schema, `retained[].poolKeyIds` and `sealedKeyIds`, the re-pool, a draining connection's copies after every other (Q-BAK-76), and the sweep, `verify` and the restore by pool name; the integration cases of the jobs and of the backup | `internal/blob/reconcile/`, `internal/blob/scrub/`, `internal/blob/sweep.go`, `internal/blob/verify`, `internal/backup`, `internal/backup/format` (blob list, manifest, schema), `cmd/quader/backup_*.go`, a migration step for `backup_blob_pin.pool`, `test/integration/blob/encrypted_jobs_test.go`, `test/integration/backup/encrypted_test.go` |
-| **5 · The Bastion's cache** | 1 | R-BAS-061: the encrypted layout below the key's tree, the sealed entries, the audit spool in the format, the sweep of other trees; `bastion.cache.encryption_key_file`; `secrets.cacheKey` in the Bastion's chart and its render tests | `internal/bastion/cache`, `internal/config/bastion_role.go`, `deploy/helm/quader-bastion`, the Bastion's chart tests under `test/chart` |
-| **6 · Offline tool, chart, API and documentation** (built, [below](#package-6-the-offline-tool-the-chart-the-api-and-the-documentation-as-built)) | 2 and 3, and stage 1's packages E (chart) and F (API, manual) | `quader admin storage offline` (R-STOR-089); the chart's acceptance of `encrypted`, the refusal of `keyed_names` alone and the rule of `QuaderStorageUnknownKey` (R-HA-072, R-HA-045, R-STOR-088); `keyedNames` and `storageKeys[]` in the connections' API (R-STOR-088, Q-API-405; built ahead with stage 1's package F, which leaves this package the acceptance case of an encrypted connection and `state: destroyed` with `destroyedAt`); `destroyed_key` in `offline list` (R-STOR-089, R-STOR-103); the README's and the manual's sentences of R-STOR-090; this page and the developer pages of the store brought to what runs | `cmd/quader/admin_storage_offline.go`, `deploy/helm/quader` (stage 2's lines), `test/chart` (the main chart's cases), the connections' handler file in `internal/api/v1` and its paths in `api/openapi.yaml`, `README.md`, `docs/manual`, `docs/developer` |
-| **7 · Destroying a retired connection's keys** (built, [below](#package-7-destroying-a-retired-connections-keys-as-built)) | 2 and 3; it may land before 4, because the backups' check refuses what it cannot read (R-STOR-100) | R-STOR-097 to R-STOR-103: the migration step (`sealed_key` nullable, `destroyed_at`, the state CHECKs, `storage_key_exports`), the walk skipping destroyed rows; the holders and the backups' check read in one transaction; `quader admin storage keys destroy` with its dry run, confirmation, exit codes, text and JSON, the change payload version 2 and the journaled event `system.storage.keys_destroyed`; the holders forgetting and loading over destroyed rows; `destroyed_key` in `blobcrypt` and its mapping in the store's reader, the scrub and the orphan sweep; the destroyed-id rule at start, in `Ensure` and in the restore's drawing; export and import of destroyed rows; the journal's replay handler (ha-and-helm.md R-HA-054, Q-HA-416); the audit registry and labels; the promise and the operator's steps in the README and the manual (R-STOR-090) | the migration step and `queries/storage_keys.sql` under `internal/meta/postgres/`; `internal/blob/keys` (new `destroy.go` and `replay.go`; `holder.go`, `export.go`, `draw.go`, `rows.go`, `keystest`); one reason in `internal/blob/blobcrypt/errors.go`; the mapping of `destroyed_key` in `internal/blob`'s reader (package 3's file, after 3 has landed); the destroyed-id rule in `internal/blob/record.go`; `cmd/quader/admin_storage_keys.go`; the handler's registration in `internal/app/wire_storage_keys.go`; `internal/audit/events_storage.go` and the audit labels with both translation files; `test/integration/blob/storage_keys_test.go`; `README.md`, `docs/manual`, the security pages, this page |
-
-The order: 1 first (now); 2 as soon as stage 1's package A is on `main`; 5 beside 2, after 1; 3 when 1, 2 and stage 1's B have landed; 4 after
-3 and stage 1's C, D and E; 6 after 3 with stage 1's E and F; 7 after 2 and 3 (4 has landed, so every backup run records the
-`poolKeyIds` that R-STOR-100's check reads). Package 3 is the one that makes `encrypted: true` accepted; it changes the README
-and the manual's pages of R-STOR-090 in the same change if package 6 has not yet landed, so that no release accepts the key without the
-sentence about the lost key ring.
-
-## Package 1: the format as built
+## The format
 
 [internal/blob/blobcrypt](../../internal/blob/blobcrypt/doc.go) is the format `quader-blob-v1`, a leaf of the standard library (AES-256-GCM,
 HKDF-SHA-256, HMAC-SHA-256, SHA-256), which `TestThePackageImportsTheStandardLibraryOnly` holds. It knows no connection, database or store.
@@ -77,23 +46,19 @@ HKDF-SHA-256, HMAC-SHA-256, SHA-256), which `TestThePackageImportsTheStandardLib
 | [name.go](../../internal/blob/blobcrypt/name.go) | `KeyedName` and `KeyedPrefix` (R-STOR-086) |
 | [errors.go](../../internal/blob/blobcrypt/errors.go) | `Reason` (the label `reason` of R-STOR-082), `Error`, the sentinels `ErrFormat` to `ErrDigest`, `ReasonOf`, `Reason.MarksCorrupt` (all but `unknown_key`) |
 
-What packages 2 to 6 build on: package 2 opens a sealed row into `NewStorageKey(id, raw)` and draws keys with `NewKey(crypto/rand.Reader)`;
-`CopyDataKey` returns the `DataKey` that `Open` yields (both built, [below](#package-2-the-keys-as-built)). Package 3 writes a part or a whole object with `NewSection` over a section of the
-spool (the payload checksum is a first pass over the same `Section`, the SDK's retry a `Seek` to 0), makes the record with `Wrap` and
-`Metadata`, checks a `HeadObject` with `Open`, reads with `Open` and `NewReader` or `PlanRange`, `Open` (the total as `ObjectSize`) and
-`NewRangeReader`, counts a failure by `ReasonOf` and marks by `MarksCorrupt`; a session seals its data key's `Key.Bytes()` into its row,
-writes tails with `NewTailSection` and reads them with `NewTailReader`, and names objects with `KeyedName`. Package 4's orphan sweep runs
-`OpenRecord` (the steps of `Open` that need no copy row) and compares `KeyedName` of the unwrapped digest; its operator check runs `Open`
-against the copy row and the blob row. Package 5 seals its cache with the same
-writer and readers. Package 6's offline tool reads a record file (the object's metadata as JSON, the form of the vectors' `.record.json`).
+Who calls what: the keys open a sealed row into `NewStorageKey(id, raw)` and draw keys with `NewKey(crypto/rand.Reader)`. The store writes a
+part or a whole object with `NewSection`, makes the record with `Wrap` and `Metadata`, checks a `HeadObject` with `Open`, reads with `Open`
+and `NewReader` or `PlanRange` and `NewRangeReader`, counts a failure by `ReasonOf` and marks by `MarksCorrupt`. A session writes its tails
+with `NewTailSection` and reads them with `NewTailReader`. The orphan sweep runs `OpenRecord` (the steps of `Open` that need no copy row) and
+compares `KeyedName` of the unwrapped digest. The Bastion's cache and the offline tool use the same writer and readers.
 
 A failure of the body is an `*Error` with its reason; a body that ends early is a transport error with `io.ErrUnexpectedEOF` in its chain and
 no reason, which marks nothing; a body longer than the object is `size`. A failed key lookup passes through as it is.
 
-## Package 2: the keys as built
+## The keys
 
-[R-STOR-083](../spec/storage.md#r-stor-083--the-storage-keys-and-the-name-keys) to R-STOR-085, with the builder's decisions Q-STOR-324 to
-Q-STOR-329. It runs on an installation since package 3 accepts `encrypted: true`: a replica draws and holds the keys of each encrypted
+[R-STOR-083](../spec/storage.md#r-stor-083--the-storage-keys-and-the-name-keys) to R-STOR-085, with the decisions Q-STOR-324 to
+Q-STOR-329. A replica draws and holds the keys of each encrypted
 connection; with plain connections only the holder of every replica stays empty. An installation with plain connections only gets the migration `00107_storage_keys` (an
 empty table, four columns and one row of `cluster_epoch`), an empty holder in its blob area, two more columns that the task
 `secrets-reencrypt` walks (both empty) and three commands; its start and its downloads do nothing new.
@@ -103,7 +68,7 @@ empty table, four columns and one row of `cluster_epoch`), an empty holder in it
 | [00107_storage_keys.sql](../../internal/meta/postgres/migrations/00107_storage_keys.sql) | `storage_keys` with the CHECKs of Q-STOR-324 and the partial unique index of the active key; `storage_connections.keyed_names`; `upload_sessions.sealed_data_key` and `sealed_segments`; `upload_session_parts.stored_size` and `stored_sha256`; the row `storage_keys` of `cluster_epoch` |
 | [storage_keys.sql](../../internal/meta/postgres/queries/storage_keys.sql), [tables_storage_keys.go](../../internal/meta/postgres/tables_storage_keys.go) | the statements of the package (the insert is `ON CONFLICT DO NOTHING`); the table is export class `data` |
 | [keys/ids.go](../../internal/blob/keys/ids.go) | the kinds and states, `ParseID` (an identifier names kind, connection and generation), the drawing of an identifier |
-| [keys/columns.go](../../internal/blob/keys/columns.go) | the two sealed columns registered with `internal/secrets` (`Column`, `SessionColumn`), `SealSessionKey` and `OpenSessionKey` for package 3, the seal and the opening of a row, `Refusal` |
+| [keys/columns.go](../../internal/blob/keys/columns.go) | the two sealed columns registered with `internal/secrets` (`Column`, `SessionColumn`), `SealSessionKey` and `OpenSessionKey`, the seal and the opening of a row, `Refusal` |
 | [keys/rows.go](../../internal/blob/keys/rows.go) | `Row`, the interface `Rows` and its PostgreSQL implementation `PG` |
 | [keys/holder.go](../../internal/blob/keys/holder.go) | `Holder`: the keys of one replica by identifier, `Load`, `Active`, `NameKey`, `Lookup` with the re-read at most once per 10 s per connection, `ApplyChange` and `FlushArea` of the change area `storage_keys` (a `cluster.Listener`; the name is `keys.ChangeArea`, since nothing below `internal/blob` imports `internal/cluster`, R-STOR-046), `Close` |
 | [keys/draw.go](../../internal/blob/keys/draw.go) | `Ensure`: the drawing at first sight, `LocationUsed` (one listing of `sha256/` and of `keyed/`) and the refusal |
@@ -132,11 +97,10 @@ Which encrypted connection gets keyed names is the element's `keyed_names` (`Con
 
 **While it runs:** a change of the area `storage_keys` (payload `{"connection": "<id>"}`) marks the connection, and the next `Active` reads its
 rows again; a record that names an identifier the replica does not hold makes `Lookup` read them again, at once after a change and otherwise
-at most once per 10 seconds, and returns nil (`unknown_key`) when they do not hold it. Rows are never deleted, so a held key is never replaced
-or dropped; `Close` destroys every key when the replica stops. (Package 7 changed this: a change of payload version 2 destroys and drops every
-key of its connection, and a load that finds a destroyed row destroys and drops the held key, R-STOR-101,
-[below](#package-7-destroying-a-retired-connections-keys-as-built).) `CopyDataKey` takes the copy row and the blob's size its caller read
-(since the handover's package 4, Q-STOR-470: it read them again before), sends one `HeadObject` and runs `blobcrypt.Open` with the holder's
+at most once per 10 seconds, and returns nil (`unknown_key`) when they do not hold it. Rows are never deleted, so a held key is never
+replaced. A change of payload version 2 destroys and drops every key of its connection, and a load that finds a destroyed row destroys and
+drops the held key (R-STOR-101, [below](#destroying-a-retired-connections-keys)); `Close` destroys every key when the
+replica stops. `CopyDataKey` takes the copy row and the blob's size its caller read (Q-STOR-470), sends one `HeadObject` and runs `blobcrypt.Open` with the holder's
 `Lookup`; it reads no row and marks nothing. Its caller is the handover to a Bastion ([bastion-handover.md](bastion-handover.md)).
 
 **The commands** (with the runtime database role, like `storage verify`): `export [--connection <id>]` reads the rows and writes
@@ -149,13 +113,7 @@ one with the ring (Q-STOR-328), draws generation `n + 1`, retires `n`, inserts `
 `system.storage.key_generation_added`. Both writing commands print the reminder to export. Every refusal exits `2` with a sentence that
 names identifiers and root keys; a database that does not answer exits `75`.
 
-**What package 3 builds on.** The writer asks `Holder.Active(ctx, connection)` for the storage key to `blobcrypt.Wrap` under and
-`Holder.NameKey(connection)` for `blobcrypt.KeyedName`; the reader passes `Holder.Lookup(ctx, connection)` to `blobcrypt.Open` (extend
-`blob.StorageKeys`, which holds `Lookup` only, with the two). A session seals its data key into `upload_sessions.sealed_data_key` with
-`keys.SealSessionKey(ring, sessionID, key)` and opens it with `keys.OpenSessionKey`; the walk of a rotation already covers the column. The
-element's `keyed_names` replaces `keyedNames` in [wire_storage_keys.go](../../internal/app/wire_storage_keys.go), and
-`storage_connections.keyed_names` waits for `RecordConnections` to write and compare it as a fixed property. A key is never to be logged or
-put in an error: the holder's keys render their identifier only.
+**Rule.** A key is never logged or put in an error: the holder's keys render their identifier only.
 
 **Tests and their cost**, measured on 2026-11-22 in the unit job's mode (`go test -race -covermode=atomic -coverpkg=./...`) on the development
 machine, and the integration case under the stack's lock:
@@ -163,7 +121,7 @@ machine, and the integration case under the stack's lock:
 | Test | Tier | Data | Time |
 |---|---|---|---|
 | `TestR_STOR_083_TheFirstReplicaDrawsTheKeysAndOthersReadThem`, `…AUsedLocationWithoutKeysRefusesTheStart`, `…ANewGenerationReachesEveryReplica`, `…NoKeyLeavesTheHolder`, `…AKeyTheRingCannotOpenStopsTheStart`, `…TheSealedColumnsAreRegistered`, `…TheHolderFollowsTheRegisteredChangeArea`, `TestR_STOR_084_TheWalkResealsBothColumnsAndChangesNoKey`, `TestKeyIdentifiers` | unit, `internal/blob/keys` (keystest, blobtest) | keys of 32 bytes, objects of a few bytes | 0.04 s |
-| `TestR_STOR_083_CopyDataKeyOpensTheRecordOfTheCopy` (renamed by the handover's package 4, which added each copy's own key and that no row is read) | unit, `internal/blob` (the fake database, three in-memory stores) | objects of up to 1,200 bytes | 0.02 s |
+| `TestR_STOR_083_CopyDataKeyOpensTheRecordOfTheCopy` (each copy's own key; no row is read) | unit, `internal/blob` (the fake database, three in-memory stores) | objects of up to 1,200 bytes | 0.02 s |
 | `TestR_STOR_085_TheExportAndTheImportRoundTrip`, `TestR_STOR_085_AnImportThatDoesNotFitExitsTwoAndWritesNothing`, `TestR_STOR_083_NewGenerationIsAuditedAndAnnounced` | unit, `cmd/quader` (keystest) | three keys, files of about 2 KB | 0.03 s |
 | `TestR_STOR_096_CopyDataKeyHasTwoCallers` | unit, `internal/archtest` (a fixture and the tree's syntax) | ten small files | 0.1 s besides the `go list` of the tree the package's other tests run anyway |
 | `TestR_STOR_083_TheStorageKeysInPostgreSQL` (the migration's rules, two replicas drawing at the same moment, the re-encryption of both columns at a rotation of the root, a new generation through the change area) | integration, `test/integration/blob` | a database of its own, eight rows | 0.8 s, most of it the migration of the database |
@@ -186,12 +144,10 @@ bound (`…a replica that missed the change reads the rows again …`); the chan
 area subtest); `Close` destroying the keys (`…Close destroys every key`); the walk over `upload_sessions.sealed_data_key` (the unit and the
 integration walk).
 
-## Package 3: encrypted connections as built
+## Encrypted connections in the store
 
 [R-STOR-075](../spec/storage.md#r-stor-075--an-encrypted-connection), R-STOR-080 to R-STOR-082, R-STOR-084's case with objects and R-STOR-086's
-naming, with the builder's decisions Q-STOR-380 to Q-STOR-385. `encrypted: true` and `keyed_names` are accepted by the configuration; the
-Helm chart refused `encrypted: true` until package 6. Nothing above `internal/blob` and `internal/uploads` learned of the encryption: a
-format, the scanners and every caller of `blob.Store.Open` see plaintext.
+naming, with the decisions Q-STOR-380 to Q-STOR-385.
 
 | File | Responsibility |
 |---|---|
@@ -200,7 +156,7 @@ format, the scanners and every caller of `blob.Store.Open` see plaintext.
 | [connections.go](../../internal/blob/connections.go) | the binding of the replica's keys and metrics to each connection (`New` does it), `KeyedNames`, the naming function `Name` and `ObjectKey` |
 | [sealedonly.go](../../internal/blob/sealedonly.go) | the client of an encrypted connection: a write of a blob's object without a record, and any copy from another bucket into one, is refused before it is sent (Q-STOR-382, `ErrPlaintextRefused`) |
 | [sealedwrite.go](../../internal/blob/sealedwrite.go) | `sealing` (a data key, a seed and a record per write), `putSealed` (one request or the multipart of [transfer.go](../../internal/blob/transfer.go), whose `preparePart` compares the plaintext it encrypts with the upload), `StagedSealed` and the finalize of a session's staging object: the copy with the record, or the stream of the staging parts as stored (`streamStaged`) |
-| [sealedread.go](../../internal/blob/sealedread.go) | the reader of every connection: `Read` (for the stage-1 jobs, without the blob's digest), `ReadBlob` (with it), the refusal of a record on a plain connection (Q-STOR-383), `sealedBody`, and `sealedDownload` (the marks and the stamp of a download) |
+| [sealedread.go](../../internal/blob/sealedread.go) | the reader of every connection: `Read` (for the jobs, without the blob's digest), `ReadBlob` (with it), the refusal of a record on a plain connection (Q-STOR-383), `sealedBody`, and `sealedDownload` (the marks and the stamp of a download) |
 | [download.go](../../internal/blob/download.go) | `Store.Open` over `ReadBlob`: a refusal before the first byte marks the copy as its reason says and falls over; `unknown_key` marks nothing |
 | [startcheck.go](../../internal/blob/startcheck.go) | `ErrMetadataNotKept`: an encrypted connection on a store without metadata stops the start |
 | [conformance_sealed.go](../../internal/blob/conformance_sealed.go) | the conformance check of the stored format against a store: a write with the record, a whole and a ranged read, a copy that replaces the record |
@@ -222,8 +178,7 @@ one `GetObject`, a ranged read one ranged `GetObject` of the window's segments (
 last data segment). The object size the store answers must be the copy's `stored_size`; then `blobcrypt.Open` runs steps 1 to 6 with the
 holder's lookup, and only then is a reader returned. A refusal before the first byte is counted, marks the copy `corrupt` unless its reason is
 `unknown_key`, and the read falls over; a refusal of the body marks and aborts the response. The reasons and which of them mark are
-`blobcrypt.Reason` and `Reason.MarksCorrupt`: a further reason (the `destroyed_key` of a later package) is a constant and a case there, and
-nothing here changes. A plain connection refuses an object that carries a record as `format`.
+`blobcrypt.Reason` and `Reason.MarksCorrupt`: a further reason is a constant and a case there. A plain connection refuses an object that carries a record as `format`.
 
 **A session** on an encrypted connection seals a data key into `upload_sessions.sealed_data_key` at its start (or at its move to an encrypted
 connection before its first write); each request opens it with the key ring through `SessionKeys`, draws its own seed and destroys the key at
@@ -236,16 +191,12 @@ session's data key (`copyReplacesMetadata`) or streams its parts as stored (with
 decrypted tails with a new data key. A copy to another connection (`min_copies` above 1) reads the content object through the connection's
 reader and writes it with a new data key.
 
-Until package 4 the stage-1 jobs passed over or refused an encrypted connection (Q-STOR-384, ended); what each job does now is in
-[package 4](#package-4-as-built). The collection deletes by the copy row's `object_key`, which is the keyed name, and `restore-versions`
-removes delete markers, whose versions keep their records; neither changed. The revocation journal, the marker and the probes stay plain
+What each job does on an encrypted connection is
+[below](#the-jobs-the-backup-and-the-restore). The collection deletes by the copy row's `object_key`, which is the keyed name, and `restore-versions`
+removes delete markers, whose versions keep their records. The revocation journal, the marker and the probes stay plain
 (Q-STOR-315), which the connection's client lets pass.
 
-**What package 6 builds on:** the counter `quader_storage_encrypted_read_failures_total` for `QuaderStorageUnknownKey`; the
-chart's render, which still refuses `encrypted: true`; the connections' API, built ahead with stage 1's package F, which shows
-`storage_connections.keyed_names` as `keyedNames` and counts `blob_copies.storage_key_id` per key in `storageKeys[].copies` through the storage
-summary, whose `presentBytes` sum `stored_size` (S(L) on an encrypted connection); `TestR_STOR_084`'s first subtest shows the three on an
-encrypted connection. **The signed links** (their second package, landed before this one): an encrypted connection's client wraps the guard
+**The signed links:** an encrypted connection's client wraps the guard
 (`sealedOnly`) and forwards `Presign` and `Fetcher`, so the link check runs on an encrypted connection with its plain probe (R-STOR-074,
 R-STOR-096) and passes where the store passes it; the connection serves no link, decided by `downloadlinks` on `Connection.Encrypted()`, and a
 blob whose only copy lies there streams (`TestR_STOR_088_AnEncryptedConnectionsOnlyCopyIsStreamed` in `internal/downloadlinks`).
@@ -256,7 +207,7 @@ machine, and the integration cases under the stack's lock:
 | Test | Tier | Data | Time |
 |---|---|---|---|
 | `TestR_STOR_080_WritingToAnEncryptedConnection` (1 KiB below `keyed/` with its record and copy row; 192 KiB in parts of 64 KiB with a part sent twice; the `HeadObject` check; two writes of one content; the client's refusals) | unit, `internal/blob`, two in-memory stores | up to 192 KiB | 0.18 s |
-| `TestR_STOR_082_ReadingFromAnEncryptedConnection` (whole and ranged reads and the segments asked for; five mutations of R-STOR-078 on a whole and a ranged read; `unknown_key`; `verify: false`; the refusal on a plain connection; the stage-1 reader) | unit, `internal/blob` | a blob of 196,609 bytes | 0.34 s |
+| `TestR_STOR_082_ReadingFromAnEncryptedConnection` (whole and ranged reads and the segments asked for; five mutations of R-STOR-078 on a whole and a ranged read; `unknown_key`; `verify: false`; the refusal on a plain connection; the reader of the jobs) | unit, `internal/blob` | a blob of 196,609 bytes | 0.34 s |
 | `TestR_STOR_086_KeyedNamesDifferPerConnection`, `TestR_STOR_091_TheConformanceCheckOfTheStoredFormat` | unit, `internal/blob` | probe objects of 64 KiB and 100 bytes | 0.04 s |
 | `TestR_STOR_081_UploadSessionsOnAnEncryptedConnection` (three requests with the copy and with the stream, a blob that ends at a part boundary, tails only, a changed tail, the counter) | unit, `internal/uploads`, two in-memory stores | parts of 64 KiB, below 256 KiB | 0.24 s |
 | `TestR_STOR_075_AnEncryptedConnection`, `TestR_STOR_075_AnEncryptedConnectionNeedsMetadata` | unit, `internal/config`, `internal/app` | — | 0.09 s |
@@ -280,18 +231,17 @@ statement of `uploads.sql` (the 409 case of `TestR_STOR_081_ASessionOnAnEncrypte
 forwarding of `Fetcher`, without which the link check of an encrypted connection has no client to fetch with ("an encrypted connection serves
 no link and can serve a handover" of `TestR_STOR_074_WhichConnectionsCanServeLinks`).
 
-## Package 4 as built
+## The jobs, the backup and the restore
 
 [R-STOR-087](../spec/storage.md#r-stor-087--the-reconciliation-the-scrub-the-orphan-sweep-and-collection-on-encrypted-connections) (the jobs) and
 [R-BAK-031](../spec/backup-and-restore.md#r-bak-031--backup-and-restore-of-encrypted-connections),
 [R-BAK-032](../spec/backup-and-restore.md#r-bak-032--the-pools-keys-their-record-and-the-re-pool) with Q-BAK-76 (the backup and the restore),
-built on 2026-11-23 with the builder's decisions
+with the decisions
 [Q-STOR-440](../spec/storage.md#q-stor-440--a-stream-into-an-encrypted-connection-holds-one-part-in-memory-not-the-spool) to
 [Q-STOR-442](../spec/storage.md#q-stor-442--the-operator-check-opens-a-records-steps-1-to-6-and-reports-unknown_key-as-a-finding-record) and
 [Q-BAK-80](../spec/backup-and-restore.md#q-bak-80--a-re-pooled-pin-starts-with-the-pool-object-it-inherits) to
 [Q-BAK-83](../spec/backup-and-restore.md#q-bak-83--a-deep-verification-without-the-key-ring-reads-an-encrypted-pool-objects-record-from-its-head).
-Q-STOR-384 ended with it: the scrub's filtered view (`scrubbed`), `Connections.Without` and the refusals of `quader backup create` and
-`restore` are gone. The rule every path keeps: plaintext of an encrypted connection's blob is
+The rule every path keeps: plaintext of an encrypted connection's blob is
 written only into a plain connection the reconciliation fills, or into a plain first connection of a restore; the pool keeps an encrypted
 copy as stored.
 
@@ -365,27 +315,23 @@ formats the cost is the same: no format sees a connection, a key or the pool.
 | the restore's refusal of a pool object whose key the restored database does not hold | step 3's refusal; check 3's refusal, one at a time | the last case of `TestR_BAK_031_TheRestoresTable` each time (without step 3's refusal the object is still refused, as `unknown_key`, under another message) |
 | the entity tag on a server-side copy of an encrypted copy | not set | the entity-tag case of `TestR_BAK_031_ThePoolKeepsAnEncryptedCopyAsStored` |
 
-**What packages 6 and 7 build on.** Package 7's `destroyed_key` is a reason that marks: the scrub's `judge` and the reconciliation's
-`sourceFailure` follow `Reason.MarksCorrupt`, the sweep reports every refused record as foreign, the operator check every refusal as a
-finding `record`, so none of them changes; the restore's check 3 already refuses a destroyed key the pool names and a connection of the
-restoring configuration, plain or encrypted, of an id whose keys the backup holds destroyed (`SealedKey.Destroyed` reads the state
-`destroyed` or an empty sealed value; the plain connection since package 7's join). Every backup
-since this package writes `storageKeys` into its manifest and `retained[].poolKeyIds` and `sealedKeyIds` into its result (never omitted),
-which R-STOR-100's check reads; a retained manifest without `storageKeys` gives `null` there, which that check counts as unknown. Package 6 finds the counter of `unknown_key` copies in `quader_storage_scrub_copies_total` beside
-`quader_storage_encrypted_read_failures_total`, and `OpenRecord` and `CheckRecordForm` for its offline tool; `quader backup verify --deep
---key-ring` takes a directory of the key ring's files, which no Job of the chart mounts, by R-BAK-012.
+**A destroyed key** is a reason that marks: the scrub's `judge` and the reconciliation's `sourceFailure` follow `Reason.MarksCorrupt`, the
+sweep reports every refused record as foreign, the operator check every refusal as a finding `record`. The restore's check 3 refuses a
+destroyed key the pool names, and a connection of the restoring configuration, plain or encrypted, of an id whose keys the backup holds
+destroyed. Every backup writes `storageKeys` into its manifest and `retained[].poolKeyIds` and `sealedKeyIds` into its result, which
+R-STOR-100's check reads; a retained manifest without `storageKeys` gives `null`, which that check counts as unknown. `quader backup verify
+--deep --key-ring` takes a directory of the key ring's files, which no Job of the chart mounts, by R-BAK-012.
 
-## Package 5: the Bastion's cache as built
+## The Bastion's cache
 
 [R-BAS-061](../spec/bastion.md#r-bas-061--the-cache-encrypted-in-the-stored-format) in `internal/bastion/cache`
 ([crypt.go](../../internal/bastion/cache/crypt.go), [sealed.go](../../internal/bastion/cache/sealed.go),
 [foreign.go](../../internal/bastion/cache/foreign.go), the `sealedLayout` of [layout.go](../../internal/bastion/cache/layout.go)), with
 `bastion.cache.encryption_key_file` in [bastion_role.go](../../internal/config/bastion_role.go) and `secrets.cacheKey` in the chart
-`quader-bastion`. It uses `blobcrypt` as the paragraph above foresees: `NewStorageKey` for the storage key derived from the file, `NewKey`
+`quader-bastion`. It uses `blobcrypt`: `NewStorageKey` for the storage key derived from the file, `NewKey`
 and `NewSeed` per object, `NewSection` and `Wrap` to write, `Open`, `NewReader`, `PlanRange` and `NewRangeReader` to read, `ReasonOf` to
-tell a refusal from a transport error. It needed one allowance in the architecture test: the cache may import `internal/blob/blobcrypt`
-(scoped like `internal/blob/s3`, [bastion.go](../../internal/archtest/bastion.go)). Four points the specification left open or could not
-have as written were decided by the builder (Q-BAS-212 to Q-BAS-215): the record lies in front of each object's body, because neither of the
+tell a refusal from a transport error. The architecture test allows the cache to import `internal/blob/blobcrypt`
+(scoped like `internal/blob/s3`, [bastion.go](../../internal/archtest/bastion.go)). Q-BAS-212 to Q-BAS-215 say: the record lies in front of each object's body, because neither of the
 cache's backends keeps object metadata; entries and the spool's files are objects of the format bound to their names, in place of a seal under
 an entries' key; with a key the volume backend spools its fills on the pod's temporary volume; and when the sweep looks for other layouts.
 The layout family by family, the reads and the errors are on [bastion.md](bastion.md#the-cache-backends-package-5); the tests and their
@@ -393,7 +339,7 @@ measured cost are in that page's [Tests](bastion.md#tests): about 0.2 s of unit 
 0.3 s), 0.2 s in the integration area `bastioncache`, eight chart renders, nothing in any end-to-end leg; with 25 formats the cost is the
 same, since no format sees the cache's key.
 
-## Package 6: the offline tool, the chart, the API and the documentation as built
+## The offline tool, the chart and the API
 
 [R-STOR-089](../spec/storage.md#r-stor-089--the-offline-tool) (the offline tool), R-STOR-088's alert, the API's acceptance case and the
 API's `state: destroyed` with `destroyedAt`, [R-HA-072](../spec/ha-and-helm.md#r-ha-072--the-object-store-connections-in-the-chart)'s
@@ -423,7 +369,7 @@ the last segment back until the final segment and the digest passed. `Get` write
 0600) and links it to `--out` only after the reader's end, so a refusal leaves nothing (Q-STOR-451); `os.Lstat` refuses an existing
 `--out` first and the link refuses one that appeared meanwhile. `Pull` needs no key and copies the bytes as stored (Q-STOR-450). The reasons
 of `blobcrypt` are the statuses as they are; `destroyed_key` is the export's tombstone, a status of the tool and no reason of `blobcrypt`
-(package 7 adds its reason there for the store's reader). No message holds a key: `blobcrypt`'s refusals carry steps and positions, the
+(the store's reader has its own reason there). No message holds a key: `blobcrypt`'s refusals carry steps and positions, the
 tool's carry identifiers, root keys, files and object names.
 
 **The independent check of the format, a second time.** The offline tool is the second reader of the stored format beside the store's: it
@@ -449,16 +395,13 @@ for 10 minutes, critical: reads that keep meeting unknown keys fire; one such re
 10); `reason="destroyed_key"` and every other reason never do. Its promtool test has the three cases.
 
 **The API.** `storageKeys[].destroyedAt` is in the contract and mapped from `summary.StorageKey.DestroyedAt`; the statement
-`StorageConnectionKeys` selects `destroyed_at` (package 7's migration) and `summary.Rows` maps it, so a destroyed key's
+`StorageConnectionKeys` selects `destroyed_at` and `summary.Rows` maps it, so a destroyed key's
 `destroyedAt` is its row's (`TestR_STOR_088_ADestroyedKeyInTheConnectionsList`, area `api`). `TestR_STOR_088_AnEncryptedConnectionInTheAPI` shows the acceptance case of R-STOR-088 (an encrypted connection
 with `keyedNames`, its two generations, the copies per key, no sealed value) and a destroyed key of a retired connection, from views written
-by the test. The tab Storage prints a key's state as the API gives it and does not show `destroyedAt`; nothing on its screen changes with
-this package (the column **Encrypted** read `encrypted` already).
+by the test. The tab Storage prints a key's state as the API gives it and does not show `destroyedAt`.
 
-**With package 7.** The export's destroyed entry is read by the tool in the form of R-STOR-103 (`state: destroyed`, `destroyedAt`,
-`retiredAt`, no `sealed`), which `keys.DocumentKey` of [export.go](../../internal/blob/keys/export.go) writes; the tool's test
-`…a record of a key the export lists as destroyed is destroyed_key…` reads an export `keys.Export` writes. The alert never counts
-`destroyed_key`, and the destroyed case of its promtool test is in place.
+**A destroyed entry of an export** has the form of R-STOR-103 (`state: destroyed`, `destroyedAt`, `retiredAt`, no `sealed`), which
+`keys.DocumentKey` of [export.go](../../internal/blob/keys/export.go) writes and the tool reads. The alert never counts `destroyed_key`.
 
 **Tests and their cost**, measured on 2026-11-23 in the unit job's mode (`go test -race -covermode=atomic -coverpkg=./...`) on the
 development machine, and the integration case under the stack's lock:
@@ -487,22 +430,18 @@ the link replaced by a rename: `…get of a digest writes its bytes and refuses 
 keyed name…`, `…pool object…` and the vectors' `other-name`, `other-record`); that no key appears in an output (the data key's hex added to a
 refusal's detail: `…no output of any command holds a key, a part of one or a sealed value`).
 
-**What the integration case found.** The first run of the element's client failed every request: `OpenElement` had built it with the zero
-`config.Outbound`, which trusts no root at all, while the binary's default trusts the system's store. The element is now loaded with the
-configuration's defaults, `proxy.outbound` among them.
-
-## Package 7: destroying a retired connection's keys as built
+## Destroying a retired connection's keys
 
 [R-STOR-097](../spec/storage.md#r-stor-097--a-destroyed-key) to R-STOR-103 with the decisions Q-STOR-400 to Q-STOR-413, the journal's replay
-of R-HA-054 with Q-HA-416 and Q-HA-417, and the builder's decisions
+of R-HA-054 with Q-HA-416 and Q-HA-417, and the decisions
 [Q-STOR-460](../spec/storage.md#q-stor-460--an-import-changes-nothing-of-a-connection-whose-keys-the-file-and-the-database-disagree-on-destroyed)
 (an import and a connection the file and the database disagree on),
 [Q-STOR-461](../spec/storage.md#q-stor-461--no-backup-known-is-a-configuration-without-a-backup-target-and-a-runs-target-is-compared-by-bucket-and-prefix)
 (no backup known, and the target's comparison),
 [Q-STOR-462](../spec/storage.md#q-stor-462--a-destructions-change-makes-a-replica-forget-every-key-of-the-connection) (the change forgets
 the whole connection) and [Q-HA-425](../spec/ha-and-helm.md#q-ha-425--the-replay-of-a-destruction-that-knows-no-configured-connection-destroys-nothing)
-(the replay without the restoring configuration). The pool's part, R-BAK-032 with Q-BAK-74 to Q-BAK-76, is package 4's
-([above](#package-4-as-built)); R-STOR-100's check reads the `retained[].poolKeyIds` its runs record, and refuses for a retained backup older
+(the replay without the restoring configuration). The pool's part, R-BAK-032 with Q-BAK-74 to Q-BAK-76, is
+[above](#the-jobs-the-backup-and-the-restore); R-STOR-100's check reads the `retained[].poolKeyIds` its runs record, and refuses for a retained backup older
 than it, whose entry is `null` (it fails closed; an installation without a backup target and without a run passes). The gaps are H-1308
 and H-1370 to H-1374 of [stored-content-keys.md](../security/stored-content-keys.md#destroying-a-retired-connections-keys).
 
@@ -519,8 +458,8 @@ and H-1370 to H-1374 of [stored-content-keys.md](../security/stored-content-keys
 | [keys/export.go](../../internal/blob/keys/export.go) | the export lists a destroyed row without `sealed` and records `storage_key_exports`; `checkKeys` accepts a destroyed row; the import of Q-STOR-460 (`destroyed`, `stillSealed`), `activateHighest` over the rows that are not destroyed |
 | [blobcrypt/errors.go](../../internal/blob/blobcrypt/errors.go) | `ReasonDestroyedKey` (`destroyed_key`, marks) and `ErrDestroyedKey`, which a key lookup wraps and `Open` passes through |
 | [blob/record.go](../../internal/blob/record.go) | the start check of R-STOR-102 in `recordConnection`, before the insert of the row; `RetiredForGood`, the sentence the holder uses as well |
-| [blob/sealedread.go](../../internal/blob/sealedread.go) | the store's reader counts and marks `destroyed_key` by its reason with no change (a comment says so); package 4's scrub, reconciliation and orphan sweep follow the reason as well, without a line of package 7 |
-| [blob/summary/connections.go](../../internal/blob/summary/connections.go), [storage_summary.sql](../../internal/meta/postgres/queries/storage_summary.sql) | `StorageKey.DestroyedAt *time.Time` from `StorageConnectionKeys`'s `destroyed_us`, for the connections' API (package 6 reads it) |
+| [blob/sealedread.go](../../internal/blob/sealedread.go) | the store's reader counts and marks `destroyed_key` by its reason; the scrub, the reconciliation and the orphan sweep follow the reason as well |
+| [blob/summary/connections.go](../../internal/blob/summary/connections.go), [storage_summary.sql](../../internal/meta/postgres/queries/storage_summary.sql) | `StorageKey.DestroyedAt *time.Time` from `StorageConnectionKeys`'s `destroyed_us`, for the connections' API |
 | [admin_storage_keys_destroy.go](../../cmd/quader/admin_storage_keys_destroy.go) | `quader admin storage keys destroy`: flags, exit codes, the text and the JSON, the audit event with its journal entry, `storageConnectionIDs` |
 | [admin_storage_keys.go](../../cmd/quader/admin_storage_keys.go) | the usage, the export's `keyIds` and `instance`, the import's text of `destroyed` and `stillSealed`, `notifyDestroyed` |
 | [events_storage.go](../../internal/audit/events_storage.go), [audit-labels.ts](../../web/src/app/features/audit/audit-labels.ts) | `system.storage.keys_destroyed` (journaled, entry required), `keyIds` in `keys_exported`, `destroyed` and `stillSealed` in `keys_imported`; the plain name in both translation files |
@@ -537,36 +476,23 @@ and `system.storage.keys_destroyed` with its journal entry, so the audit writer 
 maps `ErrNoKeys`, `ErrConfigured` and `ErrConfirmMismatch` to exit `2`, `ErrHeld` to exit `5` after printing the report, a database that does
 not answer to `75`.
 
-**The joins with packages 4 and 6** (made at the landing of the three, on 2026-11-23), each with what shows it:
+**What the other parts do with a destroyed key**, each with what shows it:
 
-- **The scrub.** Package 4's `judge` marks every reason whose `MarksCorrupt` is true, so `destroyed_key` needs no case of its own (package 7's
-  case in `readWhole` went at the rebase). `TestR_STOR_101_TheScrubMarksACopyWhoseRecordNamesADestroyedKey` runs a scrub over an encrypted
-  copy whose key lookup answers `destroyed_key`: the copy is marked `corrupt` and repaired from the plain connection under a new data key.
-- **The orphan sweep.** Package 4's `placeOne` treats any refusal of `blobcrypt.OpenRecord`, `destroyed_key` among them, as a record that does
-  not open: the object is reported foreign and is neither adopted nor claimed (Q-STOR-441).
-  `TestR_STOR_101_TheOrphanSweepLeavesAnObjectWhoseRecordNamesADestroyedKey` shows it with `PlaceByRecord`, the sweep's placing.
-- **The backups' check against real backups.** Package 4 writes `retained[].poolKeyIds` and `sealedKeyIds` as arrays, `[]` where empty
-  (`Manifest.PoolKeyIDs`, `SealedKeyIDs`), and `null` only for a manifest without `storageKeys`, as the check reads them; no change was
-  needed. The backup's encrypted case (`TestR_BAK_031_EncryptedConnectionsBackedUpAndRestored`) now runs the check's dry run twice over
-  the runs a real backup recorded: refused, naming the first backup and the key, while that backup is retained; passing after the re-pool
-  and `keep_last: 1`. Both target forms (a create's `s3://<bucket>/<prefix> (<endpoint>)`, a delete's `s3://<bucket>/<prefix>`) still stand
-  and are compared by bucket and prefix (Q-STOR-461).
-- **The restore's drawing.** The restore draws a new encrypted connection's keys in a path of its own (`drawKeys`, Q-BAK-82), not through
-  `Holder.Ensure`; its check 3 is where the destroyed-identifier rule holds. The join showed that check 3 refused only an *encrypted*
-  connection of the restoring configuration whose id the backup holds destroyed keys of, while R-STOR-102 retires the id for plain ones as
-  well, so the restored installation could not have started: repaired in package 4's `checkStorageKeys` (a `fix:` commit of its own),
-  shown by `TestR_STOR_102_TheRestoreRefusesAConnectionIDWithDestroyedKeys`.
-- **The one-line edits in package 4's files.** `backup_restore.go` passes `StorageConnections` to the replayer and `admin_postrestore.go`
-  does too; both stand after the rebase.
-- **Package 6's readers.** `summary.StorageKey.DestroyedAt *time.Time` is one field, which both commits added identically;
-  `TestR_STOR_088_ADestroyedKeyInTheConnectionsList` (area `api`) reads a destroyed row through `GET /api/v1/system/storage-connections/{id}`
-  with its `destroyedAt`. The offline reader's `destroyed_key` case reads an export `keys.Export` writes after the journal's replay destroyed
-  one generation (`keysExport` in [offline/export_test.go](../../internal/blob/offline/export_test.go)), in place of an entry the test spelled;
-  it read it unchanged. Package 6's integration case called `keys.Export` with the export's old signature and now names the pod.
-- **The offline tool over a real backup's pool** (packages 4 and 6): one assertion of the backup's encrypted case, `offline list` over the
-  backup target with the export and the key ring's files, reads the three encrypted pool objects `ok`.
-- **Migration numbers.** `00112` follows package 4's `00111_backup_pin_pool.sql`.
-- The holder never takes an identifier for destroyed from a change's payload: `destroyed_key` comes only from rows it read, so a forged
+- **The scrub** marks the copy `corrupt` and repairs it from another connection under a new data key
+  (`TestR_STOR_101_TheScrubMarksACopyWhoseRecordNamesADestroyedKey`).
+- **The orphan sweep** reports the object foreign and neither adopts nor claims it (Q-STOR-441,
+  `TestR_STOR_101_TheOrphanSweepLeavesAnObjectWhoseRecordNamesADestroyedKey`).
+- **The backups' check** reads `retained[].poolKeyIds` and `sealedKeyIds` as a backup writes them: arrays, `[]` where empty, `null` for a
+  manifest without `storageKeys`. `TestR_BAK_031_EncryptedConnectionsBackedUpAndRestored` runs the check's dry run twice over the runs a real
+  backup recorded: refused while that backup is retained, passing after the re-pool and `keep_last: 1`. The targets are compared by bucket
+  and prefix (Q-STOR-461).
+- **The restore** draws a new encrypted connection's keys in a path of its own (`drawKeys`, Q-BAK-82), not through `Holder.Ensure`. Its check 3
+  refuses a connection, plain or encrypted, whose id the backup holds destroyed keys of
+  (`TestR_STOR_102_TheRestoreRefusesAConnectionIDWithDestroyedKeys`).
+- **The API** shows `destroyedAt` (`TestR_STOR_088_ADestroyedKeyInTheConnectionsList`, area `api`).
+- **The offline tool** reads an export written after the journal's replay destroyed one generation (`keysExport` in
+  [offline/export_test.go](../../internal/blob/offline/export_test.go)) and a real backup's pool.
+- **The holder** never takes an identifier for destroyed from a change's payload: `destroyed_key` comes only from rows the holder read, so a forged
   change costs a re-read. A held key is dropped by the change (every key of the connection) or by a load that finds its row destroyed.
 
 **Tests and their cost**, measured on 2026-11-23 in the unit job's mode (`go test -race -covermode=atomic -coverpkg=./...`) on the development
@@ -582,7 +508,7 @@ machine, and the integration case under the stack's lock:
 | `TestR_STOR_102_TheRestoreRefusesAConnectionIDWithDestroyedKeys` (an encrypted and a plain connection of a destroyed id, another id) | unit, `internal/backup/restore`, the env's in-memory target | a table file of two rows | 0.02 s |
 | the `destroyed_key` case of `TestR_STOR_089_TheOfflineReader` over the export `keys.Export` writes | unit, `internal/blob/offline` | three objects of up to 300 bytes | unchanged (the case: 0.04 s) |
 | `TestR_STOR_088_ADestroyedKeyInTheConnectionsList` | integration, area `api`, one node | two rows | 2.0 s, almost all of it the start of the node (the GET: 0.02 s) |
-| the backups' check twice and `offline list` over the pool, in `TestR_BAK_031_EncryptedConnectionsBackedUpAndRestored` | integration, area `backup`, the stack's S3 | the case's three blobs of 1 KiB | about 0.1 s more (the case: 6.5 s, package 4 measured 6.4 s) |
+| the backups' check twice and `offline list` over the pool, in `TestR_BAK_031_EncryptedConnectionsBackedUpAndRestored` | integration, area `backup`, the stack's S3 | the case's three blobs of 1 KiB | about 0.1 s more (the case: 6.5 s) |
 | `TestR_HA_054_TheReplayOfADestructionIsRegistered` | unit, `internal/app` | — | below 0.01 s |
 | the subtests `R-STOR-097 …` to `R-STOR-102 …` and `R-STOR-088 R-STOR-097 …` of `TestR_STOR_083_TheStorageKeysInPostgreSQL` (the CHECKs, the refusals by a copy row and a retained backup's pool, a destruction with its event, outbox row and change, the walk and `CountSealed`, the start check and `Ensure`, the connections' list), [storage_keys_destroy_test.go](../../test/integration/blob/storage_keys_destroy_test.go) | integration, area `blob`, in the database of the keys' case | eight rows of `storage_keys`, one copy row, one row of `backup_run` | 0.08 s (the case: 0.9 s, most of it the migration) |
 
@@ -596,8 +522,8 @@ recorded connection taken as retired (the cases of the connection draining and d
 refusals); the confirmation's comparison (`TestR_STOR_099_TheDestructionOfARetiredConnection`'s mismatches and the command's exit `2`); the
 dry run with `--confirm` writing nothing (the dry run's subtest); the replicas forgetting at the change (`TestR_STOR_101_…`, the change and the
 cut list); `Ensure`'s refusal before the listing (`TestR_STOR_102_…`, its draining connection) and in the drawing transaction (its subtest of
-a destruction between the two reads); the restore's refusal of a plain connection of a destroyed id (the repair of package 4's check 3:
-`TestR_STOR_102_TheRestoreRefusesAConnectionIDWithDestroyedKeys` failed before it); the replay's skip of a configured connection
+a destruction between the two reads); the restore's refusal of a plain connection of a destroyed id (check 3:
+`TestR_STOR_102_TheRestoreRefusesAConnectionIDWithDestroyedKeys`); the replay's skip of a configured connection
 (`TestR_HA_054_TheReplayOfADestruction`); the import's
 refusal to bring a destroyed key back (`TestR_STOR_103_…`'s import, which then fails on the destroyed row's empty value instead of reporting
 it skipped).
@@ -606,9 +532,9 @@ it skipped).
 
 The known answers of [storage.md](../spec/storage.md) R-STOR-076, R-STOR-077 and R-STOR-086 were computed for the specification on 2026-11-22
 by a throwaway implementation written from the specification's text in Python 3.12 with the `cryptography` package 38.0.4, independent of any
-code of this repository. Package 1 writes the vector files from its Go implementation, checks that they contain those answers unchanged,
-checks every case once with `tools/blobvectors/check.py` (Python's `cryptography`, by hand, not in CI), and records here the date and the
-outcome.
+code of this repository. `tools/blobvectors` writes the vector files from the Go implementation, checks that they contain those answers unchanged,
+checks every case once with `tools/blobvectors/check.py` (Python's `cryptography`, by hand, not in CI), and the date and the outcome
+stand here.
 
 **Checked on 2026-11-22, every case agrees.** In this order:
 
@@ -635,19 +561,6 @@ R-STOR-091's table: about 2.9 s of Go unit tests, 0.5 s of chart tests, 10 s in 
 `backup` (one case), 3 s in `s3-conformance`, nothing in any end-to-end leg, and one nightly job of about 27 minutes for the five fuzz targets.
 With 25 formats the cost is the same: no format sees a connection or a key.
 
-The destruction of keys, estimated before it was built; its measured tests are in [its section](#package-7-destroying-a-retired-connections-keys-as-built) (package 4's are [above](#package-4-as-built)):
-
-| Test | Tier | Data | Run time (estimate) |
-|---|---|---|---|
-| The destruction, the refusals, a second run, forgetting at the change, a load over destroyed rows, `Ensure`'s refusal, export and import of destroyed rows, `activateHighest`, the walk skipping NULL, the backups' check (R-STOR-100's two cases) | unit, `internal/blob/keys` (keystest) | rows only | 0.08 s |
-| The command: dry run, confirmation, exits `0`, `2` and `5`, JSON, audit event, outbox row, change | unit, `cmd/quader` | three keys | 0.05 s |
-| A read that meets `destroyed_key` | unit, `internal/blob` (in-memory store) | objects of 1 KiB | 0.01 s |
-| The journal's replay, its four cases (Q-HA-417's skip of a configured connection among them) | unit, `internal/blob/keys` | rows | 0.02 s |
-| `TestR_STOR_097_…`: the CHECKs, a destruction in PostgreSQL with its event, outbox row and change, refused by a copy row and by a `backup_run` listing | integration, `test/integration/blob`, in the database of the keys' case | eight rows | 0.5 s |
-
-The unit job gains about 0.2 s and no package start; the integration shard that runs `blob` about 0.5 s; the chart tests (the silent case of `QuaderStorageUnknownKey` on `destroyed_key` is one rule-test row), every end-to-end leg,
-`s3-conformance` and the nightly nothing. With 25 formats the cost is the same, since no format sees a key.
-
 | Fuzz target | Package | What it holds |
 |---|---|---|
 | `FuzzPlainSize` | `internal/blob/blobcrypt` | the inverse of `S` never panics and agrees with `S` |
@@ -667,7 +580,7 @@ fails. Its cost: 25 minutes of fuzzing and about 2 minutes of checkout, Go and m
 not run on GitHub yet). The closing run does not start it
 ([Q-STOR-323](../spec/storage.md#q-stor-323--the-closing-run-does-not-start-the-fuzz-job-of-the-stored-format)).
 
-**Package 1's unit tests, measured** on 2026-11-22 in the unit job's mode (`go test -race -covermode=atomic -coverpkg=./...`, the development
+**The format's unit tests, measured** on 2026-11-22 in the unit job's mode (`go test -race -covermode=atomic -coverpkg=./...`, the development
 machine), all at the unit tier and in parallel:
 
 | Tests | Data | Time |
@@ -690,34 +603,30 @@ last mark of a tail segment, the segment key's own label, and the refusal of a b
 
 ## Not verified
 
-- Package 6: the offline tool against a provider other than the stack's store (Silo), and `pull` of a bucket with more than a few objects;
+- The offline tool against a provider other than the stack's store (Silo), and `pull` of a bucket with more than a few objects;
   `kubectl exec -i … import /dev/stdin`, the runbook's way to bring an export into a pod, was not run in a pod; the tool on Windows (the
   hard link of `get`, the paths of a pull) was not run.
-
-- Package 3 ran against the stack's store (Silo) only: the encrypted pass of the conformance check and the session case of the area `uploads`.
-  Whether the owner's in-cluster object gateway (Ceph 19.2.3, read from his cluster on 2026-11-22) keeps user metadata on a write and replaces
-  it on a copy is what the start check establishes there once a release runs with an encrypted connection; its documentation was not read. The
-  provider he has in mind documents a copy with new metadata only through the documentation of the software behind it (research of
-  2026-11-22), not for itself.
+- The encrypted connections ran against the stack's store (Silo) only: the encrypted pass of the conformance check and the session case of the area `uploads`.
+  Whether a Ceph gateway keeps user metadata on a write and replaces it on a copy is what the start check establishes there.
 - The SDK's retry of a part was simulated at the unit tier (a wrapper that reads a part's body twice); a retry by the AWS SDK against a store
   that fails a request was not provoked.
 - A finalize that streams a staging object above a few megabytes, and the memory of its one part in flight on a replica, were not measured.
-- The throughput of encryption on Quader's hardware; the proxy's measurement (about 4.5 GB/s per core) is from an Apple M5 Pro. Package 1 did
-  not measure `blobcrypt`'s throughput either.
+- The throughput of encryption on Quader's hardware; the proxy's measurement (about 4.5 GB/s per core) is from an Apple M5 Pro. `blobcrypt`'s
+  throughput was not measured either.
 - The nightly job `fuzz-stored-format` has not run on GitHub yet: its 27 minutes are the sum of its fuzz times and an estimate of its setup,
   and whether the self-hosted runner's eight workers reach the local numbers above is not known.
 - That `cipher.AEAD` from `crypto/cipher` may be used by several goroutines at once was not relied on: every `Section` and `Reader` builds its
   own cipher from the key.
-- Package 7, `VACUUM` and the disk (established once on 2026-11-23, [H-1372](../security/stored-content-keys.md#h-1372--postgresql-keeps-the-sealed-value-after-the-destruction)):
+- `VACUUM` and the disk (established once on 2026-11-23, [H-1372](../security/stored-content-keys.md#h-1372--postgresql-keeps-the-sealed-value-after-the-destruction)):
   the chart's default is single-role, where the runtime login owns `storage_keys` and may vacuum it; in two-role mode `quader_app` has no
   `MAINTAIN` (read from 00001's default privileges, not run). On the stack's PostgreSQL 18.6 the old row version was on the page after the
   `UPDATE` and gone after a plain `VACUUM`, and a full-page image in the write-ahead log held the sealed value. Not established: whether
   `VACUUM` overwrites freed space in every case, what standbys, archives and snapshots keep, and the log's recycling time.
-- Package 7: the holders' read counts the `bastion.data_key.handed` events of the connection or under one of its keys
+- The holders' read counts the `bastion.data_key.handed` events of the connection or under one of its keys
   (`details ->> 'connection'`, `details ->> 'storageKeyId'`), and their distinct `sha256`, over every partition of `audit_event`
   (Q-STOR-475); its cost on a large audit trail was not measured. The command's dry run, its destruction and its refusals ran at the unit tier and in the
   keys' integration case and against the backup's encrypted case, never against a running installation.
-- Package 4 ran against the stack's S3 with blobs of 1 KiB: a server-side copy of an encrypted copy above the single copy's limit (the
+- The jobs and the backup ran against the stack's S3 with blobs of 1 KiB: a server-side copy of an encrypted copy above the single copy's limit (the
   multipart copy that sets the record and names the entity tag on every `UploadPartCopy`) ran against a fake S3 only, and whether a real
   store honours `x-amz-copy-source-if-match` on `UploadPartCopy` was not tried. What writing the final blob list costs on a first backup of
   millions of blobs (the ordered scan of the pins), and the memory of a stream's one part in flight into an encrypted connection on a

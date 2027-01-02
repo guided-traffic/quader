@@ -1,13 +1,10 @@
 # Mirror mode of remote repositories
 
-Status: phase 6b, built (2026-11-05): the contracts, npm and NuGet discovery (A, B), the remote engine's side (C1) and the engine
-(C2), the status and run operations and the Mirror tab (D), the integration suite against the counting stubs
-([below](#the-integration-suite)) and the e2e tests in the sets of the formats and the nightly HA sets ([below](#the-e2e-set)). Specified on
-[repositories-and-proxy.md](../spec/repositories-and-proxy.md#mirror-mode) (R-REPO-050 to R-REPO-059) and the format pages'
+Specified on [repositories-and-proxy.md](../spec/repositories-and-proxy.md#mirror-mode) (R-REPO-050 to R-REPO-059) and the format pages'
 sections "Mirror discovery" ([npm](../spec/formats/npm.md#mirror-discovery), [NuGet](../spec/formats/nuget.md#mirror-discovery)) and
-the like section of every other format that lists names; the cut into work packages is
-[Q-ARCH-288](../spec/architecture.md#q-arch-288--the-seams-of-the-mirror). npm and NuGet were the first; which formats list names for a
-mirror today is the column **Names for a mirror** of [format-capabilities.md](format-capabilities.md#mirror-versions-and-the-stored-copy).
+the like section of every other format that lists names; the seams are
+[Q-ARCH-288](../spec/architecture.md#q-arch-288--the-seams-of-the-mirror). Which formats list names for a
+mirror is the column **Names for a mirror** of [format-capabilities.md](format-capabilities.md#mirror-versions-and-the-stored-copy).
 Every lister offers the method `names` (the names a person enters); which of `feed` and `listing` it adds is decided per upstream by its
 `MirrorMethods` (npm's feed of the public registry, a NuGet service index's catalog, a listing of an index such as a Debian suite's, an
 OCI catalog where the upstream lists one), so it is not on the generated page.
@@ -18,41 +15,24 @@ the engine keeps them in a pending table and fills each package through the remo
 every rule of a client's fill applies. The pass honours rate limits, halves its window on them, never moves the clients'
 circuit and yields to client fetches.
 
-## What the contract wave laid
+## The contract
 
-Only pieces that bind no process topology and are cheap to change (the owner is reconsidering the topology, 2026-11-04). The
-tables, the operations, the audit types and the signal area are specified and are added by the work packages that build them.
+| Piece | Where |
+|---|---|
+| The discovery contract: `Lister` (`MirrorMethods`, `MirrorReach`, `MirrorNames`, `MirrorPlan`, `MirrorHosts`), `Upstream` (`Get`, `Document`), `PageRequest`, `Page`, `Plan`, `Item`, `Cursor`, `Scope`, `RateLimited`, `AsRateLimited`, `ErrMethodUnavailable`, `LiteralPrefix`, `Bounding` | [internal/mirror/discover](../../internal/mirror/discover/discover.go) (leaf) |
+| The format contract's alias `formats.MirrorLister`, `RemoteCaps.Mirror`, the catalog fact `Entry.Mirror` | [internal/formats/remote.go](../../internal/formats/remote.go), [formats.go](../../internal/formats/formats.go), [catalog.go](../../internal/formats/catalog/catalog.go), [testdata/contract.txt](../../internal/formats/testdata/contract.txt) |
+| The listers: a format's remote adapter that implements `discover.Lister` has the catalog fact `Mirror` true and takes `mode: mirror` (R-REPO-050); which formats do is in [format-capabilities.md](format-capabilities.md#mirror-versions-and-the-stored-copy) | [internal/formats/npm/mirror.go](../../internal/formats/npm/mirror.go), [internal/formats/nuget/mirror.go](../../internal/formats/nuget/mirror.go) and its siblings, the `mirror.go` of every other lister |
+| The typed rate-limit outcome `RateLimit`, `RateLimitOf`, `RateLimitWait` (the `t` of the field `RateLimit`, R-REPO-078 rule 4), `RateLimitError` (returned by the background requests of the engine) | [internal/proxy/upstream/ratelimit.go](../../internal/proxy/upstream/ratelimit.go) |
+| What is left of the upstream's limit (Q-REPO-38640): `Quota`, `Notes`, `With`, `Note`; `QuotaOf` reads it from an answer's headers, and the engine notes it for the pass that asked (`noteQuota` of [attemptlog.go](../../internal/proxy/attemptlog.go)) | [internal/mirror/quota](../../internal/mirror/quota/quota.go), [internal/proxy/upstream/quota.go](../../internal/proxy/upstream/quota.go) |
+| The fetch priority `proxy.Priority`, `Request.Priority`, `BackgroundShare`, the background slots, pre-emption and the yield (see [The remote engine's side](#the-remote-engines-side)) | [internal/proxy/types.go](../../internal/proxy/types.go), [slots.go](../../internal/proxy/slots.go), [fetch.go](../../internal/proxy/fetch.go) (`acquireSlot`) |
+| `remote.mode`, `remote.mirror` with defaults, validation, the bound rule, the delegate rule, the read-back of an earlier stored section; the codes `mirror_unbounded`, `admin_only` | [internal/repository/remote.go](../../internal/repository/remote.go), [validate_mirror.go](../../internal/repository/validate_mirror.go), [delegated.go](../../internal/repository/delegated.go), [internal/errs/codes.go](../../internal/errs/codes.go) |
+| OpenAPI: `RemoteSettings.mode`, `RemoteSettings.mirror`, `MirrorSettings`, the operations `getRepositoryMirror` and `runRepositoryMirror`, the schemas `MirrorStatus`, `MirrorPass`, `MirrorPassSummary`, `MirrorErrors`, `MirrorRateLimit`, `MirrorBound`, `MirrorMethod`, `MirrorBoundKind`, `MirrorRunRequest`, `FormatDescriptor.mirror` and `FormatDescriptor.mirrorReach` | [api/openapi.yaml](../../api/openapi.yaml), the generated `web/src/app/api/generated/schema.d.ts` |
+| The names `mirror.KindPass`, `mirror.KindDispatch`, `mirror.QueueMirror`, `mirror.PassKey`, `mirror.PassArgs`; the kinds, registered with the engine's handlers and the task `mirror-dispatch` ([wire_mirror.go](../../internal/app/wire_mirror.go)); the queue's slots `jobs.workers.mirror: 2` | [internal/mirror/mirror.go](../../internal/mirror/mirror.go), [internal/app/wire_mirror.go](../../internal/app/wire_mirror.go), [internal/config/jobs.go](../../internal/config/jobs.go) |
 
-| Piece | Where | Who changes it from now on |
-|---|---|---|
-| The discovery contract: `Lister` (`MirrorMethods`, `MirrorReach`, `MirrorNames`, `MirrorPlan`, `MirrorHosts`), `Upstream` (`Get`, `Document`), `PageRequest`, `Page`, `Plan`, `Item`, `Cursor`, `Scope`, `RateLimited`, `AsRateLimited`, `ErrMethodUnavailable`, `LiteralPrefix`, `Bounding` | [internal/mirror/discover](../../internal/mirror/discover/discover.go) (leaf) | shared; a change is an addition to the frozen contract (ADR-152) and a note to A, B and C |
-| The format contract's alias `formats.MirrorLister`, `RemoteCaps.Mirror`, the catalog fact `Entry.Mirror` | [internal/formats/remote.go](../../internal/formats/remote.go), [formats.go](../../internal/formats/formats.go), [catalog.go](../../internal/formats/catalog/catalog.go), [testdata/contract.txt](../../internal/formats/testdata/contract.txt) | shared (ADR-152) |
-| The listers: a format's remote adapter that implements `discover.Lister` has the catalog fact `Mirror` true and takes `mode: mirror` (R-REPO-050); npm's and NuGet's came first, the others with their formats ([format-capabilities.md](format-capabilities.md#mirror-versions-and-the-stored-copy)) | [internal/formats/npm/mirror.go](../../internal/formats/npm/mirror.go) (A, built), [internal/formats/nuget/mirror.go](../../internal/formats/nuget/mirror.go) and its siblings (B, built), the `mirror.go` of every other lister | each format owns its lister; C builds the engine |
-| The typed rate-limit outcome `RateLimit`, `RateLimitOf`, `RateLimitWait` (the `t` of the field `RateLimit`, R-REPO-078 rule 4), `RateLimitError` (returned by the background requests of the engine) | [internal/proxy/upstream/ratelimit.go](../../internal/proxy/upstream/ratelimit.go) | C |
-| What is left of the upstream's limit (Q-REPO-38640): `Quota`, `Notes`, `With`, `Note`; `QuotaOf` reads it from an answer's headers, and the engine notes it for the pass that asked (`noteQuota` of [attemptlog.go](../../internal/proxy/attemptlog.go)) | [internal/mirror/quota](../../internal/mirror/quota/quota.go), [internal/proxy/upstream/quota.go](../../internal/proxy/upstream/quota.go) | C |
-| The fetch priority `proxy.Priority`, `Request.Priority`, `BackgroundShare`, the background slots, pre-emption and the yield (built by C1, see [The remote engine's side](#the-remote-engines-side-c1)) | [internal/proxy/types.go](../../internal/proxy/types.go), [slots.go](../../internal/proxy/slots.go), [fetch.go](../../internal/proxy/fetch.go) (`acquireSlot`) | C |
-| `remote.mode`, `remote.mirror` with defaults, validation, the bound rule, the delegate rule, the read-back of an earlier stored section; the codes `mirror_unbounded`, `admin_only` | [internal/repository/remote.go](../../internal/repository/remote.go), [validate_mirror.go](../../internal/repository/validate_mirror.go), [delegated.go](../../internal/repository/delegated.go), [internal/errs/codes.go](../../internal/errs/codes.go) | shared; C and D read, nobody changes without the spec |
-| OpenAPI: `RemoteSettings.mode`, `RemoteSettings.mirror`, `MirrorSettings`, and from the API half of D the operations `getRepositoryMirror` and `runRepositoryMirror`, the schemas `MirrorStatus`, `MirrorPass`, `MirrorPassSummary`, `MirrorErrors`, `MirrorRateLimit`, `MirrorBound`, `MirrorMethod`, `MirrorBoundKind`, `MirrorRunRequest`, `FormatDescriptor.mirror` and `FormatDescriptor.mirrorReach` | [api/openapi.yaml](../../api/openapi.yaml), the generated `web/src/app/api/generated/schema.d.ts` | D |
-| The names `mirror.KindPass`, `mirror.KindDispatch`, `mirror.QueueMirror`, `mirror.PassKey`, `mirror.PassArgs`; the kinds, now registered with the engine's handlers and the task `mirror-dispatch` ([wire_mirror.go](../../internal/app/wire_mirror.go)); the queue's slots `jobs.workers.mirror: 2` | [internal/mirror/mirror.go](../../internal/mirror/mirror.go), [internal/app/wire_mirror.go](../../internal/app/wire_mirror.go), [internal/config/jobs.go](../../internal/config/jobs.go) | C (D reads the names) |
+## npm's discovery
 
-## The work packages
-
-| | Owns | Builds | Must not |
-|---|---|---|---|
-| **A · npm discovery** (built, [below](#work-package-a-npm-discovery)) | `internal/formats/npm/mirror*.go`, the npm part of `test/npmstub` | `Lister` on npm's remote adapter: `feed` on the public registry through the replication host (`GET /` for `update_seq`, `registry/_all_docs` key ranges per include prefix with `limit=10000`, `registry/_changes?since=&limit=10000`, deleted changes as `Removed`), `names` elsewhere, the plan from the full document (semver order, prerelease by the pre-release part, `latest` pinned, removed versions left out), `MirrorHosts` = `replicate.npmjs.com` for the public registry only | import `internal/mirror` or `internal/proxy` (archtest), send a credential to the replication host |
-| **B · NuGet discovery** (built) | `internal/formats/nuget/mirror*.go`, the NuGet part of `test/nugetstub` | `Lister` on NuGet's remote adapter: `feed` from `Catalog/3.0.0` of the service index (pages in `commitTimeStamp` order, the cursor of the last commit queued whole, `PackageDelete` as `Removed`), `listing` from the search (`take=1000`, the truncation note), `names`; the plan from the version list and the registration, `.nupkg` per version, unlisted ones included | as A |
-| **C · engine** | `internal/mirror` (the engine), the migration of `mirror_state` and `mirror_pending` (R-REPO-053's data model) with their export classes, `internal/proxy` (pre-emption, background rules: no circuit move, no probe, `RateLimitOf` for background answers, `flight_role: mirror`), `internal/formathost` (the pass's `discover.Upstream` and the artifact fill through the format's gate), `internal/app/wire_mirror.go` (the handlers, the dispatch task), the engine's queries, the metrics, the signal area `mirror_yield`, the pass events | dispatch, pass, fence, window, waits, bounds, pre-emption, gauges | change the client path's behaviour of R-REPO-040 and R-REPO-029; bind a pass to a Deployment rather than to its queue |
-| **D · API and UI** | `internal/api/v1/mirror_api.go`, the status and run operations and their schemas in the OpenAPI document, the format descriptor's `mirror`, the API's queries, `mirror.pass_requested`, `web/` (the mirror section of the remote form, the Mirror tab with pause, resume and run), the manual | status and run with their permissions | write the engine's columns other than `pass_requested_*` |
-
-Dependencies: A, B and D's configuration and UI parts start from the contract wave; C starts when the owner has settled the
-process topology and adds the tables; D's operations follow C's tables. C tests with a fake `Lister` until A and B land. The e2e
-set needs all four.
-
-## Work package A: npm discovery
-
-Built: the format's part of the mirror, with unit tests over a fake `discover.Upstream` and the counting stub's replication and
-throttling paths. The engine, the integration criteria of [npm.md](../spec/formats/npm.md#mirror-discovery) and the e2e set are
-C's and the e2e wave's. Decisions: Q-NPM-73 (the cursor of a full pass carries the sequence) and Q-NPM-74 (the plan's size and
+The format's part of the mirror, with unit tests over a fake `discover.Upstream` and the counting stub's replication and
+throttling paths. Decisions: Q-NPM-73 (the cursor of a full pass carries the sequence) and Q-NPM-74 (the plan's size and
 planned versions) in [npm.md](../spec/formats/npm.md).
 
 | File | Responsibility |
@@ -62,7 +42,7 @@ planned versions) in [npm.md](../spec/formats/npm.md).
 | [mirror_plan.go](../../internal/formats/npm/mirror_plan.go) | `MirrorPlan`: the full document through `Upstream.Document`, versions newest first, tarball paths, `Pinned` for `latest` (the engine marks the pre-releases), the size from `_attachments` only |
 | [mirror_test.go](../../internal/formats/npm/mirror_test.go) | the fake upstream and the tests: the exact query strings, paging, cursors, ranges, deletions, `names`, plan order and pins, a rate-limit error returned unchanged, admitted names only |
 
-Two rules of the validation changed after the audit: the update of a mirror that stays a mirror, by an Owner of the project without
+Two rules of the validation: the update of a mirror that stays a mirror, by an Owner of the project without
 `repositories:write-config`, keeps `remote.mirror` (the mirror's scope `remote.mirror.include` among it, `checkDelegatedMirror`), `remote.url` and `remote.extraHosts` as stored (Q-REPO-193, R-CUR-017, `checkDelegatedMirrorScope`), and "is this the well-known upstream" is
 `discover.SameUpstream` for the bound rule and for npm's lister (Q-REPO-194, Q-NPM-75), with a query in a mirror's url refused (Q-REPO-195). A
 format's lister that must know its well-known upstream calls `discover.SameUpstream` with the catalog's default upstream and does not compare
@@ -81,9 +61,6 @@ What a colleague needs to know:
   credential from `replicate.npmjs.com` is the engine's `Upstream`.
 - **`Plan.Items[].Size` is 0 for the public registry**: its documents announce no tarball size (Q-NPM-74); `maxBytes` counts those
   artifacts after the fetch (R-REPO-052).
-- **`mode: mirror` is accepted for npm now** and starts nothing until the engine exists. The existing contract tests that assert
-  the refusal use fake formats (`internal/repository/mirror_test.go`, `npmlike`) and still hold; the npm contract is
-  `TestMirrorListerIsRegisteredWithTheCatalog`.
 
 The counting stub ([e2e.md](e2e.md#the-counting-npm-test-upstream), [test/npmstub](../../test/npmstub)): `replication.go` serves
 `GET /`, `registry/_changes` and `registry/_all_docs` under a second host name (`Config.ReplicationHosts`, flag
@@ -92,7 +69,48 @@ The counting stub ([e2e.md](e2e.md#the-counting-npm-test-upstream), [test/npmstu
 changes (`Change`, `POST /-/stub/change`, `Publish`); `throttle.go` sets the throttle of R-REPO-059, which the five counting stubs
 share from [test/stubkit](../../test/stubkit/throttle.go) (one `stubkit.Throttle` in `Mode`, one `stubkit.Throttler` in the `Server`, one gate call).
 
-## The status and run operations (work package D)
+## NuGet's discovery
+
+The files of NuGet's discovery, all in [internal/formats/nuget](../../internal/formats/nuget) (the specification is
+[nuget.md](../spec/formats/nuget.md#mirror-discovery), the decisions Q-NUGET-99 to Q-NUGET-105):
+
+| File | Responsibility |
+|---|---|
+| [mirror.go](../../internal/formats/nuget/mirror.go) | the `discover.Lister` methods on the remote adapter: `MirrorMethods` (what the service index offers, read through `Upstream.Document`), `MirrorNames` (dispatch by method), the exact IDs of `names`, `MirrorHosts` (none), the helpers (`admitted`: normalize and `Scope.Admits`, `fetchJSON`) |
+| [mirror_feed.go](../../internal/formats/nuget/mirror_feed.go) | `feed`: the catalog index and pages in `commitTimeStamp` order, whole commits queued, the cursor `{"commit","page","skip"}`, `PackageDelete` as `Removed` |
+| [mirror_listing.go](../../internal/formats/nuget/mirror_listing.go) | `listing`: the search with `take=1000` and `skip`, the cursor `{"skip","total"}`, the truncation note |
+| [mirror_plan.go](../../internal/formats/nuget/mirror_plan.go) | `MirrorPlan`: the version list (at most 32,768 entries, `remote.VersionListBounded`) and the registration (one `remote.Budget`) through `Upstream.Document`, the `.nupkg` per version newest first, the sizes the registration announces |
+| [mirror_test.go](../../internal/formats/nuget/mirror_test.go) | the unit tests over a fake `discover.Upstream` |
+| [remote/discovery.go](../../internal/formats/nuget/remote/discovery.go) | `Discovery.Catalog`, `CatalogURL`: the catalog resource of the service index (a bad address leaves it out and never fails the index) |
+
+The NuGet part of the counting stub ([test/nugetstub](../../test/nugetstub), described in [e2e.md](e2e.md#the-counting-nuget-test-upstream)) has
+the catalog ([catalog.go](../../test/nugetstub/catalog.go)), the search cap (`Mode.SearchSkipCap`) and the throttling modes
+of R-REPO-059 ([throttle.go](../../test/nugetstub/throttle.go)); [mirror_discovery_test.go](../../test/nugetstub/mirror_discovery_test.go)
+runs the format's discovery against it over HTTP with the criteria of nuget.md.
+
+What to know of NuGet's lister:
+
+- **A `feed` call reads at most 50 catalog pages** (`maxCatalogPagesPerCall`, Q-NUGET-106) and may return no name with `Done: false`
+  and a moved cursor; `pageStep` accepts that, because it stalls only on an unchanged cursor. Discovery bodies are requested with
+  `Get(..., max = 32 MiB)` and inflated within it (Q-NUGET-108); a plan fails on a version list or a registration over the bounds of a
+  client's rendering (Q-NUGET-107, Q-NUGET-109).
+- **Calls are stateless.** `feed` reads the catalog index in every call that has no page in its cursor, and the page in progress
+  first when it has one; the engine passes the `Cursor` of the last page back as `PageRequest.Cursor`, and the `Cursor` of the last
+  page of a complete pass as `Since` of the next incremental one. The cursor of the end of a pass is `{"commit": "<stamp>"}` (`{}` for
+  an empty catalog); `listing` and `names` return a nil cursor at their end, so they have no incremental pass.
+- **`Limit` counts names and removed names together.** A page holds whole commits, or a part of a commit larger than `Limit`
+  (the cursor's `skip`); a name can appear in two pages of a pass, as the contract says.
+- **An error from `Upstream.Get` or `Upstream.Document` is returned unchanged**, so a rate limit reaches the engine with
+  `discover.AsRateLimited` true. A status other than 200 of a catalog or search request is an upstream failure (a plain
+  error, not a rate limit); a 4xx of the search at a `skip` above 0 is the end of a capped window, and not an error.
+- **`MirrorPlan` takes only a name.** It normalizes it (a name that is no ID is an empty plan and no request); the engine
+  checked it against the scope when it queued it. The version list is the first document it asks for: not found is an empty plan.
+  A registration the upstream does not have leaves the plan standing on the version list, with no sizes.
+- **`Item.Version` is the URL form** of the version (`1.0.0`, lower-case, no build metadata), the same as in `Item.Path`.
+- **`MirrorHosts` is empty**: a catalog page or a search request on a host that is neither the upstream's nor an `extraHosts` entry
+  fails the pass with `foreign_host_denied` from `Upstream.Get`.
+
+## The status and run operations
 
 `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror` (`getRepositoryMirror`) and
 `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` (`runRepositoryMirror`), R-REPO-056. The decisions are Q-API-196
@@ -105,7 +123,7 @@ by package and version, to the same readers (Q-REPO-69110).
 |---|---|
 | [internal/api/v1/mirror_api.go](../../internal/api/v1/mirror_api.go) | the handlers; the permission decisions (`requireMirrorReader`, `requireMirrorWriter`, `hiddenOr`, `mirrorUpstreamReader`); the failed packages (`mirrorFailureView`, `mirrorFailureCursor`); the versions left out (`ListRepositoryMirrorSkipped`); the state derivation (`mirrorStateOf`); the status document (`buildMirrorStatus`, `decodeLastPass`); the enqueue and the request in one transaction (`enqueueMirrorPass`); `MirrorServices`, `MirrorState` and `MirrorRepositories`, the seams that the handler tests replace, with the PostgreSQL implementation `pgMirrorState` |
 | [internal/meta/postgres/queries/mirror_api.sql](../../internal/meta/postgres/queries/mirror_api.sql) | `MirrorStatusRead` (one row from the repository outwards: the state row if any, the owning job, the counts of `mirror_pending` and `mirror_skipped`, `repository_usage.logical_bytes`), `MirrorFailuresList` (the failed packages by `failed_at` and name, latest first), `MirrorSkippedList` (by name and version) and `MirrorRequestPass` (the only write) |
-| [internal/audit/events_mirror_api.go](../../internal/audit/events_mirror_api.go) | the type `mirror.pass_requested`; C registers the other `mirror.*` types in its own file |
+| [internal/audit/events_mirror_api.go](../../internal/audit/events_mirror_api.go) | the type `mirror.pass_requested`, the engine registers the other `mirror.*` types in its own file |
 | [internal/errs/codes.go](../../internal/errs/codes.go) | `mirror_pass_running`, `mirror_off`, `mirror_paused` (all 409) |
 | [internal/api/v1/repositories_api.go](../../internal/api/v1/repositories_api.go) | `ListFormats` serves `mirror` from the catalog fact (`mirrorFact`) |
 
@@ -115,7 +133,7 @@ PostgreSQL (`not_applicable`, `mirror_off`, `mirror_paused` before anything is w
 `mirror.KindPass` under `mirror.PassKey(id)` (an existing queued, running or cancelling job answers 409 `mirror_pass_running` and nothing is
 written), upserts the request and records `mirror.pass_requested`. The status never writes.
 
-**What C must keep to** (the API depends on it; the integration tests of `test/integration/mirrorapi` seed rows in this shape):
+**What the engine keeps to** (the API depends on it; the integration tests of `test/integration/mirrorapi` seed rows in this shape):
 
 - The API writes only `pass_requested_at`, `pass_requested_by` and `pass_requested_full` of `mirror_state`, creating a row with the
   defaults when the dispatch has not. It does not touch `updated_at`. A request not yet taken keeps `pass_requested_full` true when a
@@ -145,9 +163,9 @@ each state, the request columns
 and the audit event, the pause through `PATCH` with `If-Match`.
 
 The suite creates its mirrors as npm remotes through the management API, like any other repository (`mirrorFormat` in
-[env_test.go](../../test/integration/mirrorapi/env_test.go)); it used a catalog entry of its own for the time npm had no lister, which is gone.
+[env_test.go](../../test/integration/mirrorapi/env_test.go)).
 
-## The engine (work package C2)
+## The engine
 
 The engine is [internal/mirror](../../internal/mirror/) beside the contract's files. It sends no request itself: it speaks to the
 remote engine's side through `mirror.Host` ([host.go](../../internal/mirror/host.go)), to the formats through `discover.Lister`, and to
@@ -155,7 +173,7 @@ PostgreSQL through `mirror.Store`.
 
 | File | Responsibility |
 |---|---|
-| [mirror.go](../../internal/mirror/mirror.go), [host.go](../../internal/mirror/host.go) | the names of the kinds and the queue, `PassKey`, `PassArgs`; the seam `Host`, `Pass`, `FillResult`, `ErrPreempted`, `*WaitError` (the contract, C1 implements it); the seam `Describer`, which the composition root binds to `proxy.Attempts` (R-REPO-086) |
+| [mirror.go](../../internal/mirror/mirror.go), [host.go](../../internal/mirror/host.go) | the names of the kinds and the queue, `PassKey`, `PassArgs`; the seam `Host`, `Pass`, `FillResult`, `ErrPreempted`, `*WaitError` (the contract; the remote engine implements it); the seam `Describer`, which the composition root binds to `proxy.Attempts` (R-REPO-086) |
 | [engine.go](../../internal/mirror/engine.go) | `Options`, `New`, `Dispatch` (the task `mirror-dispatch`), the summary shape, `background` (the share B of R-REPO-055 through `Options.Share`, which the composition root binds to `proxy.BackgroundShare`; the engine imports no proxy package, Q-ARCH-322) |
 | [pass.go](../../internal/mirror/pass.go) | `RunPass` (the job `mirror-pass`): `begin` (the checks before a claim, the claim), `run`, `prepare`, `execute`, the halts (`setHalt`, `checkStop`, `applySnapshot`) |
 | [discovery.go](../../internal/mirror/discovery.go) | the discovery step: the method, the held and exact names of a full pass, a page of names and its cursor, the codes of a failed attempt |
@@ -242,7 +260,7 @@ flowchart LR
 
 The next attempt of a stopped pass runs the step again: no page of names is stored yet, so the cursor is empty.
 
-### What D and the integration wave read
+### What the API and the tests read of a pass
 
 - **`last_pass`** (jsonb): `{kind, method, startedAt, finishedAt, outcome, packages, packagesFailed, itemsStored, bytesStored,
   discoveryComplete, discoveryNote}`, times RFC 3339 UTC, `method` and `discoveryNote` null when there are none. It is the summary
@@ -269,13 +287,13 @@ The next attempt of a stopped pass runs the step again: no page of names is stor
   "discoveryComplete", "versionsSkipped"}` for an end (`versionsSkipped`: the versions the attempt's plans named in `Plan.Skipped`, each
   also logged with its `reason` and `detail`), `{"deferred": "rate_limited", "until": <RFC 3339>}` for a long wait,
   `{"outcome": "stopped", "reason": "fence_lost"}`, the fields of an end with `"reason": "configuration_changed"`, `{"skipped": "repository_gone" | "not_mirror" | "paused"}` for a job that
-  started nothing (`invalid_document` and `rate_limited` are new); the dispatch's `{"repositories", "enqueued"}`. A failed attempt ends the job with the error
+  started nothing (also `invalid_document` and `rate_limited`); the dispatch's `{"repositories", "enqueued"}`. A failed attempt ends the job with the error
   `mirror pass failed (<code>): <message>`.
 - **The codes of a failure** (`last_error_code`): `discovery_unavailable`, `discovery_failed`, `discovery_stalled`,
   `cursor_too_large`, `not_applicable`, `upstream_unavailable`, `internal`.
 - **`last_complete_pass_at`** is the end of the last pass that ended `complete`, `partial` or `bound_reached` (Q-OPS-172); the gauge reads it.
 - **`failing`** is `consecutive_failures >= mirror.FailingFailures` (3), which the API and the alert share (Q-OPS-173).
-- **A run request** (`pass_requested_*`) is consumed by the claim of a fresh pass, not by the takeover of one in progress (Q-REPO-189); D writes only these columns and enqueues `KindPass` under
+- **A run request** (`pass_requested_*`) is consumed by the claim of a fresh pass, not by the takeover of one in progress (Q-REPO-189); the API writes only these columns and enqueues `KindPass` under
   `PassKey` with the repository and its numeric id.
 
 ### The seams of the engine's tests
@@ -287,7 +305,7 @@ lister). The integration tests start replicas through the composition root with 
 ([test/integration/mirror](../../test/integration/mirror/)). `repository.Build` builds a repository of the read model without a
 database.
 
-### Tests of C2
+### Tests of the engine
 
 | Tier | Where | What |
 |---|---|---|
@@ -313,11 +331,10 @@ database.
 
 ## The integration suite
 
-Built by the integration wave against the real formats and the counting stubs; the exit criteria E6b.2 to E6b.5 at the integration level. The
+The suite runs the real formats against the counting stubs; it holds the exit criteria E6b.2 to E6b.5 at the integration level. The
 engine-level tests with the fake host ([pass_test.go](../../test/integration/mirror/pass_test.go), [lifecycle_test.go](../../test/integration/mirror/lifecycle_test.go))
-stay: they prove the fence, the lost lease, the pause and the mode switch at the statements; the files below add what the real stack adds.
-A behaviour is tested once in the area: the shutdown and the back-off of a failing upstream, which the engine-level tests repeated step for
-step, are in `bound_test.go` and `failure_test.go` alone, where the stub counts the upstream's requests, and the forms of a named wait are
+prove the fence, the lost lease, the pause and the mode switch at the statements; the files below what the real stack adds.
+A behaviour is tested once in the area: the shutdown and the back-off of a failing upstream are in `bound_test.go` and `failure_test.go` alone, where the stub counts the upstream's requests, and the forms of a named wait are
 the rows of one test.
 
 | File | Requirement | What it proves |
@@ -353,18 +370,6 @@ stub's own timestamps) and an offset the test advances: the long wait of `Retry-
 **The stubs' additions.** [npmstub](../../test/npmstub): `PublishPadded` (a version whose tarball carries a pad, for the byte bound) and `Unlist` (a
 package the replication service leaves out although the registry serves it).
 
-**What the suite found in the product, and fixed.**
-
-- A `worker` could not build the mirror host: the remote engine needs the invalidation set, which only a process with a client listener has, so
-  `Lister` answered false and no pass ever started on a worker (`buildMirrorHost` builds the set now).
-- A stored document that was fresh by its period was used by the plan, so an incremental pass missed the version its feed announced
-  ([Q-REPO-167](../spec/repositories-and-proxy.md#q-repo-167--a-pass-revalidates-a-stored-document-that-was-validated-before-its-attempt-began)).
-- A request that began to sleep through a wait just before a long wait ended the attempt was not woken by the halt: the job stayed `running` for
-  the hour of the wait (R-REPO-054: no job slot is held through a long wait). `throttle.sleep` returns `errHalted` when the pass stops taking
-  work; the race was a third of the runs of the test of `Retry-After: 3600` with a window of 2.
-- The successes of the requests in flight when a wait began grew the halved window
-  ([Q-REPO-168](../spec/repositories-and-proxy.md#q-repo-168--a-wait-keeps-the-window-it-halved)).
-
 **What it does not cover.** The R-REPO-050 and the first R-REPO-052 criterion (the 422 codes of the mode) are the unit tests of `internal/repository`. The
 real-time 60 s of the long wait are not waited for (Q-REPO-172). Where the kind cluster is needed (three client-serving replicas, the drain) is the e2e
 set.
@@ -373,22 +378,7 @@ set.
 (`.dev/integration/env`): `go test -count=1 -p 1 -tags integration ./test/integration/mirror/... ./test/integration/mirrorapi/...`. The
 suite takes about three minutes; the throttling tests wait for the real seconds of the upstream's answers.
 
-## Tests each package writes
-
-- **A, B:** unit tests over a fake `discover.Upstream` (pages, cursors, ranges, deletions, the plan's order and pins, a rate-limit
-  error returned unchanged); the format's part of the counting stub and its criteria in `test/integration/mirror`.
-- **C:** unit tests with a fake clock and a fake lister (window, back-off with jitter, the long wait, the fence); in
-  `test/integration/mirror` the counting stubs of R-REPO-059: `429` with `Retry-After` in seconds and as a date, `503` with
-  `SlowDown` and without a hint, `403` with `X-RateLimit-Remaining: 0`, release and resume, lease loss, the bound, pre-emption
-  in one process and across a client-serving process and one that claims the queue `mirror`; the e2e test `TestNPMMirror_R_REPO_055_ClientsFirst`: a pass
-  while `npm ci` and `dotnet restore` run through the same remotes (clients first), the drain of the node of the process that
-  runs a pass, once with Valkey stopped.
-- **D:** handler tests with permission-narrowed callers and the Owner of a project; `test/integration/mirrorapi` for the status
-  and the run (202, 409 `mirror_pass_running`, `mirror_off`, `mirror_paused`); the browser journey of the Mirror tab with axe.
-
-Every test names the requirement it checks (R-REPO-050 to R-REPO-059), so that the coverage generator counts it.
-
-## Rules every package keeps
+## Rules every lister and the engine keep
 
 - A format sends no request of its own: every discovery request goes through `Upstream.Get` or `Upstream.Document`.
 - A rate-limit answer is an error for which `discover.AsRateLimited` is true; whoever receives it returns it unchanged or wrapped.
@@ -397,48 +387,7 @@ Every test names the requirement it checks (R-REPO-050 to R-REPO-059), so that t
 - No background outcome moves or resets the circuit of R-REPO-029; client requests keep its classification.
 - The mirror deletes nothing (Q-REPO-144).
 
-## Work package B: what is built
-
-The files of NuGet's discovery, all in [internal/formats/nuget](../../internal/formats/nuget) (the specification is
-[nuget.md](../spec/formats/nuget.md#mirror-discovery), the decisions Q-NUGET-99 to Q-NUGET-105):
-
-| File | Responsibility |
-|---|---|
-| [mirror.go](../../internal/formats/nuget/mirror.go) | the `discover.Lister` methods on the remote adapter: `MirrorMethods` (what the service index offers, read through `Upstream.Document`), `MirrorNames` (dispatch by method), the exact IDs of `names`, `MirrorHosts` (none), the helpers (`admitted`: normalize and `Scope.Admits`, `fetchJSON`) |
-| [mirror_feed.go](../../internal/formats/nuget/mirror_feed.go) | `feed`: the catalog index and pages in `commitTimeStamp` order, whole commits queued, the cursor `{"commit","page","skip"}`, `PackageDelete` as `Removed` |
-| [mirror_listing.go](../../internal/formats/nuget/mirror_listing.go) | `listing`: the search with `take=1000` and `skip`, the cursor `{"skip","total"}`, the truncation note |
-| [mirror_plan.go](../../internal/formats/nuget/mirror_plan.go) | `MirrorPlan`: the version list (at most 32,768 entries, `remote.VersionListBounded`) and the registration (one `remote.Budget`) through `Upstream.Document`, the `.nupkg` per version newest first, the sizes the registration announces |
-| [mirror_test.go](../../internal/formats/nuget/mirror_test.go) | the unit tests over a fake `discover.Upstream` |
-| [remote/discovery.go](../../internal/formats/nuget/remote/discovery.go) | `Discovery.Catalog`, `CatalogURL`: the catalog resource of the service index (a bad address leaves it out and never fails the index) |
-
-The NuGet part of the counting stub ([test/nugetstub](../../test/nugetstub), described in [e2e.md](e2e.md#the-counting-nuget-test-upstream)) has
-the catalog ([catalog.go](../../test/nugetstub/catalog.go)), the search cap (`Mode.SearchSkipCap`) and the throttling modes
-of R-REPO-059 ([throttle.go](../../test/nugetstub/throttle.go)); [mirror_discovery_test.go](../../test/nugetstub/mirror_discovery_test.go)
-runs the format's discovery against it over HTTP with the criteria of nuget.md.
-
-What the engine builder must know of NuGet's lister:
-
-- **A `feed` call reads at most 50 catalog pages** (`maxCatalogPagesPerCall`, Q-NUGET-106) and may return no name with `Done: false`
-  and a moved cursor; `pageStep` accepts that, because it stalls only on an unchanged cursor. Discovery bodies are requested with
-  `Get(..., max = 32 MiB)` and inflated within it (Q-NUGET-108); a plan fails on a version list or a registration over the bounds of a
-  client's rendering (Q-NUGET-107, Q-NUGET-109).
-- **Calls are stateless.** `feed` reads the catalog index in every call that has no page in its cursor, and the page in progress
-  first when it has one; the engine passes the `Cursor` of the last page back as `PageRequest.Cursor`, and the `Cursor` of the last
-  page of a complete pass as `Since` of the next incremental one. The cursor of the end of a pass is `{"commit": "<stamp>"}` (`{}` for
-  an empty catalog); `listing` and `names` return a nil cursor at their end, so they have no incremental pass.
-- **`Limit` counts names and removed names together.** A page holds whole commits, or a part of a commit larger than `Limit`
-  (the cursor's `skip`); a name can appear in two pages of a pass, as the contract says.
-- **An error from `Upstream.Get` or `Upstream.Document` is returned unchanged**, so a rate limit reaches the engine with
-  `discover.AsRateLimited` true. A status other than 200 of a catalog or search request is an upstream failure (a plain
-  error, not a rate limit); a 4xx of the search at a `skip` above 0 is the end of a capped window, and not an error.
-- **`MirrorPlan` takes only a name.** It normalizes it (a name that is no ID is an empty plan and no request); the engine
-  checked it against the scope when it queued it. The version list is the first document it asks for: not found is an empty plan.
-  A registration the upstream does not have leaves the plan standing on the version list, with no sizes.
-- **`Item.Version` is the URL form** of the version (`1.0.0`, lower-case, no build metadata), the same as in `Item.Path`.
-- **`MirrorHosts` is empty**: a catalog page or a search request on a host that is neither the upstream's nor an `extraHosts` entry
-  fails the pass with `foreign_host_denied` from `Upstream.Get`.
-
-## The remote engine's side (C1)
+## The remote engine's side
 
 What the engine does with a background request (`proxy.Request.Priority == PriorityBackground`), and the implementation of `mirror.Host`
 behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are Q-REPO-149 to Q-REPO-154 and Q-ARCH-308 to Q-ARCH-311.
@@ -455,7 +404,7 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
 | [internal/app/wire_mirror_host.go](../../internal/app/wire_mirror_host.go) | `App.mirrorHost()`: the host, built on first use |
 | [internal/cluster/areas.go](../../internal/cluster/areas.go) | The signal areas `mirror_yield` (`AreaMirrorYield`) and `flight_takeover` (`AreaFlightTakeover`) |
 
-### What the host does, for the engine (C2)
+### What the host does for the engine
 
 - **Every request is a background request** of the pass: `Pass.Ceiling` is the share B the request keeps within (`proxy.BackgroundShare`),
   `Pass.JobID` is written to the upstream log as `job_id` with `flight_role: mirror`; nothing the host sends moves or resets the circuit,
@@ -523,7 +472,7 @@ behind it. Specified in R-REPO-054, R-REPO-055 and R-REPO-057; the decisions are
   for a straggler: a `context.Canceled` in the result of a flight (or of `fetchDirect`) whose engine was cancelled is turned into
   `shutting_down`, wherever the flight stood (a deadline stays `upstream_timeout`). Without both, a raw `context canceled` would be a
   failure of the item, written under the old fence with a retry a minute later, and the process that takes the pass over would wait for
-  that retry before it could end the pass (F-79).
+  that retry before it could end the pass.
 
 ### What the host maps
 
@@ -621,13 +570,13 @@ bounded `GET` for an upstream without it. An attachment tag of an image's list i
 
 ## The e2e set
 
-The mirror tests are part of the sets of their formats and of the nightly HA sets ([developer/e2e.md](e2e.md#the-mirror-tests), R-REPO-059, E6b.6, Q-REPO-306). They run the engine in the process topology of the cut: three `packages` replicas that
+The mirror tests are part of the sets of their formats and of the nightly HA sets ([developer/e2e.md](e2e.md#the-mirror-tests), R-REPO-059, E6b.6, Q-REPO-306). They run the engine in this topology: three `packages` replicas that
 serve clients and a worker pool of two processes that claim the queue `mirror` alone (the harness adds it to the scatter profile, `mirrorPoolValues` in [mirror_env_test.go](../../test/e2e/mirror_env_test.go)), against the counting stubs of each
-format, with the real clients. They are the first tests that start a worker with the queue `mirror` on a cluster. What a colleague adding to the engine has to know:
+format, with the real clients. What a colleague adding to the engine has to know:
 
 - A change to the slots, the flights or the pass's fill ([internal/proxy](../../internal/proxy), [internal/mirror](../../internal/mirror)) is measured by
   `TestNPMMirror_R_REPO_055_ClientsFirst` (and `TestNuGetMirror_R_REPO_055_ClientsFirst`): `npm ci` of 707 packages takes about 12 s through a remote whose mirror is paused, and the same through a remote whose pass runs must stay within 120 %.
-  The first build of the set measured 41 s (two requests of 31 s: a background fetch that held the flight while it waited for its slot, Q-REPO-179) and 12 s once the slot came first.
+  A background fetch that holds the flight while it waits for its slot shows as 41 s (Q-REPO-179).
 - The pool's processes are the claimants of the queue: a test that needs a pass in a client-serving process is the integration tier's (`test/integration`).
 - The drain is `TestNPMHA_R_REPO_058_DrainOfTheNodeOfAMirrorPass` (set `npm-ha`): the pass of 300 packages outlasts the pool's 60 s grace period, so the release at shutdown is what ends it in the first process.
 - The failure suite of R-HA-052 on a pass is [npm_ha_worker_pool_fault_test.go](../../test/e2e/npm_ha_worker_pool_fault_test.go) (Q-REPO-198): the process that holds a pass lost by a force-delete, a stop and a freeze of its kind node (`TestNPMHA_R_REPO_053_WorkerLostMidMirrorPass`), the upstream throttling across a drain and a kill, judged by the upstream's request log (`TestNPMHA_R_REPO_054_ThrottledUpstreamAcrossAMirrorMove`), and a PostgreSQL switchover and a Valkey failover during a pass. A scenario that needs the pass to be in a known process takes it from the job table (`poolPodOfPass`) and needs the two processes of the pool on different nodes.
