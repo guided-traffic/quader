@@ -2102,7 +2102,7 @@ account or to its groups, never from placeholder users.
 
 **Properties:**
 
-- A service account belongs to the instance, to one project or to one repository (owner, 2026-11-19, W-26 decision 12): `project`,
+- A service account belongs to the instance, to one project or to one repository (owner, 2026-11-19): `project`,
   the project's key, fixed at creation, `null` for an account of no project, called instance-wide
   ([Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones));
   `repository`, the repository's key within its project, for an account of a repository (R-AUTH-046), `null` otherwise. The
@@ -2208,7 +2208,7 @@ Acceptance criteria:
 ### R-AUTH-046 · Service accounts of a repository
 Priority: **MVP** · Covers: BEYOND-030
 
-The owner's decision 12 of 2026-11-19 (W-26): "Es gibt technische Token auf Instanz, Projekt und Repo-Ebene. Jeweils mit eigenem
+The owner's decision 12 of 2026-11-19: "Es gibt technische Token auf Instanz, Projekt und Repo-Ebene. Jeweils mit eigenem
 Budget." Decision 13: an account for the rights, a token for the budget, and rights are given once, at the account. A repository
 therefore has service accounts of its own.
 
@@ -2237,7 +2237,7 @@ therefore has service accounts of its own.
   project that name its tokens stay and apply in that project only.
 - **A project** that holds a repository with accounts is not empty in the sense of R-AUTHZ-026 only through that repository.
 
-Data model (migration of work package 1):
+Data model:
 
 ```sql
 ALTER TABLE service_account ADD COLUMN repository_id bigint NULL REFERENCES repositories (id) ON DELETE CASCADE;
@@ -2445,7 +2445,7 @@ Acceptance criteria:
 ### R-AUTH-045 · Technical tokens
 Priority: **MVP** · Covers: BEYOND-030
 
-The owner's decisions 6, 12 and 13 of 2026-11-19 (W-26): a technical token's budget hangs on the single token ("Ich kann hier für
+The owner's decisions 6, 12 and 13 of 2026-11-19: a technical token's budget hangs on the single token ("Ich kann hier für
 jedes System einen eigenen Token ausstellen und die Budgets damit pro System genau einstellen"); an account for the rights, a token
 for the budget; each token has a name for its system; a rotated token keeps its budget and its consumption. "Technical token" is
 the owner's word and the name in the UI and the API; the principal kind stays `service_account` and the secrets stay `qdr_sat_`
@@ -2481,7 +2481,7 @@ the owner's word and the name in the UI and the API; the principal kind stays `s
   their accounts stay and get technical tokens anew (pre-alpha, [CLAUDE.md](../../CLAUDE.md),
   [Q-AUTH-418](#q-auth-418--the-command-issues-a-secret-of-a-named-technical-token-and-the-migration-deletes-the-stored-sats)).
 
-Data model (migration of work package 1):
+Data model:
 
 ```sql
 CREATE TABLE technical_token (
@@ -3958,7 +3958,7 @@ Ollama authenticates to a registry in one way only: its server process signs the
 ### R-AUTH-049 · An Ollama key: an Ollama server's public key as a user's credential
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-12, package OL-P2 of the Ollama plan): the key read and fingerprinted by [ollamakey.go](../../internal/auth/ollamakey/ollamakey.go),
+Built: the key read and fingerprinted by [ollamakey.go](../../internal/auth/ollamakey/ollamakey.go),
 the type `olk` and its row in [service.go](../../internal/auth/token/service.go) (`releaseKey`, the migration `ollama_keys`), the operations in
 [ollama_keys_api.go](../../internal/api/v1/ollama_keys_api.go). The screen `/user-settings/ollama-keys` comes with
 [api-and-ui.md](api-and-ui.md) R-UI-284. Needed by [formats/ollama.md](formats/ollama.md) R-OLL-006.
@@ -4004,7 +4004,7 @@ Acceptance criteria:
 ### R-AUTH-050 · Ollama's signed token request
 Priority: **P2** · Covers: quader-only
 
-Built (2026-12-12, package OL-P2 of the Ollama plan): steps 1 to 3 in `ollamakey.VerifyRequest` of
+Built: steps 1 to 3 in `ollamakey.VerifyRequest` of
 [ollamakey.go](../../internal/auth/ollamakey/ollamakey.go), the value read by `PresentedFrom` and step 4 with the endpoint's rules in
 `Stage.byOllamaKey` of [stage.go](../../internal/auth/stage.go); a registry token may name an `olk` key (`bindable` of
 [token.go](../../internal/auth/registrytoken/token.go)). Needed by [formats/ollama.md](formats/ollama.md) R-OLL-006 and
@@ -4509,7 +4509,7 @@ sequenceDiagram
 - The gap that remains is H-2571 of
   [security/connected-accounts.md](../security/connected-accounts.md#h-2571--code-running-inside-an-api-replica-sees-the-provider-access-of-the-sessions-it-serves).
 
-Built (package P4 of the CI plan): [account](../../internal/ci/account/) (`Service`: `Start`, `Callback`, `Paste`, `Open`, `Used`,
+Built: [account](../../internal/ci/account/) (`Service`: `Start`, `Callback`, `Paste`, `Open`, `Used`,
 `Disconnect`, `PrepareLogout`, `ApplyDeclared`; the four kinds in `kinds.go`), the seal in
 [session_seal.go](../../internal/secrets/session_seal.go) (`RegisterSessionBound`, `SessionSealer`), the routes in
 [connect.go](../../internal/api/login/connect.go), the API in [ci_accounts_api.go](../../internal/api/v1/ci_accounts_api.go), migration
@@ -5079,9 +5079,8 @@ subdomains, which the one-origin design (R-ARCH-007) rules out.
 which now includes the binding cookie), R-AUTH-005 (binding cookie name and `Path=/`),
 R-AUTH-006 step 3, R-AUTH-010 (cookie line, the prefix rule, a cookie-tossing acceptance test),
 R-AUTH-012 (CSRF cookie and Angular configuration), R-AUTH-013 (clearing needs `Secure` and
-`Path=/`, or the browser keeps the cookie), and R-AUTH-033 (browser row). INV-8 must be amended,
-and the start-up cookie-prefix check of the optional content origin (R-ARCH-029) is now always
-satisfied; see the cross-page consequences.
+`Path=/`, or the browser keeps the cookie), and R-AUTH-033 (browser row). The start-up cookie-prefix check of the optional content origin
+(R-ARCH-029) is always satisfied.
 
 ### Q-AUTH-3 · Refresh tokens or rotation
 
@@ -5171,7 +5170,7 @@ not manage.
 
 **Applied in the spec:** R-AUTH-021 states the default, its alignment with the PAT default, and
 the hint in the 401 text, per endpoint family (problem `detail` on `/api/v1`, `error` and
-`message` on npm endpoints). The configuration comment no longer calls the matter open. H-16
+`message` on npm endpoints). H-16
 states that dormancy is P1.
 
 ### Q-AUTH-6 · Unauthenticated revoke-by-value
@@ -5255,9 +5254,9 @@ Status: **Decided by the development agent** — selected from the options below
 `ipv6_prefix: 56`, `equivalent_ranges: []`), with refused polls shown on the approval page,
 audited and counted, and a settings warning when the client address cannot be trusted.
 
-**Rationale:** The page previously specified (a) as `bind_poll_address: true`. Behind NAT or
-egress proxies with several egress addresses, the poll was refused, and npm treated that 404 as
-"web login unsupported". It fell back to the legacy prompt, which only works with a PAT copied
+**Rationale:** (a) is `bind_poll_address: true`. Behind NAT or
+egress proxies with several egress addresses it refuses the poll, and npm treats that 404 as
+"web login unsupported". It falls back to the legacy prompt, which only works with a PAT copied
 from the UI. The attacker of H-20 reads proxy or ingress logs. If that reader shares the user's
 egress, no binding mode stops them, exact match included; H-20 already says so. A reader outside
 the user's network, for example through a breached log pipeline, would additionally need an
@@ -5339,10 +5338,9 @@ the security notes state that Valkey is outside the authentication trust path.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Until 2026-10-28, R-AUTH-023 promised 2 s while `LISTEN/NOTIFY` delivered and `cache_ttl` (15 s)
-otherwise. Since [architecture.md](architecture.md) Q-ARCH-15, changes reach replicas through a
+By [architecture.md](architecture.md) Q-ARCH-15, changes reach replicas through a
 change log in PostgreSQL that every replica polls every second, with Valkey as a fast path that
-can only evict early. Valkey's state therefore no longer affects the bound. What remains is a
+can only evict early. Valkey's state therefore does not affect the bound. What remains is a
 replica that cannot poll, because PostgreSQL is unreachable from it or the poll has stalled.
 Readiness removes such a replica only after `cluster.epoch_max_staleness`, which must be at least
 the PostgreSQL readiness window of about 15 s ([ha-and-helm.md](ha-and-helm.md) R-HA-008).
@@ -5524,7 +5522,7 @@ replica staying alive: a node drain can remove any replica at any time (INV-12).
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Each replica ends the sessions when it notices the change | Every replica that sees its file change ends every local administrator session created before that moment | No extra state | A session that a replica still holding the old file opens is ended only if that replica, or another still-old one, later notices the change; a drain that removes it first leaves the session alive until its absolute timeout (1 h by default), and the old password keeps working on lagging replicas until each switches |
-| (b) Rotation hold recorded in PostgreSQL | The first replica that notices the change records `password_changed_at` in the lockout row and ends every earlier local administrator session in the same transaction; every replica refuses the local login for `rotation_hold` (2 min) | The end is one committed transaction, independent of the noticing replica; no replica, old file or new, opens a session while replicas disagree; the check rides on the lockout row every attempt reads anyway | Local administrator login is unavailable for 2 minutes after a rotation; a kubelet slower than the hold, or a rollout that replaces every pod before any notices, escapes it (H-52) |
+| (b) Rotation hold recorded in PostgreSQL | The first replica that notices the change records `password_changed_at` in the lockout row and ends every earlier local administrator session in the same transaction; every replica refuses the local login for `rotation_hold` (2 min) | The end is one committed transaction, independent of the noticing replica; no replica, old file or new, opens a session while replicas disagree; the check rides on the lockout row every attempt reads anyway | Local administrator login is unavailable for 2 minutes after a rotation; a kubelet slower than the hold, or a rollout that replaces every pod before any notices, escapes it |
 | (c) Verifier fingerprint in PostgreSQL | Each session records a fingerprint of the password file it was opened with; replicas accept only sessions with the newest fingerprint | Also catches a rotation that no running replica notices | A fingerprint of a plaintext password file is an offline-guessable verifier in the database unless it is keyed; keying it with the stored-secret key ring makes it change on key rotation and differ between replicas during step 2 of that rotation ([architecture.md](architecture.md) R-ARCH-021). "The password is never stored in PostgreSQL" would hold only in letter. |
 | (d) No automatic end | The operator runs `quader admin break-glass end-sessions` after rotating | Nothing to build | A manual step forgotten in exactly the incident in which the rotation matters |
 
@@ -5540,22 +5538,16 @@ replica refuses the local login with 503 `break_glass_rotating` until the hold e
   too keeps the rule simple and costs a 2-minute wait on a rare operator action; `Retry-After`
   says how long.
 - (c) would catch more, but it puts a password-derived verifier into the database, which
-  R-AUTH-014 keeps free of the password, or ties it to the key ring's own rotation. (d) is the fallback the operator keeps for
-  H-52.
-- Revisit if the chart starts rolling the pods on Secret changes, which makes the case of H-52 the
-  normal one; then (c) with a fingerprint keyed by a dedicated key, not the key ring, would be
-  weighed. Done in [Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password), which closes
-  H-52 and keeps the hold.
-- *Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)):* the hold
-  and `rotation_hold` are removed. The window it closed, a replica with the old file accepting the old password, is closed by
-  the ledger, so the hold only cost the 2 minutes.
+  R-AUTH-014 keeps free of the password, or ties it to the key ring's own rotation. (d) is the operator's
+  fallback.
 
-**Applied in the spec:** R-AUTH-014 (rotation coordinated in PostgreSQL, the 503 during the hold,
-`rotation_hold`, acceptance criteria with the noticing replica force-deleted; also the per-request
+**Superseded in part by** [Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password):
+(c), with a fingerprint keyed by a dedicated key. A replica with the old file refuses the old password, so there is no hold and no
+`rotation_hold`.
+
+**Applied in the spec:** R-AUTH-014 (rotation coordinated in PostgreSQL; also the per-request
 rejection of local administrator sessions when the account is disabled, and the Argon2id verification
-slots); R-AUTH-015 (`status` shows the hold); R-AUTH-038 (`password_changed_at` in
-`auth_lockout`); R-AUTH-042; H-52. Cross-page: [architecture.md](architecture.md) R-ARCH-030
-lists the rotation hold with the local administrator lockout in PostgreSQL.
+slots), R-AUTH-042.
 
 ### Q-AUTH-15 · Token lineage pointers without a foreign key
 
@@ -5853,8 +5845,8 @@ this if the identity area offers a variant of `SignIn` on a caller's transaction
 
 ### Q-AUTH-33 · An enabled local administrator without a password file
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Revised by
-[Q-AUTH-20120](#q-auth-20120--the-local-administrator-is-off-unless-the-configuration-turns-it-on-and-on-needs-a-password-file): the
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. By
+[Q-AUTH-20120](#q-auth-20120--the-local-administrator-is-off-unless-the-configuration-turns-it-on-and-on-needs-a-password-file) the
 account is off by default, and (a) applies to a configuration that turns it on.
 
 `auth.break_glass.enabled` defaulted to true, and R-AUTH-014 refused to start a `web` replica without a readable password file.
@@ -6107,8 +6099,7 @@ resource of another area picks a different shape.
 
 ### Q-AUTH-46 · An idempotent create is one transaction with its idempotency row
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Choice (b) of the
-first decision was replaced by (a) in M2 (Q-AUTH-174).
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 `Idempotency.Do` (R-API-014) gives the operation a transaction in which it inserts the idempotency row, and the identity services open
 their own transactions: the audit event, the change message and the limit check of a token create have to commit with the change.
@@ -6222,8 +6213,8 @@ addresses as it likes and fills the cap for everyone (503 `too_many_pending_logi
 
 **Choice:** (b) (`auth.AddressBucket`).
 
-**Rationale:** the limiter exists to bound unauthenticated row creation per client, and an IPv6 client is a network. The cap
-stayed fillable by many distinct networks; that residual was H-211, closed by [Q-AUTH-611](#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser).
+**Rationale:** the limiter exists to bound unauthenticated row creation per client, and an IPv6 client is a network. A sign-in's
+flow state is no row at all ([Q-AUTH-611](#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser)).
 
 **Applied in the spec:** R-AUTH-038 (the bucket of `auth.flow_starts`, the endpoint list). [Q-AUTH-704](#q-auth-704--rejected-credentials-and-ci-token-exchanges-count-an-ipv6-client-per-64)
 makes the same bucket the rule for rejected credentials and the CI token exchange.
@@ -6394,11 +6385,8 @@ on a route it cannot recover from.
 
 **Applied in the spec:** R-AUTH-001 item 3. Code: `sessionAllowed` in `internal/auth/stage.go`.
 
-**Revisited on 2026-11-19 by [Q-AUTH-410](#q-auth-410--whoami-takes-the-cookie-of-an-ended-session-away-every-other-route-leaves-it).**
-The revisit condition was met: the UI met a dead cookie on routes it could not recover from (W-21: the visitor mode of public
-content, where every request answered `session_expired` and every page showed the error). Option (a) stays; option (b) is taken for
-one route only, `whoami`, and since the revision of 2026-12-15 only for the `whoami` the person's choice to go on without a session
-sends, so a page's load clears nothing.
+By [Q-AUTH-410](#q-auth-410--whoami-takes-the-cookie-of-an-ended-session-away-every-other-route-leaves-it) option (b) is taken for one
+request only, the `whoami` that the person's choice to go on without a session sends; a page's load clears nothing.
 
 ### Q-AUTH-178 · The last use of a token is recorded through a write-only buffer
 
@@ -6437,9 +6425,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: `status.breakGlass` of `GET /api/v1/settings/auth` held `enabled` and `lockedUntil`. With the account enabled and no
 `auth.break_glass.password_file` (Q-AUTH-33), or a rotated file that does not hold a usable password (Q-AUTH-14), every local sign-in is
-refused with `403 local_login_disabled`, while the settings screen said "Enabled." (found on 2026-11-01). Since
+refused with `403 local_login_disabled`, while the settings screen said "Enabled." By
 [Q-AUTH-20120](#q-auth-20120--the-local-administrator-is-off-unless-the-configuration-turns-it-on-and-on-needs-a-password-file) the first
-case cannot start, and the value `not_configured` is gone.
+case cannot start, and there is no value `not_configured`.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6459,9 +6447,8 @@ this if replicas disagree often enough to need a per-replica list.
 **Applied in the spec:** R-AUTH-040 (the `status.breakGlass` member), `api/openapi.yaml` (`AuthSettingsStatus`). Code:
 `oidc.Service.BreakGlassPassword`, `authsettings_api.go`, `web/src/app/features/settings/auth-settings.html`.
 
-*Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)):* a fifth value,
-`superseded`: the replica that answers holds a password another replica's newer one replaced, so every local sign-in on it is refused
-while the other values said `ok`. It is read from the ledger as the sign-in reads it; the screen says what it means and, behind the
+The value `superseded` ([Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)) says that
+the replica that answers holds a password another replica's newer one replaced, so every local sign-in on it is refused. It is read from the ledger as the sign-in reads it; the screen says what it means and, behind the
 info sign, to restart the replica's pod if the rotated Secret does not reach it.
 
 ### Q-AUTH-180 · What counts as a use of a token, and whose clock writes it
@@ -6727,13 +6714,13 @@ malformed repository selector, package pattern or path pattern was stored and ad
 
 ### Q-AUTH-189 · The rules of a project service account are checked in the creating transaction
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones): a project's service account is named within the project without the prefix, so the checks `project_prefix_required` and `name_reserved_by_project` and the window of H-399 go; the project comes from the path of the project's routes, not from a `project` member.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part by [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones): a project's service account is named within the project without the prefix, so there are no checks `project_prefix_required` and `name_reserved_by_project`; the project comes from the path of the project's routes, not from a `project` member.
 
 Context: Q-AUTHZ-169 and Q-AUTHZ-176 give a project service account its project and a name that starts with the project's key; a global account takes no such name.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The manager checks them in the transaction that inserts the account, with the project row locked `FOR SHARE` (chosen) | `bindProject` reads the project, refuses an unknown one (422 `unknown_project`), a name without the prefix (422 `project_prefix_required`) and, for a global account, a name that a project's key and a hyphen start (422 `name_reserved_by_project`); a deletion of the project waits for the transaction | One place for the API, the command and every other caller; no window between the check and the insert | A global account and a project whose key and hyphen start its name, created at the same instant, can both succeed: the account's check reads the project keys and the project's check reads the account names, and the two share no lock (H-399, closed by Q-AUTHZ-209) |
+| (a) The manager checks them in the transaction that inserts the account, with the project row locked `FOR SHARE` (chosen) | `bindProject` reads the project, refuses an unknown one (422 `unknown_project`), a name without the prefix (422 `project_prefix_required`) and, for a global account, a name that a project's key and a hyphen start (422 `name_reserved_by_project`); a deletion of the project waits for the transaction | One place for the API, the command and every other caller; no window between the check and the insert | A global account and a project whose key and hyphen start its name, created at the same instant, can both succeed: the account's check reads the project keys and the project's check reads the account names, and the two share no lock |
 | (b) The API handler checks | The handler reads the project first | Closer to the request | The command and the tests bypass it; the project can go between the read and the insert |
 
 **Choice:** (a). An administrator of a project must send `project` and cannot create a global account (403 `forbidden`); the audit events of an account (`serviceaccount.*`) and of its tokens (`token.created`, `token.revoked`) carry `project`.
@@ -6755,7 +6742,7 @@ Context: Q-AUTHZ-177 lets a project administrator issue a token for a project se
 
 **Choice:** (a). A caller that may not issue gets the same 403 `forbidden` whether the account exists or not; an administrator of the account's project with `managePolicies` off gets 403 `project_switch_off`.
 
-**Rationale:** the account holds repository rights only, so its token carries no more; the rotation stays out because it would let a delegate extend a token beyond what it issued. The development agent revisits it when an installation wants delegates to rotate. The token's own rotation is closed by [Q-AUTH-192](#q-auth-192--a-token-a-project-administrator-issues-is-not-self-rotatable).
+**Rationale:** the account holds repository rights only, so its token carries no more; the rotation stays out because it would let a delegate extend a token beyond what it issued. The development agent revisits it when an installation wants delegates to rotate. The token's own rotation is refused by [Q-AUTH-192](#q-auth-192--a-token-a-project-administrator-issues-is-not-self-rotatable).
 
 **Applied in the spec:** R-AUTH-020, R-AUTH-027, R-AUTH-028, R-AUTH-029. Code: `internal/auth/token/service.go`, `internal/api/v1/tokens_api.go`.
 
@@ -6796,7 +6783,7 @@ Context: Q-AUTHZ-177 bounds a token a project administrator issues by the instal
 
 ### Q-AUTH-193 · The key and the hyphen alone are no project name, and the schema's refusal answers 422
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded by [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones): a project's service accounts and repositories carry no prefix of the project key, so there is no prefix to complete and `AI003` no longer checks one.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded by [Q-AUTHZ-209](authorization.md#q-authz-209--a-projects-policies-and-service-accounts-are-named-within-the-project-administrators-keep-instance-wide-ones): a project's service accounts and repositories carry no prefix of the project key, so there is no prefix to complete and `AI003` checks none.
 
 Context: the trigger `AI003` of migration `00019_projects.sql` refuses a project service account whose name is the key and the hyphen alone (`web-`), while `bindProject` only asked for the prefix. Such a create passed the code's check, failed in the trigger and, with `AI003` unmapped, answered 500; the UI prefills `web-`.
 
@@ -6829,8 +6816,8 @@ Context: the internal-secrets-operator rotates `quader-break-glass` every 24 h o
 
 **Rationale:** the 503 is the contract of R-AUTH-014, and `Retry-After` is how a client is told when to ask again; a test client that honours it exercises that contract instead of avoiding it. The retry is not a blind one: only 503 with `break_glass_rotating` is waited for, the wait is bounded by the 2 m hold plus a minute, and every other answer (401, 429 `break_glass_locked`, 503 `server_busy`) reaches the test's own assertion unchanged. The development agent revisits (b) when the waits cost more than a minute per run on a cluster that rotates daily.
 
-*Amended on 2026-12-03 ([Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)):* the hold is gone;
-the helpers now wait out the same answer of a replica that still holds the replaced password, until its kubelet delivers the new one.
+There is no hold ([Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password));
+the helpers wait out the same answer of a replica that still holds the replaced password, until its kubelet delivers the new one.
 The package is `test/e2e/rotationwait`, the Playwright cap `rotationWaitCapMs`.
 
 **Applied in the spec:** R-AUTH-014 and Q-AUTH-14 are unchanged. Code: `test/e2e/rotationwait/rotationwait.go` (`Wait`, with `rotationwait_test.go`), `test/e2e/m1_env_test.go` (`localLogin`), `web/e2e/support.ts` (`submitLocalForm`, `signInLocal`), `web/e2e/tests/01-sign-in.spec.ts`. Documentation: [e2e.md](../developer/e2e.md#the-local-administrator-rotation), [local-profile.md](../developer/local-profile.md).
@@ -6893,11 +6880,9 @@ Context: R-OPS-016 requires every change of a user to be an audit event written 
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: a security review of the revocation journal (R-HA-054) found two identity changes that removed access without an entry.
-A user or service account disabled with `revokeTokens`, or deleted, lost its tokens in one statement and journaled only the
-principal: the replay disabled the restored principal, and an administrator who enabled it again brought its tokens back, a leaked
-one included. Clearing a group's `autoJoin` (R-AUTH-019) journaled nothing, so after a restore every user created later joined the
-group, and its grants, again.
+Context: two identity changes remove access beyond the principal's own row. A user or service account disabled with `revokeTokens`, or
+deleted, loses its tokens, and clearing a group's `autoJoin` (R-AUTH-019) keeps later users out of the group and its grants. What the
+replay after a restore (R-HA-054) has to re-apply of them is the question.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -6983,10 +6968,9 @@ Tests: `TestR_AUTH_028_ANarrowedTokenSeesItselfAndItsDerivedTokensOnly` (a token
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: F-72. `PATCH /api/v1/users/{username}` with `identities` removes the pending links it leaves out
-(`IdentityReplaceIdentities` in `UpdateUser`). An administrator removes one when the provider's account of that username is
-someone else. `user.updated` carried no entry, so after a restore the link was back, and the first login at that provider whose
-claims carry the username took the user over (R-AUTH-007, pending link).
+Context: `PATCH /api/v1/users/{username}` with `identities` removes the pending links it leaves out (`IdentityReplaceIdentities` in
+`UpdateUser`). An administrator removes one when the provider's account of that username is someone else, and a pending link lets the
+first login whose claims carry the username take the user over (R-AUTH-007), so a restore must not bring it back.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7005,8 +6989,8 @@ agent would revisit (b) if SCIM (R-AUTH-039) becomes a second producer of identi
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: F-72. Group synchronization fills a group by name (R-AUTH-008). Renaming a group away from the name the identity provider
-fills cuts it off from the provider's group; a restore brings the old name back, and the next login fills the group, with its role
+Context: group synchronization fills a group by name (R-AUTH-008). Renaming a group away from the name the identity provider
+fills cuts it off from the provider's group; a restore brings the old name back, and the next login would fill the group, with its role
 bindings and policy entries, from the provider again. R-HA-054 never replays an identifying field.
 
 | Option | What it means | For | Against |
@@ -7036,9 +7020,8 @@ identity provider account maps to); the warning says so, and the local administr
 
 Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
 
-Context: F-72 asked to revisit R-AUTH-041's sentence that the token lifetime fields are not part of the entry of
-`settings.auth.changed`. That sentence had no decision of its own: Q-AUTH-18 decided only that the entry is written on every
-change. The runtime maximum of R-AUTH-026 binds every creator, administrators included; an administrator who lowers it after
+Context: Q-AUTH-18 decided that the entry of `settings.auth.changed` is written on every change, not whether the token lifetime
+fields are part of it. The runtime maximum of R-AUTH-026 binds every creator, administrators included; an administrator who lowers it after
 *t* and restores to *t* lets tokens issued afterwards live up to the earlier maximum. The YAML ceilings are configuration and
 are not restored.
 
@@ -7071,7 +7054,7 @@ Context: a finding of `TestHAFaults_PostgresOutage` (nightly runs 42677190569 an
 ### Q-AUTH-209 · A token and a service account state whether the owner holds the administrator role
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
-**Amended by [Q-AUTH-428](#q-auth-428--the-administrator-role-of-a-token-owner-or-a-service-account-is-shown-only-to-a-holder-of-identitiesread-and-to-the-owner-itself):**
+By [Q-AUTH-428](#q-auth-428--the-administrator-role-of-a-token-owner-or-a-service-account-is-shown-only-to-a-holder-of-identitiesread-and-to-the-owner-itself)
 the two fields are present only for a caller who holds `identities:read`, and `ownerIsAdmin` also on the caller's own tokens.
 
 Context: a token with `admin: true` carries administrator power only while its owner holds the role (R-AUTH-024, R-AUTHZ-010), so a token can be inactive without any change to the token. The profile knew this for the caller's own tokens by asking the session for the caller's role; the token administration lists other people's tokens and the form of a service account's token has to know the account's role (Q-UI-213, "Not covered"). Neither could answer from what the API sent.
@@ -7090,9 +7073,7 @@ Context: a token with `admin: true` carries administrator power only while its o
 
 ### Q-AUTH-428 · The administrator role of a token owner or a service account is shown only to a holder of `identities:read` and to the owner itself
 
-Status: **Decided by the development agent** (the rule for other callers' records was set by the coordinator of the findings run of
-2026-11-23; the owner's own tokens are the development agent's addition). It closes the gap H-836, which this page listed under
-"What this does not cover" until then.
+Status: **Decided by the development agent** on 2026-11-23.
 
 Context: [Q-AUTH-209](#q-auth-209--a-token-and-a-service-account-state-whether-the-owner-holds-the-administrator-role) put `ownerIsAdmin`
 on every token answer and `isAdmin` on every service account answer, for every caller who may read the record. The records reach
@@ -7120,8 +7101,8 @@ The development agent would revisit it if a role can hold `identities:read` with
 could hold a system role.
 
 **Applied in the spec:** R-AUTH-020, R-AUTH-028, [api-and-ui.md](api-and-ui.md) (the token administration), [openapi.yaml](../../api/openapi.yaml)
-(`Token.ownerIsAdmin`, `ServiceAccount.isAdmin` leave `required`); [tokens-and-credentials.md](../security/tokens-and-credentials.md);
-H-836 is closed. Code: `seesAdminRole` and `ownerRoles` in [tokens_api.go](../../internal/api/v1/tokens_api.go), `toServiceAccount` in
+(`Token.ownerIsAdmin`, `ServiceAccount.isAdmin` leave `required`); [tokens-and-credentials.md](../security/tokens-and-credentials.md).
+Code: `seesAdminRole` and `ownerRoles` in [tokens_api.go](../../internal/api/v1/tokens_api.go), `toServiceAccount` in
 [groups_api.go](../../internal/api/v1/groups_api.go), `adminInactive` in [token-table.ts](../../web/src/app/shared/access/token-table.ts).
 Tests: `TestR_AUTH_028_TheOwnersRoleIsShownOnlyWithIdentitiesRead` and `TestR_AUTH_020_AServiceAccountStatesItsRoleOnlyWithIdentitiesRead`
 in [tokens_admin_fact_test.go](../../internal/api/v1/tokens_admin_fact_test.go); the token administration's spec in
@@ -7131,9 +7112,7 @@ in [tokens_admin_fact_test.go](../../internal/api/v1/tokens_admin_fact_test.go);
 
 Status: **Decided by the owner on 2026-11-29** — (b) together with the user's flag of (a).
 
-The correction. The owner's rule of 2026-11-11 was recorded here as "a user flag set by an administrator, as GitLab has it", with
-option (b), groups marked external, refused as "not what the owner asked"; the development agent then added the installation
-setting `newUsersExternal` on its own (the former Q-AUTH-231). Both were wrong. The owner on 2026-11-29: "newUsersExternal ist eine
+The owner on 2026-11-29: "newUsersExternal ist eine
 absolute Schwachsinnsoption, die du allein entschieden hast. Komplett Ausbau dieses Parameters. Es wird genau so gebaut wie ich es
 damals geschrieben habe. Es gibt eine oder mehrere Gruppen die Personen als externe markieren, ist eine Person in einer dieser
 Gruppen, ist sie externer. Ist sie nicht in einer dieser Gruppen, ist sie interner. Genau so soll es gebaut sein!" A minute after:
@@ -7151,9 +7130,9 @@ otherwise internal. Any number of groups may carry the switch, a group of any or
 `identities:write` with recent authentication, as the flag. The status is derived where the groups are resolved (the principal
 cache, R-AUTH-023), so it follows a change of the flag, of a membership and of a switch within the revocation bound.
 
-**Applied in the spec:** R-AUTH-044, R-AUTH-016 (the user and group records, the API, the data model), R-AUTH-018, R-AUTH-040 (the
-setting is gone), R-AUTH-041; [authorization.md](authorization.md) R-AUTHZ-030; [api-and-ui.md](api-and-ui.md) R-UI-025, R-UI-031,
-R-UI-056; [visibility.md](../security/visibility.md) (H-882 closed).
+**Applied in the spec:** R-AUTH-044, R-AUTH-016 (the user and group records, the API, the data model), R-AUTH-018, R-AUTH-040,
+R-AUTH-041; [authorization.md](authorization.md) R-AUTHZ-030; [api-and-ui.md](api-and-ui.md) R-UI-025, R-UI-031,
+R-UI-056; [visibility.md](../security/visibility.md).
 
 ### Q-AUTH-232 · The default endpoint's `auth.anonymous` is the operator's ceiling of public content, and the runtime switch goes
 
@@ -7239,10 +7218,10 @@ them (integration area `apikey`, 2026-11-12).
 
 ### Q-AUTH-400 · A missing group claim is recorded when it changes, not at every sign-in
 
-Status: **Decided by the owner on 2026-11-18** — selected from the options below at the walk of the frontend (W-14).
+Status: **Decided by the owner on 2026-11-18** — selected from the options below at the walk of the frontend.
 
 Context: every sign-in through a provider that sends no group claim wrote `user.groups.claim_missing` with the outcome
-`failure`; on the owner's installation that was half of the audit log, each entry red, though every one of those sign-ins
+`failure`: half of an audit log, each entry red, though every one of those sign-ins
 succeeded. What the entry is for: an administrator must notice that a provider stopped sending groups, because with `clear` its
 users silently lose the memberships from it, and with `keep` they keep memberships they may no longer be entitled to.
 
@@ -7325,7 +7304,7 @@ new home. The development agent records no revisit condition.
 
 ### Q-AUTH-410 · `whoami` takes the cookie of an ended session away; every other route leaves it
 
-Status: **Decided by the owner on 2026-11-19** for the outcome ("Option A", W-21): a browser whose session has ended lands on the
+Status: **Decided by the owner on 2026-11-19** for the outcome ("Option A"): a browser whose session has ended lands on the
 sign-in screen, which says so and offers to sign in or, while there is public content, to continue without signing in; it does not
 run on silently as a visitor, and the server does not count a dead cookie as no credential. **Decided by the development agent**
 for how the cookie goes — selected from the options below; it stands until the owner objects.
@@ -7340,24 +7319,23 @@ again." (found by the owner on 2026-11-19 on **Guides**). For the owner's outcom
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The `401 session_expired` of `GET`/`HEAD` `whoami` clears both cookies as the sign-out does; every other route leaves them (chosen) | Two `Set-Cookie` lines with `Max-Age=0` on the one answer the UI asks at load | The browser drops the cookie at its next load; the sign-in screen and "Continue without signing in" work without a cookie; the rule of R-AUTH-001 that a refused credential never falls through stays whole | A `whoami` in flight with the old cookie clears a cookie that a sign-in in another tab has just set (H-1004) |
+| (a) The `401 session_expired` of `GET`/`HEAD` `whoami` clears both cookies as the sign-out does; every other route leaves them (chosen) | Two `Set-Cookie` lines with `Max-Age=0` on the one answer the UI asks at load | The browser drops the cookie at its next load; the sign-in screen and "Continue without signing in" work without a cookie; the rule of R-AUTH-001 that a refused credential never falls through stays whole | A `whoami` in flight with the old cookie clears a cookie that a sign-in in another tab has just set |
 | (b) Every `401 session_expired` clears the cookies | Option (b) of Q-AUTH-177 | Covers clients other than the UI | The window of (a) on every request of every open tab, not on one request at a load: the reason Q-AUTH-177 rejected it |
 | (c) An invalid session cookie counts as no credential | The stage falls through to anonymous | No UI change | Rejected by the owner on 2026-11-19: the person believes they are signed in and would miss their private projects without a word; it breaks the no-fall-through rule |
 | (d) A route of its own that forgets the cookie, `POST /auth/session/forget` | The UI calls it after `whoami` answered `session_expired` | The clearing is an explicit act | One more route and one more request with the same window; it needs an origin check of its own, since a dead session has no CSRF token to check |
 
-**Choice:** (a), until the revision of 2026-12-15 chose (e). The 401 stays a rejection, with the code, the detail and the challenge it had; only the
+**Choice:** (a), narrowed to (e) below. The 401 stays a rejection, with the code, the detail and the challenge it had; only the
 answer of that one route adds the two clearing lines of R-AUTH-013 and `Cache-Control: no-store` (Q-AUTH-413).
 
 **Rationale:** the UI asks `whoami` once per load (`authGuard`, R-UI-004), so the window Q-AUTH-177 named for (b) is one request
 wide: a sign-in in another tab that sets its cookie while that request is in flight, and whose cookie the answer then clears. Its
-worst outcome is one more sign-in, never a wrong principal; it was named as H-1004 until the revision below closed it.
+worst outcome is one more sign-in, never a wrong principal.
 The answer cannot be used to sign anyone out: a live session's cookie is never cleared, and a cross-site subresource request does
 not carry the `SameSite=Lax` cookie at all.
 
-**Revised on 2026-12-15 by the development agent** — selected from the options below; it stands until the owner objects. The
-window option (a) accepted was live (H-1004 of [login-and-sessions.md](../security/login-and-sessions.md), closed by this
-revision): the `whoami` a page's load sends cleared, so a tab that loaded while another completed a sign-in could undo that
-sign-in. The owner's outcome stays: the sign-in screen with the notice, and "Continue without signing in" into a working visitor
+**Which `whoami` clears**, decided by the development agent on 2026-12-15 — selected from the options below; it stands until the owner
+objects. A `whoami` that a page's load sends must not clear: a tab that loads while another completes a sign-in could undo that
+sign-in. The owner's outcome holds: the sign-in screen with the notice, and "Continue without signing in" into a working visitor
 session. The browser cannot drop the
 `HttpOnly` cookie itself, and a `Set-Cookie` cannot say "only if the cookie is still the one I was sent", so the question is which
 answer may carry the clearing lines.
@@ -7369,14 +7347,14 @@ answer may carry the clearing lines.
 | (g) "Continue without signing in" posts the sign-out | `POST /auth/logout` ends nothing for a refused cookie and clears it | No new parameter | With a sign-in completed in another tab meanwhile, the CSRF cookie of that session passes and the click ends it |
 | (h) The UI sends its requests without credentials while it is a visitor | `credentials: 'omit'` | Nothing is cleared | A download by link and every other navigation still carry the cookie and answer `session_expired` |
 
-**Choice:** (e). **Rationale:** the clearing becomes an answer to the person's act and stops being a side effect of a load: the
-sign-in that H-1004 lost is now either live when the choice's request arrives (and is kept) or completes within that one round
+**Choice:** (e). **Rationale:** the clearing is an answer to the person's act, not a side effect of a load: a
+sign-in in another tab is either live when the choice's request arrives (and is kept) or completes within that one round
 trip of the person's own click, the same as a sign-out sent at the same moment. Besides that request, the sign-out clears, the next
 sign-in replaces, and the browser drops the cookie at the end of its browsing session; meanwhile the cookie opens nothing. The
 development agent would revisit this if a sign-in that does not hold is reported again from a browser with several tabs.
 
 **Applied in the spec:** R-AUTH-001 (the normative rule and an acceptance criterion), R-AUTH-002 (the code's meaning), R-AUTH-013;
-Q-AUTH-177 (revisited); [api-and-ui.md](api-and-ui.md) R-UI-004, R-UI-057, Q-UI-710 to Q-UI-713; `api/openapi.yaml`
+Q-AUTH-177; [api-and-ui.md](api-and-ui.md) R-UI-004, R-UI-057, Q-UI-710 to Q-UI-713; `api/openapi.yaml`
 (`getWhoami`, `forgetEnded`). Code: `endedSessionAnswer` in [stage.go](../../internal/auth/stage.go), `ClearingCookies` in
 [cookie.go](../../internal/auth/session/cookie.go), `errs.WithCookies`; `goOnWithoutSession` and `doLoad` of
 [session-store.ts](../../web/src/app/core/session-store.ts). Tests: `TestR_AUTH_002_WhoamiClearsAnEndedSessionsCookieOnlyWhenAsked`
@@ -7467,7 +7445,7 @@ without sessions and a token beside the cookie in `TestR_AUTH_002_WhoamiClearsAn
 ### Q-AUTH-415 · A technical token is a named line of secrets of a service account, and its identity is the budget's subject
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The model
-is the owner's (W-26 decisions 6, 12, 13 of 2026-11-19); its form in the schema is the development agent's.
+is the owner's (2026-11-19); its form in the schema is the development agent's.
 
 Context: a token row is replaced on rotation (R-AUTH-030 writes a new row with `rotated_from`), so a token's ID cannot carry a budget
 that "keeps its consumption" across a rotation, and the owner wants each token named for its system.
@@ -7600,7 +7578,7 @@ secret to keep working.
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-AUTH-008 says that a result of a group rule that is no group name is "skipped with a warning event". The code
-skipped it and wrote a log line at every sign-in; the audit log had nothing. The owner's decision at W-14
+skipped it and wrote a log line at every sign-in; the audit log had nothing. The owner's decision
 ([Q-AUTH-400](#q-auth-400--a-missing-group-claim-is-recorded-when-it-changes-not-at-every-sign-in)) is the measure: an entry
 per sign-in for a state that does not change is what made half of his audit log.
 
@@ -7685,28 +7663,24 @@ authorization declarations). Code: unchanged.
 
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the
 product's purpose or a rule he already gave is decided, not presented). The rule here is his D5, "whether a revocation holds": a
-narrowing holds at once, and a rotation of the local administrator's password is a revocation. Closes H-52: the rotation hold of
-[Q-AUTH-14](#q-auth-14--local-administrator-password-rotation-across-replicas) opened only when a running replica saw its file change, so
-a rollout that replaced every pod first, or a kubelet slower than the hold, left the sessions of the old password running until
-their absolute timeout and let a late replica accept the old password.
+narrowing holds at once, and a rotation of the local administrator's password is a revocation. The rotation has to
+hold whether or not a running replica sees its file change: a rollout can replace every pod first, and a kubelet can be slower than any
+hold ([Q-AUTH-14](#q-auth-14--local-administrator-password-rotation-across-replicas)).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) A ledger of keyed fingerprints; the session carries its password's generation (chosen) | Every replica records its file at start and on change; a content first recorded later is newer; a replica holding an older one refuses, and only sessions of the newest generation are valid | Catches the rotation whoever sees it first, a starting pod included; no clock decides the order; nothing about the password becomes editable (D7) and no setting is added | A password once replaced never works again; two rotations within the propagation time can leave the earlier one newest if its kubelet is slower, until the operator rotates once more |
-| (b) Keep the hold alone | As Q-AUTH-14 | Nothing to build | The case of H-52 stays, and a rollout started with the Secret change, the usual way, is that case |
+| (b) Keep the hold alone | As Q-AUTH-14 | Nothing to build | It needs a running replica that notices, and a rollout started with the Secret change, the usual way, has none |
 | (c) Order by the mounted file's modification time | No ledger order | No counter | The time is the node's write time, not the Secret's; a replica's clock would decide what is revoked |
 
 **Choice:** (a). The key of the HMAC is 32 random bytes in `break_glass_fingerprint_key`, sealed by the key ring and resealed by
 `secrets-reencrypt`; it is not derived from the ring, so a rotation of the ring changes no fingerprint, and the database alone does
 not give an offline guess of a plaintext password. The session stores the generation (the row of its fingerprint), not a second
-copy of the fingerprint. The hold stays: a new password still opens it.
+copy of the fingerprint.
 
-*Amended on 2026-12-03 (decided by the development agent under the owner's rule of 2026-12-02):* the rotation hold of Q-AUTH-14 is
-removed, with `auth.break_glass.rotation_hold` and `auth_lockout.password_changed_at` (migration `00189`). A replica with the old file
-refuses and a later sighting of the same password ends nothing, so the 2 minutes in which every replica refused protected nothing. Nothing
-else read the hold: its callers were the sign-in (`checkLockout`), the ledger's record and `unusable`, and `quader admin break-glass status`
-(`rotationHoldUntil`). A replica that holds a replaced password reports `passwordStatus: superseded` in the settings status (R-AUTH-040),
-where it said `ok` while refusing every sign-in.
+There is no rotation hold (decided by the development agent on 2026-12-03 under the owner's rule of 2026-12-02): a replica with the old
+file refuses, and a later sighting of the same password ends nothing. A replica that holds a replaced password reports
+`passwordStatus: superseded` in the settings status (R-AUTH-040).
 
 **Applied in the spec:** R-AUTH-014 (password rotation, acceptance criteria), R-AUTH-015 (`status` shows `passwordFirstSeenAt`),
 [architecture.md](architecture.md) R-ARCH-021 (the sealed column). Code: [breakglass_ledger.go](../../internal/auth/oidc/breakglass_ledger.go)
@@ -7720,8 +7694,7 @@ and `CheckRotation` in [breakglass.go](../../internal/auth/oidc/breakglass.go), 
 
 Status: **Decided by the development agent under the owner's rule of 2026-12-02** (a question whose answer follows from the
 product's purpose or a rule he already gave is decided, not presented). The rule here is availability of sign-in for everyone.
-Closes H-211: every start wrote a row of `oidc_login_flow`, and one cluster-wide cap, `auth.rate_limit.max_pending_flows`
-(100,000), answered `503 too_many_pending_logins` to everyone once a few hundred addresses or `/64` networks had filled it.
+A row per started sign-in needs a cluster-wide cap, and whoever fills the cap refuses the sign-in to everyone.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7770,9 +7743,9 @@ deleted principal 401 `principal_disabled`, each with a challenge; nothing is co
 An expiry does not refuse, as for the delete job (Q-AUTHZ-261). A subject without a token or a session (anonymous, a certificate, a
 system subject) has nothing to read again.
 
-*Amended on 2026-12-03 (under the same D5 rule):* the re-check also reads the principal's groups and its external status again,
+The re-check also reads the principal's groups and its external status again,
 through the principal cache as its status (one entry holds all three), and the write is decided on them: a member removed from the granting
-group while the body arrived no longer commits (it did, because the write was decided on the groups the request began with). The
+group while the body arrived does not commit. The
 reader is the stage's own (`principal.Store.Groups`, the same store), so the groups are the ones a new request would get, within
 `auth.revocation_bound`. A CI token's principal is its mapping, which is no group's member (`memberRef` admits users and service
 accounts): its groups stay empty, as the stage's, and its group grants come from its frozen bundle, decided on the new index. The
@@ -7797,8 +7770,7 @@ be 404: the request knew the repository when it began. No new setting.
 ### Q-AUTH-613 · A provider access is sealed with a key that needs the session cookie
 
 Status: **Decided by the development agent under the owner's words of 2026-12-04** ("… müssen die Credentials kryptografisch an seinen
-Account gebunden werden, so dass niemand anders darauf zugriff bekommen/erschleichen kann"), as the coordinator chose it (CI decision
-1); recorded here by package P4.
+Account gebunden werden, so dass niemand anders darauf zugriff bekommen/erschleichen kann"), as the coordinator chose it.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7820,7 +7792,7 @@ then with (c).
 
 ### Q-AUTH-614 · Connecting needs no recent sign-in, the break-glass session connects nothing, and a re-authentication drops the access
 
-Status: **Decided by the development agent** (decisions f and g of the CI plan, package P4); it stands until the owner objects.
+Status: **Decided by the development agent**; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -7892,9 +7864,9 @@ Status: **Decided by the development agent** (W25 plan, 2026-12-06, and the buil
 | (c) Challenges as rows from the start | — | — | A start that writes a row lets any address fill a table |
 
 **Choice:** (a). No WebAuthn library is added and no CBOR is parsed: the registration page hands the public key as
-SubjectPublicKeyInfo (`getPublicKey()`), so the verification is about 250 lines over the standard library's ECDSA, Ed25519 and RSA. The
-signature counter was not tracked at first; since
-[Q-AUTH-20124](#q-auth-20124--a-signature-counter-that-does-not-grow-is-reported-not-refused) one that does not grow is reported.
+SubjectPublicKeyInfo (`getPublicKey()`), so the verification is about 250 lines over the standard library's ECDSA, Ed25519 and RSA. A
+signature counter that does not grow is reported
+([Q-AUTH-20124](#q-auth-20124--a-signature-counter-that-does-not-grow-is-reported-not-refused)).
 
 **Applied in the spec:** R-AUTH-048, R-AUTH-042.
 
@@ -7926,7 +7898,7 @@ repositories people log in to are rarely public.
 | (b) Routes of the composition root beside the dispatcher | Handlers mounted at the three paths | No contract change | Breaks the rule that only the dispatcher serves below a package family (R-BAS-013) |
 | (c) The read right as the coarse check | As every read route | No exception | A login at a private repository answers 401, and npm can never log in where it is needed |
 
-**Choice:** (a). **Amended on 2026-12-26:** the repository is decided with the credential the login presents
+**Choice:** (a). The repository is decided with the credential the login presents
 ([Q-ARCH-14990](architecture.md#q-arch-14990--a-login-route-decides-the-repository-for-the-credential-the-login-presents)); a login's start looks
 none up, and its approval does (Q-AUTH-8180).
 
@@ -8069,8 +8041,7 @@ Status: **Decided by the development agent** (W-ID plan P3, 2026-12-06, and the 
 
 ### Q-AUTH-663 · An administrator disables and deletes a SCIM user, and enables only what an administrator disabled
 
-Status: **Decided by the development agent** (W-ID plan P4, 2026-12-06, and the build; amended in W-ID-D the same day); it stands until
-the owner objects.
+Status: **Decided by the development agent** on 2026-12-06; it stands until the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -8081,9 +8052,8 @@ the owner objects.
 **Choice:** (a), Q-AUTHZ-69's own rationale: ending sessions and revoking tokens only take access away. The external flag
 (R-AUTH-044) stays an administrator's: SCIM never writes it.
 
-**Amended in W-ID-D:** as first built, an administrator's enable of every SCIM user answered `409 managed_by_scim`, also after an
-administrator's own disable, which SCIM's `active: true` refuses to lift too: such a user could only be deleted, and the IdP, which still
-holds it as active, sends no `active: true` that could reach it. The enable now passes when `disabledReason` is `admin`
+An administrator's own disable is lifted by an administrator only: SCIM's `active: true` refuses to lift it, and the IdP, which still
+holds the user as active, sends none. The enable passes when `disabledReason` is `admin`
 ([user page](api-and-ui.md#q-ui-1802--a-scim-users-page-says-so-keeps-its-fields-read-only-and-offers-enable-only-after-an-administrators-disable)).
 
 **Applied in the spec:** R-AUTH-039, R-AUTH-016.
@@ -8094,7 +8064,7 @@ Status: **Decided by the development agent** (W-ID plan P5, 2026-12-06, and the 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `link_by: username` by default, `external_id_claim` for providers whose tokens carry the directory ID (chosen) | The first login claims the pending link whose username equals the mapped one | Works behind Dex, whose ID tokens carry no `oid` | A pending link is claimed by its username alone (H-2516, closed by Q-AUTH-668) |
+| (a) `link_by: username` by default, `external_id_claim` for providers whose tokens carry the directory ID (chosen) | The first login claims the pending link whose username equals the mapped one | Works behind Dex, whose ID tokens carry no `oid` | A pending link is claimed by its username alone (Q-AUTH-668) |
 | (b) `external_id_claim` by default | The claim must equal the `externalId` | Immune to a chosen username | Fails behind a broker that forwards no directory ID |
 
 **Choice:** (a). With `external_id_claim` the username claims no pending link of a SCIM user, so the link of a SCIM user cannot be
@@ -8411,13 +8381,13 @@ read either. `auth.tokens.bst` is configuration only, never a runtime setting.
 
 ### Q-AUTH-692 · The approval page's warning compares the network the poll is bound to
 
-Status: **Decided by the development agent** on 2026-12-14 (SW-6b) — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** on 2026-12-14 — selected from the options below; it stands until the owner objects.
 Built: `Elsewhere` of [binding.go](../../internal/auth/clilogin/binding.go), `cliLoginBody` of
 [cli_login_api.go](../../internal/api/v1/cli_login_api.go).
 
 Context: `addressDiffers` compared the browser's address with the starting one exactly, while npm's poll is bound to the network
 (`/24`, `/56`, equivalent ranges, Q-AUTH-8). A browser over IPv6 beside npm over IPv4 on the same machine, or another address of the
-same egress pool, was warned of its own login ([api-and-ui.md](api-and-ui.md) H-2760).
+same egress pool, was warned of its own login.
 
 ```mermaid
 flowchart LR
@@ -8435,16 +8405,16 @@ flowchart LR
 | (c) Warn of a pair of families as of another network | Never silent | Warns of a dual-stack machine's own login, which is the gap |
 
 **Choice:** (a). The warning decides nothing: the token still goes only to a poll the binding admits. The refused polls stay on the page.
-Since 2026-12-16 the page names a pair of families in a note, by the owner's answer to H-2760 ([api-and-ui.md](api-and-ui.md) Q-UI-2188).
+The page names a pair of families in a note, by the owner's answer of 2026-12-16 ([api-and-ui.md](api-and-ui.md) Q-UI-2188).
 **Applied in the spec:** R-AUTH-034, [api-and-ui.md](api-and-ui.md) R-UI-004.
 
 ### Q-AUTH-693 · A value without a scheme is the token only where the route declares it, and its syntax comes first
 
-Status: **Decided by the development agent** on 2026-12-17 (CARGO-1) — selected from the options below; it stands until the owner
+Status: **Decided by the development agent** on 2026-12-17 — selected from the options below; it stands until the owner
 objects. Built: `credentialHeader` and `schemeAnswer` of [stage.go](../../internal/auth/stage.go).
 
-Context: Cargo sends its stored token verbatim, `Authorization: <token>` ([formats/cargo.md](formats/cargo.md) Q-CARGO-5). Until now
-a header without a scheme was no Quader token anywhere (`unsupported_scheme`), and the stage asked the dispatcher's match only for the
+Context: Cargo sends its stored token verbatim, `Authorization: <token>` ([formats/cargo.md](formats/cargo.md) Q-CARGO-5). Elsewhere
+a header without a scheme is no Quader token (`unsupported_scheme`), and the stage asked the dispatcher's match only for the
 scheme `Token`.
 
 ```mermaid
@@ -8775,8 +8745,8 @@ corrects the stored address or links the account by its subject. **Applied in th
 ### Q-AUTH-1290 · A closed endpoint keeps its sign-in open
 
 Status: **Decided by the development agent on 2026-12-25** — selected from the options below; it stands
-until the owner objects. **Amended by [Q-AUTH-3980](#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)**:
-the start of a browser login is open where the endpoint offers the login, not where it holds `ui`; everything else here stands.
+until the owner objects. By [Q-AUTH-3980](#q-auth-3980--an-endpoint-offers-a-browser-login-where-it-takes-its-token-and-the-logins-start-then-needs-no-credential)
+the start of a browser login is open where the endpoint offers the login, not where it holds `ui`.
 
 Context: with `endpoints.default.auth.anonymous: false` the stage answered every request without a credential with 401, the web
 interface and its sign-in included, so nobody could sign in through the browser; a live session did not help, since the shell under
@@ -8989,8 +8959,8 @@ with an account that could not sign in, and its operator learned that when the a
 
 **Choice:** (a). The chart renders `enabled: true` with `secrets.breakGlass.existingSecret`, unless the values say `false`, and refuses
 `true` without the Secret. A replica that starts with the account off logs a warning when no login provider is configured either (nobody
-can sign in to the UI), and a note when a password file is configured that is not used. With "on without a file" impossible, the
-status value `not_configured` of Q-AUTH-179 is removed.
+can sign in to the UI), and a note when a password file is configured that is not used. With "on without a file" impossible, there is no
+status value `not_configured` (Q-AUTH-179).
 
 **Applied in the spec:** R-AUTH-014, R-AUTH-040; [api-and-ui.md](api-and-ui.md) R-UI-031. Code: `AuthBreakGlass` of
 [login.go](../../internal/config/login.go), `logDisabled` of [breakglass.go](../../internal/auth/oidc/breakglass.go),
@@ -9358,7 +9328,7 @@ installation.
 ### H-3117 · A signed token request can be replayed for five minutes
 
 Stage: the token service, `GET /v2/_token` of every host that serves it (R-AUTH-050). Subject: an Ollama key's signed request. Live once a
-user registers an Ollama key (built with package OL-P2); dormant on an installation where nobody has.
+user registers an Ollama key; dormant on an installation where nobody has.
 
 Whoever obtains a signed request (its URL and its `Authorization` header) within 300 seconds of its `ts` gets a registry token of the
 scope it names, with the key's rights, because the nonce is not recorded (Q-AUTH-682). It gives no more than the response it was sent for:
