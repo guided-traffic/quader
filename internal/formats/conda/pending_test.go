@@ -1,6 +1,7 @@
 package conda
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,11 +14,13 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/conda/condapkg"
+	"github.com/guided-traffic/quader/internal/formats/conda/condatest"
 	"github.com/guided-traffic/quader/internal/formats/conda/repodata"
 	"github.com/guided-traffic/quader/internal/formats/conda/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/workmem"
 )
 
 // begun forgets what the twin counted, so that a test counts one act.
@@ -59,6 +62,74 @@ func TestR_CONDA_010_ACopyWritesEachShardOnce(t *testing.T) {
 		if got, want := shardIndex(t, dst, sub).Shards, shardIndex(t, src, sub).Shards; len(got) != 1 || !maps.Equal(got, want) {
 			t.Errorf("the target's shards of %s are %x, the source's %x", sub, got, want)
 		}
+	}
+}
+
+// TestR_CONDA_010_AnUploadRaisesTheRevisionLast: an upload of a new name has raised no revision and written no shard when it asks for the
+// automatic claim, whose locks come before the revision row; the transaction's last step raises the revision once and writes the shard
+// once. Unit tier, the twin, one package of under a kilobyte, milliseconds.
+func TestR_CONDA_010_AnUploadRaisesTheRevisionLast(t *testing.T) {
+	o := hostOptions()
+	tw := o.Data.(*twin)
+	asked := 0
+	o.AutoClaim = func(string) (formats.AutoClaimResult, error) {
+		asked++
+		if len(tw.raised) != 0 || len(tw.puts) != 0 {
+			t.Errorf("before the claim the upload raised %v and wrote %v", tw.raised, tw.puts)
+		}
+		return formats.AutoClaimResult{Reason: "disabled"}, nil
+	}
+	h := formattest.NewHost(New(), o)
+	if err := uploaded(lib("1.0", "h0_0", "linux-64"))(h); err != nil {
+		t.Fatal(err)
+	}
+	if want := []rows.IndexedName{{Subdir: "linux-64", Name: "acme-lib"}}; asked != 1 || !slices.Equal(tw.raised, []int64{h.Ref().ID}) || !slices.Equal(tw.puts, want) {
+		t.Errorf("the upload asked for %d claims, raised %v and wrote %v; want one, the repository once and %v", asked, tw.raised, tw.puts, want)
+	}
+}
+
+// TestR_CONDA_008_AnUploadNearTheBoundTakesItsChargeOnce: an upload whose name may pass the bound of a shard makes it to see whether it
+// fits, within the charge the upload holds already: a replica with room for that charge alone stores it. An upload the name has no room
+// for is refused with 409 conda_name_full before the revision is raised or a shard written. Unit tier, the twin, three packages of under
+// a kilobyte, milliseconds.
+func TestR_CONDA_008_AnUploadNearTheBoundTakesItsChargeOnce(t *testing.T) {
+	f := New()
+	f.bounds.Shard = untrusted.Limits{DocumentBytes: 700} // two builds fit, what their records make at most does not; three do not fit
+	h := formattest.NewHost(f, hostOptions())
+	tw := twinOf(h)
+	upload := func(build string) (*formattest.Response, *chargeLog) {
+		t.Helper()
+		s, l := lib("1.0", build, "linux-64"), &chargeLog{}
+		body := condatest.Build(s)
+		r, err := h.Serve(workmem.With(t.Context(), l), http.MethodPut, pathOf(s), bytes.NewReader(body), false,
+			func(r *http.Request) { r.ContentLength = int64(len(body)) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r, l
+	}
+	for _, build := range []string{"h0_0", "h1_0"} {
+		r, l := upload(build)
+		files, size, err := tw.NameSize(t.Context(), nil, h.Ref().ID, "linux-64", "acme-lib")
+		if err != nil {
+			t.Fatal(err)
+		}
+		shards := 0
+		for _, n := range l.charges {
+			if n == shardCharge(files, size) {
+				shards++
+			}
+		}
+		if r.Code != http.StatusCreated || shards != 1 || l.held != 0 {
+			t.Errorf("build %s: %d, charged %v, %d held after it; want 201 and the shard's %d once", build, r.Code, l.charges, l.held, shardCharge(files, size))
+		}
+	}
+	tw.begun()
+	if r, _ := upload("h2_0"); r.Code != http.StatusConflict || !strings.Contains(r.Body.String(), string(errs.CodeCondaNameFull)) {
+		t.Errorf("an upload to a full name: %d %s", r.Code, r.Body.String())
+	}
+	if len(tw.raised) != 0 || len(tw.puts) != 0 {
+		t.Errorf("the refused upload raised %v and wrote %v", tw.raised, tw.puts)
 	}
 }
 

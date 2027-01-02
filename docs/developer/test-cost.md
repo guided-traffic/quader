@@ -16397,3 +16397,11 @@ Measured on the development machines beside other runs (`darwin/arm64`) [V].
 The list of the 25 formats is 361 KB with the values of the presets' settings and 66 KB with their names, before compression; the
 largest format's part is 7 KB. A format more adds its own part, which the bound of 16 KB holds, and one read per preset to the second
 unit test, well under a millisecond each.
+
+## 1115. What the last step of a Conda upload adds (SRF-CONDAFIRSTPUBLISH-1, 2027-01-02)
+
+| Tier | What | Run time | Data | CI |
+|---|---|---|---|---|
+| Unit, `internal/formats/conda` | `TestR_CONDA_010_AnUploadRaisesTheRevisionLast`, `TestR_CONDA_008_AnUploadNearTheBoundTakesItsChargeOnce` | milliseconds | four packages of under a kilobyte | none measurable |
+
+With 25 formats the same: the revision row is Conda's.

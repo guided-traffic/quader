@@ -551,15 +551,16 @@ Status: **Built** (CONDA-6): [hooks.go](../../../internal/formats/conda/hooks.go
 `TestR_CONDA_010_AClassicIndexListsTheFilesItsFilterDecided`, `TestR_CONDA_010_WhatTheCallersFilterHoldsIsCharged`. SRF-VALIDATORRULE-1:
 unit `TestR_CONDA_010_AnIndexIsNamedAndDatedByWhatItShows`, integration `condalocal`. SRF-CONDAREQUESTETAG-1: unit
 `TestR_CONDA_010_AnIndexMadeForOneCallerIsNamedByItsBytes`. SRF-CONDANAMESBOUND-1: unit `TestR_CONDA_010_TheCallersFilterReadsPages`,
-`TestR_CONDA_010_TheCallersFilterDecidesABoundedNumberOfNames`, integration `condalocal`. SRF-CONDACOPYSHARDS-1: the last step of a copy, a
-move, a deletion and a restore, [pending.go](../../../internal/formats/conda/pending.go), unit `TestR_CONDA_010_ACopyWritesEachShardOnce`,
-`TestR_CONDA_010_AMoveRaisesItsRepositoriesInOneOrder`, integration `condalocal`.
+`TestR_CONDA_010_TheCallersFilterDecidesABoundedNumberOfNames`, integration `condalocal`. SRF-CONDACOPYSHARDS-1,
+SRF-CONDAFIRSTPUBLISH-1: the last step of an upload, a copy, a move, a deletion and a restore,
+[pending.go](../../../internal/formats/conda/pending.go), unit `TestR_CONDA_010_AnUploadRaisesTheRevisionLast`,
+`TestR_CONDA_010_ACopyWritesEachShardOnce`, `TestR_CONDA_010_AMoveRaisesItsRepositoriesInOneOrder`, integration `condalocal`.
 
 A local repository's indexes come from its rows at the request, as Helm's (Q-HELM-5, Q-ARCH-12 option d; Q-CONDA-7):
 
-- **A shard is written at the commit**: an upload writes its name's shard again from the name's records in its transaction. A copy, a
-  move, a deletion and a restore write the shard of each name and subdir they touched once, in the transaction's last step, however many
-  versions they bring or take ([Q-CONDA-87330](#q-conda-87330--a-copy-a-move-a-deletion-and-a-restore-write-each-shard-once-before-the-commit)). The shard is
+- **A shard is written at the commit**: an upload, a copy, a move, a deletion and a restore write the shard of each name and subdir
+  they touched once, in the transaction's last step, however many versions they bring or take
+  ([Q-CONDA-87330](#q-conda-87330--a-copy-a-move-a-deletion-and-a-restore-write-each-shard-once-before-the-commit)). The shard is
   a row of `conda_shards` (repository, subdir, name, SHA-256, the bytes; at most what Quader reads of one, R-CONDA-008), and the row it
   replaces is marked old. An old shard stays served by its hash for seven days, as CEP-16 asks; the repository's next commit after them
   removes it (Q-CONDA-36, H-4058). A transaction takes the package rows of its names first and the repository's revision row last (H-4100).
@@ -3494,10 +3495,10 @@ flowchart LR
   n --> s["last step, per repository by id:<br/>revision once, each shard once,<br/>old shards removed"]
 ```
 
-- **The last step stands before the automatic claim's raise**, which is of the same stage: the note is made before the claim is
-  asked for, so a copy takes the revision row and the claims version in the order an upload does. The first publish's own step (the
-  configuration lock of the claims and the repository locks, R-REPO-023) is of the stage before: a copy and a move take it before
-  the revision row, an upload after it.
+- **The step is the last of the repository's rows.** It runs at the stage of the rows every publish writes, after the locks of a first
+  publish (R-REPO-023), which are of the stage before. An upload, a copy and a move so take the package rows, the first publish's locks
+  and the revision row in one order. The automatic claim's raise is registered while that earlier stage runs, so it follows the step.
+- **An upload notes its shard as a copy does** ([Q-CONDA-139330](#q-conda-139330--an-upload-raises-the-revision-in-its-transactions-last-step)).
 - **A full name refuses its version alone.** The version's part asks whether the name's shard would still be read (`fitsShard`). It counts
   what the records can make at most; only where that passes the bound it makes the shard, charged to the replica's memory, and discards it.
   A dry run asks the same and so reports a full name as the copy would. A restore a backup's replay repeats is not asked.
@@ -3509,6 +3510,27 @@ flowchart LR
   rows in one order.
 
 **Applied in the spec:** R-CONDA-001, R-CONDA-008, R-CONDA-010, H-4100, H-5188.
+
+### Q-CONDA-139330 · An upload raises the revision in its transaction's last step
+
+Status: **Decided by the development agent on 2026-12-30** (package SRF-CONDAFIRSTPUBLISH-1) — selected from the options below; it stands
+until the owner objects. **Built:** `commitFile` of [hooks.go](../../../internal/formats/conda/hooks.go), `fitsShard` and `noteShards` of
+[pending.go](../../../internal/formats/conda/pending.go).
+
+Context: every commit of a repository needs its revision row (H-4100), and a name's first version takes the locks of a first publish
+(R-REPO-023). All commits take the two in one order, and hold the row for as short as they can.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) An upload notes its shard, as a copy does (chosen)** | One order for every commit: package rows, first publish, revision row ([Q-ARCH-1118](../architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)). The row is held for the last step only | The shard of a name past a third of its bound is made twice, one after the other, within the charge the upload holds |
+| (b) Every commit takes the row at the stage of the first publish's locks | One line | A commit holds the row while it waits for those locks |
+| (c) An upload raises the row in its body, stated in H-4100 | Nothing to build | Two orders, and the row is held for the rest of the commit |
+
+**Choice:** (a). What an upload reads in its body is of one name, which the name's package row guards; the shard's time and the removal of
+old shards need the revision row, and both are in the step. The refusal `409 conda_name_full` stays in the body, before the row is taken.
+The shard is within the charge the upload took before its transaction (Q-CONDA-20050), so neither part takes a second one.
+
+**Applied in the spec:** R-CONDA-010, Q-CONDA-87330, H-4100, [Q-ARCH-1118](../architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there).
 
 ### Q-CONDA-60790 · Four members of a record are checked by their content at the upload, and a form Quader does not read whole passes
 
@@ -3970,15 +3992,13 @@ each is one name's shard of a few kilobytes. What makes it real: a channel that 
 ### H-4100 · Commits to one Conda repository wait on its revision row in turn
 
 Component: the commit of a local repository (R-CONDA-001, R-CONDA-008, R-CONDA-010). Subject: parallel uploads of different names to
-one channel, and an upload beside the end of a copy, a move, a deletion or a restore. Live with CONDA-6. Each of them raises the
+one channel, and an upload beside a copy, a move, a deletion or a restore. Live with CONDA-6. Each of them raises the
 repository's row of `conda_index_revisions` after the package rows of its names and holds it to the end of its transaction, so two
-commits of one repository run one after the other for that part. An upload raises it in its commit; the others raise it in their
-transaction's last step, where each writes the shards of the names it touched, once each. A move raises its two repositories in the
-order of their ids. A copy or a move that brings a name's first version takes the locks of a first publish before the revision row,
-an upload after it. Two writers of the same file still meet on that file's row and its name's package row; the database ends one of
+commits of one repository run one after the other for that part. Each raises it in its transaction's last step, where it writes the
+shards of the names it touched, once each. A move raises its two repositories in the
+order of their ids. Two writers of the same file still meet on that file's row and its name's package row; the database ends one of
 two that wait for each other, and Quader runs it again, up to three times (R-ARCH-019). What makes it real: a pipeline that
-publishes many files to one channel at once, a copy that touches many names, and a first publish by upload beside a copy of a new
-name into a member of a virtual repository.
+publishes many files to one channel at once, and a copy that touches many names.
 
 ### H-4103 · A channel whose classic index names a `base_url` is not served to a client without shards
 

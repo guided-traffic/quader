@@ -21,12 +21,12 @@ const shardKeep = 7 * 24 * time.Hour
 // shardsSince is the time from which on a replaced shard is still served.
 func (f *Format) shardsSince() time.Time { return f.now().Add(-shardKeep) }
 
-// OnCommit runs in the transaction that wrote a package file (R-CONDA-008). It takes the package row lock of the name, then the
-// repository's index revision (R-CONDA-010), so that the checks after them run alone among the commits that could break them: the path
-// once (Q-CONDA-6) and the name's first version (another publish may have taken it meanwhile). It creates the version, or joins it when
-// the version holds a file of another subdir or build (Q-CONDA-33), sets the file's properties, records the file's record and its link
-// scripts (R-CONDA-11570), writes the
-// name's shard again, removes the repository's shards replaced more than seven days ago (Q-CONDA-36) and records package.published.
+// OnCommit runs in the transaction that wrote a package file (R-CONDA-008). It takes the package row lock of the name, so that the
+// checks after it run alone among the commits that could break them: the path once (Q-CONDA-6) and the name's first version (another
+// publish may have taken it meanwhile). It creates the version, or joins it when the version holds a file of another subdir or build
+// (Q-CONDA-33), sets the file's properties, records the file's record and its link scripts (R-CONDA-11570), holds the name's shard to
+// its bound (fitsShard) and notes it, and records package.published. The repository's index revision is raised and the shard written in
+// the transaction's last step (pending.go, R-CONDA-010).
 // A remote's fill is commitFill's (remote_fill.go), a copy OnItemsCopied's (copy.go), which is no commit. Anything else is refused: a file
 // enters a local Conda repository through its upload, the deploy through /files/ included, or a copy; a file that reached it any other way
 // would be one no index lists.
@@ -49,10 +49,6 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 	}
 	name, v := p.record.Index.Name, p.record.Index.Version
 	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, name, name)
-	if err != nil {
-		return err
-	}
-	rev, err := st.RaiseRevision(ctx, tx, c.Repo.ID)
 	if err != nil {
 		return err
 	}
@@ -103,12 +99,11 @@ func (f *Format) commitFile(ctx context.Context, tx formats.Tx, c formats.Commit
 	if err := declareVersion(ctx, tx, st, c.Packages, vid, c.Repo.ID, name, v); err != nil {
 		return err
 	}
-	if err := writeShard(ctx, tx, st, c.Repo.ID, p.cp.subdir, name, rev.ChangedAt, &f.bounds.Shard); err != nil {
+	// The publish holds the charge of this shard until its transaction has ended (chargeShard), so neither part takes one of its own.
+	if err := fitsShard(ctx, tx, st, c.Repo.ID, p.cp.subdir, name, f.bounds.Shard, false); err != nil {
 		return err
 	}
-	if _, err := st.PruneShards(ctx, tx, c.Repo.ID, rev.ChangedAt.Add(-shardKeep)); err != nil {
-		return err
-	}
+	noteShards(tx, st, c.Repo.ID, name, []string{p.cp.subdir}, false)
 	pub := rows.Published{RepoKey: p.repoKey, Name: name, Version: v, Path: c.Path.Path, SHA256: sum, Size: c.Size, Actor: c.Actor}
 	if ownFirst {
 		pub.Claim, pub.ShadowUndetermined, pub.Shadowed = claim, p.shadowing.undetermined, p.shadowing.shadowed
@@ -151,11 +146,10 @@ func shardCharge(files, bytes int64) int64 {
 }
 
 // writeShard writes the shard of a name in a subdir again from its live records in tx (R-CONDA-010), as of the revision's time at: the
-// shard it replaces stays served by its hash for seven days; a name without a live file in the subdir has no current shard. An upload
-// holds it to within ([makeShard]); nil refuses nothing: a removal and a reindex write what is there, and a copy and a restore asked
-// fitsShard.
-func writeShard(ctx context.Context, tx formats.Tx, st Store, repoID int64, subdir, name string, at time.Time, within *untrusted.Limits) error {
-	s, err := makeShard(ctx, tx, st, repoID, subdir, name, within)
+// shard it replaces stays served by its hash for seven days; a name without a live file in the subdir has no current shard. It
+// refuses no shard for its size: an upload, a copy and a restore asked fitsShard, a removal and a reindex write what is there.
+func writeShard(ctx context.Context, tx formats.Tx, st Store, repoID int64, subdir, name string, at time.Time) error {
+	s, err := makeShard(ctx, tx, st, repoID, subdir, name, nil)
 	if err != nil {
 		return err
 	}

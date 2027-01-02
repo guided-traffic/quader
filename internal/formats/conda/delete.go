@@ -222,7 +222,7 @@ func (f *Format) OnItemsRestored(ctx context.Context, tx formats.Tx, e formats.I
 			if e.Replay {
 				break
 			}
-			if err := fitsShard(ctx, tx, st, e.Repo.ID, s, n, f.bounds.Shard); err != nil {
+			if err := fitsShard(ctx, tx, st, e.Repo.ID, s, n, f.bounds.Shard, true); err != nil {
 				return err
 			}
 		}

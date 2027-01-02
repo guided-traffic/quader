@@ -14,8 +14,8 @@ import (
 	"github.com/guided-traffic/quader/internal/workmem"
 )
 
-// pendingShards are the shards of local repositories that a copy, a move, a removal or a restore owes, per repository, each with whether
-// its memory is charged. The hooks run once per version or unit and note what they touched; the transaction's last step raises each
+// pendingShards are the shards of local repositories that an upload, a copy, a move, a removal or a restore owes, per repository, each
+// with whether the step charges its memory. The hooks run once per version or unit and note what they touched; the transaction's last step raises each
 // repository's revision once and writes each shard once, after every package row of the transaction (R-CONDA-010, Q-CONDA-87330). They live
 // in the attempt's value slot and in that step, so a retried attempt starts empty, and they rewind with a savepoint (meta.Rewindable): a
 // refused version owes nothing.
@@ -37,9 +37,10 @@ func (p *pendingShards) Checkpoint() func() {
 	return func() { p.repos, p.waits = saved, waits }
 }
 
-// noteShards notes in tx that the shards of a name in the subdirs are to be written, charged to the request's memory or not. The first
-// note registers the step, and so does the first one after a step has run. A copy notes before it asks for the automatic claim, whose own
-// step is of the same stage and so runs after this one, in the order an upload takes the two rows.
+// noteShards notes in tx that the shards of a name in the subdirs are to be written, charged by the step or not. The first note registers
+// the step, and so does the first one after a step has run. The stages give the order of the rows: the locks of a first publish are taken
+// at the stage before the step's (meta.StageWork, R-REPO-023), and the raise of the automatic claim is registered while that stage runs,
+// so after every note of a hook (Q-CONDA-87330).
 func noteShards(tx formats.Tx, st Store, repoID int64, name string, subdirs []string, charged bool) {
 	p, _ := tx.Value(pendingShardsKey{}).(*pendingShards)
 	if p == nil {
@@ -98,13 +99,14 @@ func writePending(ctx context.Context, tx formats.Tx, st Store, repoID int64, at
 		}
 		defer release()
 	}
-	return writeShard(ctx, tx, st, repoID, at.Subdir, at.Name, now, nil)
+	return writeShard(ctx, tx, st, repoID, at.Subdir, at.Name, now)
 }
 
 // fitsShard refuses with 409 conda_name_full a name whose records in a subdir make a shard past within (Q-CONDA-1591). It runs in the
 // version's savepoint, under the name's package row lock, so that a full name refuses its version alone. What the records can make at
-// most is counted first; only a name for which that passes the bound is made into its shard, charged and discarded.
-func fitsShard(ctx context.Context, tx formats.Tx, st Store, repoID int64, subdir, name string, within untrusted.Limits) error {
+// most is counted first; only a name for which that passes the bound is made into its shard and discarded. charge charges that shard; an
+// upload, which holds the charge of it already (chargeShard), takes no second one.
+func fitsShard(ctx context.Context, tx formats.Tx, st Store, repoID int64, subdir, name string, within untrusted.Limits, charge bool) error {
 	files, size, err := st.NameSize(ctx, tx, repoID, subdir, name)
 	if err != nil {
 		return err
@@ -113,11 +115,13 @@ func fitsShard(ctx context.Context, tx formats.Tx, st Store, repoID int64, subdi
 	if shardAtMost(files, size) <= l.Bound() && valuesAtMost(files, size) <= int64(l.JSONMembers) {
 		return nil
 	}
-	release, err := chargeNow(ctx, name, files, size)
-	if err != nil {
-		return err
+	if charge {
+		release, err := chargeNow(ctx, name, files, size)
+		if err != nil {
+			return err
+		}
+		defer release()
 	}
-	defer release()
 	_, err = makeShard(ctx, tx, st, repoID, subdir, name, &within)
 	return err
 }

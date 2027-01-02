@@ -20864,10 +20864,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CONDA
 
-118 questions on [spec/formats/conda.md](spec/formats/conda.md).
+119 questions on [spec/formats/conda.md](spec/formats/conda.md).
 
 <details>
-<summary>Q-CONDA: 118 questions</summary>
+<summary>Q-CONDA: 119 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -20989,6 +20989,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CONDA-111830](spec/formats/conda.md#q-conda-111830--a-shard-index-is-charged-wherever-it-is-read-and-wherever-it-is-written) | A shard index is charged wherever it is read and wherever it is written | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-CONDA-111840](spec/formats/conda.md#q-conda-111840--a-filtered-index-sends-its-status-with-its-first-byte-and-a-storage-that-fails-is-not-the-upstream) | A filtered index sends its status with its first byte, and a storage that fails is not the upstream | Decided by the development agent on 2027-01-01 | (a). | — |
 | [Q-CONDA-125220](spec/formats/conda.md#q-conda-125220--a-build-reads-its-repository-and-the-claims-as-they-are-stored-when-it-runs) | A build reads its repository and the claims as they are stored when it runs | Decided by the development agent on 2027-01-01 | (a) The run catches the replica up before it reads the repository and after the digest, for each subdir | — |
+| [Q-CONDA-139330](spec/formats/conda.md#q-conda-139330--an-upload-raises-the-revision-in-its-transactions-last-step) | An upload raises the revision in its transaction's last step | Decided by the development agent on 2026-12-30 | (a). | — |
 
 </details>
 

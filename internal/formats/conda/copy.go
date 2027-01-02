@@ -64,7 +64,7 @@ func (f *Format) OnItemsCopied(ctx context.Context, tx formats.Tx, e formats.Cop
 		return err
 	}
 	for _, s := range subdirs {
-		if err := fitsShard(ctx, tx, st, e.Target.ID, s, name, f.bounds.Shard); err != nil {
+		if err := fitsShard(ctx, tx, st, e.Target.ID, s, name, f.bounds.Shard, true); err != nil {
 			return err
 		}
 	}
