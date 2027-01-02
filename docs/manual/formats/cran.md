@@ -11,19 +11,6 @@ through Quader.
 
 A package is its DESCRIPTION's `Package`, such as `acmehello`, its version the `Version`, such as `1.0.0` or `1.0-2`.
 
-## What works today
-
-| Act | State |
-|---|---|
-| uploading a source package or a binary with `curl -T` or on the screen | works |
-| `install.packages()`, `remotes::install_version`, renv and pak with R 4.6 | works |
-| a reader limited to some packages finds only those in the index | works |
-| delete, restore, copy and move | works |
-| R 4.6's package signature `SHA256.sig`, checked against trusted keys | works |
-| advisories, dependencies, cleanup rules by release line, customer endpoints | works |
-| a remote of CRAN, Bioconductor or another R repository, with its connection test, search and mode **Mirror** | works |
-| a virtual repository over local and remote repositories, uploads through it | works |
-
 ## Upload a package
 
 An upload needs **deploy** on the repository. curl reads the token from a netrc file, so it is in no command line.
@@ -64,7 +51,8 @@ A package goes where R reads it. Quader reads the DESCRIPTION and refuses a file
 | a source package `.tar.gz` | `src/contrib/<file>` |
 | a Windows binary `.zip` | `bin/windows/contrib/<R x.y of Built>/<file>` |
 | a macOS binary `.tgz` | `bin/macosx/<build>/contrib/<R x.y of Built>/<file>`; the build is chosen, `sonoma-arm64` or `big-sur-x86_64` for R 4.6 |
-| an R 4.6 binary `.tar.xz`, `.tar.bz2`, `.tar.zst` | you type the R version, the system and the build |
+| an R 4.6 binary `.tar.gz` | `bin/<system>/<build>/contrib/<R x.y of Built>/<file>`; you type the system and the build |
+| an R 4.6 binary `.tar.xz`, `.tar.bz2`, `.tar.zst` | the same; you also type the R version |
 
 ## Install from the repository
 
@@ -91,7 +79,7 @@ An upload is in the next index on every server at once.
 
 ### Set up client
 
-**Set up client** gives the lines for R, renv and pak; an install runs as `Rscript -e '…'`.
+**Set up client** gives the lines for R 4.6, renv and pak; an install runs as `Rscript -e '…'`.
 
 ![Set up client of a virtual CRAN repository: the token in ~/.netrc, the repository named CRAN in ~/.Rprofile](../shots/setup-cran.light.webp)
 
@@ -131,8 +119,7 @@ A private remote needs the netrc file of [Install from the repository](#install-
 | a package file, also from `Archive/` | fetched once, checked against the index's `MD5sum` or `SHA256`; an archived file unchecked, as CRAN names no sum |
 | the upstream is down | what Quader stored is still listed and installed, also after the upstream drops it |
 
-A reader who may not fetch new packages is listed what the remote stores; another file answers `403`. `checksumPolicy: require`
-cannot be set: CRAN names MD5 sums only.
+A reader who may not fetch new packages is listed what the remote stores; another file answers `403`.
 
 **Test connection** reads the upstream in stages:
 
@@ -232,4 +219,5 @@ with other content; upload a new version.`
 | `payload_too_large` | larger than the repository takes |
 | `shadows_remote_package` | a remote repository serves this name |
 | `no_deploy_target` | the virtual repository takes no upload: upload to a local repository |
+| `upstream_item_too_large` | at a virtual's `PACKAGES.rds`: its members together have more than 256 field names or 8,000,000 cells. R goes on with `PACKAGES.gz`, which has every entry |
 | `shadow_check_unavailable` | an online remote member has no index yet, its upstream does not answer; retry, or upload with **manage** |

@@ -278,8 +278,7 @@ export interface DocPages {
     | 'set-up-client'
     | 'signatures'
     | 'upload-a-package'
-    | 'use-cran-through-quader'
-    | 'what-works-today';
+    | 'use-cran-through-quader';
   'formats/vsx':
     | 'block-a-publisher-or-an-extension'
     | 'create-a-repository'
