@@ -48,8 +48,8 @@ The connection string carries neither.
   it implements `meta.Rewindable`, so `Mark`/`Discard` around a savepoint restore it for that hook too (storage.md Q-STOR-776).
 - Stores reach SQL only through `postgres.Unwrap(tx)` (the pgx transaction) and sqlc (`q.New(ptx)`), as
   `internal/jobs` and `internal/blob` do. `DB.InPgxTx(ctx, func(pgx.Tx) error)` is the hook-less pgx form for this
-  package and the retry tests. `DB.Tx` is an old name of `InTx` that stays only until the coordination integration
-  tests and the e2e driver use `InTx`.
+  package and the retry tests. `DB.Tx` is another name of `InTx`, used by the coordination integration
+  tests and the e2e driver.
 - **The request's statement bound** (R-ARCH-019, Q-ARCH-650). A context made by `meta.WithStatementTimeout(ctx, d)` makes every
   transaction of `InTx`, `InPgxTx` and `Read` run its statements under `SET LOCAL statement_timeout = d`: `beginOptions` puts it into
   the `BEGIN` (`pgx.TxOptions.BeginQuery`, one simple query, no round trip of its own); `Read`, which runs no transaction, gives each
@@ -267,9 +267,7 @@ live replica runs a release below its `requires-app` (the contract guard), and o
 
 Fix it forward with a new file of the next number; never edit, rename or remove the file on `main`. A database that applied the
 file refuses an edited one (`verifyApplied`: `migration <name>.sql was changed after this database applied it (checksum mismatch)`,
-exit status 1, nothing applied), so the migration Job fails and `helm upgrade` stops before the Deployments change. That happened
-on 2026-12-03: `00094_clamav.sql` had been edited in place, and the owner's installation could not upgrade from 0.191.6 until the
-file was restored and `00181_clamav_cld.sql` made the change.
+exit status 1, nothing applied), so the migration Job fails and `helm upgrade` stops before the Deployments change.
 
 `TestR_ARCH_026_AMigrationOnMainIsNeverEdited` ([checksums_test.go](../../internal/meta/postgres/checksums_test.go), a unit test)
 holds the rule: it compares every embedded file with the checksum listed in
@@ -387,14 +385,12 @@ Every pool of a `DB` shares one `dbTLS`; `postgres.WithTLSMetrics` passes the fa
 `compat_floor <= version`; `ErrSchemaBehind` means wait not ready, `*FloorError` means exit with
 `schema requires Quader >= <floor>`. The version `dev` passes every floor.
 
-## Access-core tables (M1)
+## Access-core tables
 
-Migrations 00006 to 00012 create every table of milestone M1 at once (00013 adds the revision columns of the identity resources), so the work packages of M1 start from one
-schema and their foreign keys resolve. The migrations hold no queries: each work package adds its own
+Migrations 00006 to 00013 create these tables. The migrations hold no queries: each area has its own
 `queries/*.sql`. The columns are the specification's sketches; where the migration differs, a decision (Q-ID) on the
 owning spec page says why. Every table is registered in [tables_m1.go](../../internal/meta/postgres/tables_m1.go)
-(export class, `CycleBreak`, revision columns). The package that owns a table takes the registration over and deletes
-the line there in the same change. The tables of the sealed-secret registry (`internal/secrets`) and the change areas
+(export class, `CycleBreak`, revision columns) or by the package that owns it. The tables of the sealed-secret registry (`internal/secrets`) and the change areas
 of `internal/cluster` are not registered by this file.
 
 Rules that hold for all of them:
@@ -406,8 +402,8 @@ Rules that hold for all of them:
   of `authz`. The Go side (`cluster.RegisterArea`, owner and payload version) is the owning package's. A write that
   changes an input of the credential caches notifies `auth`; a write that changes an input of the grant index
   notifies `authz` or `repo_config`; exposure rules notify `authz` (R-EP-012).
-- **Integrity in the database** (Q-AUTH-16). SQLSTATE `AI001` comes from `principal_builtin_guard` (the built-in rows
-  `anonymous` and `authenticated`, ids `00000000-0000-0000-0000-000000000001` and `...0002`, cannot be changed or
+- **Integrity in the database** (Q-AUTH-16). SQLSTATE `AI001` comes from `principal_builtin_guard` (the built-in row
+  `anonymous`, id `00000000-0000-0000-0000-000000000001`, cannot be changed or
   deleted) and from `principal_kind_guard` (a membership, token, session, role binding or subtype row names a
   principal of the wrong kind). The API validates first and answers with the specified 4xx; `AI001` means a writer
   skipped that check.
@@ -415,13 +411,13 @@ Rules that hold for all of them:
   `endpoint_exposure_rule.revision`, `user_preferences.revision`. Update with
   `SET revision = revision + 1 ... WHERE key = $1 AND ($2::bigint IS NULL OR revision = $2)`.
 - **sqlc types.** `timestamptz` generates `pgtype.Timestamptz`, `uuid` `pgtype.UUID`, `inet` `*netip.Addr`, `interval`
-  `pgtype.Interval`, `jsonb` `[]byte`. Packages above the infra layer may not import the driver types
+  `pgtype.Interval`, `jsonb` `json.RawMessage` ([below](#sqlc)). Packages above the infra layer may not import the driver types
   (R-ARCH-002): a store in `internal/meta/postgres` converts, or `sqlc.yaml` gets an `overrides` entry for the column
   (see `blob_gc_queue.enqueued_at`).
 - **Cleanup tasks** delete by the indexes the migrations create for them (`*_expires`, `ui_session_ended`,
   `api_token_revoked`, `api_idempotency_keys_expiry`).
 
-| Migration | Area (work package) | Tables |
+| Migration | Area | Tables |
 |---|---|---|
 | [00006_audit](../../internal/meta/postgres/migrations/00006_audit.sql) | audit | `audit_event`, `audit_policy`, `revocation_outbox` |
 | [00007_identity](../../internal/meta/postgres/migrations/00007_identity.sql) | identity | `principal`, `app_user`, `user_group`, `group_membership`, `service_account`, `api_token`, `auth_settings` |
@@ -436,7 +432,7 @@ Files need no migration: `items`, `item_properties`, `item_download_stats`, `blo
 of 00002 and 00003 carry R-STOR-007, R-STOR-012, R-STOR-013, R-STOR-016 and R-STOR-018. Jobs (R-OPS-019, R-OPS-020)
 are the `job` table of 00004: `created_by` is the starter, `created_at` the enqueue time, `locked_by` the replica.
 
-### 00006 · Audit and revocation journal (WP1.7)
+### 00006 · Audit and revocation journal
 
 | Table | Purpose | Key columns other areas reference | Class |
 |---|---|---|---|
@@ -456,11 +452,11 @@ default partition: a row outside every partition is refused. Tests:
 [m1_test.go](../../test/integration/postgres/m1_test.go) (partitions, privileges, retention, the lock timeout under a
 long reader).
 
-### 00007 · Identity (WP1.2)
+### 00007 · Identity
 
 | Table | Purpose | Key columns other areas reference | Class |
 |---|---|---|---|
-| `principal` | Every principal kind in one table (R-AUTH-016): `user`, `group`, `service_account`, `anonymous`, `ci_mapping`, `bastion` | `id uuid`, `kind`, `name` (`UNIQUE (kind, name)`), `status`; the built-in row of `anonymous` is seeded, the row and the kind `authenticated` went with 00075 (a trigger refuses any grant, role, membership or owner record that names `anonymous`, `AI009`). Every other table that names a principal references `principal (id)` | data (`CycleBreak created_by`) |
+| `principal` | Every principal kind in one table (R-AUTH-016): `user`, `group`, `service_account`, `anonymous`, `ci_mapping`, `bastion` | `id uuid`, `kind`, `name` (`UNIQUE (kind, name)`), `status`; the built-in row of `anonymous` is seeded (a trigger refuses any grant, role, membership or owner record that names `anonymous`, `AI009`). Every other table that names a principal references `principal (id)` | data (`CycleBreak created_by`) |
 | `app_user` | The user record | `principal_id` (PK, kind `user`), `origin`, `is_break_glass` (at most one true), `external` (the user's own flag, R-AUTH-044, 00074), `display_fold` and `list_key` (00349), `scim_external_id`, `last_interactive_auth_at`, `disabled_reason` | data |
 | `user_group` | The group record | `principal_id` (PK, kind `group`), `auto_join`, `sync_detached` (set by the replay of a rename, cleared by `PATCH` with `false`; migration 00052), `members_external` (marks every member external, R-AUTH-044, 00166), `origin` | data |
 | `group_membership` | Memberships with a source | `(group_id, member_id, source)`; member is a user or a service account; source `manual`, `auto`, `scim` or `oidc:<providerId>` | data |
@@ -470,9 +466,7 @@ long reader).
 | `visibility_settings` | The installation's default visibility level and its restricted levels, one seeded row (R-API-056, 00073; R-AUTHZ-037, 00077) | `default_level`, `restricted_levels` (never holding the default: a check constraint), `version` (the ETag of `PATCH /settings/visibility`) | data |
 | `registry_presets` | The installation's registry presets, one seeded row (R-REPO-076, 00091) | `presets jsonb` (the list as the API answers it, validated by `internal/repository`; no credential), `version` (the ETag of `PUT /settings/registry-presets`, a registered revision column), `updated_by` | data |
 
-`service_account_owner` (P1) and `scim` columns beyond `scim_external_id` come with their requirements.
-
-### 00008 · Login state (WP1.1)
+### 00008 · Login state
 
 | Table | Purpose | Key columns other areas reference | Class |
 |---|---|---|---|
@@ -488,7 +482,7 @@ Provider configuration, the local administrator's password and security keys, an
 device codes) have no table: the first three are YAML and mounted files (R-AUTH-004, R-AUTH-014, R-AUTH-048), the limiters are
 counters in Valkey with per-replica fallback buckets (R-AUTH-038, Q-AUTH-11).
 
-### 00009 · Management API conventions (WP1.6)
+### 00009 · Management API conventions
 
 | Table | Purpose | Key columns other areas reference | Class |
 |---|---|---|---|
@@ -505,11 +499,11 @@ the IDs it holds (`verifyKeyRingCanaries`, Q-ARCH-39). The query file is
 values per key ID over the registered columns, is in [listq](../../internal/meta/postgres/listq/sealed.go), the confined
 builder the architecture test allows to assemble SQL text.
 
-### 00010 · Repositories (WP1.4)
+### 00010 · Repositories
 
 Columns added to `repositories`: `lifecycle` (`active`, `deleting`), `config_version` (ETag, registered),
 `created_by`, `updated_by` (plain uuid), `last_activity_at`, and the constraint `repositories_key_dots`. The row of the
-change area `repo_config` is seeded. `claims_version` is added by 00015 (M2) and `project_id` by 00019 (projects, Q-REPO-11). The authorization
+change area `repo_config` is seeded. `claims_version` is added by 00015 and `project_id` by 00019 (projects, Q-REPO-11). The authorization
 settings of a repository (`cacheFillAction`, `packageOwnership`, `hideExistence`) stay in
 `config` (R-REPO-004); its visibility levels are the columns `visibility_artifacts` and `visibility_wiki`, and a project's the column
 `project.visibility` (00073): the wiki never above the artifacts is a check constraint, the artifacts never above the project is a
@@ -519,10 +513,9 @@ deferred constraint trigger that raises `AI008` at commit (R-AUTHZ-033).
 `COLLATE "C"`, so their unique indexes and every `ORDER BY` of a key follow the bytes, not the database's locale. A trigger naming a column in
 `UPDATE OF` blocks the change of its type, so the step drops `project_key_fixed` and `repositories_upstream_fixed` and creates them again.
 Every other operand that meets a key is a parameter, a literal or the other key, so no statement mixes two collations.
-Since Q-HA-510 the database itself orders by bytes, so these declarations change nothing and stay; a new column needs no collation of
-its own. `lower()`, `ILIKE` and the text search parser fold only ASCII letters under `C`.
+The database itself orders by bytes (Q-HA-510), so a new column needs no collation of its own. `lower()`, `ILIKE` and the text search parser fold only ASCII letters under `C`.
 
-### 00011 · Authorization (WP1.3)
+### 00011 · Authorization
 
 | Table | Purpose | Key columns other areas reference | Class |
 |---|---|---|---|
@@ -535,29 +528,25 @@ its own. `lower()`, `ILIKE` and the text search parser fold only ASCII letters u
 There is no epoch table: the authorization epoch is the `authz` row of `cluster_epoch`. The role `admin` of the
 local administrator has no row (R-AUTH-014).
 
-### 00012 · Endpoint exposure (WP1.9)
+### 00012 · Endpoint exposure
 
 | Table | Purpose | Key columns other areas reference | Class |
 |---|---|---|---|
 | `endpoint_exposure_rule` | Exposure rules of an endpoint (R-EP-012); the endpoints themselves are configuration | `id`, `UNIQUE (endpoint, name)`, `repo_id` (to `repositories`, cascade), `enabled`, `packages`, `paths`, `versions`, `prereleases`, `dist_tags`, `revision` (ETag, registered) | data |
 
-## M2 tables
+## Remote, virtual, ownership and npm tables
 
-Migrations 00014 to 00016 create every table of milestone M2 at once, before any query that uses them, so that
-the generated `q/models.go` changes in one place and the later work packages add `queries/<area>.sql` only
-(Q-ARCH-190). All three are `-- quader:phase expand` files without a backfill, a `no-transaction` header or a
-`requires-app`: a v0.3.x replica never reads the new tables and keeps serving against them, and the M2 binary's
-`RequiredSchema()` is 16. Every table is registered as data in
-[tables_m2.go](../../internal/meta/postgres/tables_m2.go); the package that owns a table takes the line over in the same
-change. `repositories.claims_version` is registered there with `meta.RegisterRevisionColumn`, and the sealed column
+Migrations 00014 to 00016 create the tables of the remote and the virtual engine, of package ownership and of npm (Q-ARCH-190). Every
+table is registered as data in
+[tables_m2.go](../../internal/meta/postgres/tables_m2.go) or by the package that owns it. `repositories.claims_version` is registered there with `meta.RegisterRevisionColumn`, and the sealed column
 `repository_secrets.sealed` in [secret_columns.go](../../internal/repository/secret_columns.go). The change areas
 `claims`, `cache_invalidation`, `upstream_state` and `metadata_changed` are declared in
 [areas.go](../../internal/cluster/areas.go) between the `>>> M2 schema` markers (Q-ARCH-194).
 
-| Migration | Area (work package) | Tables and columns | Requirements |
+| Migration | Area | Tables and columns | Requirements |
 |---|---|---|---|
 | [00014_remote_proxy](../../internal/meta/postgres/migrations/00014_remote_proxy.sql) | remote engine | `remote_cache_entries`, `remote_url_map`, `remote_upstream_state`, `remote_cache_invalidations`, `repository_secrets`; seeds the `cluster_epoch` rows of `cache_invalidation` and `upstream_state` | R-REPO-025, R-REPO-029, R-REPO-033, R-REPO-043, R-REPO-045 |
-| [00015_virtual_claims_ownership](../../internal/meta/postgres/migrations/00015_virtual_claims_ownership.sql) | virtual engine, ownership (WP-OWN) | `repositories.claims_version`, `virtual_members`, `virtual_deploy_targets`, `namespace_claims`, `virtual_pin_rules`, `virtual_pin_members`, `package_ownership`, `package_owner`; seeds the row of `claims` | R-REPO-017, R-REPO-021, R-REPO-023, R-AUTHZ-018 |
+| [00015_virtual_claims_ownership](../../internal/meta/postgres/migrations/00015_virtual_claims_ownership.sql) | virtual engine, ownership | `repositories.claims_version`, `virtual_members`, `virtual_deploy_targets`, `namespace_claims`, `virtual_pin_rules`, `virtual_pin_members`, `package_ownership`, `package_owner`; seeds the row of `claims` | R-REPO-017, R-REPO-021, R-REPO-023, R-AUTHZ-018 |
 | [00016_npm](../../internal/meta/postgres/migrations/00016_npm.sql) | npm | `npm_packages`, `npm_versions`, `npm_tombstones`, `npm_remote_packages`, `npm_remote_versions` | R-NPM-006, R-NPM-008, R-NPM-024 |
 
 Where a migration differs from the specification's sketch, a decision says why: the surrogate `id` of
@@ -590,8 +579,8 @@ Rules that hold for them:
 - **One claim, one owner entry.** The primary key of `package_ownership` decides the race of two first publishes of a
   name: the claim is an `INSERT … ON CONFLICT DO NOTHING`, and the loser's insert waits for the winner and returns no row
   (R-AUTHZ-018 rule 5, [authorization.md](authorization.md#package-ownership)). `package_owner_unique` keeps one entry per
-  principal or CI project and name (an owner added twice is 409 `already_exists`). `ci_issuer_id` has no foreign key until
-  M4 adds it `NOT VALID` and validates it (Q-ARCH-191).
+  principal or CI project and name (an owner added twice is 409 `already_exists`). The foreign key of
+  `ci_issuer_id` is 00026's (Q-ARCH-191).
 - **Ownership of a deleted repository.** `package_ownership.domain = 'repo:<id>'` carries no foreign key: the hook
   `authz.OwnershipHook` removes the rows in the transaction of the deletion job that removes the repository row
   (R-AUTHZ-018, Q-AUTHZ-156). Repository ids come from an identity column and are never reused.
@@ -643,8 +632,7 @@ Rules that hold for them:
   takes, which the step's key share never waits for; it holds the project `FOR UPDATE`, and a delete takes the project `FOR SHARE`
   before its row (`DeleteTx`), as a create and an update do, so the two never hold a row the other waits for (Q-AUTHZ-282).
 
-A package that finds that it needs another column or constraint asks for a follow-up expand step (`00017`) and never
-edits a migration of another work package. Query files by owner: `proxy.sql`, `invalidation.sql`, `remote_settings.sql`,
+Query files: `proxy.sql`, `invalidation.sql`, `remote_settings.sql`,
 `virtual.sql`, `claims.sql`, `ownership.sql`, `packages.sql`, `npm_local.sql`, `npm_remote.sql`.
 
 ## What a save of a repository waits for
@@ -812,8 +800,12 @@ migrated schema against a registry that holds them, and the integration tests th
 
 ## OCI tables, upload sessions and the key grammar
 
-Five migrations of phase T-16 ([oci.md](oci.md)). [00054_upload_sessions](../../internal/meta/postgres/migrations/00054_upload_sessions.sql) and
-[00055_oci](../../internal/meta/postgres/migrations/00055_oci.sql) are expand steps that create tables no earlier release knows; [00057_upload_session_tails](../../internal/meta/postgres/migrations/00057_upload_session_tails.sql) is a named contract step that replaces the two tail columns of 00054, which is in no release, by the table of segments and adds `upload_sessions.item_id` (Q-STOR-174); [00058_upload_session_indexes](../../internal/meta/postgres/migrations/00058_upload_session_indexes.sql) is a contract step as well, replacing the cleanup index of 00054 by one on `(state, last_activity_at)` and adding the index on `(repo_id, principal_id)` that the cap on open sessions counts with (Q-STOR-176):
+[00054_upload_sessions](../../internal/meta/postgres/migrations/00054_upload_sessions.sql),
+[00055_oci](../../internal/meta/postgres/migrations/00055_oci.sql),
+[00057_upload_session_tails](../../internal/meta/postgres/migrations/00057_upload_session_tails.sql) (the table of segments and `upload_sessions.item_id`, Q-STOR-174)
+and [00058_upload_session_indexes](../../internal/meta/postgres/migrations/00058_upload_session_indexes.sql) (the cleanup index on
+`(state, last_activity_at)` and the index on `(repo_id, principal_id)` that the cap on open sessions counts with, Q-STOR-176) hold the
+tables of [oci.md](oci.md) and of the upload sessions:
 
 | Table | Export class | Registered in | Meaning |
 |---|---|---|---|
@@ -821,11 +813,8 @@ Five migrations of phase T-16 ([oci.md](oci.md)). [00054_upload_sessions](../../
 | `oci_manifests`, `oci_references` | `data` | [tables.go](../../internal/formatdata/oci/tables.go) | A row per manifest of an image name and the references of a manifest to manifests and blobs of the same name (R-OCI-007); no blob column, so they never hold a blob against garbage collection |
 | `oci_tag_history` | `data` | [tables.go](../../internal/formatdata/oci/tables.go) | The manifests a tag of a local repository named before a push moved it or a removal took it ([00254](#a-tags-earlier-images-00254), R-OCI-058) |
 
-[00056_key_grammar](../../internal/meta/postgres/migrations/00056_key_grammar.sql) is a **contract** step (`requires-app >= 0.1.0`, so the compatibility floor does not move: pre-alpha, no replica of an older release has to keep serving): it
-replaces the checks `repositories_key_check` and `project_key_check` (and drops `repositories_key_dots`, which the grammar says by itself)
-with the OCI component grammar for every format (Q-OCI-3) and validates them in the same step. A key the earlier grammar allowed and this one
-refuses (`docker-`, `a.-b`, `web-`) stops the migration; the operator renames or removes that repository or project first. The checks are
-added `NOT VALID` and validated with `VALIDATE CONSTRAINT`, which lets reads and writes through. The statements the data port reads are in
+[00056_key_grammar](../../internal/meta/postgres/migrations/00056_key_grammar.sql) gives `repositories.key` and `project.key` the checks
+`repositories_key_check` and `project_key_check`, the OCI component grammar for every format (Q-OCI-3). The statements the data port reads are in
 [oci.sql](../../internal/meta/postgres/queries/oci.sql); `test/integration/postgres/oci_test.go` pins the tables, the phases and both grammars at the database.
 
 ## Ansible Galaxy tables (00068, 00069)
@@ -840,14 +829,14 @@ Two expand migrations of unit F0 ([ansible.md](ansible.md)), registered in [tabl
 
 ## The search indexes and the shortcut default (00076)
 
-[00076_search](../../internal/meta/postgres/migrations/00076_search.sql) is the expand step of T-22's suggestions (R-API-064, Q-API-274,
+[00076_search](../../internal/meta/postgres/migrations/00076_search.sql) holds the indexes of the suggestions (R-API-064, Q-API-274,
 Q-API-280), without the extension `pg_trgm` (00017), which 00214 adds ([below](#the-file-search-and-the-trigram-indexes-00214)):
 
 | Object | What it holds |
 |---|---|
-| `packages.name_words`, `packages_name_words` | A generated `tsvector` of the words of the lower-cased name (runs of `a` to `z` and `0` to `9`, the `simple` configuration; since 00172 of `search_words`, the folded words of the name and the display name) and its GIN index, which statement B of [search.sql](../../internal/meta/postgres/queries/search.sql) reads with `to_tsquery('simple', 'w1:* & w2:*')`. A backup leaves the generated column out of its column list, as every stored generated column |
-| `packages_name_lower` | A B-tree on `lower(name) COLLATE "C"`, which statement A reads as the range `[low, high)` of the names that start with the text, in byte order, and which orders its rows; replaced by `packages_name_fold` on the folded name (00172) |
-| `user_preferences.keyboard_shortcuts` | Default `true`; every stored `false` is set to `true` with its revision moved, because no shortcut existed before the step |
+| `packages.name_words`, `packages_name_words` | A generated `tsvector` of the words of the lower-cased name (runs of `a` to `z` and `0` to `9`, the `simple` configuration; `search_words`, the folded words of the name and the display name, 00172) and its GIN index, which statement B of [search.sql](../../internal/meta/postgres/queries/search.sql) reads with `to_tsquery('simple', 'w1:* & w2:*')`. A backup leaves the generated column out of its column list, as every stored generated column |
+| `packages_name_fold` | A B-tree on the folded name (00172), which statement A reads as the range `[low, high)` of the names that start with the text, in byte order, and which orders its rows |
+| `user_preferences.keyboard_shortcuts` | Default `true` |
 
 The package statements run after `SET LOCAL plan_cache_mode = force_custom_plan` (`SearchCustomPlans`): a prepared statement's generic
 plan walked every package for a rare word. `TestR_API_064_ThePackageStatementsUseTheirIndexes` in the integration area
@@ -874,7 +863,7 @@ and the measurement at 1,000,000 files.
 
 ## The restricted visibility levels (00077)
 
-[00077_visibility_restricted](../../internal/meta/postgres/migrations/00077_visibility_restricted.sql) is an expand step of W-11
+[00077_visibility_restricted](../../internal/meta/postgres/migrations/00077_visibility_restricted.sql) is an expand step
 (R-AUTHZ-037, Q-AUTHZ-289): `visibility_settings.restricted_levels`, a `text[]` that is empty by default. Its check constraint admits
 only the three levels and never the row's `default_level`, so neither a write through the API nor a direct `UPDATE` stores a default
 that only an administrator could choose. The service stores the set without duplicates in the order of the levels; the queries of
@@ -895,13 +884,13 @@ its own. What the column means and who writes it is in [usage-and-limits.md](usa
 
 [00088_malware](../../internal/meta/postgres/migrations/00088_malware.sql) is an expand step of the malware scanning (malware-scanning.md
 R-MAL-002, R-MAL-010, R-MAL-019, R-MAL-021): `malware_scan`, the verdict of a blob keyed by its SHA-256 with the job's columns (due,
-priority, attempts, not_before), `malware_release`, the release of a blob, the one-row tables `malware_settings` (the switch, off),
-`malware_database` (the signature database in use, empty) and `malware_scanners` (dropped by 00127, Q-MAL-110), and the `cluster_epoch` rows of the change areas
+priority, attempts, not_before), `malware_release`, the release of a blob, the one-row tables `malware_settings` (the switch, off) and
+`malware_database` (the signature database in use, empty), and the `cluster_epoch` rows of the change areas
 `malware_settings` and `malware_database`. Neither the verdict nor the release has a foreign key to `blobs`: a foreign key to `blobs` is
 a reference the collection keeps (R-STOR-024), so the job's sweep removes the row of a blob no item holds instead. `GetLiveItem` left-joins
 both by the item's blob, so a download reads its verdict in its one statement (R-ARCH-027). The tables are registered in
-[tables_malware.go](../../internal/meta/postgres/tables_malware.go) (the four of the class `Data`), the
-statements are [malware.sql](../../internal/meta/postgres/queries/malware.sql), and the contracts the four packages share are in
+[tables_malware.go](../../internal/meta/postgres/tables_malware.go) (class `Data`), the
+statements are [malware.sql](../../internal/meta/postgres/queries/malware.sql), and the contracts are in
 [malware.md](malware.md).
 
 **00108_download_links** ([storage.md](../spec/storage.md) R-STOR-014): `download_link_settings`, the one row of the switch of the
@@ -914,14 +903,13 @@ is the one door to it.
 the switch of a registration's handover per blob, the trigger `bastion_revision` replaced so that a change of it raises the registration's
 revision (the ETag) as a new description does, and the `cluster_epoch` row of the change area `bastion_handover`. The table keeps its export
 class `data` ([tables_bastion.go](../../internal/meta/postgres/tables_bastion.go)); the statements `BastionSetHandover`, `BastionSnapshot`
-(every replica's snapshot, since 00145 with the networks too) and `BastionHandoverOff` (the journal's replay) are in
+(every replica's snapshot, with the networks of 00145) and `BastionHandoverOff` (the journal's replay) are in
 [bastion_registration.sql](../../internal/meta/postgres/queries/bastion_registration.sql); no forward reads the column.
 
-**00145_bastion_egress** ([bastion.md](../spec/bastion.md) R-BAS-017, Q-BAS-334; package E13): the column `bastion.egress`
-(`cidr[] NOT NULL DEFAULT '{}'`, at most 32 entries by a check), the networks a registration's Bastion connects from, which replace the
-configuration key `bastions.trusted_proxies`; the trigger `bastion_revision` replaced so that a change of the list raises the revision; and
-the `cluster_epoch` row of the change area `bastion_egress`. Nothing of the key is carried over: every registration starts with the empty
-list. The statements read the column as `egress::text[]` (the text form of `cidr` always names the prefix length) and write it as
+**00145_bastion_egress** ([bastion.md](../spec/bastion.md) R-BAS-017, Q-BAS-334): the column `bastion.egress`
+(`cidr[] NOT NULL DEFAULT '{}'`, at most 32 entries by a check), the networks a registration's Bastion connects from; the
+trigger `bastion_revision` replaced so that a change of the list raises the revision; and
+the `cluster_epoch` row of the change area `bastion_egress`. The statements read the column as `egress::text[]` (the text form of `cidr` always names the prefix length) and write it as
 `text[]::cidr[]` (`BastionInsert`, `BastionSetEgress`, `BastionGet`, `BastionList`, `BastionSnapshot`); the service validates and
 canonicalizes the entries first (`ParseEgress`, Q-BAS-431), so the cast never sees one with bits beyond its prefix. No request reads the
 column: the recognition reads every replica's snapshot. Expand phase only.
@@ -954,8 +942,8 @@ admits a `bst` token without an expiry only with `created_via` `configuration` (
 `IdentityCountActiveTokens` leaves the declared token out of the limit per principal. Expand phase only (Q-ARCH-340 keeps the phases'
 rules off: the step replaces two checks).
 
-**00151_storage_history** ([storage.md](../spec/storage.md#the-history-of-the-stored-content) R-STOR-108 to R-STOR-110, W-37 package P2;
-the plan's placeholder 00154, the number the landing gives it): the history of the stored content. `blob_copies` gains `damage_source`
+**00151_storage_history** ([storage.md](../spec/storage.md#the-history-of-the-stored-content) R-STOR-108 to R-STOR-110):
+the history of the stored content. `blob_copies` gains `damage_source`
 and `damage_reason`; the BEFORE trigger `blob_copies_damage_mark` clears both on a change of `state` that does not set them; the AFTER
 triggers `blob_copies_history_ins`, `_upd` (only on a change of `state`) and `_del` run `storage_copy_history()`, which opens a row of
 `storage_findings` for a copy that becomes `missing` or `corrupt` (at most 1,000 per connection and UTC day, the rest added to
@@ -967,13 +955,13 @@ The migration opens a finding for every copy damaged before it. The statements: 
 moves `created_at` when a repair wrote the object; the recorder's and the task's statements are in
 [storage_history.sql](../../internal/meta/postgres/queries/storage_history.sql). Expand phase only.
 
-**00157_bastion_hide_repositories** ([bastion.md](../spec/bastion.md) R-BAS-131, Q-BAS-505; W-40's package P1): the switch Hide
+**00157_bastion_hide_repositories** ([bastion.md](../spec/bastion.md) R-BAS-131, Q-BAS-505): the switch Hide
 repositories of a Bastion's web interface. `bastion` gains `hide_repositories boolean NOT NULL DEFAULT false`, off for every registration,
 new and existing; `bastion_revision` covers it. `BastionGet`, `BastionList` and `BastionSnapshot` read it, `BastionSetConfiguration`
 writes it with `gui` and `docs` in [bastion_registration.sql](../../internal/meta/postgres/queries/bastion_registration.sql). Expand phase
 only.
 
-**00159_bastion_distribution** ([bastion.md](../spec/bastion.md) R-BAS-134, Q-BAS-519 to Q-BAS-521, Q-REPO-491; W-41's package B1): what a
+**00159_bastion_distribution** ([bastion.md](../spec/bastion.md) R-BAS-134, Q-BAS-519 to Q-BAS-521, Q-REPO-491): what a
 Bastion may distribute. `bastion_project` (`bastion_id`, `project_id`, `allowed_at`, `allowed_by`; both foreign keys cascade) holds the
 projects an administrator allows per Bastion, `repository_bastion` (`repository_id`, `bastion_id`, `since`; both cascade) the Bastions a
 repository's Owner chose. Three triggers hold the rule that a choice exists only while its Bastion allows the repository's project:
@@ -1110,17 +1098,14 @@ ended dismissal returns to), both data in backups as the table is, and the parti
 (`VulnDismissalsEndedLock` in [vuln_api.sql](../../internal/meta/postgres/queries/vuln_api.sql)). One transactional step, as 00037 built
 the table's other indexes: the index covers the dismissed findings with an end only. Expand phase only.
 
-## The database's repository of the image scanning (00089)
+## The database in use of the image scanning (00089)
 
-[00089_vuln_image_db_drop](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) removes the private slot of the image
-scanning's database (vulnerability-scanning.md R-VULN-044, Q-VULN-173): it deletes the row of `vuln_image_db` first, so that the table's
-statement trigger releases the archive's blob reference and the collection removes the object, then drops the table and its registration
-([tables_vuln.go](../../internal/meta/postgres/tables_vuln.go)). The database in use is now the row of the source `trivy`, ecosystem `OCI`,
-in `vuln_source_state` (`etag` the layer's digest, `archive_sha256` its bytes; `VulnImageDBGet` in
-[vuln_image.sql](../../internal/meta/postgres/queries/vuln_image.sql)); the migration keeps that row, whose digest is the published
-layer's (Q-VULN-191). It also creates the function `vuln_image_database_in_use(sha256 bytea)`, the exemption the remote-cache cleanup
-applies to every candidate (storage.md R-STOR-045, Q-VULN-190): `STABLE`, one indexed read of the source's row. Migration 00238 makes it
-read the row of either tool, `grype` or `trivy` (vulnerability-scanning.md R-VULN-057).
+The database in use is the row of the source `trivy`, ecosystem `OCI`, in `vuln_source_state` (`etag` the layer's digest,
+`archive_sha256` its bytes, Q-VULN-191; `VulnImageDBGet` in [vuln_image.sql](../../internal/meta/postgres/queries/vuln_image.sql)).
+The function `vuln_image_database_in_use(sha256 bytea)` of
+[00089](../../internal/meta/postgres/migrations/00089_vuln_image_db_drop.sql) is the exemption the remote-cache cleanup
+applies to every candidate (storage.md R-STOR-045, Q-VULN-190): `STABLE`, one indexed read of the row of either tool, `grype` or `trivy`
+(00238, vulnerability-scanning.md R-VULN-057).
 
 ## The scanner replicas (00090)
 
@@ -1136,15 +1121,14 @@ within one heartbeat.
 
 ## Signatures on artifacts (00092)
 
-[00092_signatures](../../internal/meta/postgres/migrations/00092_signatures.sql) is an expand step of stage 1 of the signatures
+[00092_signatures](../../internal/meta/postgres/migrations/00092_signatures.sql) is an expand step of the signatures
 ([signatures.md](signatures.md), [spec](../spec/signatures.md) R-SIG-003, R-SIG-004, R-SIG-010): `signature_objects` (the original once
 per its own SHA-256, as bytes or as the blob of a stored file with a locator), `signatures` (one row per object, part, subject and
 subject name, `UNIQUE NULLS NOT DISTINCT`, with the state of its check and the place of its signed content), `signature_attachments`
 (where a signature reaches its subject in a repository; `item_id` cascades with the carrier) and `artifact_origins` (who uploaded an
 item, and a CI job's claims). No foreign key to `blobs`. The statements are in
 [signatures.sql](../../internal/meta/postgres/queries/signatures.sql), batches as parallel arrays; every table is `data`
-([tables_signatures.go](../../internal/meta/postgres/tables_signatures.go)). The number is 00092 because 00091 belongs to a change
-that lands beside it; the runner needs numbers without a gap, so the two land together or the later one is renumbered.
+([tables_signatures.go](../../internal/meta/postgres/tables_signatures.go)).
 
 ## The purge of a retired repository's signature attachments (00093)
 
@@ -1369,22 +1353,22 @@ of each, by the index `oci_tag_history_newest`.
 
 ## The formats' wire behaviour of the signatures (00096)
 
-[00096_signature_wire](../../internal/meta/postgres/migrations/00096_signature_wire.sql) is an expand step of stage 1's package 3
+[00096_signature_wire](../../internal/meta/postgres/migrations/00096_signature_wire.sql) is an expand step
 ([signatures.md](signatures.md), [spec](../spec/signatures.md) R-SIG-026, R-SIG-031, R-SIG-067, Q-SIG-106):
 
-- `signature_fetches`: the state of the background fetch of a remote's signatures, which stage 3's gate reads as well. One row per
+- `signature_fetches`: the state of the background fetch of a remote's signatures, which the gate reads as well. One row per
   repository and target (OCI `<name>@sha256:<hex>`, npm `<name>@<version>` and `keys`) with the item's digest in `subject_sha256` (indexed for
   the gate), `queued_at` while a run is due or running, `fetched_at` for the last run that asked the upstream to the end, `attempts` and
   `failed_at` for runs that failed. `transient` for backups; it cascades with the repository, goes with an OCI manifest's row (the OCI data
   port's `RemoveManifest`) and is purged with a retired well-known repository.
 - `ansible_version_signatures`: the signatures a client posted for a local Ansible Galaxy version, cascading with the version row; `data`.
-- `upstream_repository_purge` is replaced again: the body of 00093 (with `signature_attachments`) and the delete of `signature_fetches`.
 
 The statements are in [signature_fetch.sql](../../internal/meta/postgres/queries/signature_fetch.sql) and
 [ansible_local.sql](../../internal/meta/postgres/queries/ansible_local.sql).
+
 ## Signatures: trust anchors and the trust step (00098)
 
-[00098_signature_trust](../../internal/meta/postgres/migrations/00098_signature_trust.sql) is an expand step of package 2 of the signatures
+[00098_signature_trust](../../internal/meta/postgres/migrations/00098_signature_trust.sql) is an expand step of the signatures
 ([signatures.md](signatures.md), [spec](../spec/signatures.md) R-SIG-008, R-SIG-012, R-SIG-015, R-SIG-017, R-SIG-019, R-SIG-020):
 `signatures.evidence` (what the trust step judges a signature by without reading content, at most 512 KiB, Q-SIG-109),
 `signature_settings` (one row: the switch for project Owners, the anchor epoch, discovery's cursor and pass, the daily retry of failed,
@@ -1392,25 +1376,25 @@ the trust root task's last failure), `signature_anchors` (the four kinds in four
 unique per scope, project and key), `signature_blocks` (unique per kind, value and issuer), `signature_trust` (one row per signature and
 scope, `project_id` NULL for the installation's, with the epoch it was computed under) and `signature_trust_roots` (the public
 Sigstore root and npm's keys in use, refreshed or recorded from the release by `quader migrate`, with the TUF snapshot's version number;
-since [00360_signature_trust_metadata](../../internal/meta/postgres/migrations/00360_signature_trust_metadata.sql) also the TUF root, the
-targets metadata and npm's delegated role the last refresh verified, each with its own version, Q-SIG-2200, and since
+by [00360_signature_trust_metadata](../../internal/meta/postgres/migrations/00360_signature_trust_metadata.sql) also the TUF root, the
+targets metadata and npm's delegated role the last refresh verified, each with its own version, Q-SIG-2200, and by
 [00365_signature_trust_snapshot](../../internal/meta/postgres/migrations/00365_signature_trust_snapshot.sql) the TUF snapshot as
 `tuf/snapshot.json`, Q-SIG-4040). It also registers the change area `signature_anchors` in `cluster_epoch`.
 No table references `repositories`. The statements are in [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql);
 `signature_trust` is `transient` (after a restore the trust job computes every row again from the restored fields), the others are `data`
-([tables_signatures.go](../../internal/meta/postgres/tables_signatures.go)). The number 00098 follows 00097_usage_certificate.
+([tables_signatures.go](../../internal/meta/postgres/tables_signatures.go)).
 
-[00100_signature_trust_names](../../internal/meta/postgres/migrations/00100_signature_trust_names.sql) renames two of its columns that
-carried a name of the revision-column rule without being revision columns (R-ARCH-009): the trust row's copy of the anchor epoch is
+[00100_signature_trust_names](../../internal/meta/postgres/migrations/00100_signature_trust_names.sql) gives two columns names
+that the revision-column rule does not claim (R-ARCH-009): the trust row's copy of the anchor epoch is
 `signature_trust.anchor_epoch` (the name of the counter it copies, with its index `signature_trust_anchor_epoch`, which
-holds the signature too since 00445), and the TUF snapshot's
+holds the signature too, 00445), and the TUF snapshot's
 number is `signature_trust_roots.tuf_version_number`, a number of the update repository that a restore must not raise. Only the ETags
 `signature_settings.version` and `signature_anchors.version` are registered ([signatures.md](signatures.md#the-flow)).
 
 ## The signing identity and the job signing (00101)
 
-[00101_signing_identity](../../internal/meta/postgres/migrations/00101_signing_identity.sql) is an expand step of package 1 of the signatures'
-stage 2 ([signatures.md](signatures.md#stage-2-quader-signs), [spec](../spec/signatures.md) R-SIG-045 to R-SIG-049, R-SIG-059):
+[00101_signing_identity](../../internal/meta/postgres/migrations/00101_signing_identity.sql) is an expand step
+([signatures.md](signatures.md#stage-2-quader-signs), [spec](../spec/signatures.md) R-SIG-045 to R-SIG-049, R-SIG-059):
 `signing_identities` (one row per key and certificate: the source, the state with a partial unique index each for `pending`,
 `announced` and `current`, the public key and its SHA-256, npm's keyid, an upload's `sealed_key` under the key ring (NULL for the files of
 the Helm values and for a retired identity, Q-SIG-149), the pending request, the DER leaf, its SHA-256 (unique), the chain, the names, the
@@ -1421,7 +1405,7 @@ refused pair of the files, the daily retry, the hourly report per kind and code,
 `signing_identities` in `cluster_epoch`. No table references `repositories`, so the purge of a retired well-known repository needs none of
 them; no column is a revision (R-ARCH-009). The statements are in [signing.sql](../../internal/meta/postgres/queries/signing.sql); the
 three tables are `data` ([tables_signing.go](../../internal/meta/postgres/tables_signing.go)). The sealed column is registered by
-`internal/signing/key` and walked by `secrets-reencrypt`. The number 00101 follows 00100_signature_trust_names.
+`internal/signing/key` and walked by `secrets-reencrypt`.
 
 [00223_signing_key_types](../../internal/meta/postgres/migrations/00223_signing_key_types.sql), an expand step, lets `npm_keyid` be NULL:
 a key that is not ECDSA P-256 has no npm keyid ([Q-SIG-53](../spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-npm-signs-with-p-256-only)). The type is not a column; the
@@ -1432,46 +1416,42 @@ credential ([Q-AUTHZ-430](../spec/authorization.md#q-authz-430--a-credential-rea
 `api_token.issuer_id` and `ci_mappings.written_by` reference `principal ON DELETE SET NULL`, and `issuer_was_external` and
 `writer_was_external` keep what the user was when it was deleted. The trigger `principal_issuer_gone` (`BEFORE DELETE` on a user's
 `principal` row) sets them while the user's flag and memberships still exist, by the rule of R-AUTH-044; the local administrator never
-counts. Rows of an earlier release record no issuer and read as before.
+counts.
 
 ## The gate per repository of the signatures (00102)
 
-[00102_signature_gate](../../internal/meta/postgres/migrations/00102_signature_gate.sql) is an expand step of stage 3's first package
+[00102_signature_gate](../../internal/meta/postgres/migrations/00102_signature_gate.sql) is an expand step
 ([signatures.md](signatures.md#stage-3-package-1-the-gate-per-repository-built), [spec](../spec/signatures.md) R-SIG-063, R-SIG-066,
 R-SIG-073):
 
 - `oci_manifests.attachment`: the OCI format recognised the manifest at its commit by its content as a carrier of signatures, attestations or
   SBOMs (`oci.IsAttachment`: every layer of a type of R-SIG-023, and under an image's config read and no archive,
-  [00429](#the-layers-an-attachment-waits-for-00429)); the gate passes it. Migration 00168 recomputed the rows of before from
-  their `blobs`, and a row whose blobs do not prove it reads false and is judged as an artifact.
-- `oci_manifests.image` (migration 00168): the manifest is a container image the image scanning scans (`oci.IsImage`, R-VULN-033). The rows
-  of before were set from their `blobs`; a row without them is an image (scanned, fail closed).
+  [00429](#the-layers-an-attachment-waits-for-00429)); the gate passes it.
+- `oci_manifests.image` (migration 00168): the manifest is a container image the image scanning scans (`oci.IsImage`, R-VULN-033).
 - `signature_anchors.narrowed_epoch` and `signature_blocks.anchor_epoch`: the anchor epoch of the write that narrowed an anchor, and the one
   a block's creation raised; the gate subtracts them from an older trust row (R-SIG-066). Neither is a revision column (R-ARCH-009), so
   neither carries a name the rule claims.
 - `signature_refusals`: one row per repository and refused artifact (the last reason, the first and the last refusal, the count), cascading
-  with the repository, purged with a retired well-known repository (`upstream_repository_purge` is replaced again: the body of 00096 and
-  the delete of `signature_refusals`), `transient` for backups.
+  with the repository, purged with a retired well-known repository, `transient` for backups.
 
 The statements are in [signature_gate.sql](../../internal/meta/postgres/queries/signature_gate.sql) and the OCI data port's `OCIGateFacts`
-([oci_manifests.sql](../../internal/meta/postgres/queries/oci_manifests.sql)). The number 00102 follows 00101_signing_identity.
+([oci_manifests.sql](../../internal/meta/postgres/queries/oci_manifests.sql)).
 
 ## npm's registry signatures (00103)
 
-[00103_npm_registry_signatures](../../internal/meta/postgres/migrations/00103_npm_registry_signatures.sql) is an expand step of package 2 of
-the signatures' stage 2 ([signatures.md](signatures.md#package-2-of-stage-2-built), [spec](../spec/signatures.md) R-SIG-048 to R-SIG-050,
+[00103_npm_registry_signatures](../../internal/meta/postgres/migrations/00103_npm_registry_signatures.sql) is an expand step
+([signatures.md](signatures.md#package-2-of-stage-2-built), [spec](../spec/signatures.md) R-SIG-048 to R-SIG-050,
 R-SIG-054): the CHECK of `signature_attachments.source` gains `issued`, the attachment of a signature Quader made with its signing identity,
-which the job signing alone writes and removes (stage 1's `SignatureReplaceAttachments` leaves it alone); and `signing_settings.served`
+which the job signing alone writes and removes (`SignatureReplaceAttachments` leaves it alone); and `signing_settings.served`
 (jsonb, per kind the ids of the identities whose signatures the documents served at the job's last look, Q-SIG-160). No new table, no
 column that references `repositories`, no revision column. The statements of the kind `npm` are in
 [signing_npm.sql](../../internal/meta/postgres/queries/signing_npm.sql); the documents read the served signatures in
-[npm_local.sql](../../internal/meta/postgres/queries/npm_local.sql) `NPMLocalDocument` and `NPMLocalVersion`. The number 00103 follows
-00102_signature_gate.
+[npm_local.sql](../../internal/meta/postgres/queries/npm_local.sql) `NPMLocalDocument` and `NPMLocalVersion`.
 
 ## The releases of the signature gate (00104)
 
-[00104_signature_releases](../../internal/meta/postgres/migrations/00104_signature_releases.sql) is an expand step of stage 3's second
-package ([signatures.md](signatures.md#stage-3-package-2-releases-previews-and-the-api-built), [spec](../spec/signatures.md) R-SIG-070,
+[00104_signature_releases](../../internal/meta/postgres/migrations/00104_signature_releases.sql) is an expand step
+([signatures.md](signatures.md#stage-3-package-2-releases-previews-and-the-api-built), [spec](../spec/signatures.md) R-SIG-070,
 R-SIG-071):
 
 - `signature_releases`: one row per repository and released artifact (its blob, an image's manifest or index), the reason, the gate's reason
@@ -1479,36 +1459,35 @@ R-SIG-071):
   by the purge of a retired well-known repository (Q-SIG-201, the kept list of
   [purge_test.go](../../test/integration/upstream/purge_test.go)); `data` for backups, and `signature.release.withdrawn` is replayed into a
   restore by the repository's id.
-- `signature_trust_anchors` on `signature_trust (anchor_ids)` is replaced: 00098 indexed the installation's rows only (`WHERE project_id IS
-  NULL`); the impact of a change of a project anchor reads its project's rows through it.
+- `signature_trust_anchors` on `signature_trust (anchor_ids)`: the impact of a change of an anchor reads the rows it judged through it, the
+  installation's and a project's.
 
 The statements are in [signature_releases.sql](../../internal/meta/postgres/queries/signature_releases.sql): the releases, the stored files a
 preview reads in the order of `items_live_path`, the candidates of the impact (through `signature_trust_anchors` and `signatures_keys`), the
 list of refused downloads and the stored file a release names (through `items_blob`); `BastionGatedRepositories` in
 [bastion_feed.sql](../../internal/meta/postgres/queries/bastion_feed.sql) reads the repositories whose `config -> 'signatures' ->>
-'onlyVerified'` is true. No column is a revision (R-ARCH-009). The number 00104 follows 00103_npm_registry_signatures.
+'onlyVerified'` is true. No column is a revision (R-ARCH-009).
 
 ## The receipt attestations (00105)
 
-[00105_receipt_attestations](../../internal/meta/postgres/migrations/00105_receipt_attestations.sql) is an expand step of package 3 of the
-signatures' stage 2 ([signatures.md](signatures.md#package-3-the-receipt-attestations-built), [spec](../spec/signatures.md) R-SIG-053,
+[00105_receipt_attestations](../../internal/meta/postgres/migrations/00105_receipt_attestations.sql) is an expand step
+([signatures.md](signatures.md#package-3-the-receipt-attestations-built), [spec](../spec/signatures.md) R-SIG-053,
 R-SIG-054, Q-SIG-185): `signing_attestations`, one row per attested item (an item belongs to one repository): the signature, the identity,
 the malware state and release the statement names, the blobs it names (`bytea[]` with a GIN index, so a changed verdict finds every
 attestation that names the blob), where it is served (`referrer` with the manifest's digest, or `api` with the reason; the partial index on
 `(repo_id, referrer)` lets the discoveries leave the job's own referrers out item by item). It goes with its item (`ON DELETE CASCADE`) and
 its signature; `repo_id` carries no key, so the purge of a retired well-known repository (which removes the items) needs no line of its own.
 `data` for backups. No column is a revision. The attestation's signature and its attachment are written with the source `issued` of 00103
-through the signature store's `RecordIssued`, as npm's registry signature is; no batch of stage 1 names that source, so none replaces it.
+through the signature store's `RecordIssued`, as npm's registry signature is; no batch of the other sources names it, so none replaces it.
 
 The statements are in [signing_attest.sql](../../internal/meta/postgres/queries/signing_attest.sql); `SigningPostponeWork` and
 `SigningNextDue` in [signing.sql](../../internal/meta/postgres/queries/signing.sql); `SignatureDetachIssuedExcept` in
 [signatures.sql](../../internal/meta/postgres/queries/signatures.sql). The trust job (`SignatureTrustMissing`, `SignatureTrustStale`, `SignatureTrustBacklog`) skips a
-signature with `identity_id`, and stage 1's discovery (`SignatureDiscoverItems`) leaves the job's referrer manifests out. The number 00105
-follows 00104_signature_releases.
+signature with `identity_id`, and the discovery (`SignatureDiscoverItems`) leaves the job's referrer manifests out.
 
 ## The keys of encrypted stored content (00107)
 
-[00107_storage_keys](../../internal/meta/postgres/migrations/00107_storage_keys.sql) is an expand step of package 2 of the encryption of
+[00107_storage_keys](../../internal/meta/postgres/migrations/00107_storage_keys.sql) is an expand step of the encryption of
 stored content ([stored-content-encryption.md](stored-content-encryption.md#the-keys), [spec](../spec/storage.md)
 R-STOR-083): `storage_keys`, a row per storage key or name key ever drawn or imported, never deleted (00112 lets a destroyed key keep its row without its sealed value, R-STOR-097, [below](#destroyed-storage-keys-00112)), with the key sealed by the key ring under
 its `key_id` (the sealed column `keys.Column()`); CHECKs that the identifier names the row's kind, connection and generation (Q-STOR-324), a
@@ -1516,13 +1495,12 @@ unique key per connection, kind and generation and a partial unique index of the
 replicas that draw at once; no foreign key, since `storage_connections` is transient in a backup and a key outlives its connection. Export
 class `data` ([tables_storage_keys.go](../../internal/meta/postgres/tables_storage_keys.go)). It also adds `storage_connections.keyed_names`,
 `upload_sessions.sealed_data_key` (the sealed column `keys.SessionColumn()`) and `sealed_segments`, `upload_session_parts.stored_size` and
-`stored_sha256`, which package 3 writes, and the row `storage_keys` of `cluster_epoch`. The statements are in
-[storage_keys.sql](../../internal/meta/postgres/queries/storage_keys.sql). No column is a revision. The number 00107 follows
-00106_object_store_connections.
+`stored_sha256`, and the row `storage_keys` of `cluster_epoch`. The statements are in
+[storage_keys.sql](../../internal/meta/postgres/queries/storage_keys.sql). No column is a revision.
 
 ## Destroyed storage keys (00112)
 
-[00112_storage_keys_destroyed](../../internal/meta/postgres/migrations/00112_storage_keys_destroyed.sql) is an expand step of package 7 of
+[00112_storage_keys_destroyed](../../internal/meta/postgres/migrations/00112_storage_keys_destroyed.sql) is an expand step of
 the encryption ([stored-content-encryption.md](stored-content-encryption.md#destroying-a-retired-connections-keys),
 [spec](../spec/storage.md) R-STOR-097, R-STOR-103): `storage_keys.sealed_key` becomes nullable and `destroyed_at` joins it; the state's
 CHECKs of 00107 (the column CHECK `storage_keys_state_check` and the third table CHECK, which PostgreSQL named `storage_keys_check2`) are
@@ -1530,15 +1508,13 @@ replaced by four named ones: the state is `active`, `retired` or `destroyed`, `r
 row, and only it, has no sealed value and a `destroyed_at`. `storage_key_exports` records every export (when, the pod, the identifiers it
 listed), export class `data` ([tables_storage_keys.go](../../internal/meta/postgres/tables_storage_keys.go)), so that a destruction reports the
 exports made before it, also after a restore. A destroyed key's sealed value is NULL, never a marker, so the sealed-column registry, the
-backup's `secrets.keyIds` and the walk of `secrets-reencrypt` skip it (the walk's statement reads `sealed_key IS NOT NULL`). The number 00112
-follows package 4's 00111 (`backup_blob_pin.pool`), which another worktree builds: the runner refuses a gap, so 00112 lands after 00111, or
-is renamed when it lands first.
+backup's `secrets.keyIds` and the walk of `secrets-reencrypt` skip it (the walk's statement reads `sealed_key IS NOT NULL`).
 
 ## The curation of a remote repository (00114)
 
-[00114_remote_curation](../../internal/meta/postgres/migrations/00114_remote_curation.sql) is the expand step of the contracts package of
-T-24 ([remote-curation.md](remote-curation.md#contracts), [spec](../spec/remote-curation.md) R-CUR-006, R-CUR-011, R-CUR-015,
-R-CUR-016, R-DEB-036). New tables, keys and indexes inline: `remote_delivery_requests` (one open entry per repository and subject, a
+[00114_remote_curation](../../internal/meta/postgres/migrations/00114_remote_curation.sql) holds the tables of the curation
+([remote-curation.md](remote-curation.md#contracts), [spec](../spec/remote-curation.md) R-CUR-006, R-CUR-011, R-CUR-015,
+R-CUR-016, R-DEB-036). `remote_delivery_requests` (one open entry per repository and subject, a
 partial unique index) with `remote_delivery_request_askers` (an index by person for a person's own entries),
 `remote_delivery_rules` (the subject is the identity: a unique index over the kind and the coalesced pattern, name and version),
 `remote_download_bulks` and `remote_download` (the list index, the partial index of due waiting rows, the partial unique index of the one
@@ -1547,8 +1523,8 @@ waiting or running row of a version, the bulk's rows, the finished rows for the 
 `deb_remote_indexes`, joined on `(repo_id, dir, md5)`). Columns with constant defaults: `repositories.delivery_rules_revision` (a registered
 revision column, raised by a restore), and `deb_remote_entries.provides`, `description` and `description_md5`. Every table is export class
 `data` ([tables_remote_curation.go](../../internal/meta/postgres/tables_remote_curation.go); the Debian one in
-[tables_deb.go](../../internal/formatdata/deb/tables_deb.go)). No query reads the tables yet; `TestR_CUR_011_TheVocabularyIsTheMigrations`
-in `internal/remotecuration` holds the CHECK lists to the domain package's constants. The step replaces `upstream_repository_purge` (the one of 00102) with the deletes of `remote_download`, `remote_download_bulks` and `remote_examinations`; the rules and the requests stay with a retired repository (Q-CUR-111).
+[tables_deb.go](../../internal/formatdata/deb/tables_deb.go)). `TestR_CUR_011_TheVocabularyIsTheMigrations`
+in `internal/remotecuration` holds the CHECK lists to the domain package's constants. The purge of a retired repository deletes its rows of `remote_download`, `remote_download_bulks` and `remote_examinations`; the rules and the requests stay with a retired repository (Q-CUR-111).
 
 ## A collection's deprecation (00137)
 
@@ -1587,16 +1563,10 @@ are [ansible_roles.sql](../../internal/meta/postgres/queries/ansible_roles.sql);
 upstream documents, a restore leaves it empty and the next lookup writes it; a restore without the remote caches deletes it with them.
 `role_id` is a text that compares byte by byte ([00425_ansible_role_ids](../../internal/meta/postgres/migrations/00425_ansible_role_ids.sql), Q-ANS-41580); a statement
 that joins it to a package's name compares in the name's collation, which the index of `packages` has.
-The rows are content: `upstream_repository_purge` is replaced again, the body of 00120 with the delete of `ansible_roles`. A `recorded_at`
+The rows are content: the purge of a retired repository deletes them. A `recorded_at`
 of `-infinity` marks the facts of a held role its lookup no longer lists; they go with the role's last archive (Q-ANS-14850).
-[00135_packages_display_words](../../internal/meta/postgres/migrations/00135_packages_display_words.sql) is one statement without a
-transaction: the partial GIN index `packages_display_words` on the words of the lower-cased display name, `WHERE lower(display_name) <>
-lower(name)`, built `CONCURRENTLY`, so the search field's suggestions find a role by its owner (R-API-064, Q-UI-1261). It holds only
-the rows whose display name is more than the name's casing (Ansible roles today) and writes no row; `name_words` stays the name's, since
-a stored generated column that took the display name would rewrite every package. 00172 drops it: the folded words of the display name
-are in `search_words`, of which `name_words` is built.
-[00162_packages_name_bytes](../../internal/meta/postgres/migrations/00162_packages_name_bytes.sql) is one statement without a transaction
-as well: `packages_name_bytes` on `packages ((name COLLATE "C"))`, built `CONCURRENTLY`. The package list compares names bytewise; the walk
+[00162_packages_name_bytes](../../internal/meta/postgres/migrations/00162_packages_name_bytes.sql) is one statement without a transaction:
+`packages_name_bytes` on `packages ((name COLLATE "C"))`, built `CONCURRENTLY`. The package list compares names bytewise; the walk
 of a page in the order of the name and the lookups of the page's packages by their names read it ([packages.md](packages.md#the-package-list-and-the-suggestions-with-50000-packages-h-1683-measured),
 H-1683). `packages_name` (00036) has the database's collation and serves neither.
 
@@ -1660,9 +1630,9 @@ decision point's answers. Expand phase only.
 
 [00280_live_item](../../internal/meta/postgres/migrations/00280_live_item.sql) makes the item lookup of every download route
 (`GetLiveItem`, R-ARCH-027) the PL/pgSQL function `live_item`, `SET plan_cache_mode = force_generic_plan`
-([ADR-604](../decisions.md#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps)). As a statement of
-its own it was planned for every download: through a transaction-mode pooler the main pool runs in pgx's Exec mode, which plans each
-statement anew, and a prepared statement chose a custom plan every time as well. PL/pgSQL keeps the function's plan for the session, so a
+([ADR-604](../decisions.md#adr-604--the-item-lookup-of-a-download-is-a-function-whose-plan-each-server-connection-keeps)). A statement of
+its own would be planned for every download: through a transaction-mode pooler the main pool runs in pgx's Exec mode, which plans each
+statement anew, and a prepared statement chooses a custom plan every time as well. PL/pgSQL keeps the function's plan for the session, so a
 server connection plans it once, behind any pooler; a part of the statement whose kind of facts is not asked is cut when it runs (a
 one-time filter on the parameter, a `CASE`). The Go side is [q/live_item.go](../../internal/meta/postgres/q/live_item.go), written by hand
 (sqlc reads no column of a function that returns a table): a change of the columns drops and creates the function in a new migration and
@@ -1766,18 +1736,16 @@ column added: the events written before name no unit and are not in the index. T
 partition has it and `audit_attach_partition()` builds it on each new one when it attaches it; PostgreSQL builds an index of a
 partitioned table without `CONCURRENTLY`, so the migration holds a `SHARE` lock on each partition while it reads it (seconds for a
 million events, measured in [developer/audit.md](audit.md#the-rows-of-the-screen)). The statements are `ListAuditRowsNewest`,
-`ListAuditDownloadMembers` and `AuditDownloadStartKey` in [audit.sql](../../internal/meta/postgres/queries/audit.sql), since 00144 `ListAuditGroupMembers` and `AuditGroupStartKey`. 00144 replaced the function and the index. Expand phase only.
+`ListAuditGroupMembers` and `AuditGroupStartKey` in [audit.sql](../../internal/meta/postgres/queries/audit.sql). Expand phase only.
 
 ## A download from an upstream is a unit (00140)
 
 [00140_upstream_download_units](../../internal/meta/postgres/migrations/00140_upstream_download_units.sql) makes a row of
 `upstream_download_finished` one download of one replica, the unit a person asked for, not one file
 ([operations-and-observability.md](../spec/operations-and-observability.md) R-OPS-049, R-OPS-051, ADR-295): the columns `unit` (the
-unit's key, the rows of one key are merged at the read), `parts` (its files) and `failure_path` (the file that failed it; since 00331
-the failure's `file`), and the index
-`upstream_download_finished_unit` (`unit`, `finished_at DESC`) that the trim and the read by unit use. The table is transient (R-BAK-004)
-and its rows were files: the step removes them first, so that every row the columns describe is a unit, and adds `unit` and `parts`
-`NOT NULL` without a default. The statements are `UpstreamDownloadFinishedInsert`, `UpstreamDownloadInterruptedInsert`,
+unit's key, the rows of one key are merged at the read), `parts` (its files) and `failure_path` (the file that failed it, the `file` of the
+failure of 00331), and the index
+`upstream_download_finished_unit` (`unit`, `finished_at DESC`) that the trim and the read by unit use. The table is transient (R-BAK-004). The statements are `UpstreamDownloadFinishedInsert`, `UpstreamDownloadInterruptedInsert`,
 `UpstreamDownloadFinishedTrim` (the rows of the newest 100 units stay) and `UpstreamDownloadFinishedList`. Expand phase only.
 
 ## An image's facts (00133)
@@ -1788,8 +1756,7 @@ at most 256 KiB), `config_digest` (the digest of an image's configuration) and `
 it, jsonb, at most 256 KiB; NULL while unread), and the partial index `oci_manifests_config_unread` of the rows whose
 configuration is still to be read, which the commit of a blob asks and the task `describe` walks; the job `oci-describe` fills the rows
 from the repository's own items ([describe.go](../../internal/formatdata/oci/describe.go)). Every image manifest is written with its
-blobs, so [00226](../../internal/meta/postgres/migrations/00226_oci_blobs_unread_dropped.sql) drops the second index 00133 made, of image
-manifests without them. The rows are derived from the manifest's
+blobs. The rows are derived from the manifest's
 and the config's bytes; the table keeps its export class `data` ([tables.go](../../internal/formatdata/oci/tables.go)). Expand phase only.
 The statements are `OCIPutManifest`, `OCIConfigWaiting`, `OCIDescribeTarget`, `OCIPutConfigFacts`,
 `OCIUndescribedManifests`, `OCITagFacts` (with `OCITagFactsBytes`, asked before it for its size) and `OCIViewDeprecated` (the tags of a Helm chart its `Chart.yaml` marks deprecated, R-API-085) in [oci_manifests.sql](../../internal/meta/postgres/queries/oci_manifests.sql).
@@ -1842,13 +1809,6 @@ of versions to `remote_download_bulks` ([remote-curation.md](../spec/remote-cura
 `to_inclusive` (a constant default of true, so the step rewrites no row). Every step of a bulk's expansion reads the range, the bulk's
 `bounds` answer it, and the tab Downloads says it. `RemoteDownloadBulkInsert` writes it for a person's bulk; a request's or an allow's bulk
 (`RemoteDownloadBulkInsertOf`) leaves the columns at no bound. Expand phase only: a bulk of before bounds nothing.
-
-## The malware settings count the scanner replicas' rows (00127)
-
-[00127_malware_scanners_drop](../../internal/meta/postgres/migrations/00127_malware_scanners_drop.sql) drops `malware_scanners`, the one row
-the malware job wrote after a run with the replicas its calls reached and the calls it had in flight at most: the settings page counts the
-rows of `scanner_replica` instead ([malware-scanning.md](../spec/malware-scanning.md) Q-MAL-110). Nothing referenced the table; its
-queries, the store's `Scanners` and `RecordScanners` and the member `scanners` of `GET /api/v1/malware/settings` went with it.
 
 ## Every version row carries its sort key (00225)
 
@@ -1929,13 +1889,13 @@ backups.
 
 ## The storage summary (00109)
 
-[00109_storage_summary](../../internal/meta/postgres/migrations/00109_storage_summary.sql) is an expand step of package F of the several
+[00109_storage_summary](../../internal/meta/postgres/migrations/00109_storage_summary.sql) is an expand step of the several
 connections ([blob-store.md](blob-store.md#the-storage-summary-and-the-connections-list-r-stor-028-r-stor-061), [spec](../spec/operations-and-observability.md)
 R-OPS-023): `storage_summary`, one row (`id = 1`) with the latest result of the task `storage-summary` as `jsonb`, its time and its duration.
 Export class `transient` ([tables_storage_summary.go](../../internal/meta/postgres/tables_storage_summary.go)): a restored installation has
 none until the task runs. The statements, with those of the API's list of the connections, are
 [storage_summary.sql](../../internal/meta/postgres/queries/storage_summary.sql); the times travel as microseconds since the epoch or RFC 3339
-text, so no driver type enters `internal/blob/summary`. The number 00109 follows 00108_download_links.
+text, so no driver type enters `internal/blob/summary`.
 
 ## RPM tables (00299, 00302, 00304, 00306)
 
@@ -1990,13 +1950,12 @@ flowchart LR
 
 ## Debian tables (00060 to 00065)
 
-Five expand migrations of phase T-17 ([deb.md](deb.md)); the numbers are the next free ones, because the runner needs numbers without a gap.
-Every table is export class `data`, registered in [tables_deb.go](../../internal/formatdata/deb/tables_deb.go).
+The tables of [deb.md](deb.md). Every table is export class `data`, registered in [tables_deb.go](../../internal/formatdata/deb/tables_deb.go).
 
 | Table | Migration | What it holds |
 |---|---|---|
 | `deb_suites`, `deb_binaries`, `deb_coordinates`, `deb_generations` | [00060_deb](../../internal/meta/postgres/migrations/00060_deb.sql) | The suites of a local or virtual repository with `change_seq` and `built_seq` (revision columns), a row per stored package file with its normalized control paragraph, the suites and components a file is listed in, the published and retained generations (R-DEB-008). No blob column: the items hold the blobs |
-| `repo_signing_keys` | [00296_repo_signing_keys](../../internal/meta/postgres/migrations/00296_repo_signing_keys.sql) (replaces `deb_signing_keys` of 00061, whose keys it took as retired) | The signing keys of a repository whose format declares them (R-REPO-080): its `format` and `kind`, one `primary` and one `next` at most (partial unique indexes), the fingerprint unique in every state and format, one check per kind (`repo_signing_keys_kind`: `openpgp` has a v4 fingerprint, algorithm 1 or 22, a binding time and no `key_name`), `private_key` sealed with the stored-secret key ring (the sealed column `repokeys.SealedColumn`, row key `id`) and NULL exactly in state `retired` |
+| `repo_signing_keys` | [00296_repo_signing_keys](../../internal/meta/postgres/migrations/00296_repo_signing_keys.sql) | The signing keys of a repository whose format declares them (R-REPO-080): its `format` and `kind`, one `primary` and one `next` at most (partial unique indexes), the fingerprint unique in every state and format, one check per kind (`repo_signing_keys_kind`: `openpgp` has a v4 fingerprint, algorithm 1 or 22, a binding time and no `key_name`), `private_key` sealed with the stored-secret key ring (the sealed column `repokeys.SealedColumn`, row key `id`) and NULL exactly in state `retired` |
 | `deb_remote_releases`, `deb_remote_indexes`, `deb_remote_entries` | [00062_deb_remote](../../internal/meta/postgres/migrations/00062_deb_remote.sql) | A remote's stored release documents with the verdict of their verification, its parsed indexes and their entries; cache rows (R-DEB-023). `stored_at` of an `absent` record is when the upstream was asked (Q-REPO-206350). `GetLiveItem` reads the digest of `deb_remote_entries` for the kind `deb_remote` ([files.sql](../../internal/meta/postgres/queries/files.sql)) |
 | `deb_remote_files` | [00064_deb_remote_files](../../internal/meta/postgres/migrations/00064_deb_remote_files.sql) | The files each stored release of a remote lists, `current` for the release stored now and kept for `deb.by_hash_keep` after it is replaced; cache rows (R-DEB-021, Q-DEB-79) |
 | `deb_remote_floors` | [00386_deb_remote_floors](../../internal/meta/postgres/migrations/00386_deb_remote_floors.sql) | The newest `Date` of any release verified for a release directory of a remote (R-DEB-019, Q-DEB-37510), written by `DebRemoteRaiseFloor`, which only raises it for one address; `upstream` ([00392_deb_remote_floor_upstream](../../internal/meta/postgres/migrations/00392_deb_remote_floor_upstream.sql), Q-DEB-45090) is the address that release was fetched from, also in `deb_remote_releases`, there of an `absent` record too (Q-REPO-85600); replaces the column `deb_remote_releases.floor_date`. No cache row: a restore without remote caches keeps it. The migration replaces `upstream_repository_purge` with its delete added |
@@ -2017,31 +1976,29 @@ of [login.sql](../../internal/meta/postgres/queries/login.sql) and `IdentityEndS
 `WithdrawEnded…` statements that follow them mark the ended ones; `EndSessionReplaced` and `EndSessionBySecret` name the successor of a
 re-authentication and of a sign-in in the same browser; only `SessionStandingChain`, the delete job's read, reads either column. The table stays `transient`; a restore ends and withdraws every session.
 
-## M3 tables
+## NuGet, role binding and project tables
 
-Migration [00017_nuget](../../internal/meta/postgres/migrations/00017_nuget.sql) creates every table of the NuGet format
-at once, as an expand file without a backfill, a `no-transaction` header or a `requires-app`; a release that does not
-know NuGet never reads the tables. The M3 binary's `RequiredSchema()` is 17. Every table is registered as data in
+Migration [00017_nuget](../../internal/meta/postgres/migrations/00017_nuget.sql) creates every table of the NuGet
+format. Every table is registered as data in
 [tables.go](../../internal/formatdata/nuget/tables.go) of the package that owns it. The statements the data port needs at minimum are in
 [nuget_local.sql](../../internal/meta/postgres/queries/nuget_local.sql); the values that cross the port are in
 [rows](../../internal/formats/nuget/rows/rows.go), a leaf by the rule of R-ARCH-002 (`internal/formats/<id>/rows` imports
 only `errs` and the standard library; `archtest.CheckLayers` enforces it).
 
-| Migration | Area (work package) | Tables | Requirements |
+| Migration | Area | Tables | Requirements |
 |---|---|---|---|
-| [00017_nuget](../../internal/meta/postgres/migrations/00017_nuget.sql) | NuGet (WP3.S) | `nuget_version` (with the `search_doc` GIN index and the latest-version index), `nuget_tombstone`, `nuget_symbol_package`, `nuget_symbol_file` (P1) | R-NUGET-005, R-NUGET-006, R-NUGET-020, R-NUGET-021, R-NUGET-033 |
-| [00018_role_binding_source](../../internal/meta/postgres/migrations/00018_role_binding_source.sql) | authorization | `authz_role_binding.source` (`api` by default, `configuration` for `authz.role_bindings`), an expand step; a binary of the previous release inserts `api` | R-AUTHZ-010, Q-AUTHZ-170 |
-| [00019_projects](../../internal/meta/postgres/migrations/00019_projects.sql) to [00025_projects_validate](../../internal/meta/postgres/migrations/00025_projects_validate.sql) | projects (phase 5a) | `project`, `project_admin`, `authz_project_policy_entry`; `project_id` on `repositories`, `service_account` and `authz_policy`; five guard triggers (seven steps, see below) | R-AUTHZ-026, R-HA-018, Q-AUTHZ-174 to Q-AUTHZ-176, Q-AUTHZ-203 |
+| [00017_nuget](../../internal/meta/postgres/migrations/00017_nuget.sql) | NuGet | `nuget_version` (with the `search_doc` GIN index and the latest-version index), `nuget_tombstone`, `nuget_symbol_package`, `nuget_symbol_file` | R-NUGET-005, R-NUGET-006, R-NUGET-020, R-NUGET-021, R-NUGET-033 |
+| [00018_role_binding_source](../../internal/meta/postgres/migrations/00018_role_binding_source.sql) | authorization | `authz_role_binding.source` (`api` by default, `configuration` for `authz.role_bindings`), an expand step | R-AUTHZ-010, Q-AUTHZ-170 |
+| [00019_projects](../../internal/meta/postgres/migrations/00019_projects.sql) to [00025_projects_validate](../../internal/meta/postgres/migrations/00025_projects_validate.sql) | projects | `project`, `project_member`, `authz_project_policy_entry`; `project_id` on `repositories`, `service_account` and `authz_policy`; the guard triggers ([below](#projects-tables-00019-to-00025)) | R-AUTHZ-026, R-HA-018, Q-AUTHZ-174 to Q-AUTHZ-176, Q-AUTHZ-203 |
 
-There is no trigram index and no `CREATE EXTENSION` (Q-NUGET-12). `search_doc` is built by `NuGetInsertVersion` with the
+`search_doc` is built by `NuGetInsertVersion` with the
 `simple` configuration (Q-NUGET-18). The checks and indexes beyond the specification's sketch are Q-NUGET-19. The
 journal of Q-NUGET-10 is a set of objects, not a table.
 
 ## sqlc
 
 `sqlc.yaml` (schema = migrations, output `q/`), `//go:generate go tool sqlc generate` in `doc.go`, run by
-`make generate`. Catalog relations are written `pg_catalog.<name>`. Dynamic list queries belong in `listq/`,
-which M1 creates with the first list endpoint.
+`make generate`. Catalog relations are written `pg_catalog.<name>`. Dynamic list queries belong in `listq/`.
 
 Overrides: `jsonb` generates `json.RawMessage` (parameters, columns and rows), not `[]byte`. Behind a transaction-mode pooler the main pool
 runs in pgx's exec mode, which sends no parameter types and encodes a `[]byte` as `bytea` text; a `$n::jsonb` cast then fails with
@@ -2066,23 +2023,23 @@ and a real PostgreSQL switchover (E0.13, e2e harness).
 
 ## CI tables (00026 to 00031)
 
-Expand steps of beta phase 5 ([ci-federation.md](ci-federation.md)): 00026 creates `ci_issuers`, `ci_issuer_keys` (transient in backups), `ci_mappings` (tier `system`, `project:<key>` with
+The tables of [ci-federation.md](ci-federation.md): 00026 creates `ci_issuers`, `ci_issuer_keys` (transient in backups), `ci_mappings` (tier `system`, `project:<key>` with
 `project_id`, or `delegation:<uuid>`; the principal of kind `ci_mapping`), `ci_subject_token_uses` (the replay set) and `ci_token_issuances` (no key on `token_id`, issuer
 `ON DELETE CASCADE`, Q-CI-20), seeds the epoch rows of `ci_mappings` and `ci_issuer_keys`, and adds `package_owner_ci_issuer_id_fkey` `NOT VALID`; 00027 builds its index
 `CONCURRENTLY`; 00028 validates it. 00029 to 00031 add the indexes of the issuance statements (Q-CI-53), each a single `CREATE INDEX CONCURRENTLY` in its own no-transaction step (R-HA-018): `ci_issuances_issued` (the list without a filter), `ci_issuances_issuer_issued` (the list of one issuer) and `ci_issuances_contributions` (a GIN on `grants -> 'contributions'` for a project's list). There is no index on `audit_event.token_id`: the table is partitioned, `CREATE INDEX CONCURRENTLY` is refused on a partitioned table, and the usage summary reads a window of the partitions' primary key. The plans are checked on a seeded table by [ci_issuance_plans_test.go](../../test/integration/postgres/ci_issuance_plans_test.go). These steps add indexes only, so nothing is registered in [tables_ci.go](../../internal/meta/postgres/tables_ci.go) and no export class changes.
 
 ## Vulnerability tables (00035, 00036, 00037, 00041, 00042)
 
-Expand steps of beta phase 6 ([vulnerabilities.md](vulnerabilities.md)): 00035 creates the eight tables of the specification's data models (`vuln_source_state`, `vuln_advisory` with
+The tables of [vulnerabilities.md](vulnerabilities.md): 00035 creates the eight tables of the specification's data models (`vuln_source_state`, `vuln_advisory` with
 the added column `cwe_ids`, `vuln_affected`, `vuln_pending_evaluation`, `vuln_kev`, `vuln_claimed_match`, `vuln_finding`, `vuln_finding_event`) and seeds the epoch row of the area
-`vuln_data`; 00036 builds `packages_name` on `packages (name)` `CONCURRENTLY` as a step of its own (Q-VULN-24); 00037 adds the indexes of `vuln_finding` that the foreign keys that are `ON DELETE SET NULL` and the retention task need (`version_id`, `package_id`, a partial `resolved_at`) in one transactional step (Q-VULN-64). 00041 sets `fastupdate = off` on the GIN index `vuln_advisory_aliases` and merges its pending list, so that the closure's lookups during an import do not read the list (Q-VULN-91). 00042 sets the statistics target of the column `ecosystem` of `vuln_advisory`, `vuln_affected`, `vuln_sync_touched` and `vuln_pending_evaluation` to 0: a sample taken while only NuGet was stored estimated `ecosystem = 'npm'` at one row and made the planner pick a scan of the whole ecosystem per row (Q-VULN-97; F-57). `vuln_finding` and `vuln_finding_event` are data in backups, the other six
-tables transient, and `vuln_finding.revision` is a revision column ([tables_vuln.go](../../internal/meta/postgres/tables_vuln.go)). The queries are in one file per work package
+`vuln_data`; 00036 builds `packages_name` on `packages (name)` `CONCURRENTLY` as a step of its own (Q-VULN-24); 00037 adds the indexes of `vuln_finding` that the foreign keys that are `ON DELETE SET NULL` and the retention task need (`version_id`, `package_id`, a partial `resolved_at`) in one transactional step (Q-VULN-64). 00041 sets `fastupdate = off` on the GIN index `vuln_advisory_aliases` and merges its pending list, so that the closure's lookups during an import do not read the list (Q-VULN-91). 00042 sets the statistics target of the column `ecosystem` of `vuln_advisory`, `vuln_affected`, `vuln_sync_touched` and `vuln_pending_evaluation` to 0: a sample taken while only NuGet was stored estimated `ecosystem = 'npm'` at one row and made the planner pick a scan of the whole ecosystem per row (Q-VULN-97). `vuln_finding` and `vuln_finding_event` are data in backups, the other six
+tables transient, and `vuln_finding.revision` is a revision column ([tables_vuln.go](../../internal/meta/postgres/tables_vuln.go)). The queries are in
 (`vuln_sync.sql`, `vuln_evaluate.sql`, `vuln_enforce.sql`, `vuln_audits.sql`, `vuln_api.sql`, `vuln_ops.sql`). Tested by
 [vuln_test.go](../../test/integration/postgres/vuln_test.go).
 
 ## The UI's shared asset store (00043)
 
-An expand step of F-58 ([web-ui.md](web-ui.md#the-shared-asset-store), R-HA-020, Q-HA-120 to Q-HA-123):
+An expand step ([web-ui.md](web-ui.md#the-shared-asset-store), R-HA-020, Q-HA-120 to Q-HA-123):
 [00043_ui_assets](../../internal/meta/postgres/migrations/00043_ui_assets.sql) creates `ui_assets`, one row per hashed file of a UI
 build that a replica published: the primary key `(locale, path)`, `blob_sha256` with the reference rule of R-STOR-003 (indexed, guard
 trigger, delete and update release triggers, the surrogate `id` for the update trigger), `size`, `published_by` (the publisher's
@@ -2098,7 +2055,7 @@ statements are in [ui_assets.sql](../../internal/meta/postgres/queries/ui_assets
 
 ## Migrations of the Bastion (Q-BAS-48)
 
-Beta phase 5b ([bastion.md](bastion.md)) adds three steps. A registration is a principal of the kind `bastion` plus a row of `bastion`,
+The tables of [bastion.md](bastion.md). A registration is a principal of the kind `bastion` plus a row of `bastion`,
 the way a service account is a principal plus a `service_account` row; `principal.revision` is its ETag.
 
 | Step | Class | Content |
@@ -2109,24 +2066,23 @@ the way a service account is a principal plus a `service_account` row; `principa
 
 The guards of `authz_role_binding` and `group_membership` name the kinds they admit and `bastion` is none of them (`AI001`). The
 feed needs no new index: it reads `audit_event` by `(occurred_at, id)`, the primary key, within a window of minutes (an index on the
-partitioned table cannot be built `CONCURRENTLY`). The queries are in three files of their own, so the work packages never edit a
-shared one: [bastion_registration.sql](../../internal/meta/postgres/queries/bastion_registration.sql),
-[bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql) (package 2 writes, 1 and 8 read) and
+partitioned table cannot be built `CONCURRENTLY`). The queries are in three files: [bastion_registration.sql](../../internal/meta/postgres/queries/bastion_registration.sql),
+[bastion_contact.sql](../../internal/meta/postgres/queries/bastion_contact.sql) and
 [bastion_feed.sql](../../internal/meta/postgres/queries/bastion_feed.sql). Registrations of the export classes are in
 [tables_bastion.go](../../internal/meta/postgres/tables_bastion.go). Tested by
 [bastion_test.go](../../test/integration/postgres/bastion_test.go).
 
 ## The Bastion's public catalogue (00146)
 
-[00146_bastion_catalogue](../../internal/meta/postgres/migrations/00146_bastion_catalogue.sql) is an expand step of W-35's builder
+[00146_bastion_catalogue](../../internal/meta/postgres/migrations/00146_bastion_catalogue.sql) is an expand step
 ([bastion.md](../spec/bastion.md) R-BAS-104 to R-BAS-108, [developer/bastion.md](bastion.md#the-public-catalogues-builder)):
 
 | Table | Content |
 |---|---|
-| `bastion_catalogue` | a registration's change list: one row per document path it ever held, with the unit it is rendered from, the SHA-256 and size of its document or none (deleted), and the change's number `seq`; keyed by `(bastion_id, path_sha256)`, the SHA-256 of the path, since [00355](../../internal/meta/postgres/migrations/00355_bastion_catalogue_key.sql) (a path has up to 4,096 bytes, an index row at most 2,704; Q-BAS-602); indexes on `(bastion_id, seq)`, `(bastion_id, unit)` and the SHA-256 |
+| `bastion_catalogue` | a registration's change list: one row per document path it ever held, with the unit it is rendered from, the SHA-256 and size of its document or none (deleted), and the change's number `seq`; keyed by `(bastion_id, path_sha256)`, the SHA-256 of the path ([00355](../../internal/meta/postgres/migrations/00355_bastion_catalogue_key.sql): a path has up to 4,096 bytes, an index row at most 2,704 (Q-BAS-602); indexes on `(bastion_id, seq)`, `(bastion_id, unit)` and the SHA-256 |
 | `bastion_catalogue_document` | a document's bytes, gzip-compressed alone, keyed by the SHA-256 of the raw bytes, once for every row of every registration that names them |
-| `bastion_catalogue_state` | per registration the range of the numbers (`floor`, `seq`), the salt of the fingerprints, the base URL, why the builder stopped (`stopped`: `bastion_base_url_unknown`, or `anonymous_requests_refused` since [00155](../../internal/meta/postgres/migrations/00155_bastion_catalogue_refused.sql)), the public set, the times of the last runs |
-| `bastion_catalogue_unit` | per registration and unit the fingerprint it was rendered at (the content's digest, then the malware checks', R-BAS-105) and the signature objects it names; since [00446](../../internal/meta/postgres/migrations/00446_bastion_catalogue_failures.sql) also the failure of its last render (`failure`: `reduced`, `kept` or `withheld`, with the times, the attempts, the read that failed and the unit it names; a part of the registration as a whole has a row `own/…` only while it fails), empty while it stands whole; a partial index on `(bastion_id, failed_at, unit)` |
+| `bastion_catalogue_state` | per registration the range of the numbers (`floor`, `seq`), the salt of the fingerprints, the base URL, why the builder stopped (`stopped`: `bastion_base_url_unknown`, or `anonymous_requests_refused`, [00155](../../internal/meta/postgres/migrations/00155_bastion_catalogue_refused.sql)), the public set, the times of the last runs |
+| `bastion_catalogue_unit` | per registration and unit the fingerprint it was rendered at (the content's digest, then the malware checks', R-BAS-105) and the signature objects it names; by [00446](../../internal/meta/postgres/migrations/00446_bastion_catalogue_failures.sql) also the failure of its last render (`failure`: `reduced`, `kept` or `withheld`, with the times, the attempts, the read that failed and the unit it names; a part of the registration as a whole has a row `own/…` only while it fails), empty while it stands whole; a partial index on `(bastion_id, failed_at, unit)` |
 
 All four reference `bastion (principal_id)` with `ON DELETE CASCADE`, except the documents, which the end of every run deletes when no
 row names them (`BastionCatalogueSweep`). All four are transient in backups ([tables_bastion.go](../../internal/meta/postgres/tables_bastion.go)):
@@ -2141,8 +2097,8 @@ a time of a check. Tested by the area `bastion` ([catalogue_test.go](../../test/
 
 ## Projects tables (00019 to 00025)
 
-Migrations 00019 to 00025 hold the project model (R-AUTHZ-026, Q-AUTHZ-206 to Q-AUTHZ-209, Q-REPO-212), edited in place before the
-first stable release; they keep the shape of expand steps that R-HA-018 asks of a step that touches tables that already exist
+Migrations 00019 to 00025 hold the project model (R-AUTHZ-026, Q-AUTHZ-206 to Q-AUTHZ-209, Q-REPO-212) in the
+shape of expand steps that R-HA-018 asks of a step that touches tables that already exist
 (Q-AUTHZ-203):
 
 | Step | Content |
@@ -2166,7 +2122,7 @@ The queries are in [project.sql](../../internal/meta/postgres/queries/project.sq
 | Table or column | Purpose | Notes | Class |
 |---|---|---|---|
 | `project` | A project: key (immutable, `AI003`), display name, description, `version` (ETag) | `version` moves with the PUT fields only (Q-AUTHZ-185) | data |
-| `project_member` | The members of a project: users and groups with the role `reader`, `developer`, `maintainer` or `owner` (Q-AUTHZ-207) | primary key `(project_id, principal_id)`; trigger `principal_kind_guard` (`AI001`) refuses other kinds; cascade on both sides; the partial index `project_member_owner` served the last-Owner count, which is gone (Q-AUTHZ-360); no query reads it now | data |
+| `project_member` | The members of a project: users and groups with the role `reader`, `developer`, `maintainer` or `owner` (Q-AUTHZ-207) | primary key `(project_id, principal_id)`; trigger `principal_kind_guard` (`AI001`) refuses other kinds; cascade on both sides; no query reads the partial index `project_member_owner` | data |
 | `repositories.project_id` | The project of a repository; the key is unique within it (`repositories_project_key`) | `NOT NULL`; foreign key without cascade: the project cannot be deleted while a repository belongs to it; changed by a move only | (column) |
 | `service_account.project_id` | The project of a project service account | no cascade; trigger `AI003`: the stored name is `<key>/<name>`, an instance-wide one has no `/`, the project never changes | (column) |
 | `authz_policy.project_id` | The project of a project policy | `ON DELETE CASCADE`; trigger `AI003` on the stored name `<key>/<name>`; `UNIQUE (id, project_id)` lets the entry table name the project | (column) |
@@ -2341,22 +2297,11 @@ does and on every local revision ([formats/conan.md](../spec/formats/conan.md) Q
 [conan_remote.sql](../../internal/meta/postgres/queries/conan_remote.sql) set and clear it; `ConanTakeRevision` clears it with a fetched
 file, or sets it where the stored lists leave the revision out. Expand phase only.
 
-## The source of an npm tombstone (00341)
-
-[00341_npm_tombstone_source](../../internal/meta/postgres/migrations/00341_npm_tombstone_source.sql) drops `npm_tombstones.journal_entry` and
-the source `journal`: a restore's replay sets a tombstone as the unpublish or the move it repeats did (Q-NPM-134).
-
-## Debian indexes after a replay (00342)
-
-[00342_deb_replay_index](../../internal/meta/postgres/migrations/00342_deb_replay_index.sql) drops `deb_tombstones` (Debian's files follow the
-platform's journal, Q-DEB-302); `upstream_repository_purge` is replaced without it. Its column `deb_suites.serve_from` is gone with
-[00343](#withheld-indexes-00343).
-
 ## Withheld indexes (00343)
 
 [00343_index_holds](../../internal/meta/postgres/migrations/00343_index_holds.sql) adds `index_holds` for every format whose index a job builds
 ([Q-ARCH-1534](../spec/architecture.md#q-arch-1534--one-table-of-withheld-indexes-serves-every-format-that-builds-an-index),
-[index-builds.md](index-builds.md#after-a-restore-the-withheld-index)) and drops `deb_suites.serve_from`. Export class `data`: a backup of a
+[index-builds.md](index-builds.md#after-a-restore-the-withheld-index)). Export class `data`: a backup of a
 repository whose index is withheld brings the hold back. A row goes with its repository. A purge leaves it alone, because no remote has one.
 
 | Column | Meaning |
@@ -2366,24 +2311,12 @@ repository whose index is withheld brings the hold back. A row goes with its rep
 | `reason` | Why the unit's last build failed, `''` while none has |
 
 A restore's replay writes it (`Raiser.Left`), and its fix-up for the builds that were outstanding (`HoldPending`, Q-ARCH-1535).
-`live_item` reads it for the serve-facts kind `index_unit`, in place of `deb_suite`.
-
-## No mark of a withheld image (00344)
-
-[00344_oci_replay_trash](../../internal/meta/postgres/migrations/00344_oci_replay_trash.sql) drops `oci_tombstones` and its row of
-`cluster_epoch`: a restore's replay moves the files of a local OCI repository through the trash can (Q-OCI-358). The serve-facts kind
-`oci_local_blob` and the statement of a blob's holders go with it, and `upstream_repository_purge` is replaced without the dropped table.
-
-## No mark of a withheld model (00345)
-
-[00345_ollama_replay_trash](../../internal/meta/postgres/migrations/00345_ollama_replay_trash.sql) drops `ollama_tombstones` and its row of
-`cluster_epoch`, as 00344 did for OCI: a restore's replay moves the files of a local Ollama repository through the trash can (Q-OLL-77).
-`upstream_repository_purge` is replaced without the dropped table; `live_item` never read it and stays.
+`live_item` reads it for the serve-facts kind `index_unit`.
 
 ## Symbol packages by their item (00347)
 
 [00347_nuget_symbol_items](../../internal/meta/postgres/migrations/00347_nuget_symbol_items.sql) keys `nuget_symbol_package` by its `.snupkg`
-item instead of its version, and `nuget_symbol_file` by the symbol package it came from (`package_item_id`, in place of `version_id`), so
+item and `nuget_symbol_file` by the symbol package it came from (`package_item_id`), so
 one symbol package in the trash can and one pushed after it stand side by side
 ([Q-NUGET-262](../spec/formats/nuget.md#q-nuget-262--a-symbol-package-owns-its-rows-so-one-in-the-trash-can-blocks-no-push)).
 
@@ -2461,14 +2394,14 @@ columns.
 
 ## Keys over a text are SHA-256 (00357)
 
-[00357_text_keys_sha256](../../internal/meta/postgres/migrations/00357_text_keys_sha256.sql) takes MD5 out of the two places where a hash
+[00357_text_keys_sha256](../../internal/meta/postgres/migrations/00357_text_keys_sha256.sql) uses SHA-256 where a hash
 decides whether two texts are the same ([Q-STOR-1381](../spec/storage.md#q-stor-1381--a-hash-that-decides-whether-two-texts-are-the-same-is-sha-256)):
 
 - `item_properties_unique` is on `(item_id, key, text_sha256(value))`. `text_sha256(text)` is a wrapper marked `IMMUTABLE`, because
   PostgreSQL refuses `convert_to` in an index; use it for an index over a text that may exceed the entry limit.
 - `audit_row_key` and `audit_event_row_idx` are those of 00243 with the first 16 bytes of the SHA-256. The function calls no function of the
   schema (see [00144](#the-rows-of-changes-in-the-audit-log-00144)). A later migration that defines it again starts from this body; a test of
-  the schema refuses an MD5 in either. PostgreSQL no longer inlines it: 7 to 9 µs a call in place of 2 (measured over 200,000 calls).
+  the schema refuses an MD5 in either. PostgreSQL does not inline it: 7 to 9 µs a call (measured over 200,000 calls).
 
 Expand phase only.
 
@@ -2576,7 +2509,7 @@ Both functions are plain SQL that the planner writes into the statement; neither
 ## Two more forms of a model file (00378)
 
 [00378_malware_model_formats](../../internal/meta/postgres/migrations/00378_malware_model_formats.sql) lets `malware_scan.model_format` hold
-`numpy` and `keras` too, the forms the model check reads since then
+`numpy` and `keras` too
 ([malware-scanning.md](../spec/malware-scanning.md) R-MAL-044). Expand phase only, nothing is filled.
 
 ## What a built index follows (00387)
@@ -2775,13 +2708,6 @@ verdict too, read by `MalwareNamedPickle` and by whatever reads a verdict for on
 | `signature_fetches.target` | At most 2,120 bytes: a path of a repository, `@sha256:` and 64 hex digits (`fetch.MaxTargetBytes`, [Q-GENERIC-42390](../spec/formats/generic.md#q-generic-42390--a-gate-asks-for-the-signatures-of-a-file-at-any-path)). The primary key and the keys of `job` hold a target of that length (`TestR_SIG_026_ATargetOfTheLongestPathIsQueued`) |
 | `signature_anchors.suspended_at` | When the journal's replay suspended the anchor, NULL for every other and once somebody decided about it ([Q-SIG-66850](../spec/signatures.md#q-sig-66850--an-anchor-a-restore-suspended-is-marked-until-somebody-decides-about-it)). `data`: a later backup keeps it |
 
-## The times of a package's advisories, gone (00420, 00436)
-
-[00436_vuln_name_left_gone](../../internal/meta/postgres/migrations/00436_vuln_name_left_gone.sql) drops what
-[00420_vuln_name_left](../../internal/meta/postgres/migrations/00420_vuln_name_left.sql) created, the table `vuln_name_left` and the column
-`vuln_source_state.read_anew_at`: the time of a pub package's advisories is the current hour, and nothing is stored for it
-([Q-PUB-43620](../spec/formats/pub.md#q-pub-43620--the-time-of-the-advisories-is-the-start-of-the-current-hour)).
-
 ## The argument specs of the roles of a remote's collection (00422)
 
 [00422_ansible_role_specs](../../internal/meta/postgres/migrations/00422_ansible_role_specs.sql) creates `ansible_role_specs`: one row per
@@ -2860,8 +2786,8 @@ npm name of nothing but `-`, `_` and `.`). Expand phase only. Test: integration 
 `signature_trust.time_anchor_ids`, the timestamping anchors that proved the time a row was judged at
 ([Q-SIG-139340](../spec/signatures.md#q-sig-139340--a-trust-row-names-the-authorities-that-proved-its-time-and-waits-while-none-of-them-stands)),
 with a GIN index over the rows that name one (`signature_trust_time_anchors`: the count of an authority's signatures and the impact of its
-change). The column has no default, and the step removes every trust row: the trust job computes them
-again from the stored fields, and until then a gate waits
+change). The column has no default: the trust job computes a row
+from the stored fields, and until then a gate waits
 ([Q-SIG-139341](../spec/signatures.md#q-sig-139341--a-trust-row-says-what-its-time-rests-on-or-is-not-written)). A test that writes a trust row
 names the column. The table stays transient for backups.
 

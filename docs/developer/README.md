@@ -339,7 +339,7 @@ implemented; `internal/api/rawfiles/` and `internal/files/` carry the raw transf
 chain stores is in [internal/httpserver/caller/principal.go](../../internal/httpserver/caller/principal.go).
 
 M2 starts with its schema: the tables of the remote engine, the virtual engine, claims, ownership and npm exist
-([database.md](database.md#m2-tables)), with their configuration keys ([configuration.md](configuration.md#m2-keys)), change
+([database.md](database.md#remote-virtual-ownership-and-npm-tables)), with their configuration keys ([configuration.md](configuration.md#m2-keys)), change
 areas and layer rows in `internal/archtest`. Built, from [R-ARCH-003](../spec/architecture.md): the npm format (`internal/formats/npm`), its store
 (`internal/formatdata/npm`), the remote fetch engine (`internal/proxy/`) and the virtual engine (`internal/virtual/`).
 The NuGet format (`internal/formats/nuget`) followed in phase 4 ([nuget.md](nuget.md)). The OCI format (`internal/formats/oci`, data port `internal/formatdata/oci`, registry root `internal/api/registry`, registry tokens `internal/auth/registrytoken`, upload sessions `internal/uploads`) followed in phase T-16 ([oci.md](oci.md)).

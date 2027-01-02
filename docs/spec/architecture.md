@@ -10402,7 +10402,7 @@ Context: milestone M2 adds the remote cache, the virtual repositories with claim
 
 **Rationale:** The packages that follow depend on the schema, not on each other's code, and the migration test (`TestTableRegistry`, `TestRevisionColumns`, `TestBlobReferenceRules`, `TestM2Migrations`) can cover the constraints before an implementation exists. The development agent would revisit this when a package needs more than one follow-up step: then it merges those into one `00017`.
 
-**Applied in the spec:** none; [../developer/database.md](../developer/database.md#m2-tables) lists the tables.
+**Applied in the spec:** none; [../developer/database.md](../developer/database.md#remote-virtual-ownership-and-npm-tables) lists the tables.
 
 ### Q-ARCH-191 · Columns and tables the M2 schema leaves out or leaves without a constraint
 
