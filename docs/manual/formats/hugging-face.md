@@ -8,7 +8,7 @@ Cache models and datasets of the Hugging Face Hub for hf, datasets and llama.cpp
 | Local | the models and datasets your clients commit, with their branches and tags | the same variables |
 | Virtual | its members' models and datasets at one address: each from the one member that has it, an upload into its deployment target | the same variables |
 
-A model or a dataset is a package, each commit of it a version; a dataset's name starts with `datasets/`. A file of a local repository exists only in a commit: Quader refuses a file uploaded on its own and a copy into a local repository.
+A model or a dataset is a package, each commit of it a version; a dataset's name starts with `datasets/`. A local repository takes commits only: a single file's upload and a copy into it are refused.
 
 ## Create a repository
 
@@ -20,7 +20,6 @@ A model or a dataset is a package, each commit of it a version; a dataset's name
 |---|---|---|
 | **Hub access token (optional)** | the upstream | a token of a Hub account, for gated and private models |
 | **Largest file in bytes** | **Upstream details** | `161061273600` # default (150 GiB); a larger file is refused before it is fetched |
-| The cache periods | **Upstream details** | how long a branch's commit and an answer "not found" are kept before the Hub is asked again |
 | **Start the download when a version is asked for** | **Upstream details** | on # default: a client that reads a model's information or a file's headers starts the download of the files and the model card in the background |
 | **Files to download ahead** | **Advanced settings**, **Hugging Face settings** | `*.json`, `*.safetensors`, `*.txt`, `*.model`, `*.jinja` # default |
 
@@ -83,7 +82,7 @@ The browser hashes each file before it is sent. A file by LFS above the reposito
 
 ## Datasets
 
-`hf` names a dataset with `--repo-type dataset`; the Python library `datasets` reads `HF_ENDPOINT` and `HF_TOKEN` as well.
+`hf` names a dataset with `--repo-type dataset`; the Python library `datasets` reads `HF_ENDPOINT` and `HF_TOKEN` as well. **Set up client** shows both.
 
 ```sh
 hf download --repo-type dataset stanfordnlp/imdb
@@ -106,15 +105,14 @@ A remote answers an old name (`gpt2`) with a redirect to the current one (`opena
 before stays listed under the old name, its **Details** naming the current one, a link once stored; its files are fetched again.
 
 A rule applies to the name a request carries: where only allowed packages are delivered, allow both names. Start background downloads by
-the current name: one by the old name fails and says so.
+the current name.
 
 ## Through a virtual repository
 
 A virtual repository answers each model or dataset from one member: by a claim or pin rule, else a local member that holds it, then a
 remote member that keeps it, then one whose upstream has it. Two members' commits are never mixed.
 
-The upload commands above write into its deployment target, and every address the client gets back is the virtual repository's. Without a
-target an upload answers `405 no_deploy_target`.
+The upload commands above write into its deployment target; without one an upload answers `405 no_deploy_target`.
 
 Creating a model a remote member already serves hides the upstream's model for every client. **That needs manage**: with deploy alone
 `hf repos create` is refused with `shadows_remote_package`; with manage the audit log records the shadowed remote.
@@ -130,7 +128,7 @@ A model's page lists its commits newest first by their date (**Committed**), nam
 | Upload files, and the date | a commit of a local repository no branch or tag names any more: its summary and its date |
 | Commit from and the date, or "today 10:15" | a client fetched it by its hash; the date is the Hub's |
 
-A commit's **Details** shows its hash with a copy button, its **Files** the first 1,000 files with their size and whether Quader stores them; the fingerprint button opens a file's digest. A stored file's path is its download.
+A commit's **Details** shows its hash with a copy button, its **Files** the first 1,000 files with their size and whether Quader stores them; the fingerprint button opens a file's digest. A stored file's path is its download; a client that asks a remote for a file not stored makes Quader fetch it.
 
 Both pages show only what is stored and refresh themselves.
 
@@ -144,7 +142,7 @@ A model's card is the `README.md` of a commit, fetched with the files a client a
 | A commit's page | the tab **Model card**, and on the facts line the card's licence, **Base model** and **Task** |
 | The tab **Upstream** of the repository, for a model Quader does not hold | the card the Hub serves for the model's default branch, read when you open it and not kept |
 
-The YAML header is not shown. A picture from another site is a link; one stored in the model is left out.
+A commit without a card shows none. The YAML header is not shown, a picture from another site is a link, and one stored in the model is left out.
 
 The card's text is the repository's wiki: only a reader of the wiki sees it ([Visibility](../administer/repositories.md#visibility)). The
 facts line shows to every reader, and `README.md` downloads with the model's files.
@@ -159,8 +157,6 @@ facts line shows to every reader, and `README.md` downloads with the model's fil
 - A file uploaded by Xet counts up to twice its size toward its uploader's staged bytes (the server setting
   `storage.uploads.max_staged_bytes`, 256 GiB by default) until its commit: upload a larger file with `HF_HUB_DISABLE_XET=1`.
 - One LFS request covers about 1.5 TiB by default: commit fewer files or raise `storage.uploads.part_size`.
-- One commit deletes at most 1,000 folders of a model with 100,000 files.
-- A model's organisation and name have up to 96 characters each.
 - A local model or dataset holds at most 10,000 branches and tags, also after a restore; a tag's message at most 4 KiB.
 - Spaces are not served.
 - Desktop apps without an endpoint variable (LM Studio, Jan, GPT4All) can only load a file downloaded through the repository.
