@@ -237,9 +237,7 @@ trust a key, so it is rare.
 `CheckFormatKeys` reads the static types of the format packages. A `crypto.Signer` behind apk's allowed `Store.Signers` is no key type
 because the port wraps it, which a unit test of the port holds, not the check; a private key passed as bytes under another field name, or
 as a string, passes it; and code of the process that uses `unsafe` reads any memory, the opened keys of a running build included.
-Live: no format does any of these today; run on the tree before the change that brought it, the check named Hex's `Store.Signer` and
-Ollama's `rows.SignTokenRequest`; Debian's `SigningKey.Secret` and Terraform's `rows.NewKey`, which carried an imported secret as
-`Armored`, were found by reading the formats, and the field rule came after (it would still not name `Armored`). Real
+Live: no format does any of these today. Real
 for a later change that hands a key to a format through a path the check does not name.
 
 ### H-4680 · A format's code can have bytes of its choosing signed

@@ -130,7 +130,7 @@ in its transaction, with the icon's digest and no image bytes ([audit](audit.md)
 
 - **An upload** holds the body (1 MiB at most) and what step 6 estimates (40 MiB at most); at most two decode at once on a replica. The
   slowest picture the checks accept costs about 0.24 s of CPU for the whole of `Process`, both PNGs included
-  ([the figures](../developer/test-cost.md#174-what-the-pictures-of-projects-and-repositories-add-icon-1-2026-12-23)). A decode is cut off
+  ([the figures](../developer/test-cost.md#the-slowest-accepted-pictures)). A decode is cut off
   after 5 s, so it needs 0.05 CPU on average to finish; two at once, which an attacker can arrange, need 0.1 CPU of the pod.
   A pod with less, by `api.resources.limits.cpu` (empty by default) or on a saturated node, answers large pictures with `503 server_busy`:
   the remedy is the limit, not a longer deadline, which bounds what a hostile upload costs.

@@ -724,7 +724,7 @@ into the statements of R-API-029 (`CompileRows`; `readable_packages` and `row_re
   | NuGet search, no query | 2,822 ms | 1,564 ms |
   | NuGet search `q=team` | 3,280 ms | 1,687 ms |
 
-  Before the change the narrowed reader was decided in Go, one `MayRead` per version. The cost is bounded by the repository's size as a
+  The cost is bounded by the repository's size as a
   whole reader's is, so this part tells a narrowed caller no more than a reader of the whole repository learns from its own time.
 
 A caller with an unrestricted read of a repository (`ReadAll`) pays nothing for the versions of other repositories.
