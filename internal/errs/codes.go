@@ -277,8 +277,7 @@ const (
 // the exchange itself (R-CI-008) are not codes of this registry: the exchange answers the OAuth error
 // response, whose `reason` lives in internal/ci/reason.
 const (
-	// CodeCINotImplemented answers an operation of the CI federation whose work package is not built
-	// yet; it leaves with the last stub.
+	// CodeCINotImplemented answers an operation of the CI federation in a process that was wired without a service it needs.
 	CodeCINotImplemented = "ci_not_implemented"
 	// CodePinRequired: a mapping of a public issuer has no equals or in leaf on a pin claim.
 	CodePinRequired = "pin_required"
@@ -1689,7 +1688,7 @@ var registry = []CodeInfo{
 	// <<< M5a projects
 	//
 	// >>> M4 ci
-	{CodeCINotImplemented, NotImplemented, "CI operation not implemented", "The operation is part of the CI federation and is not built in this release yet."},
+	{CodeCINotImplemented, NotImplemented, "CI operation not implemented", "The process that answers runs without a part of the CI federation that the operation needs. Nothing was changed."},
 	{CodePinRequired, Invalid, "Pin required", "A mapping of a public CI issuer needs an equals or in leaf without ignoreCase on an immutable ID claim (project_id, namespace_id) at the top level of its all."},
 	{CodePinClaimNotImmutable, Invalid, "Pin claim not immutable", "pin_claims may name only the immutable ID claims of the issuer kind; a path or name claim changes on rename and transfer."},
 	{CodeBrowseProviderInvalid, Invalid, "Pipeline picker of another CI system", "browse_provider names a connection of ci.providers of the issuer's own CI system: a GitLab issuer a gitlab connection, a GitHub issuer a github one, a Bitbucket issuer a bitbucket one, a Forgejo recipe a forgejo one; a CI system without a picker names none."},

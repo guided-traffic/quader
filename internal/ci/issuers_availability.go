@@ -57,7 +57,7 @@ func (s *Service) suspendProjects(ctx context.Context, tx meta.Tx, qs *q.Queries
 			continue
 		}
 		if s.o.Revoker == nil {
-			return NotImplemented("W5")
+			return NotImplemented()
 		}
 		if _, err := s.o.Revoker.RevokeMappingTx(ctx, tx, caller, m, CauseAvailability); err != nil {
 			return err

@@ -638,7 +638,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 |---|---|
 | `ansible_not_implemented` | **Ansible Galaxy operation not implemented.** The operation is part of the Galaxy API and is not served by this build of Quader yet. |
 | `bastion_not_implemented` | **Bastion operation not implemented.** The operation is part of the Bastion work and is not built in this release yet. |
-| `ci_not_implemented` | **CI operation not implemented.** The operation is part of the CI federation and is not built in this release yet. |
+| `ci_not_implemented` | **CI operation not implemented.** The process that answers runs without a part of the CI federation that the operation needs. Nothing was changed. |
 | `deb_not_implemented` | **Debian operation not implemented.** The operation is part of the Debian repository protocol and is not served by this build of Quader yet. |
 | `not_implemented` | **Not implemented.** The operation is defined but not implemented by this build of Quader yet. |
 | `npm_audit_unavailable` | **npm audit not available.** The audit endpoint is not available for this repository: no remote of it forwards, it may not contact its upstream, or the endpoint does not allow it; npm 6's audit endpoints always answer it. |

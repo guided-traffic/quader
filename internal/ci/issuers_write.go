@@ -87,7 +87,7 @@ func (s *Service) revokeTokens(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 		return nil
 	}
 	if s.o.Revoker == nil {
-		return NotImplemented("W5")
+		return NotImplemented()
 	}
 	_, err = s.o.Revoker.RevokeIssuerTx(ctx, tx, caller, is.ID, is.Name, CauseIssuer)
 	return err
@@ -404,7 +404,7 @@ func (s *Service) Delete(ctx context.Context, caller Actor, name string, cascade
 		}
 		if mappings > 0 {
 			if s.o.Mappings == nil {
-				return NotImplemented("W3")
+				return NotImplemented()
 			}
 			if mappings, err = s.o.Mappings.DeleteForIssuerTx(ctx, tx, caller, before.ID, before.Name); err != nil {
 				return err

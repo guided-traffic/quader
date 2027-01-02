@@ -512,7 +512,7 @@ func (s *MappingService) revokeTokens(ctx context.Context, tx meta.Tx, qs *q.Que
 		return nil
 	}
 	if s.o.Revoker == nil {
-		return NotImplemented("W5")
+		return NotImplemented()
 	}
 	_, err = s.o.Revoker.RevokeMappingTx(ctx, tx, caller, m, CauseMapping)
 	return err
