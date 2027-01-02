@@ -49,7 +49,8 @@ func mainHosts(base string, urls ...string) []string {
 // the Bastion's own conditional request, while the last handshake said handover: true, the replica is not cooling down and
 // the cache key is not marked, for bytes that failed their digest or for want of room in the spool; never on a probe (which does
 // not come here), a core route of the registry root, the conditional request of a caller that follows a running fill, a
-// continuation or a forward that replaces a failed handover.
+// continuation or a forward that replaces a failed handover, nor for a caller whose uncached bytes of the hour or bytes of the day have
+// no room, whose download is refused before a byte of it is read (admitRead).
 // The size is the smaller of max_object_bytes and what the spool of fills can take now, so the main installation hands over
 // only what the Bastion keeps (Q-BAS-233).
 func (e *engine) offerFor(q *rq, kind mainclient.Kind, bl *baseline) iface.HandoverOffer {
@@ -59,6 +60,8 @@ func (e *engine) offerFor(q *rq, kind mainclient.Kind, bl *baseline) iface.Hando
 		bl != nil && bl.run != nil:
 		return iface.HandoverOffer{}
 	case !e.d.Link.State().Handover, e.coolingDown(), e.marked(q.cacheKey), e.foundNoRoom(q.cacheKey):
+		return iface.HandoverOffer{}
+	case q.charge != nil && !q.charge.HasRoom(q.ctx()): // last: it reads the windows the replicas share
 		return iface.HandoverOffer{}
 	}
 	return iface.HandoverOffer{MaxSize: min(int64(e.cfg.Cache.MaxObjectBytes), e.d.Cache.SpoolRoom())}

@@ -468,6 +468,22 @@ func (c *Charge) Bytes(ctx context.Context, cached bool) *Refusal {
 	return nil
 }
 
+// HasRoom reports whether [Charge.Bytes] would admit a download the caller leads, and only reads the two windows: it refuses, counts and
+// admits nothing. In Audit, which refuses nothing, there is always room.
+func (c *Charge) HasRoom(ctx context.Context) bool {
+	if !c.enforce || c.admitted {
+		return true
+	}
+	below := func(what string, w time.Duration, limit int64) bool {
+		if limit <= 0 {
+			return true
+		}
+		est, _, _, _ := c.estimate(ctx, what, w, 0)
+		return est < float64(limit)
+	}
+	return below("unc", hour, value(c.fig.UncachedBytesPerHour)) && below("day", day, value(c.fig.BytesPerDay))
+}
+
 // Transfer is the check before a download is written to the caller: the byte figures ([Charge.Bytes]), then a lease of the subject's parallel transfers, which waits at most
 // [LeaseWait] while the waiting leases of the replica hold at most a quarter of its request slots (Q-BAS-329). An admitted
 // transfer is paced to the subject's bytes per second of its kind, never below [FloorBytesPerSecond] (Q-BAS-330), and the paced

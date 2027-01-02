@@ -5228,19 +5228,26 @@ Priority: **P1** · Covers: quader-only
 - The Bastion adds `Quader-Bastion-Handover: accept; max-size=<n>` to every `GET` it forwards (R-BAS-021) and to its own conditional `GET`
   (R-BAS-022: a `200` to it may be a handover), while all of these hold: the last handshake said `handover: true` (R-BAS-071); the replica
   is not cooling down (R-BAS-075); and the request is no probe (R-BAS-014), no conditional request of a caller that follows a running fill
-  (R-BAS-054), no continuation and no forward that replaces a failed handover (R-BAS-075).
+  (R-BAS-054), no continuation and no forward that replaces a failed handover (R-BAS-075). Nor for a caller whose uncached bytes of the hour
+  or bytes of the day have no room at the Bastion: its answer comes through the main installation and is refused before a byte of it is read
+  ([Q-BAS-182330](#q-bas-182330--the-caller-that-leads-a-fill-pays-every-byte-it-reads-and-none-starts-for-a-caller-whose-byte-figure-is-used-up)),
+  so nothing is handed over for it. In Audit, which refuses nothing, it is offered.
 - `n` is the smaller of `bastion.cache.max_object_bytes` and the bytes the spool can take at that moment (`spool_max_bytes` less the fills
   in progress; none for a file that was refused for want of room within the last minute, R-BAS-030), so that the main installation hands over only what the Bastion would keep
   ([Q-BAS-233](#q-bas-233--only-artifacts-the-bastion-keeps-are-handed-over)). A larger artifact is streamed by the main installation and
   passed through as today (R-BAS-021); the manual's sizing says to raise both values for images with large layers (R-BAS-078).
-- The offer says nothing about the caller. The main installation ignores it on every answer it does not apply to ([storage.md](storage.md)
+- The offer names nothing of the caller. The main installation ignores it on every answer it does not apply to ([storage.md](storage.md)
   R-STOR-095), so the Bastion needs no knowledge of a route's kind to send it.
 
 Acceptance criteria:
 
 - Unit (`internal/bastion/engine`): a cold `GET` sends the offer with `max-size` the smaller of the two values; a `HEAD`, a probe, the
   conditional request of a follower, a continuation, a forward that replaces a failed handover, a request while the handshake says
-  `handover: false` and one while the replica cools down send none (`TestR_BAS_072_TheBastionOffersToTakeAHandover`).
+  `handover: false` and one while the replica cools down send none (`TestR_BAS_072_TheBastionOffersToTakeAHandover`); a caller whose uncached
+  bytes of the hour or bytes of the day are used up is refused `429` without an offer, and in Audit is offered
+  (`TestR_BAS_072_NoHandoverIsOfferedForACallerWhoseBytesAreUsedUp`).
+- Integration (`test/integration/bastion`): against a real main installation such a caller's `GET` sends no offer, the main installation
+  hands over nothing for it, and the caller gets `429 upstream_limit_reached` (a case of `TestR_BAS_070_ALargeFileIsReadFromTheObjectStore`).
 
 *As built on 2026-11-23, the Bastion's side (package 3 of [the build plan](../developer/bastion-handover.md)):* `offerFor` in
 [engine/handover.go](../../internal/bastion/engine/handover.go) decides the offer of every forward the read flow sends (`send` in
@@ -5249,6 +5256,7 @@ Acceptance criteria:
 ([Q-BAS-69370](#q-bas-69370--a-file-takes-its-whole-size-from-the-temporary-storage-before-its-first-byte)). `mainclient.Forward.Offer` carries it, set after the copy of the caller's headers, which
 drops a caller's own `Quader-Bastion-Handover`. No offer also on a core route of the registry root and on a key marked after a digest that failed
 (R-BAS-075; [Q-BAS-292](#q-bas-292--the-forward-that-replaces-a-handover-counts-no-second-miss-and-a-core-route-carries-no-offer)). The
+caller's byte figures are read by `Charge.HasRoom` of [budget.go](../../internal/bastion/budget/budget.go), which refuses and counts nothing. The
 handshake's member reaches the engine as `link.State.Handover` and `quader_bastion_handover_enabled`. The test covers the continuation and the
 replacing forward in `TestR_BAS_075_ADirectReadThatFails`.
 

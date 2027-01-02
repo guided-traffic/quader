@@ -168,8 +168,9 @@ type handedFile struct {
 // file's 200 without its bytes and the class handover, reads the file from the store and serves it. What only the join shows:
 // the caller gets the file's bytes and the headers the main installation serves; the main installation answered the class
 // handover with no body (the front's record, its request log's delivery handover, its metric); the Bastion counts a read and
-// names it in its request log; the download is counted once at the main installation and the Bastion reports the hit that
-// follows, which asks the main installation nothing; a direct read cut after its first segment is continued with the Bastion's
+// names it in its request log; a caller whose uncached bytes are used up is offered none and refused (R-BAS-072); the download is
+// counted once at the main installation and the Bastion reports the hit that follows, which asks the main installation nothing; a
+// direct read cut after its first segment is continued with the Bastion's
 // own Range and If-Range against the real serve point, which answers 206 and counts no second download; a link the store
 // refuses falls back to the bytes through the main installation, which counts the download again (H-1342); and with the switch
 // off the handshake tells the Bastion, which then offers nothing and receives the bytes. Files of 64 KiB, one of 160 KiB where a
@@ -207,6 +208,7 @@ func TestR_BAS_070_ALargeFileIsReadFromTheObjectStore(t *testing.T) {
 	continued, refused := file("continued.bin", random(160<<10)), file("refused.bin", random(64<<10))
 	// A format's artifact, whose answers name its package (R-BAS-082): a tarball of npm-local, where acme-part reads the packages @acme/* only (a partial shape).
 	w.publishNPM("@acme/handed", "1.0.0")
+	w.publishNPM("@acme/streamed", "1.0.0")
 	w.st.Exec(`INSERT INTO malware_scan (sha256, state, holder_repo_id, size, due, scanned_at)
 		SELECT DISTINCT ON (i.blob_sha256) i.blob_sha256, 'clean', i.repo_id, i.size, false, now() FROM items i JOIN repositories r ON r.id = i.repo_id
 		 WHERE r.key = 'npm-local' AND i.blob_sha256 IS NOT NULL
@@ -246,7 +248,13 @@ func TestR_BAS_070_ALargeFileIsReadFromTheObjectStore(t *testing.T) {
 	if err := os.WriteFile(bundle, append(append(front, '\n'), stack...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b := w.newBastion(t, bastionOptions{CAFile: bundle}).wait()
+	b := w.newBastion(t, bastionOptions{CAFile: bundle, Configure: func(c *iface.Configuration) {
+		// The service accounts' first download uses up their uncached bytes of the hour; the administrator's token has a rule of its own.
+		one, p := int64(1), c.Limits.Place
+		f := p.Rules[p.KindRules.TechnicalToken]
+		f.UncachedBytesPerHour = &one
+		p.Rules[p.KindRules.TechnicalToken] = f
+	}}).wait()
 	r := b.reps[0]
 	testWait(t, "the Bastion told the handover is on", func() bool {
 		return metricValue(t, r.metrics(t), "quader_bastion_handover_enabled") == 1
@@ -360,6 +368,26 @@ func TestR_BAS_070_ALargeFileIsReadFromTheObjectStore(t *testing.T) {
 			})
 			return kept
 		})
+	})
+
+	t.Run("R-BAS-072 a caller whose uncached bytes are used up is offered no handover and refused", func(t *testing.T) {
+		streamed := tarballPath(npmLocal, "@acme/streamed", "1.0.0")
+		issued := mainHandovers()
+		got := r.do(t, "GET", streamed, callOpts{token: w.part.token, addr: addr}) // its first download was the tarball above
+		if got.Status != http.StatusTooManyRequests || got.Code() != "upstream_limit_reached" {
+			t.Fatalf("%d %s\n%s", got.Status, got.Body, testenv.Tail(r.logs.String(), 20))
+		}
+		if a := answersOf(streamed); len(a) != 1 || a[0].class != string(iface.ClassArtifact) || a[0].handover != "" {
+			t.Fatalf("the main installation's answers: %+v", a)
+		}
+		for _, rc := range w.front.Finished(t, streamed) {
+			if offer := rc.Header.Get(iface.HeaderHandover); offer != "" {
+				t.Fatalf("the forward offered %q", offer)
+			}
+		}
+		if mainHandovers() != issued || bastionMetric(`quader_bastion_handovers_total{outcome="abandoned"}`) > 0 {
+			t.Fatalf("%v handovers issued, want none, and none abandoned", mainHandovers()-issued)
+		}
 	})
 
 	t.Run("a read cut after its first segment is continued with Range and If-Range at the serve point", func(t *testing.T) {

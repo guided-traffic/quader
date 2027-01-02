@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -546,27 +547,75 @@ func TestR_BAS_096_BytesPaidAheadStayWithinTheirBound(t *testing.T) {
 }
 
 // TestR_BAS_096_ADirectReadIsPaidByItsLeader: the bytes a handover's direct read brings from the object store are the leader's uncached
-// bytes, those of its continuation from the main installation included; a caller past its figure starts no read, the handed key is
-// destroyed, and the handover counts abandoned.
+// bytes, those of its continuation from the main installation included; a caller whose figure is used up between the offer and its
+// answer, here by another download of the same caller, starts no read, the handed key is destroyed, and the handover counts abandoned.
 func TestR_BAS_096_ADirectReadIsPaidByItsLeader(t *testing.T) {
 	o, use := budgetOptions(t)
 	x := newHandoverRig(t, o)
 	setFigures(t, x.siteHarness, iface.Figures{UncachedBytesPerHour: limitOf(coldSize)}, iface.ModeEnforce)
 	x.hand(t, coldFile, payload(coldSize), true)
 	x.hand(t, otherFile, payload(128<<10), true)
-	if w := x.get(coldFile); w.Code != http.StatusOK || w.Body.Len() != coldSize {
-		t.Fatalf("the handed file: %d with %d bytes", w.Code, w.Body.Len())
+	via := x.main.doFn
+	x.main.doFn = func(f mainclient.Forward) (*mainclient.Response, error) {
+		if f.Request.URL.Path == otherFile {
+			if w := x.get(coldFile); w.Code != http.StatusOK || w.Body.Len() != coldSize {
+				t.Errorf("the handed file: %d with %d bytes", w.Code, w.Body.Len())
+			}
+		}
+		return via(f)
 	}
-	x.e.wg.Wait()
-	if row := usageOf(use, anonymousCaller); x.handovers(metrics.HandoverRead) != 1 || row.UncachedBytes != coldSize {
-		t.Fatalf("%v direct reads, usage %+v, want one and the file's %d uncached bytes", x.handovers(metrics.HandoverRead), row, coldSize)
-	}
-	filled, asked := x.harness.fillBytes(), x.main.count()
 	w := x.get(otherFile)
 	x.e.wg.Wait()
-	if w.Code != http.StatusTooManyRequests || x.harness.fillBytes() != filled || x.main.count() != asked+1 || x.keysLeft() != 0 || x.handovers(metrics.HandoverAbandoned) != 1 {
-		t.Errorf("past the figure: %d, %v bytes read (%v before), %d requests, %d keys left, %v abandoned", w.Code, x.harness.fillBytes(), filled,
-			x.main.count()-asked, x.keysLeft(), x.handovers(metrics.HandoverAbandoned))
+	if row := usageOf(use, anonymousCaller); x.handovers(metrics.HandoverRead) != 1 || row.UncachedBytes != coldSize {
+		t.Errorf("%v direct reads, usage %+v, want one and the first file's %d uncached bytes", x.handovers(metrics.HandoverRead), row, coldSize)
+	}
+	if w.Code != http.StatusTooManyRequests || x.harness.fillBytes() != coldSize || x.main.count() != 2 || x.keysLeft() != 0 || x.handovers(metrics.HandoverAbandoned) != 1 {
+		t.Errorf("used up after the offer: %d, %v bytes read, %d requests, %d keys left, %v abandoned", w.Code, x.harness.fillBytes(),
+			x.main.count(), x.keysLeft(), x.handovers(metrics.HandoverAbandoned))
+	}
+}
+
+// TestR_BAS_072_NoHandoverIsOfferedForACallerWhoseBytesAreUsedUp: a caller whose uncached bytes of the hour or bytes of the day have no
+// room is refused through the main installation's stream, without an offer and so without a handover that is abandoned; in Audit, which
+// refuses nothing, its download is offered and read from the store.
+func TestR_BAS_072_NoHandoverIsOfferedForACallerWhoseBytesAreUsedUp(t *testing.T) {
+	for name, tc := range map[string]struct {
+		figures iface.Figures
+		mode    iface.LimitsMode
+		refused string // the code of the second download, "" for one that is served
+	}{
+		"the hour's uncached bytes": {iface.Figures{UncachedBytesPerHour: limitOf(64)}, iface.ModeEnforce, budget.CodeUpstreamLimitReached},
+		"the day's bytes":           {iface.Figures{BytesPerDay: limitOf(64)}, iface.ModeEnforce, budget.CodeDownloadLimitReached},
+		"Audit":                     {iface.Figures{UncachedBytesPerHour: limitOf(64), BytesPerDay: limitOf(64)}, iface.ModeAudit, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o, _ := budgetOptions(t)
+			x := newHandoverRig(t, o)
+			setFigures(t, x.siteHarness, tc.figures, tc.mode)
+			x.hand(t, coldFile, payload(64), false)
+			x.hand(t, otherFile, payload(65), false)
+			if w := x.get(coldFile); w.Code != http.StatusOK || x.lastForward(t).Offer.MaxSize == 0 {
+				t.Fatalf("with room: %d, offer %+v", w.Code, x.lastForward(t).Offer)
+			}
+			x.e.wg.Wait()
+			w := x.get(otherFile)
+			x.e.wg.Wait()
+			if offered := x.lastForward(t).Offer.MaxSize != 0; offered != (tc.refused == "") {
+				t.Errorf("without room: offered %v", offered)
+			}
+			if n := x.handovers(metrics.HandoverAbandoned); n != 0 {
+				t.Errorf("%v handovers abandoned, want none", n)
+			}
+			if tc.refused == "" {
+				if w.Code != http.StatusOK || x.handovers(metrics.HandoverRead) != 2 {
+					t.Errorf("%d, %v direct reads, want the file by a second one", w.Code, x.handovers(metrics.HandoverRead))
+				}
+				return
+			}
+			if w.Code != http.StatusTooManyRequests || !strings.Contains(w.Body.String(), tc.refused) || x.harness.fillBytes() != 64 {
+				t.Errorf("%d %s, %v bytes read in all, want 429 %s and the first file's 64", w.Code, w.Body, x.harness.fillBytes(), tc.refused)
+			}
+		})
 	}
 }
 

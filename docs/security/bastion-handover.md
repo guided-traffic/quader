@@ -226,16 +226,17 @@ noncurrent versions or backups' pools
 ### H-1342 · A handover whose direct read fails is counted or charged again
 
 Component: the fallback of a failed direct read ([bastion.md](../spec/bastion.md) R-BAS-075). Subject: the download statistics, the audit
-trail and the byte budgets of the callers of a Bastion. Dormant: live once the handover is on for a registration whose network or store fails
-reads. The main installation counts and charges a handover when it issues it. A direct read that fails before its first byte is replaced by
-a forward that the main installation counts and charges again: two downloads in the statistics and the audit, twice the size in the caller's
-byte windows. One that fails after it continues with a ranged forward from the spooled length, which counts no second download but charges its
-bytes again. For an encrypted copy the trail of the data key holds a key that left although its read failed. What bounds it: the cooldown of a
-replica after a failure of the network or the store, or after a value it refuses (60 s; the refused value since 2026-11-23,
+trail and the byte budgets of the callers of a Bastion. Dormant: live once the handover is on for a registration whose network or store
+fails reads. The main installation counts and charges a handover when it issues it. A direct read that fails before its first byte is
+replaced by a forward that the main installation counts and charges again: two downloads in the statistics and the audit, twice the size
+in the caller's byte windows. One that fails after it continues with a ranged forward from the spooled length, which counts no second
+download but charges its bytes again. For an encrypted copy the trail of the data key holds a key that left although its read failed. A
+handover the Bastion does not read, because its request ended or the caller's byte figures ran out after the offer was sent, is counted
+and charged by the main installation all the same; the Bastion counts it `abandoned`. What bounds it: the cooldown of a replica after a
+failure of the network or the store, or after a value it refuses (60 s; the refused value since 2026-11-23,
 [Q-BAS-293](../spec/bastion.md#q-bas-293--a-value-the-bastion-refuses-starts-the-cooldown)), so a Bastion that cannot reach the store, or
 that is handed links it refuses, causes at most one such double count per replica and minute, and the alert `QuaderBastionHandoverFailing`
-reports it. What makes it real: a Bastion whose network does not reach a
-connection's public address, or a store that cuts transfers.
+reports it. What makes it real: a Bastion whose network does not reach a connection's public address, or a store that cuts transfers.
 
 ### H-1343 · The object store's log shows the Bastion's address and which objects it reads
 

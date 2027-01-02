@@ -16443,3 +16443,14 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Unit, `internal/api/v1` | Six cases more in `…ASettingNamesWhoKeepsItToInternalCallersOnly`: a support bundle in the list and alone, an instance-wide and a repository's cleanup rule and a version kept against each | 0.02 s with the 56 cases before | literals | none measurable |
 
 With 25 formats the same: neither a job, a download of the top bar, a bundle nor a cleanup rule has a case per format here.
+
+## 1119. What no handover without room in the caller's figures adds (SRF-HANDOVERROOM-1, 2027-01-02)
+
+Measured on the first development machine (unit) and on the second (integration), both `darwin/arm64` [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/bastion/engine` | three cases of a caller whose figures are used up ([fillpayer_test.go](../../internal/bastion/engine/fillpayer_test.go)): the uncached hour, the day, and Audit | 0.04 s together | two files of 64 and 65 bytes each | none measurable |
+| Integration, `bastion` | one subtest on the installation and the Bastion the handover's test has: a service account whose uncached bytes are used up | under 0.01 s, and one package more published | one tarball of a few hundred bytes | none measurable |
+
+With 25 formats the same: the offer knows no format.
