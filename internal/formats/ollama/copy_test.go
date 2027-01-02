@@ -3,6 +3,7 @@ package ollama
 import (
 	"bytes"
 	"crypto/sha256"
+	"net/http"
 	"slices"
 	"testing"
 
@@ -152,6 +153,43 @@ func TestR_OLL_009_ACopyCountsWhatAListsModelsName(t *testing.T) {
 		if b, _ := errs.BoundOf(items[0].Refusal); b != (errs.Bound{Key: errs.BoundModelLayers, Limit: 5, Value: 6}) {
 			t.Errorf("%s past the bound carries %+v", tag, b)
 		}
+	}
+}
+
+// TestR_STOR_119_ATagACopyMovedBelongsToItsVersion: a copy onto a tag the target holds leaves the tag's item with the tag's version, so a
+// later deletion of the tag takes the version with it. Unit, milliseconds; two models of a few bytes on the kit's memory host.
+func TestR_STOR_119_ATagACopyMovedBelongsToItsVersion(t *testing.T) {
+	const name = "team/llama"
+	fx := newFixture(t)
+	var moved []byte
+	for tag, seed := range map[string]string{"stable": "one", "2b": "two"} {
+		cfg, layers := model(seed)
+		putBlobs(fx.h, name, append(layers, cfg)...)
+		m := manifestOf(cfg, layers)
+		fx.push(name, tag, TypeModel, m, http.StatusCreated)
+		if tag == "2b" {
+			moved = m
+		}
+	}
+	sum := sha256.Sum256(moved)
+	tag := fx.h.ReplaceByCopy(TagPath(name, "stable"), TypeModel, moved)
+	ev := formats.CopyEvent{
+		Source: fx.h.Ref(), Target: fx.h.Ref(), Package: name, Version: "2b", TargetPackage: name, TargetVersion: "stable", Data: fx.twin,
+		Items: []formats.CopiedItem{{Target: tag, SHA256: sum[:], Size: int64(len(moved))}},
+	}
+	rq, err := fx.h.NewRequest(t.Context(), http.MethodPut, "v2/"+name+"/manifests/stable", nil)
+	fx.must(err)
+	fx.must(fx.h.WriteCopy(t.Context(), rq, func(tx formats.Tx, w formats.PackageWriter) error {
+		ev.Packages = w
+		return New().OnItemsCopied(t.Context(), tx, ev)
+	}))
+	fx.must(fx.remove("delete", tag.Path))
+	var versions []string
+	for _, v := range fx.h.StoredVersions() {
+		versions = append(versions, v.Version)
+	}
+	if want := []string{"2b"}; !slices.Equal(versions, want) {
+		t.Errorf("the versions after the deletion of the tag %v, want %v", versions, want)
 	}
 }
 

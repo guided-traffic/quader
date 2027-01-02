@@ -16141,3 +16141,13 @@ Measured on the development machine beside other runs (`darwin/arm64`) [V].
 | Render | `files-oci` (four pictures, English and German), `files-huggingface` (two) | 15 s in each language | the rows of the profile | none: the render job alone |
 
 With 25 formats the same: a format whose layout names a file by a hash adds a unit case of milliseconds.
+
+## 1094. What a tag moved by a copy adds (SRF-COPYTAGLINK-1, 2027-01-02)
+
+Measured on the development machine beside other runs (`darwin/arm64`) [V].
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit | `TestR_OCI_059_ATagACopyMovedBelongsToItsVersion`, `TestR_STOR_119_ATagACopyMovedBelongsToItsVersion` of Ollama | 0.01 s each | two manifests of a few bytes in memory | none measurable |
+
+With 25 formats: a format whose copy may move a version adds a case of its own, 0.01 s.

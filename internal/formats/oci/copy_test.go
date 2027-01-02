@@ -299,6 +299,49 @@ func TestR_OCI_059_ACopiedTagIsAVersionOfTheTargetWithTheSourcesRows(t *testing.
 	}
 }
 
+// TestR_OCI_059_ATagACopyMovedBelongsToItsVersion: a copy onto a tag the target holds leaves the tag's item with the tag's version, so a
+// later deletion of the tag takes the version with it and records the image it named as an earlier one of the tag (R-OCI-058).
+// Milliseconds, the in-memory host, two images of a few bytes.
+func TestR_OCI_059_ATagACopyMovedBelongsToItsVersion(t *testing.T) {
+	fx := newFixture(t, formattest.HostOptions{})
+	_, was := fx.image("app", "stable", "one")
+	moved, now := fx.image("app", "2.0", "two")
+	sum := hexOf(now)
+	old := hexOf(was)
+	tag := fx.h.ReplaceByCopy(TagPath("app", "stable"), ctImage, moved)
+	ev := formats.CopyEvent{
+		Source: fx.h.Ref(), Target: fx.h.Ref(), Package: "app", Version: "2.0", TargetPackage: "app", TargetVersion: "stable", Data: fx.twin,
+		Items: []formats.CopiedItem{{Target: tag, SHA256: sum[:], Size: int64(len(moved)), Replaced: old[:]}},
+	}
+	rq, err := fx.h.NewRequest(t.Context(), http.MethodPut, "app/manifests/stable", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fx.h.WriteCopy(t.Context(), rq, func(tx formats.Tx, w formats.PackageWriter) error {
+		ev.Packages = w
+		return fx.f.OnItemsCopied(t.Context(), tx, ev)
+	}); err != nil {
+		t.Fatalf("OnItemsCopied: %v", err)
+	}
+	if err := fx.h.Remove(t.Context(), nil, "delete", tag.Path); err != nil {
+		t.Fatalf("the deletion of the tag: %v", err)
+	}
+	var versions []string
+	for _, v := range fx.h.StoredVersions() {
+		versions = append(versions, v.Version)
+	}
+	if want := []string{"2.0"}; !slices.Equal(versions, want) {
+		t.Errorf("the versions after the deletion of the tag %v, want %v", versions, want)
+	}
+	fx.twin.mu.Lock()
+	defer fx.twin.mu.Unlock()
+	for _, d := range []string{was, now} {
+		if _, ok := fx.twin.history[historyKey{"app", "stable", hexOf(d)}]; !ok {
+			t.Errorf("the tag's history lacks %s", d)
+		}
+	}
+}
+
 // itemBytes reads the bytes of a live item of the host.
 func itemBytes(t *testing.T, h *formattest.Host, path string) []byte {
 	t.Helper()

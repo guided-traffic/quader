@@ -923,6 +923,17 @@ func (h *Host) PutItem(p, mediaType string, data []byte) formats.ItemRef {
 	return h.putLocked(p, mediaType, data, nil).ref
 }
 
+// ReplaceByCopy gives the live item at p other bytes in place and ends its version link, as a copy that overwrites a file leaves it to the
+// format's copier (formats.ItemsCopier, storage.md Q-STOR-741). It runs no hook.
+func (h *Host) ReplaceByCopy(p, mediaType string, data []byte) formats.ItemRef {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	rec := h.items[p]
+	rec.data, rec.digests, rec.media = append([]byte(nil), data...), digests(data), mediaType
+	rec.version = 0
+	return rec.ref
+}
+
 // putLocked stores or replaces the item at p. undo, when not nil, receives the
 // function that restores the previous state.
 func (h *Host) putLocked(p, mediaType string, data []byte, undo *[]func()) *itemRec {

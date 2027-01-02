@@ -345,7 +345,8 @@ func copiedVersion(ctx context.Context, tx formats.Tx, st Store, e formats.CopyE
 		return err
 	}
 	if existing != nil {
-		return nil
+		// The overwrite ended the item's version link; the tag stays this version, and its deletion takes the version.
+		return e.Packages.LinkItem(ctx, lead.Target, existing.ID, true)
 	}
 	claim := ""
 	if first {
